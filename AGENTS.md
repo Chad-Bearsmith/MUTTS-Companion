@@ -26,3 +26,4 @@ Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md
 - Validate imported data before replacing existing data. Avoid destructive migrations; test version changes and provide backup/export. No secrets in the repository.
 - Before reporting completion, run available lint, typecheck, tests and build commands; state what was actually run and what failed or was not tested. Check mobile layout and offline behavior when relevant; distinguish simulated checks from real-device checks.
 - Summarize changes, affected files, test results, unresolved decisions and next suggested task. Keep approved changes in reviewable commits on main. GitHub Pages is the approved public test deployment and builds the app from main. Obtain owner approval for any other deployment or publication.
+- Use `[v.X]` for public build labels, where `X` is the iteration number.

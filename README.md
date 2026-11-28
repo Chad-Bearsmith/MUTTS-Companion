@@ -1,5 +1,5 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v0.1.0]`**
+**Current Build: `MUTTS Companion [v.1]`**
 
 [Play on GitHub Pages](https://chad-bearsmith.github.io/MUTTS-Companion/)
