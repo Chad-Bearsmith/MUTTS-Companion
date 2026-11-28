@@ -2,7 +2,7 @@
 
 This is an initial, non-exhaustive review of RULES.md. It records questions for the owner, not corrections or additional rules. Keep each entry open until explicitly resolved. Add source section, decision, date and tests as implementation proceeds.
 
-## Open questions
+## Questions and source references
 
 | ID | Source | Question / implication |
 |---|---|---|
@@ -17,7 +17,7 @@ This is an initial, non-exhaustive review of RULES.md. It records questions for 
 
 ### Additional Phase 0 questions
 
-These questions are open. Players can use the manual sheet and trackers while the table adjudicates the cases below.
+See the decision log below for current status. Players can use the manual sheet and trackers while the table adjudicates open cases.
 
 | ID | Question for the designer | Exact rule sections |
 |---|---|---|
@@ -35,6 +35,33 @@ These questions are open. Players can use the manual sheet and trackers while th
 | R20 | The Healing Flask's printed Tags sum to −75 BP, consistent with its 25 BP creation cost and Skill Total 100. Do Reward examples with negative net Tag costs assume individual GM approval, or does being a Reward supply an exception to that approval requirement? | [Skill Tags, net Tag cost rule](RULES.md#skill-tags) · [Wealth & Rewards → Restriction Tags, N Uses and No Improvement](RULES.md#restriction-tags-1) · [Example Skill Rewards, Healing Flask](RULES.md#example-skill-rewards) |
 | R21 | Reset explicitly zeros an Independent Skill's Damage Value at the end of combat or a scene, even while Defeated. During combat, damage reaching zero can end Defeated, but a critical recovery failure locks both damage reduction and clearing Defeated until combat ends. When Reset coincides with combat end, does it also clear Defeated, including after that critical failure? | [Skill Tags → Independent Tags, Reset](RULES.md#independent-tags) · [Damage & Defeat → Recovering from Defeated](RULES.md#recovering-from-defeated) |
 | R22 | Flaw Permanent names Blind as an example of a Bane whose results do not depend on Magnitude and uses a special cost-based required Magnitude for such Banes. The Blind condition, however, imposes a Skill Total Penalty equal to Magnitude. Does the special requirement apply to Blind? | [Flaw Tags → Flaw Tags, Permanent](RULES.md#flaw-tags-1) · [Banes & Boons → Banes, Blind](RULES.md#banes) · [Example Flaws → 145 Flaw Point Flaws, Blind](RULES.md#145-flaw-point-flaws) |
+
+## Designer decision log
+
+Recorded November 28, 2026. The question IDs above provide the source references. These decisions guide later implementation and source-based tests.
+
+| ID | Status | Designer decision |
+|---|---|---|
+| R01 | Open | The placeholder values are still being designed. |
+| R02 | Confirmed | Always round toward positive infinity. A negative fraction rounds toward zero. |
+| R03 | Confirmed | Damage Value cannot exceed Defeat Threshold. Reaching the threshold makes the entity Defeated. If the threshold drops below current Damage Value, reduce Damage Value to the new threshold and mark Defeated. Raising the threshold changes the maximum. An already Defeated entity remains Defeated until it recovers under the rules. |
+| R04–R08 | Open | To be determined. |
+| R09 | Confirmed | Skill Total Modifiers and Penalties that apply to Stamina also apply to AP Threshold. The designer updated the original document. Any later automation still needs to identify which modifiers apply when evaluating retention. |
+| R10 | Confirmed | Ignore applies a roll penalty equal to the cost reduction actually credited to the build. A credited cost of −10 BP gives a −10 penalty. A restriction credited zero gives no penalty. |
+| R11 | Confirmed | An Automatic Skill fires as soon as all mandatory conditions have been met, at the earliest eligible alternative trigger. A required final result must be available before it fires. The once-per-trigger-event rule still applies. |
+| R12 | Confirmed | A mixed triggering event qualifies for both If Success and If Failure, subject to other restrictions. Recipient Only checks the outcome for the recipient or recipients the Reaction targets. Source Only checks whether at least one of the initiator's targets had the required outcome. |
+| R13 | Confirmed | Charges and Uses each allow integer N from 1 through 10, inclusive. |
+| R14 | Confirmed | Effective Health and Stamina have a floor of zero. |
+| R15 | Confirmed | For a Passive, Stackable covers all its applied Boons. Cumulative X makes just the specified Boon stackable. Cumulative X is cheaper for one Boon and Stackable is cheaper for three or more. |
+| R16 | Confirmed | A successful Move To at 0 Final DoS moves the user and creates a movement trigger. A Critical Failure adjusted to 0 still fails to resolve its primary effect. Its chosen or specified critical consequence applies. |
+| R17 | Confirmed | If Initial Failure matches initial Degrees of Failure of −1 or lower. |
+| R18 | Confirmed | A Flaw whose own effect creates the circular wound-threshold eligibility conflict described above is incompatible. |
+| R19 | Partially confirmed | Extended Downtime occurs outside sessions and has no session limit. The precise Improvement roll timing remains unspecified. |
+| R20 | Confirmed | Only GMs build Rewards, so those builds have explicit GM approval. |
+| R21 | Confirmed | An Independent Skill's Reset at combat end also clears Defeated, including after a critical recovery failure. |
+| R22 | Confirmed | Blind no longer qualifies for the special Permanent Flaw requirement. The designer replaced Blind with Compel X in the example in the original document. |
+
+The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 
 ## Initial verified example fixtures to implement later
 
