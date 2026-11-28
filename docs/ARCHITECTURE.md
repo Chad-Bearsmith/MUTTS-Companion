@@ -105,7 +105,7 @@ These excerpts illustrate fields and IDs. The capability values describe a propo
   "schemaVersion": 1,
   "contentVersion": "0.1.0",
   "rulesRevision": "example-rules-revision",
-  "source": {"path": "RULES.md", "attribution": "MUTTS", "license": "CC-BY-NC-SA-4.0"},
+  "source": {"path": "docs/RULES.md", "attribution": "MUTTS", "license": "CC-BY-NC-SA-4.0"},
   "dependencies": [],
   "files": ["tags/effect.json", "tags/restriction.json"]
 }

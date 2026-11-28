@@ -1,5 +1,7 @@
 # Start here — repository setup and first Codex task
 
+Archived from the initial Phase 0 setup. See [current project documentation](../README.md).
+
 1. Create a new private GitHub repository named `mutts-companion` at https://github.com/new. Add a README and Node .gitignore if desired; do not select a software license yet.
 2. Extract the starter ZIP. Upload the included files and data folder directly to the repository root (not inside another nested directory), using Add file > Upload files. If you initialized a README, replace it with this package's README.md. Commit the files to main. Do not upload unrelated project files or credentials.
 3. Open Codex at https://chatgpt.com/codex (or your preferred Codex client). For cloud tasks, connect/authorize GitHub and select this repository; use the default environment setup for planning. Alternatively, clone it and open the folder in a local Codex client. The exact connection screens may vary by client/account.

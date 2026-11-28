@@ -1,6 +1,6 @@
 # MUTTS curated data
 
-Reserved location for the official data packs. No production JSON definitions are included yet: Phase 0 approves the schema and Phase 3 curates and tests the catalogs. See [TAG_LIBRARY.md](../TAG_LIBRARY.md) and [RULES.md](../RULES.md).
+Reserved location for the official data packs. No production JSON definitions are included yet: Phase 0 approves the schema and Phase 3 curates and tests the catalogs. See [TAG_LIBRARY.md](../docs/TAG_LIBRARY.md) and [RULES.md](../docs/RULES.md).
 
 Do not treat missing files as missing game mechanics. Do not create empty production catalogs merely to satisfy the proposed tree. Keep player-created data outside the bundled core; user data belongs in local persistence and exports.
 
@@ -11,4 +11,4 @@ Proposed layout:
 - `conditions/` — Bane and Boon definitions.
 - `packages/` — explicitly specified character creation packages.
 
-Changes to official data should be reviewed against RULES.md, validated, tested, versioned and committed together with any necessary migration notes.
+Changes to official data should be reviewed against [the rulebook](../docs/RULES.md), validated, tested, versioned and committed together with any necessary migration notes.

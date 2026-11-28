@@ -11,7 +11,7 @@ function offlineShell(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
-        const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
+        const worker = readFileSync(new URL('../src/service-worker.js', import.meta.url), 'utf8')
         const hash = createHash('sha256').update(worker)
         const files = Object.keys(bundle).sort()
         for (const path of files) {
@@ -20,7 +20,7 @@ function offlineShell(): Plugin {
         }
 
         for (const path of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png']) {
-          hash.update(path).update(readFileSync(new URL(`./public/${path}`, import.meta.url)))
+          hash.update(path).update(readFileSync(new URL(`../public/${path}`, import.meta.url)))
           files.push(path)
         }
         const config = JSON.stringify({ revision: hash.digest('hex'), files })

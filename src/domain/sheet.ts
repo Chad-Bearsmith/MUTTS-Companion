@@ -60,7 +60,7 @@ export function emptySheet(): CharacterSheet {
   }
 }
 
-// RULES.md → Skill Rules → Creating [Passive] Skills (label order).
+// docs/RULES.md → Skill Rules → Creating [Passive] Skills (label order).
 export const categoryOrder: Record<SkillFunction, readonly TagCategory[]> = {
   Action: ['Effect', 'Damage', 'Bane', 'Boon', 'Unique', 'Restriction', 'Range'],
   Reaction: ['Trigger', 'Opposition', 'Effect', 'Damage', 'Bane', 'Boon', 'Unique', 'Restriction', 'Range'],
