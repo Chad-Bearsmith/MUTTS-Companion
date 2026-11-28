@@ -11,7 +11,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.MUTTS_CHROMIUM_PATH },
   },
   webServer: {
-    command: 'npm run preview -- --strictPort --host 127.0.0.1 --port 4173',
+    command: 'npm run preview -- --bypass-lock --strictPort --host 127.0.0.1 --port 4173',
     url: baseURL,
   },
 })
