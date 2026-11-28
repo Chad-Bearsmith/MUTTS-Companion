@@ -259,3 +259,14 @@ footer { margin-top: 2rem; line-height: 1.5; }
 @media (max-width: 30rem) {
   .sheet-edit .sheet-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.independent-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: .85rem;
+  color: var(--accent-dark);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}

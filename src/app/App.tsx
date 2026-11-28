@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
-import type { CharacterSheet } from '../domain/sheet'
+import type { CharacterSheet, IndependentSkill } from '../domain/sheet'
 import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter } from '../storage/characters'
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
@@ -85,9 +85,17 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
   const hash = useSyncExternalStore(subscribeToLocation, locationHash)
-  const [activeId, mode] = hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
-  const editing = mode === 'build'
+  const [activeId, route, independentId, independentMode] =
+    hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
+  const isIndependentRoute = route === 'independent'
+  const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const active = characters?.find((character) => character.id === activeId)
+  const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
+    skill.id === independentId && skill.function === 'Independent',
+  ) : undefined
+  const characterPath = characterRoute + activeId
+  const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
+  const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLHeadingElement>(null)
   const ready = characters !== null || loadError
 
@@ -102,7 +110,7 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, editing, ready])
+  }, [activeId, independentId, editing, ready])
 
   function updateLibrary(records: Character[]) {
     const restoredIds = new Set(records.map(({ id }) => id))
@@ -135,15 +143,19 @@ export function App() {
   async function save(record: Character, name: string, sheet: CharacterSheet) {
     updateLibrary([await saveCharacter(record, name, sheet)])
     draftPending.current = false
-    window.location.hash = characterRoute + record.id
+    window.location.hash = sheetPath
   }
 
   async function closeBuild(record: Character, reload: boolean) {
-    let destination = characterRoute + record.id
+    let destination = sheetPath
     if (reload) {
       const records = await listCharacters()
       setCharacters(records)
-      if (!records.some(({ id }) => id === record.id)) destination = '#/'
+      const saved = records.find(({ id }) => id === record.id)
+      if (!saved) destination = '#/'
+      else if (independent && !saved.sheet?.skills.some((skill) =>
+        skill.id === independent.id && skill.function === 'Independent',
+      )) destination = characterPath
     }
     draftPending.current = false
     window.location.hash = destination
@@ -168,7 +180,7 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a href={editing && active ? undefined : "#/"} className="brand">
+          <a href={editing && canOpen ? undefined : "#/"} className="brand">
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
@@ -176,8 +188,14 @@ export function App() {
         </div>
       </header>
       <main className="layout">
-        {activeId && (!editing || !active) && <a href="#/" className="back-link">← Characters</a>}
-        <h1 ref={heading} tabIndex={-1}>{active?.name ?? (activeId ? 'Character' : 'Characters')}</h1>
+        {activeId && (!editing || !canOpen) && (
+          <a href={isIndependentRoute && active ? characterPath : '#/'} className="back-link">
+            {isIndependentRoute && active ? `← ${active.name}` : '← Characters'}
+          </a>
+        )}
+        <h1 ref={heading} tabIndex={-1}>
+          {independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+        </h1>
 
         {loadError ? (
           <div className="panel">
@@ -189,20 +207,22 @@ export function App() {
           </div>
         ) : !characters ? (
           <p role="status">Opening character library…</p>
-        ) : active ? (
+        ) : active && canOpen ? (
           editing ? (
-            <BuildSheet key={active.id} character={active} onSave={save} onDirtyChange={onDirtyChange}
+            <BuildSheet key={sheetPath} character={active} independentId={independent?.id} onSave={save} onDirtyChange={onDirtyChange}
               onCancel={(reload) => closeBuild(active, reload)}
             />
           ) : (
             <>
-              <a className="secondary-button mode-link" href={characterRoute + active.id + '/build'}>Open Build</a>
-              <PlaySheet character={active} />
-              <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />
+              <a className="secondary-button mode-link" href={sheetPath + '/build'}>Open Build</a>
+              <PlaySheet key={sheetPath} character={active} independent={independent} />
+              {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (
-          <p role="status">This character could not be found on this device.</p>
+          <p role="status">{active && isIndependentRoute
+            ? 'This Independent Skill could not be found.'
+            : 'This character could not be found on this device.'}</p>
         ) : (
           <>
             <section className="panel" aria-labelledby="create-title">

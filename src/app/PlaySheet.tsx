@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { categoryOrder, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
-import type { Flaw, ManualTag, Skill } from '../domain/sheet'
+import { categoryOrder, emptyIndependentBuild, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
+import type { Flaw, IndependentSkill, ManualTag, Skill } from '../domain/sheet'
 import type { Character } from '../domain/character'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
@@ -40,43 +40,64 @@ function TagVariables({ tags }: { tags: ManualTag[] }) {
   )
 }
 
-export function PlaySheet({ character }: { character: Character }) {
+export function PlaySheet({ character, independent }: { character: Character; independent?: IndependentSkill }) {
   const sheet = character.sheet ?? emptySheet()
+  const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
+  const { skills, flaws } = entity ?? sheet
+  const description = independent ? independent.description : sheet.description
+  const independentTags = independent ? orderTags(independent.tags, categoryOrder.Independent) : []
   return (
     <section className="sheet-fields" aria-labelledby="play-title">
       <h2 id="play-title">Play</h2>
       <p className="sheet-note">Manually entered values</p>
-      {sheet.description && <p className="sheet-description">{sheet.description}</p>}
-      <div className="sheet-grid">
-        {(['health', 'stamina'] as const).map((kind) => (
-          <section className="panel universal-value" key={kind}>
-            <h3>{kind === 'health' ? 'Health' : 'Stamina'}</h3>
-            <p>Skill Total <strong>{sheet[kind].total ?? '—'}</strong></p>
-            {sheet[kind].buildPoints !== null && <p>{sheet[kind].buildPoints} BP</p>}
-          </section>
-        ))}
-      </div>
+      {description && <p className="sheet-description">{description}</p>}
+      {independent ? (
+        <section className="panel universal-value">
+          <h3>Health</h3>
+          <p>Skill Total <strong>{independent.total ?? '—'}</strong></p>
+          {entity?.flawAllowance != null && <p>Creation Flaw BP allowance {entity.flawAllowance}</p>}
+          {independentTags.length > 0 && <p className="sheet-description">{independentTags.map(tagLabel).join(' ')}</p>}
+          <TagVariables tags={independentTags} />
+        </section>
+      ) : (
+        <div className="sheet-grid">
+          {(['health', 'stamina'] as const).map((kind) => (
+            <section className="panel universal-value" key={kind}>
+              <h3>{kind === 'health' ? 'Health' : 'Stamina'}</h3>
+              <p>Skill Total <strong>{sheet[kind].total ?? '—'}</strong></p>
+              {sheet[kind].buildPoints !== null && <p>{sheet[kind].buildPoints} BP</p>}
+            </section>
+          ))}
+        </div>
+      )}
       <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
-        {!sheet.skills.length && <p className="sheet-note">Add Skills in Build.</p>}
+        {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
         {skillFunctions.map((kind) => {
-          const skills = sheet.skills.filter((skill) => skill.function === kind)
-          if (!skills.length) return null
+          const group = skills.filter((skill) => skill.function === kind)
+          if (!group.length) return null
           return (
             <section className="sheet-group" key={kind}>
               <h3>{kind}</h3>
-              {skills.map((skill) => {
+              {group.map((skill) => {
                 const tags = orderTags(skill.tags, categoryOrder[kind])
                 return (
-                  <details className="sheet-item" key={skill.id}>
-                    <summary>{skillLabel(skill, tags)}</summary>
-                    <div className="sheet-fields">
-                      <p>Build Points {skill.buildPoints ?? '—'}</p>
-                      {skill.function === 'Passive' && <p>Remainder BP {skill.remainder ?? '—'}</p>}
-                      {skill.description && <p className="sheet-description">{skill.description}</p>}
-                      <TagVariables tags={tags} />
-                    </div>
-                  </details>
+                  <div className="skill-card" key={skill.id}>
+                    <details className="sheet-item">
+                      <summary>{skillLabel(skill, tags)}</summary>
+                      <div className="sheet-fields">
+                        <p>Build Points {skill.buildPoints ?? '—'}</p>
+                        {skill.function === 'Passive' && <p>Remainder BP {skill.remainder ?? '—'}</p>}
+                        {skill.description && <p className="sheet-description">{skill.description}</p>}
+                        <TagVariables tags={tags} />
+                      </div>
+                    </details>
+                    {skill.function === 'Independent' && (
+                      <a className="independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
+                        Open {skill.name} sheet
+                      </a>
+                    )}
+                  </div>
                 )
               })}
             </section>
@@ -85,8 +106,8 @@ export function PlaySheet({ character }: { character: Character }) {
       </section>
       <section className="sheet-fields" aria-labelledby="flaws-title">
         <h2 id="flaws-title">Flaws</h2>
-        {!sheet.flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
-        {sheet.flaws.map((flaw) => {
+        {!flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
+        {flaws.map((flaw) => {
           const tags = orderTags(flaw.tags, ['Flaw'])
           return (
             <details className="sheet-item" key={flaw.id}>

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
-import { categoryOrder, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
-import type { CharacterSheet, Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet'
+import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
+import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
 import { CharacterChangedError } from '../storage/characters'
 
@@ -129,7 +129,18 @@ function TagList({ tags, categories, onChange }: {
   )
 }
 
-function SkillFields({ skill, onChange, onRemove }: { skill: Skill; onChange: Change<Skill>; onRemove: () => void }) {
+function confirmRemoveIndependentBuild(skill: Skill) {
+  const entity = skill.function === 'Independent' ? skill.entity : undefined
+  if (!entity || (!entity.skills.length && !entity.flaws.length && entity.flawAllowance === null)) return true
+  return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
+}
+
+function SkillFields({ skill, functions, onChange, onRemove }: {
+  skill: Skill
+  functions: readonly SkillFunction[]
+  onChange: Change<Skill>
+  onRemove: () => void
+}) {
   // Keep the original categorization selectable after a Function change.
   const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
   return (
@@ -142,10 +153,10 @@ function SkillFields({ skill, onChange, onRemove }: { skill: Skill; onChange: Ch
           </label>
           <label>Function
             <select value={skill.function} onChange={(event) => {
-              const kind = skillFunctions.find((item) => item === event.target.value)
-              if (kind && kind !== skill.function) onChange(selectFunction(skill, kind))
+              const kind = functions.find((item) => item === event.target.value)
+              if (kind && kind !== skill.function && confirmRemoveIndependentBuild(skill)) onChange(selectFunction(skill, kind))
             }}>
-              {skillFunctions.map((kind) => <option key={kind}>{kind}</option>)}
+              {functions.map((kind) => <option key={kind}>{kind}</option>)}
             </select>
           </label>
           <NumberField label="Build Points" value={skill.buildPoints} onChange={(buildPoints) => onChange({ ...skill, buildPoints })} />
@@ -154,13 +165,16 @@ function SkillFields({ skill, onChange, onRemove }: { skill: Skill; onChange: Ch
               <NumberField label="Static Magnitude" value={skill.magnitude} onChange={(magnitude) => onChange({ ...skill, magnitude })} />
               <NumberField label="Remainder BP" value={skill.remainder} onChange={(remainder) => onChange({ ...skill, remainder })} />
             </>
-          ) : <NumberField label="Skill Total" value={skill.total} onChange={(total) => onChange({ ...skill, total })} />}
+          ) : <NumberField label={skill.function === 'Independent' ? 'Skill Total (Health)' : 'Skill Total'} value={skill.total} onChange={(total) => onChange({ ...skill, total })} />}
         </div>
         <label>Description
           <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
         </label>
         <TagList tags={skill.tags} categories={categories} onChange={(tags) => onChange({ ...skill, tags })} />
-        <button type="button" className="text-button" onClick={onRemove}>Remove Skill</button>
+        {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
+        <button type="button" className="text-button" onClick={() => {
+          if (confirmRemoveIndependentBuild(skill)) onRemove()
+        }}>Remove Skill</button>
       </div>
     </details>
   )
@@ -194,8 +208,9 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
   )
 }
 
-export function BuildSheet({ character, onSave, onCancel, onDirtyChange }: {
+export function BuildSheet({ character, independentId, onSave, onCancel, onDirtyChange }: {
   character: Character
+  independentId?: string
   onSave: (base: Character, name: string, sheet: CharacterSheet) => Promise<void>
   onCancel: (reload: boolean) => Promise<void>
   onDirtyChange: Change<boolean>
@@ -208,6 +223,29 @@ export function BuildSheet({ character, onSave, onCancel, onDirtyChange }: {
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
   const dirty = name !== base.name || sheet !== original
+  const independent = sheet.skills.find((skill): skill is IndependentSkill =>
+    skill.function === 'Independent' && skill.id === independentId,
+  )
+  const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
+  const { skills, flaws } = entity ?? sheet
+  const functions = entity ? skillFunctions.filter((kind) => kind !== 'Independent') : skillFunctions
+
+  function updateEntity(next: IndependentBuild) {
+    if (independent) setSheet({ ...sheet, skills: updateEntry(sheet.skills, { ...independent, entity: next }) })
+  }
+
+  function updateSkills(next: Skill[]) {
+    if (!entity) {
+      setSheet({ ...sheet, skills: next })
+    } else if (next.every((skill): skill is SubordinateSkill => skill.function !== 'Independent')) {
+      updateEntity({ ...entity, skills: next })
+    }
+  }
+
+  function updateFlaws(next: Flaw[]) {
+    if (entity) updateEntity({ ...entity, flaws: next })
+    else setSheet({ ...sheet, flaws: next })
+  }
 
   useEffect(() => {
     onDirtyChange(dirty)
@@ -268,54 +306,66 @@ export function BuildSheet({ character, onSave, onCancel, onDirtyChange }: {
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
         <p className="sheet-note">Enter the values from your table. The app saves your entries for reference.</p>
-        <section className="panel sheet-fields" aria-label="Character details">
-          <label>Character name
-            <input required value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>Description
-            <textarea value={sheet.description} onChange={(event) => setSheet({ ...sheet, description: event.target.value })} />
-          </label>
-        </section>
-        <section className="sheet-fields" aria-labelledby="universal-edit">
-          <h2 id="universal-edit">Universal Skills</h2>
-          {(['health', 'stamina'] as const).map((kind) => (
-            <fieldset className="panel sheet-grid" key={kind}>
-              <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
-              <NumberField label="Skill Total" value={sheet[kind].total} onChange={(total) =>
-                setSheet({ ...sheet, [kind]: { ...sheet[kind], total } })
-              } />
-              <NumberField label="Build Points" value={sheet[kind].buildPoints} onChange={(buildPoints) =>
-                setSheet({ ...sheet, [kind]: { ...sheet[kind], buildPoints } })
-              } />
-            </fieldset>
-          ))}
-        </section>
+        {independent && entity ? (
+          <section className="panel sheet-fields" aria-label="Independent Skill details">
+            <p>Health Skill Total <strong>{independent.total ?? '—'}</strong></p>
+            <p className="sheet-note">Health comes from this Independent Skill’s Total in the parent character’s Build.</p>
+            <NumberField label="Creation Flaw BP allowance" value={entity.flawAllowance} onChange={(flawAllowance) =>
+              updateEntity({ ...entity, flawAllowance })
+            } />
+          </section>
+        ) : (
+          <>
+            <section className="panel sheet-fields" aria-label="Character details">
+              <label>Character name
+                <input required value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <label>Description
+                <textarea value={sheet.description} onChange={(event) => setSheet({ ...sheet, description: event.target.value })} />
+              </label>
+            </section>
+            <section className="sheet-fields" aria-labelledby="universal-edit">
+              <h2 id="universal-edit">Universal Skills</h2>
+              {(['health', 'stamina'] as const).map((kind) => (
+                <fieldset className="panel sheet-grid" key={kind}>
+                  <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
+                  <NumberField label="Skill Total" value={sheet[kind].total} onChange={(total) =>
+                    setSheet({ ...sheet, [kind]: { ...sheet[kind], total } })
+                  } />
+                  <NumberField label="Build Points" value={sheet[kind].buildPoints} onChange={(buildPoints) =>
+                    setSheet({ ...sheet, [kind]: { ...sheet[kind], buildPoints } })
+                  } />
+                </fieldset>
+              ))}
+            </section>
+          </>
+        )}
         <section className="sheet-fields" aria-labelledby="skill-edit">
           <h2 id="skill-edit">Skills</h2>
-          {sheet.skills.map((skill) => (
-            <SkillFields key={skill.id} skill={skill}
-              onChange={(value) => setSheet({ ...sheet, skills: updateEntry(sheet.skills, value) })}
-              onRemove={() => setSheet({ ...sheet, skills: sheet.skills.filter(({ id }) => id !== skill.id) })}
+          {skills.map((skill) => (
+            <SkillFields key={skill.id} skill={skill} functions={functions}
+              onChange={(value) => updateSkills(updateEntry(skills, value))}
+              onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
             />
           ))}
           <button type="button" className="secondary-button" onClick={() =>
-            setSheet({ ...sheet, skills: [...sheet.skills, {
+            updateSkills([...skills, {
               id: crypto.randomUUID(), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
-            }] })
+            }])
           }>Add Skill</button>
         </section>
         <section className="sheet-fields" aria-labelledby="flaw-edit">
           <h2 id="flaw-edit">Flaws</h2>
-          {sheet.flaws.map((flaw) => (
+          {flaws.map((flaw) => (
             <FlawFields key={flaw.id} flaw={flaw}
-              onChange={(value) => setSheet({ ...sheet, flaws: updateEntry(sheet.flaws, value) })}
-              onRemove={() => setSheet({ ...sheet, flaws: sheet.flaws.filter(({ id }) => id !== flaw.id) })}
+              onChange={(value) => updateFlaws(updateEntry(flaws, value))}
+              onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
             />
           ))}
           <button type="button" className="secondary-button" onClick={() =>
-            setSheet({ ...sheet, flaws: [...sheet.flaws, {
+            updateFlaws([...flaws, {
               id: crypto.randomUUID(), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
-            }] })
+            }])
           }>Add Flaw</button>
         </section>
       </fieldset>

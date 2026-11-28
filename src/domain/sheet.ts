@@ -22,10 +22,18 @@ interface SkillFields {
   tags: ManualTag[]
 }
 
-export type Skill = SkillFields & (
+export type SubordinateSkill = SkillFields & (
   | { function: 'Passive'; magnitude: number | null; remainder: number | null }
-  | { function: Exclude<SkillFunction, 'Passive'>; total: number | null }
+  | { function: Exclude<SkillFunction, 'Passive' | 'Independent'>; total: number | null }
 )
+
+export interface IndependentSkill extends SkillFields {
+  function: 'Independent'
+  total: number | null
+  entity?: IndependentBuild
+}
+
+export type Skill = SubordinateSkill | IndependentSkill
 
 export interface Flaw {
   id: string
@@ -40,6 +48,16 @@ export interface Flaw {
 export interface UniversalSkill {
   total: number | null
   buildPoints: number | null
+}
+
+export interface IndependentBuild {
+  skills: SubordinateSkill[]
+  flaws: Flaw[]
+  flawAllowance: number | null
+}
+
+export function emptyIndependentBuild(): IndependentBuild {
+  return { skills: [], flaws: [], flawAllowance: null }
 }
 
 export interface CharacterSheet {

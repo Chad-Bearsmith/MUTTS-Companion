@@ -1,5 +1,5 @@
 import { skillFunctions, tagCategories } from './sheet.ts'
-import type { CharacterSheet, Flaw, ManualTag, Skill, UniversalSkill } from './sheet.ts'
+import type { CharacterSheet, Flaw, IndependentBuild, ManualTag, Skill, SubordinateSkill, UniversalSkill } from './sheet.ts'
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -41,14 +41,35 @@ function isTag(value: unknown): value is ManualTag {
     )
 }
 
-function isSkill(value: unknown): value is Skill {
-  if (!isObject(value) || !skillFunctions.some((kind) => kind === value.function)) return false
-  const shared = ['id', 'name', 'description', 'function', 'buildPoints', 'tags']
-  const validValues = value.function === 'Passive'
-    ? hasShape(value, [...shared, 'magnitude', 'remainder']) && isNumberEntry(value.magnitude) && isNumberEntry(value.remainder)
-    : hasShape(value, [...shared, 'total']) && isNumberEntry(value.total)
-  return validValues && isId(value.id) && isNamed(value.name) && typeof value.description === 'string' &&
+const skillFields = ['id', 'name', 'description', 'function', 'buildPoints', 'tags']
+
+function hasSkillFields(value: Record<string, unknown>) {
+  return isId(value.id) && isNamed(value.name) && typeof value.description === 'string' &&
     isNumberEntry(value.buildPoints) && isList(value.tags, isTag)
+}
+
+function isSubordinateSkill(value: unknown): value is SubordinateSkill {
+  if (!isObject(value) || value.function === 'Independent' ||
+      !skillFunctions.some((kind) => kind === value.function) || !hasSkillFields(value)) return false
+  return value.function === 'Passive'
+    ? hasShape(value, [...skillFields, 'magnitude', 'remainder']) && isNumberEntry(value.magnitude) && isNumberEntry(value.remainder)
+    : hasShape(value, [...skillFields, 'total']) && isNumberEntry(value.total)
+}
+
+function isIndependentBuild(value: unknown): value is IndependentBuild {
+  return hasShape(value, ['skills', 'flaws', 'flawAllowance']) &&
+    isNumberEntry(value.flawAllowance) && isList(value.skills, isSubordinateSkill) && isList(value.flaws, isFlaw)
+}
+
+function isSkill(value: unknown, allowEntities: boolean): value is Skill {
+  if (!isObject(value) || value.function !== 'Independent') return isSubordinateSkill(value)
+
+  const fields = [...skillFields, 'total']
+  if (allowEntities && Object.hasOwn(value, 'entity')) {
+    if (!isIndependentBuild(value.entity)) return false
+    fields.push('entity')
+  }
+  return hasShape(value, fields) && isNumberEntry(value.total) && hasSkillFields(value)
 }
 
 function isFlaw(value: unknown): value is Flaw {
@@ -64,8 +85,8 @@ function isUniversal(value: unknown): value is UniversalSkill {
   return hasShape(value, ['total', 'buildPoints']) && isNumberEntry(value.total) && isNumberEntry(value.buildPoints)
 }
 
-export function isCharacterSheet(value: unknown): value is CharacterSheet {
+export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
   return hasShape(value, ['description', 'health', 'stamina', 'skills', 'flaws']) &&
     typeof value.description === 'string' && isUniversal(value.health) && isUniversal(value.stamina) &&
-    isList(value.skills, isSkill) && isList(value.flaws, isFlaw)
+    isList(value.skills, (skill): skill is Skill => isSkill(skill, allowEntities)) && isList(value.flaws, isFlaw)
 }

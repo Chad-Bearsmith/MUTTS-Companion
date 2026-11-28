@@ -2,7 +2,7 @@
 
 A mobile-first, offline-first companion for in-person play of MUTTS (Modular Universal Tag-based Tabletop System). It complements physical dice and tabletop interaction rather than replacing them with a virtual tabletop.
 
-**Status:** Phase 1 supports local characters, manual Build editing, a read-only Play sheet, and JSON backup and restore.
+**Status:** Phase 1 supports local characters, manual Build editing, read-only Play sheets for characters and their Independent Skills, and JSON backup and restore.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
-Backup schema version 2 includes manually entered character sheets. Version 1 files still restore with their original details and a blank sheet. Both formats reserve fields for a rules revision and an empty list of pack locks. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
+Backup schema version 3 includes subordinate sheets for Independent Skills. Version 2 files retain their character sheets and open any existing Independent Skills with a blank subordinate sheet. Version 1 files restore their character details with a blank character sheet. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
 
 ## Start here
 
