@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 async function create(page: Page, name: string) {
+  const createButton = page.getByRole('button', { name: 'Create character' })
+  await expect(createButton).toBeVisible()
   await page.getByRole('textbox', { name: 'Character name' }).fill(name)
-  await page.getByRole('button', { name: 'Create character' }).click()
+  await createButton.click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
 }
 
