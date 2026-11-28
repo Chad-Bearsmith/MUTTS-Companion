@@ -1,0 +1,110 @@
+# MUTTS Tag Library — proposed design and implementation contract
+
+Status: planning only. The owner approves the schema during Phase 0; RULES.md remains the authority for mechanics. This document specifies desired software behavior, not additional MUTTS rules.
+
+## 1. Repository layout and authority
+
+Keep official data separate from application code, in GitHub. Bundle it into the PWA for offline use. The repository is the canonical distribution source, not a runtime API. A proposed initial layout (filenames may be refined in Phase 0):
+
+```text
+data/
+  README.md
+  manifest.json
+  tags/
+    function.json
+    trigger.json
+    opposition.json
+    effect.json
+    damage.json
+    bane.json
+    boon.json
+    unique.json
+    restriction.json
+    range.json
+    independent.json
+    expertise.json
+    flaw.json
+  conditions/
+    banes.json
+    boons.json
+  packages/
+    character-creation.json
+src/                  # application and rules engine (later)
+tests/                # catalog, rule and migration tests (later)
+```
+
+Include Reward Tag variants and Flaw-specific Bane Tags with explicit contexts, whether in category files or separate source-indexed files. Keep the Bane/Boon applied by a Tag distinct from its ongoing condition definition. Do not omit the Flaw Function Tag or collapse multiple context-dependent definitions just because their display names match. Creation packages with XXX remain undefined, not invented.
+
+## 2. Definitions, instances and runtime state
+
+A Tag definition includes a stable namespaced ID, display name/template, category, applicable contexts and functions, source section, exact rule wording, cost specification, parameter schema, confirmed requirements/incompatibilities, and optional presentation/tracker metadata. Record support separately for description, cost, validation, tracking and rules execution. A defined Tag is not necessarily automated.
+
+A Tag instance binds a definition ID to its pack ID/version and selected parameter values. Allow typed nested Tag/condition/Skill references and literal names where the rules require them. Preserve allowed intentionally unspecified variables. Use stable per-instance identities when state is attached. Maintain canonical order according to the Skill Rules, not alphabetical sorting. Manual entries preserve literal wording and explicit manually entered values.
+
+Runtime state (remaining uses, active state, cooldown, pending effects, current Magnitudes) belongs to an owning character/entity/Skill/effect instance rather than to the shared catalog. A library edit must never erase current gameplay state. A character may use different configured instances of one Tag without duplicating its definition.
+
+### Illustrative records (not an approved JSON schema)
+
+The exact field names, representation of function/category constraints and supported expression structure must be reviewed in Phase 0. Keep source text complete when creating the real catalog.
+
+```json
+{
+  "id": "effect.attack",
+  "name": "Attack",
+  "category": "Effect",
+  "cost": 5,
+  "allowedFunctions": ["Action", "Reaction"],
+  "requiresAnyCategory": ["Damage", "Bane"],
+  "ruleText": "This Skill is used to Attack a target. [Attack] Skills must include at least one Damage or Bane Tag.",
+  "source": "Skill Tags > Effect Tags"
+}
+```
+
+```json
+{
+  "id": "restriction.charges",
+  "nameTemplate": "{N} Charges",
+  "category": "Restriction",
+  "cost": {"kind": "namedCalculation", "key": "charges", "sourceFormula": "-((11-N)*5)"},
+  "parameters": {"N": {"type": "integer"}},
+  "ruleText": "A Skill with this Tag can only be used N time(s) per combat (or scene).",
+  "source": "Skill Tags > Restriction Tags",
+  "tracker": {"kind": "counter", "maximumParameter": "N", "scope": "combat-or-scene"}
+}
+```
+
+For example, an instance binding N = 5 displays [5 Charges] and has an individual Tag cost of -30 BP. That is not necessarily the Skill's final net Tag cost. Its remaining charges are stored separately. Do not infer a legal range for N from this example.
+
+## 3. Calculation and execution boundaries
+
+Use fixed signed costs, validated typed expressions or named pure calculation functions. Never use eval, arbitrary JavaScript, executable pack code or dynamically imported untrusted handlers. Formula text is reference-only unless translated into a supported safe representation. Contextual calculations (Trigger cap, first/additional Damage Tags, stunting, nested costs, activation/summon exceptions, GM approval and the net cost floor) belong to explicit tested rules-engine operations. Keep original formula text for auditability. Never apply a partial validation result as proof that a Skill is legal.
+
+Tag metadata can drive parameter controls, tooltips, counters, toggles and visibility. New mechanics beyond the supported vocabulary require new reviewed code or manual tracking. Never promise that a Tag editor can implement arbitrary rules without programming. Track unsupported operations and retain the manual workflow.
+
+## 4. Core and extension packs
+
+- **Core pack:** official MUTTS data maintained in the repository, versioned and bundled for offline use. Read-only in the installed app.
+- **Campaign packs:** optional setting or campaign data, maintained separately, selected explicitly for relevant characters. No campaign content is shipped in the starter.
+- **Custom packs:** locally authored Tags, conditions, reusable definitions and later creation packages. Import/export JSON without accounts or network access.
+
+Use a manifest with stable pack ID, display name, schema version, content version, applicable rules revision, dependencies with explicit compatible versions, source/attribution and file index. Namespace definitions to prevent accidental collisions. Resolve dependencies deterministically and reject ambiguous IDs, missing dependencies and unsupported versions with useful errors. Core replacement/overrides must be explicit, separately approved design decisions; no silent last-loaded-wins behavior. A house-rule pack can propose alternatives, not redefine official rules unnoticed.
+
+## 5. Versioning, offline storage and migration
+
+Separate application version, storage/export schema version, rules revision and pack content version. Pin characters to the exact pack versions they use; retain old definitions locally or embed the necessary snapshots/packs in exports. New characters may select newer versions; never silently recalculate existing character builds after an app update.
+
+An explicit migration previews changed definitions, unresolved references, cost/total impacts, affected trackers and any manual decisions. Obtain user confirmation before applying changes, preserve pre-migration backup and roll back on failure. Do not automatically settle how BP changes affect an existing build: ask the owner or GM where needed. Preserve custom names, nested references, current session state and manual overrides. No destructive replacement when importing a pack with a colliding ID/version. Test offline resolution, old version availability, app upgrades and restoration on another device.
+
+## 6. System Mode and authoring workflow
+
+Play Mode is quick session bookkeeping; Build Mode is character editing and construction; System Mode contains the reference/catalog and data-pack tools. Do not require a player to browse the full catalog to use a simple character.
+
+Phase 3: read-only search and filters by category/context, full descriptions, parameters, cost display, source reference, support status, validated import/export and per-character pack selection.
+
+Phase 5: editor for local draft or custom packs. Allow creating/cloning/editing definitions, editing supported parameters and costs, setting supported tracker metadata and compatibility, previewing concrete Tags and costs, checking references and validating the pack. Provide explicit save/export, version comparison and helpful errors. Never mutate the installed core pack directly. To publish an official change, the owner exports a draft, reviews it with Codex, updates RULES.md only when separately authorized, commits data and tests to GitHub, and releases a new core version. No GitHub credential storage or automatic publication in the app.
+
+## 7. Catalog curation and acceptance criteria
+
+During Phase 0, propose schemas and examples for simple, parameterized, nested, context-sensitive and manual-only definitions. Decide folder layout and version retention strategy before coding. During Phase 1, support manual entries, version references and future-compatible persistence. During Phase 3, inventory every Tag and condition in the relevant RULES.md sections (including Wealth & Rewards), transcribe in reviewed batches, and report missing or ambiguous definitions. Provide a source-to-ID coverage inventory. Add packages only when their rules are specified. During Phase 4, add verified automation in small batches. Full authoring editor is Phase 5.
+
+Test category coverage, canonical labels, nested parameters and matching, safe costs, context restrictions, source examples, malformed imports, conflicts, dependencies, offline access, export/import, version pinning, migration previews and recovery. A catalog can be complete as a reference without being complete as an automated rules engine. Report both separately. Consult RULES_REVIEW.md for initial rule questions and fixtures.
