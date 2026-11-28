@@ -2,7 +2,7 @@
 
 This is an initial, non-exhaustive review of RULES.md. It records questions for the owner, not corrections or additional rules. Keep each entry open until explicitly resolved. Add source section, decision, date and tests as implementation proceeds.
 
-## Open questions
+## Questions and source references
 
 | ID | Source | Question / implication |
 |---|---|---|
@@ -14,6 +14,54 @@ This is an initial, non-exhaustive review of RULES.md. It records questions for 
 | R06 | Banes & Boons; Passive Skills; Flaw Rules; Independent Skills | Specify automation examples for distinct static sources, repeated non-static applications, Cumulative and Stackable interactions, Permanent, Activated/Inactivate, and shared/inherited effects. Do not combine sources destructively. |
 | R07 | Skill Improvement; Training Skills & Learning New Skills | Confirm data handling for Passive remainder BP, Independent entity budgets and session progression. Existing rules are not to be replaced with conventional leveling. |
 | R08 | Wealth & Rewards, Reward Tags and examples | Some reward Tags require GM approval outside rewards; confirm validation policy and transfer/attachment behavior for the companion before automated transfer. |
+
+### Additional Phase 0 questions
+
+See the decision log below for current status. Players can use the manual sheet and trackers while the table adjudicates open cases.
+
+| ID | Question for the designer | Exact rule sections |
+|---|---|---|
+| R09 | AP Threshold calls out Stamina penalties. Do general Stamina bonuses such as Boost Stamina also change AP retention, or is the threshold adjusted only by penalties? At end of turn, which roll-specific adjustments, if any, still count? | [Combat Rules → Action Point Threshold](RULES.md#action-point-threshold) · [Banes & Boons → Boons, Boost X and Boost Initiative](RULES.md#boons) · [Basics & Dice Rules → Difficulty Modifiers](RULES.md#difficulty-modifiers) |
+| R10 | Ignore says the Skill Total Penalty equals the ignored Tag's cost. For a restriction with a cost of −10 BP, is the intended adjustment −10? If a redundant restriction earned zero BP, should Ignore use the printed cost or the cost credited to the build? | [Skill Tags → Unique Tags, Ignore](RULES.md#unique-tags) · [Skill Tags → Restriction Tags, opening rule and If X](RULES.md#restriction-tags) |
+| R11 | Automatic says to react immediately every time one of its Trigger Tag conditions is met. Reaction Skills can be used once per trigger event, and the Automatic Vampiric Drain example requires a resolved success. Should an Automatic reaction with a result-dependent restriction wait for the corresponding initial or final result? If several conditions of one Automatic Skill match the same event, at which point is its single reaction spent? | [Skill Rules → Reaction Skills](RULES.md#reaction-skills) · [Skill Tags → Restriction Tags, Automatic, If Initial Success and If Success](RULES.md#restriction-tags) · [Example Skills → Reaction Skills, Vampiric Drain](RULES.md#reaction-skills-1) |
+| R12 | When one trigger event has both success and failure across targets or effects, does If Success or If Failure test the specific recipient/effect, any result, or the event as a whole? How does that work when the reaction targets the initiator rather than one recipient? | [Skill Rules → Multiple Targets (or Selections)](RULES.md#multiple-targets-or-selections) · [Adjustments to Final Degrees of Success](RULES.md#adjustments-to-final-degrees-of-success) · [Reaction Skills](RULES.md#reaction-skills) · [Skill Tags → Restriction Tags, If Success and If Failure](RULES.md#restriction-tags) |
+| R13 | What are the legal N values for Charges and Uses? The printed formulas give a zero cost at N=11 and a positive cost for higher N. Are those counts permitted, and may N be zero? | [Skill Tags → Restriction Tags, N Charges](RULES.md#restriction-tags) · [Wealth & Rewards → Restriction Tags, N Uses](RULES.md#restriction-tags-1) |
+| R14 | If penalties reduce effective Health to zero or below, is there a floor on effective Health or on Defeat Threshold? A negative threshold would conflict with the minimum Damage Value of zero. | [Basics & Dice Rules → Skill Total Modifiers/Penalties](RULES.md#skill-total-modifierspenalties) · [Damage & Defeat → Damage Value](RULES.md#damage-value) · [Defeat Threshold](RULES.md#defeat-threshold) |
+| R15 | The Enchanted Sword example uses Cumulative Boost Attack on a Passive. Cumulative describes adding a new application to the current Magnitude, while Stackable describes combining Static sources. In the sword example, which Static sources can combine, and does the sword need Stackable as well? | [Skill Tags → Boon Tags, Cumulative X](RULES.md#boon-tags) · [Unique Tags, Stackable](RULES.md#unique-tags) · [Skill Rules → Passive Skills](RULES.md#passive-skills) · [Wealth & Rewards → Example Skill Rewards, Enchanted Sword](RULES.md#example-skill-rewards) |
+| R16 | Zero Final DoS is successful with a zero result, while Move To changes position without a numeric distance from DoS. Does a successful 0 Final DoS move the user and create its movement trigger? If a Critical Failure is adjusted to 0, does the primary effect still fail and leave only the chosen or specified critical consequence? | [Skill Rules → 0 Final Degrees of Success](RULES.md#0-final-degrees-of-success) · [Criticals & Final Degrees of Success](RULES.md#criticals--final-degrees-of-success) · [Skill Tags → Unique Tags, Move To](RULES.md#unique-tags) |
+| R17 | If Initial Failure refers to “at least −1 initial Degrees of Failure.” Does it match every initial result of −1 or lower, mirroring the success restriction's test at 0 or higher? | [Basics & Dice Rules → Degrees of Success/Failure](RULES.md#degrees-of-successfailure) · [Skill Tags → Restriction Tags, If Initial Failure and If Initial Success](RULES.md#restriction-tags) |
+| R18 | An Under-wounded Flaw that applies Hinder Health can lower its own qualifying threshold and make itself ineligible, restoring the threshold. Is eligibility checked against the threshold excluding the effect being gated, against a prior snapshot, or in another order? | [Flaw Tags → Flaw Tags, Under (N×10)% Wounded](RULES.md#flaw-tags-1) · [Flaw Tags → Bane Tags, Hinder X](RULES.md#bane-tags-1) · [Damage & Defeat → Defeat Threshold](RULES.md#defeat-threshold) |
+| R19 | Extended Downtime allows Training as an activity, while Training a Skill says to mark at session end and improve once per session. If a Skill is trained during Extended Downtime, when is its Improvement rolled, and which session's limit applies if the downtime occurs between sessions? | [Skill Rules → Training a Skill](RULES.md#training-a-skill) · [Training Skills & Extended Downtime](RULES.md#training-skills--extended-downtime) · [Skill Improvement](RULES.md#skill-improvement) · [Scenes & Downtime → Extended Downtime Activities](RULES.md#extended-downtime-activities) |
+| R20 | The Healing Flask's printed Tags sum to −75 BP, consistent with its 25 BP creation cost and Skill Total 100. Do Reward examples with negative net Tag costs assume individual GM approval, or does being a Reward supply an exception to that approval requirement? | [Skill Tags, net Tag cost rule](RULES.md#skill-tags) · [Wealth & Rewards → Restriction Tags, N Uses and No Improvement](RULES.md#restriction-tags-1) · [Example Skill Rewards, Healing Flask](RULES.md#example-skill-rewards) |
+| R21 | Reset explicitly zeros an Independent Skill's Damage Value at the end of combat or a scene, even while Defeated. During combat, damage reaching zero can end Defeated, but a critical recovery failure locks both damage reduction and clearing Defeated until combat ends. When Reset coincides with combat end, does it also clear Defeated, including after that critical failure? | [Skill Tags → Independent Tags, Reset](RULES.md#independent-tags) · [Damage & Defeat → Recovering from Defeated](RULES.md#recovering-from-defeated) |
+| R22 | Flaw Permanent names Blind as an example of a Bane whose results do not depend on Magnitude and uses a special cost-based required Magnitude for such Banes. The Blind condition, however, imposes a Skill Total Penalty equal to Magnitude. Does the special requirement apply to Blind? | [Flaw Tags → Flaw Tags, Permanent](RULES.md#flaw-tags-1) · [Banes & Boons → Banes, Blind](RULES.md#banes) · [Example Flaws → 145 Flaw Point Flaws, Blind](RULES.md#145-flaw-point-flaws) |
+
+## Designer decision log
+
+Recorded November 28, 2026. The question IDs above provide the source references. These decisions guide later implementation and source-based tests.
+
+| ID | Status | Designer decision |
+|---|---|---|
+| R01 | Open | The placeholder values are still being designed. |
+| R02 | Confirmed | Always round toward positive infinity. A negative fraction rounds toward zero. |
+| R03 | Confirmed | Damage Value cannot exceed Defeat Threshold. Reaching the threshold makes the entity Defeated. If the threshold drops below current Damage Value, reduce Damage Value to the new threshold and mark Defeated. Raising the threshold changes the maximum. An already Defeated entity remains Defeated until it recovers under the rules. |
+| R04–R08 | Open | To be determined. |
+| R09 | Confirmed | Skill Total Modifiers and Penalties that apply to Stamina also apply to AP Threshold. The designer updated the original document. Any later automation still needs to identify which modifiers apply when evaluating retention. |
+| R10 | Confirmed | Ignore applies a roll penalty equal to the cost reduction actually credited to the build. A credited cost of −10 BP gives a −10 penalty. A restriction credited zero gives no penalty. |
+| R11 | Confirmed | An Automatic Skill fires as soon as all mandatory conditions have been met, at the earliest eligible alternative trigger. A required final result must be available before it fires. The once-per-trigger-event rule still applies. |
+| R12 | Confirmed | A mixed triggering event qualifies for both If Success and If Failure, subject to other restrictions. Recipient Only checks the outcome for the recipient or recipients the Reaction targets. Source Only checks whether at least one of the initiator's targets had the required outcome. |
+| R13 | Confirmed | Charges and Uses each allow integer N from 1 through 10, inclusive. |
+| R14 | Confirmed | Effective Health and Stamina have a floor of zero. |
+| R15 | Confirmed | For a Passive, Stackable covers all its applied Boons. Cumulative X makes just the specified Boon stackable. Cumulative X is cheaper for one Boon and Stackable is cheaper for three or more. |
+| R16 | Confirmed | A successful Move To at 0 Final DoS moves the user and creates a movement trigger. A Critical Failure adjusted to 0 still fails to resolve its primary effect. Its chosen or specified critical consequence applies. |
+| R17 | Confirmed | If Initial Failure matches initial Degrees of Failure of −1 or lower. |
+| R18 | Confirmed | A Flaw whose own effect creates the circular wound-threshold eligibility conflict described above is incompatible. |
+| R19 | Confirmed | Extended Downtime occurs outside sessions and has no session limit. Improvement rolls from Training during Extended Downtime are made during that same Extended Downtime. |
+| R20 | Confirmed | Only GMs build Rewards, so those builds have explicit GM approval. |
+| R21 | Confirmed | An Independent Skill's Reset at combat end also clears Defeated, including after a critical recovery failure. |
+| R22 | Confirmed | Blind no longer qualifies for the special Permanent Flaw requirement. The designer replaced Blind with Compel X in the example in the original document. |
+
+The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 
 ## Initial verified example fixtures to implement later
 
