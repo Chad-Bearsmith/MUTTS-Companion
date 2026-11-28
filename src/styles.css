@@ -270,3 +270,19 @@ footer { margin-top: 2rem; line-height: 1.5; }
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+
+.play-controls { margin-block: .55rem; }
+.play-check { display: flex !important; align-items: center; flex-wrap: wrap; min-height: 44px; }
+.play-check input { width: 1.25rem; min-height: 1.25rem; flex: none; accent-color: var(--accent); }
+.play-number > label { margin-bottom: .25rem; }
+.play-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
+.play-stepper button { min-width: 44px; padding-inline: .5rem; }
+.play-stepper input { text-align: center; }
+.play-stepper input::-webkit-inner-spin-button { appearance: none; }
+.play-stepper input { appearance: textfield; }
+.play-details form button { justify-self: start; }
+.play-details legend { overflow-wrap: anywhere; }
+
+@media (max-width: 30rem) {
+  .play-grid { grid-template-columns: minmax(0, 1fr); }
+}

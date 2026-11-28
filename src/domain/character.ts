@@ -1,3 +1,4 @@
+import type { PlayState } from './play.ts'
 import type { CharacterSheet } from './sheet.ts'
 
 export interface Character {
@@ -9,6 +10,7 @@ export interface Character {
   rulesRevision?: string | null
   packLocks?: []
   sheet?: CharacterSheet
+  play?: PlayState
 }
 
 export function normalizeCharacterName(input: string): string {

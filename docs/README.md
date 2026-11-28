@@ -2,7 +2,7 @@
 
 A mobile-first, offline-first companion for in-person play of MUTTS (Modular Universal Tag-based Tabletop System). It complements physical dice and tabletop interaction rather than replacing them with a virtual tabletop.
 
-**Status:** Phase 1 supports local characters, manual Build editing, read-only Play sheets for characters and their Independent Skills, and JSON backup and restore.
+**Status:** The manual MVP candidate includes local characters, Build editing, Play trackers for characters and their Independent Skills, and JSON backup and restore.
 
 ## Run locally
 
@@ -25,7 +25,11 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
-Backup schema version 3 includes subordinate sheets for Independent Skills. Version 2 files retain their character sheets and open any existing Independent Skills with a blank subordinate sheet. Version 1 files restore their character details with a blank character sheet. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
+Backup schema version 4 includes Play state for the main character and Independent Skills. Version 3 files retain their subordinate sheets and start with blank Play state. Version 2 files retain their character sheets and open any existing Independent Skills with a blank subordinate sheet. Version 1 files restore their character details with a blank character sheet. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
+
+## Tabletop playtest
+
+On the phone you plan to use at the table, open the test build once and wait for **Ready offline**. With airplane mode on, use physical dice and record a short session with a simple character, then repeat with an Independent Skill, multiple effect sources, and a persistent Uses counter. Leave a Skill marked Pending, close and reopen the app, and confirm the mark and counters are still there. Export the library, restore it in a separate browser profile after its first load, and check both sheets. Record the phone, browser, and whether you used the Home Screen installation.
 
 ## Start here
 

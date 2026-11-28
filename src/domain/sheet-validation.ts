@@ -11,23 +11,23 @@ export function containsOnly(value: Record<string, unknown>, keys: string[]) {
   return Object.keys(value).every((key) => keys.includes(key))
 }
 
-function hasShape(value: unknown, keys: string[]): value is Record<string, unknown> {
+export function hasShape(value: unknown, keys: string[]): value is Record<string, unknown> {
   return isObject(value) && Object.keys(value).length === keys.length && containsOnly(value, keys)
 }
 
-function isId(value: unknown): value is string {
+export function isId(value: unknown): value is string {
   return typeof value === 'string' && uuid.test(value)
 }
 
-function isNumberEntry(value: unknown): value is number | null {
+export function isNumberEntry(value: unknown): value is number | null {
   return value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
 }
 
-function isNamed(value: unknown): value is string {
+export function isNamed(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function isList<T extends { id: string }>(value: unknown, valid: (entry: unknown) => entry is T): value is T[] {
+export function isList<T extends { id: string }>(value: unknown, valid: (entry: unknown) => entry is T): value is T[] {
   return Array.isArray(value) && value.every(valid) &&
     new Set(value.map((entry) => entry.id)).size === value.length
 }

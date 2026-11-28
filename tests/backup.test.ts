@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
+import { baseThresholds, editEntity, emptyPlay, startSession } from '../src/domain/play.ts'
 import { emptySheet } from '../src/domain/sheet.ts'
 
 const character = {
@@ -14,7 +15,7 @@ const character = {
 test('backup round-trips records created before rules and pack fields existed', async () => {
   const { id, name, createdAt, updatedAt } = character
   const restored = await readBackup(backupFile([character]))
-  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: emptySheet() }])
+  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: emptySheet(), play: emptyPlay() }])
 })
 
 test('backup preserves an exact rules revision', async () => {
@@ -41,9 +42,10 @@ test('the file limit is checked before parsing and malformed UTF-8 is rejected',
 
 test('version 1 exports open with a blank sheet; invalid sheet records fail safely', () => {
   const backup = createBackup([character])
-  const { sheet, ...legacyRecord } = backup.characters[0]
+  const { sheet } = backup.characters[0]
+  const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 3)
+  assert.equal(legacy.schemaVersion, 4)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
@@ -70,14 +72,18 @@ test('version 3 preserves Independent builds and rejects nested Independent Skil
   }
   const legacySheet = { ...emptySheet(), skills: [owner] }
   const legacy = createBackup([{ ...character, sheet: legacySheet }])
-  const migrated = parseBackup(JSON.stringify({ ...legacy, schemaVersion: 2 }))
+  const migrated = parseBackup(JSON.stringify({ ...legacy, schemaVersion: 2, characters: legacy.characters.map((record) => ({ ...record, play: undefined })) }))
   assert.deepEqual(migrated.characters[0].sheet, legacySheet)
 
   const entity = { skills: [subordinate], flaws: [], flawAllowance: 75 }
   const sheet = { ...emptySheet(), skills: [{ ...owner, entity }] }
   const restored = await readBackup(backupFile([{ ...character, sheet }]))
   assert.deepEqual(restored.characters[0].sheet, sheet)
-  assert.throws(() => parseBackup(JSON.stringify({ ...restored, schemaVersion: 2 })), /invalid sheet data/)
+  const oldRecord = { ...restored.characters[0], play: undefined }
+  assert.throws(() => parseBackup(JSON.stringify({ ...restored, schemaVersion: 2, characters: [oldRecord] })), /invalid sheet data/)
+  const migratedVersion3 = parseBackup(JSON.stringify({ ...restored, schemaVersion: 3, characters: [oldRecord] }))
+  assert.deepEqual(migratedVersion3.characters[0].sheet, sheet)
+  assert.deepEqual(migratedVersion3.characters[0].play, emptyPlay())
 
   const invalid = {
     ...restored,
@@ -87,4 +93,39 @@ test('version 3 preserves Independent builds and rejects nested Independent Skil
     }],
   }
   assert.throws(() => parseBackup(JSON.stringify(invalid)), /invalid sheet data/)
+})
+
+test('play backups preserve distinct effects and owner state, and reject unknown Independent owners', async () => {
+  const id = 'e520c941-ccc4-4ed7-9394-057bdadfffb3'
+  const independent = {
+    id, name: 'Scout', description: '', buildPoints: 75, function: 'Independent' as const, total: 25, tags: [],
+  }
+  const sheet = { ...emptySheet(), skills: [independent] }
+  const tracker = { id, name: 'Uses', skillId: null, skillName: '', count: 3, scope: 'Persistent' as const }
+  const mark = { skillId: 'health', name: 'Health', status: 'pending' as const }
+  const play = editEntity(emptyPlay(), id, (state) => ({
+    ...state,
+    ap: 3,
+    damage: 4,
+    improvement: [mark],
+    trackers: [tracker],
+  }))
+  play.root.ap = 12
+  play.root.defeated = true
+  play.root.effects = [
+    { id, name: 'Fatigue', kind: 'Bane', static: true, baseline: 8, current: 3, source: 'First source', active: true },
+    { id: '1726c574-6a99-40b5-9f66-9ce73a19d72a', name: 'Fatigue', kind: 'Bane', static: false, baseline: null, current: 2, source: 'Second source', active: false },
+  ]
+  const restored = await readBackup(backupFile([{ ...character, sheet, play }]))
+  assert.deepEqual(restored.characters[0].play, play)
+  assert.throws(() => parseBackup(JSON.stringify({
+    ...restored,
+    characters: [{ ...restored.characters[0], sheet: emptySheet() }],
+  })), /invalid play data/)
+
+  const next = startSession(play, '2026-11-28T05:00:00.000Z')
+  assert.deepEqual(next.independent[0].state.improvement, [])
+  assert.deepEqual(next.independent[0].state.trackers, [tracker])
+  assert.deepEqual(next.root, play.root)
+  assert.deepEqual(baseThresholds(62, 31), { defeat: 186, ap: 4 })
 })

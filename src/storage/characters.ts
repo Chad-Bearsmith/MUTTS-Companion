@@ -1,6 +1,8 @@
 import type { BackupCharacter } from '../domain/backup'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
+import { emptyPlay } from '../domain/play'
+import type { PlayState } from '../domain/play'
 
 import { emptySheet } from '../domain/sheet'
 import type { CharacterSheet } from '../domain/sheet'
@@ -106,9 +108,41 @@ function changeCharacter<T>(
 export function saveCharacter(record: Character, name: string, sheet: CharacterSheet): Promise<Character> {
   const normalized = normalizeCharacterName(name)
   return changeCharacter(record, (saved, store) => {
-    const character = { ...saved, name: normalized, sheet, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+    const ids = new Set(sheet.skills.filter((skill) => skill.function === 'Independent').map(({ id }) => id))
+    const play = saved.play && {
+      ...saved.play,
+      independent: saved.play.independent.filter(({ id }) => ids.has(id)),
+    }
+    const character = { ...saved, name: normalized, sheet, play, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     store.put(character)
     return character
+  })
+}
+
+export function savePlay(
+  id: string,
+  owner: string | undefined,
+  change: (play: PlayState) => PlayState,
+): Promise<Character> {
+  return transact('readwrite', (store, done, abort) => {
+    const request = store.get(id)
+    request.onsuccess = () => {
+      const saved = request.result as Character | undefined
+      if (!saved || (owner && !saved.sheet?.skills.some((skill) => skill.id === owner && skill.function === 'Independent'))) {
+        abort(new CharacterChangedError('This sheet changed in another tab. Reopen it to continue.'))
+        return
+      }
+      let play: PlayState
+      try {
+        play = change(saved.play ?? emptyPlay())
+      } catch (error) {
+        abort(error instanceof Error ? error : new Error('Could not update play state.'))
+        return
+      }
+      const character = { ...saved, play, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+      store.put(character)
+      done(character)
+    }
   })
 }
 

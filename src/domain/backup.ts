@@ -1,16 +1,20 @@
 import type { Character } from './character.ts'
+import { emptyPlay } from './play.ts'
+import type { PlayState } from './play.ts'
+import { isPlayState } from './play-validation.ts'
 import { emptySheet } from './sheet.ts'
 import type { CharacterSheet } from './sheet.ts'
 import { containsOnly, isCharacterSheet, isObject, uuid } from './sheet-validation.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 3
+const schemaVersion = 4
 const maxBytes = 5 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
   packLocks: []
   sheet: CharacterSheet
+  play: PlayState
 }
 
 export interface CharacterBackup {
@@ -28,9 +32,10 @@ function isTimestamp(value: unknown): value is string {
   return Number.isFinite(time) && new Date(time).toISOString() === value
 }
 
-function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3): BackupCharacter {
+function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4): BackupCharacter {
   const fields = ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks']
   if (version > 1) fields.push('sheet')
+  if (version >= 4) fields.push('play')
   if (!isObject(value) || !containsOnly(value, fields)) {
     throw new BackupError(`Character ${index + 1} contains unsupported fields or has an invalid format.`)
   }
@@ -52,7 +57,9 @@ function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3): Bac
   if (!isCharacterSheet(sheet, version >= 3)) {
     throw new BackupError(`Character ${index + 1} contains invalid sheet data.`)
   }
-  return { id, name, createdAt, updatedAt, rulesRevision, packLocks: [], sheet }
+  const play = version >= 4 ? value.play : emptyPlay()
+  if (!isPlayState(play, sheet)) throw new BackupError(`Character ${index + 1} contains invalid play data.`)
+  return { id, name, createdAt, updatedAt, rulesRevision, packLocks: [], sheet, play }
 }
 
 export function createBackup(characters: readonly Character[]): CharacterBackup {
@@ -60,7 +67,7 @@ export function createBackup(characters: readonly Character[]): CharacterBackup 
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
-    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet }) => ({
+    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play }) => ({
       id,
       name,
       createdAt,
@@ -68,6 +75,7 @@ export function createBackup(characters: readonly Character[]): CharacterBackup 
       rulesRevision: rulesRevision ?? null,
       packLocks: packLocks ?? [],
       sheet: sheet ?? emptySheet(),
+      play: play ?? emptyPlay(),
     })),
   }
 }
@@ -84,7 +92,7 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (version !== 1 && version !== 2 && version !== schemaVersion) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== schemaVersion) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   if (!containsOnly(value, ['format', 'schemaVersion', 'exportedAt', 'characters']) ||

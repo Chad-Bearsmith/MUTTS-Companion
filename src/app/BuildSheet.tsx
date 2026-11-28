@@ -129,15 +129,17 @@ function TagList({ tags, categories, onChange }: {
   )
 }
 
-function confirmRemoveIndependentBuild(skill: Skill) {
+function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   const entity = skill.function === 'Independent' ? skill.entity : undefined
+  if (hasPlayState) return window.confirm(`Remove ${skill.name}’s subordinate build and play data? Saving applies this removal.`)
   if (!entity || (!entity.skills.length && !entity.flaws.length && entity.flawAllowance === null)) return true
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, functions, onChange, onRemove }: {
+function SkillFields({ skill, functions, hasPlayState, onChange, onRemove }: {
   skill: Skill
   functions: readonly SkillFunction[]
+  hasPlayState: boolean
   onChange: Change<Skill>
   onRemove: () => void
 }) {
@@ -154,7 +156,7 @@ function SkillFields({ skill, functions, onChange, onRemove }: {
           <label>Function
             <select value={skill.function} onChange={(event) => {
               const kind = functions.find((item) => item === event.target.value)
-              if (kind && kind !== skill.function && confirmRemoveIndependentBuild(skill)) onChange(selectFunction(skill, kind))
+              if (kind && kind !== skill.function && confirmRemoveIndependentBuild(skill, hasPlayState)) onChange(selectFunction(skill, kind))
             }}>
               {functions.map((kind) => <option key={kind}>{kind}</option>)}
             </select>
@@ -173,7 +175,7 @@ function SkillFields({ skill, functions, onChange, onRemove }: {
         <TagList tags={skill.tags} categories={categories} onChange={(tags) => onChange({ ...skill, tags })} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <button type="button" className="text-button" onClick={() => {
-          if (confirmRemoveIndependentBuild(skill)) onRemove()
+          if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
         }}>Remove Skill</button>
       </div>
     </details>
@@ -344,6 +346,7 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
           <h2 id="skill-edit">Skills</h2>
           {skills.map((skill) => (
             <SkillFields key={skill.id} skill={skill} functions={functions}
+              hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
               onChange={(value) => updateSkills(updateEntry(skills, value))}
               onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
             />

@@ -109,7 +109,7 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByText('150', { exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Skills', exact: true }).getByRole('spinbutton')).toHaveCount(0)
   await page.getByText('76 Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
   await expect(page.getByText('[Homebrew] · X = Cipher')).toBeVisible()
   await page.getByText('Tireless [Passive] – Magnitude 10 [Reduce Fatigue]').click()

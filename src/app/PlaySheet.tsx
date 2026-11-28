@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { categoryOrder, emptyIndependentBuild, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
 import type { Flaw, IndependentSkill, ManualTag, Skill } from '../domain/sheet'
 import type { Character } from '../domain/character'
@@ -40,7 +41,11 @@ function TagVariables({ tags }: { tags: ManualTag[] }) {
   )
 }
 
-export function PlaySheet({ character, independent }: { character: Character; independent?: IndependentSkill }) {
+export function PlaySheet({ character, independent, children }: {
+  character: Character
+  independent?: IndependentSkill
+  children?: ReactNode
+}) {
   const sheet = character.sheet ?? emptySheet()
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
@@ -70,6 +75,7 @@ export function PlaySheet({ character, independent }: { character: Character; in
           ))}
         </div>
       )}
+      {children}
       <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
         {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}

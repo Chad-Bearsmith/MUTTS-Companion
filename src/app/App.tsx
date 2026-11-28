@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
+import type { PlayState } from '../domain/play'
 import type { CharacterSheet, IndependentSkill } from '../domain/sheet'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter } from '../storage/characters'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
+import { PlayReference } from './PlayReference'
+import { PlayControls } from './PlayControls'
 import { OfflineStatus } from './OfflineStatus'
 
 const characterRoute = '#/character/'
@@ -87,6 +90,7 @@ export function App() {
   const hash = useSyncExternalStore(subscribeToLocation, locationHash)
   const [activeId, route, independentId, independentMode] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
+  const isReference = hash === '#/help'
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const active = characters?.find((character) => character.id === activeId)
@@ -110,11 +114,16 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, independentId, editing, ready])
+  }, [activeId, independentId, isReference, editing, ready])
 
   function updateLibrary(records: Character[]) {
-    const restoredIds = new Set(records.map(({ id }) => id))
-    setCharacters((current) => [...(current ?? []).filter(({ id }) => !restoredIds.has(id)), ...records])
+    setCharacters((current) => {
+      const merged = new Map(current?.map((record) => [record.id, record]))
+      for (const record of records) {
+        if ((merged.get(record.id)?.revision ?? 0) <= record.revision) merged.set(record.id, record)
+      }
+      return [...merged.values()]
+    })
   }
 
   async function add(name: string) {
@@ -194,10 +203,10 @@ export function App() {
           </a>
         )}
         <h1 ref={heading} tabIndex={-1}>
-          {independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+          {isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
         </h1>
 
-        {loadError ? (
+        {isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
             <p role="alert">Could not open local storage on this device.</p>
             <button className="primary-button" onClick={() => {
@@ -215,7 +224,13 @@ export function App() {
           ) : (
             <>
               <a className="secondary-button mode-link" href={sheetPath + '/build'}>Open Build</a>
-              <PlaySheet key={sheetPath} character={active} independent={independent} />
+              <PlaySheet key={sheetPath} character={active} independent={independent}>
+                <PlayControls character={active} independent={independent}
+                  onChange={async (change: (state: PlayState) => PlayState) => {
+                    updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change))])
+                  }}
+                />
+              </PlaySheet>
               {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
@@ -252,7 +267,10 @@ export function App() {
             <Backups onRestore={updateLibrary} />
           </>
         )}
-        <footer>Characters are stored in this browser. Clearing site data can remove them.</footer>
+        <footer>
+          <a href="#/help">Rules &amp; help</a>
+          <p>Characters are stored in this browser. Clearing site data can remove them.</p>
+        </footer>
       </main>
     </>
   )
