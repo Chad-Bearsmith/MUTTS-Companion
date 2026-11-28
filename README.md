@@ -17,6 +17,10 @@ To try offline access, run `npm run build` followed by `npm run preview`. Open t
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` for the project checks. To run the Chromium checks, install the test browser with `npx playwright install chromium` and run `npm run test:browser`. Set `MUTTS_CHROMIUM_PATH` to use an existing Chromium executable.
 
+## GitHub Pages test site
+
+The deployment workflow builds the app from `main`, runs the project checks, and publishes the built app folder. Enable **GitHub Actions** as the source under **Settings → Pages**. For the first deployment, run **Deploy MUTTS test site** from the Actions tab once Pages is enabled. GitHub Pages serves the test app publicly over HTTPS. Character records remain in the browser that created or restored them.
+
 ## Backup and restore
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
