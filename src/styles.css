@@ -198,3 +198,64 @@ footer { margin-top: 2rem; line-height: 1.5; }
   gap: .65rem;
   margin-top: 1rem;
 }
+
+.mode-link { display: inline-flex; align-items: center; text-decoration: none; margin-bottom: 1rem; }
+.sheet-note { color: var(--muted); margin-block: 0; }
+.sheet-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.sheet-edit { border: 0; min-width: 0; margin: 0; padding: 0; }
+.sheet-edit > legend { padding: 0; font-size: 1.125rem; font-weight: 700; margin-bottom: .35rem; }
+.sheet-edit > section { margin-top: 1.25rem; }
+
+.sheet-fields { display: grid; gap: .7rem; min-width: 0; }
+.sheet-fields p { margin: 0; }
+.sheet-fields h3 { margin: 0; font-size: 1rem; }
+.sheet-fields label { display: grid; gap: .3rem; min-width: 0; }
+.sheet-fields button, .sheet-edit button { justify-self: start; }
+
+.sheet-fields input, .sheet-fields textarea, .sheet-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  border: 1px solid #82786b;
+  background: #fffefa;
+  color: var(--ink);
+  border-radius: .45rem;
+  font: inherit;
+}
+
+.sheet-fields textarea { min-height: 4rem; resize: vertical; }
+.sheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; min-width: 0; }
+.sheet-grid legend, .tag-fields legend, .tag-variable legend { font-weight: 650; }
+.sheet-fields > section { margin-top: .75rem; }
+.sheet-group { display: grid; gap: .5rem; }
+
+.sheet-item {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.sheet-item > summary { padding: .7rem .85rem; min-height: 44px; cursor: pointer; font-weight: 650; }
+.sheet-item > .sheet-fields { padding: .65rem .85rem 1rem; border-top: 1px solid var(--line); }
+.tag-fields, .tag-variable { min-width: 0; border: 1px solid var(--line); border-radius: .45rem; margin: 0; }
+.tag-variable { margin-top: .65rem; }
+.tag-bindings { margin: 0; padding-left: 1.2rem; }
+.universal-value h3 { margin-bottom: .35rem; }
+.universal-value p { color: var(--muted); }
+.universal-value strong { display: block; color: var(--ink); font-size: 1.5rem; overflow-wrap: anywhere; }
+
+.text-button {
+  min-height: 44px;
+  padding: .4rem .6rem;
+  color: var(--accent-dark);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+}
+
+@media (max-width: 30rem) {
+  .sheet-edit .sheet-grid { grid-template-columns: minmax(0, 1fr); }
+}

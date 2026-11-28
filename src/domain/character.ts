@@ -1,3 +1,5 @@
+import type { CharacterSheet } from './sheet.ts'
+
 export interface Character {
   id: string
   name: string
@@ -6,6 +8,7 @@ export interface Character {
   updatedAt: string
   rulesRevision?: string | null
   packLocks?: []
+  sheet?: CharacterSheet
 }
 
 export function normalizeCharacterName(input: string): string {

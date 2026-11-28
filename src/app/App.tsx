@@ -1,29 +1,22 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
-import { CharacterChangedError, createCharacter, listCharacters, renameCharacter } from '../storage/characters'
-import { Backups, ExportBackupButton } from './Backups'
+import type { CharacterSheet } from '../domain/sheet'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter } from '../storage/characters'
+import { Backups } from './Backups'
+import { BuildSheet } from './BuildSheet'
+import { CharacterActions, PlaySheet } from './PlaySheet'
 import { OfflineStatus } from './OfflineStatus'
 
 const characterRoute = '#/character/'
-
-function subscribeToLocation(listener: () => void) {
-  window.addEventListener('hashchange', listener)
-  return () => window.removeEventListener('hashchange', listener)
-}
 
 function locationHash() {
   return window.location.hash
 }
 
-function NameForm({ label, submitLabel, initialName = '', onSave }: {
-  label: string
-  submitLabel: string
-  initialName?: string
-  onSave: (name: string) => Promise<void>
-}) {
-  const [name, setName] = useState(initialName)
+function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> }) {
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -43,10 +36,8 @@ function NameForm({ label, submitLabel, initialName = '', onSave }: {
     try {
       await onSave(normalized)
       setName(normalized)
-    } catch (failure) {
-      setError(failure instanceof CharacterChangedError
-        ? failure.message
-        : 'Could not save the character on this device. Try again.')
+    } catch {
+      setError('Could not save the character on this device. Try again.')
     } finally {
       setSaving(false)
     }
@@ -54,7 +45,7 @@ function NameForm({ label, submitLabel, initialName = '', onSave }: {
 
   return (
     <form onSubmit={submit} aria-busy={saving} className="name-form">
-      <label htmlFor="character-name">{label}</label>
+      <label htmlFor="character-name">Character name</label>
       <div className="name-fields">
         <input
           id="character-name"
@@ -69,7 +60,7 @@ function NameForm({ label, submitLabel, initialName = '', onSave }: {
           autoComplete="off"
           aria-describedby={error ? 'name-error' : undefined}
         />
-        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : submitLabel}</button>
+        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Create character'}</button>
       </div>
       {error && <p id="name-error" role="alert" className="notice">{error}</p>}
     </form>
@@ -80,8 +71,22 @@ export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const draftPending = useRef(false)
+  const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
+  const subscribeToLocation = useCallback((listener: () => void) => {
+    function onHashChange(event: HashChangeEvent) {
+      if (draftPending.current && !window.confirm('Discard unsaved changes to this sheet?')) {
+        window.history.replaceState(window.history.state, '', event.oldURL)
+        return
+      }
+      listener()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
   const hash = useSyncExternalStore(subscribeToLocation, locationHash)
-  const activeId = hash.startsWith(characterRoute) ? hash.slice(characterRoute.length) : ''
+  const [activeId, mode] = hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
+  const editing = mode === 'build'
   const active = characters?.find((character) => character.id === activeId)
   const heading = useRef<HTMLHeadingElement>(null)
   const ready = characters !== null || loadError
@@ -97,7 +102,7 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, ready])
+  }, [activeId, editing, ready])
 
   function updateLibrary(records: Character[]) {
     const restoredIds = new Set(records.map(({ id }) => id))
@@ -107,24 +112,53 @@ export function App() {
   async function add(name: string) {
     const record = await createCharacter(name)
     updateLibrary([record])
-    window.location.hash = characterRoute + record.id
+    window.location.hash = characterRoute + record.id + '/build'
     // Browsers may decline this request. Local saves still work.
     void navigator.storage?.persist?.().catch(() => {})
   }
 
-  async function rename(record: Character, name: string) {
+  async function changeLibrary<T>(operation: () => Promise<T>): Promise<T> {
     try {
-      updateLibrary([await renameCharacter(record.id, record.revision, name)])
+      return await operation()
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
           setCharacters(await listCharacters())
         } catch {
-          // Keep the draft available if rereading storage fails.
+          // Preserve the current view if refreshing the library fails.
         }
       }
       throw error
     }
+  }
+
+  async function save(record: Character, name: string, sheet: CharacterSheet) {
+    updateLibrary([await saveCharacter(record, name, sheet)])
+    draftPending.current = false
+    window.location.hash = characterRoute + record.id
+  }
+
+  async function closeBuild(record: Character, reload: boolean) {
+    let destination = characterRoute + record.id
+    if (reload) {
+      const records = await listCharacters()
+      setCharacters(records)
+      if (!records.some(({ id }) => id === record.id)) destination = '#/'
+    }
+    draftPending.current = false
+    window.location.hash = destination
+  }
+
+  async function duplicate(record: Character) {
+    const copy = await changeLibrary(() => duplicateCharacter(record))
+    updateLibrary([copy])
+    window.location.hash = characterRoute + copy.id
+  }
+
+  async function remove(record: Character) {
+    const id = await changeLibrary(() => deleteCharacter(record))
+    setCharacters((current) => current?.filter((character) => character.id !== id) ?? [])
+    window.location.hash = '#/'
   }
 
   const recent = characters && [...characters].sort((a, b) =>
@@ -134,7 +168,7 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a href="#/" className="brand">
+          <a href={editing && active ? undefined : "#/"} className="brand">
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
@@ -142,7 +176,7 @@ export function App() {
         </div>
       </header>
       <main className="layout">
-        {activeId && <a href="#/" className="back-link">← Characters</a>}
+        {activeId && (!editing || !active) && <a href="#/" className="back-link">← Characters</a>}
         <h1 ref={heading} tabIndex={-1}>{active?.name ?? (activeId ? 'Character' : 'Characters')}</h1>
 
         {loadError ? (
@@ -156,25 +190,24 @@ export function App() {
         ) : !characters ? (
           <p role="status">Opening character library…</p>
         ) : active ? (
-          <section className="panel" aria-label="Character details">
-            <NameForm
-              key={active.id}
-              label="Character name"
-              submitLabel="Save name"
-              initialName={active.name}
-              onSave={(name) => rename(active, name)}
+          editing ? (
+            <BuildSheet key={active.id} character={active} onSave={save} onDirtyChange={onDirtyChange}
+              onCancel={(reload) => closeBuild(active, reload)}
             />
-            <div className="character-backup">
-              <ExportBackupButton label="Export character" characterId={active.id} />
-            </div>
-          </section>
+          ) : (
+            <>
+              <a className="secondary-button mode-link" href={characterRoute + active.id + '/build'}>Open Build</a>
+              <PlaySheet character={active} />
+              <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />
+            </>
+          )
         ) : activeId ? (
           <p role="status">This character could not be found on this device.</p>
         ) : (
           <>
             <section className="panel" aria-labelledby="create-title">
               <h2 id="create-title">New character</h2>
-              <NameForm label="Character name" submitLabel="Create character" onSave={add} />
+              <NewCharacterForm onSave={add} />
             </section>
             <section className="library" aria-labelledby="library-title">
               <div className="section-title">

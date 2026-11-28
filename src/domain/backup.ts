@@ -1,13 +1,16 @@
 import type { Character } from './character.ts'
+import { emptySheet } from './sheet.ts'
+import type { CharacterSheet } from './sheet.ts'
+import { containsOnly, isCharacterSheet, isObject, uuid } from './sheet-validation.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 1
+const schemaVersion = 2
 const maxBytes = 5 * 1024 * 1024
-const characterId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
   packLocks: []
+  sheet: CharacterSheet
 }
 
 export interface CharacterBackup {
@@ -19,27 +22,21 @@ export interface CharacterBackup {
 
 export class BackupError extends Error {}
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function containsOnly(value: Record<string, unknown>, keys: string[]) {
-  return Object.keys(value).every((key) => keys.includes(key))
-}
-
 function isTimestamp(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const time = Date.parse(value)
   return Number.isFinite(time) && new Date(time).toISOString() === value
 }
 
-function decodeCharacter(value: unknown, index: number): BackupCharacter {
-  if (!isObject(value) || !containsOnly(value, ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks'])) {
+function decodeCharacter(value: unknown, index: number, version: 1 | 2): BackupCharacter {
+  const fields = ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks']
+  if (version === 2) fields.push('sheet')
+  if (!isObject(value) || !containsOnly(value, fields)) {
     throw new BackupError(`Character ${index + 1} contains unsupported fields or has an invalid format.`)
   }
 
   const { id, name, createdAt, updatedAt, rulesRevision, packLocks } = value
-  if (typeof id !== 'string' || !characterId.test(id) ||
+  if (typeof id !== 'string' || !uuid.test(id) ||
       typeof name !== 'string' || !name || name.trim() !== name ||
       !isTimestamp(createdAt) || !isTimestamp(updatedAt) ||
       (rulesRevision !== null && (typeof rulesRevision !== 'string' || !rulesRevision.trim())) ||
@@ -51,7 +48,11 @@ function decodeCharacter(value: unknown, index: number): BackupCharacter {
     throw new BackupError('This backup references game content packs that this version cannot restore.')
   }
 
-  return { id, name, createdAt, updatedAt, rulesRevision, packLocks: [] }
+  const sheet = version === 1 ? emptySheet() : value.sheet
+  if (!isCharacterSheet(sheet)) {
+    throw new BackupError(`Character ${index + 1} contains invalid sheet data.`)
+  }
+  return { id, name, createdAt, updatedAt, rulesRevision, packLocks: [], sheet }
 }
 
 export function createBackup(characters: readonly Character[]): CharacterBackup {
@@ -59,13 +60,14 @@ export function createBackup(characters: readonly Character[]): CharacterBackup 
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
-    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, packLocks }) => ({
+    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet }) => ({
       id,
       name,
       createdAt,
       updatedAt,
       rulesRevision: rulesRevision ?? null,
       packLocks: packLocks ?? [],
+      sheet: sheet ?? emptySheet(),
     })),
   }
 }
@@ -81,7 +83,8 @@ export function parseBackup(text: string): CharacterBackup {
   if (!isObject(value) || value.format !== format) {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
-  if (value.schemaVersion !== schemaVersion) {
+  const version = value.schemaVersion
+  if (version !== 1 && version !== schemaVersion) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   if (!containsOnly(value, ['format', 'schemaVersion', 'exportedAt', 'characters']) ||
@@ -89,7 +92,7 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('The backup contains unsupported fields or has an invalid format.')
   }
 
-  const characters = value.characters.map(decodeCharacter)
+  const characters = value.characters.map((character, index) => decodeCharacter(character, index, version))
   if (new Set(characters.map(({ id }) => id)).size !== characters.length) {
     throw new BackupError('This backup contains duplicate character IDs.')
   }

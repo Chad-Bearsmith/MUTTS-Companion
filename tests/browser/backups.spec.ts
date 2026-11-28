@@ -10,6 +10,8 @@ async function create(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character name' }).fill(name)
   await createButton.click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
 }
 
 async function library(page: Page) {
@@ -40,8 +42,13 @@ async function readyOffline(page: Page, context: BrowserContext, url: string) {
 test('exports an individual character and restores the full library offline into a clean profile', async ({ page, context, browser }) => {
   await readyOffline(page, context, '/')
   await create(page, 'Élan')
+  await page.getByRole('link', { name: 'Open Build' }).click()
+  await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total').fill('80')
+  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
   const single = await download(page, 'Export character')
   expect(single.characters.map(({ name }) => name)).toEqual(['Élan'])
+  expect(single.characters[0].sheet.health.total).toBe(80)
   await library(page)
   await create(page, 'Rowan')
   await library(page)
@@ -98,7 +105,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
 
   await select(page, '{')
   await expect(page.getByRole('alert')).toContainText('valid JSON')
-  await select(page, JSON.stringify({ ...backup, schemaVersion: 2 }))
+  await select(page, JSON.stringify({ ...backup, schemaVersion: 99 }))
   await expect(page.getByRole('alert')).toContainText('unsupported format version')
   expect((await download(page, 'Export library')).characters).toEqual(backup.characters)
 
@@ -111,8 +118,9 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
+  await otherTab.getByRole('link', { name: 'Open Build' }).click()
   await otherTab.getByRole('textbox', { name: 'Character name' }).fill('Newer saved name')
-  await otherTab.getByRole('button', { name: 'Save name' }).click()
+  await otherTab.getByRole('button', { name: 'Save sheet' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Restore and replace selected' }).click()

@@ -1,0 +1,331 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { normalizeCharacterName } from '../domain/character'
+import type { Character } from '../domain/character'
+import { categoryOrder, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
+import type { CharacterSheet, Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet'
+import { isCharacterSheet } from '../domain/sheet-validation'
+import { CharacterChangedError } from '../storage/characters'
+
+type Change<T> = (value: T) => void
+
+function newTag(category: TagCategory | null = null): ManualTag {
+  return { id: crypto.randomUUID(), label: '', category, variables: [] }
+}
+
+function selectFunction(skill: Skill, kind: SkillFunction): Skill {
+  const { id, name, description, buildPoints, tags } = skill
+  const common = { id, name, description, buildPoints, tags }
+  return kind === 'Passive'
+    ? { ...common, function: kind, magnitude: null, remainder: null }
+    : { ...common, function: kind, total: skill.function === 'Passive' ? null : skill.total }
+}
+
+function updateEntry<T extends { id: string }>(entries: T[], entry: T): T[] {
+  return entries.map((current) => current.id === entry.id ? entry : current)
+}
+
+function NumberField({ label, value, onChange }: { label: string; value: number | null; onChange: Change<number | null> }) {
+  return (
+    <label>{label}
+      <input
+        type="number"
+        min={0}
+        step={1}
+        max={Number.MAX_SAFE_INTEGER}
+        inputMode="numeric"
+        value={value ?? ''}
+        onChange={(event) => {
+          const number = event.target.valueAsNumber
+          onChange(Number.isNaN(number) ? null : number)
+        }}
+      />
+    </label>
+  )
+}
+
+function TagFields({ tag, categories, onChange, onRemove }: {
+  tag: ManualTag
+  categories?: readonly TagCategory[]
+  onChange: Change<ManualTag>
+  onRemove: () => void
+}) {
+  return (
+    <fieldset className="tag-fields">
+      <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
+      <div className="sheet-grid">
+        <label>{tag.category === 'Bane' && !categories ? 'Bane label' : 'Tag label'}
+          <input required value={tag.label} onChange={(event) => onChange({ ...tag, label: event.target.value })} />
+        </label>
+        {categories && (
+          <label>Category
+            <select
+              value={tag.category ?? ''}
+              onChange={(event) => {
+                const category = tagCategories.find((item) => item === event.target.value) ?? null
+                onChange({ ...tag, category })
+              }}
+            >
+              <option value="">Custom or uncategorized</option>
+              {categories.map((category) => <option key={category}>{category}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {tag.variables.map((variable, index) => (
+        <fieldset className="tag-variable" key={index}>
+          <legend>Variable {index + 1}</legend>
+          <div className="sheet-grid">
+            <label>Variable name
+              <input
+                required
+                value={variable.name}
+                onChange={(event) => onChange({
+                  ...tag,
+                  variables: tag.variables.map((item, i) => i === index ? { ...item, name: event.target.value } : item),
+                })}
+              />
+            </label>
+            <label>Variable value
+              <input
+                value={variable.value}
+                onChange={(event) => onChange({
+                  ...tag,
+                  variables: tag.variables.map((item, i) => i === index ? { ...item, value: event.target.value } : item),
+                })}
+              />
+            </label>
+          </div>
+          <button type="button" className="text-button" onClick={() =>
+            onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
+          }>Remove variable</button>
+        </fieldset>
+      ))}
+      <div className="backup-actions">
+        <button type="button" className="secondary-button" onClick={() =>
+          onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
+        }>Add variable</button>
+        <button type="button" className="text-button" onClick={onRemove}>Remove Tag</button>
+      </div>
+    </fieldset>
+  )
+}
+
+function TagList({ tags, categories, onChange }: {
+  tags: ManualTag[]
+  categories: readonly TagCategory[]
+  onChange: Change<ManualTag[]>
+}) {
+  return (
+    <>
+      {tags.map((tag) => (
+        <TagFields key={tag.id} tag={tag} categories={categories}
+          onChange={(value) => onChange(updateEntry(tags, value))}
+          onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
+        />
+      ))}
+      <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Tag</button>
+    </>
+  )
+}
+
+function SkillFields({ skill, onChange, onRemove }: { skill: Skill; onChange: Change<Skill>; onRemove: () => void }) {
+  // Keep the original categorization selectable after a Function change.
+  const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
+  return (
+    <details className="sheet-item" open>
+      <summary>{skill.name || 'New Skill'}</summary>
+      <div className="sheet-fields">
+        <div className="sheet-grid">
+          <label>Skill name
+            <input required value={skill.name} onChange={(event) => onChange({ ...skill, name: event.target.value })} />
+          </label>
+          <label>Function
+            <select value={skill.function} onChange={(event) => {
+              const kind = skillFunctions.find((item) => item === event.target.value)
+              if (kind && kind !== skill.function) onChange(selectFunction(skill, kind))
+            }}>
+              {skillFunctions.map((kind) => <option key={kind}>{kind}</option>)}
+            </select>
+          </label>
+          <NumberField label="Build Points" value={skill.buildPoints} onChange={(buildPoints) => onChange({ ...skill, buildPoints })} />
+          {skill.function === 'Passive' ? (
+            <>
+              <NumberField label="Static Magnitude" value={skill.magnitude} onChange={(magnitude) => onChange({ ...skill, magnitude })} />
+              <NumberField label="Remainder BP" value={skill.remainder} onChange={(remainder) => onChange({ ...skill, remainder })} />
+            </>
+          ) : <NumberField label="Skill Total" value={skill.total} onChange={(total) => onChange({ ...skill, total })} />}
+        </div>
+        <label>Description
+          <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
+        </label>
+        <TagList tags={skill.tags} categories={categories} onChange={(tags) => onChange({ ...skill, tags })} />
+        <button type="button" className="text-button" onClick={onRemove}>Remove Skill</button>
+      </div>
+    </details>
+  )
+}
+
+function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void }) {
+  return (
+    <details className="sheet-item" open>
+      <summary>{flaw.name || 'New Flaw'}</summary>
+      <div className="sheet-fields">
+        <div className="sheet-grid">
+          <label>Flaw name
+            <input required value={flaw.name} onChange={(event) => onChange({ ...flaw, name: event.target.value })} />
+          </label>
+          <NumberField label="Flaw Points" value={flaw.flawPoints} onChange={(flawPoints) => onChange({ ...flaw, flawPoints })} />
+          <NumberField label="Static Magnitude" value={flaw.magnitude} onChange={(magnitude) => onChange({ ...flaw, magnitude })} />
+        </div>
+        <label>Description
+          <textarea value={flaw.description} onChange={(event) => onChange({ ...flaw, description: event.target.value })} />
+        </label>
+        <TagList tags={flaw.tags} categories={['Flaw']} onChange={(tags) => onChange({ ...flaw, tags })} />
+        {flaw.bane ? (
+          <TagFields tag={flaw.bane}
+            onChange={(bane) => onChange({ ...flaw, bane })}
+            onRemove={() => onChange({ ...flaw, bane: null })}
+          />
+        ) : <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Bane Tag</button>}
+        <button type="button" className="text-button" onClick={onRemove}>Remove Flaw</button>
+      </div>
+    </details>
+  )
+}
+
+export function BuildSheet({ character, onSave, onCancel, onDirtyChange }: {
+  character: Character
+  onSave: (base: Character, name: string, sheet: CharacterSheet) => Promise<void>
+  onCancel: (reload: boolean) => Promise<void>
+  onDirtyChange: Change<boolean>
+}) {
+  const [base] = useState(character)
+  const [name, setName] = useState(character.name)
+  const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
+  const [original] = useState(sheet)
+  const [saving, setSaving] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [error, setError] = useState('')
+  const dirty = name !== base.name || sheet !== original
+
+  useEffect(() => {
+    onDirtyChange(dirty)
+    if (!dirty) return
+    function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      onDirtyChange(false)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [dirty, onDirtyChange])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || conflict) return
+
+    let normalized: string
+    try {
+      normalized = normalizeCharacterName(name)
+    } catch {
+      setError('Enter a character name.')
+      return
+    }
+    if (!isCharacterSheet(sheet)) {
+      setError('Check that Skills, Flaws, Tags, and variables have names and that entered numbers are whole and nonnegative.')
+      return
+    }
+
+    setError('')
+    setSaving(true)
+    try {
+      await onSave(base, normalized, sheet)
+    } catch (failure) {
+      if (failure instanceof CharacterChangedError) {
+        setConflict(true)
+        setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
+      } else {
+        setError('Could not save the sheet on this device. Try again.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function discard() {
+    setSaving(true)
+    try {
+      await onCancel(conflict)
+    } catch {
+      setError('Could not reopen the saved sheet. Your draft is still visible.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="sheet-form" aria-busy={saving} onSubmit={save}>
+      <fieldset disabled={saving} className="sheet-edit">
+        <legend>Build</legend>
+        <p className="sheet-note">Enter the values from your table. The app saves your entries for reference.</p>
+        <section className="panel sheet-fields" aria-label="Character details">
+          <label>Character name
+            <input required value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label>Description
+            <textarea value={sheet.description} onChange={(event) => setSheet({ ...sheet, description: event.target.value })} />
+          </label>
+        </section>
+        <section className="sheet-fields" aria-labelledby="universal-edit">
+          <h2 id="universal-edit">Universal Skills</h2>
+          {(['health', 'stamina'] as const).map((kind) => (
+            <fieldset className="panel sheet-grid" key={kind}>
+              <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
+              <NumberField label="Skill Total" value={sheet[kind].total} onChange={(total) =>
+                setSheet({ ...sheet, [kind]: { ...sheet[kind], total } })
+              } />
+              <NumberField label="Build Points" value={sheet[kind].buildPoints} onChange={(buildPoints) =>
+                setSheet({ ...sheet, [kind]: { ...sheet[kind], buildPoints } })
+              } />
+            </fieldset>
+          ))}
+        </section>
+        <section className="sheet-fields" aria-labelledby="skill-edit">
+          <h2 id="skill-edit">Skills</h2>
+          {sheet.skills.map((skill) => (
+            <SkillFields key={skill.id} skill={skill}
+              onChange={(value) => setSheet({ ...sheet, skills: updateEntry(sheet.skills, value) })}
+              onRemove={() => setSheet({ ...sheet, skills: sheet.skills.filter(({ id }) => id !== skill.id) })}
+            />
+          ))}
+          <button type="button" className="secondary-button" onClick={() =>
+            setSheet({ ...sheet, skills: [...sheet.skills, {
+              id: crypto.randomUUID(), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
+            }] })
+          }>Add Skill</button>
+        </section>
+        <section className="sheet-fields" aria-labelledby="flaw-edit">
+          <h2 id="flaw-edit">Flaws</h2>
+          {sheet.flaws.map((flaw) => (
+            <FlawFields key={flaw.id} flaw={flaw}
+              onChange={(value) => setSheet({ ...sheet, flaws: updateEntry(sheet.flaws, value) })}
+              onRemove={() => setSheet({ ...sheet, flaws: sheet.flaws.filter(({ id }) => id !== flaw.id) })}
+            />
+          ))}
+          <button type="button" className="secondary-button" onClick={() =>
+            setSheet({ ...sheet, flaws: [...sheet.flaws, {
+              id: crypto.randomUUID(), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
+            }] })
+          }>Add Flaw</button>
+        </section>
+      </fieldset>
+      {error && <p role="alert" className="notice">{error}</p>}
+      <div className="backup-actions">
+        <button className="primary-button" disabled={saving || conflict}>{saving ? 'Saving…' : 'Save sheet'}</button>
+        <button type="button" className="secondary-button" disabled={saving} onClick={discard}>
+          {dirty || conflict ? 'Discard draft' : 'Cancel'}
+        </button>
+      </div>
+    </form>
+  )
+}

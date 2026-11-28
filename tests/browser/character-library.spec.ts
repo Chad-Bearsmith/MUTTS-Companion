@@ -11,16 +11,17 @@ async function create(page: Page, name: string) {
 
 async function rename(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character name' }).fill(name)
-  await page.getByRole('button', { name: 'Save name' }).click()
+  await page.getByRole('button', { name: 'Save sheet' }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
 }
 
 test('reopens two renamed characters after an offline reload', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await create(page, 'Rowan')
-  const rowanUrl = page.url()
   await rename(page, 'Rowan Vale')
+  const rowanUrl = page.url()
   await page.getByRole('link', { name: 'Characters', exact: false }).click()
   await create(page, 'Aster')
   await rename(page, 'Aster Reed')
@@ -49,9 +50,136 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
 
   await rename(page, 'Rowan Vale')
   await staleTab.getByRole('textbox', { name: 'Character name' }).fill('Rowan Moss')
-  await staleTab.getByRole('button', { name: 'Save name' }).click()
+  await staleTab.getByRole('button', { name: 'Save sheet' }).click()
   await expect(staleTab.getByRole('alert')).toContainText('changed in another tab')
-  await expect(staleTab.getByRole('heading', { name: 'Rowan Vale', exact: true })).toBeVisible()
   await expect(staleTab.getByRole('textbox', { name: 'Character name' })).toHaveValue('Rowan Moss')
+  await expect(staleTab.getByRole('button', { name: 'Save sheet' })).toBeDisabled()
+  await staleTab.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(staleTab.getByRole('heading', { name: 'Rowan Vale', exact: true })).toBeVisible()
+  await staleTab.getByRole('link', { name: 'Open Build' }).click()
   await rename(staleTab, 'Rowan Moss')
+})
+
+test('Build saves a manual sheet for offline Play and allows a confirmed duplicate deletion', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await create(page, 'Ilex')
+  await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total').fill('150')
+  const discardPrompt = page.waitForEvent('dialog')
+  await page.evaluate(() => window.history.back())
+  const dialog = await discardPrompt
+  expect(dialog.message()).toContain('Discard unsaved changes')
+  await dialog.dismiss()
+  await expect(page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total')).toHaveValue('150')
+  await page.getByRole('group', { name: 'Stamina', exact: true }).getByLabel('Skill Total').fill('30')
+  const skills = page.getByRole('region', { name: 'Skills', exact: true })
+  await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.getByLabel('Skill name').fill('Strike')
+  await skills.getByLabel('Skill Total').fill('76')
+  for (const [label, category] of [['0', 'Range'], ['Fire', 'Damage'], ['Attack', 'Effect'], ['Homebrew', '']]) {
+    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    const tag = skills.getByRole('group', { name: 'Tag', exact: true }).last()
+    await tag.getByLabel('Tag label').fill(label)
+    await tag.getByLabel('Category').selectOption(category)
+  }
+  await skills.getByRole('button', { name: 'Add variable' }).last().click()
+  await skills.getByLabel('Variable name').fill('X')
+  await skills.getByLabel('Variable value').fill('Cipher')
+
+  await skills.getByRole('button', { name: 'Add Skill' }).click()
+  const passive = skills.locator('details').last()
+  await passive.getByLabel('Skill name').fill('Tireless')
+  await passive.getByLabel('Function').selectOption('Passive')
+  await passive.getByLabel('Static Magnitude').fill('10')
+  await passive.getByLabel('Remainder BP').fill('3')
+  await passive.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await passive.getByLabel('Tag label').fill('Reduce Fatigue')
+  await passive.getByLabel('Category').selectOption('Boon')
+
+  const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
+  await flaws.getByRole('button', { name: 'Add Flaw' }).click()
+  await flaws.getByLabel('Flaw name').fill('Slow to Act')
+  await flaws.getByLabel('Flaw Points').fill('55')
+  await flaws.getByLabel('Static Magnitude').fill('10')
+  await flaws.getByRole('button', { name: 'Add Bane Tag' }).click()
+  await flaws.getByLabel('Bane label').fill('Hinder Initiative')
+
+  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('150', { exact: true })).toBeVisible()
+  await expect(page.getByRole('spinbutton')).toHaveCount(0)
+  await page.getByText('76 Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
+  await expect(page.getByText('[Homebrew] · X = Cipher')).toBeVisible()
+  await page.getByText('Tireless [Passive] – Magnitude 10 [Reduce Fatigue]').click()
+  await expect(page.getByText('Remainder BP 3')).toBeVisible()
+  await page.getByText('Slow to Act [Flaw] – Magnitude 10 [Hinder Initiative]').click()
+  await expect(page.getByText('Flaw Points 55')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  await page.getByRole('button', { name: 'Duplicate character' }).click()
+  await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
+  await expect(page.getByText('150', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete character' }).click()
+  await page.getByRole('button', { name: 'Keep character' }).click()
+  await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete character' }).click()
+  await page.getByRole('button', { name: 'Confirm deletion' }).click()
+  await expect(page.getByRole('link', { name: 'Ilex', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ilex (copy)' })).toHaveCount(0)
+})
+
+test('a character saved before sheets were added still opens and can be edited', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible()
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('mutts-companion', 1)
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const database = open.result
+      const transaction = database.transaction('characters', 'readwrite')
+      transaction.oncomplete = () => {
+        database.close()
+        resolve()
+      }
+      transaction.onabort = () => reject(transaction.error)
+      transaction.objectStore('characters').add({
+        id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82',
+        name: 'Earlier character',
+        revision: 1,
+        createdAt: '2026-11-27T01:00:00.000Z',
+        updatedAt: '2026-11-27T01:00:00.000Z',
+      })
+    }
+  }))
+  await page.reload()
+  await page.getByRole('link', { name: 'Earlier character', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Open Build' }).click()
+  const health = page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total')
+  await expect(health).toHaveValue('')
+  await health.fill('60')
+  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await expect(page.getByText('60', { exact: true })).toBeVisible()
+})
+
+test('deletion in another tab preserves the unsaved Build draft until discarded', async ({ page, context }) => {
+  await page.goto('/')
+  await create(page, 'Ilex')
+  const playUrl = page.url().replace(/\/build$/, '')
+  await page.getByRole('textbox', { name: 'Character name' }).fill('Unsaved name')
+
+  const otherTab = await context.newPage()
+  await otherTab.goto(playUrl)
+  await otherTab.getByRole('button', { name: 'Delete character' }).click()
+  await otherTab.getByRole('button', { name: 'Confirm deletion' }).click()
+  await expect(otherTab.getByRole('heading', { name: 'Your library' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await expect(page.getByRole('alert')).toContainText('Your draft is still visible')
+  await expect(page.getByRole('textbox', { name: 'Character name' })).toHaveValue('Unsaved name')
+  await page.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ilex', exact: true })).toHaveCount(0)
 })

@@ -159,6 +159,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
               {preview.entries.map(({ character, existing, replace }) => (
                 <li key={character.id}>
                   <strong>{character.name}</strong>
+                  <p>{character.sheet.skills.length} Skills · {character.sheet.flaws.length} Flaws</p>
                   {existing ? (
                     <>
                       <p>Matches saved character <b>{existing.name}</b>. {replace ? 'Will replace saved character.' : 'Will import as a copy.'}</p>

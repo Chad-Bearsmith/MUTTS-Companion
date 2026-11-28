@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
+import { emptySheet } from '../src/domain/sheet.ts'
 
 const character = {
   id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82',
@@ -13,7 +14,7 @@ const character = {
 test('backup round-trips records created before rules and pack fields existed', async () => {
   const { id, name, createdAt, updatedAt } = character
   const restored = await readBackup(backupFile([character]))
-  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [] }])
+  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: emptySheet() }])
 })
 
 test('backup preserves an exact rules revision', async () => {
@@ -26,7 +27,7 @@ test('invalid, unsupported and duplicate backups are rejected before restore', (
   const [record] = backup.characters
 
   assert.throws(() => parseBackup('{'), /valid JSON/)
-  assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 2 })), /unsupported format version/)
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 99 })), /unsupported format version/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [record, record] })), /duplicate character IDs/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, updatedAt: 'yesterday' }] })), /invalid character data/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, packLocks: [{}] }] })), /packs that this version cannot restore/)
@@ -36,4 +37,16 @@ test('invalid, unsupported and duplicate backups are rejected before restore', (
 test('the file limit is checked before parsing and malformed UTF-8 is rejected', async () => {
   await assert.rejects(readBackup(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)])), /5 MiB/)
   await assert.rejects(readBackup(new Blob([new Uint8Array([0xc3, 0x28])])), /UTF-8/)
+})
+
+test('version 1 exports open with a blank sheet; invalid nested version 2 records fail safely', () => {
+  const backup = createBackup([character])
+  const { sheet, ...legacyRecord } = backup.characters[0]
+  const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
+  assert.equal(legacy.schemaVersion, 2)
+  assert.deepEqual(legacy.characters[0].sheet, emptySheet())
+  assert.throws(() => parseBackup(JSON.stringify({
+    ...backup,
+    characters: [{ ...legacyRecord, sheet: { ...sheet, health: { total: -1, buildPoints: 10 } } }],
+  })), /invalid sheet data/)
 })

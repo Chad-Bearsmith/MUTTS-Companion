@@ -2,6 +2,9 @@ import type { BackupCharacter } from '../domain/backup'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 
+import { emptySheet } from '../domain/sheet'
+import type { CharacterSheet } from '../domain/sheet'
+
 const storeName = 'characters'
 const databaseVersion = 1
 
@@ -74,6 +77,7 @@ export function createCharacter(input: string): Promise<Character> {
     revision: 1,
     createdAt: now,
     updatedAt: now,
+    sheet: emptySheet(),
   }
 
   return transact('readwrite', (store, done) => {
@@ -82,22 +86,45 @@ export function createCharacter(input: string): Promise<Character> {
   })
 }
 
-export function renameCharacter(id: string, revision: number, input: string): Promise<Character> {
-  const name = normalizeCharacterName(input)
-
+function changeCharacter<T>(
+  record: Character,
+  change: (current: Character, store: IDBObjectStore) => T,
+): Promise<T> {
   return transact('readwrite', (store, done, abort) => {
-    const request = store.get(id)
+    const request = store.get(record.id)
     request.onsuccess = () => {
       const saved: Character | undefined = request.result
-      if (!saved || saved.revision !== revision) {
-        abort(new CharacterChangedError('This character changed in another tab. Review the saved name and try again.'))
+      if (!saved || saved.revision !== record.revision) {
+        abort(new CharacterChangedError('This character changed in another tab. Reopen it to review the latest version.'))
         return
       }
-
-      const character = { ...saved, name, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
-      store.put(character)
-      done(character)
+      done(change(saved, store))
     }
+  })
+}
+
+export function saveCharacter(record: Character, name: string, sheet: CharacterSheet): Promise<Character> {
+  const normalized = normalizeCharacterName(name)
+  return changeCharacter(record, (saved, store) => {
+    const character = { ...saved, name: normalized, sheet, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+    store.put(character)
+    return character
+  })
+}
+
+export function duplicateCharacter(record: Character): Promise<Character> {
+  return changeCharacter(record, (saved, store) => {
+    const now = new Date().toISOString()
+    const copy = { ...saved, id: crypto.randomUUID(), name: `${saved.name} (copy)`, revision: 1, createdAt: now, updatedAt: now }
+    store.add(copy)
+    return copy
+  })
+}
+
+export function deleteCharacter(record: Character): Promise<string> {
+  return changeCharacter(record, (saved, store) => {
+    store.delete(saved.id)
+    return saved.id
   })
 }
 
