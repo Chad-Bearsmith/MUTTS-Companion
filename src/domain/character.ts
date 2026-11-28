@@ -4,6 +4,8 @@ export interface Character {
   revision: number
   createdAt: string
   updatedAt: string
+  rulesRevision?: string | null
+  packLocks?: []
 }
 
 export function normalizeCharacterName(input: string): string {

@@ -2,7 +2,7 @@
 
 A mobile-first, offline-first companion for in-person play of MUTTS (Modular Universal Tag-based Tabletop System). It complements physical dice and tabletop interaction rather than replacing them with a virtual tabletop.
 
-**Status:** The Phase 1 shell supports creating, renaming and reopening local characters.
+**Status:** The Phase 1 shell supports creating, renaming and reopening local characters, plus JSON backup and restore.
 
 ## Run locally
 
@@ -16,6 +16,12 @@ npm run dev
 To try offline access, run `npm run build` followed by `npm run preview`. Open the local preview and wait for **Ready offline** before disconnecting or reloading. Character records are stored in the current browser profile and origin.
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` for the project checks. To run the Chromium checks, install the test browser with `npx playwright install chromium` and run `npm run test:browser`. Set `MUTTS_CHROMIUM_PATH` to use an existing Chromium executable.
+
+## Backup and restore
+
+Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
+
+Backup schema version 1 stores character IDs, names, and timestamps. This milestone reserves fields for a rules revision and an empty list of pack locks. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
 
 ## Start here
 

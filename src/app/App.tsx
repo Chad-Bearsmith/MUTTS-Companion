@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
 import { CharacterChangedError, createCharacter, listCharacters, renameCharacter } from '../storage/characters'
+import { Backups, ExportBackupButton } from './Backups'
 import { OfflineStatus } from './OfflineStatus'
 
 const characterRoute = '#/character/'
@@ -98,13 +99,14 @@ export function App() {
     if (ready) heading.current?.focus()
   }, [activeId, ready])
 
-  function updateLibrary(record: Character) {
-    setCharacters((current) => [...(current ?? []).filter((item) => item.id !== record.id), record])
+  function updateLibrary(records: Character[]) {
+    const restoredIds = new Set(records.map(({ id }) => id))
+    setCharacters((current) => [...(current ?? []).filter(({ id }) => !restoredIds.has(id)), ...records])
   }
 
   async function add(name: string) {
     const record = await createCharacter(name)
-    updateLibrary(record)
+    updateLibrary([record])
     window.location.hash = characterRoute + record.id
     // Browsers may decline this request. Local saves still work.
     void navigator.storage?.persist?.().catch(() => {})
@@ -112,7 +114,7 @@ export function App() {
 
   async function rename(record: Character, name: string) {
     try {
-      updateLibrary(await renameCharacter(record.id, record.revision, name))
+      updateLibrary([await renameCharacter(record.id, record.revision, name)])
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
@@ -162,6 +164,9 @@ export function App() {
               initialName={active.name}
               onSave={(name) => rename(active, name)}
             />
+            <div className="character-backup">
+              <ExportBackupButton label="Export character" characterId={active.id} />
+            </div>
           </section>
         ) : activeId ? (
           <p role="status">This character could not be found on this device.</p>
@@ -191,6 +196,7 @@ export function App() {
                 <p className="empty-state">Create a character to add it to your library.</p>
               )}
             </section>
+            <Backups onRestore={updateLibrary} />
           </>
         )}
         <footer>Characters are stored in this browser. Clearing site data can remove them.</footer>
