@@ -24,11 +24,25 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
 
   function copy() {
     if (!selected || selected.category === 'Function') return
+    const { id, contentVersion, rulesRevision, source } = coreReference.manifest
     onCopy({
       id: crypto.randomUUID(),
       label: selected.label,
       category: selected.category,
       variables: selected.parameters.map(({ name }) => ({ name, value: '' })),
+      reference: {
+        packId: id,
+        contentVersion,
+        rulesRevision,
+        definitionId: selected.id,
+        snapshot: {
+          label: selected.label,
+          description: selected.ruleText ?? selected.summary ?? '',
+          section: selected.section,
+          printedCost: referenceCost(selected),
+          attribution: `${source.title} by ${source.attribution} · ${source.license} · Formatting adapted`,
+        },
+      },
     })
     setOpen(false)
     setQuery('')
@@ -60,7 +74,7 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
           </label>
           {selected && <p>{selected.ruleText ?? selected.summary}</p>}
           <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
-          <p className="sheet-note">The copy is editable. Check compatibility and enter costs and variables at the table.</p>
+          <p className="sheet-note">The Tag stays linked to this library version. You can edit its display label and fill in its variables.</p>
         </section>
       )}
     </div>

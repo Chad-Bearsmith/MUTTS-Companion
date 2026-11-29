@@ -4,7 +4,7 @@ import type { Character } from '../domain/character'
 import { emptyPlay } from '../domain/play'
 import type { PlayState } from '../domain/play'
 
-import { emptySheet } from '../domain/sheet'
+import { emptySheet, sheetPackLocks } from '../domain/sheet'
 import type { CharacterSheet } from '../domain/sheet'
 
 const storeName = 'characters'
@@ -113,7 +113,7 @@ export function saveCharacter(record: Character, name: string, sheet: CharacterS
       ...saved.play,
       independent: saved.play.independent.filter(({ id }) => ids.has(id)),
     }
-    const character = { ...saved, name: normalized, sheet, play, revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+    const character = { ...saved, name: normalized, sheet, play, packLocks: sheetPackLocks(sheet), revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     store.put(character)
     return character
   })

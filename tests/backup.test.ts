@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
 import { baseThresholds, editEntity, emptyPlay, startSession } from '../src/domain/play.ts'
 import { emptySheet } from '../src/domain/sheet.ts'
+import type { ManualTag } from '../src/domain/sheet.ts'
 
 const character = {
   id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82',
@@ -31,7 +32,7 @@ test('invalid, unsupported and duplicate backups are rejected before restore', (
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 99 })), /unsupported format version/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [record, record] })), /duplicate character IDs/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, updatedAt: 'yesterday' }] })), /invalid character data/)
-  assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, packLocks: [{}] }] })), /packs that this version cannot restore/)
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, packLocks: [{}] }] })), /invalid Tag pack references/)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, characters: [{ ...record, skills: [] }] })), /unsupported fields/)
 })
 
@@ -45,12 +46,51 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 4)
+  assert.equal(legacy.schemaVersion, 5)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
     characters: [{ ...legacyRecord, sheet: { ...sheet, health: { total: -1, buildPoints: 10 } } }],
   })), /invalid sheet data/)
+})
+
+test('version 5 preserves exact nested Tag pins and fails safely if the locks do not match', () => {
+  const lock = { packId: 'mutts.core', contentVersion: '0.9.0', rulesRevision: `sha256:${'a'.repeat(64)}` }
+  const bane: ManualTag = {
+    id: '58030393-fad6-4760-acc2-b8da2e85cde8', label: 'Slow me down', category: 'Bane', variables: [],
+    reference: {
+      ...lock, definitionId: 'flaw-bane.hinder-initiative',
+      snapshot: {
+        label: 'Hinder Initiative', description: 'This Flaw applies Hinder Initiative.',
+        section: 'Flaw Tags → Bane Tags', printedCost: '5 Flaw Points', attribution: 'MUTTS',
+      },
+    },
+  }
+  const sheet = emptySheet()
+  sheet.skills.push({
+    id: 'e520c941-ccc4-4ed7-9394-057bdadfffb3', name: 'Scout', description: '', buildPoints: 75,
+    function: 'Independent', total: 25, tags: [],
+    entity: {
+      skills: [], flawAllowance: 75,
+      flaws: [{ id: 'f63dd924-0705-4df0-b5a7-a120b9e8796f', name: 'Slow to Act', description: '', flawPoints: 55, magnitude: 10, tags: [], bane }],
+    },
+  })
+  const backup = createBackup([{ ...character, sheet }])
+  assert.deepEqual(backup.characters[0].packLocks, [lock])
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).characters[0].sheet, sheet)
+
+  for (const packLocks of [[], [lock, lock], [{ ...lock, contentVersion: '1.0.0' }]]) {
+    assert.throws(() => parseBackup(JSON.stringify({
+      ...backup, characters: [{ ...backup.characters[0], packLocks }],
+    })), /mismatched Tag pack references/)
+  }
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 4 })), /mismatched Tag pack references/)
+
+  delete bane.reference
+  const manual = createBackup([{ ...character, sheet }])
+  const legacy = parseBackup(JSON.stringify({ ...manual, schemaVersion: 4 }))
+  assert.deepEqual(legacy.characters[0].sheet, sheet)
+  assert.deepEqual(legacy.characters[0].packLocks, [])
 })
 
 test('version 3 preserves Independent builds and rejects nested Independent Skills', async () => {

@@ -240,6 +240,8 @@ footer { margin-top: 2rem; line-height: 1.5; }
 }
 .sheet-item > summary { padding: .7rem .85rem; min-height: 44px; cursor: pointer; font-weight: 650; }
 .sheet-item > .sheet-fields { padding: .65rem .85rem 1rem; border-top: 1px solid var(--line); }
+.cost-lines { margin: 0; padding-inline-start: 1.25rem; }
+.cost-lines li + li { margin-top: .35rem; }
 .tag-fields, .tag-variable { min-width: 0; border: 1px solid var(--line); border-radius: .45rem; margin: 0; }
 .tag-variable { margin-top: .65rem; }
 .tag-bindings { margin: 0; padding-left: 1.2rem; }

@@ -2,17 +2,17 @@ import type { Character } from './character.ts'
 import { emptyPlay } from './play.ts'
 import type { PlayState } from './play.ts'
 import { isPlayState } from './play-validation.ts'
-import { emptySheet } from './sheet.ts'
-import type { CharacterSheet } from './sheet.ts'
-import { containsOnly, isCharacterSheet, isObject, uuid } from './sheet-validation.ts'
+import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
+import type { CharacterSheet, PackLock } from './sheet.ts'
+import { containsOnly, isCharacterSheet, isObject, isPackLock, uuid } from './sheet-validation.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 4
+const schemaVersion = 5
 const maxBytes = 5 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
-  packLocks: []
+  packLocks: PackLock[]
   sheet: CharacterSheet
   play: PlayState
 }
@@ -32,7 +32,7 @@ function isTimestamp(value: unknown): value is string {
   return Number.isFinite(time) && new Date(time).toISOString() === value
 }
 
-function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4): BackupCharacter {
+function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 | 5): BackupCharacter {
   const fields = ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks']
   if (version > 1) fields.push('sheet')
   if (version >= 4) fields.push('play')
@@ -49,17 +49,22 @@ function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4):
     throw new BackupError(`Character ${index + 1} contains invalid character data.`)
   }
 
-  if (packLocks.length > 0) {
-    throw new BackupError('This backup references game content packs that this version cannot restore.')
-  }
-
   const sheet = version === 1 ? emptySheet() : value.sheet
   if (!isCharacterSheet(sheet, version >= 3)) {
     throw new BackupError(`Character ${index + 1} contains invalid sheet data.`)
   }
+  const expectedLocks = sheetPackLocks(sheet)
+  if (!packLocks.every(isPackLock)) {
+    throw new BackupError(`Character ${index + 1} has invalid Tag pack references.`)
+  }
+  const keys = new Set(packLocks.map(packLockKey))
+  if ((version < 5 && expectedLocks.length > 0) || keys.size !== packLocks.length ||
+      expectedLocks.length !== keys.size || !expectedLocks.every((lock) => keys.has(packLockKey(lock)))) {
+    throw new BackupError(`Character ${index + 1} has invalid or mismatched Tag pack references.`)
+  }
   const play = version >= 4 ? value.play : emptyPlay()
   if (!isPlayState(play, sheet)) throw new BackupError(`Character ${index + 1} contains invalid play data.`)
-  return { id, name, createdAt, updatedAt, rulesRevision, packLocks: [], sheet, play }
+  return { id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play }
 }
 
 export function createBackup(characters: readonly Character[]): CharacterBackup {
@@ -67,14 +72,14 @@ export function createBackup(characters: readonly Character[]): CharacterBackup 
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
-    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play }) => ({
+    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, sheet = emptySheet(), play }) => ({
       id,
       name,
       createdAt,
       updatedAt,
       rulesRevision: rulesRevision ?? null,
-      packLocks: packLocks ?? [],
-      sheet: sheet ?? emptySheet(),
+      packLocks: sheetPackLocks(sheet),
+      sheet,
       play: play ?? emptyPlay(),
     })),
   }
@@ -92,7 +97,7 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (version !== 1 && version !== 2 && version !== 3 && version !== schemaVersion) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== schemaVersion) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   if (!containsOnly(value, ['format', 'schemaVersion', 'exportedAt', 'characters']) ||

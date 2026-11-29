@@ -10,7 +10,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   for (const [name, total] of [['Scout', '25'], ['Sentry', '34']]) {
     await skills.getByRole('button', { name: 'Add Skill' }).click()
-    const skill = skills.locator('details').last()
+    const skill = skills.locator(':scope > details').last()
     await skill.getByLabel('Skill name').fill(name)
     await skill.getByLabel('Function').selectOption('Independent')
     await skill.getByLabel('Skill Total (Health)').fill(total)
@@ -24,7 +24,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.getByRole('link', { name: 'Open Build' }).click()
   await page.getByLabel('Creation Flaw BP allowance').fill('75')
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  const strike = skills.locator('details').last()
+  const strike = skills.locator(':scope > details').last()
   await strike.getByLabel('Skill name').fill('IndependentCounterattack')
   await strike.getByLabel('Skill Total', { exact: true }).fill('70')
   await expect(strike.getByLabel('Function').locator('option', { hasText: 'Independent' })).toHaveCount(0)
@@ -35,7 +35,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await tag.getByLabel('Category').selectOption(category)
   }
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  const passive = skills.locator('details').last()
+  const passive = skills.locator(':scope > details').last()
   await passive.getByLabel('Skill name').fill('Steady footing')
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByLabel('Static Magnitude').fill('6')

@@ -7,11 +7,29 @@ export const tagCategories = [
 ] as const
 export type TagCategory = typeof tagCategories[number]
 
+export interface PackLock {
+  packId: string
+  contentVersion: string
+  rulesRevision: string
+}
+
+export interface TagReference extends PackLock {
+  definitionId: string
+  snapshot: {
+    label: string
+    description: string
+    section: string
+    printedCost: string
+    attribution: string
+  }
+}
+
 export interface ManualTag {
   id: string
   label: string
   category: TagCategory | null
   variables: { name: string; value: string }[]
+  reference?: TagReference
 }
 
 interface SkillFields {
@@ -66,6 +84,33 @@ export interface CharacterSheet {
   stamina: UniversalSkill
   skills: Skill[]
   flaws: Flaw[]
+}
+
+export function packLockKey({ packId, contentVersion, rulesRevision }: PackLock): string {
+  return `${packId}@${contentVersion}/${rulesRevision}`
+}
+
+export function sheetPackLocks(sheet: CharacterSheet): PackLock[] {
+  const locks = new Map<string, PackLock>()
+  function addTags(tags: readonly ManualTag[]) {
+    for (const { reference } of tags) {
+      if (!reference) continue
+      const { packId, contentVersion, rulesRevision } = reference
+      locks.set(packLockKey(reference), { packId, contentVersion, rulesRevision })
+    }
+  }
+  function addBuild(build: CharacterSheet | IndependentBuild) {
+    for (const skill of build.skills) {
+      addTags(skill.tags)
+      if (skill.function === 'Independent' && skill.entity) addBuild(skill.entity)
+    }
+    for (const flaw of build.flaws) {
+      addTags(flaw.tags)
+      if (flaw.bane) addTags([flaw.bane])
+    }
+  }
+  addBuild(sheet)
+  return [...locks.values()]
 }
 
 export function emptySheet(): CharacterSheet {

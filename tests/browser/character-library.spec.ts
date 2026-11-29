@@ -87,7 +87,7 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await skills.getByLabel('Variable value').fill('Cipher')
 
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  const passive = skills.locator('details').last()
+  const passive = skills.locator(':scope > details').last()
   await passive.getByLabel('Skill name').fill('Tireless')
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByLabel('Static Magnitude').fill('10')

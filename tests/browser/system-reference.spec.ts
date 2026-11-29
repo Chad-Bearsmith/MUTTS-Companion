@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { parseBackup } from '../../src/domain/backup'
 
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
   await page.goto('/')
@@ -42,7 +44,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
-test('Build copies a catalog Tag into an editable entry and saves it offline', async ({ page, context }) => {
+test('Build pins a catalog Tag and restores it offline with its cost preview and manual fallback', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await context.setOffline(true)
@@ -55,12 +57,53 @@ test('Build copies a catalog Tag into an editable entry and saves it offline', a
   await skills.getByRole('searchbox', { name: 'Search library Tags' }).fill('Charges')
   await skills.getByRole('combobox', { name: 'Library Tag' }).selectOption('restriction.charges')
   await skills.getByRole('button', { name: 'Copy Tag to Build' }).click()
+  const pin = skills.getByText('Linked Tag · N Charges · mutts.core 1.0.0', { exact: true })
+  await expect(pin).toBeVisible()
   await expect(skills.getByLabel('Tag label')).toHaveValue('N Charges')
   await expect(skills.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('Restriction')
   await expect(skills.getByLabel('Variable name')).toHaveValue('N')
   await skills.getByLabel('Variable value').fill('3')
   await skills.getByLabel('Tag label').fill('3 Charges')
+  await skills.getByText('Cost breakdown · Table review').click()
+  await expect(skills.getByText('3 Charges · -40 BP (reference cost)')).toBeVisible()
+  await expect(skills.getByText('Confirm the credit at the table')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save sheet' }).click()
   await page.getByText(/Test Skill \[Action\].*\[3 Charges\]/).click()
   await expect(page.getByText('[3 Charges] · N = 3')).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export character', exact: true }).click()
+  const file = await readFile(await (await download).path())
+  const [record] = parseBackup(file.toString()).characters
+  expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: '1.0.0' }])
+  expect(record.sheet.skills[0].tags[0].reference?.definitionId).toBe('restriction.charges')
+
+  const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
+  try {
+    const restore = await fresh.newPage()
+    await restore.goto(new URL(page.url()).origin)
+    await expect(restore.getByText('Ready offline', { exact: true })).toBeVisible()
+    await fresh.setOffline(true)
+    await restore.getByLabel('Restore from a JSON backup').setInputFiles({
+      name: 'catalog-tester.json', mimeType: 'application/json', buffer: file,
+    })
+    await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restore.getByRole('link', { name: 'Catalog tester', exact: true }).click()
+    await restore.getByRole('link', { name: 'Open Build' }).click()
+    await expect(restore.getByText('Linked Tag · N Charges · mutts.core 1.0.0', { exact: true })).toBeVisible()
+    await expect(restore.getByLabel('Variable value')).toHaveValue('3')
+    await restore.getByRole('button', { name: 'Make manual Tag' }).click()
+    await expect(restore.getByRole('button', { name: 'Add variable' })).toBeVisible()
+    await restore.getByRole('button', { name: 'Save sheet' }).click()
+    await expect(restore.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+    const manualDownload = restore.waitForEvent('download')
+    await restore.getByRole('button', { name: 'Export character', exact: true }).click()
+    const manual = parseBackup(await readFile(await (await manualDownload).path(), 'utf8')).characters[0]
+    expect(manual.packLocks).toEqual([])
+    expect(manual.sheet.skills[0].tags[0]).toMatchObject({ label: '3 Charges', variables: [{ name: 'N', value: '3' }] })
+    expect(manual.sheet.skills[0].tags[0].reference).toBeUndefined()
+  } finally {
+    await fresh.close()
+  }
 })

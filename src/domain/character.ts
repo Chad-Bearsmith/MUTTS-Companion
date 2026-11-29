@@ -1,5 +1,5 @@
 import type { PlayState } from './play.ts'
-import type { CharacterSheet } from './sheet.ts'
+import type { CharacterSheet, PackLock } from './sheet.ts'
 
 export interface Character {
   id: string
@@ -8,7 +8,7 @@ export interface Character {
   createdAt: string
   updatedAt: string
   rulesRevision?: string | null
-  packLocks?: []
+  packLocks?: PackLock[]
   sheet?: CharacterSheet
   play?: PlayState
 }

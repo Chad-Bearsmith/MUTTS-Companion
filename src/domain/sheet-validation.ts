@@ -1,5 +1,5 @@
 import { skillFunctions, tagCategories } from './sheet.ts'
-import type { CharacterSheet, Flaw, IndependentBuild, ManualTag, Skill, SubordinateSkill, UniversalSkill } from './sheet.ts'
+import type { CharacterSheet, Flaw, IndependentBuild, ManualTag, PackLock, Skill, SubordinateSkill, TagReference, UniversalSkill } from './sheet.ts'
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -32,8 +32,32 @@ export function isList<T extends { id: string }>(value: unknown, valid: (entry: 
     new Set(value.map((entry) => entry.id)).size === value.length
 }
 
+const lockFields = ['packId', 'contentVersion', 'rulesRevision']
+
+function hasPackFields(value: Record<string, unknown>) {
+  return typeof value.packId === 'string' && /^[a-z][a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value.packId) &&
+    typeof value.contentVersion === 'string' && /^\d+\.\d+\.\d+$/.test(value.contentVersion) &&
+    typeof value.rulesRevision === 'string' && /^sha256:[a-f0-9]{64}$/.test(value.rulesRevision)
+}
+
+export function isPackLock(value: unknown): value is PackLock {
+  return hasShape(value, lockFields) && hasPackFields(value)
+}
+
+function isTagReference(value: unknown): value is TagReference {
+  return hasShape(value, [...lockFields, 'definitionId', 'snapshot']) && hasPackFields(value) &&
+    typeof value.definitionId === 'string' && /^[a-z][a-z0-9-]+\.[a-z][a-z0-9-]+$/.test(value.definitionId) &&
+    hasShape(value.snapshot, ['label', 'description', 'section', 'printedCost', 'attribution']) &&
+    Object.values(value.snapshot).every(isNamed)
+}
+
 function isTag(value: unknown): value is ManualTag {
-  return hasShape(value, ['id', 'label', 'category', 'variables']) &&
+  const fields = ['id', 'label', 'category', 'variables']
+  if (isObject(value) && Object.hasOwn(value, 'reference')) {
+    if (!isTagReference(value.reference) || value.category === null) return false
+    fields.push('reference')
+  }
+  return hasShape(value, fields) &&
     isId(value.id) && isNamed(value.label) &&
     (value.category === null || tagCategories.some((category) => category === value.category)) &&
     Array.isArray(value.variables) && value.variables.every((variable: unknown) =>

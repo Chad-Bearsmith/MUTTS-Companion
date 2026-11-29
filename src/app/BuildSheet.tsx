@@ -5,6 +5,9 @@ import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
+import { skillCost, flawCost } from '../library/build-cost'
+import { coreReference } from '../library/core'
+import { BuildCostPreview } from './BuildCostPreview'
 import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterChangedError } from '../storage/characters'
 
@@ -51,9 +54,20 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   onChange: Change<ManualTag>
   onRemove: () => void
 }) {
+  const { reference } = tag
   return (
     <fieldset className="tag-fields">
       <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
+      {reference && (
+        <details className="sheet-item">
+          <summary>Linked Tag · {reference.snapshot.label} · {reference.packId} {reference.contentVersion}</summary>
+          <div className="sheet-fields">
+            <p>{reference.snapshot.description}</p>
+            <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
+            <p className="sheet-note">{reference.snapshot.section} · {reference.snapshot.attribution}</p>
+          </div>
+        </details>
+      )}
       <div className="sheet-grid">
         <label>{tag.category === 'Bane' && !categories ? 'Bane label' : 'Tag label'}
           <input required value={tag.label} onChange={(event) => onChange({ ...tag, label: event.target.value })} />
@@ -62,6 +76,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           <label>Category
             <select
               value={tag.category ?? ''}
+              disabled={Boolean(reference)}
               onChange={(event) => {
                 const category = tagCategories.find((item) => item === event.target.value) ?? null
                 onChange({ ...tag, category })
@@ -80,6 +95,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
             <label>Variable name
               <input
                 required
+                readOnly={Boolean(reference)}
                 value={variable.name}
                 onChange={(event) => onChange({
                   ...tag,
@@ -97,15 +113,22 @@ function TagFields({ tag, categories, onChange, onRemove }: {
               />
             </label>
           </div>
-          <button type="button" className="text-button" onClick={() =>
+          {!reference && <button type="button" className="text-button" onClick={() =>
             onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
-          }>Remove variable</button>
+          }>Remove variable</button>}
         </fieldset>
       ))}
       <div className="backup-actions">
-        <button type="button" className="secondary-button" onClick={() =>
-          onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
-        }>Add variable</button>
+        {reference ? (
+          <button type="button" className="secondary-button" onClick={() => {
+            const { id, label, category, variables } = tag
+            onChange({ id, label, category, variables })
+          }}>Make manual Tag</button>
+        ) : (
+          <button type="button" className="secondary-button" onClick={() =>
+            onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
+          }>Add variable</button>
+        )}
         <button type="button" className="text-button" onClick={onRemove}>Remove Tag</button>
       </div>
     </fieldset>
@@ -178,6 +201,7 @@ function SkillFields({ skill, functions, hasPlayState, onChange, onRemove }: {
           <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
         </label>
         <TagList tags={skill.tags} categories={categories} functionTag={skill.function} onChange={(tags) => onChange({ ...skill, tags })} />
+        <BuildCostPreview cost={skillCost(coreReference, skill)} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <button type="button" className="text-button" onClick={() => {
           if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
@@ -214,6 +238,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
             <CatalogTagPicker categories={['Bane']} onCopy={(bane) => onChange({ ...flaw, bane })} />
           </section>
         )}
+        <BuildCostPreview cost={flawCost(coreReference, flaw)} />
         <button type="button" className="text-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>
