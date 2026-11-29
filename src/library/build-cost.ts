@@ -1,3 +1,4 @@
+import { tagDisplayName } from '../domain/bound-name.ts'
 import { categoryOrder, packLockKey } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
 import type { ContentPack } from './content-pack.ts'
@@ -69,7 +70,7 @@ export function editableTagCost(pack: ReferencePack, tag: ManualTag, installed: 
 }
 
 function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw', installed: readonly ContentPack[]): CostLine {
-  const line = { id: tag.id, label: tag.label || 'Unnamed Tag' }
+  const line = { id: tag.id, label: tagDisplayName(tag) || 'Unnamed Tag' }
   if (!tag.reference) return tag.cost == null ? { ...line, amount: null, note: 'Enter the Tag cost' } : { ...line, amount: tag.cost }
   // Backups carry readable descriptions. Use the bundled definition for arithmetic.
   const definition = pinnedCostDefinition(pack, tag, installed)
@@ -180,5 +181,5 @@ export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly Co
   if (!Number.isSafeInteger(remaining)) return cost
   if (remaining < 25) return { ...cost, message: 'At least 25 Flaw Points must remain to buy Static Magnitude 5.' }
   if (remaining % 5 !== 0) return { ...cost, result: `${remaining} Flaw Points left to spend on Static Magnitude` }
-  return { ...cost, result: `Calculated Static Magnitude ${remaining / 5}` }
+  return { ...cost, staticMagnitude: remaining / 5, result: `Calculated Static Magnitude ${remaining / 5}` }
 }

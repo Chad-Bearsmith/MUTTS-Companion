@@ -185,13 +185,6 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .restore-preview li { padding-block: .85rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .restore-preview li p { margin: .3rem 0; }
 
-.restore-preview .replace-option {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  min-height: 44px;
-}
-
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
@@ -262,7 +255,6 @@ footer { margin-top: 2rem; line-height: 1.5; }
   border: 0;
   text-decoration: underline;
 }
-.tag-edit-button { font-size: .875rem; }
 
 @media (max-width: 30rem) {
   .sheet-edit .sheet-grid { grid-template-columns: minmax(0, 1fr); }
@@ -280,9 +272,6 @@ footer { margin-top: 2rem; line-height: 1.5; }
 }
 
 .play-controls { margin-block: .55rem; }
-.play-check { display: flex !important; align-items: center; flex-wrap: wrap; min-height: 44px; }
-.play-check input { width: 1.25rem; min-height: 1.25rem; flex: none; accent-color: var(--accent); }
-.play-number > label { margin-bottom: .25rem; }
 .play-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
 .play-stepper button { min-width: 44px; padding-inline: .5rem; }
 .play-stepper input { text-align: center; }
@@ -310,7 +299,51 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .tag-parameters dd { margin: 0; }
 
 .character-art { max-width: 100%; max-height: 18rem; object-fit: contain; border-radius: .45rem; }
-.defeated-check { display: flex; align-items: center; gap: .45rem; min-height: 44px; }
-.defeated-check input { width: 1.25rem; min-height: 1.25rem; accent-color: var(--accent); }
 .modifier-notes { font-size: .88rem; color: var(--muted); }
 .skill-actions { padding: 0 .85rem .85rem; }
+
+.checkbox-row { display: inline-flex; gap: .4rem; align-items: center; min-width: 0; }
+.checkbox-row input[type="checkbox"] {
+  appearance: auto;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.skill-heading { display: flex; align-items: center; gap: .5rem; }
+.skill-heading-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.skill-heading-card > .checkbox-row { margin-block-start: .8rem; }
+.skill-heading h3 { margin: 0; }
+.condition-card { padding: .45rem; }
+.condition-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .45rem; }
+.condition-row > .checkbox-row { margin-block-start: .8rem; }
+.inline-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+.number-heading { display: flex; gap: .4rem; align-items: baseline; justify-content: space-between; margin-block-end: .3rem; }
+.number-heading > .checkbox-row { font-size: .875rem; }
+.tag-editor > fieldset { padding: .65rem; border: 0; }
+.tag-editor > fieldset > legend, .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.condition-add form { padding: .65rem; }
+.character-action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .45rem; }
+.character-action-row > div { min-width: 0; overflow-wrap: anywhere; }
+.character-action-row .secondary-button { padding-inline: .35rem; width: 100%; }
+@media (max-width: 30rem) {
+  .compact-play-grid { gap: .4rem; }
+  .compact-play-grid > .panel { padding: .45rem; gap: .4rem; }
+  .compact-play-grid .play-stepper { gap: .2rem; }
+  .compact-play-grid .play-stepper button { min-width: 1.85rem; padding-inline: .25rem; }
+  .compact-play-grid .play-stepper input { padding-inline: .2rem; }
+  .compact-play-grid .modifier-notes { padding-inline-start: .95rem; overflow-wrap: anywhere; }
+  .sheet-edit .universal-build-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

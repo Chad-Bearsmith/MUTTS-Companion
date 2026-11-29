@@ -79,9 +79,9 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   for (const [label, category, cost] of [['0', 'Range', '-10'], ['Fire', 'Damage', '8'], ['Attack', 'Effect', '5'], ['Homebrew', '', '1']]) {
     await skills.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
     const tag = skills.getByRole('group', { name: 'Tag', exact: true }).last()
-    await tag.getByLabel('Tag label').fill(label)
+    await tag.getByLabel('Name', { exact: true }).fill(label)
     await tag.getByLabel('Category').selectOption(category)
-    await tag.getByLabel('Tag cost').fill(cost)
+    await tag.getByLabel('Cost').fill(cost)
   }
   await skills.getByRole('button', { name: 'Add variable' }).last().click()
   await skills.getByLabel('Variable name').fill('X')
@@ -93,9 +93,9 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByLabel('Build Points').fill('63')
   await passive.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
-  await passive.getByLabel('Tag label').fill('Reduce Fatigue')
+  await passive.getByLabel('Name', { exact: true }).fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
-  await passive.getByLabel('Tag cost').fill('0')
+  await passive.getByLabel('Cost').fill('0')
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
@@ -103,7 +103,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByLabel('Flaw Points').fill('55')
   await flaws.getByLabel('Static Magnitude').fill('10')
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
-  await flaws.getByLabel('Bane label').fill('Hinder Initiative')
+  await flaws.getByLabel('Name', { exact: true }).fill('Hinder Initiative')
 
   await page.getByRole('button', { name: 'Save sheet' }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
@@ -119,13 +119,13 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await expect(page.getByText('Flaw Points 55')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  await page.getByRole('button', { name: 'Duplicate character' }).click()
+  await page.getByRole('button', { name: 'Duplicate' }).click()
   await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
   await expect(page.getByText('150', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete character' }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Keep character' }).click()
   await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete character' }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Confirm deletion' }).click()
   await expect(page.getByRole('link', { name: 'Ilex', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ilex (copy)' })).toHaveCount(0)
@@ -174,7 +174,7 @@ test('deletion in another tab preserves the unsaved Build draft until discarded'
 
   const otherTab = await context.newPage()
   await otherTab.goto(playUrl)
-  await otherTab.getByRole('button', { name: 'Delete character' }).click()
+  await otherTab.getByRole('button', { name: 'Delete' }).click()
   await otherTab.getByRole('button', { name: 'Confirm deletion' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Your library' })).toBeVisible()
 

@@ -46,7 +46,7 @@ test('exports an individual character and restores the full library offline into
   await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points').fill('80')
   await page.getByRole('button', { name: 'Save sheet' }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
-  const single = await download(page, 'Export character')
+  const single = await download(page, 'Export')
   expect(single.characters.map(({ name }) => name)).toEqual(['Élan'])
   expect(single.characters[0].sheet.health.buildPoints).toBe(80)
   await library(page)
@@ -76,7 +76,7 @@ test('exports an individual character and restores the full library offline into
 test('ID collisions default to a copy and replacement can preserve the previous version in a file', async ({ page }) => {
   await page.goto('/')
   await create(page, 'Saved name')
-  const backup = await download(page, 'Export character')
+  const backup = await download(page, 'Export')
   backup.characters[0].name = 'Imported name'
   await library(page)
   await select(page, backup)
@@ -100,7 +100,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.goto('/')
   await create(page, 'Saved name')
   const savedUrl = page.url()
-  const backup = await download(page, 'Export character')
+  const backup = await download(page, 'Export')
   await library(page)
 
   await select(page, '{')

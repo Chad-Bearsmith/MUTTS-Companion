@@ -8,7 +8,7 @@ import type { CharacterSheet, PackLock } from '../domain/sheet'
 import { isPlayState } from '../domain/play-validation'
 import { isSelectedPackList } from '../domain/sheet-validation'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
-import { bundledPackEnvironment, conditionCatalogKey, coreReference } from '../library/core'
+import { bundledPackEnvironment, conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '../library/build-cost'
 import type { ContentPack } from '../library/content-pack'
 import { effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
@@ -99,8 +99,10 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
       independent: settings.independent.filter(({ id }) => ids.has(id)),
     }
     if (play && !isPlayState(play, sheet)) throw new CharacterPackError('Check the names and values of your counters and overrides.')
-    const reconciled = reconcileThresholds(play ?? emptyPlay(), sheet, installed)
-    const character = { ...saved, name: normalized, sheet, play: play || reconciled.root.defeated ? reconciled : undefined, packLocks, selectedPacks,
+    const computed = resolveCorePlay(play ?? emptyPlay(), sheet, installed)
+    const reconciled = reconcileThresholds(computed, sheet, installed)
+    const keepPlay = play || reconciled.root.defeated || reconciled.root.effects.length || reconciled.root.trackers.length || reconciled.independent.length
+    const character = { ...saved, name: normalized, sheet, play: keepPlay ? reconciled : undefined, packLocks, selectedPacks,
       revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     store.put(character)
     return character
@@ -148,21 +150,20 @@ export function savePlay(
       }
       const record = saved
       const { revision, sheet = emptySheet() } = record
-      let play: PlayState
-      try {
-        play = change(saved.play ?? emptyPlay())
-      } catch (error) {
-        abort(error instanceof Error ? error : new Error('Could not update play state.'))
-        return
-      }
       function write(installed: readonly ContentPack[]) {
-        const character = { ...record, play: reconcileThresholds(play, sheet, installed),
-          revision: revision + 1, updatedAt: new Date().toISOString() }
-        store.put(character)
-        done(character)
+        try {
+          const play = change(resolveCorePlay(record.play ?? emptyPlay(), sheet, installed))
+          const computed = resolveCorePlay(play, sheet, installed)
+          const reconciled = reconcileThresholds(computed, sheet, installed)
+          const character = { ...record, play: resolveCorePlay(reconciled, sheet, installed),
+            revision: revision + 1, updatedAt: new Date().toISOString() }
+          store.put(character)
+          done(character)
+        } catch (error) {
+          abort(error instanceof Error ? error : new Error('Could not update play state.'))
+        }
       }
-      if (sheet.skills.some((skill) => skill.function === 'Independent' && skill.tags.some(({ reference }) =>
-        reference && !reference.packId.startsWith('mutts.')))) {
+      if (sheetPackLocks(sheet).some(({ packId }) => !packId.startsWith('mutts.'))) {
         const packs = transaction.objectStore(contentPackStore).getAll()
         packs.onsuccess = () => write(packs.result as ContentPack[])
       } else write([])

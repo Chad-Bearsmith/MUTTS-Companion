@@ -1,6 +1,10 @@
 import { useId } from 'react'
+import type { ReactNode } from 'react'
 
-export function PlayNumber({ label, value, onChange, onStep }: {
+export function PlayNumber({ label, value, onChange, onStep, headingAction, disabled, max = Number.MAX_SAFE_INTEGER }: {
+  headingAction?: ReactNode
+  disabled?: boolean
+  max?: number
   label: string
   value: number | null
   onChange: (value: number | null) => void
@@ -9,16 +13,16 @@ export function PlayNumber({ label, value, onChange, onStep }: {
   const id = useId()
   return (
     <div className="play-number">
-      <label htmlFor={id}>{label}</label>
+      <div className="number-heading"><label htmlFor={id}>{label}</label>{headingAction}</div>
       <div className={onStep ? 'play-stepper' : undefined}>
-        {onStep && <button type="button" className="secondary-button" aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
+        {onStep && <button type="button" className="secondary-button" disabled={disabled || value === 0} aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
         <input
           key={value}
           id={id}
           type="number"
           inputMode="numeric"
           min={0}
-          max={Number.MAX_SAFE_INTEGER}
+          max={max} disabled={disabled}
           step={1}
           defaultValue={value ?? ''}
           onKeyDown={(event) => {
@@ -34,7 +38,7 @@ export function PlayNumber({ label, value, onChange, onStep }: {
             if (next !== value) onChange(next)
           }}
         />
-        {onStep && <button type="button" className="secondary-button" aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>}
+        {onStep && <button type="button" className="secondary-button" disabled={disabled || (value !== null && value >= max)} aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>}
       </div>
     </div>
   )

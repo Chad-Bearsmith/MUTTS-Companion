@@ -1,15 +1,17 @@
+import { tagDisplayName } from '../domain/bound-name'
+import { skillTargets } from '../library/automatic-play'
 import { useEffect, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
 import { skillCost } from '../library/build-cost'
 import type { ContentPack } from '../library/content-pack'
-import { conditionCatalogKey, coreReference } from '../library/core'
+import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { findLinkedTag } from '../library/reference'
-import { conditionId, effectTagTarget, effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
+import { conditionId, effectiveThresholds, isEffectActive, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
 import type { ModifiedTotal, ModifierSkill } from '../library/skill-totals'
 import { listInstalledPacks } from '../storage/content-packs'
 import { Conditions, ImprovementMark, PlayCounters } from './EffectAndCounters'
-import type { EditEntity, SkillChoice } from './EffectAndCounters'
+import type { EditEntity } from './EffectAndCounters'
 import { PlayCleanup, PlayControls } from './PlayControls'
 import { PlayNumber } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
@@ -18,7 +20,8 @@ import type { Character } from '../domain/character'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
 
-function tagLabel({ label }: ManualTag) {
+function tagLabel(tag: ManualTag) {
+  const label = tagDisplayName(tag)
   return label.startsWith('[') && label.endsWith(']') ? label : `[${label}]`
 }
 
@@ -68,7 +71,7 @@ function ModifierNotes({ value }: { value: ModifiedTotal }) {
 
 function ContextualTotal({ skill, base, state }: { skill: ModifierSkill; base: number | null; state: EntityPlay }) {
   const [context, setContext] = useState<'ordinary' | 'other-target' | 'initiative'>('ordinary')
-  const available = state.effects.filter(({ active, current }) => active && current > 0)
+  const available = state.effects.filter(isEffectActive)
     .map((effect) => conditionId(effect, conditionCatalogKey))
   const initiative = skill.id === 'stamina' && available.some((id) => id === 'condition.bane.hinder-initiative' || id === 'condition.boon.boost-initiative')
   const blind = !skill.universal && available.includes('condition.bane.blind')
@@ -137,7 +140,7 @@ export function PlaySheet({ character, independent, onChange }: {
   const sheet = character.sheet ?? emptySheet()
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
-  const play = character.play ?? emptyPlay()
+  const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, installed)
   const state = entityPlay(play, independent?.id)
   const healthBase = independent ? skillBase(independent, skillCost(coreReference, independent, installed)).total : universalTotal(sheet.health)
   const staminaBase = universalTotal(sheet.stamina)
@@ -148,15 +151,7 @@ export function PlaySheet({ character, independent, onChange }: {
   const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina)
   const description = independent ? independent.description : sheet.description
   const independentTags = independent ? orderTags(independent.tags, categoryOrder.Independent) : []
-  const localSkills = skills.filter(({ function: kind }) => kind !== 'Independent' && kind !== 'Passive')
-  const targets: SkillChoice[] = [{ id: 'skill:health', name: 'Skill · Health' }]
-  if (!independent) targets.push({ id: 'skill:stamina', name: 'Skill · Stamina' })
-  for (const skill of localSkills) targets.push({ id: `skill:${skill.id}`, name: `Skill · ${skill.name}` })
-  const tagTargets = new Map(localSkills.flatMap(({ tags }) => tags.map((tag) => [effectTagTarget(tag), `Tag · ${tag.label}`] as const)))
-  if (independent) {
-    for (const tag of independent.tags) tagTargets.set(effectTagTarget(tag), `Tag · ${tag.label}`)
-  }
-  for (const [id, name] of tagTargets) targets.push({ id, name })
+  const targets = skillTargets(skills, independent)
   const orphans = state.trackers.filter(({ skillId }) => skillId === null ||
     ((independent || (skillId !== 'health' && skillId !== 'stamina')) && !skills.some(({ id }) => skillId === id)))
 
@@ -178,9 +173,13 @@ export function PlaySheet({ character, independent, onChange }: {
         {sheet.art ? <img className="character-art" src={sheet.art} alt={`Art for ${character.name}`} /> : <p className="sheet-note">Add art in Build.</p>}
       </section>}
       {description && <p className="sheet-description">{description}</p>}
-      <div className="sheet-grid play-grid">
+      <div className="sheet-grid compact-play-grid">
         <section className="panel sheet-fields universal-value">
-          <h3>Health</h3>
+          <div className="skill-heading">
+            <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
+              edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
+            <h3>Health</h3>
+          </div>
           <p>Skill Total <strong>{health.total ?? '—'}</strong></p>
           <ModifierNotes value={health} />
           {independent ? (
@@ -188,25 +187,24 @@ export function PlaySheet({ character, independent, onChange }: {
               {entity?.flawAllowance != null && <p>Creation Flaw BP allowance {entity.flawAllowance}</p>}
               {independentTags.length > 0 && <p className="sheet-description">{independentTags.map(tagLabel).join(' ')}</p>}
               <TagVariables tags={independentTags} />
-              <ImprovementMark skill={independent} state={play.root} edit={editParent}
-                blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
             </>
-          ) : <ImprovementMark skill={{ id: 'health', name: 'Health' }} state={state} edit={edit} />}
+          ) : null}
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
           <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
             state.trackers.filter(({ skillId }) => skillId === 'health')} edit={independent ? editParent : edit} />
         </section>
         {!independent && <section className="panel sheet-fields universal-value">
-          <h3>Stamina</h3>
+          <div className="skill-heading">
+            <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
+            <h3>Stamina</h3>
+          </div>
           <p>Skill Total <strong>{stamina.total ?? '—'}</strong></p>
           <ModifierNotes value={stamina} />
-          <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
           <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>}
       </div>
       <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} />
-      <Conditions state={state} edit={edit} targets={targets} />
       <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
         {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
@@ -221,7 +219,7 @@ export function PlaySheet({ character, independent, onChange }: {
                 const cost = skillCost(coreReference, skill, installed)
                 const values = skillBase(skill, cost)
                 const scope = skill.function === 'Independent' ? entityPlay(play, skill.id) : state
-                const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, universal: skill.function === 'Independent' }
+                const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, function: skill.function, universal: skill.function === 'Independent' }
                 const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
                   modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
                 const blocked = tags.some((tag) => {
@@ -230,18 +228,20 @@ export function PlaySheet({ character, independent, onChange }: {
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <details className="sheet-item">
-                      <summary>{skillLabel(skill, tags, value.total, values.magnitude)}</summary>
-                      <SkillDetails skill={skill} tags={tags} values={{ ...values, total: value.total }} />
-                      <div className="sheet-fields skill-actions">
-                        {!cost.result && (values.total !== null || values.magnitude !== null) &&
-                          <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
-                        {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
-                        <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === skill.id)} edit={edit} />
-                      </div>
-                    </details>
+                    <div className="skill-heading skill-heading-card">
+                      <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
+                      <details className="sheet-item">
+                        <summary>{skillLabel(skill, tags, value.total, values.magnitude)}</summary>
+                        <SkillDetails skill={skill} tags={tags} values={{ ...values, total: value.total }} />
+                        <div className="sheet-fields skill-actions">
+                          {!cost.result && (values.total !== null || values.magnitude !== null) &&
+                            <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
+                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
+                          <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === skill.id)} edit={edit} />
+                        </div>
+                      </details>
+                    </div>
                     <ModifierNotes value={value} />
-                    <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
                     {skill.function === 'Independent' && (
                       <a className="independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
                         Open {skill.name} sheet
@@ -272,6 +272,7 @@ export function PlaySheet({ character, independent, onChange }: {
           )
         })}
       </section>
+      <Conditions state={state} edit={edit} targets={targets} />
       {orphans.length > 0 && <section className="sheet-fields" aria-label="General counters">
         <h2>General counters</h2>
         <PlayCounters trackers={orphans} edit={edit} />
@@ -308,10 +309,10 @@ export function CharacterActions({ character, onDuplicate, onDelete }: {
 
   return (
     <section className="panel character-backup" aria-label="Character actions">
-      <div className="backup-actions">
-        <ExportBackupButton label="Export character" characterId={character.id} />
-        <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => run(onDuplicate)}>Duplicate character</button>
-        <button className="text-button" type="button" disabled={busy || confirm} onClick={() => setConfirm(true)}>Delete character</button>
+      <div className="character-action-row">
+        <ExportBackupButton label="Export" characterId={character.id} />
+        <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => run(onDuplicate)}>Duplicate</button>
+        <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => setConfirm(true)}>Delete</button>
       </div>
       {confirm && (
         <div role="group" aria-label="Confirm character deletion">

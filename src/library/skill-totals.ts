@@ -1,7 +1,8 @@
+import { effectDisplayName } from '../domain/bound-name.ts'
 import { baseThresholds } from '../domain/play.ts'
 import type { Effect, EntityPlay } from '../domain/play.ts'
 import { packLockKey } from '../domain/sheet.ts'
-import type { ManualTag, Skill, UniversalSkill } from '../domain/sheet.ts'
+import type { ManualTag, Skill, SkillFunction, UniversalSkill } from '../domain/sheet.ts'
 import type { CostBreakdown } from './build-cost.ts'
 
 export function universalTotal(skill: UniversalSkill) {
@@ -18,11 +19,18 @@ export interface ModifierSkill {
   id: string
   tags?: readonly ManualTag[]
   universal?: boolean
+  function?: SkillFunction
+}
+
+function baseTagTarget(tag: ManualTag) {
+  const reference = tag.reference
+  return reference ? `tag:${packLockKey(reference)}/${reference.definitionId}` : `tag-instance:${tag.id}`
 }
 
 export function effectTagTarget(tag: ManualTag) {
-  const reference = tag.reference
-  return reference ? `tag:${packLockKey(reference)}/${reference.definitionId}` : `tag-instance:${tag.id}`
+  const bindings = tag.variables.filter(({ value }) => value.trim())
+    .map(({ name, value }) => [name, value.trim().toLowerCase()]).sort(([a], [b]) => a.localeCompare(b))
+  return `${baseTagTarget(tag)}${bindings.length ? `?${encodeURIComponent(JSON.stringify(bindings))}` : ''}`
 }
 
 interface ModifierLine {
@@ -35,7 +43,27 @@ interface ModifierLine {
 type RollContext = 'ordinary' | 'other-target' | 'initiative'
 
 function targets(effect: Effect, skill: ModifierSkill) {
-  return effect.target === `skill:${skill.id}` || Boolean(skill.tags?.some((tag) => effect.target === effectTagTarget(tag)))
+  return effect.target === `skill:${skill.id}` || (skill.function && effect.target === `function:${skill.function}`) ||
+    Boolean(skill.tags?.some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag)))
+}
+
+export function isEffectActive(effect: Effect) {
+  return effect.active && effect.current > 0 && effect.eligibility !== 'inactive' &&
+    (effect.eligibility !== 'table' || effect.conditionConfirmed === true)
+}
+
+function groupMagnitude(group: readonly Effect[]) {
+  const highest = group.reduce((maximum, { current }) => Math.max(maximum, current), 0)
+  const normal = highest + group.length - 1
+  const stacked = group.filter(({ static: fixed, stackable }) => fixed && stackable)
+  if (!stacked.length) return normal
+  const other = group.filter((effect) => !stacked.includes(effect))
+  const staticPartner = other.filter(({ static: fixed }) => fixed).reduce<Effect | undefined>((best, effect) =>
+    !best || effect.current > best.current ? effect : best, undefined)
+  const cumulative = stacked.reduce((sum, { current }) => sum + current, staticPartner?.current ?? 0)
+  const remaining = other.filter((effect) => effect !== staticPartner)
+  const combined = remaining.reduce((maximum, { current }) => Math.max(maximum, current), cumulative) + remaining.length
+  return Math.max(normal, combined)
 }
 
 export function conditionId(effect: Effect, catalogKey: string) {
@@ -46,7 +74,7 @@ export function conditionId(effect: Effect, catalogKey: string) {
 export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill, catalogKey: string, context: RollContext = 'ordinary') {
   const groups = new Map<string, { effects: Effect[]; additive: boolean }>()
   for (const effect of effects) {
-    if (!effect.active || !effect.current) continue
+    if (!isEffectActive(effect)) continue
     const id = conditionId(effect, catalogKey)
     const targeted = id === 'condition.bane.hinder-x' || id === 'condition.boon.boost-x'
     const initiative = id === 'condition.bane.hinder-initiative' || id === 'condition.boon.boost-initiative'
@@ -66,9 +94,8 @@ export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill,
   const additive: ModifierLine[] = []
   for (const { effects: group, additive: stacks } of groups.values()) {
     const [first] = group
-    const highest = group.reduce((maximum, { current }) => Math.max(maximum, current), 0)
-    const magnitude = highest + group.length - 1
-    const line = { name: first.name, amount: first.kind === 'Bane' ? -magnitude : magnitude, additive: stacks,
+    const magnitude = groupMagnitude(group)
+    const line = { name: effectDisplayName(first), amount: first.kind === 'Bane' ? -magnitude : magnitude, additive: stacks,
       sources: group.map(({ source }) => source.trim() || 'Source unspecified') }
     if (stacks) additive.push(line)
     else if (line.amount > 0 && (!bonus || line.amount > bonus.amount)) bonus = line

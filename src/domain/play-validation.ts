@@ -3,22 +3,35 @@ import type { Effect, EntityPlay, Improvement, PlayState, SkillTracker } from '.
 import type { CharacterSheet } from './sheet.ts'
 import { containsOnly, hasShape, isId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
 
+function isPlayEntryId(id: unknown, automatic: unknown) {
+  if (automatic !== true) return isId(id)
+  if (typeof id !== 'string' || !id.startsWith('auto:')) return false
+  const parts = id.slice(5).split('/')
+  return parts.length === 2 && parts.every(isId)
+}
+
 function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
-    'catalog', 'target', 'manualModifier', 'keepAfterScene'])) return false
+    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
     if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
     const { definitionId, ...pin } = catalog
     if (!isPackLock(pin) || typeof definitionId !== 'string' || !definitionId.startsWith(`condition.${String(value.kind).toLowerCase()}.`)) return false
   }
-  return isId(value.id) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
+  return isPlayEntryId(value.id, value.automatic) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.source === 'string' && typeof value.static === 'boolean' &&
     isNumberEntry(value.baseline) && (value.static || value.baseline === null) &&
     isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean' &&
     (value.target === undefined || isNamed(value.target)) &&
+    (value.variable === undefined || typeof value.variable === 'string') &&
     (value.manualModifier === undefined || typeof value.manualModifier === 'boolean') &&
-    (value.keepAfterScene === undefined || typeof value.keepAfterScene === 'boolean')
+    (value.keepAfterScene === undefined || typeof value.keepAfterScene === 'boolean') &&
+    (value.automatic === undefined || (value.automatic === true && value.static === true)) &&
+    (value.noReset === undefined || (value.noReset === true && value.automatic === true)) &&
+    (value.conditionConfirmed === undefined || (value.conditionConfirmed === true && value.automatic === true)) &&
+    (value.stackable === undefined || (value.stackable === true && value.automatic === true)) &&
+    (value.eligibility === undefined || (value.automatic === true && (value.eligibility === 'inactive' || value.eligibility === 'table')))
 }
 
 function isTracker(value: unknown): value is SkillTracker {
@@ -28,8 +41,13 @@ function isTracker(value: unknown): value is SkillTracker {
     if (!isNumberEntry(value.resetTo) || value.resetTo === null) return false
     keys.push('resetTo')
   }
+  if (Object.hasOwn(value, 'automatic')) {
+    if (value.automatic !== true || !isId(value.skillId) || typeof value.resetTo !== 'number' || value.resetTo < 1 ||
+      value.resetTo > 10 || typeof value.count !== 'number' || value.count > value.resetTo) return false
+    keys.push('automatic')
+  }
   return hasShape(value, keys) &&
-    isId(value.id) && isNamed(value.name) && (value.skillId === null || isId(value.skillId) || value.skillId === 'health' || value.skillId === 'stamina') &&
+    isPlayEntryId(value.id, value.automatic) && isNamed(value.name) && (value.skillId === null || isId(value.skillId) || value.skillId === 'health' || value.skillId === 'stamina') &&
     typeof value.skillName === 'string' && isNumberEntry(value.count) && value.count !== null &&
     resetScopes.some((scope) => scope === value.scope)
 }

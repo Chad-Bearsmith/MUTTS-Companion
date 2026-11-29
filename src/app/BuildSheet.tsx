@@ -1,6 +1,9 @@
+import { Check } from './Check'
+import { tagDisplayName } from '../domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
 import { skillBase, universalTotal } from '../library/skill-totals'
+import { automaticCounters } from '../library/automatic-play'
 import { BuildCounters, CharacterArt } from './BuildOptions'
 import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -75,6 +78,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   const definition = localTag || findLinkedTag(coreReference, tag)
   const parameters = definition?.parameters ?? []
   const cost = editableTagCost(coreReference, tag, installed)
+  const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Use printed credit'
   const confirmCredit = definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
     definition.id === 'range.self-only')
   // A backup can omit a binding. Show an empty field until the player enters a value.
@@ -90,88 +94,88 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   }
 
   return (
-    <fieldset className="tag-fields">
-      <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
-      {reference && (
-        <details className="sheet-item">
-          <summary>Linked Tag · {reference.snapshot.label} · {reference.packId} {reference.contentVersion}</summary>
-          <div className="sheet-fields">
-            <p>{reference.snapshot.description}</p>
-            <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
-            <p className="sheet-note">{reference.snapshot.section}</p>
-          </div>
-        </details>
-      )}
-      <div className="sheet-grid">
-        <label>{tag.category === 'Bane' && !categories ? 'Bane label' : 'Tag label'}
-          <input required value={tag.label} onChange={(event) => onChange({ ...tag, label: event.target.value })} />
-        </label>
-        {categories && (
-          <label>Category
-            <select
-              value={tag.category ?? ''}
-              disabled={Boolean(reference)}
-              onChange={(event) => {
-                const category = tagCategories.find((item) => item === event.target.value) ?? null
-                onChange({ ...tag, category })
-              }}
-            >
-              <option value="">Custom or uncategorized</option>
-              {categories.map((category) => <option key={category}>{category}</option>)}
-            </select>
-          </label>
-        )}
-      </div>
-      {reference ? (
-        <label>Tag cost
-          <input readOnly value={cost ?? reference.snapshot.printedCost} />
-        </label>
-      ) : <NumberField label="Tag cost" signed value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
-      {confirmCredit && cost !== null && <label className="play-check">
-        <input type="checkbox" checked={tag.creditConfirmed ?? false}
-          onChange={(event) => onChange({ ...tag, creditConfirmed: event.target.checked })} />
-        {definition.contexts.includes('Reward') ? 'GM approved this Tag' : 'Use printed credit'}
-      </label>}
-      {variables.map((variable, index) => {
-        const parameter = parameters.find(({ name }) => name === variable.name)
-        if (parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
-          return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
-            onChange={(value) => changeVariable(index, { ...variable, value })} />
-        }
-        return (
-          <fieldset className="tag-variable" key={index}>
-            <legend>Variable {index + 1}</legend>
-            <div className="sheet-grid">
-              <label>Variable name
-                <input required readOnly={Boolean(reference)} value={variable.name}
-                  onChange={(event) => changeVariable(index, { ...variable, name: event.target.value })} />
-              </label>
-              <label>Variable value
-                <input value={variable.value}
-                  onChange={(event) => changeVariable(index, { ...variable, value: event.target.value })} />
-              </label>
+    <details open className="sheet-item tag-editor">
+      <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
+      <fieldset className="tag-fields">
+        <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
+        {reference && (
+          <details className="sheet-item">
+            <summary>Linked Tag · {reference.snapshot.label} · {reference.packId} {reference.contentVersion}</summary>
+            <div className="sheet-fields">
+              <p>{reference.snapshot.description}</p>
+              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
+              <p className="sheet-note">{reference.snapshot.section}</p>
             </div>
-            {!reference && <button type="button" className="text-button" onClick={() =>
-              onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
-            }>Remove variable</button>}
-          </fieldset>
-        )
-      })}
-      <div className="backup-actions">
-        {reference ? (
-          <button type="button" className="text-button tag-edit-button" onClick={() => {
-            if (!window.confirm('Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, cost, and variables will be kept.')) return
-            const { id, label, category, variables } = tag
-            onChange({ id, label, category, variables, cost })
-          }}>Edit Tag</button>
-        ) : (
-          <button type="button" className="secondary-button" onClick={() =>
-            onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
-          }>Add variable</button>
+          </details>
         )}
-        <button type="button" className="text-button" onClick={onRemove}>Remove Tag</button>
-      </div>
-    </fieldset>
+        <div className="sheet-grid">
+          <label>Name
+            <input required disabled={Boolean(reference)} value={reference ? tagDisplayName(tag) : tag.label} onChange={(event) => onChange({ ...tag, label: event.target.value })} />
+          </label>
+          {categories && (
+            <label>Category
+              <select
+                value={tag.category ?? ''}
+                disabled={Boolean(reference)}
+                onChange={(event) => {
+                  const category = tagCategories.find((item) => item === event.target.value) ?? null
+                  onChange({ ...tag, category })
+                }}
+              >
+                <option value="">Custom or uncategorized</option>
+                {categories.map((category) => <option key={category}>{category}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {reference ? (
+          <label>Cost
+            <input disabled value={cost ?? reference.snapshot.printedCost} />
+          </label>
+        ) : <NumberField label="Cost" signed value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
+        {confirmCredit && cost !== null && <Check label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
+          onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
+        {variables.map((variable, index) => {
+          const parameter = parameters.find(({ name }) => name === variable.name)
+          if (parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
+            return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
+              onChange={(value) => changeVariable(index, { ...variable, value })} />
+          }
+          return (
+            <fieldset className="tag-variable" key={index}>
+              <legend>Variable {index + 1}</legend>
+              <div className="sheet-grid">
+                <label>Variable name
+                  <input required readOnly={Boolean(reference)} value={variable.name}
+                    onChange={(event) => changeVariable(index, { ...variable, name: event.target.value })} />
+                </label>
+                <label>Variable value
+                  <input value={variable.value}
+                    onChange={(event) => changeVariable(index, { ...variable, value: event.target.value })} />
+                </label>
+              </div>
+              {!reference && <button type="button" className="secondary-button" onClick={() =>
+                onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
+              }>Remove variable</button>}
+            </fieldset>
+          )
+        })}
+        <div className="backup-actions">
+          {reference ? (
+            <button type="button" className="secondary-button" onClick={() => {
+              if (!window.confirm('Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, cost, and variables will be kept.')) return
+              const { id, label, category, variables } = tag
+              onChange({ id, label, category, variables, cost })
+            }}>Edit Tag</button>
+          ) : (
+            <button type="button" className="secondary-button" onClick={() =>
+              onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
+            }>Add variable</button>
+          )}
+          <button type="button" className="secondary-button" onClick={onRemove}>Remove Tag</button>
+        </div>
+      </fieldset>
+    </details>
   )
 }
 
@@ -216,6 +220,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
   const values = skillBase(skill, cost)
+  const counters = automaticCounters([skill], [], coreReference)
   // Keep the original categorization selectable after a Function change.
   const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
   return (
@@ -254,14 +259,13 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
         }} />
         <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
         <BuildCostPreview cost={cost} />
-        {(cost.approvalNeeded || skill.gmApprovedNegativeCost) && <label className="play-check">
-          <input type="checkbox" checked={skill.gmApprovedNegativeCost ?? false}
-            onChange={(event) => onChange({ ...skill, gmApprovedNegativeCost: event.target.checked })} />
-          GM approved the negative Tag total
-        </label>}
+        {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
+          <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
+            checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
+        {counters.map(({ id, name, resetTo, scope }) => <p className="sheet-note" key={id}>{name} counter · Maximum {resetTo} · {scope}</p>)}
         <BuildCounters state={state} skill={skill} onChange={onSettingsChange} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
-        <button type="button" className="text-button" onClick={() => {
+        <button type="button" className="secondary-button" onClick={() => {
           if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
         }}>Remove Skill</button>
       </div>
@@ -300,7 +304,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
         )}
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
         <BuildCostPreview cost={flawCost(coreReference, flaw, installed)} />
-        <button type="button" className="text-button" onClick={onRemove}>Remove Flaw</button>
+        <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>
   )
@@ -442,7 +446,13 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
 
   return (
     <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected: reviewedPacks?.pickerPacks ?? [] }}>
-    <form className="sheet-form" aria-busy={saving} onSubmit={save}>
+    <form className="sheet-form" aria-busy={saving} onSubmit={save} onInvalid={(event) => {
+      let details = (event.target as HTMLElement).closest('details')
+      while (details) {
+        details.open = true
+        details = details.parentElement?.closest('details') ?? null
+      }
+    }}>
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
@@ -475,16 +485,18 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
               migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict && !artLoading, onApply: applyMigration }} />
             <section className="sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
-              {(['health', 'stamina'] as const).map((kind) => (
-                <fieldset className="panel sheet-grid" key={kind}>
-                  <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
-                  <p>Skill Total <strong>{universalTotal(sheet[kind]) ?? '—'}</strong></p>
-                  <NumberField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
-                    setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
-                  } />
-                  <BuildCounters state={state} skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} onChange={updateSettings} />
-                </fieldset>
-              ))}
+              <div className="sheet-grid compact-play-grid universal-build-fields">
+                {(['health', 'stamina'] as const).map((kind) => (
+                  <fieldset className="panel sheet-fields" key={kind}>
+                    <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
+                    <p>Skill Total <strong>{universalTotal(sheet[kind]) ?? '—'}</strong></p>
+                    <NumberField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
+                      setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
+                    } />
+                    <BuildCounters state={state} skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} onChange={updateSettings} />
+                  </fieldset>
+                ))}
+              </div>
             </section>
           </>
         )}

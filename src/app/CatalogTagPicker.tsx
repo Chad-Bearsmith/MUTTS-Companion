@@ -103,7 +103,7 @@ export function CatalogTagPicker({
           </label>
           {selected && <p>{selected.ruleText ?? selected.summary}</p>}
           <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
-          <p className="sheet-note">The Tag stays linked to this library version. You can edit its display label and fill in its variables.</p>
+          <p className="sheet-note">The Tag stays linked to this library version. Fill in the variables to complete its name.</p>
         </section>
       )}
     </div>

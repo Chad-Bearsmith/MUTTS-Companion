@@ -31,9 +31,9 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
     await strike.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
     const tag = strike.getByRole('group', { name: 'Tag', exact: true }).last()
-    await tag.getByLabel('Tag label').fill(label)
+    await tag.getByLabel('Name', { exact: true }).fill(label)
     await tag.getByLabel('Category').selectOption(category)
-    await tag.getByLabel('Tag cost').fill('0')
+    await tag.getByLabel('Cost').fill('0')
   }
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   const passive = skills.locator(':scope > details').last()
@@ -46,7 +46,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByLabel('Flaw name').fill('Lethargic')
   await flaws.getByLabel('Static Magnitude').fill('10')
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
-  await flaws.getByLabel('Bane label').fill('Amplify Fatigue')
+  await flaws.getByLabel('Name', { exact: true }).fill('Amplify Fatigue')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save sheet' }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
@@ -65,7 +65,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.getByRole('link', { name: '← Keeper' }).click()
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export character' }).click()
+  await page.getByRole('button', { name: 'Export' }).click()
   const buffer = await readFile(await (await download).path())
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
   try {

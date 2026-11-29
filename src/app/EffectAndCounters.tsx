@@ -1,40 +1,182 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { effectDisplayName } from '../domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '../domain/play'
 import { conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
+import type { ConditionDefinition } from '../library/condition-reference'
+import { conditionTargetKind } from '../library/automatic-play'
+import type { skillTargets } from '../library/automatic-play'
 import { conditionId } from '../library/skill-totals'
+import { Check } from './Check'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 export type EditEntity = (edit: (state: EntityPlay) => EntityPlay) => void
 export interface SkillChoice { id: string; name: string }
 
+type Targets = ReturnType<typeof skillTargets>
+
+function conditionTargets(targets: Targets, definition?: ConditionDefinition) {
+  return conditionTargetKind(definition?.id) === 'skill'
+    ? targets.filter(({ detail, id }) => detail === 'Skill' && id !== 'skill:health' && id !== 'skill:stamina') : targets
+}
+
+function TargetField({ label, targets, value, empty, onChange }: {
+  label: string
+  targets: Targets
+  value: string
+  empty: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <label>{label}
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{empty}</option>
+        {value && !targets.some(({ id }) => id === value) && <option value={value} disabled>Saved target unavailable</option>}
+        {targets.map(({ id, label, detail, category }) => <option key={id} value={id}>{label} · {category ?? detail}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function ConditionCard({ effect, targets, update, remove }: {
+  effect: Effect
+  targets: Targets
+  update: (change: (effect: Effect) => Effect) => void
+  remove: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const { kind } = effect
+  const definition = coreConditions.conditions.find(({ id }) => id === conditionId(effect, conditionCatalogKey))
+  const display = effectDisplayName(effect)
+  const hasVariable = definition?.label.includes(' X') ?? false
+  const targetKind = conditionTargetKind(definition?.id)
+  const affected = targets.find(({ id }) => id === effect.target)?.affected
+  function targetChange(target: string) {
+    update((item) => {
+      const next = { ...item }
+      if (target) next.target = target
+      else delete next.target
+      const label = targets.find(({ id }) => id === target)?.label
+      if (targetKind) {
+        if (label) next.variable = label
+        else delete next.variable
+      }
+      return next
+    })
+  }
+  function edit() {
+    if (effect.catalog) {
+      if (!window.confirm('Unlink this entry from the condition library to edit it manually?')) return
+      update((item) => {
+        const manual = { ...item, name: effectDisplayName(item) }
+        delete manual.catalog
+        delete manual.variable
+        return manual
+      })
+    }
+    setEditing(!editing)
+  }
+  return (
+    <fieldset className="tag-fields condition-card">
+      <legend className="visually-hidden">{display}</legend>
+      <div className="condition-row">
+        <Check label={`Active · ${display}`} checked={effect.active} onChange={(active) =>
+          update((item) => ({ ...item, active }))
+        } />
+        <details className="sheet-item">
+          <summary>{display}{effect.eligibility === 'inactive' && ' · Inactive'}</summary>
+          <div className="sheet-fields">
+            {definition && <p className="sheet-note">{definition.ruleText}</p>}
+            {!effect.catalog && editing && <label>Name
+              <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
+                const name = event.target.value.trim()
+                if (name && name !== effect.name) update((item) => ({ ...item, name }))
+                else event.currentTarget.value = effect.name
+              }} />
+            </label>}
+            <label>Source
+              <input disabled={effect.automatic} key={effect.source} defaultValue={effect.source} onBlur={(event) => {
+                const source = event.target.value
+                if (source !== effect.source) update((item) => ({ ...item, source }))
+              }} />
+            </label>
+            {hasVariable && (effect.automatic ? <label>Variable X<input disabled value={effect.variable ?? ''} /></label> :
+              targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={effect.target ?? ''}
+                empty="Choose a Skill, Function, or Tag" onChange={targetChange} /> :
+                <label>Variable X<input key={effect.variable} defaultValue={effect.variable ?? ''} onBlur={(event) => {
+                  const variable = event.target.value.trim()
+                  if (variable !== (effect.variable ?? '')) update((item) => ({ ...item, variable }))
+                }} /></label>)}
+            {effect.automatic && targetKind && !effect.target &&
+              <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>}
+            {affected && affected.length > 0 && <p className="sheet-note">Affected Skills · {affected.join(', ')}</p>}
+            {effect.eligibility === 'table' && <Check label="Table confirms this condition applies" caption="Table confirms this condition applies"
+              checked={effect.conditionConfirmed === true} onChange={(confirmed) => update((item) => {
+                const next = { ...item }
+                if (confirmed) next.conditionConfirmed = true
+                else delete next.conditionConfirmed
+                return next
+              })} />}
+            {!effect.catalog && !effect.automatic && <Check label="Apply Magnitude to Skill Total"
+              caption={`Apply Magnitude as a Skill Total ${kind === 'Bane' ? 'Penalty' : 'Modifier'}`}
+              checked={effect.manualModifier ?? false} onChange={(manualModifier) => update((item) => ({ ...item, manualModifier }))} />}
+            {effect.manualModifier && <TargetField label="Affected Skill or Tag" targets={targets} value={effect.target ?? ''}
+              empty="All Skills" onChange={targetChange} />}
+            <div className="sheet-grid play-grid">
+              {effect.static && <PlayNumber label="Baseline Magnitude" value={effect.baseline} disabled={effect.automatic}
+                onChange={(baseline) => update((item) => ({ ...item, baseline }))} />}
+              <PlayNumber label="Current Magnitude" value={effect.current}
+                headingAction={<Check label="Keep" caption="Keep" checked={effect.keepAfterScene === true || effect.noReset === true}
+                  disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />}
+                onChange={(current) => update((item) => ({ ...item, current: current ?? 0 }))}
+                onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />
+            </div>
+            {!effect.automatic && <div className="inline-actions">
+              <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : `Edit ${kind}`}</button>
+              <button className="secondary-button" type="button" onClick={remove}>Remove {kind}</button>
+            </div>}
+          </div>
+        </details>
+      </div>
+    </fieldset>
+  )
+}
+
 function ConditionGroup({ state, edit, targets, kind, isStatic }: {
   state: EntityPlay
   edit: EditEntity
-  targets: SkillChoice[]
+  targets: Targets
   kind: Effect['kind']
   isStatic: boolean
 }) {
-  const title = `${isStatic ? 'Static ' : ''}${kind}s`
+  const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const options = coreConditions.conditions.filter((item) => item.kind === kind && item.label !== 'Z')
   const effects = state.effects.filter((item) => item.kind === kind && item.static === isStatic)
   const [choice, setChoice] = useState('')
   const [name, setName] = useState('')
+  const [variable, setVariable] = useState('')
   const [magnitude, setMagnitude] = useState(1)
+  const definition = options.find(({ id }) => id === choice)
+  const parameter = definition?.label.includes(' X')
+  const targetKind = conditionTargetKind(definition?.id)
 
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const definition = options.find(({ id }) => id === choice)
     const label = definition?.label ?? name.trim()
     if (!label || !choice || !Number.isSafeInteger(magnitude) || magnitude < 1) return
+    const target = targetKind ? conditionTargets(targets, definition).find(({ id }) => id === variable) : undefined
+    const binding = target?.label ?? variable.trim()
+    if (parameter && !binding) return
     const effect: Effect = {
       id: crypto.randomUUID(), name: label, kind, source: '', static: isStatic,
       baseline: isStatic ? magnitude : null, current: magnitude, active: true,
-      ...(definition ? { catalog: { ...conditionPin, definitionId: definition.id } } : {}),
+      ...(definition && { catalog: { ...conditionPin, definitionId: definition.id } }),
+      ...(parameter && { variable: binding }), ...(target && { target: target.id }),
     }
     edit((current) => ({ ...current, effects: [...current.effects, effect] }))
     setName('')
     setChoice('')
+    setVariable('')
     setMagnitude(1)
   }
 
@@ -48,106 +190,44 @@ function ConditionGroup({ state, edit, targets, kind, isStatic }: {
 
   return (
     <details className="sheet-item play-details">
-      <summary>{title}{effects.length > 0 && ` (${effects.length})`}</summary>
+      <summary>{singular}s{effects.length > 0 && ` (${effects.length})`}</summary>
       <div className="sheet-fields">
-        <form onSubmit={add} className="sheet-fields">
-          <label>{isStatic ? 'Static ' : ''}{kind}
-            <select required value={choice} onChange={(event) => setChoice(event.target.value)}>
-              <option value="">Choose {kind}</option>
-              {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              <option value="manual">Manual entry</option>
-            </select>
-          </label>
-          {choice === 'manual' && <label>{kind} name
-            <input required value={name} onChange={(event) => setName(event.target.value)} />
-          </label>}
-          <label>Starting Magnitude
-            <input type="number" min={1} max={Number.MAX_SAFE_INTEGER} required value={magnitude || ''}
-              onChange={(event) => setMagnitude(event.target.valueAsNumber || 0)} />
-          </label>
-          <div><button className="secondary-button" disabled={!choice}>Add {isStatic ? 'Static ' : ''}{kind}</button></div>
-        </form>
-        {effects.map((effect) => {
-          const definition = options.find(({ id }) => id === conditionId(effect, conditionCatalogKey))
-          const targeted = definition?.id === 'condition.bane.hinder-x' || definition?.id === 'condition.boon.boost-x'
-          return (
-            <fieldset className="tag-fields sheet-fields" key={effect.id}>
-              <legend>{effect.name}</legend>
-              {definition && <p className="sheet-note">{definition.ruleText}</p>}
-              {effect.catalog ? <div><button className="text-button" type="button" onClick={() => {
-                if (!window.confirm('Unlink this entry from the condition library to edit it manually?')) return
-                update(effect.id, (item) => {
-                  const manual = { ...item }
-                  delete manual.catalog
-                  return manual
-                })
-              }}>Edit {kind}</button></div> : <label>{kind} name
-                <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
-                  const name = event.target.value.trim()
-                  if (name && name !== effect.name) update(effect.id, (item) => ({ ...item, name }))
-                  else event.currentTarget.value = effect.name
-                }} />
-              </label>}
-              <label>Source
-                <input key={effect.source} defaultValue={effect.source} onBlur={(event) => {
-                  const source = event.target.value
-                  if (source !== effect.source) update(effect.id, (item) => ({ ...item, source }))
-                }} />
-              </label>
-              {!effect.catalog && <label className="play-check">
-                <input type="checkbox" checked={effect.manualModifier ?? false}
-                  onChange={(event) => {
-                    const manualModifier = event.target.checked
-                    update(effect.id, (item) => ({ ...item, manualModifier }))
-                  }} /> Apply Magnitude as a Skill Total {kind === 'Bane' ? 'Penalty' : 'Modifier'}
-              </label>}
-              {(targeted || effect.manualModifier) && <label>Affected Skill or Tag
-                <select value={effect.target ?? ''} onChange={(event) => {
-                  const target = event.target.value
-                  update(effect.id, (item) => {
-                    const next = { ...item }
-                    if (target) next.target = target
-                    else delete next.target
-                    return next
-                  })
-                }}>
-                  <option value="">{targeted ? 'Choose a Skill or Tag' : 'All Skills'}</option>
-                  {effect.target && !targets.some(({ id }) => id === effect.target) &&
-                    <option value={effect.target} disabled>Saved target unavailable</option>}
-                  {targets.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>}
-              <div className="sheet-grid play-grid">
-                {effect.static && <PlayNumber label="Baseline Magnitude" value={effect.baseline} onChange={(baseline) =>
-                  update(effect.id, (item) => ({ ...item, baseline }))} />}
-                <PlayNumber label="Current Magnitude" value={effect.current}
-                  onChange={(current) => update(effect.id, (item) => ({ ...item, current: current ?? 0 }))}
-                  onStep={(delta) => update(effect.id, (item) => ({ ...item, current: stepValue(item.current, delta) }))} />
-              </div>
-              <label className="play-check">
-                <input type="checkbox" checked={effect.active} onChange={(event) => {
-                  const active = event.target.checked
-                  update(effect.id, (item) => ({ ...item, active }))
-                }} /> Active
-              </label>
-              <label className="play-check">
-                <input type="checkbox" checked={effect.keepAfterScene ?? false} onChange={(event) => {
-                  const keepAfterScene = event.target.checked
-                  update(effect.id, (item) => ({ ...item, keepAfterScene }))
-                }} /> Keep current Magnitude after scene or combat
-              </label>
-              <div><button type="button" className="text-button" onClick={() =>
-                edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
-              }>Remove {kind}</button></div>
-            </fieldset>
-          )
-        })}
+        {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets}
+          update={(change) => update(effect.id, change)} remove={() =>
+            edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
+          } />)}
+        <details className="sheet-item condition-add">
+          <summary>Add {singular}</summary>
+          <form onSubmit={add} className="sheet-fields">
+            <label>{singular}
+              <select aria-label={singular} required value={choice} onChange={(event) => {
+                setChoice(event.target.value)
+                setVariable('')
+              }}>
+                <option value="">Choose {kind}</option>
+                {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                <option value="manual">Manual entry</option>
+              </select>
+            </label>
+            {choice === 'manual' && <label>Name
+              <input required value={name} onChange={(event) => setName(event.target.value)} />
+            </label>}
+            {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
+              empty="Choose a Skill, Function, or Tag" onChange={setVariable} /> :
+              <label>Variable X<input required value={variable} onChange={(event) => setVariable(event.target.value)} /></label>)}
+            <label>Starting Magnitude
+              <input type="number" min={1} max={Number.MAX_SAFE_INTEGER} required value={magnitude || ''}
+                onChange={(event) => setMagnitude(event.target.valueAsNumber || 0)} />
+            </label>
+            <div><button className="secondary-button" disabled={!choice || (parameter && !variable.trim())}>Add {singular}</button></div>
+          </form>
+        </details>
       </div>
     </details>
   )
 }
 
-export function Conditions({ state, edit, targets }: { state: EntityPlay; edit: EditEntity; targets: SkillChoice[] }) {
+export function Conditions({ state, edit, targets }: { state: EntityPlay; edit: EditEntity; targets: Targets }) {
   return (
     <>
       <ConditionGroup state={state} edit={edit} targets={targets} kind="Bane" isStatic />
@@ -162,15 +242,17 @@ export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edi
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
       ...current,
-      trackers: current.trackers.map((tracker) => tracker.id === id ? { ...tracker, count: change(tracker.count) } : tracker),
+      trackers: current.trackers.map((tracker) => tracker.id === id ? {
+        ...tracker, count: Math.min(change(tracker.count), tracker.automatic ? tracker.resetTo ?? 10 : Number.MAX_SAFE_INTEGER),
+      } : tracker),
     }))
   }
 
   return trackers.map((tracker) => (
     <fieldset className="tag-fields sheet-fields" key={tracker.id}>
       <legend>{tracker.name}</legend>
-      {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}</p>}
-      <PlayNumber label="Count" value={tracker.count}
+      {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}{tracker.automatic && ` · Maximum ${tracker.resetTo}`}</p>}
+      <PlayNumber label="Count" value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
         onChange={(count) => update(tracker.id, () => count ?? 0)}
         onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />
     </fieldset>
@@ -183,19 +265,14 @@ export function ImprovementMark({ skill, state, edit, blocked = false }: {
   edit: EditEntity
   blocked?: boolean
 }) {
-  const id = useId()
   const mark = state.improvement.find(({ skillId }) => skillId === skill.id)
+  const label = blocked ? `${skill.name} has No Improvement` : mark?.status === 'resolved'
+    ? `Improvement resolved for ${skill.name}` : `Mark ${skill.name} for Improvement`
   return (
-    <label className="play-check" htmlFor={id}>
-      <input id={id} type="checkbox" aria-label={`Mark ${skill.name} for Improvement`}
-        checked={mark?.status === 'pending'} disabled={blocked || mark?.status === 'resolved'}
-        onChange={(event) => {
-          const marked = event.target.checked
-          edit((current) => {
-            const improvement = current.improvement.filter(({ skillId }) => skillId !== skill.id)
-            return { ...current, improvement: marked ? [...improvement, { skillId: skill.id, name: skill.name, status: 'pending' }] : improvement }
-          })
-        }} /> {blocked ? 'No Improvement' : mark?.status === 'resolved' ? 'Improvement resolved' : 'Improvement'}
-    </label>
+    <Check label={label} checked={mark != null} disabled={blocked || mark?.status === 'resolved'}
+      onChange={(marked) => edit((current) => {
+        const improvement = current.improvement.filter(({ skillId }) => skillId !== skill.id)
+        return { ...current, improvement: marked ? [...improvement, { skillId: skill.id, name: skill.name, status: 'pending' }] : improvement }
+      })} />
   )
 }

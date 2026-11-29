@@ -1,3 +1,4 @@
+import { Check } from './Check'
 import { useState } from 'react'
 import type { CharacterSheet } from '../domain/sheet'
 import { endScene, endSession, entityPlay } from '../domain/play'
@@ -15,28 +16,22 @@ export function PlayControls({ state, play, independent, thresholds, edit }: {
   edit: EditEntity
 }) {
   return (
-    <section className="sheet-grid play-grid" aria-label="Play trackers">
+    <section className="sheet-grid compact-play-grid" aria-label="Play trackers">
       <div className="panel sheet-fields">
         <PlayNumber label="Damage Value" value={state.damage}
           onChange={(damage) => edit((current) => ({ ...current, damage: damage ?? 0 }))}
           onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />
         <p>Defeat Threshold <strong>{thresholds.defeat ?? '—'}</strong>{state.defeatThreshold !== null && ' · Override'}</p>
-        <div className="defeated-check">
-          <input type="checkbox" aria-label="Defeated" checked={state.defeated} onChange={(event) => {
-            const defeated = event.target.checked
-            edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))
-          }} />
-          <span>Defeated</span>
-        </div>
+        <Check label="Defeated" caption="Defeated" checked={state.defeated} onChange={(defeated) =>
+          edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))
+        } />
       </div>
       <div className="panel sheet-fields">
         {independent && (
           <>
             <p>Parent Action Points <strong>{play.root.ap ?? 0}</strong></p>
-            <label className="play-check"><input type="checkbox" checked={state.ap !== null} onChange={(event) => {
-              const enabled = event.target.checked
-              edit((current) => ({ ...current, ap: enabled ? current.ap ?? 0 : null }))
-            }} /> Track Autonomous AP</label>
+            <Check label="Track Autonomous AP" caption="Track Autonomous AP" checked={state.ap !== null}
+              onChange={(enabled) => edit((current) => ({ ...current, ap: enabled ? current.ap ?? 0 : null }))} />
           </>
         )}
         {state.ap !== null && <PlayNumber
@@ -64,8 +59,8 @@ export function PlayCleanup({ play, sheet, owner, save, revision }: {
   const scoped = owner ? [entityPlay(play, owner)] : [play.root, ...play.independent.map(({ state }) => state)]
   const pending = scoped.flatMap(({ improvement }) => improvement.filter(({ status }) => status === 'pending'))
   const expired = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, keepAfterScene }) => !fixed && !keepAfterScene).length, 0)
-  const resetting = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, baseline, keepAfterScene }) =>
-    fixed && baseline !== null && !keepAfterScene).length, 0)
+  const resetting = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, baseline, keepAfterScene, noReset }) =>
+    fixed && baseline !== null && !keepAfterScene && !noReset).length, 0)
 
   function open(next: 'scene' | 'session') {
     setRolled(false)
@@ -101,15 +96,11 @@ export function PlayCleanup({ play, sheet, owner, save, revision }: {
       {prompt && <div className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
         {prompt === 'session' && <>
           <p>Session counters reset and Improvement marks clear when you confirm.</p>
-          <label className="play-check"><input type="checkbox" checked={endSceneToo} onChange={(event) => setEndSceneToo(event.target.checked)} />
-            Also end the current scene or combat
-          </label>
+          <Check label="Also end the current scene or combat" caption="Also end the current scene or combat" checked={endSceneToo} onChange={setEndSceneToo} />
           {pending.length > 0 && <>
             <p>Roll these marked Skills without modifiers, then record any earned Build Points and upgrades in Build.</p>
             <ul className="reference-rules">{pending.map((mark, index) => <li key={index}>{mark.name}</li>)}</ul>
-            <label className="play-check"><input type="checkbox" checked={rolled} onChange={(event) => setRolled(event.target.checked)} />
-              I reviewed and recorded the marked Improvements
-            </label>
+            <Check label="I reviewed and recorded the marked Improvements" caption="I reviewed and recorded the marked Improvements" checked={rolled} onChange={setRolled} />
           </>}
         </>}
         {endingScene && <p>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>}

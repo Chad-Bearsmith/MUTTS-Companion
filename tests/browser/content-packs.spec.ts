@@ -117,7 +117,7 @@ test('offline migration requires a backup and confirmation, and the backup resto
   await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
   const characterUrl = page.url()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export character', exact: true }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const backup = await readFile(await (await download).path())
   const archive = parseBackup(backup.toString())
   const [record] = archive.characters
@@ -188,7 +188,7 @@ test('offline migration requires a backup and confirmation, and the backup resto
   await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
 
   const afterDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export character', exact: true }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const [migrated] = parseBackup(await readFile(await (await afterDownload).path(), 'utf8')).characters
   expect(migrated.selectedPacks).toEqual([{ ...record.selectedPacks![0], contentVersion: '2.0.0' }])
   expect(migrated.packLocks).toEqual(migrated.selectedPacks)

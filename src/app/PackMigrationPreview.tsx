@@ -1,3 +1,5 @@
+import { Check } from './Check'
+import { tagDisplayName } from '../domain/bound-name'
 import { useState } from 'react'
 import type { PlayState } from '../domain/play'
 import { packLockKey, sheetPackLocks } from '../domain/sheet'
@@ -102,7 +104,7 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
         {result.tags.map(({ use, source: previous, target: definition, changes, review, blockers }) => {
           const snapshot = use.tag.reference!.snapshot
           const tagKey = migrationTagKey(use)
-          const label = `${use.independent ? `${use.independent.name} / ` : ''}${use.owner.name} · ${use.tag.label}`
+          const label = `${use.independent ? `${use.independent.name} / ` : ''}${use.owner.name} · ${tagDisplayName(use.tag)}`
           return (
             <details className="sheet-item" key={tagKey}>
               <summary>{label} · {definition
@@ -138,12 +140,9 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
                 {blockers.length > 0 && (
                   <>
                     <ul className="reference-rules">{blockers.map((item) => <li key={item}>{item}</li>)}</ul>
-                    <label className="play-check">
-                      <input type="checkbox" checked={manualTagKeys.includes(tagKey)}
-                        onChange={(event) => setManualTagKeys(event.target.checked
-                          ? [...manualTagKeys, tagKey] : manualTagKeys.filter((key) => key !== tagKey))} />
-                      Keep as manual Tag and unlink from the library
-                    </label>
+                    <Check label="Keep as manual Tag and unlink from the library" caption="Keep as manual Tag and unlink from the library"
+                      checked={manualTagKeys.includes(tagKey)} onChange={(checked) => setManualTagKeys(checked
+                        ? [...manualTagKeys, tagKey] : manualTagKeys.filter((key) => key !== tagKey))} />
                   </>
                 )}
               </div>

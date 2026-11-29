@@ -50,7 +50,7 @@ export function CharacterArt({ art, onChange, onLoading }: {
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
           onChange={(event) => void select(event.currentTarget)} />
       </label>
-      {art && <button className="text-button" type="button" onClick={() => onChange()}>Remove art</button>}
+      {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove art</button>}
       {error && <p className="notice" role="alert">{error}</p>}
     </section>
   )
@@ -63,8 +63,8 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
   onChange: (state: EntityPlay) => void
 }) {
   const skillId = skill?.id ?? null
-  const counters = state.trackers.filter((tracker) => tracker.skillId === skillId ||
-    (activeSkills && tracker.skillId !== null && !activeSkills.has(tracker.skillId)))
+  const counters = state.trackers.filter((tracker) => !tracker.automatic && (tracker.skillId === skillId ||
+    (activeSkills && tracker.skillId !== null && !activeSkills.has(tracker.skillId))))
 
   function update(tracker: SkillTracker) {
     onChange({ ...state, trackers: state.trackers.map((item) => item.id === tracker.id ? tracker : item) })
@@ -94,7 +94,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
                 if (Number.isSafeInteger(resetTo) && resetTo >= 0) update({ ...tracker, resetTo })
               }} />
           </label>
-          <button className="text-button" type="button" onClick={() =>
+          <button className="secondary-button" type="button" onClick={() =>
             onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
           }>Remove counter</button>
         </fieldset>

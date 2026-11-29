@@ -1,3 +1,4 @@
+import { Check } from './Check'
 import { useState } from 'react'
 import { BackupError, backupFile, readBackup } from '../domain/backup'
 import type { CharacterBackup } from '../domain/backup'
@@ -228,15 +229,9 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
                   {existing ? (
                     <>
                       <p>Matches saved character <b>{existing.name}</b>. {replace ? 'Will replace saved character.' : 'Will import as a copy.'}</p>
-                      <label className="replace-option">
-                        <input
-                          type="checkbox"
-                          checked={replace ?? false}
-                          disabled={busy !== null}
-                          onChange={(event) => setReplacement(character.id, event.target.checked)}
-                        />
-                        Replace saved character {existing.name}
-                      </label>
+                      <Check label={`Replace saved character ${existing.name}`} caption={`Replace saved character ${existing.name}`}
+                        checked={replace ?? false} disabled={busy !== null}
+                        onChange={(checked) => setReplacement(character.id, checked)} />
                       <button
                         type="button"
                         className="secondary-button"

@@ -14,8 +14,14 @@ export interface Effect {
   active: boolean
   catalog?: PackLock & { definitionId: string }
   target?: string
+  variable?: string
   manualModifier?: boolean
   keepAfterScene?: boolean
+  automatic?: true
+  eligibility?: 'inactive' | 'table'
+  conditionConfirmed?: true
+  noReset?: true
+  stackable?: true
 }
 
 export interface SkillTracker {
@@ -26,6 +32,7 @@ export interface SkillTracker {
   count: number
   scope: ResetScope
   resetTo?: number
+  automatic?: true
 }
 
 export interface Improvement {
@@ -96,7 +103,7 @@ export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
     ...state,
     ...(hasReset ? { damage: 0, defeated: false } : {}),
     effects: state.effects.flatMap((effect) => {
-      if (effect.keepAfterScene) return [effect]
+      if (effect.keepAfterScene || effect.noReset) return [effect]
       if (!effect.static) return []
       return [{ ...effect, current: effect.baseline ?? effect.current }]
     }),
