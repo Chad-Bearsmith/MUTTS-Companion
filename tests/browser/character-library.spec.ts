@@ -77,7 +77,7 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await skills.getByLabel('Skill name').fill('Strike')
   await skills.getByLabel('Skill Total').fill('76')
   for (const [label, category] of [['0', 'Range'], ['Fire', 'Damage'], ['Attack', 'Effect'], ['Homebrew', '']]) {
-    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    await skills.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
     const tag = skills.getByRole('group', { name: 'Tag', exact: true }).last()
     await tag.getByLabel('Tag label').fill(label)
     await tag.getByLabel('Category').selectOption(category)
@@ -92,7 +92,7 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByLabel('Static Magnitude').fill('10')
   await passive.getByLabel('Remainder BP').fill('3')
-  await passive.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await passive.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
   await passive.getByLabel('Tag label').fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
 
@@ -101,7 +101,7 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await flaws.getByLabel('Flaw name').fill('Slow to Act')
   await flaws.getByLabel('Flaw Points').fill('55')
   await flaws.getByLabel('Static Magnitude').fill('10')
-  await flaws.getByRole('button', { name: 'Add Bane Tag' }).click()
+  await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
   await flaws.getByLabel('Bane label').fill('Hinder Initiative')
 
   await page.getByRole('button', { name: 'Save sheet' }).click()

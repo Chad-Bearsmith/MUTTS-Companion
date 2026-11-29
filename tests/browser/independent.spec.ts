@@ -29,7 +29,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await strike.getByLabel('Skill Total', { exact: true }).fill('70')
   await expect(strike.getByLabel('Function').locator('option', { hasText: 'Independent' })).toHaveCount(0)
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
-    await strike.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    await strike.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
     const tag = strike.getByRole('group', { name: 'Tag', exact: true }).last()
     await tag.getByLabel('Tag label').fill(label)
     await tag.getByLabel('Category').selectOption(category)
@@ -44,7 +44,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
   await flaws.getByLabel('Flaw name').fill('Lethargic')
   await flaws.getByLabel('Static Magnitude').fill('10')
-  await flaws.getByRole('button', { name: 'Add Bane Tag' }).click()
+  await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
   await flaws.getByLabel('Bane label').fill('Amplify Fatigue')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save sheet' }).click()

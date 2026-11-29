@@ -150,8 +150,8 @@ function TagList({ tags, categories, functionTag, onChange }: {
         />
       ))}
       <div className="sheet-fields">
-        <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Tag</button>
         <CatalogTagPicker categories={categories} functionTag={functionTag} onCopy={(tag) => onChange([...tags, tag])} />
+        <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Custom Tag</button>
       </div>
     </>
   )
@@ -234,8 +234,8 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
           />
         ) : (
           <section className="sheet-fields" aria-label="Bane Tag">
-            <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Bane Tag</button>
-            <CatalogTagPicker categories={['Bane']} onCopy={(bane) => onChange({ ...flaw, bane })} />
+            <CatalogTagPicker categories={['Bane']} buttonLabel="Add Bane Tag" onCopy={(bane) => onChange({ ...flaw, bane })} />
+            <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Custom Bane Tag</button>
           </section>
         )}
         <BuildCostPreview cost={flawCost(coreReference, flaw)} />

@@ -3,14 +3,16 @@ import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
 import { findTags, referenceCost } from '../library/reference'
 
-export function CatalogTagPicker({ categories, functionTag, onCopy }: {
+export function CatalogTagPicker({ categories, functionTag, buttonLabel = 'Add Tag', onCopy }: {
   categories: readonly TagCategory[]
   functionTag?: SkillFunction
+  buttonLabel?: string
   onCopy: (tag: ManualTag) => void
 }) {
   const section = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<TagCategory | ''>('')
   const [selection, setSelection] = useState('')
   const eligible = coreReference.tags.filter((tag) =>
     tag.category !== 'Function' && categories.includes(tag.category) &&
@@ -19,7 +21,9 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
         (!tag.functions || tag.functions.includes(functionTag))
       : tag.contexts.includes('Flaw')),
   )
-  const candidates = findTags(eligible, query, '', '')
+  const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
+  const activeCategory = availableCategories.find((item) => item === category) ?? ''
+  const candidates = findTags(eligible, query, activeCategory, '')
   const selected = candidates.find(({ id }) => id === selection)
 
   function copy() {
@@ -46,6 +50,7 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
     })
     setOpen(false)
     setQuery('')
+    setCategory('')
     setSelection('')
   }
 
@@ -53,7 +58,7 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
     <div className="sheet-fields">
       <button type="button" className="secondary-button" aria-controls={section} aria-expanded={open}
         onClick={() => setOpen((visible) => !visible)}
-      >Browse library Tags</button>
+      >{buttonLabel}</button>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
           <label>Search library Tags
@@ -62,8 +67,17 @@ export function CatalogTagPicker({ categories, functionTag, onCopy }: {
               setSelection('')
             }} />
           </label>
+          <label>Tag category
+            <select value={activeCategory} onChange={(event) => {
+              setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
+              setSelection('')
+            }}>
+              <option value="">All categories</option>
+              {availableCategories.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
           <label>Library Tag
-            <select value={selection} onChange={(event) => setSelection(event.target.value)}>
+            <select value={selected?.id ?? ''} onChange={(event) => setSelection(event.target.value)}>
               <option value="">{candidates.length ? 'Select a Tag' : 'No matching Tags'}</option>
               {candidates.map((tag) => (
                 <option key={tag.id} value={tag.id}>

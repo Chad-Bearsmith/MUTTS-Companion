@@ -1,6 +1,6 @@
 # MUTTS Tag Library — proposed design and implementation contract
 
-The offline System catalog covers the 220 definitions in Skill Tags, Flaw Tags, and Wealth & Rewards. **Browse library Tags** pins new selections to their exact pack version. In Build you can edit a linked Tag’s display label and variable values or choose **Make manual Tag** to edit its category and variable names. Existing manual entries keep their original wording and values. [Rulebook](RULES.md)
+The offline System catalog covers the 220 definitions in Skill Tags, Flaw Tags, and Wealth & Rewards. In Build, **Add Tag** opens the library picker with search and a category filter. New selections are pinned to their exact pack version. Use **Add Custom Tag** to enter a Tag manually. You can edit a linked Tag’s display label and variable values or choose **Make manual Tag** to edit its category and variable names. [Rulebook](RULES.md)
 
 The Build cost breakdown previews Function and fixed Tag costs, the combined 60 BP Trigger cap, the discount for additional Damage Tags, and the printed costs of Charges and Uses for N from 1 to 10. It shows Skill Total or Static Magnitude when the supported costs are complete, including Passive remainder BP. Flaw costs use Flaw Points. The preview leaves Restriction credits, Reward approvals, contextual exceptions, unsupported formulas, and compatibility for the table. Sheet values are entered manually. [Rules review](RULES_REVIEW.md)
 
