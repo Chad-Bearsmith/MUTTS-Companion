@@ -92,7 +92,8 @@ export function App() {
   const [activeId, route, independentId, independentMode] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isReference = hash === '#/help'
-  const isSystem = hash === '#/system'
+  const showConditions = hash === '#/system/conditions'
+  const isSystem = hash === '#/system' || showConditions
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const active = characters?.find((character) => character.id === activeId)
@@ -116,7 +117,7 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, independentId, isReference, isSystem, editing, ready])
+  }, [activeId, independentId, isReference, isSystem, showConditions, editing, ready])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -208,7 +209,7 @@ export function App() {
           {isSystem ? 'System' : isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
         </h1>
 
-        {isSystem ? <SystemReference /> : isReference ? <PlayReference /> : loadError ? (
+        {isSystem ? <SystemReference showConditions={showConditions} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
             <p role="alert">Could not open local storage on this device.</p>
             <button className="primary-button" onClick={() => {

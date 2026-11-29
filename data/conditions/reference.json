@@ -1,0 +1,275 @@
+{
+  "id": "mutts.conditions",
+  "schemaVersion": 1,
+  "contentVersion": "1.0.0",
+  "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+  "rules": [
+    "Banes/Boons have a Magnitude equal to the Final Degrees of Success/5 when applied. (This adjustment to the Final Degrees of Success occurs after any other adjustments are applied.)",
+    "When applying a Bane/Boon to a target that already has that Bane/Boon applied, compare the new Magnitude to the current Magnitude. If the new Magnitude is higher, replace the current Magnitude with the new Magnitude. Otherwise, increase the current Magnitude by 1.",
+    "When the Magnitude of a Bane/Boon reaches 0 or less, the Bane/Boon is immediately removed.",
+    "Unless otherwise noted, all Magnitudes are reduced to 0 at the end of combat (or the scene).",
+    "Unless otherwise noted, all Static Magnitudes are reset at the end of combat (or the scene).",
+    "Banes & Boons applied outside of combat last for the duration of the scene, or as determined by the GM.",
+    "Banes/Boons are always read from the perspective of the entity they are applied to, not the entity who applied them."
+  ],
+  "conditions": [
+    {
+      "id": "condition.bane.amplify-bane",
+      "kind": "Bane",
+      "label": "Amplify Bane",
+      "ruleText": "Increase the Final Degrees of Success of all Banes applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.amplify-x",
+      "kind": "Bane",
+      "label": "Amplify X",
+      "ruleText": "Increase the Final Degrees of Success of all (X specified Damage or Bane Tag) applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.amplify-fatigue",
+      "kind": "Bane",
+      "label": "Amplify Fatigue",
+      "ruleText": "Increase the Magnitude of all Fatigue Bane applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.amplify-remove-boon",
+      "kind": "Bane",
+      "label": "Amplify Remove Boon",
+      "ruleText": "Increase the Final Degrees of Success of all [Remove], [Remove Boon], or [Remove X] that are selecting a Boon applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.amplify-remove-x",
+      "kind": "Bane",
+      "label": "Amplify Remove X",
+      "ruleText": "Increase the Final Degrees of Success of all [Remove], [Remove Boon], or [Remove X] that are selecting (X specified Boon) applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.blind",
+      "kind": "Bane",
+      "label": "Blind",
+      "ruleText": "Suffer a Skill Total Penalty with all Skills that target anyone other than you equal to the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.compel-x",
+      "kind": "Bane",
+      "label": "Compel X",
+      "ruleText": "You must act to fulfill (X specified compulsion) each turn, spending at least 1 Action Point to do so. Whenever you spend at least 1 Action Point to fulfill the compulsion (even voluntarily), reduce the Magnitude of all Compel X applied to you by 1. If multiple Compel X are applied to you, you are only forced to act to fulfill one per turn, with priority based on the highest Magnitude."
+    },
+    {
+      "id": "condition.bane.controlled-by-x",
+      "kind": "Bane",
+      "label": "Controlled by X",
+      "ruleText": "You are unable to use non-[Automatic] Skills, spend Action Points, or act in any capacity without permission from (X specified entity). You must follow all orders given to you by (X specified entity). Whenever you are forced to use a non-[Automatic] Skill, spend Action Points, or act in any capacity by (X specified entity), reduce the Magnitude of all Controlled by X applied to you by 1. If you have Controlled by X applied to you by multiple entities, only the highest Magnitude has control over you. At the beginning of (X specified entity)’s turn, or if (X specified entity) is Defeated or removed from combat, reduce the Magnitude of this Bane to 0."
+    },
+    {
+      "id": "condition.bane.disable-x",
+      "kind": "Bane",
+      "label": "Disable X",
+      "ruleText": "You are unable to use (X specified Skill), and it is inactive. Reduce the Magnitude of this Bane by 1 at the end of each of your turns. You may also spend an Action Point, any number of times, to reduce the Magnitude of this Bane by 1."
+    },
+    {
+      "id": "condition.bane.erase-x",
+      "kind": "Bane",
+      "label": "Erase X",
+      "ruleText": "When this Bane is applied, reduce the Magnitude of all (X specified Boon) applied to you by the Magnitude of this Bane, then reduce the Magnitude of this Bane to 0."
+    },
+    {
+      "id": "condition.bane.fatigue",
+      "kind": "Bane",
+      "label": "Fatigue",
+      "ruleText": "Suffer a Skill Total Penalty with all Skills equal to the Magnitude of this Bane. This Skill Total Penalty is in addition to any other Skill Total Penalties."
+    },
+    {
+      "id": "condition.bane.hinder",
+      "kind": "Bane",
+      "label": "Hinder",
+      "ruleText": "Suffer a Skill Total Penalty with all Skills equal to the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.hinder-x",
+      "kind": "Bane",
+      "label": "Hinder X",
+      "ruleText": "Suffer a Skill Total Penalty with all (X specified Skill or Tag) Skills equal to the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.hinder-initiative",
+      "kind": "Bane",
+      "label": "Hinder Initiative",
+      "ruleText": "Gain a Skill Total Penalty with all Stamina Skill Rolls you make to determine Initiative equal to the Magnitude of this Bane. This Skill Total Penalty is in addition to any other Skill Total Penalties."
+    },
+    {
+      "id": "condition.bane.immobile",
+      "kind": "Bane",
+      "label": "Immobile",
+      "ruleText": "Reduce all movement applied to you by 1 Combat Zone per Magnitude of this Bane; then reduce the Magnitude of this Bane by 1 for each Combat Zone of movement prevented. Any remaining movement is applied normally. You may reduce the Magnitude of this Bane by spending Action Points to attempt to move, as usual."
+    },
+    {
+      "id": "condition.bane.inactivate-x",
+      "kind": "Bane",
+      "label": "Inactivate X",
+      "ruleText": "All (X specified Boon) applied to you is inactivated. While inactivated, a Boon’s Magnitude can't be increased or reduced."
+    },
+    {
+      "id": "condition.bane.misfortune",
+      "kind": "Bane",
+      "label": "Misfortune",
+      "ruleText": "Suffer Disadvantage with all Skills. Reduce the Magnitude of this Bane by 1 whenever you suffer Disadvantage on a Skill Roll because of it."
+    },
+    {
+      "id": "condition.bane.misfortune-x",
+      "kind": "Bane",
+      "label": "Misfortune X",
+      "ruleText": "Suffer Disadvantage with all (X specified Skill or Tag) Skills. Reduce the Magnitude of this Bane by 1 whenever you suffer Disadvantage on a Skill Roll because of it."
+    },
+    {
+      "id": "condition.bane.recurring-x",
+      "kind": "Bane",
+      "label": "Recurring X",
+      "ruleText": "When this Bane is applied, apply (X specified Damage Tag) Damage to you with a Degree of Success equal to the Magnitude being applied. At the beginning of each of your turns apply (X specified Damage Tag) Damage to you with a Degree of Success equal to the total Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.reduce-boon",
+      "kind": "Bane",
+      "label": "Reduce Boon",
+      "ruleText": "Reduce the Final Degrees of Success of all Boons applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.reduce-x",
+      "kind": "Bane",
+      "label": "Reduce X",
+      "ruleText": "Reduce the Final Degrees of Success of (X specified Boon Tag) applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.reduce-recover",
+      "kind": "Bane",
+      "label": "Reduce Recover",
+      "ruleText": "Reduce the Final Degrees of Success of all [Recover] applied to you, or the amount of Damage Value that you reduce for any other reason, by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.reduce-remove-bane",
+      "kind": "Bane",
+      "label": "Reduce Remove Bane",
+      "ruleText": "Reduce the Final Degrees of Success of all [Remove], [Remove Bane], or [Remove X] that are selecting a Bane applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.reduce-remove-x",
+      "kind": "Bane",
+      "label": "Reduce Remove X",
+      "ruleText": "Reduce the Final Degrees of Success of all [Remove], [Remove Bane], or [Remove X] that are selecting (X specified Bane) applied to you by the Magnitude of this Bane."
+    },
+    {
+      "id": "condition.bane.z",
+      "kind": "Bane",
+      "label": "Z",
+      "ruleText": "A uniquely named custom Bane that doesn't do anything on its own. Allows you to use Skills where Z is the specified Bane in a Tag, such as [If X]. Makes you an eligible target for Skills where Z is the specified Bane in a Tag, such as [If Target X]."
+    },
+    {
+      "id": "condition.boon.amplify-boon",
+      "kind": "Boon",
+      "label": "Amplify Boon",
+      "ruleText": "Increase the Final Degrees of Success of all Boons applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.amplify-x",
+      "kind": "Boon",
+      "label": "Amplify X",
+      "ruleText": "Increase the Final Degrees of Success of (X specified Boon Tag) applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.amplify-recover",
+      "kind": "Boon",
+      "label": "Amplify Recover",
+      "ruleText": "Increase the Final Degrees of Success of all [Recover] applied to you, or the amount of Damage Value that you reduce for any other reason, by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.amplify-remove-bane",
+      "kind": "Boon",
+      "label": "Amplify Remove Bane",
+      "ruleText": "Increase the Final Degrees of Success of all [Remove], [Remove Bane], or [Remove X] that are selecting a Bane applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.amplify-remove-x",
+      "kind": "Boon",
+      "label": "Amplify Remove X",
+      "ruleText": "Increase the Final Degrees of Success of all [Remove], [Remove Bane], or [Remove X] that are selecting (X specified Bane) applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.boost",
+      "kind": "Boon",
+      "label": "Boost",
+      "ruleText": "Gain a Skill Total Modifier with all Skills equal to the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.boost-x",
+      "kind": "Boon",
+      "label": "Boost X",
+      "ruleText": "Gain a Skill Total Modifier with all (X specified Skill or Tag) Skills equal to the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.boost-initiative",
+      "kind": "Boon",
+      "label": "Boost Initiative",
+      "ruleText": "Gain a Skill Total Modifier with all Stamina Skill Rolls you make to determine Initiative equal to the Magnitude of this Boon. This Skill Total Modifier is in addition to any other Skill Total Modifiers."
+    },
+    {
+      "id": "condition.boon.fortune",
+      "kind": "Boon",
+      "label": "Fortune",
+      "ruleText": "Gain Advantage with all Skills. Reduce the Magnitude of this Boon by 1 whenever you gain Advantage on a Skill Roll because of it."
+    },
+    {
+      "id": "condition.boon.fortune-x",
+      "kind": "Boon",
+      "label": "Fortune X",
+      "ruleText": "Gain Advantage with all (X specified Skill or Tag) Skills. Reduce the Magnitude of this Boon by 1 whenever you gain Advantage on a Skill Roll because of it."
+    },
+    {
+      "id": "condition.boon.hidden",
+      "kind": "Boon",
+      "label": "Hidden",
+      "ruleText": "Reduce the Final Degrees of Success of all Skills applied to you, other than your own, by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.reduce-bane",
+      "kind": "Boon",
+      "label": "Reduce Bane",
+      "ruleText": "Reduce the Final Degrees of Success of all Banes applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.reduce-x",
+      "kind": "Boon",
+      "label": "Reduce X",
+      "ruleText": "Reduce the Final Degrees of Success of all (X specified Damage or Bane Tag) applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.reduce-fatigue",
+      "kind": "Boon",
+      "label": "Reduce Fatigue",
+      "ruleText": "Reduce the Magnitude of all Fatigue Bane applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.reduce-remove-boon",
+      "kind": "Boon",
+      "label": "Reduce Remove Boon",
+      "ruleText": "Reduce the Final Degrees of Success of all [Remove], [Remove Boon], or [Remove X] that are selecting a Boon applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.reduce-remove-x",
+      "kind": "Boon",
+      "label": "Reduce Remove X",
+      "ruleText": "Reduce the Final Degrees of Success of all [Remove], [Remove Boon], or [Remove X] that are selecting (X specified Boon) applied to you by the Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.regenerate",
+      "kind": "Boon",
+      "label": "Regenerate",
+      "ruleText": "When this Boon is applied, reduce your Damage Value with a Degree of Success equal to the Magnitude being applied. At the beginning of each of your turns reduce your Damage Value with a Degree of Success equal to the total Magnitude of this Boon."
+    },
+    {
+      "id": "condition.boon.z",
+      "kind": "Boon",
+      "label": "Z",
+      "ruleText": "A uniquely named custom Boon that doesn't do anything on its own. Allows you to use Skills where Z is the specified Boon in a Tag, such as [If X] and [Use N X]. Makes you an eligible target for Skills where Z is the specified Boon in a Tag, such as [If Target X]."
+    }
+  ]
+}

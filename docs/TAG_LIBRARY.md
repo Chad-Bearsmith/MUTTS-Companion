@@ -8,6 +8,8 @@ The Build cost breakdown previews Function and fixed Tag costs, the combined 60 
 
 Linked Tags use guidance from their pinned definitions. Charges and Uses offer whole-number choices from 1 to 10, as confirmed in R13. Existing values outside those choices stay as saved until changed. Other variables use text entry with rule guidance. Custom Tags and unavailable versions retain the manual editor. Nested references and matching remain open under R05. [Rules review](RULES_REVIEW.md#designer-decision-log)
 
+**System → Banes and Boons** searches the 43 condition definitions by name or rule text and filters by kind. It includes the chapter’s shared Magnitude and lifecycle rules. The conditions have their own reference version and exact source revision. Play continues to track conditions manually. [Banes & Boons](RULES.md#banes--boons)
+
 Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Pack installation and explicit migration previews are future work.
 
 ## 1. Repository layout and authority
@@ -33,8 +35,7 @@ data/
     expertise.json
     flaw.json
   conditions/
-    banes.json
-    boons.json
+    reference.json
   packages/
     character-creation.json
 src/                  # application and rules engine (later)

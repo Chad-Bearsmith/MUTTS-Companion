@@ -2,8 +2,23 @@ import { useState } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '../library/reference'
 import type { ReferenceTag } from '../library/reference'
+import { ConditionReference } from './ConditionReference'
 
-export function SystemReference() {
+export function SystemReference({ showConditions }: { showConditions: boolean }) {
+  const { source } = coreReference.manifest
+  return (
+    <div className="sheet-fields">
+      <nav className="system-nav" aria-label="System reference">
+        <a className="secondary-button" href="#/system" aria-current={!showConditions ? 'page' : undefined}>Tag library</a>
+        <a className="secondary-button" href="#/system/conditions" aria-current={showConditions ? 'page' : undefined}>Banes and Boons</a>
+      </nav>
+      {showConditions ? <ConditionReference /> : <TagLibrary />}
+      <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>
+    </div>
+  )
+}
+
+function TagLibrary() {
   const { manifest, tags } = coreReference
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<ReferenceTag['category'] | ''>('')
@@ -79,7 +94,6 @@ export function SystemReference() {
           </div>
         </details>
       ))}
-      <p className="sheet-note">Rule text from {manifest.source.title} by {manifest.source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{manifest.source.license}</a></p>
     </section>
   )
 }
