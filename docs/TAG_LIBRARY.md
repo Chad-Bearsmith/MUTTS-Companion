@@ -14,7 +14,7 @@ Linked Tags use guidance from their pinned definitions. Charges and Uses offer w
 
 **Build → Content packs** selects exact installed versions for the character. **Add Tag** shows the Core library and Tags from selected packs and their dependencies. Independent Skills use their character's selection. Existing linked Tags retain their version and snapshot when the picker selection changes. A character cannot save a new conflict between selected, linked, and dependency versions. Review or unlink the affected Tag before switching its version. Local pack rules and costs remain manual.
 
-Backup schema 6 records character pack selections as exact version pins alongside readable snapshots of linked Tags. Schemas 1–5 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable. Install the matching pack JSON on a new device to restore its picker options. Keep the original pack files as backups. Explicit migration previews are future work.
+Backup schema 7 includes exact local versions used by selected or linked packs and their dependencies. Restore previews embedded versions, reuses identical installed packs, and saves new packs and characters in one transaction. A conflicting installed version blocks the restore. The app supplies official packs from the bundled library. Schemas 1–6 still restore. If a local pack file is unavailable, its selection and linked Tag snapshots remain readable. Explicit version migrations are future work.
 
 ## 1. Repository layout and authority
 

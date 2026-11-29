@@ -37,7 +37,7 @@ test('invalid, unsupported and duplicate backups are rejected before restore', (
 })
 
 test('the file limit is checked before parsing and malformed UTF-8 is rejected', async () => {
-  await assert.rejects(readBackup(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)])), /5 MiB/)
+  await assert.rejects(readBackup(new Blob([new Uint8Array(32 * 1024 * 1024 + 1)])), /32 MiB/)
   await assert.rejects(readBackup(new Blob([new Uint8Array([0xc3, 0x28])])), /UTF-8/)
 })
 
@@ -46,7 +46,7 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 6)
+  assert.equal(legacy.schemaVersion, 7)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
@@ -57,7 +57,7 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
 test('version 6 backups preserve exact selected versions even without installed pack files', async () => {
   const selected = { packId: 'example.table', contentVersion: '1.0.0', rulesRevision: `sha256:${'a'.repeat(64)}` }
   const backup = createBackup([{ ...character, selectedPacks: [selected] }])
-  assert.deepEqual((await readBackup(new Blob([JSON.stringify(backup)]))).characters[0].selectedPacks, [selected])
+  assert.deepEqual((await readBackup(new Blob([JSON.stringify({ ...backup, schemaVersion: 6 })]))).characters[0].selectedPacks, [selected])
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 5 })), /unsupported fields/)
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup, characters: [{
@@ -89,7 +89,7 @@ test('version 5 preserves exact nested Tag pins and fails safely if the locks do
   })
   const backup = createBackup([{ ...character, sheet }])
   assert.deepEqual(backup.characters[0].packLocks, [lock])
-  assert.deepEqual(parseBackup(JSON.stringify(backup)).characters[0].sheet, sheet)
+  assert.deepEqual(parseBackup(JSON.stringify({ ...backup, schemaVersion: 5 })).characters[0].sheet, sheet)
 
   for (const packLocks of [[], [lock, lock], [{ ...lock, contentVersion: '1.0.0' }]]) {
     assert.throws(() => parseBackup(JSON.stringify({

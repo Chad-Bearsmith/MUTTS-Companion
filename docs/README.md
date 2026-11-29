@@ -25,7 +25,7 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
-Backup schema version 4 includes Play state for the main character and Independent Skills. Version 3 files retain their subordinate sheets and start with blank Play state. Version 2 files retain their character sheets and open any existing Independent Skills with a blank subordinate sheet. Version 1 files restore their character details with a blank character sheet. Files over 5 MiB are rejected. For a larger library, export individual characters. Export and restore also work offline.
+Backups include character sheets, Play state, pack selections, and the available local packs those characters use. Backup schema 7 carries the exact pack versions and their dependencies. Versions 1–6 still restore. Restore previews any embedded packs and adds those packs and the characters together. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
 
 ## Tabletop playtest
 

@@ -1,4 +1,3 @@
-import type { BackupCharacter } from '../domain/backup'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 import { emptyPlay } from '../domain/play'
@@ -126,51 +125,5 @@ export function deleteCharacter(record: Character): Promise<string> {
   return changeCharacter(record, (saved, store) => {
     store.delete(saved.id)
     return saved.id
-  })
-}
-
-export interface RestoreEntry {
-  character: BackupCharacter
-  existing?: Character
-  replace?: boolean
-}
-
-export function restoreCharacters(entries: readonly RestoreEntry[]): Promise<Character[]> {
-  return transact(characterStore, 'readwrite', (store, done, abort) => {
-    const request = store.getAll()
-    request.onsuccess = () => {
-      const current = new Map<string, Character>((request.result as Character[]).map((character) =>
-        [character.id, character],
-      ))
-
-      // Compare the entire preview before scheduling any writes.
-      for (const entry of entries) {
-        if (current.get(entry.character.id)?.revision !== entry.existing?.revision) {
-          abort(new CharacterChangedError('The library changed after preview. Review the updated matches and try again.'))
-          return
-        }
-      }
-
-      // Keep incoming IDs reserved while allocating IDs for copies.
-      const reserved = new Set([...current.keys(), ...entries.map(({ character }) => character.id)])
-      const restored: Character[] = []
-      for (const { character, existing, replace } of entries) {
-        if (existing && replace) {
-          const record = { ...character, revision: existing.revision + 1 }
-          store.put(record)
-          restored.push(record)
-        } else {
-          let id = character.id
-          if (existing) {
-            do { id = crypto.randomUUID() } while (reserved.has(id))
-            reserved.add(id)
-          }
-          const record = { ...character, id, revision: 1 }
-          store.add(record)
-          restored.push(record)
-        }
-      }
-      done(restored)
-    }
   })
 }

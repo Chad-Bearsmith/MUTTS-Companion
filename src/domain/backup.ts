@@ -5,10 +5,12 @@ import { isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
 import type { CharacterSheet, PackLock } from './sheet.ts'
 import { containsOnly, isCharacterSheet, isObject, isPackLock, isSelectedPackList, uuid } from './sheet-validation.ts'
+import { ContentPackError, validateContentPack, versionKey } from '../library/content-pack.ts'
+import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 6
-const maxBytes = 5 * 1024 * 1024
+const schemaVersion = 7
+const maxBytes = 32 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
@@ -22,6 +24,7 @@ export interface CharacterBackup {
   schemaVersion: typeof schemaVersion
   exportedAt: string
   characters: BackupCharacter[]
+  contentPacks?: ContentPack[]
 }
 
 export class BackupError extends Error {}
@@ -32,7 +35,7 @@ function isTimestamp(value: unknown): value is string {
   return Number.isFinite(time) && new Date(time).toISOString() === value
 }
 
-function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 | 5 | 6): BackupCharacter {
+function decodeCharacter(value: unknown, index: number, version: number): BackupCharacter {
   const fields = ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks']
   if (version > 1) fields.push('sheet')
   if (version >= 4) fields.push('play')
@@ -75,11 +78,12 @@ function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 |
   }
 }
 
-export function createBackup(characters: readonly Character[]): CharacterBackup {
+export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[]): CharacterBackup {
   return {
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
+    ...(contentPacks?.length ? { contentPacks } : {}),
     characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, selectedPacks, sheet = emptySheet(), play }) => ({
       id,
       name,
@@ -106,10 +110,12 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== schemaVersion) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > schemaVersion) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
-  if (!containsOnly(value, ['format', 'schemaVersion', 'exportedAt', 'characters']) ||
+  const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
+  if (version >= 7) fields.push('contentPacks')
+  if (!containsOnly(value, fields) ||
       !isTimestamp(value.exportedAt) || !Array.isArray(value.characters)) {
     throw new BackupError('The backup contains unsupported fields or has an invalid format.')
   }
@@ -119,11 +125,32 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('This backup contains duplicate character IDs.')
   }
 
-  return { format, schemaVersion, exportedAt: value.exportedAt, characters }
+  let contentPacks: ContentPack[] | undefined
+  if (value.contentPacks !== undefined) {
+    if (!Array.isArray(value.contentPacks)) throw new BackupError('The backup content pack list is invalid.')
+    const versions = new Set<string>()
+    contentPacks = value.contentPacks.map((entry, index) => {
+      let pack: ContentPack
+      try {
+        pack = validateContentPack(entry)
+      } catch (error) {
+        if (!(error instanceof ContentPackError)) throw error
+        throw new BackupError(`Embedded pack ${index + 1}: ${error.message}`)
+      }
+      const key = versionKey(pack.manifest)
+      if (pack.manifest.packId.startsWith('mutts.')) throw new BackupError('Backups use the bundled library for official packs.')
+      if (versions.has(key)) throw new BackupError(`The backup contains duplicate content pack version ${key}.`)
+      versions.add(key)
+      return pack
+    })
+  }
+  return { format, schemaVersion, exportedAt: value.exportedAt, characters,
+    ...(contentPacks?.length ? { contentPacks } : {}),
+  }
 }
 
 export async function readBackup(file: Blob): Promise<CharacterBackup> {
-  if (file.size > maxBytes) throw new BackupError('Choose a backup file of 5 MiB or less.')
+  if (file.size > maxBytes) throw new BackupError('Choose a backup file of 32 MiB or less.')
   const bytes = await file.arrayBuffer()
   let text: string
   try {
@@ -134,10 +161,12 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
   return parseBackup(text)
 }
 
-export function backupFile(characters: readonly Character[]): Blob {
-  const blob = new Blob([JSON.stringify(createBackup(characters))], { type: 'application/json' })
+export function backupFile(characters: readonly Character[], contentPacks?: ContentPack[]): Blob {
+  const blob = new Blob([JSON.stringify(createBackup(characters, contentPacks))], { type: 'application/json' })
   if (blob.size > maxBytes) {
-    throw new BackupError('This backup exceeds 5 MiB. Export smaller backups from individual character pages.')
+    throw new BackupError(characters.length > 1
+      ? 'This backup exceeds 32 MiB. Export smaller backups from individual character pages.'
+      : 'This character and its packs exceed the 32 MiB backup limit.')
   }
   return blob
 }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { parseBackup } from '../../src/domain/backup'
+import { createBackup, parseBackup } from '../../src/domain/backup'
 
 const examplePath = new URL('../../data/examples/content-pack.json', import.meta.url)
 
@@ -84,6 +84,11 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await page.goto('/#/system/packs')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await context.setOffline(true)
+  await (await preview(page, {
+    ...pack, manifest: { ...pack.manifest, packId: 'example.shared', displayName: 'Shared Example' },
+  })).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await expect(page.getByText('Installed Shared Example 1.0.0.', { exact: true })).toBeVisible()
+  pack.manifest.dependencies.push({ packId: 'example.shared', contentVersion: '1.0.0' })
   await (await preview(page, pack)).getByRole('button', { name: 'Install pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
 
@@ -108,7 +113,9 @@ test('a character keeps its selected Tag version after a newer pack installs and
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export character', exact: true }).click()
   const backup = await readFile(await (await download).path())
-  const [record] = parseBackup(backup.toString()).characters
+  const archive = parseBackup(backup.toString())
+  const [record] = archive.characters
+  expect(archive.contentPacks?.map(({ manifest }) => manifest.packId)).toEqual(['example.table', 'example.shared'])
   expect(record.selectedPacks).toEqual([{ packId: 'example.table', contentVersion: '1.0.0', rulesRevision: pack.manifest.rulesRevision }])
   expect(record.packLocks).toEqual(record.selectedPacks)
 
@@ -125,7 +132,7 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await page.getByText('Content packs · 1 selected', { exact: true }).click()
   await expect(pick.locator('option:checked')).toHaveText('1.0.0')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-  await expect(tags.getByRole('option', { name: /^Example Note/ })).toHaveCount(1)
+  await expect(tags.getByRole('option', { name: /Example Note.*Example Table Pack 1.0.0/ })).toHaveCount(1)
   await expect(tags.getByRole('option', { name: /^Revised Note/ })).toHaveCount(0)
   await pick.selectOption({ label: '2.0.0' })
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
@@ -140,16 +147,64 @@ test('a character keeps its selected Tag version after a newer pack installs and
     await restored.getByLabel('Restore from a JSON backup').setInputFiles({
       name: 'character.json', mimeType: 'application/json', buffer: backup,
     })
+    await expect(restored.getByText('2 pack versions will be installed.', { exact: true })).toBeVisible()
     await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Pack Hero', exact: true }).click()
     await restored.getByText(/Preview Skill.*\[Example Note\]/).click()
     await expect(restored.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
     await restored.getByRole('link', { name: 'Open Build', exact: true }).click()
-    await restored.getByText('Content packs · 1 selected · Review needed', { exact: true }).click()
-    await expect(restored.getByText('Pack version unavailable: example.table 1.0.0.', { exact: true })).toBeVisible()
+    await restored.getByText('Content packs · 1 selected', { exact: true }).click()
+    const restoredPick = restored.getByRole('combobox', { name: 'Example Table Pack · example.table', exact: true })
+    await expect(restoredPick.locator('option:checked')).toHaveText('1.0.0')
+    const restoredSkills = restored.getByRole('region', { name: 'Skills', exact: true })
+    await restoredSkills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    const restoredTags = restoredSkills.getByRole('combobox', { name: 'Library Tag', exact: true })
+    await expect(restoredTags.getByRole('option', { name: /Example Note.*Example Table Pack 1.0.0/ })).toHaveCount(1)
+    await expect(restoredTags.getByRole('option', { name: /Example Note.*Shared Example 1.0.0/ })).toHaveCount(1)
     await restored.getByRole('button', { name: 'Save sheet', exact: true }).click()
     await expect(restored.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
   } finally {
     await fresh.close()
   }
+})
+
+test('an installed pack conflict added after preview prevents the whole backup restore', async ({ page, context }) => {
+  const shared = JSON.parse(await readFile(examplePath, 'utf8'))
+  const selected = {
+    ...shared,
+    manifest: {
+      ...shared.manifest, packId: 'example.dependent', displayName: 'Dependent Example',
+      dependencies: [{ packId: 'example.table', contentVersion: '1.0.0' }],
+    },
+  }
+  const { packId, contentVersion, rulesRevision } = selected.manifest
+  const backup = createBackup([{
+    id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82', name: 'Blocked Hero', revision: 1,
+    createdAt: '2026-11-27T01:00:00.000Z', updatedAt: '2026-11-28T01:00:00.000Z',
+    selectedPacks: [{ packId, contentVersion, rulesRevision }],
+  }], [selected, shared])
+
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByLabel('Restore from a JSON backup').setInputFiles({
+    name: 'character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  })
+  await expect(page.getByText('2 pack versions will be installed.', { exact: true })).toBeVisible()
+  const restore = page.getByRole('button', { name: 'Restore backup', exact: true })
+  await expect(restore).toBeEnabled()
+
+  const other = await context.newPage()
+  await other.goto(new URL('/#/system/packs', page.url()).href)
+  const conflicting = { ...shared, tags: [{ ...shared.tags[0], ruleText: 'Competing version content.' }] }
+  await (await preview(other, conflicting)).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await expect(other.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
+
+  await restore.click()
+  await expect(page.getByRole('alert')).toContainText('Different content is already installed for example.table@1.0.0.')
+  await expect(restore).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Blocked Hero', exact: true })).toHaveCount(0)
+  await other.reload()
+  await expect(other.getByRole('button', { name: 'Review Example Table Pack 1.0.0', exact: true })).toBeVisible()
+  await expect(other.getByRole('button', { name: 'Review Dependent Example 1.0.0', exact: true })).toHaveCount(0)
 })

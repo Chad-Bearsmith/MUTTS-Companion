@@ -30,21 +30,31 @@ function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export async function transact<T>(
+export function transact<T>(
   storeName: string,
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore, done: (result: T) => void, abort: (reason: Error) => void) => void,
 ): Promise<T> {
+  return transactStores([storeName], mode, (transaction, done, abort) =>
+    operation(transaction.objectStore(storeName), done, abort),
+  )
+}
+
+export async function transactStores<T>(
+  storeNames: string[],
+  mode: IDBTransactionMode,
+  operation: (transaction: IDBTransaction, done: (result: T) => void, abort: (reason: Error) => void) => void,
+): Promise<T> {
   const database = await openDatabase()
   try {
     return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(storeName, mode)
+      const transaction = database.transaction(storeNames, mode)
       let result: T
       let reason: Error | undefined
       transaction.oncomplete = () => resolve(result)
       transaction.onabort = () => reject(reason ?? transaction.error ?? new Error('Storage transaction was interrupted.'))
       operation(
-        transaction.objectStore(storeName),
+        transaction,
         (value) => { result = value },
         (error) => {
           reason = error

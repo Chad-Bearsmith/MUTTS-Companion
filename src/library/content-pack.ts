@@ -68,6 +68,10 @@ function decodeContentPack(text: string) {
   } catch {
     throw new ContentPackError('This file does not contain valid JSON.')
   }
+  return validateContentPack(value)
+}
+
+export function validateContentPack(value: unknown) {
   if (!isObject(value) || value.format !== format) {
     throw new ContentPackError('Choose a MUTTS content pack JSON file.')
   }
@@ -83,9 +87,9 @@ function decodeContentPack(text: string) {
   return { format, schemaVersion, manifest, tags, conditions }
 }
 
-export type ContentPack = ReturnType<typeof decodeContentPack>
+export type ContentPack = ReturnType<typeof validateContentPack>
 
-function versionKey({ packId, contentVersion }: Dependency) {
+export function versionKey({ packId, contentVersion }: Dependency) {
   return `${packId}@${contentVersion}`
 }
 
@@ -158,9 +162,13 @@ function normalizedPayload(pack: ContentPack) {
     : value)
 }
 
+export function samePackContents(first: ContentPack, second: ContentPack) {
+  return normalizedPayload(first) === normalizedPayload(second)
+}
+
 export function reviewPackInstallation(pack: ContentPack, installed: readonly ContentPack[], environment: PreviewEnvironment) {
   const existing = installed.find(({ manifest }) => versionKey(manifest) === versionKey(pack.manifest))
-  const alreadyInstalled = existing !== undefined && normalizedPayload(existing) === normalizedPayload(pack)
+  const alreadyInstalled = existing !== undefined && samePackContents(existing, pack)
   const issues = compatibilityIssues(pack, {
     ...environment,
     availablePacks: [...installed.map(({ manifest }) => manifest), ...environment.availablePacks],
