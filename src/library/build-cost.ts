@@ -1,5 +1,6 @@
-import { categoryOrder } from '../domain/sheet.ts'
+import { categoryOrder, packLockKey } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
+import type { ContentPack } from './content-pack.ts'
 import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
 import type { ReferencePack, ReferenceTag } from './reference.ts'
 
@@ -17,6 +18,10 @@ export interface CostBreakdown {
   total: number | null
   message?: string
   result?: string
+  skillTotal?: number
+  staticMagnitude?: number
+  remainder?: number
+  approvalNeeded?: boolean
 }
 
 // These calculations cover the MUTTS Core 1.0.0 rule set.
@@ -25,29 +30,51 @@ function supportsCosts(pack: ReferencePack) {
   return id === 'mutts.core' && contentVersion === '1.0.0'
 }
 
-function printedCost(tag: ManualTag, definition: ReferenceTag) {
+const integerCosts: Record<string, (n: number) => number> = {
+  '(N×5)': (n) => n * 5, '(N×10)': (n) => n * 10, '(N×20)': (n) => n * 20,
+  '(N×25)': (n) => n * 25, '(N×40)': (n) => n * 40, '(N×50)': (n) => n * 50,
+  '((N-1)×10)': (n) => (n - 1) * 10, '-(N)': (n) => -n,
+  '-(N×5)': (n) => -n * 5, '-(N×10)': (n) => -n * 10, '-((N×5)+10)': (n) => -(n * 5 + 10),
+  '-((N-1)×25)': (n) => (1 - n) * 25, '-((10-N)×5)': (n) => (n - 10) * 5,
+  '-((10-N)×10)': (n) => (n - 10) * 10,
+  '-((11-N)×5)': (n) => (n - 11) * 5, '-((11-N)×25)': (n) => (n - 11) * 25,
+}
+
+function printedCost(tag: ManualTag, definition: ReferenceTag, core: boolean) {
   const { cost } = definition
   if (cost.kind === 'fixed') return cost.amount
   if (cost.kind === 'inherent') return 0
 
-  // Restriction Tags and Wealth & Rewards → Restriction Tags. See R13 for N.
-  if (definition.id === 'restriction.charges' || definition.id === 'reward.uses') {
-    const n = tagVariableValue(tag, 'N')
-    if (/^\+?\d+$/.test(n) && Number(n) >= 1 && Number(n) <= 10) {
-      return -(11 - Number(n)) * (definition.id === 'restriction.charges' ? 5 : 25)
-    }
-  }
-  return null
+  // Only the listed integer formulas from MUTTS Core run. Nested X Cost needs a table value (R05).
+  if (!core || !Object.hasOwn(integerCosts, cost.expression)) return null
+  const parameter = definition.parameters.find(({ name }) => name === 'N')
+  const n = tagVariableValue(tag, 'N')
+  if (parameter?.kind !== 'integer' || !hasTagBinding(n, parameter)) return null
+  const amount = integerCosts[cost.expression](Number(n))
+  return Number.isSafeInteger(amount) ? amount : null
 }
 
-function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw'): CostLine {
+function pinnedCostDefinition(pack: ReferencePack, tag: ManualTag, installed: readonly ContentPack[]) {
+  const reference = tag.reference
+  if (!reference) return
+  if (reference.packId === pack.manifest.id) return supportsCosts(pack) ? findLinkedTag(pack, tag) : undefined
+  const pinned = installed.find(({ manifest }) => packLockKey(manifest) === packLockKey(reference))
+  return pinned?.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
+}
+
+export function editableTagCost(pack: ReferencePack, tag: ManualTag, installed: readonly ContentPack[] = []) {
+  if (!tag.reference) return tag.cost ?? null
+  const definition = pinnedCostDefinition(pack, tag, installed)
+  return definition ? printedCost(tag, definition, tag.reference.packId === pack.manifest.id) : null
+}
+
+function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw', installed: readonly ContentPack[]): CostLine {
   const line = { id: tag.id, label: tag.label || 'Unnamed Tag' }
-  if (!tag.reference) return { ...line, amount: null, note: 'Manual Tag' }
-  if (!tag.reference.packId.startsWith('mutts.')) return { ...line, amount: null, note: 'Review local pack cost at the table' }
+  if (!tag.reference) return tag.cost == null ? { ...line, amount: null, note: 'Enter the Tag cost' } : { ...line, amount: tag.cost }
   // Backups carry readable descriptions. Use the bundled definition for arithmetic.
-  const definition = findLinkedTag(pack, tag)
-  if (!definition || !supportsCosts(pack)) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
-  const amount = printedCost(tag, definition)
+  const definition = pinnedCostDefinition(pack, tag, installed)
+  if (!definition) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
+  const amount = printedCost(tag, definition, tag.reference.packId === pack.manifest.id)
   const isReward = definition.contexts.includes('Reward')
   if (kind === 'Flaw' ? !definition.contexts.includes('Flaw') :
     (!definition.contexts.includes('Skill') && !isReward) ||
@@ -61,9 +88,9 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
       : 'Check the required variables' }
   }
   if (amount === null) return { ...line, amount: null, note: 'Manual cost calculation' }
-  if (isReward) return { ...line, amount, note: 'Reward or GM approval required' }
+  if (isReward && !tag.creditConfirmed) return { ...line, amount, note: 'Reward or GM approval required' }
   // Skill Tags → Restriction Tags and Rules Review R04.
-  if (definition.category === 'Restriction') return { ...line, amount, note: 'Confirm the credit at the table' }
+  if (definition.category === 'Restriction' && !tag.creditConfirmed) return { ...line, amount, note: 'Confirm the credit at the table' }
   if (definition.id === 'flaw.inherited' || definition.id === 'flaw.inherited-only') {
     return { ...line, amount, note: 'Review the Independent Skills requirement' }
   }
@@ -77,7 +104,7 @@ function breakdown(lines: CostLine[], unit: CostBreakdown['unit']): CostBreakdow
   return { lines, unit, subtotal, total: priced.length === lines.length ? subtotal : null }
 }
 
-export function skillCost(pack: ReferencePack, skill: Skill): CostBreakdown {
+export function skillCost(pack: ReferencePack, skill: Skill, installed: readonly ContentPack[] = []): CostBreakdown {
   const functionTag = pack.tags.find(({ id }) => id === `function.${skill.function.toLowerCase()}`)
   const functionCost = supportsCosts(pack) && functionTag?.cost.kind === 'fixed' ? functionTag.cost.amount : null
   const lines: CostLine[] = [{
@@ -91,8 +118,8 @@ export function skillCost(pack: ReferencePack, skill: Skill): CostBreakdown {
   const checkSelfOnly = definitionIds.has('restriction.self-active') &&
     !definitionIds.has('trigger.on-stamina') && !definitionIds.has('trigger.on-health')
   const pricedTags = skill.tags.map((tag) => {
-    const line = tagLine(pack, tag, skill.function)
-    if (checkSelfOnly && tag.reference?.definitionId === 'range.self-only' && !line.note) {
+    const line = tagLine(pack, tag, skill.function, installed)
+    if (checkSelfOnly && tag.reference?.definitionId === 'range.self-only' && !line.note && !tag.creditConfirmed) {
       return { category: tag.category, line: { ...line, note: 'Review overlap with Self-Active' } }
     }
     return { category: tag.category, line }
@@ -120,23 +147,27 @@ export function skillCost(pack: ReferencePack, skill: Skill): CostBreakdown {
   const cost = breakdown(lines, 'BP')
   if (cost.total === null) return { ...cost, message: 'Complete the remaining costs at the table.' }
   // Skill Tags → Net Tag cost. A negative result requires explicit GM approval.
-  if (cost.total < 0) return { ...cost, total: null, message: 'A negative Tag total requires GM approval.' }
+  if (cost.total < 0 && !skill.gmApprovedNegativeCost) {
+    return { ...cost, total: null, approvalNeeded: true, message: 'A negative Tag total requires GM approval.' }
+  }
   if (skill.buildPoints === null) return cost
   const remaining = skill.buildPoints - cost.total
+  if (!Number.isSafeInteger(remaining)) return { ...cost, message: 'The resulting value is outside the supported range.' }
 
   // Creating Skills; Creating [Passive] Skills; Improving & Upgrading a Passive Skill.
   if (skill.function === 'Passive') {
     if (remaining < 5) return { ...cost, message: 'At least 5 BP must remain to buy Static Magnitude 1.' }
-    return { ...cost, result: `Calculated Static Magnitude ${Math.floor(remaining / 5)} · ${remaining % 5} remainder BP` }
+    return { ...cost, staticMagnitude: Math.floor(remaining / 5), remainder: remaining % 5,
+      result: `Calculated Static Magnitude ${Math.floor(remaining / 5)} · ${remaining % 5} remainder BP` }
   }
   if (remaining < 1) return { ...cost, message: 'At least 1 BP must remain to buy Skill Total 1.' }
-  return { ...cost, result: `Calculated Skill Total ${remaining}` }
+  return { ...cost, skillTotal: remaining, result: `Calculated Skill Total ${remaining}` }
 }
 
-export function flawCost(pack: ReferencePack, flaw: Flaw): CostBreakdown {
+export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly ContentPack[] = []): CostBreakdown {
   // Creating Flaws and Flaw Tags → Bane Tags. Shared Banes use Flaw Points here.
-  const lines = flaw.tags.map((tag) => tagLine(pack, tag, 'Flaw'))
-  lines.push(flaw.bane ? tagLine(pack, flaw.bane, 'Flaw') : {
+  const lines = flaw.tags.map((tag) => tagLine(pack, tag, 'Flaw', installed))
+  lines.push(flaw.bane ? tagLine(pack, flaw.bane, 'Flaw', installed) : {
     id: 'bane', label: 'Bane Tag', amount: null, note: 'Choose a Bane Tag',
   })
   const cost = breakdown(lines, 'Flaw Points')

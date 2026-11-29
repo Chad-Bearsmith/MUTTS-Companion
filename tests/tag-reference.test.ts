@@ -168,8 +168,9 @@ test('Charges and Uses have nominal signed costs, with credit held for table rev
       assert.equal(cost.total, null)
     }
   }
-  const unsupported = skillCost(pack, { ...action, tags: [linkedTag('restriction.draining-n', { N: '5' })] })
-  assert.equal(unsupported.lines[1].note, 'Manual cost calculation')
+  const draining = skillCost(pack, { ...action, tags: [linkedTag('restriction.draining-n', { N: '5' })] })
+  assert.equal(draining.lines[1].amount, -5)
+  assert.equal(draining.lines[1].note, 'Confirm the credit at the table')
   const old = linkedTag('effect.attack')
   if (old.reference) old.reference.contentVersion = '0.9.0'
   const unavailable = skillCost(pack, { ...action, tags: [old] })

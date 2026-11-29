@@ -1,169 +1,125 @@
 import { useState } from 'react'
-import type { Character } from '../domain/character'
-import { baseThresholds, editEntity, emptyPlay, entityPlay, startSession } from '../domain/play'
-import type { EntityPlay, Improvement, PlayState } from '../domain/play'
-import type { IndependentSkill } from '../domain/sheet'
-import { CharacterChangedError } from '../storage/characters'
-import { Counters, Effects } from './EffectAndCounters'
-import type { SkillChoice } from './EffectAndCounters'
+import type { CharacterSheet } from '../domain/sheet'
+import { endScene, endSession, entityPlay } from '../domain/play'
+import type { EntityPlay, PlayState } from '../domain/play'
+import { coreReference } from '../library/core'
+import { findLinkedTag } from '../library/reference'
+import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-function thresholdLabel(base: number | null, effective: number | null) {
-  if (effective !== null) return `Effective threshold ${effective}`
-  return base === null ? 'Threshold not entered' : `Base threshold ${base}`
-}
-
-function ImprovementMarks({ state, skills, edit }: {
+export function PlayControls({ state, play, independent, thresholds, edit }: {
   state: EntityPlay
-  skills: SkillChoice[]
-  edit: (action: (state: EntityPlay) => EntityPlay) => void
+  play: PlayState
+  independent: boolean
+  thresholds: { defeat: number | null; ap: number | null }
+  edit: EditEntity
 }) {
-  const archived = state.improvement.filter((mark) => !skills.some(({ id }) => id === mark.skillId))
-  const choices = [...skills, ...archived.map(({ skillId, name }) => ({ id: skillId, name }))]
-  const pending = state.improvement.filter(({ status }) => status === 'pending').length
   return (
-    <details className="sheet-item play-details">
-      <summary>Improvement ({pending} pending)</summary>
-      <div className="sheet-fields">
-        {choices.length === 0 && <p>Add Skills in Build to record Improvement.</p>}
-        {choices.map(({ id, name }) => (
-          <label key={id}>{name} Improvement
-            <select
-              value={state.improvement.find((mark) => mark.skillId === id)?.status ?? ''}
-              onChange={(event) => {
-                const status = event.target.value
-                edit((current) => {
-                  const remaining = current.improvement.filter((mark) => mark.skillId !== id)
-                  return {
-                    ...current,
-                    improvement: status === 'pending' || status === 'resolved'
-                      ? [...remaining, { skillId: id, name, status }]
-                      : remaining,
-                  }
-                })
-              }}
-            >
-              <option value="">Unmarked</option><option value="pending">Pending</option><option value="resolved">Resolved</option>
-            </select>
-          </label>
-        ))}
-      </div>
-    </details>
-  )
-}
-
-function pendingMarks(play: PlayState): Improvement[] {
-  return [play.root, ...play.independent.map(({ state }) => state)]
-    .flatMap(({ improvement }) => improvement.filter(({ status }) => status === 'pending'))
-}
-
-export function PlayControls({ character, independent, onChange }: {
-  character: Character
-  independent?: IndependentSkill
-  onChange: (change: (play: PlayState) => PlayState) => Promise<void>
-}) {
-  const [error, setError] = useState('')
-  const play = character.play ?? emptyPlay()
-  const state = entityPlay(play, independent?.id)
-  const skills = independent
-    ? independent.entity?.skills ?? []
-    : [{ id: 'health', name: 'Health' }, { id: 'stamina', name: 'Stamina' }, ...(character.sheet?.skills ?? [])]
-  const base = baseThresholds(
-    independent ? independent.total : character.sheet?.health.total ?? null,
-    independent ? null : character.sheet?.stamina.total ?? null,
-  )
-
-  function save(action: (play: PlayState) => PlayState) {
-    setError('')
-    void onChange(action).catch((failure) => {
-      setError(failure instanceof CharacterChangedError ? failure.message : 'Could not save this play change. Try again.')
-    })
-  }
-
-  function edit(action: (state: EntityPlay) => EntityPlay) {
-    save((current) => editEntity(current, independent?.id, action))
-  }
-
-  function newSession() {
-    const pending = pendingMarks(play)
-    const warning = pending.length ? `\nPending Improvement marks: ${pending.map(({ name }) => name).join(', ')}.` : ''
-    if (!window.confirm(`Start a new session? Improvement marks will clear. Other trackers keep their values.${warning}`)) return
-    const reviewed = JSON.stringify(pending)
-    const startedAt = new Date().toISOString()
-    save((current) => {
-      if (JSON.stringify(pendingMarks(current)) !== reviewed) {
-        throw new CharacterChangedError('The Improvement marks changed. Review them before starting a new session.')
-      }
-      return startSession(current, startedAt)
-    })
-  }
-
-  return (
-    <section className="sheet-fields play-controls" aria-label="Play trackers">
-      {error && <p className="notice" role="alert">{error}</p>}
-      <div className="sheet-grid play-grid">
-        <div className="panel sheet-fields">
-          <PlayNumber
-            label="Damage Value" value={state.damage}
-            onChange={(damage) => edit((current) => ({ ...current, damage: damage ?? 0 }))}
-            onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))}
-          />
-          <p className="sheet-note">{thresholdLabel(base.defeat, state.defeatThreshold)}</p>
-          <label className="play-check"><input type="checkbox" checked={state.defeated} onChange={(event) => {
+    <section className="sheet-grid play-grid" aria-label="Play trackers">
+      <div className="panel sheet-fields">
+        <PlayNumber label="Damage Value" value={state.damage}
+          onChange={(damage) => edit((current) => ({ ...current, damage: damage ?? 0 }))}
+          onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />
+        <p>Defeat Threshold <strong>{thresholds.defeat ?? '—'}</strong>{state.defeatThreshold !== null && ' · Override'}</p>
+        <div className="defeated-check">
+          <input type="checkbox" aria-label="Defeated" checked={state.defeated} onChange={(event) => {
             const defeated = event.target.checked
-            edit((current) => ({ ...current, defeated }))
-          }} /> Defeated</label>
-        </div>
-        <div className="panel sheet-fields">
-          {independent && (
-            <>
-              <p>Parent Action Points <strong>{play.root.ap ?? 0}</strong></p>
-              <label className="play-check"><input type="checkbox" checked={state.ap !== null} onChange={(event) => {
-                const enabled = event.target.checked
-                edit((current) => ({ ...current, ap: enabled ? current.ap ?? 0 : null }))
-              }} /> Track Autonomous AP</label>
-            </>
-          )}
-          {state.ap !== null && <PlayNumber
-            label={independent ? 'Autonomous AP' : 'Action Points'} value={state.ap}
-            onChange={(ap) => edit((current) => ({ ...current, ap: ap ?? 0 }))}
-            onStep={(delta) => edit((current) => ({ ...current, ap: stepValue(current.ap ?? 0, delta) }))}
-          />}
-          {!independent && <p className="sheet-note">{thresholdLabel(base.ap, state.apThreshold)} · End-of-turn retention</p>}
+            edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))
+          }} />
+          <span>Defeated</span>
         </div>
       </div>
-      <details className="sheet-item play-details">
-        <summary>Effective thresholds</summary>
-        <div className="sheet-fields">
-          <PlayNumber label="Effective Defeat Threshold" value={state.defeatThreshold} onChange={(defeatThreshold) =>
-            edit((current) => ({ ...current, defeatThreshold }))
-          } />
-          {!independent && <PlayNumber label="Effective AP Threshold" value={state.apThreshold} onChange={(apThreshold) =>
-            edit((current) => ({ ...current, apThreshold }))
-          } />}
-          <p className="sheet-note">Clear an entry to show the base threshold. Apply Defeat, recovery, and AP retention at the table.</p>
+      <div className="panel sheet-fields">
+        {independent && (
+          <>
+            <p>Parent Action Points <strong>{play.root.ap ?? 0}</strong></p>
+            <label className="play-check"><input type="checkbox" checked={state.ap !== null} onChange={(event) => {
+              const enabled = event.target.checked
+              edit((current) => ({ ...current, ap: enabled ? current.ap ?? 0 : null }))
+            }} /> Track Autonomous AP</label>
+          </>
+        )}
+        {state.ap !== null && <PlayNumber
+          label={independent ? 'Autonomous AP' : 'Action Points'} value={state.ap}
+          onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap ?? 0 }))}
+          onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))}
+        />}
+        {!independent && <p>Action Point Threshold <strong>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · Override'}</p>}
+      </div>
+    </section>
+  )
+}
+
+export function PlayCleanup({ play, sheet, owner, save, revision }: {
+  play: PlayState
+  sheet: CharacterSheet
+  owner?: string
+  revision: number
+  save: (change: (play: PlayState) => PlayState, expectedRevision?: number) => void
+}) {
+  const [prompt, setPrompt] = useState<'scene' | 'session' | null>(null)
+  const [rolled, setRolled] = useState(false)
+  const [endSceneToo, setEndSceneToo] = useState(false)
+  const endingScene = prompt === 'scene' || endSceneToo
+  const scoped = owner ? [entityPlay(play, owner)] : [play.root, ...play.independent.map(({ state }) => state)]
+  const pending = scoped.flatMap(({ improvement }) => improvement.filter(({ status }) => status === 'pending'))
+  const expired = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, keepAfterScene }) => !fixed && !keepAfterScene).length, 0)
+  const resetting = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, baseline, keepAfterScene }) =>
+    fixed && baseline !== null && !keepAfterScene).length, 0)
+
+  function open(next: 'scene' | 'session') {
+    setRolled(false)
+    setEndSceneToo(false)
+    setPrompt(next)
+  }
+
+  function confirm() {
+    if (!prompt || (prompt === 'session' && pending.length && !rolled)) return
+    const endingSession = prompt === 'session'
+    const resetIds = new Set(sheet.skills.filter((skill) => skill.function === 'Independent' &&
+      skill.tags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'independent.reset')).map(({ id }) => id))
+    function clean(state: EntityPlay, reset: boolean) {
+      const scene = endingScene ? endScene(state, reset) : state
+      return endingSession ? endSession(scene) : scene
+    }
+    save((current) => {
+      const independent = current.independent.map(({ id, state }) => ({
+        id, state: !owner || id === owner ? clean(state, resetIds.has(id)) : state,
+      }))
+      return { ...current, root: owner ? current.root : clean(current.root, false), independent,
+        startedAt: endingSession ? null : current.startedAt }
+    }, revision)
+    setPrompt(null)
+  }
+
+  return (
+    <section className="panel sheet-fields" aria-label="Scene and session cleanup">
+      <div className="backup-actions">
+        <button type="button" className="secondary-button" onClick={() => open('scene')}>End Scene/Combat</button>
+        {!owner && <button type="button" className="secondary-button" onClick={() => open('session')}>End Session</button>}
+      </div>
+      {prompt && <div className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
+        {prompt === 'session' && <>
+          <p>Session counters reset and Improvement marks clear when you confirm.</p>
+          <label className="play-check"><input type="checkbox" checked={endSceneToo} onChange={(event) => setEndSceneToo(event.target.checked)} />
+            Also end the current scene or combat
+          </label>
+          {pending.length > 0 && <>
+            <p>Roll these marked Skills without modifiers, then record any earned Build Points and upgrades in Build.</p>
+            <ul className="reference-rules">{pending.map((mark, index) => <li key={index}>{mark.name}</li>)}</ul>
+            <label className="play-check"><input type="checkbox" checked={rolled} onChange={(event) => setRolled(event.target.checked)} />
+              I reviewed and recorded the marked Improvements
+            </label>
+          </>}
+        </>}
+        {endingScene && <p>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>}
+        <div className="backup-actions">
+          <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
+            {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setPrompt(null)}>Cancel cleanup</button>
         </div>
-      </details>
-      <Effects state={state} edit={edit} />
-      <Counters state={state} edit={edit} skills={skills} />
-      <ImprovementMarks state={state} skills={skills} edit={edit} />
-      {!independent && (
-        <details className="sheet-item play-details">
-          <summary>Session notes and Wealth</summary>
-          <div className="sheet-fields">
-            <label>Session notes<textarea
-              key={play.notes}
-              defaultValue={play.notes}
-              onBlur={(event) => {
-                const notes = event.target.value
-                if (notes !== play.notes) save((current) => ({ ...current, notes }))
-              }}
-            /></label>
-            <PlayNumber label="Wealth" value={play.wealth} onChange={(wealth) => save((current) => ({ ...current, wealth }))} />
-            <button type="button" className="secondary-button" onClick={newSession}>Start new session</button>
-          </div>
-        </details>
-      )}
+      </div>}
     </section>
   )
 }

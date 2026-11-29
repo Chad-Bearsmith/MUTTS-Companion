@@ -1,18 +1,34 @@
 import { resetScopes } from './play.ts'
 import type { Effect, EntityPlay, Improvement, PlayState, SkillTracker } from './play.ts'
 import type { CharacterSheet } from './sheet.ts'
-import { hasShape, isId, isList, isNamed, isNumberEntry } from './sheet-validation.ts'
+import { containsOnly, hasShape, isId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
 
 function isEffect(value: unknown): value is Effect {
-  return hasShape(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active']) &&
-    isId(value.id) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
+  if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
+    'catalog', 'target', 'manualModifier', 'keepAfterScene'])) return false
+  if (value.catalog !== undefined) {
+    const { catalog } = value
+    if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
+    const { definitionId, ...pin } = catalog
+    if (!isPackLock(pin) || typeof definitionId !== 'string' || !definitionId.startsWith(`condition.${String(value.kind).toLowerCase()}.`)) return false
+  }
+  return isId(value.id) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.source === 'string' && typeof value.static === 'boolean' &&
     isNumberEntry(value.baseline) && (value.static || value.baseline === null) &&
-    isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean'
+    isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean' &&
+    (value.target === undefined || isNamed(value.target)) &&
+    (value.manualModifier === undefined || typeof value.manualModifier === 'boolean') &&
+    (value.keepAfterScene === undefined || typeof value.keepAfterScene === 'boolean')
 }
 
 function isTracker(value: unknown): value is SkillTracker {
-  return hasShape(value, ['id', 'name', 'skillId', 'skillName', 'count', 'scope']) &&
+  if (!isObject(value)) return false
+  const keys = ['id', 'name', 'skillId', 'skillName', 'count', 'scope']
+  if (Object.hasOwn(value, 'resetTo')) {
+    if (!isNumberEntry(value.resetTo) || value.resetTo === null) return false
+    keys.push('resetTo')
+  }
+  return hasShape(value, keys) &&
     isId(value.id) && isNamed(value.name) && (value.skillId === null || isId(value.skillId) || value.skillId === 'health' || value.skillId === 'stamina') &&
     typeof value.skillName === 'string' && isNumberEntry(value.count) && value.count !== null &&
     resetScopes.some((scope) => scope === value.scope)

@@ -60,27 +60,28 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
   await rename(staleTab, 'Rowan Moss')
 })
 
-test('Build saves a manual sheet for offline Play and allows a confirmed duplicate deletion', async ({ page, context }) => {
+test('Build calculates a sheet for offline Play and allows a confirmed duplicate deletion', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await create(page, 'Ilex')
-  await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total').fill('150')
+  await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points').fill('150')
   const discardPrompt = page.waitForEvent('dialog')
   await page.evaluate(() => window.history.back())
   const dialog = await discardPrompt
   expect(dialog.message()).toContain('Discard unsaved changes')
   await dialog.dismiss()
-  await expect(page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total')).toHaveValue('150')
-  await page.getByRole('group', { name: 'Stamina', exact: true }).getByLabel('Skill Total').fill('30')
+  await expect(page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points')).toHaveValue('150')
+  await page.getByRole('group', { name: 'Stamina', exact: true }).getByLabel('Build Points').fill('30')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.getByLabel('Skill name').fill('Strike')
-  await skills.getByLabel('Skill Total').fill('76')
-  for (const [label, category] of [['0', 'Range'], ['Fire', 'Damage'], ['Attack', 'Effect'], ['Homebrew', '']]) {
+  await skills.getByLabel('Build Points').fill('90')
+  for (const [label, category, cost] of [['0', 'Range', '-10'], ['Fire', 'Damage', '8'], ['Attack', 'Effect', '5'], ['Homebrew', '', '1']]) {
     await skills.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
     const tag = skills.getByRole('group', { name: 'Tag', exact: true }).last()
     await tag.getByLabel('Tag label').fill(label)
     await tag.getByLabel('Category').selectOption(category)
+    await tag.getByLabel('Tag cost').fill(cost)
   }
   await skills.getByRole('button', { name: 'Add variable' }).last().click()
   await skills.getByLabel('Variable name').fill('X')
@@ -90,11 +91,11 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   const passive = skills.locator(':scope > details').last()
   await passive.getByLabel('Skill name').fill('Tireless')
   await passive.getByLabel('Function').selectOption('Passive')
-  await passive.getByLabel('Static Magnitude').fill('10')
-  await passive.getByLabel('Remainder BP').fill('3')
+  await passive.getByLabel('Build Points').fill('63')
   await passive.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
   await passive.getByLabel('Tag label').fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
+  await passive.getByLabel('Tag cost').fill('0')
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
@@ -158,7 +159,7 @@ test('the pack database upgrade keeps an earlier character editable', async ({ p
   await page.getByRole('link', { name: 'Earlier character', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Open Build' }).click()
-  const health = page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Skill Total')
+  const health = page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points')
   await expect(health).toHaveValue('')
   await health.fill('60')
   await page.getByRole('button', { name: 'Save sheet' }).click()

@@ -176,15 +176,21 @@ export function preparePackMigration(
   if (issues.length) return { issues }
 
   const replace = (tag: ManualTag) => replacements.get(tag) ?? tag
+  function replaceSkill<T extends CharacterSheet['skills'][number]>(skill: T): T {
+    if (!skill.tags.some((tag) => replacements.has(tag))) return skill
+    const migrated = { ...skill, tags: skill.tags.map(replace) }
+    delete migrated.gmApprovedNegativeCost
+    return migrated
+  }
   const replaceFlaw = (flaw: Flaw) => ({ ...flaw, tags: flaw.tags.map(replace), bane: flaw.bane && replace(flaw.bane) })
   const migrated = {
     ...sheet,
     skills: sheet.skills.map((skill) => {
-      if (skill.function !== 'Independent' || !skill.entity) return { ...skill, tags: skill.tags.map(replace) }
+      if (skill.function !== 'Independent' || !skill.entity) return replaceSkill(skill)
       return {
-        ...skill, tags: skill.tags.map(replace),
+        ...replaceSkill(skill),
         entity: {
-          ...skill.entity, skills: skill.entity.skills.map((child) => ({ ...child, tags: child.tags.map(replace) })),
+          ...skill.entity, skills: skill.entity.skills.map(replaceSkill),
           flaws: skill.entity.flaws.map(replaceFlaw),
         },
       }

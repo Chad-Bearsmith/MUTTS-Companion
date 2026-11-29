@@ -1,3 +1,5 @@
+import type { PackLock } from './sheet.ts'
+
 export const resetScopes = ['Turn', 'Round', 'Combat or scene', 'Session', 'Persistent', 'Manual'] as const
 export type ResetScope = typeof resetScopes[number]
 
@@ -10,6 +12,10 @@ export interface Effect {
   baseline: number | null
   current: number
   active: boolean
+  catalog?: PackLock & { definitionId: string }
+  target?: string
+  manualModifier?: boolean
+  keepAfterScene?: boolean
 }
 
 export interface SkillTracker {
@@ -19,6 +25,7 @@ export interface SkillTracker {
   skillName: string
   count: number
   scope: ResetScope
+  resetTo?: number
 }
 
 export interface Improvement {
@@ -68,15 +75,6 @@ export function editEntity(play: PlayState, id: string | undefined, change: (sta
     : { ...play, root: state }
 }
 
-export function startSession(play: PlayState, startedAt: string): PlayState {
-  return {
-    ...play,
-    startedAt,
-    root: { ...play.root, improvement: [] },
-    independent: play.independent.map(({ id, state }) => ({ id, state: { ...state, improvement: [] } })),
-  }
-}
-
 // docs/RULES.md → Action Point Threshold, Defeat Threshold, and Always Round Up.
 export function baseThresholds(health: number | null, stamina: number | null) {
   const defeat = health === null ? null : health * 3
@@ -84,4 +82,31 @@ export function baseThresholds(health: number | null, stamina: number | null) {
     defeat: Number.isSafeInteger(defeat) ? defeat : null,
     ap: stamina === null ? null : Math.ceil(stamina / 10),
   }
+}
+
+// Damage Value, Defeat Threshold, and designer decisions R03/R14.
+export function applyDefeatThreshold(state: EntityPlay, threshold: number | null): EntityPlay {
+  if (threshold === null || state.damage < threshold) return state
+  return { ...state, damage: threshold, defeated: true, ap: state.ap === null ? null : 0 }
+}
+
+// Banes & Boons and the explicit [Reset] exception (designer decision R21).
+export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
+  return {
+    ...state,
+    ...(hasReset ? { damage: 0, defeated: false } : {}),
+    effects: state.effects.flatMap((effect) => {
+      if (effect.keepAfterScene) return [effect]
+      if (!effect.static) return []
+      return [{ ...effect, current: effect.baseline ?? effect.current }]
+    }),
+    trackers: state.trackers.map((tracker) => ['Turn', 'Round', 'Combat or scene'].includes(tracker.scope)
+      ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker),
+  }
+}
+
+// Skill Improvement. The player rolls and makes any Build changes before confirming cleanup.
+export function endSession(state: EntityPlay): EntityPlay {
+  return { ...state, improvement: [], trackers: state.trackers.map((tracker) => tracker.scope === 'Session'
+    ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker) }
 }

@@ -29,6 +29,8 @@ export interface ManualTag {
   label: string
   category: TagCategory | null
   variables: { name: string; value: string }[]
+  cost?: number | null
+  creditConfirmed?: boolean
   reference?: TagReference
 }
 
@@ -38,6 +40,7 @@ interface SkillFields {
   description: string
   buildPoints: number | null
   tags: ManualTag[]
+  gmApprovedNegativeCost?: boolean
 }
 
 export type SubordinateSkill = SkillFields & (
@@ -80,6 +83,7 @@ export function emptyIndependentBuild(): IndependentBuild {
 
 export interface CharacterSheet {
   description: string
+  art?: string
   health: UniversalSkill
   stamina: UniversalSkill
   skills: Skill[]

@@ -2,6 +2,12 @@
 
 Status: draft for owner review. All UI and architecture choices here are proposals. Rules authority: RULES.md.
 
+## Current Build and Play workflow
+
+- Build calculates Skill Totals and Passive Magnitudes from BP and Tag costs. Linked prices are locked until the Tag is unlinked. Use **Optional override settings** for threshold overrides and general counters. Configure Skill counters within each Skill and upload character art in Build. The artwork is stored on the device and included in JSON backups.
+- Play shows Defeat Threshold and Action Point Threshold from adjusted Health and Stamina, with explicit overrides where entered. The Defeated checkbox is separate from its caption. Banes and Boons use their own sections, with current Magnitudes, sources, and activation controls. See [Tag Library](TAG_LIBRARY.md).
+- Mark Improvement directly on a Skill. **End Scene/Combat** previews temporary condition removal, Static resets, scene counters, and linked Independent Reset. Select exceptions on the individual condition. **End Session** prompts for the marked Skill rolls and recording earned BP at the table. Confirming clears marks and resets session counters. Select scene cleanup separately if the scene also ends. [Skill Improvement](RULES.md#skill-improvement) · [Banes & Boons](RULES.md#banes--boons)
+
 ## Goal
 
 Enable a player to manage a MUTTS character with a phone at a physical table, including between-session progression. Make simple characters simple to use and allow complex characters to expose extra mechanics only when relevant. The player and GM retain control of narrative interpretation and adjudication.

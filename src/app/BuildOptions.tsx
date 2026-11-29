@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { resetScopes } from '../domain/play'
+import type { EntityPlay, SkillTracker } from '../domain/play'
+import { isCharacterArt } from '../domain/sheet-validation'
+
+export function CharacterArt({ art, onChange, onLoading }: {
+  art?: string
+  onChange: (art?: string) => void
+  onLoading: (loading: boolean) => void
+}) {
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function select(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setError('')
+    if (file.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      setError('Choose a PNG, JPEG, WebP, or GIF file of 1 MiB or less.')
+      return
+    }
+    const reader = new FileReader()
+    setLoading(true)
+    onLoading(true)
+    try {
+      const result = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      if (!isCharacterArt(result)) throw new Error('Invalid image')
+      const image = new Image()
+      image.src = result
+      await image.decode()
+      onChange(result)
+    } catch {
+      setError('Could not read the character art.')
+    } finally {
+      setLoading(false)
+      onLoading(false)
+    }
+  }
+
+  return (
+    <section className="panel sheet-fields" aria-label="Character art">
+      <h2>Character art</h2>
+      {art && <img className="character-art" src={art} alt="Character art preview" />}
+      <label>Choose character art
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
+          onChange={(event) => void select(event.currentTarget)} />
+      </label>
+      {art && <button className="text-button" type="button" onClick={() => onChange()}>Remove art</button>}
+      {error && <p className="notice" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+export function BuildCounters({ state, skill, activeSkills, onChange }: {
+  state: EntityPlay
+  skill?: { id: string; name: string }
+  activeSkills?: ReadonlySet<string>
+  onChange: (state: EntityPlay) => void
+}) {
+  const skillId = skill?.id ?? null
+  const counters = state.trackers.filter((tracker) => tracker.skillId === skillId ||
+    (activeSkills && tracker.skillId !== null && !activeSkills.has(tracker.skillId)))
+
+  function update(tracker: SkillTracker) {
+    onChange({ ...state, trackers: state.trackers.map((item) => item.id === tracker.id ? tracker : item) })
+  }
+
+  return (
+    <div className="sheet-fields">
+      {counters.map((tracker) => (
+        <fieldset className="tag-fields sheet-fields" key={tracker.id}>
+          <legend>{tracker.name || 'New counter'}</legend>
+          {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
+          <label>Counter name
+            <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
+          </label>
+          <label>Reset scope
+            <select value={tracker.scope} onChange={(event) => {
+              const scope = resetScopes.find((value) => value === event.target.value)
+              if (scope) update({ ...tracker, scope })
+            }}>
+              {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
+            </select>
+          </label>
+          <label>Reset value
+            <input type="number" min={0} max={Number.MAX_SAFE_INTEGER} value={tracker.resetTo ?? 0}
+              onChange={(event) => {
+                const resetTo = event.target.valueAsNumber
+                if (Number.isSafeInteger(resetTo) && resetTo >= 0) update({ ...tracker, resetTo })
+              }} />
+          </label>
+          <button className="text-button" type="button" onClick={() =>
+            onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
+          }>Remove counter</button>
+        </fieldset>
+      ))}
+      <div><button className="secondary-button" type="button" onClick={() => {
+        const tracker: SkillTracker = { id: crypto.randomUUID(), name: '', skillId, skillName: skill?.name ?? '', count: 0, scope: 'Manual' }
+        onChange({ ...state, trackers: [...state.trackers, tracker] })
+      }}>{skill ? 'Add counter' : 'Add general counter'}</button></div>
+    </div>
+  )
+}

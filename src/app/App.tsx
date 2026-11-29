@@ -11,7 +11,6 @@ import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
 import { PlayReference } from './PlayReference'
-import { PlayControls } from './PlayControls'
 import { OfflineStatus } from './OfflineStatus'
 
 const characterRoute = '#/character/'
@@ -152,8 +151,8 @@ export function App() {
     }
   }
 
-  async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[]) {
-    updateLibrary([await saveCharacter(record, name, sheet, selectedPacks)])
+  async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], play?: PlayState) {
+    updateLibrary([await saveCharacter(record, name, sheet, selectedPacks, play)])
     draftPending.current = false
     window.location.hash = sheetPath
   }
@@ -233,13 +232,11 @@ export function App() {
           ) : (
             <>
               <a className="secondary-button mode-link" href={sheetPath + '/build'}>Open Build</a>
-              <PlaySheet key={sheetPath} character={active} independent={independent}>
-                <PlayControls character={active} independent={independent}
-                  onChange={async (change: (state: PlayState) => PlayState) => {
-                    updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change))])
-                  }}
-                />
-              </PlaySheet>
+              <PlaySheet key={sheetPath} character={active} independent={independent}
+                onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
+                  updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
+                }}
+              />
               {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )

@@ -67,6 +67,14 @@ function isTag(value: unknown): value is ManualTag {
     if (!isTagReference(value.reference) || value.category === null) return false
     fields.push('reference')
   }
+  if (isObject(value) && Object.hasOwn(value, 'cost')) {
+    if (Object.hasOwn(value, 'reference') || (value.cost !== null && !Number.isSafeInteger(value.cost))) return false
+    fields.push('cost')
+  }
+  if (isObject(value) && Object.hasOwn(value, 'creditConfirmed')) {
+    if (!Object.hasOwn(value, 'reference') || typeof value.creditConfirmed !== 'boolean') return false
+    fields.push('creditConfirmed')
+  }
   return hasShape(value, fields) &&
     isId(value.id) && isNamed(value.label) &&
     (value.category === null || tagCategories.some((category) => category === value.category)) &&
@@ -82,12 +90,16 @@ function hasSkillFields(value: Record<string, unknown>) {
     isNumberEntry(value.buildPoints) && isList(value.tags, isTag)
 }
 
+function skillFieldsFor(value: Record<string, unknown>) {
+  return typeof value.gmApprovedNegativeCost === 'boolean' ? [...skillFields, 'gmApprovedNegativeCost'] : skillFields
+}
+
 function isSubordinateSkill(value: unknown): value is SubordinateSkill {
   if (!isObject(value) || value.function === 'Independent' ||
       !skillFunctions.some((kind) => kind === value.function) || !hasSkillFields(value)) return false
   return value.function === 'Passive'
-    ? hasShape(value, [...skillFields, 'magnitude', 'remainder']) && isNumberEntry(value.magnitude) && isNumberEntry(value.remainder)
-    : hasShape(value, [...skillFields, 'total']) && isNumberEntry(value.total)
+    ? hasShape(value, [...skillFieldsFor(value), 'magnitude', 'remainder']) && isNumberEntry(value.magnitude) && isNumberEntry(value.remainder)
+    : hasShape(value, [...skillFieldsFor(value), 'total']) && isNumberEntry(value.total)
 }
 
 function isIndependentBuild(value: unknown): value is IndependentBuild {
@@ -98,7 +110,7 @@ function isIndependentBuild(value: unknown): value is IndependentBuild {
 function isSkill(value: unknown, allowEntities: boolean): value is Skill {
   if (!isObject(value) || value.function !== 'Independent') return isSubordinateSkill(value)
 
-  const fields = [...skillFields, 'total']
+  const fields = [...skillFieldsFor(value), 'total']
   if (allowEntities && Object.hasOwn(value, 'entity')) {
     if (!isIndependentBuild(value.entity)) return false
     fields.push('entity')
@@ -120,7 +132,17 @@ function isUniversal(value: unknown): value is UniversalSkill {
 }
 
 export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
-  return hasShape(value, ['description', 'health', 'stamina', 'skills', 'flaws']) &&
+  const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
+  if (isObject(value) && Object.hasOwn(value, 'art')) {
+    if (!isCharacterArt(value.art)) return false
+    fields.push('art')
+  }
+  return hasShape(value, fields) &&
     typeof value.description === 'string' && isUniversal(value.health) && isUniversal(value.stamina) &&
     isList(value.skills, (skill): skill is Skill => isSkill(skill, allowEntities)) && isList(value.flaws, isFlaw)
+}
+
+export function isCharacterArt(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 1_400_000 &&
+    /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
 }

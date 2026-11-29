@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
-import { baseThresholds, editEntity, emptyPlay, startSession } from '../src/domain/play.ts'
+import { baseThresholds, editEntity, emptyPlay } from '../src/domain/play.ts'
 import { emptySheet } from '../src/domain/sheet.ts'
 import type { ManualTag } from '../src/domain/sheet.ts'
 
@@ -46,7 +46,7 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 7)
+  assert.equal(legacy.schemaVersion, 8)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
@@ -175,9 +175,5 @@ test('play backups preserve distinct effects and owner state, and reject unknown
     characters: [{ ...restored.characters[0], sheet: emptySheet() }],
   })), /invalid play data/)
 
-  const next = startSession(play, '2026-11-28T05:00:00.000Z')
-  assert.deepEqual(next.independent[0].state.improvement, [])
-  assert.deepEqual(next.independent[0].state.trackers, [tracker])
-  assert.deepEqual(next.root, play.root)
   assert.deepEqual(baseThresholds(62, 31), { defeat: 186, ap: 4 })
 })

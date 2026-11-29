@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '../src/domain/play.ts'
+import type { Effect } from '../src/domain/play.ts'
+import { packLockKey } from '../src/domain/sheet.ts'
+import { effectiveThresholds, modifiedTotal } from '../src/library/skill-totals.ts'
+
+const pin = { packId: 'mutts.conditions', contentVersion: '1.0.0', rulesRevision: `sha256:${'0'.repeat(64)}` }
+const key = packLockKey(pin)
+const stamina = { id: 'stamina', universal: true }
+
+function effect(name: string, kind: Effect['kind'], current: number, extra: Partial<Effect> = {}): Effect {
+  return {
+    id: crypto.randomUUID(), name, kind, current, static: false, baseline: null, active: true, source: 'Test source',
+    catalog: { ...pin, definitionId: `condition.${kind.toLowerCase()}.${name.toLowerCase().replaceAll(' ', '-')}` },
+    ...extra,
+  }
+}
+
+test('Skill Total Modifiers/Penalties uses the largest ordinary bonus and penalty, plus Fatigue and initiative exceptions', () => {
+  const effects = [
+    effect('Boost', 'Boon', 8),
+    effect('Boost', 'Boon', 4, { static: true, baseline: 4, source: 'Charm' }),
+    effect('Boost X', 'Boon', 14, { target: 'skill:stamina' }),
+    effect('Hinder', 'Bane', 3), effect('Fatigue', 'Bane', 4),
+    effect('Hinder X', 'Bane', 6, { target: 'skill:stamina' }),
+    effect('Boost Initiative', 'Boon', 5), effect('Hinder Initiative', 'Bane', 2),
+    effect('Blind', 'Bane', 10),
+    effect('Hinder', 'Bane', 100, { active: false }),
+  ]
+  const standard = modifiedTotal(30, stamina, effects, key)
+  assert.equal(standard.total, 34)
+  assert.deepEqual(standard.modifiers.map(({ amount }) => amount), [14, -6, -4])
+  assert.equal(modifiedTotal(30, stamina, effects, key, 'initiative').total, 37)
+  const other = modifiedTotal(30, { id: 'strike' }, effects, key, 'other-target')
+  assert.equal(other.total, 25)
+  assert.deepEqual(other.modifiers[0].sources, ['Test source', 'Charm'])
+})
+
+test('R03, R09 and R14 use adjusted Universal Skills for thresholds and preserve Defeated when a threshold rises', () => {
+  const effects = [effect('Hinder', 'Bane', 16)]
+  const state = { ...emptyEntityPlay(3), damage: 22 }
+  const health = modifiedTotal(20, { id: 'health', universal: true }, effects, key)
+  const lowStamina = modifiedTotal(15, stamina, effects, key)
+  assert.equal(lowStamina.total, 0)
+  assert.deepEqual(effectiveThresholds(state, health, lowStamina), { defeat: 12, ap: 0 })
+  const defeated = applyDefeatThreshold(state, 12)
+  assert.deepEqual(defeated, { ...state, defeated: true, damage: 12, ap: 0 })
+  assert.equal(applyDefeatThreshold(defeated, 60), defeated)
+  assert.deepEqual(effectiveThresholds({ ...state, defeatThreshold: 70, apThreshold: 2 }, health, lowStamina), { defeat: 70, ap: 2 })
+})
+
+test('scene cleanup restores Static Magnitudes and honors Reset and retention exceptions; session cleanup clears Improvement', () => {
+  const fixed = effect('Boost', 'Boon', 1, { static: true, baseline: 4 })
+  const retained = effect('Hinder', 'Bane', 2, { keepAfterScene: true })
+  const state = {
+    ...emptyEntityPlay(0), damage: 9, defeated: true,
+    effects: [fixed, retained, effect('Fatigue', 'Bane', 8)],
+    trackers: [
+      { id: 'charges', name: 'Charges', skillId: null, skillName: '', count: 0, resetTo: 4, scope: 'Combat or scene' as const },
+      { id: 'uses', name: 'Uses', skillId: null, skillName: '', count: 2, scope: 'Persistent' as const },
+      { id: 'session', name: 'Session', skillId: null, skillName: '', count: 3, scope: 'Session' as const },
+    ],
+    improvement: [{ skillId: 'health', name: 'Health', status: 'pending' as const }],
+  }
+  const scene = endScene(state, true)
+  assert.equal(scene.damage, 0)
+  assert.equal(scene.defeated, false)
+  assert.deepEqual(scene.effects, [{ ...fixed, current: 4 }, retained])
+  assert.deepEqual(scene.trackers.map(({ count }) => count), [4, 2, 3])
+  assert.deepEqual(scene.improvement, state.improvement)
+  const session = endSession(state)
+  assert.deepEqual(session.trackers.map(({ count }) => count), [0, 2, 0])
+  assert.deepEqual(session.improvement, [])
+  assert.deepEqual(session.effects, state.effects)
+})

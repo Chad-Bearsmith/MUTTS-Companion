@@ -16,7 +16,6 @@ export function BuildCostPreview({ cost }: { cost: CostBreakdown }) {
         {cost.total === null && cost.subtotal !== null && <p>Priced entries subtotal · {cost.subtotal} {cost.unit}</p>}
         {cost.result && <p>{cost.result}</p>}
         {cost.message && <p className="sheet-note">{cost.message}</p>}
-        <p className="sheet-note">Preview only. Use your table’s values in the sheet fields.</p>
       </div>
     </details>
   )
