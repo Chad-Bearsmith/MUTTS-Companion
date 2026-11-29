@@ -76,6 +76,7 @@ export interface IndependentBuild {
   flaws: Flaw[]
   flawAllowance: number | null
   autonomousOverride?: boolean
+  art?: string
 }
 
 export function emptyIndependentBuild(): IndependentBuild {

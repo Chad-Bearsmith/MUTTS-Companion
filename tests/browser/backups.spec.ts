@@ -11,7 +11,7 @@ async function create(page: Page, name: string) {
   await createButton.click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 }
 
 async function library(page: Page) {
@@ -42,10 +42,10 @@ async function readyOffline(page: Page, context: BrowserContext, url: string) {
 test('exports an individual character and restores the full library offline into a clean profile', async ({ page, context, browser }) => {
   await readyOffline(page, context, '/')
   await create(page, 'Élan')
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('80')
   await page.getByRole('button', { name: 'Save sheet' }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   const single = await download(page, 'Export')
   expect(single.characters.map(({ name }) => name)).toEqual(['Élan'])
   expect(single.characters[0].sheet.health.buildPoints).toBe(80)
@@ -118,7 +118,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
-  await otherTab.getByRole('link', { name: 'Edit', exact: true }).click()
+  await otherTab.getByRole('link', { name: 'Build', exact: true }).click()
   await otherTab.getByRole('textbox', { name: 'Character name' }).fill('Newer saved name')
   await otherTab.getByRole('button', { name: 'Save sheet' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()

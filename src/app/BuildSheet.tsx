@@ -47,6 +47,13 @@ function updateEntry<T extends { id: string }>(entries: T[], entry: T): T[] {
   return entries.map((current) => current.id === entry.id ? entry : current)
 }
 
+function withArt<T extends { art?: string }>(entry: T, art?: string): T {
+  const next = { ...entry }
+  if (art) next.art = art
+  else delete next.art
+  return next
+}
+
 function PointField({ label, value, onChange }: { label: string; value: number | null; onChange: Change<number> }) {
   return <PlayNumber live label={label} value={value} onChange={onChange}
     onStep={(delta) => onChange(stepValue(value ?? 0, delta))} />
@@ -338,6 +345,22 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
     if (independent) setSheet({ ...sheet, skills: updateEntry(sheet.skills, { ...independent, entity: next }) })
   }
 
+  function updateArt(art?: string) {
+    setSheet((current) => independentId ? {
+      ...current,
+      skills: current.skills.map((skill) => skill.id === independentId && skill.function === 'Independent'
+        ? { ...skill, entity: withArt(skill.entity ?? emptyIndependentBuild(), art) } : skill),
+    } : withArt(current, art))
+  }
+
+  function updateDescription(description: string) {
+    setSheet((current) => independentId ? {
+      ...current,
+      skills: current.skills.map((skill) => skill.id === independentId && skill.function === 'Independent'
+        ? { ...skill, description } : skill),
+    } : { ...current, description })
+  }
+
   function updateSkills(next: Skill[]) {
     if (!entity) {
       setSheet({ ...sheet, skills: next })
@@ -361,15 +384,15 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   }, [])
 
   useEffect(() => {
-    onDirtyChange(dirty)
-    if (!dirty) return
+    onDirtyChange(dirty || artLoading)
+    if (!dirty && !artLoading) return
     function warn(event: BeforeUnloadEvent) { event.preventDefault() }
     window.addEventListener('beforeunload', warn)
     return () => {
       onDirtyChange(false)
       window.removeEventListener('beforeunload', warn)
     }
-  }, [dirty, onDirtyChange])
+  }, [dirty, artLoading, onDirtyChange])
 
   function reportSaveError(failure: unknown, fallback: string) {
     if (failure instanceof CharacterChangedError) {
@@ -445,6 +468,13 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
+        {!independent && <section className="panel sheet-fields" aria-label="Character details">
+          <label>Character name
+            <input required value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+        </section>}
+        <CharacterArt art={independent ? entity?.art : sheet.art} description={independent?.description ?? sheet.description}
+          onLoading={setArtLoading} onChange={updateArt} onDescriptionChange={updateDescription} />
         {independent && entity ? (
           <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
             <div className="panel sheet-fields">
@@ -464,20 +494,6 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           </section>
         ) : (
           <>
-            <section className="panel sheet-fields" aria-label="Character details">
-              <label>Character name
-                <input required value={name} onChange={(event) => setName(event.target.value)} />
-              </label>
-              <label>Description
-                <textarea value={sheet.description} onChange={(event) => setSheet({ ...sheet, description: event.target.value })} />
-              </label>
-            </section>
-            <CharacterArt art={sheet.art} onLoading={setArtLoading} onChange={(art) => setSheet((current) => {
-              const next = { ...current }
-              if (art) next.art = art
-              else delete next.art
-              return next
-            })} />
             <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
               issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play}
               migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict && !artLoading, onApply: applyMigration }} />

@@ -179,7 +179,7 @@ test('Build review updates offline and a warning still allows saving', async ({ 
   await expect(review.getByText('[Others] is incompatible with [Attack].', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await expect(page.getByText(/Fire Strike.*\[Others\]/)).toBeVisible()
 })
 
@@ -275,7 +275,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     })
     await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restore.getByRole('link', { name: 'Catalog tester', exact: true }).click()
-    await restore.getByRole('link', { name: 'Edit', exact: true }).click()
+    await restore.getByRole('link', { name: 'Build', exact: true }).click()
     const restoredSkills = restore.getByRole('region', { name: 'Skills', exact: true })
     await restoredSkills.locator(':scope > details > summary').click()
     await restoredSkills.locator('.tag-editor > summary').click()
@@ -304,7 +304,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await restore.getByLabel('Cost', { exact: true }).fill('15')
     await expect(restore.getByText('Skill Total 50', { exact: true })).toBeVisible()
     await restore.getByRole('button', { name: 'Save sheet' }).click()
-    await expect(restore.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+    await expect(restore.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
     const manualDownload = restore.waitForEvent('download')
     await restore.getByRole('button', { name: 'Export', exact: true }).click()
     const manual = parseBackup(await readFile(await (await manualDownload).path(), 'utf8')).characters[0]

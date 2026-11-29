@@ -84,7 +84,7 @@ function ConditionCard({ effect, targets, update, remove }: {
           update((item) => ({ ...item, active }))
         } />
         <details className="sheet-item">
-          <summary>{display}{effect.eligibility === 'inactive' && ' · Inactive'}</summary>
+          <summary>{display} ({effect.current}){effect.eligibility === 'inactive' && ' · Inactive'}</summary>
           <div className="sheet-fields">
             {definition && <p className="sheet-note">{definition.ruleText}</p>}
             {!effect.catalog && editing && <label>Name

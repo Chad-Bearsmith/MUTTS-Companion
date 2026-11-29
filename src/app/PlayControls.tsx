@@ -8,13 +8,20 @@ import { findLinkedTag } from '../library/reference'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-export function PlayControls({ state, play, independent, autonomous, thresholds, edit }: {
+function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
+  return <PlayNumber label={label} value={state.ap ?? 0}
+    onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
+    onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
+}
+
+export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent }: {
   state: EntityPlay
   play: PlayState
   independent: boolean
   autonomous: boolean
   thresholds: { defeat: number | null; ap: number | null }
   edit: EditEntity
+  editParent: EditEntity
 }) {
   return (
     <section className="sheet-grid compact-play-grid" aria-label="Play trackers">
@@ -28,22 +35,17 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
         } />
       </div>
       <div className="panel sheet-fields">
-        {independent && <p>Parent Action Points <strong>{play.root.ap ?? 0}</strong></p>}
-        {(!independent || autonomous) && <PlayNumber
-          label={independent ? 'Autonomous AP' : 'Action Points'} value={state.ap ?? 0}
-          onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
-          onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))}
-        />}
+        {independent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent} />}
+        {(!independent || autonomous) && <ActionPoints label={independent ? 'Autonomous AP' : 'Action Points'} state={state} edit={edit} />}
         {!independent && <p className="threshold-line">Action Point Threshold <strong title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>}
       </div>
     </section>
   )
 }
 
-export function PlayCleanup({ play, sheet, owner, save, revision }: {
+export function PlayCleanup({ play, sheet, save, revision }: {
   play: PlayState
   sheet: CharacterSheet
-  owner?: string
   revision: number
   save: (change: (play: PlayState) => PlayState, expectedRevision?: number) => void
 }) {
@@ -88,7 +90,7 @@ export function PlayCleanup({ play, sheet, owner, save, revision }: {
     <section className="panel sheet-fields" aria-label="Scene and session cleanup">
       <div className="backup-actions">
         <button type="button" className="secondary-button" onClick={() => open('scene')}>End Scene/Combat</button>
-        {!owner && <button type="button" className="secondary-button" onClick={() => open('session')}>End Session</button>}
+        <button type="button" className="secondary-button" onClick={() => open('session')}>End Session</button>
       </div>
       {prompt && <div className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
         {prompt === 'session' && <>

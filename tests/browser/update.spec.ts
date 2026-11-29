@@ -11,7 +11,7 @@ const contentTypes: Record<string, string> = {
   '.png': 'image/png',
 }
 
-test('an app update waits for open tabs and preserves offline play on the Pages subpath', async ({ page, context }) => {
+test('Update refreshes the requesting tab offline and protects Build drafts on the Pages subpath', async ({ page, context }) => {
   const output = resolve('dist')
   const files = new Map<string, Buffer>()
   for (const directory of ['', 'assets']) {
@@ -59,6 +59,10 @@ test('an app update waits for open tabs and preserves offline play on the Pages 
     await page.getByRole('button', { name: 'Increase Damage Value' }).click()
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     const savedUrl = page.url()
+    const editor = await context.newPage()
+    await editor.goto(savedUrl)
+    await editor.getByRole('link', { name: 'Build', exact: true }).click()
+    await editor.getByRole('textbox', { name: 'Character name', exact: true }).fill('Ilex draft')
 
     const oldWorker = context.serviceWorkers()[0]
     updated = true
@@ -69,13 +73,28 @@ test('an app update waits for open tabs and preserves offline play on the Pages 
 
     const waitingWorker = context.serviceWorkers().find((worker) => worker !== oldWorker)
     if (!waitingWorker) throw new Error('The updated worker was not installed.')
-    await page.close()
+    const editorUpdate = editor.getByRole('button', { name: 'Update', exact: true })
+    await editorUpdate.click()
+    await expect(editor.getByRole('status').filter({ hasText: 'Save or discard your Build changes before updating.' })).toBeVisible()
+    await expect(editor).toHaveTitle('MUTTS Companion')
+
+    await context.setOffline(true)
+    await page.getByRole('button', { name: 'Update', exact: true }).click()
+    await expect(page).toHaveTitle('MUTTS test update')
+    await expect(page).toHaveURL(savedUrl)
+    await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
+    await expect(editor).toHaveTitle('MUTTS Companion')
+    await expect(editor.getByRole('textbox', { name: 'Character name', exact: true })).toHaveValue('Ilex draft')
     await expect.poll(() => waitingWorker.evaluate(async (revision) => {
       const cachesForApp = (await caches.keys()).filter((name) => name.startsWith('mutts-shell:'))
       return cachesForApp.length === 1 && cachesForApp[0].endsWith(revision)
     }, updatedRevision)).toBe(true)
 
-    await context.setOffline(true)
+    await editor.getByRole('button', { name: 'Save sheet' }).click()
+    await expect(editor.getByRole('heading', { name: 'Ilex draft', exact: true })).toBeVisible()
+    await editorUpdate.click()
+    await expect(editor).toHaveTitle('MUTTS test update')
+    await expect(editor.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     const reopened = await context.newPage()
     expect((await reopened.goto(savedUrl))?.fromServiceWorker()).toBe(true)
     await expect(reopened).toHaveTitle('MUTTS test update')

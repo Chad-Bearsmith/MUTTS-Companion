@@ -13,7 +13,7 @@ async function rename(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character name' }).fill(name)
   await page.getByRole('button', { name: 'Save sheet' }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 }
 
 test('reopens two renamed characters after an offline reload', async ({ page, context }) => {
@@ -56,7 +56,7 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
   await expect(staleTab.getByRole('button', { name: 'Save sheet' })).toBeDisabled()
   await staleTab.getByRole('button', { name: 'Discard draft' }).click()
   await expect(staleTab.getByRole('heading', { name: 'Rowan Vale', exact: true })).toBeVisible()
-  await staleTab.getByRole('link', { name: 'Edit', exact: true }).click()
+  await staleTab.getByRole('link', { name: 'Build', exact: true }).click()
   await rename(staleTab, 'Rowan Moss')
 })
 
@@ -112,7 +112,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
   await page.getByRole('button', { name: 'Save sheet' }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByText('150', { exact: true })).toBeVisible()
@@ -163,8 +163,8 @@ test('the pack database upgrade keeps an earlier character editable', async ({ p
   }))
   await page.goto('/')
   await page.getByRole('link', { name: 'Earlier character', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   const health = page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })
   await expect(health).toHaveValue('')
   await health.fill('60')

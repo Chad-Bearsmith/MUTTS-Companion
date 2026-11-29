@@ -17,12 +17,21 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await skill.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill(total)
   }
   await page.getByRole('button', { name: 'Save sheet' }).click()
-  await page.getByRole('link', { name: 'Open Scout Sheet' }).click()
+  const openScout = page.getByRole('link', { name: 'Open Scout Sheet' })
+  await expect(openScout).toHaveClass(/secondary-button/)
+  await openScout.click()
   await expect(page.getByRole('heading', { name: 'Scout', exact: true })).toBeVisible()
   await expect(page.getByText('25', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Stamina' })).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  const art = page.getByRole('region', { name: 'Character Art', exact: true })
+  await art.getByLabel('Choose character art').setInputFiles({
+    name: 'scout.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP47+DwHwAGQAJ/VqQvJQAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await art.getByLabel('Description').fill('A scout who watches the road.')
+  await expect(art.getByRole('img')).toBeVisible()
   await page.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true }).fill('75')
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.locator(':scope > details').last().locator(':scope > summary').click()
@@ -56,7 +65,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByLabel('Cost', { exact: true }).fill('25')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save sheet' }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -70,7 +79,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByText('34', { exact: true })).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveCount(0)
   await expect(page.getByText(/Lethargic/)).toHaveCount(0)
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByText('Optional override settings', { exact: true }).click()
   await page.getByRole('checkbox', { name: 'Override Autonomous AP', exact: true }).check()
   await expect(page.getByRole('checkbox', { name: 'Enable Autonomous AP', exact: true })).toBeChecked()
@@ -91,6 +100,11 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()
+    const portrait = restored.getByRole('region', { name: 'Art and description', exact: true })
+    await expect(portrait.getByRole('img', { name: 'Art for Scout', exact: true })).toBeVisible()
+    await expect(portrait.getByRole('separator')).toBeVisible()
+    await expect(portrait.getByText('A scout who watches the road.', { exact: true })).toBeVisible()
+    await expect(restored.getByRole('button', { name: 'End Scene/Combat', exact: true })).toHaveCount(0)
     await expect(restored.getByText('25', { exact: true })).toBeVisible()
     await expect(restored.getByText('70 IndependentCounterattack [Action] – [Attack] [Bludgeoning] [0]')).toBeVisible()
     await expect(restored.getByText('Steady footing [Passive] – Magnitude 6')).toBeVisible()

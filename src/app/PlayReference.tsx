@@ -11,7 +11,7 @@ export function PlayReference() {
       </section>
       <section className="panel">
         <h2>Independent Skills</h2>
-        <p>Use the enclosing Skill Total for Health. Independent Skills have their own damage and effects. They usually spend the parent’s AP. An Autonomous Tag shows a separate AP pool. You can override it in Edit.</p>
+        <p>Use the enclosing Skill Total for Health. Independent Skills have their own damage and effects. They usually spend the parent’s AP. An Autonomous Tag shows a separate AP pool. You can override it in Build.</p>
       </section>
       <section className="panel">
         <h2>Improvement and resets</h2>

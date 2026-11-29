@@ -57,7 +57,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
   await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   expect(await page.locator('.compact-play-grid').evaluateAll((grids) => grids.map((grid) => {
     const [left, right] = [...grid.children].map((element) => element.getBoundingClientRect())
     return left.top === right.top && left.right < right.left
@@ -93,6 +93,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const boon = page.getByRole('group', { name: 'Boost Attack', exact: true })
   const active = boon.getByRole('checkbox', { name: 'Active · Boost Attack', exact: true })
   await expect(active).toBeChecked()
+  await expect(boon.locator('summary')).toHaveText('Boost Attack (3)')
   await boon.locator('summary').click()
   await expect(active).toBeChecked()
   await expect(boon.getByRole('textbox', { name: 'Source' })).toBeDisabled()

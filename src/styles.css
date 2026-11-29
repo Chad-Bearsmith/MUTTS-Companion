@@ -63,6 +63,7 @@ button:disabled { cursor: wait; opacity: .75; }
 
 .offline-status[data-state="ready"] { color: #305642; }
 .update-note { display: block; margin-top: .15rem; }
+.update-button { margin-block-start: .25rem; padding-inline: .6rem; }
 .layout { padding-block: clamp(2rem, 7vw, 4rem) 2.5rem; }
 
 h1 {
@@ -261,13 +262,8 @@ footer { margin-top: 2rem; line-height: 1.5; }
 }
 
 .independent-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+  margin-block-start: .45rem;
   max-width: 100%;
-  padding-inline: .85rem;
-  color: var(--accent-dark);
-  font-weight: 650;
   overflow-wrap: anywhere;
 }
 
@@ -299,6 +295,7 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .tag-parameters dd { margin: 0; }
 
 .character-art { max-width: 100%; max-height: 18rem; object-fit: contain; border-radius: .45rem; }
+.portrait-divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
 .modifier-notes { font-size: .88rem; color: var(--muted); }
 .skill-actions { padding: 0 .85rem .85rem; }
 

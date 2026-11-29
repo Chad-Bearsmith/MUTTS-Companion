@@ -76,7 +76,13 @@ export function App() {
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const draftPending = useRef(false)
+  const pendingSaves = useRef(0)
   const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
+  const updateBlockReason = useCallback(() => {
+    if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
+    if (draftPending.current) return 'Save or discard your Build changes before updating.'
+    return null
+  }, [])
   const subscribeToLocation = useCallback((listener: () => void) => {
     function onHashChange(event: HashChangeEvent) {
       if (draftPending.current && !window.confirm('Discard unsaved changes to this sheet?')) {
@@ -129,16 +135,25 @@ export function App() {
   }
 
   async function add(name: string) {
-    const record = await createCharacter(name)
+    const record = await trackSave(() => createCharacter(name))
     updateLibrary([record])
     window.location.hash = characterRoute + record.id + '/build'
     // Browsers may decline this request. Local saves still work.
     void navigator.storage?.persist?.().catch(() => {})
   }
 
-  async function changeLibrary<T>(operation: () => Promise<T>): Promise<T> {
+  async function trackSave<T>(operation: () => Promise<T>): Promise<T> {
+    pendingSaves.current += 1
     try {
       return await operation()
+    } finally {
+      pendingSaves.current -= 1
+    }
+  }
+
+  async function changeLibrary<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await trackSave(operation)
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
@@ -152,13 +167,13 @@ export function App() {
   }
 
   async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], play?: PlayState) {
-    updateLibrary([await saveCharacter(record, name, sheet, selectedPacks, play)])
+    updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, selectedPacks, play))])
     draftPending.current = false
     window.location.hash = sheetPath
   }
 
   async function migrate(record: Character, request: PackMigrationRequest) {
-    updateLibrary([await migrateCharacterPack(record, request)])
+    updateLibrary([await trackSave(() => migrateCharacterPack(record, request))])
     draftPending.current = false
     window.location.hash = sheetPath
   }
@@ -201,7 +216,7 @@ export function App() {
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
-          <OfflineStatus />
+          <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
       </header>
       <main className="layout">
@@ -238,7 +253,7 @@ export function App() {
               />
               {independent ? (
                 <section className="panel character-backup" aria-label="Independent Skill actions">
-                  <a className="secondary-button action-link" href={sheetPath + '/build'}>Edit</a>
+                  <a className="secondary-button action-link" href={sheetPath + '/build'}>Build</a>
                 </section>
               ) : <CharacterActions key={active.id} character={active} editHref={sheetPath + '/build'} onDuplicate={duplicate} onDelete={remove} />}
             </>

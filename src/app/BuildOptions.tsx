@@ -4,9 +4,11 @@ import { resetScopes } from '../domain/play'
 import type { EntityPlay, SkillTracker } from '../domain/play'
 import { isCharacterArt } from '../domain/sheet-validation'
 
-export function CharacterArt({ art, onChange, onLoading }: {
+export function CharacterArt({ art, description, onChange, onDescriptionChange, onLoading }: {
   art?: string
+  description: string
   onChange: (art?: string) => void
+  onDescriptionChange: (description: string) => void
   onLoading: (loading: boolean) => void
 }) {
   const [error, setError] = useState('')
@@ -44,8 +46,8 @@ export function CharacterArt({ art, onChange, onLoading }: {
   }
 
   return (
-    <section className="panel sheet-fields" aria-label="Character art">
-      <h2>Character art</h2>
+    <section className="panel sheet-fields" aria-label="Character Art">
+      <h2>Character Art</h2>
       {art && <img className="character-art" src={art} alt="Character art preview" />}
       <label>Choose character art
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
@@ -53,6 +55,9 @@ export function CharacterArt({ art, onChange, onLoading }: {
       </label>
       {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove art</button>}
       {error && <p className="notice" role="alert">{error}</p>}
+      <label>Description
+        <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
+      </label>
     </section>
   )
 }

@@ -141,6 +141,7 @@ export function PlaySheet({ character, independent, onChange }: {
   const stamina = modifiedTotal(staminaBase, staminaSkill, state.effects, conditionCatalogKey)
   const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina)
   const description = independent ? independent.description : sheet.description
+  const art = independent ? entity?.art : sheet.art
   const independentTags = independent ? orderTags(independent.tags, categoryOrder.Independent) : []
   const targets = skillTargets(skills, independent)
   const orphans = state.trackers.filter(({ skillId }) => skillId === null ||
@@ -156,14 +157,13 @@ export function PlaySheet({ character, independent, onChange }: {
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
   return (
-    <section className="sheet-fields" aria-labelledby="play-title">
-      <h2 id="play-title">Play</h2>
+    <section className="sheet-fields" aria-label="Character sheet">
       {error && <p className="notice" role="alert">{error}</p>}
-      {!independent && <section className="panel sheet-fields" aria-label="Character art">
-        <h3>Character art</h3>
-        {sheet.art ? <img className="character-art" src={sheet.art} alt={`Art for ${character.name}`} /> : <p className="sheet-note">Add art in Build.</p>}
+      {(art || description) && <section className="panel sheet-fields" aria-label="Art and description">
+        {art && <img className="character-art" src={art} alt={`Art for ${independent?.name ?? character.name}`} />}
+        {art && description && <hr className="portrait-divider" />}
+        {description && <p className="sheet-description">{description}</p>}
       </section>}
-      {description && <p className="sheet-description">{description}</p>}
       <div className="sheet-grid compact-play-grid">
         <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
@@ -192,8 +192,12 @@ export function PlaySheet({ character, independent, onChange }: {
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>}
       </div>
-      <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit}
+      <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />
+      {!independent && <section className="panel sheet-fields" aria-label="Wealth">
+        <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
+          onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
+      </section>}
       <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
         {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
@@ -232,7 +236,7 @@ export function PlaySheet({ character, independent, onChange }: {
                     </div>
                     <ModifierNotes value={value} />
                     {skill.function === 'Independent' && (
-                      <a className="independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
+                      <a className="secondary-button action-link independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
                         Open {skill.name} Sheet
                       </a>
                     )}
@@ -273,11 +277,7 @@ export function PlaySheet({ character, independent, onChange }: {
         <h2>General counters</h2>
         <PlayCounters trackers={orphans} edit={edit} />
       </section>}
-      {!independent && <section className="panel sheet-fields" aria-label="Wealth">
-        <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
-          onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
-      </section>}
-      <PlayCleanup play={play} sheet={sheet} owner={independent?.id} save={save} revision={character.revision} />
+      {!independent && <PlayCleanup play={play} sheet={sheet} save={save} revision={character.revision} />}
     </section>
   )
 }
@@ -308,7 +308,7 @@ export function CharacterActions({ character, editHref, onDuplicate, onDelete }:
   return (
     <section className="panel character-backup" aria-label="Character actions">
       <div className="character-action-row">
-        <a className="secondary-button action-link" href={editHref}>Edit</a>
+        <a className="secondary-button action-link" href={editHref}>Build</a>
         <ExportBackupButton label="Export" characterId={character.id} />
         <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => run(onDuplicate)}>Duplicate</button>
         <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => setConfirm(true)}>Delete</button>
