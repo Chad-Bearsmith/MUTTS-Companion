@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import examplePackUrl from '../../data/examples/content-pack.json?url&no-inline'
-import { ContentPackError, readContentPack } from '../library/content-pack'
+import { ContentPackError, readContentPack, reviewPackInstallation } from '../library/content-pack'
+import type { ContentPack } from '../library/content-pack'
 import { coreConditions, coreReference } from '../library/core'
 import { referenceCost } from '../library/reference'
+import { installContentPack, listInstalledPacks } from '../storage/content-packs'
 import { ReferenceParameters } from './ReferenceParameters'
 
 const environment = {
@@ -12,10 +14,17 @@ const environment = {
   ),
 }
 const pageSize = 20
-type Preview = Awaited<ReturnType<typeof readContentPack>>
+type PackReview = ReturnType<typeof reviewPackInstallation>
 
-function PackPreview({ preview, onDiscard }: { preview: Preview; onDiscard: () => void }) {
-  const { pack, issues } = preview
+function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
+  pack: ContentPack
+  review: PackReview
+  canInstall: boolean
+  busy: boolean
+  onInstall: () => void
+  onDiscard: () => void
+}) {
+  const { issues, alreadyInstalled } = review
   const { manifest, tags, conditions } = pack
   const { source, dependencies } = manifest
   const definitions = [...tags, ...conditions]
@@ -26,12 +35,12 @@ function PackPreview({ preview, onDiscard }: { preview: Preview; onDiscard: () =
       <h3 id="pack-preview-title">Pack preview</h3>
       {issues.length > 0 ? (
         <div role="alert">
-          <p>Resolve these issues before installation.</p>
+          <p>Review these pack issues.</p>
           <ul className="reference-rules">
             {issues.map((issue) => <li key={issue}>{issue}</li>)}
           </ul>
         </div>
-      ) : <p role="status">Pack passed the preview checks.</p>}
+      ) : <p role="status">{alreadyInstalled ? 'This version is installed locally.' : 'Pack passed the preview checks.'}</p>}
 
       <h3>{manifest.displayName}</h3>
       <dl className="tag-parameters">
@@ -71,36 +80,81 @@ function PackPreview({ preview, onDiscard }: { preview: Preview; onDiscard: () =
           Show more definitions
         </button>
       )}
-      <button type="button" className="text-button" onClick={onDiscard}>Discard preview</button>
+      <div className="tag-add-actions">
+        {!alreadyInstalled && (
+          <button type="button" className="primary-button" disabled={!canInstall || busy || issues.length > 0} onClick={onInstall}>
+            {busy ? 'Installing…' : 'Install pack'}
+          </button>
+        )}
+        <button type="button" className="text-button" disabled={busy} onClick={onDiscard}>
+          {alreadyInstalled ? 'Close preview' : 'Discard preview'}
+        </button>
+      </div>
     </section>
   )
 }
 
 export function ContentPacks() {
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<ContentPack | null>(null)
+  const [installed, setInstalled] = useState<ContentPack[] | null>(null)
+  const [busy, setBusy] = useState<'reading' | 'installing' | null>(null)
   const [error, setError] = useState('')
+  const [libraryError, setLibraryError] = useState('')
+  const [message, setMessage] = useState('')
+  const review = preview && reviewPackInstallation(preview, installed ?? [], environment)
+
+  useEffect(() => {
+    let active = true
+    listInstalledPacks().then(
+      (packs) => { if (active) setInstalled(packs) },
+      () => { if (active) setLibraryError('Could not open the installed pack library. Reopen Content packs to retry.') },
+    )
+    return () => { active = false }
+  }, [])
 
   async function selectFile(file: File) {
-    setBusy(true)
+    setBusy('reading')
     setPreview(null)
     setError('')
+    setMessage('')
     try {
-      setPreview(await readContentPack(file, environment))
+      setPreview(await readContentPack(file))
     } catch (failure) {
       setError(failure instanceof ContentPackError ? failure.message : 'Could not read the pack file. Try again.')
     } finally {
-      setBusy(false)
+      setBusy(null)
+    }
+  }
+
+  async function install() {
+    if (!preview || !installed || busy) return
+    setBusy('installing')
+    setError('')
+    setMessage('')
+    try {
+      const result = await installContentPack(preview, environment)
+      setInstalled(result.installed)
+      if (result.status !== 'blocked') {
+        const { displayName, contentVersion } = preview.manifest
+        setMessage(result.status === 'installed'
+          ? `Installed ${displayName} ${contentVersion}.`
+          : `${displayName} ${contentVersion} is already installed.`)
+        setPreview(null)
+      }
+    } catch {
+      setError('Could not install the pack. Check available browser storage and try again.')
+    } finally {
+      setBusy(null)
     }
   }
 
   return (
     <section className="sheet-fields" aria-labelledby="content-packs-title">
       <h2 id="content-packs-title">Content packs</h2>
-      <p>Preview a local JSON pack and check it against the bundled references.</p>
+      <p>Preview a local JSON pack before installing that version on this device.</p>
       <div className="panel sheet-fields">
         <label>Content pack file
-          <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
+          <input type="file" accept=".json,application/json" disabled={busy !== null} onChange={(event) => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
             if (file) void selectFile(file)
@@ -108,9 +162,36 @@ export function ContentPacks() {
         </label>
         <a className="pack-example-link" href={examplePackUrl} download="mutts-example-pack.json">Download example pack</a>
       </div>
-      {busy && <p role="status">Reading content pack…</p>}
+      {busy === 'reading' && <p role="status">Reading content pack…</p>}
       {error && <p role="alert" className="notice">{error}</p>}
-      {preview && <PackPreview preview={preview} onDiscard={() => setPreview(null)} />}
+      {message && <p role="status">{message}</p>}
+      {preview && review && <PackPreview key={`${preview.manifest.packId}@${preview.manifest.contentVersion}`}
+        pack={preview} review={review} canInstall={installed !== null}
+        busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)} />}
+      <section className="panel sheet-fields pack-preview" aria-labelledby="installed-packs-title">
+        <h3 id="installed-packs-title">Installed packs</h3>
+        {libraryError ? (
+          <p role="alert" className="notice">{libraryError}</p>
+        ) : installed === null ? (
+          <p role="status">Opening installed packs…</p>
+        ) : installed.length === 0 ? (
+          <p className="sheet-note">No local packs installed.</p>
+        ) : installed.map((pack) => {
+          const { packId, displayName, contentVersion } = pack.manifest
+          return (
+            <div key={`${packId}@${contentVersion}`} className="sheet-fields">
+              <p><strong>{displayName} {contentVersion}</strong> · {packId}</p>
+              <button type="button" className="secondary-button" disabled={busy !== null}
+                onClick={() => {
+                  setError('')
+                  setMessage('')
+                  setPreview(pack)
+                }}
+              >Review {displayName} {contentVersion}</button>
+            </div>
+          )
+        })}
+      </section>
     </section>
   )
 }

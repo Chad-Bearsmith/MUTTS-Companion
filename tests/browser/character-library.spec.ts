@@ -130,11 +130,12 @@ test('Build saves a manual sheet for offline Play and allows a confirmed duplica
   await expect(page.getByRole('link', { name: 'Ilex (copy)' })).toHaveCount(0)
 })
 
-test('a character saved before sheets were added still opens and can be edited', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible()
+test('the pack database upgrade keeps an earlier character editable', async ({ page }) => {
+  await page.route('**/legacy-storage', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Legacy storage</title>' }))
+  await page.goto('/legacy-storage')
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('mutts-companion', 1)
+    open.onupgradeneeded = () => { open.result.createObjectStore('characters', { keyPath: 'id' }) }
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
       const database = open.result
@@ -153,7 +154,7 @@ test('a character saved before sheets were added still opens and can be edited',
       })
     }
   }))
-  await page.reload()
+  await page.goto('/')
   await page.getByRole('link', { name: 'Earlier character', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Open Build' }).click()

@@ -6,66 +6,12 @@ import type { PlayState } from '../domain/play'
 
 import { emptySheet, sheetPackLocks } from '../domain/sheet'
 import type { CharacterSheet } from '../domain/sheet'
-
-const storeName = 'characters'
-const databaseVersion = 1
+import { characterStore, transact } from './database'
 
 export class CharacterChangedError extends Error {}
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('mutts-companion', databaseVersion)
-    let blocked = false
-
-    request.onupgradeneeded = (event) => {
-      if (blocked) {
-        request.transaction?.abort()
-        return
-      }
-      if (event.oldVersion < 1) request.result.createObjectStore(storeName, { keyPath: 'id' })
-    }
-    request.onblocked = () => {
-      blocked = true
-      reject(new Error('Close other MUTTS tabs and try again.'))
-    }
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const database = request.result
-      database.onversionchange = () => database.close()
-      if (blocked) database.close()
-      else resolve(database)
-    }
-  })
-}
-
-async function transact<T>(
-  mode: IDBTransactionMode,
-  operation: (store: IDBObjectStore, done: (result: T) => void, abort: (reason: Error) => void) => void,
-): Promise<T> {
-  const database = await openDatabase()
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(storeName, mode)
-      let result: T
-      let reason: Error | undefined
-      transaction.oncomplete = () => resolve(result)
-      transaction.onabort = () => reject(reason ?? transaction.error ?? new Error('Storage transaction was interrupted.'))
-      operation(
-        transaction.objectStore(storeName),
-        (value) => { result = value },
-        (error) => {
-          reason = error
-          transaction.abort()
-        },
-      )
-    })
-  } finally {
-    database.close()
-  }
-}
-
 export function listCharacters(): Promise<Character[]> {
-  return transact<Character[]>('readonly', (store, done) => {
+  return transact<Character[]>(characterStore, 'readonly', (store, done) => {
     const request = store.getAll()
     request.onsuccess = () => done(request.result)
   })
@@ -82,7 +28,7 @@ export function createCharacter(input: string): Promise<Character> {
     sheet: emptySheet(),
   }
 
-  return transact('readwrite', (store, done) => {
+  return transact(characterStore, 'readwrite', (store, done) => {
     store.add(character)
     done(character)
   })
@@ -92,7 +38,7 @@ function changeCharacter<T>(
   record: Character,
   change: (current: Character, store: IDBObjectStore) => T,
 ): Promise<T> {
-  return transact('readwrite', (store, done, abort) => {
+  return transact(characterStore, 'readwrite', (store, done, abort) => {
     const request = store.get(record.id)
     request.onsuccess = () => {
       const saved: Character | undefined = request.result
@@ -124,7 +70,7 @@ export function savePlay(
   owner: string | undefined,
   change: (play: PlayState) => PlayState,
 ): Promise<Character> {
-  return transact('readwrite', (store, done, abort) => {
+  return transact(characterStore, 'readwrite', (store, done, abort) => {
     const request = store.get(id)
     request.onsuccess = () => {
       const saved = request.result as Character | undefined
@@ -169,7 +115,7 @@ export interface RestoreEntry {
 }
 
 export function restoreCharacters(entries: readonly RestoreEntry[]): Promise<Character[]> {
-  return transact('readwrite', (store, done, abort) => {
+  return transact(characterStore, 'readwrite', (store, done, abort) => {
     const request = store.getAll()
     request.onsuccess = () => {
       const current = new Map<string, Character>((request.result as Character[]).map((character) =>

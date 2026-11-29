@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { inspectContentPack, readContentPack } from '../src/library/content-pack.ts'
+import { inspectContentPack, readContentPack, reviewPackInstallation } from '../src/library/content-pack.ts'
+import type { ContentPack } from '../src/library/content-pack.ts'
 
 const example = JSON.parse(readFileSync(new URL('../data/examples/content-pack.json', import.meta.url), 'utf8'))
 const core = JSON.parse(readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'))
@@ -14,11 +15,11 @@ const environment = {
 }
 
 test('the downloadable sample passes preview and keeps Tags and conditions distinct', async () => {
-  const result = await readContentPack(new Blob([JSON.stringify(example)]), environment)
-  assert.deepEqual(result.issues, [])
-  assert.deepEqual(result.pack, example)
-  assert.equal(result.pack.tags[0].label, result.pack.conditions[0].label)
-  assert.notEqual(result.pack.tags[0].id, result.pack.conditions[0].id)
+  const pack = await readContentPack(new Blob([JSON.stringify(example)]))
+  assert.deepEqual(reviewPackInstallation(pack, [], environment).issues, [])
+  assert.deepEqual(pack, example)
+  assert.equal(pack.tags[0].label, pack.conditions[0].label)
+  assert.notEqual(pack.tags[0].id, pack.conditions[0].id)
 })
 
 test('the preview flags reserved namespaces, self-dependencies, and exact version and revision mismatches', () => {
@@ -81,6 +82,48 @@ test('pack validation rejects malformed files, duplicate definitions and depende
 })
 
 test('the pack reader rejects oversized and malformed UTF-8 files', async () => {
-  await assert.rejects(readContentPack(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)]), environment), /5 MiB/)
-  await assert.rejects(readContentPack(new Blob([new Uint8Array([0xc3, 0x28])]), environment), /UTF-8/)
+  await assert.rejects(readContentPack(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)])), /5 MiB/)
+  await assert.rejects(readContentPack(new Blob([new Uint8Array([0xc3, 0x28])])), /UTF-8/)
+})
+
+const installedExample = inspectContentPack(JSON.stringify(example), environment).pack
+
+test('installation compares normalized payloads at the exact pack ID and version', () => {
+  const { ruleText, ...rest } = installedExample.tags[0]
+  const reordered: ContentPack = { ...installedExample, tags: [{ ...rest, ruleText }] }
+  assert.deepEqual(reviewPackInstallation(reordered, [installedExample], environment), { alreadyInstalled: true, issues: [] })
+
+  const changed = { ...reordered, tags: [{ ...rest, ruleText: 'A different rule.' }] }
+  const conflict = reviewPackInstallation(changed, [installedExample], environment)
+  assert.equal(conflict.alreadyInstalled, false)
+  assert.match(conflict.issues[0], /Different content is already installed/)
+
+  const newVersion = { ...changed, manifest: { ...changed.manifest, contentVersion: '2.0.0' } }
+  assert.deepEqual(reviewPackInstallation(newVersion, [installedExample], environment), { alreadyInstalled: false, issues: [] })
+})
+
+test('installation resolves exact transitive local versions and flags cycles and competing requirements', () => {
+  function pack(packId: string, contentVersion: string, dependencies: ContentPack['manifest']['dependencies']): ContentPack {
+    return { ...installedExample, manifest: { ...installedExample.manifest, packId, contentVersion, dependencies } }
+  }
+  const rule = pack('table.rule', '1.0.0', [])
+  const newerRule = pack('table.rule', '2.0.0', [])
+  const common = pack('table.common', '1.0.0', [{ packId: 'table.rule', contentVersion: '1.0.0' }])
+  const candidate = pack('table.candidate', '1.0.0', [{ packId: 'table.common', contentVersion: '1.0.0' }])
+  assert.deepEqual(reviewPackInstallation(candidate, [common, rule, newerRule], environment).issues, [])
+  assert.deepEqual(reviewPackInstallation(candidate, [common, newerRule], environment).issues, [
+    'Dependency unavailable: table.rule 1.0.0.',
+  ])
+
+  const competing = pack('table.candidate', '1.0.0', [
+    { packId: 'table.common', contentVersion: '1.0.0' }, { packId: 'table.rule', contentVersion: '2.0.0' },
+  ])
+  assert.deepEqual(reviewPackInstallation(competing, [common, rule, newerRule], environment).issues, [
+    'Dependencies require competing versions of table.rule: 1.0.0 and 2.0.0.',
+  ])
+
+  const cycle = pack('table.rule', '1.0.0', [{ packId: 'table.common', contentVersion: '1.0.0' }])
+  assert.deepEqual(reviewPackInstallation(candidate, [common, cycle], environment).issues, [
+    'A dependency cycle includes table.common 1.0.0.',
+  ])
 })

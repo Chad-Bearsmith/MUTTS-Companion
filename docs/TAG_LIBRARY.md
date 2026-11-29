@@ -10,9 +10,9 @@ Linked Tags use guidance from their pinned definitions. Charges and Uses offer w
 
 **System → Banes and Boons** searches the 43 condition definitions by name or rule text and filters by kind. It includes the chapter’s shared Magnitude and lifecycle rules. The conditions have their own reference version and exact source revision. Play continues to track conditions manually. [Banes & Boons](RULES.md#banes--boons)
 
-**System → Content packs** validates and previews a local UTF-8 JSON file offline. The preview shows pack metadata, dependencies, Tags, and conditions. It stays in memory for the current view. Installation and per-character selection are future steps. [Example pack](../data/examples/content-pack.json)
+**System → Content packs** validates and previews a local UTF-8 JSON file offline. **Install pack** saves the reviewed version locally. Installed packs can be reopened there after a reload. Different versions can coexist. Reopening an identical file shows its installed status, and changed content under the same ID and version is blocked. Per-character selection is a future step. [Example pack](../data/examples/content-pack.json)
 
-Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Pack installation and explicit migration previews are future work.
+Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Keep the original JSON files as backups of installed packs. Explicit migration previews are future work.
 
 ## 1. Repository layout and authority
 
@@ -104,7 +104,7 @@ Use a manifest with stable pack ID, display name, schema version, content versio
 
 Schema 1 is a single UTF-8 JSON file up to 5 MiB. It uses `format: "mutts-content-pack"`, `schemaVersion: 1`, a `manifest` object, and `tags` and `conditions` arrays. The manifest includes `packId`, `displayName`, `kind` (`custom` or `campaign`), `contentVersion`, `rulesRevision`, `source` with `title`, `attribution`, and `license`, and exact `dependencies` as `{packId, contentVersion}` entries. Tag and condition IDs are scoped to their pack. The bundled `mutts.*` namespace is reserved.
 
-The preview accepts the existing reference shapes for Tags and Banes or Boons. Formula expressions render as text. It reports malformed records and duplicate IDs, unavailable or self dependencies, and mismatched rules revisions. Dependency checks use the bundled versions in this build. [Example pack](../data/examples/content-pack.json)
+The preview accepts the existing reference shapes for Tags and Banes or Boons. Formula expressions render as text. Dependency checks follow exact bundled and installed versions through the full dependency chain. Installation rechecks dependencies and compares the submitted payload against saved versions in a single IndexedDB transaction. Comparison ignores JSON formatting and object key order and retains array order and text. [Example pack](../data/examples/content-pack.json)
 
 ## 5. Versioning, offline storage and migration
 

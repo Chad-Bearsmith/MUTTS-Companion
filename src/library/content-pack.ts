@@ -8,9 +8,13 @@ const schemaVersion = 1
 const maxBytes = 5 * 1024 * 1024
 type Dependency = Pick<PackLock, 'packId' | 'contentVersion'>
 
-interface PreviewEnvironment {
+interface AvailablePack extends PackLock {
+  dependencies?: readonly Dependency[]
+}
+
+export interface PreviewEnvironment {
   rulesRevision: string
-  availablePacks: readonly PackLock[]
+  availablePacks: readonly AvailablePack[]
 }
 
 export class ContentPackError extends Error {}
@@ -57,7 +61,7 @@ function readDefinitions<T extends { id: string }>(
   })
 }
 
-export function inspectContentPack(text: string, environment: PreviewEnvironment) {
+function decodeContentPack(text: string) {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -76,29 +80,89 @@ export function inspectContentPack(text: string, environment: PreviewEnvironment
   const tags = readDefinitions(value.tags, 'Tag', (entry) => isReferenceTag(entry, 3))
   const conditions = readDefinitions(value.conditions, 'Condition', isConditionDefinition)
   if (!tags.length && !conditions.length) throw new ContentPackError('Add at least one Tag or condition to the pack.')
-
-  const issues: string[] = []
-  if (manifest.packId.startsWith('mutts.')) issues.push('The mutts namespace is reserved for bundled packs.')
-  if (manifest.rulesRevision !== environment.rulesRevision) {
-    issues.push('This pack targets a different rules revision from the bundled reference.')
-  }
-  for (const dependency of manifest.dependencies) {
-    if (dependency.packId === manifest.packId) {
-      issues.push('A pack cannot depend on itself.')
-      continue
-    }
-    // The preview can resolve only the bundled packs available in this build.
-    const bundled = environment.availablePacks.find(({ packId, contentVersion }) =>
-      packId === dependency.packId && contentVersion === dependency.contentVersion,
-    )
-    const name = `${dependency.packId} ${dependency.contentVersion}`
-    if (!bundled) issues.push(`Dependency unavailable: ${name}.`)
-    else if (bundled.rulesRevision !== manifest.rulesRevision) issues.push(`Dependency uses a different rules revision: ${name}.`)
-  }
-  return { pack: { format, schemaVersion, manifest, tags, conditions }, issues }
+  return { format, schemaVersion, manifest, tags, conditions }
 }
 
-export async function readContentPack(file: Blob, environment: PreviewEnvironment) {
+export type ContentPack = ReturnType<typeof decodeContentPack>
+
+function versionKey({ packId, contentVersion }: Dependency) {
+  return `${packId}@${contentVersion}`
+}
+
+function compatibilityIssues({ manifest }: ContentPack, environment: PreviewEnvironment) {
+  const issues = new Set<string>()
+  if (manifest.packId.startsWith('mutts.')) issues.add('The mutts namespace is reserved for bundled packs.')
+  if (manifest.rulesRevision !== environment.rulesRevision) {
+    issues.add('This pack targets a different rules revision from the bundled reference.')
+  }
+  const available = new Map(environment.availablePacks.map((pack) => [versionKey(pack), pack]))
+  const versions = new Map<string, string>()
+  const visiting = new Set<string>()
+  const checked = new Set<string>()
+  const pending = [...manifest.dependencies].reverse().map((dependency) => ({ dependency, leaving: false }))
+
+  while (pending.length) {
+    const { dependency, leaving } = pending.pop()!
+    const { packId, contentVersion } = dependency
+    const key = versionKey(dependency)
+    const name = `${packId} ${contentVersion}`
+    if (leaving) {
+      visiting.delete(key)
+      checked.add(key)
+      continue
+    }
+    if (packId === manifest.packId) {
+      issues.add('A pack cannot depend on itself.')
+      continue
+    }
+    const selectedVersion = versions.get(packId)
+    if (selectedVersion !== undefined && selectedVersion !== contentVersion) {
+      issues.add(`Dependencies require competing versions of ${packId}: ${selectedVersion} and ${contentVersion}.`)
+      continue
+    }
+    versions.set(packId, contentVersion)
+    if (checked.has(key)) continue
+    if (visiting.has(key)) {
+      issues.add(`A dependency cycle includes ${name}.`)
+      continue
+    }
+    const pack = available.get(key)
+    if (!pack) issues.add(`Dependency unavailable: ${name}.`)
+    else if (pack.rulesRevision !== manifest.rulesRevision) issues.add(`Dependency uses a different rules revision: ${name}.`)
+    else {
+      visiting.add(key)
+      pending.push({ dependency, leaving: true })
+      for (const child of [...(pack.dependencies ?? [])].reverse()) pending.push({ dependency: child, leaving: false })
+    }
+  }
+  return [...issues]
+}
+
+export function inspectContentPack(text: string, environment: PreviewEnvironment) {
+  const pack = decodeContentPack(text)
+  return { pack, issues: compatibilityIssues(pack, environment) }
+}
+
+function normalizedPayload(pack: ContentPack) {
+  return JSON.stringify(pack, (_key, value: unknown) => isObject(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+    : value)
+}
+
+export function reviewPackInstallation(pack: ContentPack, installed: readonly ContentPack[], environment: PreviewEnvironment) {
+  const existing = installed.find(({ manifest }) => versionKey(manifest) === versionKey(pack.manifest))
+  const alreadyInstalled = existing !== undefined && normalizedPayload(existing) === normalizedPayload(pack)
+  const issues = compatibilityIssues(pack, {
+    ...environment,
+    availablePacks: [...installed.map(({ manifest }) => manifest), ...environment.availablePacks],
+  })
+  if (existing && !alreadyInstalled) {
+    issues.push('Different content is already installed under this pack ID and version. Use a new version for the changed pack.')
+  }
+  return { issues, alreadyInstalled }
+}
+
+export async function readContentPack(file: Blob) {
   if (file.size > maxBytes) throw new ContentPackError('Choose a content pack file of 5 MiB or less.')
   const bytes = await file.arrayBuffer()
   let text: string
@@ -107,5 +171,5 @@ export async function readContentPack(file: Blob, environment: PreviewEnvironmen
   } catch {
     throw new ContentPackError('This pack file must use UTF-8 text.')
   }
-  return inspectContentPack(text, environment)
+  return decodeContentPack(text)
 }
