@@ -53,16 +53,16 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     if (!address || typeof address === 'string') throw new Error('Preview address is unavailable.')
     await page.goto(`http://127.0.0.1:${address.port}${base}`)
     await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
-    await page.getByRole('textbox', { name: 'Character name' }).fill('Ilex')
-    await page.getByRole('button', { name: 'Create character' }).click()
-    await page.getByRole('button', { name: 'Save sheet' }).click()
+    await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
+    await page.getByRole('button', { name: 'Create Character' }).click()
+    await page.getByRole('button', { name: 'Save Sheet' }).click()
     await page.getByRole('button', { name: 'Increase Damage Value' }).click()
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     const savedUrl = page.url()
     const editor = await context.newPage()
     await editor.goto(savedUrl)
     await editor.getByRole('link', { name: 'Build', exact: true }).click()
-    await editor.getByRole('textbox', { name: 'Character name', exact: true }).fill('Ilex draft')
+    await editor.getByRole('textbox', { name: 'Character Name', exact: true }).fill('Ilex draft')
 
     const oldWorker = context.serviceWorkers()[0]
     updated = true
@@ -84,13 +84,13 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect(editor).toHaveTitle('MUTTS Companion')
-    await expect(editor.getByRole('textbox', { name: 'Character name', exact: true })).toHaveValue('Ilex draft')
+    await expect(editor.getByRole('textbox', { name: 'Character Name', exact: true })).toHaveValue('Ilex draft')
     await expect.poll(() => waitingWorker.evaluate(async (revision) => {
       const cachesForApp = (await caches.keys()).filter((name) => name.startsWith('mutts-shell:'))
       return cachesForApp.length === 1 && cachesForApp[0].endsWith(revision)
     }, updatedRevision)).toBe(true)
 
-    await editor.getByRole('button', { name: 'Save sheet' }).click()
+    await editor.getByRole('button', { name: 'Save Sheet' }).click()
     await expect(editor.getByRole('heading', { name: 'Ilex draft', exact: true })).toBeVisible()
     await editorUpdate.click()
     await expect(editor).toHaveTitle('MUTTS test update')

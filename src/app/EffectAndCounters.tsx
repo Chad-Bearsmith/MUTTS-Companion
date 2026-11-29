@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { effectDisplayName } from '../domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '../domain/play'
@@ -126,11 +126,14 @@ function ConditionCard({ effect, targets, update, remove }: {
               {effect.static && <PlayNumber label="Static Magnitude" value={effect.baseline} disabled={effect.automatic}
                 onChange={(baseline) => update((item) => ({ ...item, baseline }))}
                 onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />}
-              <PlayNumber label="Current Magnitude" value={effect.current}
-                headingAction={<Check label="Keep" caption="Keep" checked={effect.keepAfterScene === true || effect.noReset === true}
-                  disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />}
-                onChange={(current) => update((item) => ({ ...item, current }))}
-                onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />
+              <div className="sheet-fields">
+                <PlayNumber label="Current Magnitude" value={effect.current}
+                  onChange={(current) => update((item) => ({ ...item, current }))}
+                  onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />
+                <Check label="Keep Current Magnitude" caption="Keep Current Magnitude"
+                  checked={effect.keepAfterScene === true || effect.noReset === true}
+                  disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />
+              </div>
             </div>
             {!effect.automatic && <div className="inline-actions">
               <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : `Edit ${kind}`}</button>
@@ -143,19 +146,19 @@ function ConditionCard({ effect, targets, update, remove }: {
   )
 }
 
-function ConditionGroup({ state, edit, targets, kind, isStatic }: {
-  state: EntityPlay
-  edit: EditEntity
+function AddConditionPrompt({ id, targets, kind, isStatic, onAdd }: {
+  id: string
   targets: Targets
   kind: Effect['kind']
   isStatic: boolean
+  onAdd: (effect: Effect) => void
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const options = coreConditions.conditions.filter((item) => item.kind === kind && item.label !== 'Z')
-  const effects = state.effects.filter((item) => item.kind === kind && item.static === isStatic)
   const [choice, setChoice] = useState('')
   const [name, setName] = useState('')
   const [variable, setVariable] = useState('')
+  const [source, setSource] = useState('')
   const [magnitude, setMagnitude] = useState(1)
   const definition = options.find(({ id }) => id === choice)
   const parameter = definition?.label.includes(' X')
@@ -168,18 +171,55 @@ function ConditionGroup({ state, edit, targets, kind, isStatic }: {
     const target = targetKind ? conditionTargets(targets, definition).find(({ id }) => id === variable) : undefined
     const binding = target?.label ?? variable.trim()
     if (parameter && !binding) return
-    const effect: Effect = {
-      id: crypto.randomUUID(), name: label, kind, source: '', static: isStatic,
+    onAdd({
+      id: crypto.randomUUID(), name: label, kind, source: source.trim(), static: isStatic,
       baseline: isStatic ? magnitude : null, current: magnitude, active: true,
       ...(definition && { catalog: { ...conditionPin, definitionId: definition.id } }),
       ...(parameter && { variable: binding }), ...(target && { target: target.id }),
-    }
-    edit((current) => ({ ...current, effects: [...current.effects, effect] }))
-    setName('')
-    setChoice('')
-    setVariable('')
-    setMagnitude(1)
+    })
   }
+
+  return (
+    <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">
+      <label>{singular}
+        <select aria-label={singular} required value={choice} onChange={(event) => {
+          setChoice(event.target.value)
+          setVariable('')
+        }}>
+          <option value="">Choose {kind}</option>
+          {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          <option value="manual">Manual entry</option>
+        </select>
+      </label>
+      {choice === 'manual' && <label>Name
+        <input required value={name} onChange={(event) => setName(event.target.value)} />
+      </label>}
+      {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
+        empty="Choose a Skill, Function, or Tag" onChange={setVariable} /> :
+        <label>Variable X<input required value={variable} onChange={(event) => setVariable(event.target.value)} /></label>)}
+      <label>Source (optional)
+        <input value={source} onChange={(event) => setSource(event.target.value)} />
+      </label>
+      <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
+        onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
+      <button className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || (parameter && !variable.trim())}>
+        Confirm Add {singular}
+      </button>
+    </form>
+  )
+}
+
+function ConditionGroup({ state, edit, targets, kind, isStatic }: {
+  state: EntityPlay
+  edit: EditEntity
+  targets: Targets
+  kind: Effect['kind']
+  isStatic: boolean
+}) {
+  const singular = `${isStatic ? 'Static ' : ''}${kind}`
+  const effects = state.effects.filter((item) => item.kind === kind && item.static === isStatic)
+  const [adding, setAdding] = useState(false)
+  const promptId = useId()
 
   function update(id: string, change: (effect: Effect) => Effect) {
     edit((current) => ({ ...current, effects: current.effects.flatMap((effect) => {
@@ -197,45 +237,25 @@ function ConditionGroup({ state, edit, targets, kind, isStatic }: {
           update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
           } />)}
-        <details className="sheet-item condition-add">
-          <summary>Add {singular}</summary>
-          <form onSubmit={add} className="sheet-fields">
-            <label>{singular}
-              <select aria-label={singular} required value={choice} onChange={(event) => {
-                setChoice(event.target.value)
-                setVariable('')
-              }}>
-                <option value="">Choose {kind}</option>
-                {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                <option value="manual">Manual entry</option>
-              </select>
-            </label>
-            {choice === 'manual' && <label>Name
-              <input required value={name} onChange={(event) => setName(event.target.value)} />
-            </label>}
-            {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
-              empty="Choose a Skill, Function, or Tag" onChange={setVariable} /> :
-              <label>Variable X<input required value={variable} onChange={(event) => setVariable(event.target.value)} /></label>)}
-            <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
-              onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
-            <div><button className="secondary-button" disabled={!choice || magnitude < 1 || (parameter && !variable.trim())}>Add {singular}</button></div>
-          </form>
-        </details>
+        <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
+          onClick={() => setAdding(!adding)}>Add {singular}</button>
+        {adding && <AddConditionPrompt id={promptId} targets={targets} kind={kind} isStatic={isStatic} onAdd={(effect) => {
+          edit((current) => ({ ...current, effects: [...current.effects, effect] }))
+          setAdding(false)
+        }} />}
       </div>
     </section>
   )
 }
 
 export function Conditions({ state, edit, targets }: { state: EntityPlay; edit: EditEntity; targets: Targets }) {
-  return (
-    <section className="sheet-fields" aria-labelledby="conditions-title">
-      <h2 id="conditions-title">Banes &amp; Boons</h2>
-      <ConditionGroup state={state} edit={edit} targets={targets} kind="Bane" isStatic />
-      <ConditionGroup state={state} edit={edit} targets={targets} kind="Boon" isStatic />
-      <ConditionGroup state={state} edit={edit} targets={targets} kind="Bane" isStatic={false} />
-      <ConditionGroup state={state} edit={edit} targets={targets} kind="Boon" isStatic={false} />
+  return (['Bane', 'Boon'] as const).map((kind) => (
+    <section key={kind} className="sheet-fields" aria-labelledby={`conditions-${kind}`}>
+      <h2 id={`conditions-${kind}`}>{kind}s</h2>
+      <ConditionGroup state={state} edit={edit} targets={targets} kind={kind} isStatic />
+      <ConditionGroup state={state} edit={edit} targets={targets} kind={kind} isStatic={false} />
     </section>
-  )
+  ))
 }
 
 export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edit: EditEntity }) {

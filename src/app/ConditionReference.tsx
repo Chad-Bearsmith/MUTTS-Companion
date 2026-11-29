@@ -12,7 +12,7 @@ export function ConditionReference() {
   return (
     <section className="sheet-fields" aria-labelledby="condition-reference-title">
       <div className="section-title">
-        <h2 id="condition-reference-title">Banes and Boons</h2>
+        <h2 id="condition-reference-title">Banes &amp; Boons</h2>
         <span>Reference {contentVersion}</span>
       </div>
       <details className="sheet-item">
@@ -25,7 +25,7 @@ export function ConditionReference() {
         </div>
       </details>
       <div className="panel sheet-fields">
-        <label>Search Banes and Boons
+        <label>Search Banes &amp; Boons
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
         <label>Condition type

@@ -49,7 +49,7 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
 
   return (
     <form onSubmit={submit} aria-busy={saving} className="name-form">
-      <label htmlFor="character-name">Character name</label>
+      <label htmlFor="character-name">Character Name</label>
       <div className="name-fields">
         <input
           id="character-name"
@@ -64,7 +64,7 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
           autoComplete="off"
           aria-describedby={error ? 'name-error' : undefined}
         />
-        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Create character'}</button>
+        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Create Character'}</button>
       </div>
       {error && <p id="name-error" role="alert" className="notice">{error}</p>}
     </form>
@@ -226,7 +226,7 @@ export function App() {
           </a>
         )}
         <h1 ref={heading} tabIndex={-1}>
-          {systemPage ? 'System' : isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+          {systemPage ? 'System' : isReference ? 'Rules & Help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
         </h1>
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
@@ -265,12 +265,12 @@ export function App() {
         ) : (
           <>
             <section className="panel" aria-labelledby="create-title">
-              <h2 id="create-title">New character</h2>
+              <h2 id="create-title">New Character</h2>
               <NewCharacterForm onSave={add} />
             </section>
             <section className="library" aria-labelledby="library-title">
               <div className="section-title">
-                <h2 id="library-title">Your library</h2>
+                <h2 id="library-title">Your Library</h2>
                 <span>{characters.length} {characters.length === 1 ? 'character' : 'characters'}</span>
               </div>
               {recent?.length ? (
@@ -292,7 +292,7 @@ export function App() {
           </>
         )}
         <footer>
-          <nav className="footer-links" aria-label="Reference"><a href="#/help">Rules &amp; help</a><a href="#/system">System</a></nav>
+          <nav className="footer-links" aria-label="Reference"><a href="#/help">Rules &amp; Help</a><a href="#/system">System</a></nav>
           <p>Characters are stored in this browser. Clearing site data can remove them.</p>
         </footer>
       </main>

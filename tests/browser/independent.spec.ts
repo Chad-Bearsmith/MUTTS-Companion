@@ -4,19 +4,19 @@ import { expect, test } from '@playwright/test'
 test('Independent sheets keep their own Skills and Flaws through offline play and backup restore', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Character name' }).fill('Keeper')
-  await page.getByRole('button', { name: 'Create character' }).click()
+  await page.getByRole('textbox', { name: 'Character Name' }).fill('Keeper')
+  await page.getByRole('button', { name: 'Create Character' }).click()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('150')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   for (const [name, total] of [['Scout', '75'], ['Sentry', '84']]) {
     await skills.getByRole('button', { name: 'Add Skill' }).click()
     await skills.locator(':scope > details').last().locator(':scope > summary').click()
     const skill = skills.locator(':scope > details').last()
-    await skill.getByLabel('Skill name').fill(name)
+    await skill.getByLabel('Skill Name').fill(name)
     await skill.getByLabel('Function').selectOption('Independent')
     await skill.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill(total)
   }
-  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await page.getByRole('button', { name: 'Save Sheet' }).click()
   const openScout = page.getByRole('link', { name: 'Open Scout Sheet' })
   await expect(openScout).toHaveClass(/secondary-button/)
   await openScout.click()
@@ -26,7 +26,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
 
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   const art = page.getByRole('region', { name: 'Character Art', exact: true })
-  await art.getByLabel('Choose character art').setInputFiles({
+  await art.getByLabel('Choose Character Art').setInputFiles({
     name: 'scout.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP47+DwHwAGQAJ/VqQvJQAAAABJRU5ErkJggg==', 'base64'),
   })
@@ -36,7 +36,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.locator(':scope > details').last().locator(':scope > summary').click()
   const strike = skills.locator(':scope > details').last()
-  await strike.getByLabel('Skill name').fill('IndependentCounterattack')
+  await strike.getByLabel('Skill Name').fill('IndependentCounterattack')
   await strike.getByLabel('Build Points', { exact: true }).fill('80')
   await expect(strike.getByLabel('Function').locator('option', { hasText: 'Independent' })).toHaveCount(0)
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
@@ -50,21 +50,21 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.locator(':scope > details').last().locator(':scope > summary').click()
   const passive = skills.locator(':scope > details').last()
-  await passive.getByLabel('Skill name').fill('Steady footing')
+  await passive.getByLabel('Skill Name').fill('Steady footing')
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('40')
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
   await flaws.locator(':scope > details').last().locator(':scope > summary').click()
-  await flaws.getByLabel('Flaw name').fill('Lethargic')
+  await flaws.getByLabel('Flaw Name').fill('Lethargic')
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('75')
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
   await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByLabel('Name', { exact: true }).fill('Amplify Fatigue')
   await flaws.getByLabel('Cost', { exact: true }).fill('25')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await page.getByRole('button', { name: 'Save sheet' }).click()
+  await page.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 
   await context.setOffline(true)
@@ -80,10 +80,10 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveCount(0)
   await expect(page.getByText(/Lethargic/)).toHaveCount(0)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await page.getByText('Optional override settings', { exact: true }).click()
+  await page.getByText('Optional Override Settings', { exact: true }).click()
   await page.getByRole('checkbox', { name: 'Override Autonomous AP', exact: true }).check()
   await expect(page.getByRole('checkbox', { name: 'Enable Autonomous AP', exact: true })).toBeChecked()
-  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveValue('0')
   await page.getByRole('link', { name: '← Keeper' }).click()
 

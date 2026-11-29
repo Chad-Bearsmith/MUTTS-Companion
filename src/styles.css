@@ -244,9 +244,8 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .tag-add-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .skill-tag-details { list-style: none; margin: 0; padding: 0; }
 .skill-tag-details li { display: grid; gap: .25rem; border-top: 1px solid var(--line); padding-block: .55rem; }
-.universal-value h3 { margin-bottom: .35rem; }
 .universal-value p { color: var(--muted); }
-.universal-value strong { display: block; color: var(--ink); font-size: 1.5rem; overflow-wrap: anywhere; }
+.universal-value .skill-heading strong { font-size: clamp(1.0625rem, 5vw, 1.5rem); overflow-wrap: anywhere; }
 
 .text-button {
   min-height: 44px;
@@ -318,8 +317,8 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .condition-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .45rem; }
 .condition-row > .checkbox-row { margin-block-start: .8rem; }
 .inline-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
-.number-heading { display: flex; gap: .4rem; align-items: baseline; justify-content: space-between; margin-block-end: .3rem; }
-.number-heading > .checkbox-row { font-size: .875rem; }
+.number-heading { margin-block-end: .3rem; }
+.play-wealth .number-heading { font-weight: 700; }
 .tag-editor > fieldset { padding: .65rem; border: 0; }
 .tag-editor > fieldset > legend, .visually-hidden {
   position: absolute;
@@ -331,13 +330,14 @@ footer { margin-top: 2rem; line-height: 1.5; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.condition-add form { padding: .65rem; }
 .character-action-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: .35rem; }
 .character-action-row > div { min-width: 0; overflow-wrap: anywhere; }
 .character-action-row .secondary-button { padding-inline: .3rem; width: 100%; }
 .threshold-line { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 30rem) {
   .compact-play-grid { gap: .4rem; }
+  .universal-value .skill-heading { gap: .35rem; }
+  .universal-value .skill-heading h3 { font-size: .9375rem; }
   .threshold-line { font-size: clamp(.625rem, 3.125vw, .75rem); }
   .character-action-row .secondary-button { font-size: .875rem; }
   .compact-play-grid > .panel { padding: .45rem; gap: .4rem; }

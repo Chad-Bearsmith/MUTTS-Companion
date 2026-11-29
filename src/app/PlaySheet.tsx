@@ -90,7 +90,11 @@ function ContextualTotal({ skill, base, state }: { skill: ModifierSkill; base: n
         {initiative && <option value="initiative">Stamina for Initiative</option>}
       </select>
     </label>
-    {selected !== 'ordinary' && <><p>Skill Total for this roll <strong>{value.total ?? '—'}</strong></p><ModifierNotes value={value} /></>}
+    {selected !== 'ordinary' && <>
+      {skill.universal ? <p><strong>{value.total ?? '—'}</strong> for this roll</p> :
+        <p>Skill Total for this roll <strong>{value.total ?? '—'}</strong></p>}
+      <ModifierNotes value={value} />
+    </>}
   </div>
 }
 
@@ -169,9 +173,8 @@ export function PlaySheet({ character, independent, onChange }: {
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3>Health</h3>
+            <h3><strong>{health.total ?? '—'}</strong> Health</h3>
           </div>
-          <p>Skill Total <strong>{health.total ?? '—'}</strong></p>
           <ModifierNotes value={health} />
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
           <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
@@ -184,9 +187,8 @@ export function PlaySheet({ character, independent, onChange }: {
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3>Stamina</h3>
+            <h3><strong>{stamina.total ?? '—'}</strong> Stamina</h3>
           </div>
-          <p>Skill Total <strong>{stamina.total ?? '—'}</strong></p>
           <ModifierNotes value={stamina} />
           <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
@@ -194,7 +196,7 @@ export function PlaySheet({ character, independent, onChange }: {
       </div>
       <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />
-      {!independent && <section className="panel sheet-fields" aria-label="Wealth">
+      {!independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
           onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
       </section>}

@@ -67,9 +67,9 @@ export function PlayCleanup({ play, sheet, save, revision }: {
   const resetting = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, baseline, keepAfterScene, noReset }) =>
     fixed && baseline !== null && !keepAfterScene && !noReset).length, 0)
 
-  function open(next: 'scene' | 'session') {
+  function toggle(next: 'scene' | 'session') {
     setRolled(false)
-    setPrompt(next)
+    setPrompt(prompt === next ? null : next)
   }
 
   function confirm() {
@@ -89,10 +89,12 @@ export function PlayCleanup({ play, sheet, save, revision }: {
   return (
     <section className="panel sheet-fields" aria-label="Scene and session cleanup">
       <div className="backup-actions">
-        <button type="button" className="secondary-button" onClick={() => open('scene')}>End Scene/Combat</button>
-        <button type="button" className="secondary-button" onClick={() => open('session')}>End Session</button>
+        <button type="button" className="secondary-button" aria-expanded={prompt === 'scene'}
+          aria-controls={prompt === 'scene' ? 'cleanup-prompt' : undefined} onClick={() => toggle('scene')}>End Scene/Combat</button>
+        <button type="button" className="secondary-button" aria-expanded={prompt === 'session'}
+          aria-controls={prompt === 'session' ? 'cleanup-prompt' : undefined} onClick={() => toggle('session')}>End Session</button>
       </div>
-      {prompt && <div className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
+      {prompt && <div id="cleanup-prompt" className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
         {prompt === 'session' && <>
           <p>Session counters reset and Improvement marks clear when you confirm.</p>
           {pending.length > 0 && <>
@@ -106,7 +108,6 @@ export function PlayCleanup({ play, sheet, save, revision }: {
           <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
             {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
           </button>
-          <button type="button" className="secondary-button" onClick={() => setPrompt(null)}>Cancel cleanup</button>
         </div>
       </div>}
     </section>

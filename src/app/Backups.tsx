@@ -197,7 +197,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
           <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
           {!!preview.backup.contentPacks?.length && (
             <section aria-labelledby="restore-packs-title">
-              <h4 id="restore-packs-title">Content packs in this backup</h4>
+              <h4 id="restore-packs-title">Content Packs in this backup</h4>
               <ul>
                 {preview.backup.contentPacks.map((pack) => {
                   const { displayName, packId, contentVersion } = pack.manifest

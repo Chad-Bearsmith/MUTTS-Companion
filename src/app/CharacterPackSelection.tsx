@@ -19,12 +19,12 @@ export function CharacterPackSelection({ selected, installed, issues, loadFailed
   const packIds = new Set([...(installed?.map(({ manifest }) => manifest.packId) ?? []), ...selected.map(({ packId }) => packId)])
   return (
     <details className="sheet-item">
-      <summary>Content packs{selected.length > 0 ? ` · ${selected.length} selected` : ''}{issues.length > 0 ? ' · Review needed' : ''}</summary>
+      <summary>Content Packs{selected.length > 0 ? ` · ${selected.length} selected` : ''}{issues.length > 0 ? ' · Review needed' : ''}</summary>
       <div className="sheet-fields">
         <p>Choose versions for Add Tag. Existing Tags keep their exact links.</p>
         {loadFailed ? <p role="alert">Could not load installed packs. Reopen Build to retry.</p> :
           installed === null ? <p role="status">Opening installed packs…</p> :
-            packIds.size === 0 && <p className="sheet-note">Install a pack in <a href="#/system/packs">System → Content packs</a> to use it here.</p>}
+            packIds.size === 0 && <p className="sheet-note">Install a pack in <a href="#/system/packs">System → Content Packs</a> to use it here.</p>}
         {[...packIds].map((packId) => {
           const versions = installed?.filter(({ manifest }) => manifest.packId === packId).map(({ manifest }) => manifest) ?? []
           const picked = selected.find((lock) => lock.packId === packId)

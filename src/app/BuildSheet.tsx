@@ -222,7 +222,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
       <summary>{skill.name || 'New Skill'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
-          <label>Skill name
+          <label>Skill Name
             <input required value={skill.name} onChange={(event) => onChange({ ...skill, name: event.target.value })} />
           </label>
           <label>Function
@@ -276,7 +276,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
       <summary>{flaw.name || 'New Flaw'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
-          <label>Flaw name
+          <label>Flaw Name
             <input required value={flaw.name} onChange={(event) => onChange({ ...flaw, name: event.target.value })} />
           </label>
           <PointField label="Flaw Points" value={flaw.flawPoints} onChange={(flawPoints) => onChange({ ...flaw, flawPoints })} />
@@ -469,7 +469,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
         {!independent && <section className="panel sheet-fields" aria-label="Character details">
-          <label>Character name
+          <label>Character Name
             <input required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
         </section>}
@@ -515,7 +515,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           </>
         )}
         <details className="sheet-item">
-          <summary>Optional override settings</summary>
+          <summary>Optional Override Settings</summary>
           <div className="sheet-fields">
             <PlayNumber live label="Defeat Threshold override" value={state.defeatThreshold}
               onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
@@ -575,9 +575,9 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       </fieldset>
       {error && <p role="alert" className="notice">{error}</p>}
       <div className="backup-actions">
-        <button className="primary-button" disabled={saving || conflict || artLoading}>{saving ? 'Saving…' : 'Save sheet'}</button>
+        <button className="primary-button" disabled={saving || conflict || artLoading}>{saving ? 'Saving…' : 'Save Sheet'}</button>
         <button type="button" className="secondary-button" disabled={saving} onClick={discard}>
-          {dirty || conflict ? 'Discard draft' : 'Cancel'}
+          {dirty || conflict ? 'Discard Draft' : 'Cancel'}
         </button>
       </div>
     </form>

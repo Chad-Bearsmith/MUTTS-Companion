@@ -7,9 +7,9 @@ import { ContentPacks } from './ContentPacks'
 import { ReferenceParameters } from './ReferenceParameters'
 
 export const systemPages = [
-  { href: '#/system', label: 'Tag library' },
-  { href: '#/system/conditions', label: 'Banes and Boons' },
-  { href: '#/system/packs', label: 'Content packs' },
+  { href: '#/system', label: 'Tag Library' },
+  { href: '#/system/conditions', label: 'Banes & Boons' },
+  { href: '#/system/packs', label: 'Content Packs' },
 ] as const
 
 export function SystemReference({ page }: { page: typeof systemPages[number]['href'] }) {
@@ -37,7 +37,7 @@ function TagLibrary() {
   return (
     <section className="sheet-fields system-reference" aria-labelledby="tag-library-title">
       <div className="section-title">
-        <h2 id="tag-library-title">Tag library</h2>
+        <h2 id="tag-library-title">Tag Library</h2>
         <span>{manifest.name} {manifest.contentVersion}</span>
       </div>
       <p>Browse Skill, Flaw, and Reward Tags. Build previews supported costs and flags selected requirements and conflicts.</p>

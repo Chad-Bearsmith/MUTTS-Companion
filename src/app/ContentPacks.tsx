@@ -101,7 +101,7 @@ export function ContentPacks() {
     let active = true
     listInstalledPacks().then(
       (packs) => { if (active) setInstalled(packs) },
-      () => { if (active) setLibraryError('Could not open the installed pack library. Reopen Content packs to retry.') },
+      () => { if (active) setLibraryError('Could not open the installed pack library. Reopen Content Packs to retry.') },
     )
     return () => { active = false }
   }, [])
@@ -144,7 +144,7 @@ export function ContentPacks() {
 
   return (
     <section className="sheet-fields" aria-labelledby="content-packs-title">
-      <h2 id="content-packs-title">Content packs</h2>
+      <h2 id="content-packs-title">Content Packs</h2>
       <p>Preview a local JSON pack before installing that version on this device.</p>
       <div className="panel sheet-fields">
         <label>Content pack file

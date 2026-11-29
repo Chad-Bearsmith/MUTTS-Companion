@@ -49,7 +49,7 @@ export function CharacterArt({ art, description, onChange, onDescriptionChange, 
     <section className="panel sheet-fields" aria-label="Character Art">
       <h2>Character Art</h2>
       {art && <img className="character-art" src={art} alt="Character art preview" />}
-      <label>Choose character art
+      <label>Choose Character Art
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
           onChange={(event) => void select(event.currentTarget)} />
       </label>
@@ -104,7 +104,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
       <div><button className="secondary-button" type="button" onClick={() => {
         const tracker: SkillTracker = { id: crypto.randomUUID(), name: '', skillId, skillName: skill?.name ?? '', count: 0, scope: 'Manual' }
         onChange({ ...state, trackers: [...state.trackers, tracker] })
-      }}>{skill ? 'Add counter' : 'Add general counter'}</button></div>
+      }}>{skill ? 'Add Counter' : 'Add General Counter'}</button></div>
     </div>
   )
 }

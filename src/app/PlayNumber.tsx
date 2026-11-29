@@ -1,8 +1,6 @@
 import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
 
-export function PlayNumber({ label, value, onChange, onStep, headingAction, disabled, live = false, min = 0, max = Number.MAX_SAFE_INTEGER }: {
-  headingAction?: ReactNode
+export function PlayNumber({ label, value, onChange, onStep, disabled, live = false, min = 0, max = Number.MAX_SAFE_INTEGER }: {
   disabled?: boolean
   live?: boolean
   min?: number
@@ -16,7 +14,7 @@ export function PlayNumber({ label, value, onChange, onStep, headingAction, disa
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <div className="play-number">
-      <div className="number-heading"><label htmlFor={id}>{label}</label>{headingAction}</div>
+      <label className="number-heading" htmlFor={id}>{label}</label>
       <div className={onStep ? 'play-stepper' : undefined}>
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}
           aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
