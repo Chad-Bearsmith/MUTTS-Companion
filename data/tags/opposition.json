@@ -1,0 +1,40 @@
+[
+  {
+    "id": "opposition.defend",
+    "label": "Defend",
+    "category": "Opposition",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill opposes the Degrees of Success of any Damage, Bane, or Skill using the [Attack] Tag with your Final Degrees of Success.",
+    "section": "Opposition Tags"
+  },
+  {
+    "id": "opposition.oppose",
+    "label": "Oppose",
+    "category": "Opposition",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill opposes the Degrees of Success of anything that isn’t opposable by [Defend] with your Final Degrees of Success.",
+    "section": "Opposition Tags"
+  }
+]

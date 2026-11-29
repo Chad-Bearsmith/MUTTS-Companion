@@ -1,5 +1,5 @@
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
-import { hasShape, isNamed } from '../domain/sheet-validation.ts'
+import { containsOnly, hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
 
 export const referenceCategories = ['Function', ...tagCategories] as const
 export const tagContexts = ['Skill', 'Flaw', 'Reward'] as const
@@ -12,14 +12,15 @@ type TagFunction = typeof functions[number]
 interface ReferenceManifest {
   id: string
   name: string
-  schemaVersion: 1 | 2
+  schemaVersion: 1 | 2 | 3
   contentVersion: string
   rulesRevision: string
   dependencies: []
-  source: { title: string; path: string; license: string }
+  source: { title: string; path: string; license: string; attribution?: string }
+  sections?: Record<string, string>
   files: string[]
   support: {
-    description: 'summary'
+    description: 'summary' | 'rulebook'
     cost: 'reference'
     validation: 'manual'
     tracker: 'manual'
@@ -28,8 +29,9 @@ interface ReferenceManifest {
 }
 
 type ReferenceParameter =
-  | { name: string; kind: 'integer'; minimum: number; maximum: number; description: string }
+  | { name: string; kind: 'integer'; minimum: number | null; maximum: number | null; description: string }
   | { name: string; kind: 'tag'; categories: TagCategory[] }
+  | { name: string; kind: 'text'; description: string }
 
 export interface ReferenceTag {
   id: string
@@ -42,7 +44,9 @@ export interface ReferenceTag {
     | { kind: 'formula'; expression: string; unit: 'BP' | 'Flaw Points' }
     | { kind: 'inherent' }
   parameters: ReferenceParameter[]
-  summary: string
+  summary?: string
+  ruleText?: string
+  decisionNote?: string
   section: string
 }
 
@@ -58,44 +62,56 @@ function isCost(value: unknown, version: ReferenceManifest['schemaVersion']): va
     return typeof value.amount === 'number' && Number.isSafeInteger(value.amount) &&
       (value.unit === 'BP' || value.unit === 'Flaw Points')
   }
-  return version === 2 && hasShape(value, ['kind', 'expression', 'unit']) && value.kind === 'formula' &&
+  return version > 1 && hasShape(value, ['kind', 'expression', 'unit']) && value.kind === 'formula' &&
     isNamed(value.expression) && (value.unit === 'BP' || value.unit === 'Flaw Points')
 }
 
-function isParameter(value: unknown): value is ReferenceParameter {
+function isParameter(value: unknown, version: ReferenceManifest['schemaVersion']): value is ReferenceParameter {
   if (hasShape(value, ['name', 'kind', 'categories']) && value.kind === 'tag') {
     return isNamed(value.name) && hasMembers(value.categories, referenceCategories)
   }
-  return hasShape(value, ['name', 'kind', 'minimum', 'maximum', 'description']) && value.kind === 'integer' &&
-    isNamed(value.name) && typeof value.minimum === 'number' && typeof value.maximum === 'number' &&
-    Number.isSafeInteger(value.minimum) && Number.isSafeInteger(value.maximum) &&
-    value.minimum <= value.maximum && isNamed(value.description)
+  if (version >= 3 && hasShape(value, ['name', 'kind', 'description']) && value.kind === 'text') {
+    return isNamed(value.name) && isNamed(value.description)
+  }
+  if (!hasShape(value, ['name', 'kind', 'minimum', 'maximum', 'description']) ||
+      value.kind !== 'integer' || !isNamed(value.name) || !isNamed(value.description)) return false
+  if (version >= 3 && value.minimum === null && value.maximum === null) return true
+  return typeof value.minimum === 'number' && typeof value.maximum === 'number' &&
+    Number.isSafeInteger(value.minimum) && Number.isSafeInteger(value.maximum) && value.minimum <= value.maximum
 }
 
 function isManifest(value: unknown): value is ReferenceManifest {
-  if (!hasShape(value, ['id', 'name', 'schemaVersion', 'contentVersion', 'rulesRevision', 'dependencies', 'source', 'files', 'support'])) return false
-  const { id, name, schemaVersion, contentVersion, rulesRevision, dependencies, source, files, support } = value
+  if (!isObject(value)) return false
+  const { id, name, schemaVersion, contentVersion, rulesRevision, dependencies, source, files, support, sections } = value
+  const fields = ['id', 'name', 'schemaVersion', 'contentVersion', 'rulesRevision', 'dependencies', 'source', 'files', 'support']
+  if (!hasShape(value, schemaVersion === 3 ? [...fields, 'sections'] : fields)) return false
+  if (schemaVersion === 3 && (!isObject(sections) || !Object.values(sections).every(isNamed))) return false
   return typeof id === 'string' && /^[a-z][a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(id) && isNamed(name) &&
-    (schemaVersion === 1 || schemaVersion === 2) && typeof contentVersion === 'string' && /^\d+\.\d+\.\d+$/.test(contentVersion) &&
+    (schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3) && typeof contentVersion === 'string' && /^\d+\.\d+\.\d+$/.test(contentVersion) &&
     typeof rulesRevision === 'string' && /^sha256:[a-f0-9]{64}$/.test(rulesRevision) &&
     Array.isArray(dependencies) && dependencies.length === 0 &&
-    hasShape(source, ['title', 'path', 'license']) && isNamed(source.title) && isNamed(source.path) && isNamed(source.license) &&
+    hasShape(source, schemaVersion === 3 ? ['title', 'path', 'license', 'attribution'] : ['title', 'path', 'license']) && isNamed(source.title) && isNamed(source.path) && isNamed(source.license) && (schemaVersion !== 3 || isNamed(source.attribution)) &&
     Array.isArray(files) && files.length > 0 && new Set(files).size === files.length &&
     files.every((path: unknown) => typeof path === 'string' && /^tags\/[a-z-]+\.json$/.test(path)) &&
     hasShape(support, ['description', 'cost', 'validation', 'tracker', 'execution']) &&
-    support.description === 'summary' && support.cost === 'reference' && support.validation === 'manual' &&
+    support.description === (schemaVersion === 3 ? 'rulebook' : 'summary') && support.cost === 'reference' && support.validation === 'manual' &&
     support.tracker === 'manual' && support.execution === 'manual'
 }
 
 function isReferenceTag(value: unknown, version: ReferenceManifest['schemaVersion']): value is ReferenceTag {
-  return hasShape(value, ['id', 'label', 'category', 'contexts', 'functions', 'cost', 'parameters', 'summary', 'section']) &&
+  if (!isObject(value)) return false
+  const fields = ['id', 'label', 'category', 'contexts', 'functions', 'cost', 'parameters', 'section']
+  const hasText = version >= 3
+    ? containsOnly(value, [...fields, 'ruleText', 'decisionNote']) && isNamed(value.ruleText) &&
+      (value.decisionNote === undefined || isNamed(value.decisionNote))
+    : hasShape(value, [...fields, 'summary']) && isNamed(value.summary)
+  return hasText &&
     typeof value.id === 'string' && /^[a-z][a-z0-9-]+\.[a-z][a-z0-9-]+$/.test(value.id) &&
     isNamed(value.label) && referenceCategories.some((category) => category === value.category) &&
-    hasMembers(value.contexts, tagContexts) && ((version === 2 && value.functions === null) || hasMembers(value.functions, functions)) &&
+    hasMembers(value.contexts, tagContexts) && ((version > 1 && value.functions === null) || hasMembers(value.functions, functions)) &&
     isCost(value.cost, version) && Array.isArray(value.parameters) &&
-    (version === 2 || value.parameters.length === 0) && value.parameters.every(isParameter) &&
-    new Set(value.parameters.map(({ name }) => name)).size === value.parameters.length &&
-    isNamed(value.summary) && isNamed(value.section)
+    (version > 1 || value.parameters.length === 0) && value.parameters.every((parameter) => isParameter(parameter, version)) &&
+    new Set(value.parameters.map(({ name }) => name)).size === value.parameters.length && isNamed(value.section)
 }
 
 export function loadReferencePack(manifest: unknown, files: Record<string, unknown>) {
@@ -128,7 +144,15 @@ export function findTags(
   return tags.filter((tag) => {
     if (category && tag.category !== category) return false
     if (context && !tag.contexts.includes(context)) return false
-    const searchable = [tag.label, tag.summary, tag.category, ...tag.contexts, ...(tag.functions ?? [])].join(' ').toLowerCase()
+    const searchable = [tag.label, tag.ruleText ?? tag.summary, tag.category, ...tag.contexts, ...(tag.functions ?? [])].join(' ').toLowerCase()
     return terms.every((term) => searchable.includes(term))
   })
+}
+
+export function referenceCost(tag: ReferenceTag): string {
+  const { cost } = tag
+  if (cost.kind === 'inherent') return 'Inherent'
+  const value = cost.kind === 'fixed' ? String(cost.amount).replace(/^-/, '−') : cost.expression
+  const unit = tag.contexts.includes('Skill') && tag.contexts.includes('Flaw') ? 'BP or Flaw Points' : cost.unit
+  return `${value} ${unit}`
 }

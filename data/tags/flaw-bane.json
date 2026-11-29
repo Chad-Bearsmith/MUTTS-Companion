@@ -1,0 +1,165 @@
+[
+  {
+    "id": "flaw-bane.amplify-fatigue",
+    "label": "Amplify Fatigue",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "This Flaw applies Amplify Fatigue with a corresponding Magnitude. Incompatible with [Permanent].",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.disable-x",
+    "label": "Disable X",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "This Flaw applies Disable (X specified Skill) with a corresponding Magnitude. ([Universal] and [Independent] Skills can’t be Disabled.)",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.erase-x",
+    "label": "Erase X",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Flaw applies Erase (X specified Boon) with a corresponding Magnitude.",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.hinder-x",
+    "label": "Hinder X",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "This Flaw applies Hinder (X specified Skill) with a corresponding Magnitude.",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.hinder-initiative",
+    "label": "Hinder Initiative",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "This Flaw applies Hinder Initiative with a corresponding Magnitude. Incompatible with [Permanent].",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.inactivate-x",
+    "label": "Inactivate X",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Flaw applies Inactivate (X specified Boon) with a corresponding Magnitude.",
+    "section": "Flaw Tags → Bane Tags"
+  },
+  {
+    "id": "flaw-bane.misfortune-x",
+    "label": "Misfortune X",
+    "category": "Bane",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "This Flaw applies Misfortune (X specified Skill) with a corresponding Magnitude.",
+    "section": "Flaw Tags → Bane Tags"
+  }
+]

@@ -1,6 +1,6 @@
 # MUTTS Tag Library — proposed design and implementation contract
 
-Status: planning only. The owner approves the schema during Phase 0; RULES.md remains the authority for mechanics. This document specifies desired software behavior, not additional MUTTS rules.
+Status: the offline System catalog covers the 220 definitions in Skill Tags, Flaw Tags, and Wealth & Rewards. In Build, **Browse library Tags** copies an editable Tag with its category and variable names. Pack links, automatic costs, and validation are later steps. [Rulebook](RULES.md)
 
 ## 1. Repository layout and authority
 

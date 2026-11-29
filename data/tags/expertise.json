@@ -15,7 +15,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Covers a broad set of capabilities.",
+    "ruleText": "This Skill can be used for a broad set of expertise or capabilities.",
     "section": "Expertise Tags"
   },
   {
@@ -34,7 +34,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Covers a limited set of capabilities.",
+    "ruleText": "This Skill can be used for a limited set of expertise or capabilities.",
     "section": "Expertise Tags"
   },
   {
@@ -53,7 +53,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Covers one specific capability.",
+    "ruleText": "This Skill can be used for one specific expertise or capability, rather than a set.",
     "section": "Expertise Tags"
   }
 ]

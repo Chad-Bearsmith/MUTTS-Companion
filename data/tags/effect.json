@@ -16,7 +16,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Attack a target. Include at least one Damage or Bane Tag.",
+    "ruleText": "This Skill is used to Attack a target. [Attack] Skills must include at least one Damage or Bane Tag.",
     "section": "Effect Tags"
   },
   {
@@ -36,7 +36,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Apply a Boon to a target. Include at least one Boon Tag.",
+    "ruleText": "This Skill is used to apply a Boon to a target. [Bolster] Skills must include at least one Boon Tag.",
     "section": "Effect Tags"
   },
   {
@@ -56,7 +56,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Move the target up to Final Degrees of Success ÷ 25 Combat Zones. Divide after all other adjustments.",
+    "ruleText": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.)",
     "section": "Effect Tags"
   },
   {
@@ -76,7 +76,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Reduce the target’s Damage Value by your Final Degrees of Success.",
+    "ruleText": "This Skill reduces the Damage Value of a target equal to your Final Degrees of Success.",
     "section": "Effect Tags"
   },
   {
@@ -96,7 +96,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Reduce one selected Bane or Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by the selected effect.",
+    "ruleText": "This Skill reduces the Magnitude of one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it.",
     "section": "Effect Tags"
   },
   {
@@ -116,7 +116,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Reduce one selected Bane on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that Bane.",
+    "ruleText": "This Skill reduces the Magnitude of one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it.",
     "section": "Effect Tags"
   },
   {
@@ -136,7 +136,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Reduce one selected Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that Boon.",
+    "ruleText": "This Skill reduces the Magnitude of one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it.",
     "section": "Effect Tags"
   },
   {
@@ -165,7 +165,7 @@
         ]
       }
     ],
-    "summary": "Reduce the specified Bane or Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that effect.",
+    "ruleText": "This Skill reduces the Magnitude of the (X specified Bane or Boon Tag) Bane/Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the specified Bane/Boon when attempting to reduce it.",
     "section": "Effect Tags"
   },
   {
@@ -184,7 +184,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Add your Final Degrees of Success to another Skill’s Final Degrees of Success.",
+    "ruleText": "This Skill supports another Skill, increasing the Final Degrees of Success of that Skill by a value equal to your Final Degrees of Success. Only [Reaction] Skills can have this Tag.",
     "section": "Effect Tags"
   }
 ]

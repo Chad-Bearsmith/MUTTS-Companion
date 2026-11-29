@@ -1,13 +1,7 @@
 import { useState } from 'react'
 import { coreReference } from '../library/core'
-import { findTags, referenceCategories, tagContexts } from '../library/reference'
+import { findTags, referenceCategories, referenceCost, tagContexts } from '../library/reference'
 import type { ReferenceTag } from '../library/reference'
-
-function costLabel(cost: ReferenceTag['cost']) {
-  if (cost.kind === 'inherent') return 'Inherent'
-  if (cost.kind === 'formula') return `${cost.expression} ${cost.unit}`
-  return `${String(cost.amount).replace(/^-/, '−')} ${cost.unit}`
-}
 
 export function SystemReference() {
   const { manifest, tags } = coreReference
@@ -22,7 +16,7 @@ export function SystemReference() {
         <h2 id="tag-library-title">Tag library</h2>
         <span>{manifest.name} {manifest.contentVersion}</span>
       </div>
-      <p>Browse Function, Range, Expertise, and Effect Tags, plus selected Restriction Tags. The summaries and costs are for reference. Build costs and validation are manual.</p>
+      <p>Browse all Skill, Flaw, and Reward Tags. Build costs and validation are manual.</p>
 
       <div className="panel sheet-fields">
         <label>Search Tags
@@ -55,17 +49,27 @@ export function SystemReference() {
       <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'Tag found' : 'Tags found'}</p>
       {results.map((tag) => (
         <details className="sheet-item" key={tag.id}>
-          <summary>[{tag.label}] · {costLabel(tag.cost)}</summary>
+          <summary>[{tag.label}] · {referenceCost(tag)}</summary>
           <div className="sheet-fields">
-            <p>{tag.summary}</p>
+            <p>{tag.ruleText ?? tag.summary}</p>
+            {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
+            {manifest.sections?.[tag.section] && (
+              <details className="sheet-item">
+                <summary>Category rules</summary>
+                <div className="sheet-fields"><p className="sheet-description">{manifest.sections[tag.section]}</p></div>
+              </details>
+            )}
             {tag.parameters.length > 0 && (
               <dl className="tag-parameters">
                 {tag.parameters.map((parameter) => (
                   <div key={parameter.name}>
                     <dt>{parameter.name}</dt>
                     <dd>{parameter.kind === 'integer'
-                      ? `${parameter.description}. Whole number from ${parameter.minimum} to ${parameter.maximum}.`
-                      : `Choose a ${parameter.categories.join(' or ')} Tag and specify its X, Y, and Z variables where applicable. N is optional unless the rules state otherwise.`}</dd>
+                      ? parameter.minimum !== null && parameter.maximum !== null
+                        ? `${parameter.description}. Whole number from ${parameter.minimum} to ${parameter.maximum}.`
+                        : `${parameter.description}. See the rule for any limits.`
+                      : parameter.kind === 'text' ? parameter.description
+                        : `Choose a ${parameter.categories.join(' or ')} Tag and specify its X, Y, and Z variables where applicable. N is optional unless the rules state otherwise.`}</dd>
                   </div>
                 ))}
               </dl>
@@ -75,7 +79,7 @@ export function SystemReference() {
           </div>
         </details>
       ))}
-      <p className="sheet-note">Based on {manifest.source.title}. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{manifest.source.license}</a></p>
+      <p className="sheet-note">Rule text from {manifest.source.title} by {manifest.source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{manifest.source.license}</a></p>
     </section>
   )
 }

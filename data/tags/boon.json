@@ -1,0 +1,608 @@
+[
+  {
+    "id": "boon.amplify-boon",
+    "label": "Amplify Boon",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Amplify Boon with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.amplify-x",
+    "label": "Amplify X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Amplify (X specified Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.amplify-recover",
+    "label": "Amplify Recover",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Amplify Recover with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.amplify-remove-bane",
+    "label": "Amplify Remove Bane",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Amplify Remove Bane with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.amplify-remove-x",
+    "label": "Amplify Remove X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Amplify Remove (X specified Bane Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.boost",
+    "label": "Boost",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Boost with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.boost-x-function",
+    "label": "Boost X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.boost-x-universal-or-category",
+    "label": "Boost X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Boost (X specified [Universal] Skill, Trigger, Opposition, Effect, or Expertise Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.boost-x-damage-bane-boon",
+    "label": "Boost X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Boost (X specified Damage, Bane, or Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.boost-initiative",
+    "label": "Boost Initiative",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Boost Initiative with a Magnitude equal to your Final Degrees of Success/5. Only [Passive] Skills can have this Tag.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.cumulative-x",
+    "label": "Cumulative X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "((X Cost)+25)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies (X specified Boon Tag) with a cumulative Magnitude equal to your Final Degrees of Success/5. This increases the current Magnitude of the (X specified Boon Tag) by the new Magnitude, instead of replacing it. For the purposes of any rules or effects that refer to a specific Tag, treat this Tag as (X specified Boon Tag).",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.delayed-n-x",
+    "label": "Delayed N X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "((X Cost)-(N×5))",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies (X specified Boon Tag) with a Magnitude equal to your Final Degrees of Success/5, at the beginning of your turn N turn(s) after it resolves. Resolve this Skill as if the Boon is being applied without delay for the purposes of Reactions. For the purposes of any rules or effects that refer to a specific Tag, treat this Tag as (X specified Boon Tag). (The cost of this Tag can't be less than 5.)",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.fortune",
+    "label": "Fortune",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Fortune with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.fortune-x-function",
+    "label": "Fortune X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Fortune (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent]).",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.fortune-x-universal-or-category",
+    "label": "Fortune X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Fortune (X specified [Universal] Skill, Trigger, Opposition, Effect, or Expertise Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.fortune-x-damage-bane-boon",
+    "label": "Fortune X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Fortune (X specified Damage, Bane, or Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.hidden",
+    "label": "Hidden",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Hidden with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.reduce-bane",
+    "label": "Reduce Bane",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Bane with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.reduce-x",
+    "label": "Reduce X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Reduce (X specified Damage or Bane Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.reduce-fatigue",
+    "label": "Reduce Fatigue",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Fatigue with a Magnitude equal to your Final Degrees of Success/5. Only [Passive] Skills can have this Tag.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.reduce-remove-boon",
+    "label": "Reduce Remove Boon",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Remove Boon with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.reduce-remove-x",
+    "label": "Reduce Remove X",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Reduce Remove (X specified Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.regenerate",
+    "label": "Regenerate",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Regenerate with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  },
+  {
+    "id": "boon.z-boon",
+    "label": "Z Boon",
+    "category": "Boon",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction",
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "Z",
+        "kind": "text",
+        "description": "Enter a unique condition name."
+      }
+    ],
+    "ruleText": "This Skill applies (Z specified uniquely named Boon) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Boon Tags"
+  }
+]

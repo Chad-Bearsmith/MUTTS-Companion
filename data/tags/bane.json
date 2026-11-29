@@ -1,0 +1,668 @@
+[
+  {
+    "id": "bane.amplify-bane",
+    "label": "Amplify Bane",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Amplify Bane with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.amplify-x",
+    "label": "Amplify X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Amplify (X specified Damage or Bane Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.amplify-remove-boon",
+    "label": "Amplify Remove Boon",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Amplify Remove Boon with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.amplify-remove-x",
+    "label": "Amplify Remove X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Amplify Remove (X specified Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.blind",
+    "label": "Blind",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Blind with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.compel",
+    "label": "Compel",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Compel X (where X is a compulsion determined upon each use) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.compel-x",
+    "label": "Compel X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the compulsion."
+      }
+    ],
+    "ruleText": "This Skill applies Compel (X specified compulsion) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.control",
+    "label": "Control",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 80,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Controlled by X (where X is the entity using the Skill) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.cumulative-x",
+    "label": "Cumulative X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "((X Cost)+25)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies (X specified Bane Tag) with a cumulative Magnitude equal to your Final Degrees of Success/5. This increases the current Magnitude of the (X specified Bane Tag) by the new Magnitude, instead of replacing it. For the purposes of any rules or effects that refer to a specific Tag, treat this Tag as (X specified Bane Tag).",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.delayed-n-x",
+    "label": "Delayed N X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "((X Cost)-(N×5))",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies (X specified Bane Tag) with a Magnitude equal to your Final Degrees of Success/5, at the beginning of your turn N turn(s) after it resolves. Resolve this Skill as if the Bane is being applied without delay for the purposes of Reactions. For the purposes of any rules or effects that refer to a specific Tag, treat this Tag as (X specified Bane Tag). (The cost of this Tag can't be less than 5.)",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.hinder",
+    "label": "Hinder",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Hinder with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.hinder-x-function",
+    "label": "Hinder X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.hinder-x-universal-or-category",
+    "label": "Hinder X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Hinder (X specified [Universal] Skill, Trigger, Opposition, Effect, or Expertise Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.hinder-x-damage-bane-boon",
+    "label": "Hinder X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Hinder (X specified Damage, Bane, or Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.immobile",
+    "label": "Immobile",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Immobile with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.misfortune",
+    "label": "Misfortune",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Misfortune with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.misfortune-x-function",
+    "label": "Misfortune X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Misfortune (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent]).",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.misfortune-x-universal-or-category",
+    "label": "Misfortune X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill applies Misfortune (X specified [Universal] Skill, Trigger, Opposition, Effect, or Expertise Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.misfortune-x-damage-bane-boon",
+    "label": "Misfortune X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Misfortune (X specified Damage, Bane, or Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.recurring-x",
+    "label": "Recurring X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Recurring (X specified Damage Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.reduce-boon",
+    "label": "Reduce Boon",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Boon with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.reduce-x",
+    "label": "Reduce X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Reduce (X specified Boon Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.reduce-recover",
+    "label": "Reduce Recover",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Recover with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.reduce-remove-bane",
+    "label": "Reduce Remove Bane",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Reduce Remove Bane with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.reduce-remove-x",
+    "label": "Reduce Remove X",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Bane"
+        ]
+      }
+    ],
+    "ruleText": "This Skill applies Reduce Remove (X specified Bane Tag) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  },
+  {
+    "id": "bane.z-bane",
+    "label": "Z Bane",
+    "category": "Bane",
+    "contexts": [
+      "Skill",
+      "Flaw"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "Z",
+        "kind": "text",
+        "description": "Enter a unique condition name."
+      }
+    ],
+    "ruleText": "This Skill applies (Z specified uniquely named Bane) with a Magnitude equal to your Final Degrees of Success/5.",
+    "section": "Bane Tags"
+  }
+]

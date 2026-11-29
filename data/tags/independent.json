@@ -1,0 +1,190 @@
+[
+  {
+    "id": "independent.autonomous-n",
+    "label": "Autonomous N",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×50)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "An [Independent] Skill with this Tag gains N Action Point(s) per turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. This allows the [Independent] Skill to act even while you’re Defeated.",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.detached",
+    "label": "Detached",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag can be deployed into any Combat Zone when it is deployed. Incompatible with [Anchored].",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.reset",
+    "label": "Reset",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag doesn’t Rest. Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.",
+    "section": "Independent Tags",
+    "decisionNote": "Designer ruling R21 confirms that Reset at combat end also clears Defeated."
+  },
+  {
+    "id": "independent.revive",
+    "label": "Revive",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] [Reset] [Summon] Skill with this Tag reduces its Damage Value to 0 whenever it’s deployed.",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.summon",
+    "label": "Summon",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag can be deployed or removed from combat during your turn as a free action. You must declare whether this [Independent] Skill is deployed with you whenever you deploy into a Combat Zone. An [Independent] Skill with this Tag can’t act or be targeted while it is removed from combat. This Skill doesn’t create a trigger event when you deploy it or remove it from combat.",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.x-summon",
+    "label": "X Summon",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(X Cost)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Restriction"
+        ]
+      }
+    ],
+    "ruleText": "An [Independent] [Summon] Skill with this Tag is treated as applying the (X specified Restriction Tag) on the action you take to deploy it, but not when removing it from combat. An [Independent] Skill with this Tag is always considered removed from combat whenever you deploy into a Combat Zone. Any N variables must be specified in the X specified Tag. (Treat the cost of [Exhausting N] as -(N×25).)",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.anchored",
+    "label": "Anchored",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag can’t move or be moved. It's always considered to be in the same Combat Zone as you. Incompatible with [Detached] and [Stationary].",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.self-directed",
+    "label": "Self-Directed",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] [Autonomous N] Skill with this Tag can’t spend your Action Points to act, it can only spend its own Action Points from [Autonomous N].",
+    "section": "Independent Tags"
+  },
+  {
+    "id": "independent.stationary",
+    "label": "Stationary",
+    "category": "Independent",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag can’t move or be moved. Incompatible with [Anchored].",
+    "section": "Independent Tags"
+  }
+]

@@ -21,7 +21,58 @@
         "description": "Total uses before the Skill is lost"
       }
     ],
-    "summary": "After N uses, you permanently lose access to the Skill. You recover no Build Points or Wealth spent on it. Adding this Tag outside a Reward requires explicit GM approval.",
+    "ruleText": "A Skill with this Tag can only be used N times before it is completely lost, broken, consumed, etc. You lose access to this Skill permanently after the final use. You don’t regain any Wealth ¤ or Build Points spent to build this Skill.",
+    "section": "Wealth & Rewards → Restriction Tags"
+  },
+  {
+    "id": "reward-restriction.no-improvement",
+    "label": "No Improvement",
+    "category": "Restriction",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can’t be marked for Improvement.",
+    "section": "Wealth & Rewards → Restriction Tags"
+  },
+  {
+    "id": "reward-restriction.no-reset",
+    "label": "No Reset",
+    "category": "Restriction",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] Skill with this Tag doesn’t reset the Static Magnitude of any of its applied Boons at the end of combat (or the scene). When the Static Magnitude of any of its applied Boons is reduced for any reason, it’s reduced permanently. You lose access to this Skill permanently after the Static Magnitudes of all of its applied Boons are reduced to 0. You don’t regain any Wealth ¤ or Build Points spent to build this Skill.",
+    "section": "Wealth & Rewards → Restriction Tags"
+  },
+  {
+    "id": "reward-restriction.no-stunt",
+    "label": "No Stunt",
+    "category": "Restriction",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can’t be Skill Stunted.",
     "section": "Wealth & Rewards → Restriction Tags"
   }
 ]

@@ -1,29 +1,50 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { findTags, loadReferencePack } from '../src/library/reference.ts'
 
 const data = new URL('../data/', import.meta.url)
-const firstBatch = ['tags/function.json', 'tags/range.json', 'tags/expertise.json', 'tags/flaw-function.json']
-const fileIndex = [...firstBatch, 'tags/effect.json', 'tags/restriction.json', 'tags/reward-restriction.json']
+const fileIndex = readdirSync(new URL('tags/', data)).map((name) => `tags/${name}`)
 const files = Object.fromEntries(fileIndex.map((path) => [path, JSON.parse(readFileSync(new URL(path, data), 'utf8'))]))
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', data), 'utf8'))
+const rules = readFileSync(new URL('../docs/RULES.md', import.meta.url), 'utf8')
 const { tags } = loadReferencePack(manifest, files)
 
-test('complete catalog sections preserve source coverage and signed and inherent costs', () => {
-  const rules = readFileSync(new URL('../docs/RULES.md', import.meta.url), 'utf8')
+test('every published Skill, Flaw and Reward Tag definition matches its source text and reference cost', () => {
   assert.equal(manifest.rulesRevision, `sha256:${createHash('sha256').update(rules).digest('hex')}`)
-  // docs/RULES.md → Function Tags, Range Tags, Expertise Tags, Flaw Function Tags and Effect Tags.
-  for (const section of ['Function Tags', 'Range Tags', 'Expertise Tags', 'Flaw Function Tags', 'Effect Tags']) {
-    const source = rules.split(`\n## ${section}\n`)[1].split(/\n#+ /)[0]
-    const expected = [...source.matchAll(/^\*\*• (-?\d+|⏹) \\\[(.*?)\\\]:\*\*/gm)].map(([, amount, label]) => [
-      label, amount === '⏹' ? { kind: 'inherent' } : { kind: 'fixed', amount: Number(amount), unit: 'BP' },
-    ])
-    assert.ok(expected.length > 0)
-    assert.deepEqual(tags.filter((tag) => tag.section === section).map(({ label, cost }) => [label, cost]), expected)
+  const sections = [
+    ['Skill Tags', ['Function', 'Trigger', 'Opposition', 'Effect', 'Damage', 'Bane', 'Boon', 'Unique', 'Restriction', 'Range', 'Independent', 'Expertise']],
+    ['Flaw Tags', ['Flaw Function', 'Flaw', 'Bane']],
+    ['Wealth & Rewards', ['Unique', 'Restriction', 'Independent']],
+  ] as const
+  let total = 0
+  for (const [group, categories] of sections) {
+    const chapter = rules.split(`\n# ${group}\n`)[1].split(/\n# /)[0]
+    for (const category of categories) {
+      const heading = `${category} Tags`
+      const section = chapter.split(`\n## ${heading}\n`)[1].split(/\n## /)[0]
+      const name = (group === 'Skill Tags' && category !== 'Restriction') || category === 'Flaw Function'
+        ? heading : `${group} → ${heading}`
+      const unit = group === 'Flaw Tags' ? 'Flaw Points' : 'BP'
+      const expected = [...section.matchAll(/^\*\*• (.+?) \\\[(.*?)\\\]:\*\* (.+)$/gm)].map(([, cost, label, body]) => {
+        const compiledCost = cost === '⏹' ? { kind: 'inherent' } : /^-?\d+$/.test(cost)
+          ? { kind: 'fixed', amount: Number(cost), unit }
+          : { kind: 'formula', expression: cost, unit }
+        const text = body.replaceAll('\\[', '[').replaceAll('\\]', ']').replaceAll('**', '').replace(/<\/?u>/g, '').trim()
+        return { label, cost: compiledCost, text }
+      })
+      assert.ok(expected.length > 0, `Empty source section: ${name}`)
+      assert.deepEqual(tags.filter((tag) => tag.section === name).map(({ label, cost, ruleText }) =>
+        ({ label, cost, text: ruleText })), expected, name)
+      total += expected.length
+    }
   }
-  assert.equal(tags.length, 29)
+  assert.equal(tags.length, total)
+  assert.equal(tags.length, 220)
+  assert.match(manifest.sections['Damage Tags'], /additional Damage Tags cost 5/)
+  assert.equal(tags.filter((tag) => tag.label === 'No Improvement' && tag.contexts.includes('Reward')).length, 2)
+  assert.equal(tags.filter((tag) => tag.label === 'Boost X' && tag.category === 'Boon').length, 3)
 })
 
 test('Tag searches combine bracketed terms, categories and contexts', () => {
@@ -41,21 +62,13 @@ test('the bundled reference loader detects missing files, duplicate IDs and unsu
   assert.throws(() => loadReferencePack({ ...manifest, schemaVersion: 99 }, files), /manifest is invalid/)
 })
 
-
 test('parameterized entries preserve published formulas, contexts, and confirmed bounds', () => {
-  const rules = readFileSync(new URL('../docs/RULES.md', import.meta.url), 'utf8')
   const review = readFileSync(new URL('../docs/RULES_REVIEW.md', import.meta.url), 'utf8')
   // docs/RULES_REVIEW.md → Designer decision log R13.
   assert.match(review, /Charges and Uses each allow integer N from 1 through 10, inclusive/)
-  const restrictions = [
-    { id: 'restriction.charges', label: 'N Charges', factor: 5, context: 'Skill' },
-    { id: 'reward.uses', label: 'N Uses', factor: 25, context: 'Reward' },
-  ]
-  for (const { id, label, factor, context } of restrictions) {
+  for (const [id, factor, context] of [['restriction.charges', 5, 'Skill'], ['reward.uses', 25, 'Reward']]) {
     const definition = tags.find((tag) => tag.id === id)
-    const expression = `-((11-N)×${factor})`
-    assert.ok(rules.includes(`${expression} \\[${label}\\]`))
-    assert.deepEqual(definition?.cost, { kind: 'formula', expression, unit: 'BP' })
+    assert.deepEqual(definition?.cost, { kind: 'formula', expression: `-((11-N)×${factor})`, unit: 'BP' })
     assert.deepEqual(definition?.contexts, [context])
     assert.deepEqual(definition?.parameters.map((parameter) =>
       parameter.kind === 'integer' ? [parameter.name, parameter.minimum, parameter.maximum] : [],
@@ -64,14 +77,27 @@ test('parameterized entries preserve published formulas, contexts, and confirmed
   const remove = tags.find((tag) => tag.id === 'effect.remove-specific')
   assert.deepEqual(remove?.parameters, [{ name: 'X', kind: 'tag', categories: ['Bane', 'Boon'] }])
   assert.deepEqual(tags.find((tag) => tag.id === 'effect.support')?.functions, ['Reaction'])
-  assert.deepEqual(findTags(tags, 'Uses', 'Restriction', 'Reward').map(({ id }) => id), ['reward.uses'])
+  assert.ok(findTags(tags, 'Uses', 'Restriction', 'Reward').some(({ id }) => id === 'reward.uses'))
 })
 
-test('schema 1 remains readable and schema 2 rejects malformed parameter metadata', () => {
-  const original = Object.fromEntries(firstBatch.map((path) => [path, files[path]]))
-  assert.equal(loadReferencePack({ ...manifest, schemaVersion: 1, files: firstBatch }, original).tags.length, 18)
-  assert.throws(() => loadReferencePack({ ...manifest, schemaVersion: 1 }, files), /Invalid Tag definition/)
-  const [charges] = files['tags/restriction.json']
+test('the original manifest formats remain readable and invalid parameter bounds fail safely', () => {
+  const { id, name, contentVersion, rulesRevision, dependencies, source, support } = manifest
+  const former = {
+    id, name, contentVersion, rulesRevision, dependencies, schemaVersion: 1,
+    source: { title: source.title, path: source.path, license: source.license },
+    support: { ...support, description: 'summary' },
+    files: ['tags/function.json'],
+  }
+  const original = files['tags/function.json'].map(({ ruleText, ...record }: { ruleText: string }) =>
+    ({ ...record, summary: ruleText }),
+  )
+  assert.equal(loadReferencePack(former, { 'tags/function.json': original }).tags.length, 6)
+  assert.equal(loadReferencePack({ ...former, schemaVersion: 2 }, { 'tags/function.json': original }).tags.length, 6)
+
+  const restrictions = files['tags/restriction.json']
+  const [charges] = restrictions
   const broken = { ...charges, parameters: [{ ...charges.parameters[0], minimum: 11 }] }
-  assert.throws(() => loadReferencePack(manifest, { ...files, 'tags/restriction.json': [broken] }), /Invalid Tag definition/)
+  assert.throws(() => loadReferencePack(manifest, {
+    ...files, 'tags/restriction.json': [broken, ...restrictions.slice(1)],
+  }), /Invalid Tag definition/)
 })

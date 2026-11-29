@@ -1,0 +1,400 @@
+[
+  {
+    "id": "trigger.on-all",
+    "label": "On All",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 60,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by any trigger event.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-action",
+    "label": "On Action",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Action] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-reaction",
+    "label": "On Reaction",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Reaction] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-other",
+    "label": "On Other",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by anything that isn’t an [Action] or [Reaction] Skill.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-attack",
+    "label": "On Attack",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by Damage or a Bane being applied, or a Skill using the [Attack] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-move",
+    "label": "On Move",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by movement or a Skill using the [Move] or [Move To] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-defend",
+    "label": "On Defend",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Defend] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-oppose",
+    "label": "On Oppose",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Oppose] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-recover",
+    "label": "On Recover",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Damage Value being reduced or a Skill using the [Recover] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-remove",
+    "label": "On Remove",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Remove] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-support",
+    "label": "On Support",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Support] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-remove-bane",
+    "label": "On Remove Bane",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Remove Bane] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-remove-boon",
+    "label": "On Remove Boon",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Skill using the [Remove Boon] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-remove-x",
+    "label": "On Remove X",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "This Skill can be triggered by a Skill using the X specified [Remove X] Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-damage",
+    "label": "On Damage",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by Damage being applied or a Skill using a Damage Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-bane",
+    "label": "On Bane",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Bane being applied or a Skill using a Bane Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-boon",
+    "label": "On Boon",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by a Boon being applied or a Skill using a Boon Tag.",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-x",
+    "label": "On X",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon",
+          "Unique",
+          "Restriction"
+        ]
+      }
+    ],
+    "ruleText": "This Skill can be triggered by (X specified Damage, Bane, or Boon) being applied or a Skill using (X specified Damage, Bane, Boon, Unique, or Restriction Tag).",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-stamina",
+    "label": "On Stamina",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by the Stamina Skill. (Note: [Universal] Skills don't target, but treat the initiator as the target for the purposes of [Reaction] Skills. As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Recipient Only] [Source Only].)",
+    "section": "Trigger Tags"
+  },
+  {
+    "id": "trigger.on-health",
+    "label": "On Health",
+    "category": "Trigger",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill can be triggered by the Health Skill. (Note: [Universal] Skills don't target, but treat the initiator as the target for the purposes of [Reaction] Skills. As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Recipient Only] [Source Only].)",
+    "section": "Trigger Tags"
+  }
+]

@@ -15,7 +15,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "A Reaction with this Tag targets only you. It cannot have a second Range Tag.",
+    "ruleText": "This [Reaction] Skill can only target you, and can’t have any other Range Tags.",
     "section": "Range Tags"
   },
   {
@@ -35,7 +35,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "You are an eligible target.",
+    "ruleText": "This Skill can target you.",
     "section": "Range Tags"
   },
   {
@@ -55,7 +55,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "You and anyone in your Combat Zone are eligible targets.",
+    "ruleText": "This Skill can target you or anyone in the same Combat Zone.",
     "section": "Range Tags"
   },
   {
@@ -75,7 +75,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Target someone exactly 1 Combat Zone away.",
+    "ruleText": "This Skill can target anyone 1 Combat Zone away.",
     "section": "Range Tags"
   },
   {
@@ -95,7 +95,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Target someone exactly 2 Combat Zones away.",
+    "ruleText": "This Skill can target anyone 2 Combat Zones away.",
     "section": "Range Tags"
   },
   {
@@ -115,7 +115,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Target someone exactly 3 Combat Zones away.",
+    "ruleText": "This Skill can target anyone 3 Combat Zones away.",
     "section": "Range Tags"
   },
   {
@@ -135,7 +135,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Target someone exactly 4 Combat Zones away.",
+    "ruleText": "This Skill can target anyone 4 Combat Zones away.",
     "section": "Range Tags"
   },
   {
@@ -155,7 +155,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Target someone in any Combat Zone. Any is the Range Tag available when Stunting.",
+    "ruleText": "This Skill can target anyone in any Combat Zone.",
     "section": "Range Tags"
   }
 ]

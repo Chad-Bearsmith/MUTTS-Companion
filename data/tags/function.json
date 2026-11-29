@@ -15,7 +15,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "On your turn, spend 1 AP to use this Skill. Choose at least one Effect Tag and one Range Tag.",
+    "ruleText": "This Skill is used as an action and costs 1 Action Point to use. [Action] Skills must have at least one Effect and Range Tag. [Action] Skills can only be used on your turn.",
     "section": "Function Tags"
   },
   {
@@ -34,7 +34,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Spend 1 AP to react to a trigger. Include a Trigger and a Range Tag, plus at least one Opposition or Effect Tag.",
+    "ruleText": "This Skill is used as a reaction and costs 1 Action Point to use. [Reaction] Skills must have at least one Trigger, Opposition/Effect, and Range Tag. See Reaction Skills in the Skill Rules for more information.",
     "section": "Function Tags"
   },
   {
@@ -53,7 +53,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Applies at least one Boon to you. Enter a Static Magnitude for the Skill.",
+    "ruleText": "This Skill applies Boon(s) to you with a Static Magnitude. [Passive] Skills must have at least one Boon Tag and a Static Magnitude. See Passive Skills in the Skill Rules for more information.",
     "section": "Function Tags"
   },
   {
@@ -72,7 +72,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Represents an entity with its own sheet. This Skill uses Independent Tags.",
+    "ruleText": "This Skill acts as if it was an independent entity. [Independent] Skills can only have Independent Tags. See the Independent Skills in the Skill Rules for more information.",
     "section": "Function Tags"
   },
   {
@@ -91,7 +91,7 @@
       "unit": "BP"
     },
     "parameters": [],
-    "summary": "Represents an area of expertise. Choose one Expertise Tag. Adding Unique or Restriction Tags requires GM approval.",
+    "ruleText": "This Skill is used for a set of expertise or capabilities. [Expertise] Skills can only have Expertise Tags, and must have one. Unique/Restriction Tags are only allowed with GM Approval.",
     "section": "Function Tags"
   },
   {
@@ -108,7 +108,7 @@
       "kind": "inherent"
     },
     "parameters": [],
-    "summary": "Built into Health and Stamina. Roll these Skills only when their rules call for it. Universal is their only Tag.",
+    "ruleText": "[Universal] Skills are only rolled during specific circumstances, as noted in the Skill. [Universal] Skills can't have any other Tags. This Tag can't be added or removed.",
     "section": "Function Tags"
   }
 ]

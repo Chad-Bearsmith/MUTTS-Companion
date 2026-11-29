@@ -1,0 +1,202 @@
+[
+  {
+    "id": "damage.bludgeoning",
+    "label": "Bludgeoning",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Bludgeoning Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.piercing",
+    "label": "Piercing",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Piercing Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.slashing",
+    "label": "Slashing",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Slashing Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.acid",
+    "label": "Acid",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Acid Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.cold",
+    "label": "Cold",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Cold Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.electric",
+    "label": "Electric",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Electric Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.fire",
+    "label": "Fire",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Fire Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.psychic",
+    "label": "Psychic",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Psychic Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.radiant",
+    "label": "Radiant",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Radiant Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  },
+  {
+    "id": "damage.void",
+    "label": "Void",
+    "category": "Damage",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "This Skill applies Void Damage equal to your Final Degrees of Success.",
+    "section": "Damage Tags"
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "id": "reward-independent.no-improvement",
+    "label": "No Improvement",
+    "category": "Independent",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Independent] Skill with this Tag can’t be marked for Improvement.",
+    "section": "Wealth & Rewards → Independent Tags"
+  }
+]

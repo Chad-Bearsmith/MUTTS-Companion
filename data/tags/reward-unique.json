@@ -1,0 +1,42 @@
+[
+  {
+    "id": "reward-unique.attached-to-x",
+    "label": "Attached To X",
+    "category": "Unique",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "A [No Improvement] Skill with this Tag is attached to (X specified [Transferable] Skill). When transferring a [Transferable] Skill, all attached Skills are automatically transferred as part of the same action. Incompatible with [Transferable].",
+    "section": "Wealth & Rewards → Unique Tags"
+  },
+  {
+    "id": "reward-unique.transferable",
+    "label": "Transferable",
+    "category": "Unique",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [No Improvement] Skill with this Tag can be transferred to another entity, as if it was built for them. Only one entity may own this Skill at a time, the previous owner loses access to it immediately. You may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by either entity). Incompatible with [Attached To X].",
+    "section": "Wealth & Rewards → Unique Tags"
+  }
+]

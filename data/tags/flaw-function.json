@@ -13,7 +13,7 @@
       "kind": "inherent"
     },
     "parameters": [],
-    "summary": "Every Flaw has this Function Tag. Build the Flaw with Flaw Points and choose one Bane Tag.",
+    "ruleText": "All Flaws have this Flaw Function Tag.",
     "section": "Flaw Function Tags"
   }
 ]

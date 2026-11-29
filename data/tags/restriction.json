@@ -21,7 +21,768 @@
         "description": "Uses available each combat or scene"
       }
     ],
-    "summary": "The Skill can be used up to N times per combat or scene. A restriction only earns its cost reduction if it meaningfully limits the Skill.",
+    "ruleText": "A Skill with this Tag can only be used N time(s) per combat (or scene).",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.use-n-x",
+    "label": "Use N X",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-((N×5)+10)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can only be used when the (X specified Boon) is applied to you, with at least N Magnitude, and reduces the Magnitude of that Boon by N as a cost of using the Skill (reduce the Magnitude after the Skill resolves). Incompatible with [If X] if X is the same specified Boon.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.exhausting-n",
+    "label": "Exhausting N",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-((N-1)×25)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag costs N Action Point(s) to use. Incompatible with [N Free], [Innate], and [Deployment].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.draining-n",
+    "label": "Draining N",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-(N)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag applies N Damage to you as a cost of using the Skill. This Damage can’t be increased or reduced while being applied. This Damage isn’t a trigger event.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.cooldown-1",
+    "label": "Cooldown 1",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used once per round.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.cooldown-2",
+    "label": "Cooldown 2",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used once every other round.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-x",
+    "label": "If X",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can only be used, or is only active, if the (X specified Bane or Boon) is applied to you. Incompatible with [Use N X] if X is the same specified Boon.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-defeated",
+    "label": "If Defeated",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] or [Automatic] Skill with this Tag can only be used, or is only active, if you're Defeated. Incompatible with [If Not Defeated], [If Wounded], [If Not Wounded], and [Over 100% Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-not-defeated",
+    "label": "If Not Defeated",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] or [Automatic] Skill with this Tag can only be used, or is only active, if you're not Defeated. Incompatible with [If Defeated], [If Not Wounded], and [Over 100% Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-wounded",
+    "label": "If Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than 0. Incompatible with [If Defeated], [If Not Wounded], and [Over (N×10)% Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-not-wounded",
+    "label": "If Not Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is 0. Incompatible with [If Defeated], [If Not Defeated], [If Wounded], [Over (N×10)% Wounded], and [Under (N×10)% Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.over-n-10-wounded",
+    "label": "Over (N×10)% Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-(N×5)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Wounded] and [If Not Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.under-n-10-wounded",
+    "label": "Under (N×10)% Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-((10-N)×5)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Not Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-target-x",
+    "label": "If Target X",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can only be used if the (X specified Bane or Boon) is applied to your target.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-target-defeated",
+    "label": "If Target Defeated",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used if your target is Defeated. A Skill with this Tag can only target yourself or an ally. Incompatible with [Explosive N], [If Target Not Defeated], [If Target Wounded], and [If Target Not Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-target-not-defeated",
+    "label": "If Target Not Defeated",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used if your target is not Defeated. A Skill with this Tag can only target yourself or an ally. Incompatible with [Explosive N], [If Target Defeated], and [If Target Not Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-target-wounded",
+    "label": "If Target Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used if the Damage Value of your target is greater than 0. Incompatible with [If Target Defeated] and [If Target Not Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-target-not-wounded",
+    "label": "If Target Not Wounded",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can only be used if the Damage Value of your target is 0. Incompatible with [If Target Not Defeated], [If Target Defeated], and [If Target Wounded].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.others",
+    "label": "Others",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can’t be used to target yourself. Incompatible with [Attack].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.self-destructive",
+    "label": "Self-Destructive",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Attack] [Explosive N] Skill with this Tag always treats you as an eligible target, if you're within range.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.automatic",
+    "label": "Automatic",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection when a selection is required for the use of the Skill. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+    "section": "Skill Tags → Restriction Tags",
+    "decisionNote": "Designer ruling R11 requires waiting for any mandatory final result and using the first eligible optional trigger."
+  },
+  {
+    "id": "restriction.if-targeted",
+    "label": "If Targeted",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if you are a target of the trigger event. Incompatible with [If Not Targeted].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-not-targeted",
+    "label": "If Not Targeted",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if you aren't a target of the trigger event. Incompatible with [If Targeted].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.reactive",
+    "label": "Reactive",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if you didn’t initiate the trigger event. Incompatible with [Self-Active].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.self-active",
+    "label": "Self-Active",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if you initiated the trigger event. Incompatible with [Reactive] and [Source Only].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.recipient-only",
+    "label": "Recipient Only",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used to target a target of the trigger event. Incompatible with [Dynamic] and [Self Only].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.source-only",
+    "label": "Source Only",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used to target the initiator of the trigger event. Incompatible with [Dynamic], [Self-Active], and [Self Only].",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-recipient-x",
+    "label": "If Recipient X",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the (X specified Bane or Boon) is applied to the target of the trigger event.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-source-x",
+    "label": "If Source X",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the (X specified Bane or Boon) is applied to the initiator of the trigger event.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-success",
+    "label": "If Success",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success.",
+    "section": "Skill Tags → Restriction Tags",
+    "decisionNote": "Designer ruling R12 covers mixed outcomes and the scope of Recipient Only and Source Only."
+  },
+  {
+    "id": "restriction.if-initial-success",
+    "label": "If Initial Success",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event had at least 0 initial Degrees of Success, before being resolved.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.if-failure",
+    "label": "If Failure",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event failed to resolve due to negative Final Degrees of Success, or for any other reason.",
+    "section": "Skill Tags → Restriction Tags",
+    "decisionNote": "Designer ruling R12 covers mixed outcomes and the scope of Recipient Only and Source Only."
+  },
+  {
+    "id": "restriction.if-initial-failure",
+    "label": "If Initial Failure",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event had at least -1 initial Degrees of Failure, before being resolved.",
+    "section": "Skill Tags → Restriction Tags",
+    "decisionNote": "Designer ruling R17 confirms that −1 or less initial DoF matches."
+  },
+  {
+    "id": "restriction.minimal",
+    "label": "Minimal",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag reduces its Final Degrees of Success to 1 if it would resolve with Final Degrees of Success greater than 1. (This reduction is applied after all other adjustments.)",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.unlucky",
+    "label": "Unlucky",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -15,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag is always rolled with Disadvantage.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.weak",
+    "label": "Weak",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag divides its Degrees of Success by 2. (This adjustment occurs before determining Final Degrees of Success.)",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.reachable",
+    "label": "Reachable",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": -5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Move To] Skill with this Tag can only be used if you are in the same Combat Zone, or are able to move into the same Combat Zone, as your target. If anything would prevent you from moving into the target’s Combat Zone, you are unable to use this Skill. If anything would prevent you from moving into the target’s Combat Zone after this Skill is used but before it's resolved, this Skill and all of its effects will fail to resolve against that target. The target’s Combat Zone is determined when this Skill is used, regardless of which Combat Zone the target is in when the Skill resolves.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.delayed-n",
+    "label": "Delayed N",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-(N×10)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag isn't resolved immediately. Instead, it resolves at the beginning of your turn N turn(s) after it is used. Roll the Skill upon use, but don’t resolve it until the delay resolves. Resolve Critical effects immediately. It can't be reacted to and doesn't count as a trigger event until the delay is resolved. You may determine targets upon use or when the delay resolves, but you must declare which before rolling.",
+    "section": "Skill Tags → Restriction Tags"
+  },
+  {
+    "id": "restriction.x-activation",
+    "label": "X Activation",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "(X Cost)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Restriction"
+        ]
+      }
+    ],
+    "ruleText": "A [Passive] [Activated] Skill with this Tag is treated as applying the (X specified Restriction Tag) on the action you take to enable its applied Boons, but not when disabling them. As usual, you may enable any number of Boons applied by this Skill as part of the same action. Boons applied by this Skill are always considered inactivated whenever you deploy into a Combat Zone. Any N variables must be specified in the X specified Tag. (Treat the cost of [Exhausting N] as -(N×25).)",
     "section": "Skill Tags → Restriction Tags"
   }
 ]

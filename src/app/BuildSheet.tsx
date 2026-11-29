@@ -5,6 +5,7 @@ import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
+import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
@@ -111,9 +112,10 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   )
 }
 
-function TagList({ tags, categories, onChange }: {
+function TagList({ tags, categories, functionTag, onChange }: {
   tags: ManualTag[]
   categories: readonly TagCategory[]
+  functionTag?: SkillFunction
   onChange: Change<ManualTag[]>
 }) {
   return (
@@ -124,7 +126,10 @@ function TagList({ tags, categories, onChange }: {
           onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
         />
       ))}
-      <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Tag</button>
+      <div className="sheet-fields">
+        <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Tag</button>
+        <CatalogTagPicker categories={categories} functionTag={functionTag} onCopy={(tag) => onChange([...tags, tag])} />
+      </div>
     </>
   )
 }
@@ -172,7 +177,7 @@ function SkillFields({ skill, functions, hasPlayState, onChange, onRemove }: {
         <label>Description
           <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
         </label>
-        <TagList tags={skill.tags} categories={categories} onChange={(tags) => onChange({ ...skill, tags })} />
+        <TagList tags={skill.tags} categories={categories} functionTag={skill.function} onChange={(tags) => onChange({ ...skill, tags })} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <button type="button" className="text-button" onClick={() => {
           if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
@@ -203,7 +208,12 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
             onChange={(bane) => onChange({ ...flaw, bane })}
             onRemove={() => onChange({ ...flaw, bane: null })}
           />
-        ) : <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Bane Tag</button>}
+        ) : (
+          <section className="sheet-fields" aria-label="Bane Tag">
+            <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Bane Tag</button>
+            <CatalogTagPicker categories={['Bane']} onCopy={(bane) => onChange({ ...flaw, bane })} />
+          </section>
+        )}
         <button type="button" className="text-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>

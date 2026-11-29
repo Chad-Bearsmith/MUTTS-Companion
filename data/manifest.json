@@ -1,29 +1,60 @@
 {
   "id": "mutts.core",
   "name": "MUTTS Core",
-  "schemaVersion": 2,
-  "contentVersion": "0.2.0",
+  "schemaVersion": 3,
+  "contentVersion": "1.0.0",
   "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
   "dependencies": [],
   "source": {
     "title": "MUTTS — Modular Universal Tag-based Tabletop System",
     "path": "docs/RULES.md",
-    "license": "CC BY-NC-SA 4.0"
+    "license": "CC BY-NC-SA 4.0",
+    "attribution": "Chad Bearsmith"
   },
   "files": [
     "tags/function.json",
+    "tags/trigger.json",
+    "tags/opposition.json",
+    "tags/effect.json",
+    "tags/damage.json",
+    "tags/bane.json",
+    "tags/boon.json",
+    "tags/unique.json",
+    "tags/restriction.json",
     "tags/range.json",
+    "tags/independent.json",
     "tags/expertise.json",
     "tags/flaw-function.json",
-    "tags/effect.json",
-    "tags/restriction.json",
-    "tags/reward-restriction.json"
+    "tags/flaw.json",
+    "tags/flaw-bane.json",
+    "tags/reward-unique.json",
+    "tags/reward-restriction.json",
+    "tags/reward-independent.json"
   ],
   "support": {
-    "description": "summary",
+    "description": "rulebook",
     "cost": "reference",
     "validation": "manual",
     "tracker": "manual",
     "execution": "manual"
+  },
+  "sections": {
+    "Function Tags": "It is mandatory for a Skill to have a Function Tag.\n\nFunction Tags can't be applied with Skill Stunting.\n\nA Skill can only have one Function Tag.",
+    "Trigger Tags": "Only [Reaction] Skills can have a Trigger Tag.\n\nIt is mandatory for [Reaction] Skills to have at least one Trigger Tag.\n\nIf the total cost of Trigger Tags on a Skill would exceed 60 Build Points, it is reduced to 60 Build Points.\n\nTrigger Tags can't be applied with Skill Stunting.\n\nA Skill can have multiple Trigger Tags.",
+    "Opposition Tags": "Only [Reaction] Skills can have an Opposition Tag.\n\nIt is mandatory for [Reaction] Skills to have at least one Opposition or Effect Tag.\n\nA Skill can have multiple Opposition Tags.",
+    "Effect Tags": "Only [Action] and [Reaction] Skills can have an Effect Tag.\n\nIt is mandatory for [Action] Skills to have at least one Effect Tag.\n\nIt is mandatory for [Reaction] Skills to have at least one Opposition or Effect Tag.\n\nA Skill can have multiple Effect Tags.",
+    "Damage Tags": "Only [Attack] Skills can have Damage Tags.\n\nIt is mandatory for [Attack] Skills to have at least one Damage or Bane Tag.\n\nA Skill with multiple Damage Tags must declare which one the Skill is using before rolling.\n\nOnly the first Damage Tag costs 10 Build Points, additional Damage Tags cost 5.\n\nDamage Tags applied with Skill Stunting always cost 10 Build Points.\n\nA Skill can have multiple Damage Tags.",
+    "Bane Tags": "Only [Attack] Skills and Flaws can have Bane Tags.\n\nIt is mandatory for [Attack] Skills to have at least one Damage or Bane Tag.\n\nIt is mandatory for Flaws to have one Bane Tag.\n\nA Skill can have multiple Bane Tags. A Flaw can only have one Bane Tag.",
+    "Boon Tags": "Only [Bolster] and [Passive] Skills can have Boon Tags.\n\nIt is mandatory for [Bolster] and [Passive] Skills to have at least one Boon Tag.\n\nA Skill can have multiple Boon Tags.",
+    "Unique Tags": "Unique Tags tend to bend or break the rules. Unique Tags take precedence over general rules.\n\nA Skill can have multiple Unique Tags.",
+    "Skill Tags → Restriction Tags": "Restriction Tags are meant to limit or impose drawbacks on Skills. If a Restriction Tag doesn't meaningfully impact the Skill, it's not worth any Build Points. Some exceptions may apply, and will be noted as such.\n\nRestriction Tags can't be applied with Skill Stunting.\n\nA Skill can have multiple Restriction Tags.",
+    "Range Tags": "Only [Action] and [Reaction] Skills can have a Range Tag.\n\nIt is mandatory for [Action] and [Reaction] Skills to have at least one Range Tag.\n\nThe only Range Tag that can be applied with Skill Stunting is [Any].\n\nA Skill can have multiple Range Tags, allowing for a target to be determined based on multiple ranges.",
+    "Independent Tags": "Only [Independent] Skills can have an Independent Tag.\n\nIndependent Tags can't be applied with Skill Stunting.\n\nA Skill can have multiple Independent Tags.",
+    "Expertise Tags": "Only [Expertise] Skills can have an Expertise Tag.\n\nIt is mandatory for [Expertise] Skills to have an Expertise Tag.\n\nExpertise Tags can't be applied with Skill Stunting.\n\nA Skill can only have one Expertise Tag.",
+    "Flaw Tags → Flaw Tags": "Only Flaws can have Flaw Tags.\n\nA Flaw can have multiple Flaw Tags.",
+    "Flaw Tags → Bane Tags": "Only Flaws can have the following Bane Tags.\n\nSee Skill Tags for the list of all other available Bane Tags.\n\nFlaws can only have one Bane Tag.",
+    "Wealth & Rewards → Unique Tags": "Only Skills built as Rewards can have the following Unique Tags without explicit GM Approval.\n\nSee Skill Tags for the list of all other available Tags.",
+    "Wealth & Rewards → Restriction Tags": "Only Skills built as Rewards can have the following Restriction Tags without explicit GM Approval.\n\nSee Skill Tags for the list of all other available Tags.",
+    "Wealth & Rewards → Independent Tags": "Only Skills built as Rewards can have the following Independent Tags without explicit GM Approval.\n\nSee Skill Tags for the list of all other available Tags."
   }
 }

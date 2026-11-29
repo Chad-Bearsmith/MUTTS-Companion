@@ -1,0 +1,567 @@
+[
+  {
+    "id": "flaw.n-on-bane",
+    "label": "N On Bane",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×40)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever any Bane resolves against you with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-on-boon",
+    "label": "N On Boon",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×40)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever any Boon resolves against you with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-on-damage",
+    "label": "N On Damage",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×50)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever any Damage resolves against you with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-on-x",
+    "label": "N On X",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×5)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Damage",
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever (X specified Damage, Bane, or Boon) resolves against you with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-success",
+    "label": "N When Success",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×25)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you successfully resolve a Skill with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-failure",
+    "label": "N When Failure",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×25)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you fail to resolve a Skill due to negative Final Degrees of Success, or for any other reason. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-x",
+    "label": "N When X",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×10)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you use (X specified Skill) or a Skill with (X specified Damage, Bane, Boon, Unique, or Restriction Tag). The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-x-success",
+    "label": "N When X Success",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×5)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you successfully resolve (X specified Skill) or a Skill with (X specified Damage, Bane, Boon, Unique, or Restriction Tag) with at least 0 Final Degrees of Success. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-x-failure",
+    "label": "N When X Failure",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×5)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you fail to resolve (X specified Skill) or a Skill with (X specified Damage, Bane, Boon, Unique, or Restriction Tag) due to negative Final Degrees of Success, or for any other reason. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-summon",
+    "label": "N When Summon",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×50)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you deploy an [Independent] [Summon] Skill. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.n-when-summon-x",
+    "label": "N When Summon X",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×10)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      },
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Specify the Skill described in the rule below."
+      }
+    ],
+    "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you deploy (X specified [Independent] [Summon] Skill). The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-x",
+    "label": "If X",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag is only active if the (X specified Boon or Bane) is applied to you.",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-not-x",
+    "label": "If Not X",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "text",
+        "description": "Selection specified in the rule text"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag is only active if the (X specified Boon or Bane) is not applied to you.",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-defeated",
+    "label": "If Defeated",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -25,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is only active if you're Defeated. Incompatible with [If Not Defeated], [If Wounded], [If Not Wounded], and [Over 100% Wounded].",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-not-defeated",
+    "label": "If Not Defeated",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is only active if you're not Defeated. Incompatible with [If Defeated], [If Not Wounded], and [Over 100% Wounded].",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-wounded",
+    "label": "If Wounded",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -10,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is only active if your Damage Value is greater than 0. Incompatible with [If Defeated], [If Not Wounded], and [Over (N×10)% Wounded].",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.if-not-wounded",
+    "label": "If Not Wounded",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -100,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is only active if your Damage Value is 0. Incompatible with [If Defeated], [If Not Defeated], [If Wounded], [Over (N×10)% Wounded], and [Under (N×10)% Wounded].",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.over-n-10-wounded",
+    "label": "Over (N×10)% Wounded",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "-(N×10)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Wounded] and [If Not Wounded].",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.under-n-10-wounded",
+    "label": "Under (N×10)% Wounded",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "formula",
+      "expression": "-((10-N)×10)",
+      "unit": "Flaw Points"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Not Wounded].",
+    "section": "Flaw Tags → Flaw Tags",
+    "decisionNote": "Designer ruling R18 makes a Flaw incompatible when its own effect creates a circular wound-threshold eligibility conflict."
+  },
+  {
+    "id": "flaw.permanent",
+    "label": "Permanent",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag prevents the Static Magnitude of its applied Bane from being reduced, for any reason. If a Bane doesn't use its Static Magnitude to determine its results, such as Blind or Misfortune, the Static Magnitude of this Flaw must be equal to the Flaw Point cost of that Bane Tag. Incompatible with [Amplify Fatigue] and [Hinder Initiative].",
+    "section": "Flaw Tags → Flaw Tags",
+    "decisionNote": "Designer ruling R22 removes Blind from the example of Banes whose results do not depend on Magnitude."
+  },
+  {
+    "id": "flaw.inherited",
+    "label": "Inherited",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is applied to you and all of your [Independent] Skills, treating it as a separate Flaw built for each individually. This Flaw is only worth Flaw Points for you, regardless of how many [Independent] Skills you have. Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  },
+  {
+    "id": "flaw.inherited-only",
+    "label": "Inherited Only",
+    "category": "Flaw",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "Flaw Points"
+    },
+    "parameters": [],
+    "ruleText": "A Flaw with this Tag is applied to all of your [Independent] Skills, treating it as a separate Flaw built for each individually. This Flaw isn’t applied to you. This Flaw is only worth Flaw Points for you, regardless of how many [Independent] Skills you have. Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.)",
+    "section": "Flaw Tags → Flaw Tags"
+  }
+]

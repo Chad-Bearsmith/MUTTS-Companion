@@ -1,0 +1,504 @@
+[
+  {
+    "id": "unique.undefendable",
+    "label": "Undefendable",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Attack] Skill with this Tag can't be opposed by [Defend].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.unopposable",
+    "label": "Unopposable",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can't be opposed by [Oppose].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.unreactable",
+    "label": "Unreactable",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can't be reacted to by any Skill other than one using the [Defend] or [Oppose] Tags.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.unreducable",
+    "label": "Unreducable",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can't have its Final Degrees of Success reduced by any Banes or Boons.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.unerring",
+    "label": "Unerring",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag ignores all Skill Total Penalties and Disadvantage from Banes or Boons.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.explosive-n",
+    "label": "Explosive N",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×10)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag targets every eligible target in N selected Combat Zone(s) within range. You must declare if you are an eligible target or not before rolling. See Multiple Targets (or Selections) in the Skill Rules. Incompatible with [If Target Defeated] and [If Target Not Defeated].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.multitarget-n",
+    "label": "Multitarget N",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×20)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can target any number of eligible targets in N selected Combat Zone(s) within range. You must declare all targets before rolling. See Multiple Targets (or Selections) in the Skill Rules. Incompatible with [Automatic].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.n-targets",
+    "label": "N Targets",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "((N-1)×10)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag can target up to N eligible targets within range. You must declare all targets before rolling. See Multiple Targets (or Selections) in the Skill Rules. Incompatible with [Automatic].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.multiremoval",
+    "label": "Multiremoval",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Remove], [Remove Bane] or [Remove Boon] Skill with this Tag can select multiple Banes/Boons to reduce the Magnitude of, on a target. You must declare all selected Banes/Boons before rolling. See Multiple Targets (or Selections) in the Skill Rules. Incompatible with [Automatic].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.dynamic",
+    "label": "Dynamic",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can treat anyone within its range as an eligible target, regardless of who initiated the trigger event and regardless of who its targets are. Incompatible with [Automatic], [Recipient Only], and [Source Only].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.target-self",
+    "label": "Target Self",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag can always treat you as an eligible target, regardless of who initiated the trigger event and regardless of who its targets are.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.interpose",
+    "label": "Interpose",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag and an Opposition Tag can declare themselves as the target of the Skill they are opposing.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.n-free",
+    "label": "N Free",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "(N×25)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": null,
+        "maximum": null,
+        "description": "Value specified for this Tag"
+      }
+    ],
+    "ruleText": "A Skill with this Tag may be used N times per round without spending any Action Points. This limit resets at the beginning of each of your turns. Incompatible with [Exhausting N].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.innate",
+    "label": "Innate",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Reaction] Skill with this Tag may be used any number of times per round without spending any Action Points. Incompatible with [On All], [On Other], and [Exhausting N].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.versatile",
+    "label": "Versatile",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag may freely choose which Tags to apply when using it. Which Tags to apply, or not apply, must be declared before rolling. Choosing which Tags to apply or not doesn't change the Skill's Skill Total. Restriction Tags are always applied, you can’t choose to not apply them. Incompatible with [Automatic].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.ignore",
+    "label": "Ignore",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag may choose to ignore any of its Restriction Tags when using the Skill. Which Restriction Tags to ignore must be declared before rolling. When ignoring a Restriction Tag you treat it as if it’s temporarily removed from the Skill and you incur a Skill Total Penalty equal to the cost of the Restriction Tag. This Skill Total Penalty is always applied separately from, and in addition to, any other Skill Total Penalty. Incompatible with [Automatic].",
+    "section": "Unique Tags",
+    "decisionNote": "Designer ruling R10 uses the signed Restriction cost actually credited to the build when determining the penalty."
+  },
+  {
+    "id": "unique.delay",
+    "label": "Delay",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can be delayed to resolve after a predetermined number of turns/rounds, when a predetermined condition has been met, or indefinitely. The delay may be resolved immediately as a free action on your turn. Roll the Skill upon use, but don’t resolve it until the delay resolves. Resolve Critical effects immediately. It can't be reacted to and doesn't count as a trigger event until the delay is resolved. You may determine targets upon use or when the delay resolves, but you must declare which before rolling. When setting the delay to a predetermined number of turns/rounds, you must also designate when it will resolve: beginning of that turn, end of that turn, beginning of that round, end of that round, etc. For example: You could set a delayed Skill to resolve at the beginning of a target’s next turn. When setting the delay to a predetermined condition, you can designate a specific trigger event as if it was a [Reaction] Skill. Incompatible with [Automatic].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.deployment",
+    "label": "Deployment",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "An [Action] Skill with this Tag may be used once at the end of the Deployment Round without spending any Action Points, but can only target yourself or an ally when used this way. Incompatible with [Exhausting N].",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.lucky",
+    "label": "Lucky",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 15,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag is always rolled with Advantage.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.move-to",
+    "label": "Move To",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag moves you to your target's Combat Zone. This is a separate trigger event from the Skill, with you as the initiator and the target.",
+    "section": "Unique Tags",
+    "decisionNote": "Designer ruling R16 confirms that a successful 0 Final DoS still moves the user and triggers movement."
+  },
+  {
+    "id": "unique.resuscitate",
+    "label": "Resuscitate",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Recover] Skill with this Tag removes the Defeated condition from a target if their Damage Value is below their Defeat Threshold.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.stunt",
+    "label": "Stunt",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 15,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag reduces the penalty of Skill Stunting with it by 25.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.activated",
+    "label": "Activated",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] Skill with this Tag can activate or inactivate its applied Boons as a free action. You may activate or inactivate any number of Boons applied by this Skill as part of the same action. While inactivated, a Boon’s Magnitude can't be increased or reduced. You must declare whether an applied Boon is activated or inactivated whenever you deploy into a Combat Zone. This Skill doesn’t create a trigger event when you activate or inactivate its applied Boons.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.permanent",
+    "label": "Permanent",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] Skill with this Tag prevents the Static Magnitude of any of its applied Boons from being reduced, for any reason, except by a Boon reducing its own Magnitude or by the cost of a [Use N X] Skill.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.stackable",
+    "label": "Stackable",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A [Passive] Skill with this Tag treats its Static Magnitude as cumulative. You may combine its Static Magnitude with another Static Magnitude of the same Boon.",
+    "section": "Unique Tags",
+    "decisionNote": "Designer ruling R15 confirms that Stackable and Cumulative X are interchangeable on Passive Skills, with the stated cost and per-Boon distinctions."
+  },
+  {
+    "id": "unique.shared",
+    "label": "Shared",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can be used by you and each of your [Independent] Skills, treating it as a separate Skill built for each individually.",
+    "section": "Unique Tags"
+  },
+  {
+    "id": "unique.shared-only",
+    "label": "Shared Only",
+    "category": "Unique",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "ruleText": "A Skill with this Tag can be used by any of your [Independent] Skills, treating it as a separate Skill built for each individually. A Skill with this Tag can’t be used by you.",
+    "section": "Unique Tags"
+  }
+]
