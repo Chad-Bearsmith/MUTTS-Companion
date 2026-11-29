@@ -16,7 +16,7 @@ export function SystemReference() {
         <h2 id="tag-library-title">Tag library</h2>
         <span>{manifest.name} {manifest.contentVersion}</span>
       </div>
-      <p>Browse Skill, Flaw, and Reward Tags. Build previews supported costs. Check compatibility at the table.</p>
+      <p>Browse Skill, Flaw, and Reward Tags. Build previews supported costs and flags selected requirements and conflicts.</p>
 
       <div className="panel sheet-fields">
         <label>Search Tags

@@ -1,8 +1,7 @@
 import { categoryOrder } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
-import type { loadReferencePack, ReferenceTag } from './reference.ts'
-
-type ReferencePack = ReturnType<typeof loadReferencePack>
+import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
+import type { ReferencePack, ReferenceTag } from './reference.ts'
 
 interface CostLine {
   id: string
@@ -26,29 +25,6 @@ function supportsCosts(pack: ReferencePack) {
   return id === 'mutts.core' && contentVersion === '1.0.0'
 }
 
-function findDefinition(pack: ReferencePack, tag: ManualTag) {
-  const { reference } = tag
-  const { id, contentVersion, rulesRevision } = pack.manifest
-  if (!reference || reference.packId !== id ||
-      reference.contentVersion !== contentVersion || reference.rulesRevision !== rulesRevision) return
-  // Backups carry readable descriptions. Use the bundled definition for arithmetic.
-  return pack.tags.find((definition) => definition.id === reference.definitionId && definition.category === tag.category)
-}
-
-function variableValue(tag: ManualTag, name: string) {
-  const matches = tag.variables.filter((variable) => variable.name === name)
-  return matches.length === 1 ? matches[0].value.trim() : ''
-}
-
-function hasBinding(tag: ManualTag, parameter: ReferenceTag['parameters'][number]) {
-  const value = variableValue(tag, parameter.name)
-  if (parameter.kind !== 'integer') return value !== ''
-  if (!/^[+-]?\d+$/.test(value)) return false
-  const number = Number(value)
-  return Number.isSafeInteger(number) && (parameter.minimum === null || number >= parameter.minimum) &&
-    (parameter.maximum === null || number <= parameter.maximum)
-}
-
 function printedCost(tag: ManualTag, definition: ReferenceTag) {
   const { cost } = definition
   if (cost.kind === 'fixed') return cost.amount
@@ -56,7 +32,7 @@ function printedCost(tag: ManualTag, definition: ReferenceTag) {
 
   // Restriction Tags and Wealth & Rewards → Restriction Tags. See R13 for N.
   if (definition.id === 'restriction.charges' || definition.id === 'reward.uses') {
-    const n = variableValue(tag, 'N')
+    const n = tagVariableValue(tag, 'N')
     if (/^\+?\d+$/.test(n) && Number(n) >= 1 && Number(n) <= 10) {
       return -(11 - Number(n)) * (definition.id === 'restriction.charges' ? 5 : 25)
     }
@@ -67,7 +43,8 @@ function printedCost(tag: ManualTag, definition: ReferenceTag) {
 function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw'): CostLine {
   const line = { id: tag.id, label: tag.label || 'Unnamed Tag' }
   if (!tag.reference) return { ...line, amount: null, note: 'Manual Tag' }
-  const definition = findDefinition(pack, tag)
+  // Backups carry readable descriptions. Use the bundled definition for arithmetic.
+  const definition = findLinkedTag(pack, tag)
   if (!definition || !supportsCosts(pack)) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
   const amount = printedCost(tag, definition)
   const isReward = definition.contexts.includes('Reward')
@@ -77,7 +54,7 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
     (definition.functions !== null && !definition.functions.includes(kind))) {
     return { ...line, amount: null, note: 'Check this Tag’s context and Function' }
   }
-  if (definition.parameters.some((parameter) => !hasBinding(tag, parameter))) {
+  if (definition.parameters.some((parameter) => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))) {
     return { ...line, amount, note: definition.id === 'restriction.charges' || definition.id === 'reward.uses'
       ? 'Enter a whole number from 1 to 10'
       : 'Check the required variables' }

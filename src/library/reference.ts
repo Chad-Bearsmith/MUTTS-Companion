@@ -1,4 +1,5 @@
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
+import type { ManualTag } from '../domain/sheet.ts'
 import { containsOnly, hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
 
 export const referenceCategories = ['Function', ...tagCategories] as const
@@ -132,6 +133,29 @@ export function loadReferencePack(manifest: unknown, files: Record<string, unkno
   }
 
   return { manifest, tags }
+}
+
+export type ReferencePack = ReturnType<typeof loadReferencePack>
+
+export function findLinkedTag(pack: ReferencePack, tag: ManualTag) {
+  const { reference } = tag
+  const { id, contentVersion, rulesRevision } = pack.manifest
+  if (!reference || reference.packId !== id ||
+      reference.contentVersion !== contentVersion || reference.rulesRevision !== rulesRevision) return
+  return pack.tags.find((definition) => definition.id === reference.definitionId && definition.category === tag.category)
+}
+
+export function tagVariableValue(tag: ManualTag, name: string) {
+  const matches = tag.variables.filter((variable) => variable.name === name)
+  return matches.length === 1 ? matches[0].value.trim() : ''
+}
+
+export function hasTagBinding(value: string, parameter: ReferenceTag['parameters'][number]) {
+  if (parameter.kind !== 'integer') return value !== ''
+  if (!/^[+-]?\d+$/.test(value)) return false
+  const number = Number(value)
+  return Number.isSafeInteger(number) && (parameter.minimum === null || number >= parameter.minimum) &&
+    (parameter.maximum === null || number <= parameter.maximum)
 }
 
 export function findTags(

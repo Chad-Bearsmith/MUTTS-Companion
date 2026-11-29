@@ -6,8 +6,10 @@ import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCa
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
 import { skillCost, flawCost } from '../library/build-cost'
+import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { coreReference } from '../library/core'
 import { BuildCostPreview } from './BuildCostPreview'
+import { BuildWarnings } from './BuildWarnings'
 import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterChangedError } from '../storage/characters'
 
@@ -164,9 +166,10 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, functions, hasPlayState, onChange, onRemove }: {
+function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove }: {
   skill: Skill
   functions: readonly SkillFunction[]
+  subordinate: boolean
   hasPlayState: boolean
   onChange: Change<Skill>
   onRemove: () => void
@@ -201,6 +204,7 @@ function SkillFields({ skill, functions, hasPlayState, onChange, onRemove }: {
           <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
         </label>
         <TagList tags={skill.tags} categories={categories} functionTag={skill.function} onChange={(tags) => onChange({ ...skill, tags })} />
+        <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
         <BuildCostPreview cost={skillCost(coreReference, skill)} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <button type="button" className="text-button" onClick={() => {
@@ -239,6 +243,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
             />
           </section>
         )}
+        <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
         <BuildCostPreview cost={flawCost(coreReference, flaw)} />
         <button type="button" className="text-button" onClick={onRemove}>Remove Flaw</button>
       </div>
@@ -381,7 +386,7 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
         <section className="sheet-fields" aria-labelledby="skill-edit">
           <h2 id="skill-edit">Skills</h2>
           {skills.map((skill) => (
-            <SkillFields key={skill.id} skill={skill} functions={functions}
+            <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)}
               hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
               onChange={(value) => updateSkills(updateEntry(skills, value))}
               onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}

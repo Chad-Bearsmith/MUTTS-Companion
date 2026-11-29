@@ -45,6 +45,41 @@ test('System searches and filters the versioned Tag reference offline at phone w
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
+test('Build review updates offline and a warning still allows saving', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('textbox', { name: 'Character name' }).fill('Build reviewer')
+  await page.getByRole('button', { name: 'Create character' }).click()
+  const skills = page.getByRole('region', { name: 'Skills', exact: true })
+  await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.getByLabel('Skill name').fill('Fire Strike')
+
+  async function addTag(id: string) {
+    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    await skills.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
+    await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  }
+
+  const review = skills.locator('.build-warnings')
+  await review.getByText('Build review · 2 items', { exact: true }).click()
+  await expect(review.getByText('[Action] requires Effect.', { exact: true })).toBeVisible()
+  await expect(review.getByText('[Action] requires Range.', { exact: true })).toBeVisible()
+  await addTag('effect.attack')
+  await expect(review.getByText('[Attack] requires a Damage or Bane Tag.', { exact: true })).toBeVisible()
+  await addTag('damage.fire')
+  await addTag('range.same-zone')
+  await expect(review).toHaveCount(0)
+
+  await addTag('restriction.others')
+  await review.getByText('Build review · 1 item', { exact: true }).click()
+  await expect(review.getByText('[Others] is incompatible with [Attack].', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByText(/Fire Strike.*\[Others\]/)).toBeVisible()
+})
+
 test('Build pins a catalog Tag and restores it offline with its cost preview and manual fallback', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()

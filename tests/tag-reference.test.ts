@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { findTags, loadReferencePack, referenceCost } from '../src/library/reference.ts'
 import { flawCost, skillCost } from '../src/library/build-cost.ts'
+import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
+import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
 import type { ManualTag, Skill } from '../src/domain/sheet.ts'
 
 const data = new URL('../data/', import.meta.url)
@@ -32,6 +34,93 @@ function linkedTag(id: string, bindings: Record<string, string> = {}): ManualTag
 }
 
 const action = { id: 'skill', name: 'Strike', description: '', buildPoints: 100, function: 'Action', total: 70, tags: [] } satisfies Skill
+
+test('Build checks Function categories and the published Strike example', () => {
+  // Skill Tags → Function, Trigger, Opposition, Effect, Damage, Boon, Range, and Expertise Tags.
+  assert.deepEqual(skillWarnings(pack, action), ['[Action] requires Effect.', '[Action] requires Range.'])
+  const attack = linkedTag('effect.attack')
+  const range = linkedTag('range.same-zone')
+  assert.deepEqual(skillWarnings(pack, { ...action, tags: [attack, range] }), ['[Attack] requires a Damage or Bane Tag.'])
+  assert.deepEqual(skillWarnings(pack, { ...action, tags: [attack, linkedTag('damage.bludgeoning'), range] }), [])
+  const reaction = { ...action, function: 'Reaction' as const, tags: [range] }
+  assert.deepEqual(skillWarnings(pack, reaction), ['[Reaction] requires Trigger.', '[Reaction] requires Opposition or Effect.'])
+  assert.deepEqual(skillWarnings(pack, { ...reaction, tags: [range, linkedTag('trigger.on-attack'), linkedTag('opposition.defend')] }), [])
+  assert.deepEqual(skillWarnings(pack, { ...reaction, tags: [range, linkedTag('trigger.on-attack'), attack, linkedTag('damage.bludgeoning')] }), [])
+  assert.deepEqual(skillWarnings(pack, { ...action, function: 'Passive', magnitude: 1, remainder: 0 }), ['[Passive] requires Boon.'])
+  const expertise = skillWarnings(pack, { ...action, function: 'Expertise', tags: [
+    linkedTag('expertise.broad'), linkedTag('expertise.limited'), linkedTag('unique.lucky'),
+  ] })
+  assert.ok(expertise.includes('[Expertise] allows only one Expertise Tag.'))
+  assert.ok(expertise.includes('[Expertise] requires GM approval for Unique or Restriction Tags.'))
+})
+
+test('explicit Tag conflicts, prerequisites, and Reward approval use the exact bundled IDs', () => {
+  // Skill Tags → Restriction, Range, Independent, and Unique Tags; Wealth & Rewards → Unique Tags.
+  const reaction = { ...action, function: 'Reaction' as const, tags: [
+    { ...linkedTag('restriction.automatic'), label: 'Instant' }, linkedTag('unique.delay'),
+    linkedTag('range.self-only'), linkedTag('range.self'), linkedTag('trigger.on-attack'),
+    linkedTag('effect.attack'), linkedTag('damage.fire'), linkedTag('damage.cold'),
+  ] }
+  assert.deepEqual(skillWarnings(pack, reaction), [
+    '[Automatic] allows at most one Damage Tag.',
+    '[Self Only] cannot be combined with another Range Tag.',
+    '[Automatic] is incompatible with [Delay].',
+  ])
+  const independent = { ...action, function: 'Independent' as const, tags: [
+    linkedTag('independent.revive'), linkedTag('independent.summon'), linkedTag('independent.anchored'), linkedTag('independent.detached'),
+  ] }
+  assert.deepEqual(skillWarnings(pack, independent), [
+    'Confirm [Revive] has [Reset] on the same Skill.', '[Anchored] is incompatible with [Detached].',
+  ])
+  const reward = { ...action, tags: [linkedTag('effect.recover'), linkedTag('range.self'), linkedTag('reward-unique.transferable')] }
+  assert.deepEqual(skillWarnings(pack, reward), [
+    'Reward Tags require an approved Reward build or explicit GM approval.',
+    'Confirm [Transferable] has [No Improvement] on the same Skill.',
+  ])
+  assert.deepEqual(skillWarnings(pack, { ...reward, tags: [...reward.tags, linkedTag('reward-restriction.no-improvement')] }), [
+    'Reward Tags require an approved Reward build or explicit GM approval.',
+  ])
+  for (const [subject, ...alternatives] of requiredTags) {
+    assert.ok([subject, ...alternatives.flat()].every((id) => tags.some((tag) => tag.id === id)))
+  }
+  for (const ids of incompatibleTags) assert.ok(ids.every((id) => tags.some((tag) => tag.id === id)))
+})
+
+test('Build checks top-level bindings and leaves manual Tags and unavailable pins for table review', () => {
+  // Skill Tags → Tag Variables and R13. Tag Library → Versioning, offline storage and migration.
+  const baseTags = [linkedTag('effect.recover'), linkedTag('range.self')]
+  for (const [value, isValid] of [['', false], ['1.5', false], ['0', false], ['11', false], ['1', true], ['10', true]] as const) {
+    const warnings = skillWarnings(pack, { ...action, tags: [...baseTags, linkedTag('restriction.charges', { N: value })] })
+    assert.deepEqual(warnings, isValid ? [] : ['[N Charges]: Enter a whole number from 1 to 10 for N.'])
+  }
+  const old = linkedTag('restriction.charges', { N: '0' })
+  if (old.reference) old.reference.rulesRevision = `sha256:${'0'.repeat(64)}`
+  const manual = { ...linkedTag('effect.attack'), reference: undefined }
+  assert.deepEqual(skillWarnings(pack, { ...action, tags: [manual, linkedTag('range.self'), old] }), [
+    'Review custom Tag rules at the table.',
+    'Review Tags linked to unavailable definitions or versions at the table.',
+  ])
+  const shared = { ...action, tags: [...baseTags, linkedTag('unique.shared-only')] }
+  assert.deepEqual(skillWarnings(pack, shared), [])
+  assert.deepEqual(skillWarnings(pack, shared, true), ['[Shared] and [Shared Only] cannot be built as subordinate Skills.'])
+})
+
+test('Flaw warnings use the Flaw context and the exact 100% wound condition', () => {
+  // Creating Flaws; Flaw Tags → Flaw Tags and Bane Tags.
+  const flaw = { id: 'flaw', name: 'Slow to Act', description: '', flawPoints: 55, magnitude: 10, tags: [], bane: null }
+  const bane = linkedTag('flaw-bane.hinder-initiative')
+  assert.deepEqual(flawWarnings(pack, flaw), ['A Flaw requires one Bane Tag.'])
+  assert.deepEqual(flawWarnings(pack, { ...flaw, bane }), [])
+  assert.deepEqual(flawWarnings(pack, { ...flaw, bane, tags: [linkedTag('flaw.permanent')] }), [
+    '[Permanent] is incompatible with [Hinder Initiative].',
+  ])
+  for (const n of ['9', '10']) {
+    const warnings = flawWarnings(pack, { ...flaw, bane, tags: [
+      linkedTag('flaw.if-defeated'), linkedTag('flaw.over-n-10-wounded', { N: n }),
+    ] })
+    assert.deepEqual(warnings, n === '10' ? ['[If Defeated] is incompatible with [Over 100% Wounded].'] : [])
+  }
+})
 
 test('Strike matches the published 100 BP example; additional Damage Tags cost 5 BP', () => {
   const attack = linkedTag('effect.attack')

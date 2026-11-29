@@ -8,4 +8,4 @@ The offline core pack contains all 220 Tag definitions in the Skill Tags, Flaw T
 
 The bundled reference uses rulebook text with formatting adapted for the app. Designer rulings are marked separately. Charges and Uses use the bounds from ruling R13. Formulas are displayed as reference text. [Designer decision log](../docs/RULES_REVIEW.md#designer-decision-log)
 
-Build can copy a definition’s label, category, and variable names into an editable manual Tag. These copies stay self-contained in character backups. Pack links, automatic costs, and build validation are later steps.
+Build pins library selections to an exact version and stores readable Tag snapshots in character backups. The app previews supported costs and reports advisory Build checks by stable definition ID. Custom entries and unresolved rules can be managed at the table.
