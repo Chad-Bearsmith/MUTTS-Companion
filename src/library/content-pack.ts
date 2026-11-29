@@ -156,19 +156,19 @@ export function inspectContentPack(text: string, environment: PreviewEnvironment
   return { pack, issues: compatibilityIssues(pack, environment) }
 }
 
-function normalizedPayload(pack: ContentPack) {
-  return JSON.stringify(pack, (_key, value: unknown) => isObject(value)
+function normalizedPayload(payload: unknown) {
+  return JSON.stringify(payload, (_key, value: unknown) => isObject(value)
     ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
     : value)
 }
 
-export function samePackContents(first: ContentPack, second: ContentPack) {
+export function sameReferenceData(first: unknown, second: unknown) {
   return normalizedPayload(first) === normalizedPayload(second)
 }
 
 export function reviewPackInstallation(pack: ContentPack, installed: readonly ContentPack[], environment: PreviewEnvironment) {
   const existing = installed.find(({ manifest }) => versionKey(manifest) === versionKey(pack.manifest))
-  const alreadyInstalled = existing !== undefined && samePackContents(existing, pack)
+  const alreadyInstalled = existing !== undefined && sameReferenceData(existing, pack)
   const issues = compatibilityIssues(pack, {
     ...environment,
     availablePacks: [...installed.map(({ manifest }) => manifest), ...environment.availablePacks],

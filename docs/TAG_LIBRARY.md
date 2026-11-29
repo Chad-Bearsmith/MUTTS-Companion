@@ -14,7 +14,9 @@ Linked Tags use guidance from their pinned definitions. Charges and Uses offer w
 
 **Build → Content packs** selects exact installed versions for the character. **Add Tag** shows the Core library and Tags from selected packs and their dependencies. Independent Skills use their character's selection. Existing linked Tags retain their version and snapshot when the picker selection changes. A character cannot save a new conflict between selected, linked, and dependency versions. Review or unlink the affected Tag before switching its version. Local pack rules and costs remain manual.
 
-Backup schema 7 includes exact local versions used by selected or linked packs and their dependencies. Restore previews embedded versions, reuses identical installed packs, and saves new packs and characters in one transaction. A conflicting installed version blocks the restore. The app supplies official packs from the bundled library. Schemas 1–6 still restore. If a local pack file is unavailable, its selection and linked Tag snapshots remain readable. Explicit version migrations are future work.
+Backup schema 7 includes exact local versions used by selected or linked packs and their dependencies. Restore previews embedded versions, reuses identical installed packs, and saves new packs and characters in one transaction. A conflicting installed version blocks the restore. The app supplies official packs from the bundled library. Schemas 1–6 still restore. If a local pack file is unavailable, its selection and linked Tag snapshots remain readable.
+
+**Build → Content packs → Preview pack migration** compares a version used by the current draft with another installed version of that pack. It shows dependency and catalog changes, compares linked Tags by stable definition ID, and flags saved variables, printed costs, and relevant trackers for review. Manually tracked effects are flagged for table review when conditions may have changed. The preview uses snapshots when the source pack is unavailable. Applying a migration is a later step.
 
 ## 1. Repository layout and authority
 

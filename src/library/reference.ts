@@ -1,5 +1,5 @@
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
-import type { ManualTag } from '../domain/sheet.ts'
+import type { ManualTag, SkillFunction } from '../domain/sheet.ts'
 import { containsOnly, hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
 
 export const referenceCategories = ['Function', ...tagCategories] as const
@@ -49,6 +49,12 @@ export interface ReferenceTag {
   ruleText?: string
   decisionNote?: string
   section: string
+}
+
+export function canUseTagDefinition(tag: ReferenceTag, categories: readonly TagCategory[], kind?: SkillFunction) {
+  return tag.category !== 'Function' && categories.includes(tag.category) && (kind
+    ? (tag.contexts.includes('Skill') || tag.contexts.includes('Reward')) && (!tag.functions || tag.functions.includes(kind))
+    : tag.contexts.includes('Flaw'))
 }
 
 function hasMembers(value: unknown, members: readonly string[]) {

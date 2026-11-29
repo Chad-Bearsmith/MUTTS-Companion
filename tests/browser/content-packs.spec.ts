@@ -123,13 +123,26 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await (await preview(page, {
     ...pack,
     manifest: { ...pack.manifest, contentVersion: '2.0.0' },
-    tags: [{ ...pack.tags[0], label: 'Revised Note', ruleText: 'Second version text.' }],
+    tags: [{ ...pack.tags[0], label: 'Revised Note', ruleText: 'Second version text.', cost: { kind: 'fixed', amount: 5, unit: 'BP' } }],
   })).getByRole('button', { name: 'Install pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.0.0.', { exact: true })).toBeVisible()
 
   await page.goto(characterUrl)
   await page.getByRole('link', { name: 'Open Build', exact: true }).click()
   await page.getByText('Content packs · 1 selected', { exact: true }).click()
+  await expect(pick.locator('option:checked')).toHaveText('1.0.0')
+  const migration = page.getByText('Preview pack migration', { exact: true })
+  await migration.click()
+  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+  const comparison = page.getByRole('region', { name: 'example.table · 1.0.0 → 2.0.0', exact: true })
+  await expect(comparison.getByText('Tag definitions · 0 added · 0 removed · 1 changed', { exact: true })).toBeVisible()
+  await comparison.getByText('Preview Skill · Example Note · Review', { exact: true }).click()
+  await expect(comparison.getByText('Target rule · Second version text.', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('5 BP', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await migration.click()
+  await expect(page.getByRole('button', { name: 'Discard draft', exact: true })).toHaveCount(0)
   await expect(pick.locator('option:checked')).toHaveText('1.0.0')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await expect(tags.getByRole('option', { name: /Example Note.*Example Table Pack 1.0.0/ })).toHaveCount(1)

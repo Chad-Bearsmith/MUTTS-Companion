@@ -2,7 +2,7 @@ import { useContext, useId, useState } from 'react'
 import { packLockKey } from '../domain/sheet'
 import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
-import { findTags, referenceCost } from '../library/reference'
+import { canUseTagDefinition, findTags, referenceCost } from '../library/reference'
 import { TagLibrariesContext } from './TagLibraries'
 
 const { manifest } = coreReference
@@ -41,13 +41,7 @@ export function CatalogTagPicker({
       packLabel: `${displayName} ${contentVersion}`,
     }))
   })
-  const eligible = [...coreTags, ...localTags].filter((tag) =>
-    tag.category !== 'Function' && categories.includes(tag.category) &&
-    (functionTag
-      ? (tag.contexts.includes('Skill') || tag.contexts.includes('Reward')) &&
-        (!tag.functions || tag.functions.includes(functionTag))
-      : tag.contexts.includes('Flaw')),
-  )
+  const eligible = [...coreTags, ...localTags].filter((tag) => canUseTagDefinition(tag, categories, functionTag))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
   const candidates = findTags(eligible, query, activeCategory, '')

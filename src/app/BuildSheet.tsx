@@ -403,7 +403,7 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
               </label>
             </section>
             <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
-              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} />
+              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play} />
             <section className="sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
               {(['health', 'stamina'] as const).map((kind) => (

@@ -2,7 +2,7 @@ import type { Character } from '../domain/character.ts'
 import { packLockKey, sheetPackLocks } from '../domain/sheet.ts'
 import type { PackLock } from '../domain/sheet.ts'
 import { reviewCharacterPacks } from './character-packs.ts'
-import { resolvePackDependencies, samePackContents, versionKey } from './content-pack.ts'
+import { resolvePackDependencies, sameReferenceData, versionKey } from './content-pack.ts'
 import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
 
 type CharacterPacks = Pick<Character, 'selectedPacks' | 'sheet'>
@@ -83,7 +83,7 @@ export function planBackupPackRestore(
       issues.add(`Embedded pack ${key} is outside the restored characters’ pack dependencies.`)
     }
     if (saved) {
-      if (!samePackContents(saved, pack)) issues.add(`Different content is already installed for ${key}.`)
+      if (!sameReferenceData(saved, pack)) issues.add(`Different content is already installed for ${key}.`)
     } else {
       packsToInstall.push(pack)
     }

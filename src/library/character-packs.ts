@@ -49,5 +49,5 @@ export function reviewCharacterPacks(
       if (pack) pickerPacks.set(key, pack)
     }
   }
-  return { issues: [...issues], pickerPacks: [...pickerPacks.values()] }
+  return { issues: [...issues], pickerPacks: [...pickerPacks.values()], resolvedPacks: combined.resolved }
 }

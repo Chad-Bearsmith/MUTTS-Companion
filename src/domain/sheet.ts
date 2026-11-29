@@ -90,26 +90,34 @@ export function packLockKey({ packId, contentVersion, rulesRevision }: PackLock)
   return `${packId}@${contentVersion}/${rulesRevision}`
 }
 
-export function sheetPackLocks(sheet: CharacterSheet): PackLock[] {
-  const locks = new Map<string, PackLock>()
-  function addTags(tags: readonly ManualTag[]) {
-    for (const { reference } of tags) {
-      if (!reference) continue
-      const { packId, contentVersion, rulesRevision } = reference
-      locks.set(packLockKey(reference), { packId, contentVersion, rulesRevision })
-    }
-  }
-  function addBuild(build: CharacterSheet | IndependentBuild) {
+export interface SheetTagUse {
+  tag: ManualTag
+  owner: Skill | Flaw
+  independent?: IndependentSkill
+  baneSlot: boolean
+}
+
+export function* sheetTagUses(sheet: CharacterSheet): Generator<SheetTagUse> {
+  function* uses(build: CharacterSheet | IndependentBuild, independent?: IndependentSkill): Generator<SheetTagUse> {
     for (const skill of build.skills) {
-      addTags(skill.tags)
-      if (skill.function === 'Independent' && skill.entity) addBuild(skill.entity)
+      for (const tag of skill.tags) yield { tag, owner: skill, independent, baneSlot: false }
+      if (skill.function === 'Independent' && skill.entity) yield* uses(skill.entity, skill)
     }
     for (const flaw of build.flaws) {
-      addTags(flaw.tags)
-      if (flaw.bane) addTags([flaw.bane])
+      for (const tag of flaw.tags) yield { tag, owner: flaw, independent, baneSlot: false }
+      if (flaw.bane) yield { tag: flaw.bane, owner: flaw, independent, baneSlot: true }
     }
   }
-  addBuild(sheet)
+  yield* uses(sheet)
+}
+
+export function sheetPackLocks(sheet: CharacterSheet): PackLock[] {
+  const locks = new Map<string, PackLock>()
+  for (const { tag: { reference } } of sheetTagUses(sheet)) {
+    if (!reference) continue
+    const { packId, contentVersion, rulesRevision } = reference
+    locks.set(packLockKey(reference), { packId, contentVersion, rulesRevision })
+  }
   return [...locks.values()]
 }
 
