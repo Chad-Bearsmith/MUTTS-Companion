@@ -245,6 +245,9 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .tag-fields, .tag-variable { min-width: 0; border: 1px solid var(--line); border-radius: .45rem; margin: 0; }
 .tag-variable { margin-top: .65rem; }
 .tag-bindings { margin: 0; padding-left: 1.2rem; }
+.tag-add-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.skill-tag-details { list-style: none; margin: 0; padding: 0; }
+.skill-tag-details li { display: grid; gap: .25rem; border-top: 1px solid var(--line); padding-block: .55rem; }
 .universal-value h3 { margin-bottom: .35rem; }
 .universal-value p { color: var(--muted); }
 .universal-value strong { display: block; color: var(--ink); font-size: 1.5rem; overflow-wrap: anywhere; }
@@ -257,6 +260,7 @@ footer { margin-top: 2rem; line-height: 1.5; }
   border: 0;
   text-decoration: underline;
 }
+.tag-edit-button { font-size: .875rem; }
 
 @media (max-width: 30rem) {
   .sheet-edit .sheet-grid { grid-template-columns: minmax(0, 1fr); }

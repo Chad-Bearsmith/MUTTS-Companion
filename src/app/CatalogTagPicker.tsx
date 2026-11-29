@@ -3,11 +3,15 @@ import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
 import { findTags, referenceCost } from '../library/reference'
 
-export function CatalogTagPicker({ categories, functionTag, buttonLabel = 'Add Tag', onCopy }: {
+export function CatalogTagPicker({
+  categories, functionTag, buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
+}: {
   categories: readonly TagCategory[]
   functionTag?: SkillFunction
   buttonLabel?: string
+  customButtonLabel?: string
   onCopy: (tag: ManualTag) => void
+  onAddCustom: () => void
 }) {
   const section = useId()
   const [open, setOpen] = useState(false)
@@ -56,9 +60,12 @@ export function CatalogTagPicker({ categories, functionTag, buttonLabel = 'Add T
 
   return (
     <div className="sheet-fields">
-      <button type="button" className="secondary-button" aria-controls={section} aria-expanded={open}
-        onClick={() => setOpen((visible) => !visible)}
-      >{buttonLabel}</button>
+      <div className="tag-add-actions">
+        <button type="button" className="secondary-button" aria-controls={section} aria-expanded={open}
+          onClick={() => setOpen((visible) => !visible)}
+        >{buttonLabel}</button>
+        <button type="button" className="secondary-button" onClick={onAddCustom}>{customButtonLabel}</button>
+      </div>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
           <label>Search library Tags

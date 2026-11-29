@@ -64,7 +64,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           <div className="sheet-fields">
             <p>{reference.snapshot.description}</p>
             <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
-            <p className="sheet-note">{reference.snapshot.section} · {reference.snapshot.attribution}</p>
+            <p className="sheet-note">{reference.snapshot.section}</p>
           </div>
         </details>
       )}
@@ -120,10 +120,11 @@ function TagFields({ tag, categories, onChange, onRemove }: {
       ))}
       <div className="backup-actions">
         {reference ? (
-          <button type="button" className="secondary-button" onClick={() => {
+          <button type="button" className="text-button tag-edit-button" onClick={() => {
+            if (!window.confirm('Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, and variables will be kept.')) return
             const { id, label, category, variables } = tag
             onChange({ id, label, category, variables })
-          }}>Make manual Tag</button>
+          }}>Edit Tag</button>
         ) : (
           <button type="button" className="secondary-button" onClick={() =>
             onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
@@ -149,10 +150,9 @@ function TagList({ tags, categories, functionTag, onChange }: {
           onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
         />
       ))}
-      <div className="sheet-fields">
-        <CatalogTagPicker categories={categories} functionTag={functionTag} onCopy={(tag) => onChange([...tags, tag])} />
-        <button className="secondary-button" type="button" onClick={() => onChange([...tags, newTag()])}>Add Custom Tag</button>
-      </div>
+      <CatalogTagPicker categories={categories} functionTag={functionTag}
+        onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => onChange([...tags, newTag()])}
+      />
     </>
   )
 }
@@ -234,8 +234,9 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
           />
         ) : (
           <section className="sheet-fields" aria-label="Bane Tag">
-            <CatalogTagPicker categories={['Bane']} buttonLabel="Add Bane Tag" onCopy={(bane) => onChange({ ...flaw, bane })} />
-            <button type="button" className="secondary-button" onClick={() => onChange({ ...flaw, bane: newTag('Bane') })}>Add Custom Bane Tag</button>
+            <CatalogTagPicker categories={['Bane']} buttonLabel="Add Bane Tag" customButtonLabel="Add Custom Bane Tag"
+              onCopy={(bane) => onChange({ ...flaw, bane })} onAddCustom={() => onChange({ ...flaw, bane: newTag('Bane') })}
+            />
           </section>
         )}
         <BuildCostPreview cost={flawCost(coreReference, flaw)} />

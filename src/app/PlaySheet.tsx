@@ -27,6 +27,10 @@ function flawLabel(flaw: Flaw, tags: ManualTag[]) {
   ].join(' ')
 }
 
+function tagVariables({ variables }: ManualTag) {
+  return variables.map(({ name, value }) => `${name} = ${value || '—'}`).join(', ')
+}
+
 function TagVariables({ tags }: { tags: ManualTag[] }) {
   const withVariables = tags.filter((tag) => tag.variables.length > 0)
   if (!withVariables.length) return null
@@ -34,10 +38,41 @@ function TagVariables({ tags }: { tags: ManualTag[] }) {
     <ul className="tag-bindings">
       {withVariables.map((tag) => (
         <li key={tag.id}>
-          {tagLabel(tag)} · {tag.variables.map(({ name, value }) => `${name} = ${value || '—'}`).join(', ')}
+          {tagLabel(tag)} · {tagVariables(tag)}
         </li>
       ))}
     </ul>
+  )
+}
+
+function SkillDetails({ skill, tags }: { skill: Skill; tags: ManualTag[] }) {
+  return (
+    <div className="sheet-fields">
+      <div className="sheet-grid">
+        <p>Function <strong>{skill.function}</strong></p>
+        <p>Build Points <strong>{skill.buildPoints ?? '—'}</strong></p>
+        {skill.function === 'Passive' ? (
+          <>
+            <p>Static Magnitude <strong>{skill.magnitude ?? '—'}</strong></p>
+            <p>Remainder BP <strong>{skill.remainder ?? '—'}</strong></p>
+          </>
+        ) : (
+          <p>{skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total'} <strong>{skill.total ?? '—'}</strong></p>
+        )}
+      </div>
+      {skill.description && <p className="sheet-description">{skill.description}</p>}
+      {tags.length > 0 && (
+        <ul className="skill-tag-details" aria-label="Skill Tags">
+          {tags.map((tag) => (
+            <li key={tag.id}>
+              <p><strong>{tagLabel(tag)}</strong>{tag.variables.length > 0 && ` · ${tagVariables(tag)}`}</p>
+              {tag.category && <p className="sheet-note">{tag.category}</p>}
+              {tag.reference && <p className="sheet-description">{tag.reference.snapshot.description}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -91,12 +126,7 @@ export function PlaySheet({ character, independent, children }: {
                   <div className="skill-card" key={skill.id}>
                     <details className="sheet-item">
                       <summary>{skillLabel(skill, tags)}</summary>
-                      <div className="sheet-fields">
-                        <p>Build Points {skill.buildPoints ?? '—'}</p>
-                        {skill.function === 'Passive' && <p>Remainder BP {skill.remainder ?? '—'}</p>}
-                        {skill.description && <p className="sheet-description">{skill.description}</p>}
-                        <TagVariables tags={tags} />
-                      </div>
+                      <SkillDetails skill={skill} tags={tags} />
                     </details>
                     {skill.function === 'Independent' && (
                       <a className="independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
