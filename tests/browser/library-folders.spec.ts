@@ -1,0 +1,117 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+async function makeSheet(page: Page, name: string, type = 'Character') {
+  await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
+  await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await page.getByRole('link', { name: `← ${type === 'Enemy' ? 'Enemies' : 'Characters'}`, exact: true }).click()
+}
+
+async function newFolder(page: Page, name: string, parent?: string) {
+  if (parent) {
+    await page.getByRole('button', { name: `Actions for ${parent}`, exact: true }).click()
+    await page.getByRole('button', { name: 'New Folder Here', exact: true }).click()
+  } else await page.getByRole('button', { name: 'New Folder', exact: true }).click()
+  await page.getByLabel('Folder Name', { exact: true }).fill(name)
+  await page.getByRole('button', { name: 'Confirm New Folder', exact: true }).click()
+  await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+}
+
+test('library folders organize with touch and keyboard, restore offline, and confirm both kinds of deletion', async ({ page, context, browser }) => {
+  await page.setViewportSize({ width: 320, height: 780 })
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await makeSheet(page, 'Scout')
+  await makeSheet(page, 'Guard')
+  await newFolder(page, 'Campaign')
+  await newFolder(page, 'Chapter', 'Campaign')
+  await newFolder(page, 'Empty')
+  const library = page.getByRole('region', { name: 'Your Library' })
+  await library.getByRole('button', { name: 'Organize' }).click()
+
+  // A finger drag places a sheet inside a folder at portrait width.
+  await library.getByRole('button', { name: 'Drag Scout', exact: true }).scrollIntoViewIfNeeded()
+  const start = (await library.getByRole('button', { name: 'Drag Scout', exact: true }).boundingBox())!
+  const end = (await library.getByRole('button', { name: 'Chapter', exact: true }).boundingBox())!
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x + 20, y: start.y + 20 }] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: end.x + 35, y: end.y + end.height / 2 }] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  const chapter = library.getByRole('list', { name: 'Contents of Chapter', exact: true })
+  await expect(chapter.getByText('Scout', { exact: true })).toBeVisible()
+  await library.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Scout' })).toHaveCount(0)
+
+  await library.getByRole('button', { name: 'Organize' }).click()
+  await library.getByRole('button', { name: 'Drag Scout', exact: true }).press('Enter')
+  await library.getByRole('button', { name: 'Place inside Chapter', exact: true }).click()
+  await library.getByRole('button', { name: 'Drag Chapter', exact: true }).press('Space')
+  await expect(library.getByRole('button', { name: 'Place before Scout', exact: true })).toHaveCount(0)
+  await library.getByRole('button', { name: 'Place inside Empty', exact: true }).click()
+  await library.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()
+  const campaign = library.getByRole('list', { name: 'Contents of Campaign', exact: true })
+  await expect(campaign.getByRole('button', { name: 'Chapter', exact: true })).toHaveCount(0)
+  const empty = library.getByRole('list', { name: 'Contents of Empty', exact: true })
+  await expect(empty.getByRole('button', { name: 'Chapter', exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Enemies', exact: true }).click()
+  await expect(library.getByRole('button', { name: 'Empty', exact: true })).toHaveCount(0)
+  await newFolder(page, 'Enemy Folder')
+  await page.getByRole('link', { name: 'Characters', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export Library', exact: true }).click()
+  const file = await readFile(await (await download).path())
+  const clean = await browser.newContext()
+  try {
+    const restored = await clean.newPage()
+    await restored.goto(new URL(page.url()).origin)
+    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await clean.setOffline(true)
+    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({ name: 'tree.json', mimeType: 'application/json', buffer: file })
+    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await expect(restored.getByRole('button', { name: 'Empty', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    await restored.getByRole('button', { name: 'Empty', exact: true }).click()
+    await restored.getByRole('button', { name: 'Chapter', exact: true }).click()
+    await expect(restored.getByRole('list', { name: 'Contents of Chapter' }).getByRole('link', { name: 'Scout' })).toBeVisible()
+    await restored.getByRole('link', { name: 'Enemies', exact: true }).click()
+    await expect(restored.getByRole('button', { name: 'Enemy Folder', exact: true })).toBeVisible()
+  } finally {
+    await clean.close()
+  }
+
+  await library.getByRole('button', { name: 'Actions for Empty' }).click()
+  await library.getByRole('button', { name: 'Delete Folder & Keep Contents', exact: true }).click()
+  await library.getByRole('button', { name: 'Confirm Delete Folder & Keep Contents', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()
+  await expect(library.getByRole('button', { name: 'Empty', exact: true })).toHaveCount(0)
+
+  await chapter.getByRole('button', { name: 'Actions for Scout' }).click()
+  await library.getByRole('button', { name: 'Remove from Folder', exact: true }).click()
+  await library.getByRole('button', { name: 'Confirm Remove from Folder', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Scout' })).toHaveCount(0)
+  await expect(library.getByRole('link', { name: 'Scout' })).toBeVisible()
+
+  await library.getByRole('button', { name: 'Organize' }).click()
+  await library.getByRole('button', { name: 'Drag Guard', exact: true }).press('Enter')
+  await library.getByRole('button', { name: 'Place inside Chapter', exact: true }).click()
+  await library.getByRole('button', { name: 'Done', exact: true }).click()
+  await chapter.getByRole('link', { name: 'Guard' }).waitFor()
+  await library.getByRole('button', { name: 'Actions for Chapter' }).click()
+  await library.getByRole('button', { name: 'Delete Folder & Contents', exact: true }).click()
+  const confirm = library.getByRole('form', { name: 'Delete Folder & Contents', exact: true })
+  await expect(confirm).toContainText('1 sheet')
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(chapter.getByRole('link', { name: 'Guard' })).toBeVisible()
+  await library.getByRole('button', { name: 'Actions for Chapter' }).click()
+  await library.getByRole('button', { name: 'Delete Folder & Contents', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Confirm Delete Folder & Contents', exact: true }).click()
+  await expect(library.getByRole('link', { name: 'Guard' })).toHaveCount(0)
+  await expect(library.getByRole('link', { name: 'Scout' })).toBeVisible()
+})

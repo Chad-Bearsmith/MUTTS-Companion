@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { inspectContentPack, readContentPack, reviewPackInstallation } from '../src/library/content-pack.ts'
+import { inspectContentPack, readContentPack, reviewPackInstallation, validateContentPack } from '../src/library/content-pack.ts'
 import type { ContentPack } from '../src/library/content-pack.ts'
 import { reviewCharacterPacks } from '../src/library/character-packs.ts'
 
@@ -15,7 +15,7 @@ const environment = {
   ),
 }
 
-test('the downloadable sample passes preview and keeps Tags and conditions distinct', async () => {
+test('the legacy sample passes preview and keeps Tags and conditions distinct', async () => {
   const pack = await readContentPack(new Blob([JSON.stringify(example)]))
   assert.deepEqual(reviewPackInstallation(pack, [], environment).issues, [])
   assert.deepEqual(pack, example)
@@ -58,7 +58,7 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   }
   assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
   assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
-  assert.throws(() => inspect({ ...example, schemaVersion: 3 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 4 }), /unsupported schema version/)
   assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag, condition, or sheet type/)
   assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
   assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
@@ -146,4 +146,15 @@ test('character picks exact dependencies and preserves version locks from linked
   assert.deepEqual(reviewCharacterPacks([old.manifest], [], [newer], environment).issues, [
     'Pack version unavailable: example.table 1.0.0.',
   ])
+})
+
+test('the downloadable schema 3 sample supports both bases and rejects extra or conflicting layout definitions', () => {
+  const file = new URL('../data/examples/sheet-layout-pack.json', import.meta.url)
+  const sample = JSON.parse(readFileSync(file, 'utf8'))
+  const validated = validateContentPack(sample)
+  assert.deepEqual(validated.sheetTypes?.map(({ base }) => base), ['character', 'enemy'])
+  assert.deepEqual(validated.sheetTypes?.[0].layout?.hiddenPlayControls, ['damage'])
+  const custom = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === 'profile')
+  custom.fields.push(custom.fields[0])
+  assert.throws(() => validateContentPack(sample), /invalid or unsupported fields/)
 })

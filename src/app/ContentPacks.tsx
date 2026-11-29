@@ -1,22 +1,26 @@
-import { useEffect, useState } from 'react'
-import examplePackUrl from '../../data/examples/content-pack.json?url&no-inline'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import examplePackUrl from '../../data/examples/sheet-layout-pack.json?url&no-inline'
 import { ContentPackError, readContentPack, reviewPackInstallation } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
 import { bundledPackEnvironment as environment } from '../library/core'
 import { referenceCost } from '../library/reference'
 import { installContentPack, listInstalledPacks } from '../storage/content-packs'
+import layoutGuideUrl from '../../docs/SHEET_LAYOUTS.md?url&no-inline'
 import { ReferenceParameters } from './ReferenceParameters'
+
+const SheetLayoutEditor = lazy(() => import('./SheetLayoutEditor').then(({ SheetLayoutEditor }) => ({ default: SheetLayoutEditor })))
 
 const pageSize = 20
 type PackReview = ReturnType<typeof reviewPackInstallation>
 
-function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
+function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard, onEdit }: {
   pack: ContentPack
   review: PackReview
   canInstall: boolean
   busy: boolean
   onInstall: () => void
   onDiscard: () => void
+  onEdit: () => void
 }) {
   const { issues, alreadyInstalled } = review
   const { manifest, tags, conditions } = pack
@@ -50,8 +54,8 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
       <p>{tags.length} {tags.length === 1 ? 'Tag' : 'Tags'} · {conditions.length} {conditions.length === 1 ? 'condition' : 'conditions'}</p>
       {!!pack.sheetTypes?.length && <section className="sheet-fields" aria-labelledby="pack-sheet-types">
         <h4 id="pack-sheet-types">Sheet Types</h4>
-        <ul className="reference-rules">{pack.sheetTypes.map(({ id, plural, base }) =>
-          <li key={id}>{plural} · {base === 'enemy' ? 'Enemy rules' : 'Character rules'}</li>)}</ul>
+        <ul className="reference-rules">{pack.sheetTypes.map(({ id, plural, base, layout }) =>
+          <li key={id}>{plural} · {base === 'enemy' ? 'Enemy rules' : 'Character rules'}{layout && ' · Custom layout'}</li>)}</ul>
       </section>}
       {definitions.slice(0, visibleCount).map((definition) => {
         const tag = 'category' in definition ? definition : undefined
@@ -85,6 +89,7 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
             {busy ? 'Installing…' : 'Install Pack'}
           </button>
         )}
+        <button type="button" className="secondary-button" disabled={busy} onClick={onEdit}>Edit Sheet Layouts</button>
         <button type="button" className="text-button" disabled={busy} onClick={onDiscard}>
           {alreadyInstalled ? 'Close Preview' : 'Discard Preview'}
         </button>
@@ -94,6 +99,7 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
 }
 
 export function ContentPacks() {
+  const [editor, setEditor] = useState<{ id: string; source?: ContentPack } | null>(null)
   const [preview, setPreview] = useState<ContentPack | null>(null)
   const [installed, setInstalled] = useState<ContentPack[] | null>(null)
   const [busy, setBusy] = useState<'reading' | 'installing' | null>(null)
@@ -159,14 +165,27 @@ export function ContentPacks() {
             if (file) void selectFile(file)
           }} />
         </label>
-        <a className="pack-example-link" href={examplePackUrl} download="mutts-example-pack.json">Download Example Pack</a>
+        <div className="inline-actions">
+          <a className="pack-example-link secondary-button" href={examplePackUrl} download="mutts-example-pack.json">Download Example Pack</a>
+          <a className="pack-example-link secondary-button" href={layoutGuideUrl} download="MUTTS-Sheet-Layouts.md">Download Sheet Layout Guide</a>
+        </div>
+        <button type="button" className="secondary-button" disabled={!!editor} onClick={() => setEditor({ id: crypto.randomUUID() })}>Create Layout Pack</button>
       </div>
       {busy === 'reading' && <p role="status">Reading content pack…</p>}
       {error && <p role="alert" className="notice">{error}</p>}
       {message && <p role="status">{message}</p>}
+      {editor && <Suspense fallback={<p role="status">Opening Sheet Layout Editor…</p>}>
+        <SheetLayoutEditor key={editor.id} source={editor.source} onClose={() => setEditor(null)}
+          onReview={(pack) => { setPreview(pack); setMessage(''); setError('') }} />
+      </Suspense>}
       {preview && review && <PackPreview key={`${preview.manifest.packId}@${preview.manifest.contentVersion}`}
         pack={preview} review={review} canInstall={installed !== null}
-        busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)} />}
+        busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)}
+        onEdit={() => {
+          if (editor && !window.confirm('Replace the open layout draft with a copy of this pack?')) return
+          setEditor({ id: crypto.randomUUID(), source: preview })
+          setPreview(null)
+        }} />}
       <section className="panel sheet-fields pack-preview" aria-labelledby="installed-packs-title">
         <h3 id="installed-packs-title" className="section-heading">Installed Packs</h3>
         {libraryError ? (

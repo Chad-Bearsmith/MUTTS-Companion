@@ -75,7 +75,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     if (!waitingWorker) throw new Error('The updated worker was not installed.')
     const editorUpdate = editor.getByRole('button', { name: 'Update', exact: true })
     await editorUpdate.click()
-    await expect(editor.getByRole('status').filter({ hasText: 'Save or discard your Build changes before updating.' })).toBeVisible()
+    await expect(editor.getByRole('status').filter({ hasText: 'Save or discard your Build or Organize changes before updating.' })).toBeVisible()
     await expect(editor).toHaveTitle('MUTTS Companion')
 
     await context.setOffline(true)

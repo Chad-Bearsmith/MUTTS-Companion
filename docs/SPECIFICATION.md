@@ -28,6 +28,8 @@ Organize the app into Play Mode (default for an open character), Build Mode (edi
 
 Create, open, rename, duplicate, delete, export and import characters. Duplicate and Delete each open a confirmation prompt. Pressing the same button again cancels the prompt. Show enough summary to distinguish characters. Provide visible backup controls and clear errors for invalid files. Avoid destructive automatic replacement.
 
+Each library tab has nested folders. **Organize** stages drag or placement changes until **Done**. **Cancel** discards the arrangement. Folder removal can move children up a level or delete the whole subtree after confirmation. Removing a sheet from a folder puts it at the tab's top level. Library export and restore include folders and their order. Custom type layouts use a [visual editor and versioned Content Packs](SHEET_LAYOUTS.md).
+
 ### Play view (default)
 
 Top summary: Health and Stamina Skill Totals, Damage Value / Defeat Threshold, Action Points / Action Point Threshold, Defeated state, and optionally Wealth. Thresholds must be based on the relevant effective values according to the rules, or clearly labeled base values if effects are not automated. The AP Threshold is an end-of-turn retention limit, not a cap during play. Large touch targets for AP and damage adjustments; allow numeric entry for large changes. No compulsory rolling.

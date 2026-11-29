@@ -135,23 +135,38 @@ p { line-height: 1.5; }
 .section-title span, footer { font-size: .875rem; }
 .empty-state { margin-top: 1rem; }
 
-.character-list { list-style: none; margin: 0; padding: 0; }
-.character-list li { border-bottom: 1px solid var(--line); }
-
-.character-list a {
+.library-tree, .layout-order { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.library-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: .4rem;
   min-height: 54px;
+  border-bottom: 1px solid var(--line);
+}
+.library-item {
+  flex: 1;
+  min-width: 0;
   padding: .6rem .35rem;
+  min-height: 44px;
+  align-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
   text-decoration: none;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-
-.character-list a:hover { background: var(--paper); }
-.open-mark { flex: none; color: var(--accent); font-size: 1.2rem; }
+:is(a, button).library-item:hover { background: var(--paper); }
+.library-kebab, .drag-handle { flex: none; min-width: 44px; padding-inline: .4rem; }
+.library-kebab { font-size: 1.2rem; }
+.drag-handle { touch-action: none; cursor: grab; }
+.drag-handle:active { cursor: grabbing; }
+.library-toolbar, .library-root-drop, .library-prompt, .library-menu, .library-drop-choices { margin-block: .5rem; }
+.library-menu, .library-drop-choices { padding-inline: .35rem; }
+.library-row[data-target="before"] { box-shadow: 0 3px var(--accent) inset; }
+.library-row[data-target="after"] { box-shadow: 0 -3px var(--accent) inset; }
+[data-target="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; background: #f2eae0; }
 
 .back-link {
   display: inline-flex;
@@ -421,3 +436,19 @@ footer { margin-top: 2rem; line-height: 1.5; }
 }
 
 .library-tabs { margin-block-end: 1rem; }
+
+.single-tracker { grid-template-columns: minmax(0, 1fr); }
+.layout-editor, .layout-preview { min-width: 0; overflow-wrap: anywhere; }
+.layout-order { display: grid; gap: .45rem; }
+.layout-order > li { position: relative; min-width: 0; border-radius: .45rem; }
+.layout-order > li > .panel { padding-inline-end: 9.4rem; min-height: 50px; }
+.layout-order > li > details > summary { max-width: calc(100% - 9.15rem); padding-inline-end: .2rem; min-height: 50px; }
+.layout-reorder { position: absolute; inset: .15rem .15rem auto auto; flex-wrap: nowrap; gap: .2rem; }
+.layout-reorder button { min-width: 44px; padding-inline: .3rem; }
+.layout-preview-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
+.play-sheet > .custom-sheet-section, .play-sheet > .panel + .custom-sheet-section { margin-top: .25rem; }
+.custom-sheet-section h2 { margin-bottom: .25rem; }
+.layout-input { gap: .3rem; }
+@media (max-width: 30rem) {
+  .layout-order > li > .panel { padding-block: .5rem; padding-inline-start: .5rem; }
+}

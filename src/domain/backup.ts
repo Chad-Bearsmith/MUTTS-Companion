@@ -1,15 +1,17 @@
+import { sheetTypeKey } from './sheet-type.ts'
+import type { LibraryFolder, LibraryPlacement } from './library-folders.ts'
 import type { Character } from './character.ts'
 import { emptyPlay } from './play.ts'
 import type { PlayState } from './play.ts'
 import { isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
 import type { CharacterSheet, PackLock } from './sheet.ts'
-import { containsOnly, isCharacterSheet, isObject, isPackLock, isSelectedPackList, uuid } from './sheet-validation.ts'
+import { containsOnly, hasShape, isCharacterSheet, isId, isObject, isPackLock, isSelectedPackList, isSheetType, uuid } from './sheet-validation.ts'
 import { ContentPackError, validateContentPack, versionKey } from '../library/content-pack.ts'
 import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 13
+const schemaVersion = 14
 const maxBytes = 32 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
@@ -25,6 +27,7 @@ export interface CharacterBackup {
   exportedAt: string
   characters: BackupCharacter[]
   contentPacks?: ContentPack[]
+  folders?: LibraryFolder[]
 }
 
 export class BackupError extends Error {}
@@ -40,6 +43,7 @@ function decodeCharacter(value: unknown, index: number, version: number): Backup
   if (version > 1) fields.push('sheet')
   if (version >= 4) fields.push('play')
   if (version >= 6) fields.push('selectedPacks')
+  if (version >= 14) fields.push('placement')
   if (!isObject(value) || !containsOnly(value, fields)) {
     throw new BackupError(`Character ${index + 1} contains unsupported fields or has an invalid format.`)
   }
@@ -73,18 +77,69 @@ function decodeCharacter(value: unknown, index: number, version: number): Backup
   ))) {
     throw new BackupError(`Character ${index + 1} contains invalid content pack selections.`)
   }
+  if (value.placement !== undefined && (!hasShape(value.placement, ['folderId', 'order']) || !validPlacement(value.placement))) {
+    throw new BackupError(`Character ${index + 1} has an invalid folder placement.`)
+  }
   return { id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play,
+    ...(value.placement && { placement: value.placement }),
     ...(selectedPacks?.length ? { selectedPacks } : {}),
   }
 }
 
-export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[]): CharacterBackup {
+function validPlacement(value: Record<string, unknown>): value is Record<string, unknown> & LibraryPlacement {
+  return (value.folderId === null || isId(value.folderId)) && typeof value.order === 'number' &&
+    Number.isSafeInteger(value.order) && value.order >= 0
+}
+
+function readFolders(value: unknown, characters: BackupCharacter[]): LibraryFolder[] {
+  if (!Array.isArray(value)) throw new BackupError('The folder list is invalid.')
+  const ids = new Set(characters.map(({ id }) => id))
+  const folders: LibraryFolder[] = value.map((entry: unknown) => {
+    const fields = ['id', 'name', 'tab', 'folderId', 'order']
+    if (isObject(entry) && Object.hasOwn(entry, 'type')) fields.push('type')
+    if (!hasShape(entry, fields) || !isId(entry.id) || ids.has(entry.id) || typeof entry.name !== 'string' ||
+      !entry.name.trim() || entry.name.length > 100 || typeof entry.tab !== 'string' || !validPlacement(entry) ||
+      (entry.tab === 'character' || entry.tab === 'enemy' ? Object.hasOwn(entry, 'type') :
+        !isSheetType(entry.type) || typeof entry.type !== 'object' || sheetTypeKey(entry.type) !== entry.tab)) {
+      throw new BackupError('The backup contains an invalid or duplicate folder.')
+    }
+    ids.add(entry.id)
+    return { id: entry.id, name: entry.name, tab: entry.tab, folderId: entry.folderId, order: entry.order,
+      ...(typeof entry.type === 'object' && isSheetType(entry.type) && { type: entry.type }) }
+  })
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const verified = new Set<string>()
+  for (const folder of folders) {
+    const chain = new Set<string>()
+    let cursor = folder
+    while (!verified.has(cursor.id)) {
+      if (chain.has(cursor.id)) throw new BackupError('The backup contains a folder cycle.')
+      chain.add(cursor.id)
+      if (cursor.folderId === null) break
+      const parent = byId.get(cursor.folderId)
+      if (!parent || parent.tab !== cursor.tab) throw new BackupError('A folder has a missing or invalid parent.')
+      cursor = parent
+    }
+    for (const id of chain) verified.add(id)
+  }
+  for (const character of characters) {
+    const folder = character.placement?.folderId
+    if (folder && byId.get(folder)?.tab !== sheetTypeKey(character.sheet.sheetType)) {
+      throw new BackupError('A sheet references a missing folder or a folder in another tab.')
+    }
+  }
+  return folders
+}
+
+export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[]): CharacterBackup {
   return {
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
     ...(contentPacks?.length ? { contentPacks } : {}),
-    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, selectedPacks, sheet = emptySheet(), play }) => ({
+    ...(folders && { folders }),
+    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, selectedPacks, sheet = emptySheet(), play, placement }) => ({
+      ...(folders && placement && { placement }),
       id,
       name,
       createdAt,
@@ -115,6 +170,7 @@ export function parseBackup(text: string): CharacterBackup {
   }
   const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
   if (version >= 7) fields.push('contentPacks')
+  if (version >= 14) fields.push('folders')
   if (!containsOnly(value, fields) ||
       !isTimestamp(value.exportedAt) || !Array.isArray(value.characters)) {
     throw new BackupError('The backup contains unsupported fields or has an invalid format.')
@@ -144,7 +200,10 @@ export function parseBackup(text: string): CharacterBackup {
       return pack
     })
   }
+  if (value.folders === undefined && characters.some(({ placement }) => placement)) throw new BackupError('Missing library folders.')
+  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters)
   return { format, schemaVersion, exportedAt: value.exportedAt, characters,
+    ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),
   }
 }
@@ -161,8 +220,8 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
   return parseBackup(text)
 }
 
-export function backupFile(characters: readonly Character[], contentPacks?: ContentPack[]): Blob {
-  const blob = new Blob([JSON.stringify(createBackup(characters, contentPacks))], { type: 'application/json' })
+export function backupFile(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[]): Blob {
+  const blob = new Blob([JSON.stringify(createBackup(characters, contentPacks, folders))], { type: 'application/json' })
   if (blob.size > maxBytes) {
     throw new BackupError(characters.length > 1
       ? 'This backup exceeds 32 MiB. Export smaller backups from individual character pages.'

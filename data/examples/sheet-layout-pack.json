@@ -1,0 +1,241 @@
+{
+  "format": "mutts-content-pack",
+  "schemaVersion": 3,
+  "manifest": {
+    "packId": "example.table",
+    "displayName": "Example Table Pack",
+    "kind": "custom",
+    "contentVersion": "2.0.0",
+    "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+    "source": {
+      "title": "MUTTS Companion sheet layout example",
+      "attribution": "MUTTS Companion contributors",
+      "license": "CC BY-NC-SA 4.0"
+    },
+    "dependencies": [
+      {
+        "packId": "mutts.core",
+        "contentVersion": "1.0.0"
+      }
+    ]
+  },
+  "tags": [
+    {
+      "id": "unique.example-note",
+      "label": "Example Note",
+      "category": "Unique",
+      "contexts": [
+        "Skill"
+      ],
+      "functions": [
+        "Action"
+      ],
+      "cost": {
+        "kind": "fixed",
+        "amount": 0,
+        "unit": "BP"
+      },
+      "parameters": [],
+      "section": "Example Table Pack",
+      "ruleText": "Sample text for testing the preview."
+    }
+  ],
+  "conditions": [
+    {
+      "id": "condition.boon.example-note",
+      "label": "Example Note",
+      "kind": "Boon",
+      "ruleText": "Sample condition text for testing the preview."
+    }
+  ],
+  "sheetTypes": [
+    {
+      "id": "ally",
+      "name": "Ally",
+      "plural": "Allies",
+      "base": "character",
+      "layout": {
+        "sections": [
+          {
+            "kind": "standard",
+            "id": "identity",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "art",
+            "showInPlay": true
+          },
+          {
+            "kind": "custom",
+            "id": "profile",
+            "title": "Profile",
+            "visibility": "both",
+            "fields": [
+              {
+                "id": "role",
+                "label": "Role",
+                "kind": "select",
+                "visibility": "both",
+                "help": "Choose a table shorthand for this Ally.",
+                "options": [
+                  "Support",
+                  "Specialist",
+                  "Contact"
+                ]
+              },
+              {
+                "id": "known-as",
+                "label": "Known As",
+                "kind": "text",
+                "visibility": "both",
+                "help": "Enter an alias or short descriptor.",
+                "options": []
+              },
+              {
+                "id": "background-notes",
+                "label": "Background Notes",
+                "kind": "textarea",
+                "visibility": "build",
+                "help": "Record details you only need in Build.",
+                "options": []
+              },
+              {
+                "id": "available",
+                "label": "Available",
+                "kind": "checkbox",
+                "visibility": "play",
+                "help": "Track whether this Ally is available now.",
+                "options": []
+              }
+            ]
+          },
+          {
+            "kind": "standard",
+            "id": "skills",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "universal",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "trackers",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "wealth",
+            "showInPlay": false
+          },
+          {
+            "kind": "custom",
+            "id": "table-notes",
+            "title": "Table Notes",
+            "visibility": "both",
+            "fields": [
+              {
+                "id": "favor-count",
+                "label": "Favors Owed",
+                "kind": "number",
+                "visibility": "both",
+                "help": "Record a number agreed at the table.",
+                "options": []
+              },
+              {
+                "id": "private-note",
+                "label": "Draft Note",
+                "kind": "text",
+                "visibility": "hidden",
+                "help": "Change this field to Build only to reveal it.",
+                "options": []
+              }
+            ]
+          },
+          {
+            "kind": "custom",
+            "id": "reference-notes",
+            "title": "Reference Notes",
+            "visibility": "build",
+            "fields": [
+              {
+                "id": "source-note",
+                "label": "Source Note",
+                "kind": "textarea",
+                "visibility": "both",
+                "help": "The section limits this field to Build.",
+                "options": []
+              }
+            ]
+          }
+        ],
+        "hiddenPlayControls": [
+          "damage"
+        ]
+      }
+    },
+    {
+      "id": "rival",
+      "name": "Rival",
+      "plural": "Rivals",
+      "base": "enemy",
+      "layout": {
+        "sections": [
+          {
+            "kind": "standard",
+            "id": "enemy",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "art",
+            "showInPlay": true
+          },
+          {
+            "kind": "custom",
+            "id": "encounter",
+            "title": "Encounter Notes",
+            "visibility": "play",
+            "fields": [
+              {
+                "id": "objective",
+                "label": "Current Objective",
+                "kind": "textarea",
+                "visibility": "both",
+                "help": "Describe the Rival’s objective in this scene.",
+                "options": []
+              },
+              {
+                "id": "status",
+                "label": "Status",
+                "kind": "select",
+                "visibility": "both",
+                "help": "Track the Rival’s narrative status.",
+                "options": [
+                  "Watching",
+                  "Engaged",
+                  "Withdrawn"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "standard",
+            "id": "skills",
+            "showInPlay": true
+          },
+          {
+            "kind": "standard",
+            "id": "wealth",
+            "showInPlay": false
+          }
+        ],
+        "hiddenPlayControls": [
+          "apThreshold"
+        ]
+      }
+    }
+  ]
+}

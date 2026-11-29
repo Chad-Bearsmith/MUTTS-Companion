@@ -1,3 +1,4 @@
+import type { LibraryFolder } from '../domain/library-folders'
 import type { Character } from '../domain/character'
 import { sheetTypeKey, sheetTypeOptionKey } from '../domain/sheet-type'
 import type { SheetType } from '../domain/sheet-type'
@@ -10,7 +11,7 @@ export function installedSheetTypes(packs: readonly ContentPack[]) {
   return alphabetical(versions, ({ definition }) => definition.name)
 }
 
-export function librarySheetTypes(packs: readonly ContentPack[], records: readonly Character[]) {
+export function librarySheetTypes(packs: readonly ContentPack[], records: readonly Character[], folders: readonly LibraryFolder[] = []) {
   const types = new Map<string, SheetType | undefined>([['character', undefined], ['enemy', 'enemy']])
   const order = new Intl.Collator(undefined, { numeric: true })
   for (const type of installedSheetTypes(packs)) {
@@ -19,6 +20,9 @@ export function librarySheetTypes(packs: readonly ContentPack[], records: readon
   }
   for (const { sheet } of records) {
     if (!types.has(sheetTypeKey(sheet?.sheetType))) types.set(sheetTypeKey(sheet?.sheetType), sheet?.sheetType)
+  }
+  for (const { tab, type } of folders) {
+    if (type && !types.has(tab)) types.set(tab, type)
   }
   return types
 }

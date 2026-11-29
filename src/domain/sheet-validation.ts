@@ -1,3 +1,5 @@
+import { fieldKinds, layoutId, playControls, standardSections, visibilityChoices } from './sheet-layout.ts'
+import type { LayoutField, LayoutSection, LayoutValue, SavedLayoutValue, SheetLayout } from './sheet-layout.ts'
 import { enemyThreats, enemyTiers } from './sheet-type.ts'
 import type { SheetType, SheetTypeDefinition } from './sheet-type.ts'
 import { skillFunctions, tagCategories } from './sheet.ts'
@@ -141,8 +143,54 @@ function isUniversal(value: unknown): value is UniversalSkill {
   return hasShape(value, ['total', 'buildPoints']) && isNumberEntry(value.total) && isNumberEntry(value.buildPoints)
 }
 
-export function isSheetTypeDefinition(value: unknown): value is SheetTypeDefinition {
-  return hasShape(value, ['id', 'name', 'plural', 'base']) &&
+function isLayoutField(value: unknown): value is LayoutField {
+  return hasShape(value, ['id', 'label', 'kind', 'visibility', 'help', 'options']) &&
+    typeof value.id === 'string' && layoutId.test(value.id) &&
+    isNamed(value.label) && value.label.length <= 100 && typeof value.help === 'string' && value.help.length <= 500 &&
+    fieldKinds.some((kind) => kind === value.kind) && visibilityChoices.some((choice) => choice === value.visibility) &&
+    Array.isArray(value.options) && value.options.length <= 50 &&
+    value.options.every((option) => isNamed(option) && option.length <= 100) &&
+    new Set(value.options).size === value.options.length &&
+    (value.kind === 'select' ? value.options.length > 0 : value.options.length === 0)
+}
+
+function isLayoutSection(value: unknown): value is LayoutSection {
+  if (isObject(value) && value.kind === 'standard') {
+    return hasShape(value, ['kind', 'id', 'showInPlay']) &&
+      typeof value.id === 'string' && Object.hasOwn(standardSections, value.id) && typeof value.showInPlay === 'boolean'
+  }
+  return hasShape(value, ['kind', 'id', 'title', 'visibility', 'fields']) && value.kind === 'custom' &&
+    typeof value.id === 'string' && layoutId.test(value.id) && !Object.hasOwn(standardSections, value.id) &&
+    isNamed(value.title) && value.title.length <= 100 && visibilityChoices.some((choice) => choice === value.visibility) &&
+    isList(value.fields, isLayoutField) && value.fields.length <= 50
+}
+
+function isSheetLayout(value: unknown): value is SheetLayout {
+  if (!hasShape(value, ['sections', 'hiddenPlayControls']) || !isList(value.sections, isLayoutSection) ||
+    value.sections.length > 60 || !Array.isArray(value.hiddenPlayControls) ||
+    !value.hiddenPlayControls.every((id) => typeof id === 'string' && Object.hasOwn(playControls, id)) ||
+    new Set(value.hiddenPlayControls).size !== value.hiddenPlayControls.length) return false
+  const fieldIds = value.sections.flatMap((section) => section.kind === 'custom' ? section.fields.map(({ id }) => id) : [])
+  return new Set(fieldIds).size === fieldIds.length
+}
+
+export function isLayoutValue(value: unknown): value is LayoutValue {
+  return typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) ||
+    (typeof value === 'string' && value.length <= 20000)
+}
+
+function isLayoutValues(value: unknown): value is SavedLayoutValue[] {
+  return Array.isArray(value) && value.every((entry) =>
+    hasShape(entry, ['scope', 'field', 'value']) && typeof entry.scope === 'string' &&
+    /^[a-z][a-z0-9-]+(?:\.[a-z0-9-]+)+\/[a-z][a-z0-9-]{0,63}$/.test(entry.scope) &&
+    typeof entry.field === 'string' && layoutId.test(entry.field) && isLayoutValue(entry.value),
+  ) && new Set(value.map(({ scope, field }) => `${scope}/${field}`)).size === value.length
+}
+
+export function isSheetTypeDefinition(value: unknown, allowLayout = true): value is SheetTypeDefinition {
+  const fields = ['id', 'name', 'plural', 'base']
+  if (isObject(value) && allowLayout && isSheetLayout(value.layout)) fields.push('layout')
+  return hasShape(value, fields) &&
     typeof value.id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value.id) &&
     isNamed(value.name) && value.name.trim() === value.name && value.name.length <= 60 &&
     isNamed(value.plural) && value.plural.trim() === value.plural && value.plural.length <= 60 &&
@@ -157,6 +205,7 @@ export function isSheetType(value: unknown): value is SheetType {
 export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
   const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
   if (isObject(value) && isSheetType(value.sheetType)) fields.push('sheetType')
+  if (isObject(value) && isLayoutValues(value.layoutValues)) fields.push('layoutValues')
   const profile = isObject(value) ? value.enemyProfile : undefined
   if (hasShape(profile, ['tier', 'threat']) &&
     enemyTiers.some((tier) => tier === profile.tier) && enemyThreats.some((threat) => threat === profile.threat)) fields.push('enemyProfile')

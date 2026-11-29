@@ -46,7 +46,7 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 13)
+  assert.equal(legacy.schemaVersion, 14)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,

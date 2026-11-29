@@ -1,3 +1,4 @@
+import type { SavedLayoutValue } from './sheet-layout.ts'
 import type { EnemyProfile, SheetType } from './sheet-type.ts'
 
 export const skillFunctions = ['Action', 'Reaction', 'Passive', 'Independent', 'Expertise'] as const
@@ -88,6 +89,7 @@ export function emptyIndependentBuild(): IndependentBuild {
 }
 
 export interface CharacterSheet {
+  layoutValues?: SavedLayoutValue[]
   sheetType?: SheetType
   enemyProfile?: EnemyProfile
   description: string

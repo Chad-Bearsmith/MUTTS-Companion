@@ -1,6 +1,8 @@
+import { setLayoutValue } from '../domain/sheet-layout'
+import type { LayoutValue } from '../domain/sheet-layout'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
-import { isEnemy } from '../domain/sheet-type'
+import { isEnemy, sheetTypeKey, sheetTypeOptionKey } from '../domain/sheet-type'
 import type { SheetType } from '../domain/sheet-type'
 import { applyDefeatThreshold, emptyPlay } from '../domain/play'
 import type { PlayState } from '../domain/play'
@@ -8,7 +10,7 @@ import type { PlayState } from '../domain/play'
 import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet'
 import type { CharacterSheet, PackLock } from '../domain/sheet'
 import { isPlayState } from '../domain/play-validation'
-import { isSelectedPackList } from '../domain/sheet-validation'
+import { isLayoutValue, isSelectedPackList } from '../domain/sheet-validation'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import { bundledPackEnvironment, conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '../library/build-cost'
@@ -131,6 +133,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
     const keepPlay = play || reconciled.root.defeated || reconciled.root.effects.length || reconciled.root.trackers.length || reconciled.independent.length
     const character = { ...saved, name: normalized, sheet, play: keepPlay ? reconciled : undefined, packLocks, selectedPacks,
       revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+    if (sheetTypeKey(saved.sheet?.sheetType) !== sheetTypeKey(sheet.sheetType)) delete character.placement
     store.put(character)
     return character
   })
@@ -194,6 +197,33 @@ export function savePlay(
         const packs = transaction.objectStore(contentPackStore).getAll()
         packs.onsuccess = () => write(packs.result as ContentPack[])
       } else write([])
+    }
+  })
+}
+
+export function saveCustomField(id: string, typeKey: string, field: string, value: LayoutValue): Promise<Character> {
+  return transact(characterStore, 'readwrite', (store, done, abort) => {
+    const request = store.get(id)
+    request.onsuccess = () => {
+      const saved = request.result as Character | undefined
+      const sheet = saved?.sheet
+      const type = sheet?.sheetType
+      const layout = typeof type === 'object' && type.definition.layout
+      const definition = layout ? layout.sections.flatMap((section) => section.kind === 'custom' &&
+        (section.visibility === 'play' || section.visibility === 'both') ? section.fields : [])
+        .find((entry) => entry.id === field && (entry.visibility === 'play' || entry.visibility === 'both')) : undefined
+      if (!saved || !sheet || typeof type !== 'object' ||
+        typeKey !== sheetTypeOptionKey(type) || !definition || !isLayoutValue(value) ||
+        (definition.kind === 'checkbox' ? typeof value !== 'boolean' :
+          definition.kind === 'number' ? typeof value !== 'number' && value !== '' : typeof value !== 'string') ||
+        (definition.kind === 'select' && value !== '' && !definition.options.includes(String(value)))) {
+        abort(new CharacterChangedError('This field changed. Reopen the sheet before editing it.'))
+        return
+      }
+      const record = { ...saved, revision: saved.revision + 1, updatedAt: new Date().toISOString(),
+        sheet: { ...sheet, layoutValues: setLayoutValue(sheet.layoutValues, sheetTypeKey(type), field, value) } }
+      store.put(record)
+      done(record)
     }
   })
 }

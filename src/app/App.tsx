@@ -1,23 +1,26 @@
-import { sheetTypeKey, sheetTypeName, sheetTypeOptionKey, sheetTypePlural } from '../domain/sheet-type'
+import { LibraryTree } from './LibraryTree'
+import { listFolders, saveOrganization } from '../storage/library-folders'
+import type { LibraryFolder } from '../domain/library-folders'
+import { sheetTypeName, sheetTypeOptionKey, sheetTypePlural } from '../domain/sheet-type'
 import type { SheetType } from '../domain/sheet-type'
 import type { ContentPack } from '../library/content-pack'
 import { listInstalledPacks } from '../storage/content-packs'
 import { libraryHref, librarySheetTypes, sheetTypeOptions } from './sheet-types'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
 import type { PlayState } from '../domain/play'
 import type { CharacterSheet, IndependentSkill, PackLock } from '../domain/sheet'
 import type { PackMigrationRequest } from '../library/pack-migration'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, migrateCharacterPack, saveCharacter, savePlay } from '../storage/characters'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, migrateCharacterPack, saveCharacter, saveCustomField, savePlay } from '../storage/characters'
 import { Backups } from './Backups'
-import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
 import { PlayReference } from './PlayReference'
 import { OfflineStatus } from './OfflineStatus'
 
+const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
 const characterRoute = '#/character/'
 
 function locationHash() {
@@ -83,6 +86,7 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
 
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
+  const [folders, setFolders] = useState<LibraryFolder[]>([])
   const [packs, setPacks] = useState<ContentPack[]>([])
   const [packRefresh, setPackRefresh] = useState(0)
   const [loadError, setLoadError] = useState(false)
@@ -92,12 +96,12 @@ export function App() {
   const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
   const updateBlockReason = useCallback(() => {
     if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
-    if (draftPending.current) return 'Save or discard your Build changes before updating.'
+    if (draftPending.current) return 'Save or discard your Build or Organize changes before updating.'
     return null
   }, [])
   const subscribeToLocation = useCallback((listener: () => void) => {
     function onHashChange(event: HashChangeEvent) {
-      if (draftPending.current && !window.confirm('Discard unsaved changes to this sheet?')) {
+      if (draftPending.current && !window.confirm('Discard unsaved changes?')) {
         window.history.replaceState(window.history.state, '', event.oldURL)
         return
       }
@@ -113,7 +117,7 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === hash)?.href
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
-  const types = librarySheetTypes(packs, characters ?? [])
+  const types = librarySheetTypes(packs, characters ?? [], folders)
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = types.get(libraryKey)
   const libraryName = sheetTypeName(libraryType)
@@ -130,8 +134,8 @@ export function App() {
 
   useEffect(() => {
     let disposed = false
-    listCharacters().then(
-      (records) => { if (!disposed) setCharacters(records) },
+    Promise.all([listCharacters(), listFolders()]).then(
+      ([records, folders]) => { if (!disposed) { setCharacters(records); setFolders(folders) } },
       () => { if (!disposed) setLoadError(true) },
     )
     return () => { disposed = true }
@@ -180,7 +184,9 @@ export function App() {
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
-          setCharacters(await listCharacters())
+          const [records, folders] = await Promise.all([listCharacters(), listFolders()])
+          setCharacters(records)
+          setFolders(folders)
         } catch {
           // Preserve the current view if refreshing the library fails.
         }
@@ -228,9 +234,6 @@ export function App() {
     navigate(libraryHref(record.sheet?.sheetType))
   }
 
-  const recent = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).sort((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name))
-
   return (
     <>
       <header className="site-header">
@@ -264,12 +267,17 @@ export function App() {
           <p role="status">Opening character library…</p>
         ) : active && canOpen ? (
           editing ? (
-            <BuildSheet key={sheetPath} character={active} independentId={independent?.id} onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
-              onCancel={(reload) => closeBuild(active, reload)}
-            />
+            <Suspense fallback={<p role="status">Opening Build…</p>}>
+              <BuildSheet key={sheetPath} character={active} independentId={independent?.id}
+                onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
+                onCancel={(reload) => closeBuild(active, reload)} />
+            </Suspense>
           ) : (
             <>
               <PlaySheet key={sheetPath} character={active} independent={independent}
+                onLayoutChange={async (field, value) => {
+                  updateLibrary([await changeLibrary(() => saveCustomField(active.id, sheetTypeOptionKey(active.sheet?.sheetType), field, value))])
+                }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
@@ -297,28 +305,14 @@ export function App() {
                 ? <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
                 : <p className="sheet-note">Install this sheet type’s Content Pack to create another sheet.</p>}
             </section>
-            <section className="library" aria-labelledby="library-title">
-              <div className="section-title">
-                <h2 id="library-title">Your Library</h2>
-                <span>{recent?.length ?? 0} {recent?.length === 1 ? 'sheet' : 'sheets'}</span>
-              </div>
-              {recent?.length ? (
-                <ul className="character-list">
-                  {recent.map((character) => (
-                    <li key={character.id}>
-                      <a href={characterRoute + character.id}>
-                        <span>{character.name}</span>
-                        <span className="open-mark" aria-hidden="true">→</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-state">Create a sheet to add it to this library.</p>
-              )}
-            </section>
-            <Backups onRestore={(records) => {
+            <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} onDirtyChange={onDirtyChange} onSave={async (before, after, revisions) => {
+              const result = await changeLibrary(() => saveOrganization(libraryKey, libraryType, before, after, revisions))
+              setFolders(result.folders)
+              setCharacters(result.sheets)
+            }} />
+            <Backups onRestore={({ records, folders }) => {
               updateLibrary(records)
+              setFolders(folders)
               setPackRefresh((current) => current + 1)
             }} />
           </>

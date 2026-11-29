@@ -16,7 +16,9 @@ import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions } from '../domain/sheet'
 import type { IndependentSkill, ManualTag, Skill } from '../domain/sheet'
 import type { Character } from '../domain/character'
-import { isEnemy } from '../domain/sheet-type'
+import { isEnemy, sheetTypeKey } from '../domain/sheet-type'
+import type { LayoutValue } from '../domain/sheet-layout'
+import { SheetLayoutView } from './SheetLayoutView'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
 import { alphabetical } from './alphabetical'
@@ -104,10 +106,11 @@ function SkillDetails({ skill, tags, values, total }: {
   )
 }
 
-export function PlaySheet({ character, independent, onChange }: {
+export function PlaySheet({ character, independent, onChange, onLayoutChange }: {
   character: Character
   independent?: IndependentSkill
   onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
+  onLayoutChange?: (field: string, value: LayoutValue) => Promise<void>
 }) {
   const [error, setError] = useState('')
   const [installed, setInstalled] = useState<ContentPack[]>([])
@@ -153,15 +156,23 @@ export function PlaySheet({ character, independent, onChange }: {
   const edit: EditEntity = (action) => save((current) => editEntity(current, independent?.id, action))
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
+  const layout = !independent && typeof sheet.sheetType === 'object' ? sheet.sheetType.definition.layout : undefined
+  const conditions = { state, edit, targets, bindings, sources, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
+
   return (
     <section className="sheet-fields play-sheet" aria-label="Character sheet">
       {error && <p className="notice" role="alert">{error}</p>}
-      {(art || description) && <section className="panel sheet-fields" aria-label="Art and description">
+      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues}
+        onChange={(field, value) => {
+          setError('')
+          void onLayoutChange?.(field.id, value).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
+        }} standard={{
+      art: (art || description) && <section className="panel sheet-fields" aria-label="Art and description">
         {art && <img className="character-art" src={art} alt={`Art for ${independent?.name ?? character.name}`} />}
         {art && description && <hr className="portrait-divider" />}
         {description && <p className="sheet-description">{description}</p>}
-      </section>}
-      <div className="sheet-grid compact-play-grid universal-strip">
+      </section>,
+      universal: <div className="sheet-grid compact-play-grid universal-strip">
         <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
@@ -186,17 +197,17 @@ export function PlaySheet({ character, independent, onChange }: {
           {(!isEnemy(sheet.sheetType) || !state.defeated) && <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />}
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>}
-      </div>
-      {!independent && isEnemy(sheet.sheetType) && <p className="sheet-note">
+      </div>,
+      enemy: !independent && isEnemy(sheet.sheetType) && <p className="sheet-note">
         {sheet.enemyProfile?.tier ?? 'Basic'} {sheet.enemyProfile?.threat ?? 'Foe'} · Enemy
-      </p>}
-      <PlayControls enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
-        autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />
-      {!independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
+      </p>,
+      trackers: <PlayControls hidden={layout?.hiddenPlayControls} enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
+        autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />,
+      wealth: !independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
           onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
-      </section>}
-      <section className="sheet-fields" aria-labelledby="skills-title">
+      </section>,
+      skills: <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
         {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
         {skillFunctions.map((kind) => {
@@ -204,7 +215,7 @@ export function PlaySheet({ character, independent, onChange }: {
           if (!group.length) return null
           return (
             <section className="sheet-group" key={kind}>
-              <h3>{kind}</h3>
+              <h3>{kind} Skills</h3>
               {alphabetical(group, ({ name }) => name).map((skill) => {
                 const tags = orderedTags(skill.tags, categoryOrder[kind])
                 const cost = skillCost(coreReference, skill, installed)
@@ -245,8 +256,8 @@ export function PlaySheet({ character, independent, onChange }: {
             </section>
           )
         })}
-      </section>
-      <section className="sheet-fields" aria-labelledby="flaws-title">
+      </section>,
+      flaws: <section className="sheet-fields" aria-labelledby="flaws-title">
         <h2 id="flaws-title">Flaws</h2>
         {!flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
         {alphabetical(flaws, ({ name }) => name).map((flaw) => {
@@ -270,14 +281,15 @@ export function PlaySheet({ character, independent, onChange }: {
             </details>
           )
         })}
-      </section>
-      <Conditions state={state} edit={edit} targets={targets} bindings={bindings} sources={sources}
-        showStaticAddButtons={(entity ?? sheet).showStaticAddButtons === true} />
-      {orphans.length > 0 && <section className="sheet-fields" aria-label="General Counters">
+      </section>,
+      banes: <Conditions {...conditions} only="Bane" />,
+      boons: <Conditions {...conditions} only="Boon" />,
+      counters: orphans.length > 0 && <section className="sheet-fields" aria-label="General Counters">
         <h2>General Counters</h2>
         <PlayCounters trackers={orphans} edit={edit} />
-      </section>}
-      {!independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />}
+      </section>,
+      cleanup: !independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />,
+    }} />
     </section>
   )
 }

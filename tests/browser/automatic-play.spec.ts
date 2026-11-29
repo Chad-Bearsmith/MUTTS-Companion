@@ -106,7 +106,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
 
   const strikeRow = page.locator('.skill-card').filter({ hasText: 'Strike [Action]' })
   const skillsHeading = page.getByRole('heading', { name: 'Skills', exact: true })
-  const actionHeading = page.getByRole('heading', { name: 'Action', exact: true })
+  const actionHeading = page.getByRole('heading', { name: 'Action Skills', exact: true })
   await expect(skillsHeading).toHaveCSS('text-decoration-line', 'underline')
   await expect(skillsHeading).toHaveCSS('text-align', 'center')
   await expect(actionHeading).toHaveCSS('text-decoration-line', 'underline')

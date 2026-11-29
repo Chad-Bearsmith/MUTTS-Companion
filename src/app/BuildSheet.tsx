@@ -1,12 +1,17 @@
-import { isEnemy, sheetTypeName, sheetTypeOptionKey } from '../domain/sheet-type'
+import { setLayoutValue } from '../domain/sheet-layout'
+import { SheetLayoutView } from './SheetLayoutView'
+import type { EditEntity } from './EffectAndCounters'
+import { Conditions } from './EffectAndCounters'
+import { PlayCleanup, PlayControls } from './PlayControls'
+import { isEnemy, sheetTypeKey, sheetTypeName, sheetTypeOptionKey } from '../domain/sheet-type'
 import { sheetTypeOptions } from './sheet-types'
 import { EnemyBuild } from './EnemyBuild'
 import { Check } from './Check'
 import { tagDisplayName } from '../domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
-import { skillBase, universalTotal } from '../library/skill-totals'
-import { automaticCounters, hasAutonomousTag } from '../library/automatic-play'
+import { effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
+import { automaticCounters, hasAutonomousTag, skillTargets } from '../library/automatic-play'
 import { BuildCounters, CharacterArt } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useState } from 'react'
@@ -22,7 +27,7 @@ import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import type { ContentPack } from '../library/content-pack'
 import type { PackMigrationRequest } from '../library/pack-migration'
-import { bundledPackEnvironment, coreReference } from '../library/core'
+import { bundledPackEnvironment, conditionCatalogKey, coreReference } from '../library/core'
 import { findLinkedTag } from '../library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
@@ -497,6 +502,13 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
     }
   }
 
+  const layout = !independent && typeof sheet.sheetType === 'object' ? sheet.sheetType.definition.layout : undefined
+  const playDraft = draftPlay ?? emptyPlay()
+  const editRoot: EditEntity = (change) =>
+    setDraftPlay((current) => editEntity(current ?? emptyPlay(), undefined, change))
+  const conditions = { state, edit: editRoot, inBuild: true, targets: skillTargets(skills), bindings,
+    sources: [...skills, ...flaws].map(({ name }) => name), showStaticAddButtons: sheet.showStaticAddButtons === true }
+
   return (
     <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected, bindings }}>
     <form className="sheet-form" aria-busy={saving} onSubmit={save} onInvalid={(event) => {
@@ -509,16 +521,20 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
-        {!independent && <section className="panel sheet-fields" aria-label="Character details">
+        <SheetLayoutView layout={layout} mode="build" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues}
+          onChange={(field, value) => setSheet((current) => ({
+            ...current, layoutValues: setLayoutValue(current.layoutValues, sheetTypeKey(current.sheetType), field.id, value),
+          }))} standard={{
+        identity: !independent && <section className="panel sheet-fields" aria-label="Character details">
           <label>{sheetTypeName(sheet.sheetType)} Name
             <input required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
-        </section>}
-        {!independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet}
-          onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />}
-        <CharacterArt art={independent ? entity?.art : sheet.art} description={independent?.description ?? sheet.description}
-          onLoading={setArtLoading} onChange={updateArt} onDescriptionChange={updateDescription} />
-        {independent && entity ? (
+        </section>,
+        enemy: !independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet}
+          onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
+        art: <CharacterArt art={independent ? entity?.art : sheet.art} description={independent?.description ?? sheet.description}
+          onLoading={setArtLoading} onChange={updateArt} onDescriptionChange={updateDescription} />,
+        universal: independent && entity ? (
           <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
             <div className="panel sheet-fields">
               <h3>Health</h3>
@@ -553,8 +569,18 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
               </div>
             </section>
           </>
-        )}
-        <section className="sheet-fields" aria-labelledby="skill-edit">
+        ),
+        trackers: layout && <PlayControls state={state} play={playDraft} enemy={isEnemy(sheet.sheetType)}
+          thresholds={effectiveThresholds(state,
+            modifiedTotal(universalTotal(sheet.health), { id: 'health', universal: true }, state.effects, conditionCatalogKey),
+            modifiedTotal(universalTotal(sheet.stamina), { id: 'stamina', universal: true }, state.effects, conditionCatalogKey))}
+          independent={false} autonomous={false} edit={editRoot} editParent={editRoot} />,
+        wealth: layout && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
+          <PlayNumber label="Wealth" value={playDraft.wealth ?? 0}
+            onChange={(wealth) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth }))}
+            onStep={(delta) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth: stepValue(current?.wealth ?? 0, delta) }))} />
+        </section>,
+        skills: <section className="sheet-fields" aria-labelledby="skill-edit">
           <h2 id="skill-edit">Skills</h2>
           {names.sort(skills).map((skill) => (
             <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
@@ -568,8 +594,8 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
               id: crypto.randomUUID(), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
             }])
           }>Add Skill</button>
-        </section>
-        <section className="sheet-fields" aria-labelledby="flaw-edit">
+        </section>,
+        flaws: <section className="sheet-fields" aria-labelledby="flaw-edit">
           <h2 id="flaw-edit">Flaws</h2>
           {names.sort(flaws).map((flaw) => (
             <FlawFields key={flaw.id} flaw={flaw} draftEvents={names.events(flaw)}
@@ -582,8 +608,12 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
               id: crypto.randomUUID(), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
             }])
           }>Add Flaw</button>
-        </section>
-        <section className="sheet-fields" aria-labelledby="settings-title">
+        </section>,
+        banes: layout && <Conditions {...conditions} only="Bane" />,
+        boons: layout && <Conditions {...conditions} only="Boon" />,
+        cleanup: layout && <PlayCleanup play={playDraft} sheet={sheet} installed={installed ?? []} revision={character.revision}
+          save={(change) => setDraftPlay((current) => change(current ?? emptyPlay()))} />,
+        settings: <section className="sheet-fields" aria-labelledby="settings-title">
           <h2 id="settings-title">Settings</h2>
           {!independent && <label>Sheet Type
             <select value={sheetTypeOptionKey(sheet.sheetType)} onChange={(event) => {
@@ -638,7 +668,8 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                 onChange={updateSettings} />
             </div>
           </details>
-        </section>
+        </section>,
+        }} />
       </fieldset>
       {error && <p role="alert" className="notice">{error}</p>}
       <div className="backup-actions">

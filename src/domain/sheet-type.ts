@@ -1,3 +1,4 @@
+import type { SheetLayout } from './sheet-layout.ts'
 import type { PackLock } from './sheet.ts'
 
 export interface SheetTypeDefinition {
@@ -5,6 +6,7 @@ export interface SheetTypeDefinition {
   name: string
   plural: string
   base: 'character' | 'enemy'
+  layout?: SheetLayout
 }
 
 export type SheetType = 'enemy' | (PackLock & { definition: SheetTypeDefinition })

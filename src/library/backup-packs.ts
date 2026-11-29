@@ -1,11 +1,16 @@
+import type { LibraryFolder } from '../domain/library-folders.ts'
 import type { Character } from '../domain/character.ts'
-import { packLockKey, sheetPackLocks } from '../domain/sheet.ts'
+import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet.ts'
 import type { PackLock } from '../domain/sheet.ts'
 import { reviewCharacterPacks } from './character-packs.ts'
 import { resolvePackDependencies, sameReferenceData, versionKey } from './content-pack.ts'
 import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
 
 type CharacterPacks = Pick<Character, 'selectedPacks' | 'sheet'>
+
+function backupRoots(characters: readonly CharacterPacks[], folders: readonly LibraryFolder[]) {
+  return [...characters, ...folders.flatMap(({ type }) => type ? [{ sheet: { ...emptySheet(), sheetType: type } }] : [])]
+}
 
 function linkedPacks(character: CharacterPacks): PackLock[] {
   return character.sheet ? sheetPackLocks(character.sheet) : []
@@ -43,10 +48,11 @@ function resolveBackupRoots(
 
 export function collectBackupPacks(
   characters: readonly CharacterPacks[], installed: readonly ContentPack[], bundled: PreviewEnvironment,
+  folders: readonly LibraryFolder[] = [],
 ) {
   const packs = new Map<string, ContentPack>()
   const unavailable: string[] = []
-  for (const { root, packs: closure, issues } of resolveBackupRoots(characters, installed, bundled)) {
+  for (const { root, packs: closure, issues } of resolveBackupRoots(backupRoots(characters, folders), installed, bundled)) {
     if (issues.length) {
       unavailable.push(versionKey(root))
       continue
@@ -58,8 +64,9 @@ export function collectBackupPacks(
 
 export function planBackupPackRestore(
   characters: readonly CharacterPacks[], embedded: readonly ContentPack[],
-  installed: readonly ContentPack[], bundled: PreviewEnvironment,
+  installed: readonly ContentPack[], bundled: PreviewEnvironment, folders: readonly LibraryFolder[] = [],
 ) {
+  const roots = backupRoots(characters, folders)
   const originals = new Map(installed.map((pack) => [versionKey(pack.manifest), pack]))
   const incoming = new Map(embedded.map((pack) => [packLockKey(pack.manifest), pack]))
   const combined = [...installed, ...embedded]
@@ -68,7 +75,7 @@ export function planBackupPackRestore(
   const unavailable: string[] = []
   const packsToInstall: ContentPack[] = []
 
-  for (const { root, packs, issues: dependencyIssues } of resolveBackupRoots(characters, combined, bundled)) {
+  for (const { root, packs, issues: dependencyIssues } of resolveBackupRoots(roots, combined, bundled)) {
     const includesEmbedded = packs.some(({ manifest }) => incoming.has(packLockKey(manifest)))
     for (const { manifest } of packs) needed.add(packLockKey(manifest))
     if (includesEmbedded) {
@@ -92,7 +99,7 @@ export function planBackupPackRestore(
     }
   }
 
-  for (const { sheet } of characters) {
+  for (const { sheet } of roots) {
     const type = sheet?.sheetType
     if (typeof type !== 'object') continue
     const pack = combined.find(({ manifest }) => packLockKey(manifest) === packLockKey(type))

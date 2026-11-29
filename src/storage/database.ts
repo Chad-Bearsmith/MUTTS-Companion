@@ -1,6 +1,7 @@
 export const characterStore = 'characters'
 export const contentPackStore = 'content-packs'
-const databaseVersion = 2
+export const folderStore = 'library-folders'
+const databaseVersion = 3
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -12,6 +13,7 @@ function openDatabase(): Promise<IDBDatabase> {
         return
       }
       if (event.oldVersion < 1) request.result.createObjectStore(characterStore, { keyPath: 'id' })
+      if (event.oldVersion < 3) request.result.createObjectStore(folderStore, { keyPath: 'id' })
       if (event.oldVersion < 2) {
         request.result.createObjectStore(contentPackStore, { keyPath: ['manifest.packId', 'manifest.contentVersion'] })
       }

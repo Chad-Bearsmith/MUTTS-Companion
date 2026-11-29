@@ -1,3 +1,4 @@
+import type { LibraryFolder } from '../domain/library-folders'
 import { Check } from './Check'
 import { useState } from 'react'
 import { BackupError, backupFile, readBackup } from '../domain/backup'
@@ -10,9 +11,9 @@ import { readBackupLibrary, restoreBackup } from '../storage/backup-library'
 import type { RestoreEntry } from '../storage/backup-library'
 import { CharacterChangedError } from '../storage/characters'
 
-function downloadBackup(characters: readonly Character[], installed: ContentPack[], filename: string) {
-  const { contentPacks, unavailable } = collectBackupPacks(characters, installed, bundledPackEnvironment)
-  const url = URL.createObjectURL(backupFile(characters, contentPacks))
+function downloadBackup(characters: readonly Character[], installed: ContentPack[], filename: string, folders?: LibraryFolder[]) {
+  const { contentPacks, unavailable } = collectBackupPacks(characters, installed, bundledPackEnvironment, folders)
+  const url = URL.createObjectURL(backupFile(characters, contentPacks, folders))
   const link = document.createElement('a')
   link.href = url
   link.download = filename
@@ -47,7 +48,7 @@ export function ExportBackupButton({ label, characterId, expectedRevision, filen
     setError('')
     setWarning('')
     try {
-      const { characters, installed } = await readBackupLibrary()
+      const { characters, installed, folders } = await readBackupLibrary()
       if (characterId) {
         const character = characters.find(({ id }) => id === characterId)
         if (!character) throw new BackupError('This character could not be found on this device.')
@@ -56,7 +57,7 @@ export function ExportBackupButton({ label, characterId, expectedRevision, filen
         }
         setWarning(packAvailabilityMessage(downloadBackup([character], installed, filename ?? `mutts-character-${characterId}.json`)))
       } else {
-        setWarning(packAvailabilityMessage(downloadBackup(characters, installed, 'mutts-library.json')))
+        setWarning(packAvailabilityMessage(downloadBackup(characters, installed, 'mutts-library.json', folders)))
       }
       onPrepared?.()
     } catch (failure) {
@@ -89,11 +90,11 @@ async function previewBackup(backup: CharacterBackup): Promise<Preview> {
   return {
     backup,
     entries: backup.characters.map((character) => ({ character, existing: current.get(character.id) })),
-    packPlan: planBackupPackRestore(backup.characters, backup.contentPacks ?? [], installed, bundledPackEnvironment),
+    packPlan: planBackupPackRestore(backup.characters, backup.contentPacks ?? [], installed, bundledPackEnvironment, backup.folders),
   }
 }
 
-export function Backups({ onRestore }: { onRestore: (records: Character[]) => void }) {
+export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<typeof restoreBackup>>) => void }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
@@ -140,10 +141,11 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
     setBusy('restoring')
     setError('')
     try {
-      const records = await restoreBackup(preview.entries, preview.backup.contentPacks ?? [])
-      onRestore(records)
+      const result = await restoreBackup(preview.entries, preview.backup.contentPacks ?? [], preview.backup.folders)
+      const { records, folders } = result
+      onRestore(result)
       setPreview(null)
-      setMessage(`Restored ${records.length} ${records.length === 1 ? 'character' : 'characters'}.`)
+      setMessage(`Restored ${records.length} ${records.length === 1 ? 'character' : 'characters'}.${preview.backup.folders?.length ? ` Library now has ${folders.length} folders.` : ''}`)
     } catch (failure) {
       if (failure instanceof CharacterChangedError) {
         try {
@@ -195,6 +197,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
         <section className="restore-preview" aria-labelledby="restore-title">
           <h3 id="restore-title" className="section-heading">Restore Preview</h3>
           <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
+          {!!preview.backup.folders?.length && <p>{preview.backup.folders.length} library folders in this backup.</p>}
           {!!preview.backup.contentPacks?.length && (
             <section aria-labelledby="restore-packs-title">
               <h4 id="restore-packs-title">Content Packs in this Backup</h4>
@@ -252,7 +255,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
             </p>
           )}
           <div className="backup-actions">
-            {preview.entries.length > 0 && (
+            {(preview.entries.length > 0 || !!preview.backup.folders?.length) && (
               <button type="button" className="primary-button" disabled={busy !== null || preview.packPlan.issues.length > 0} onClick={restore}>
                 {busy === 'restoring' ? 'Restoring…' : replacements ? 'Restore & Replace Selected' : 'Restore Backup'}
               </button>

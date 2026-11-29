@@ -163,7 +163,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove }: {
   )
 }
 
-function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd }: {
+function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, inBuild }: {
   id: string
   targets: Targets
   bindings: BindingOptions
@@ -171,6 +171,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   kind: Effect['kind']
   isStatic: boolean
   onAdd: (effect: Effect) => void
+  inBuild: boolean
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const options = coreConditions.conditions.filter((item) => item.kind === kind && item.label !== 'Z')
@@ -183,8 +184,8 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   const parameter = definition?.label.includes(' X')
   const targetKind = conditionTargetKind(definition?.id)
 
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function add(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
     const label = definition?.label ?? name.trim()
     if (!label || !choice || !Number.isSafeInteger(magnitude) || magnitude < 1) return
     const target = targetKind ? conditionTargets(targets, definition).find(({ id }) => id === variable) : undefined
@@ -198,8 +199,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
     })
   }
 
-  return (
-    <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">
+  const fields = <>
       <SuggestInput label={singular} value={choice} selectOnly placeholder={`Choose ${kind}`}
         choices={[...options.map(({ id, label }) => ({ value: id, label })), { value: 'manual', label: 'Manual entry' }]}
         onChange={(value) => {
@@ -207,23 +207,24 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
           setVariable('')
         }} />
       {choice === 'manual' && <label>Name
-        <input required value={name} onChange={(event) => setName(event.target.value)} />
+        <input required={!inBuild} value={name} onChange={(event) => setName(event.target.value)} />
       </label>}
       {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
         empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={setVariable} /> :
-        <SuggestInput label="Variable X" required value={variable} onChange={setVariable}
+        <SuggestInput label="Variable X" required={!inBuild} value={variable} onChange={setVariable}
           choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />)}
       <SuggestInput label="Source (optional)" value={source} choices={textSuggestions(sources)} onChange={setSource} />
       <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
         onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
-      <button className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || (parameter && !variable.trim())}>
+      <button type={inBuild ? "button" : "submit"} onClick={inBuild ? () => add() : undefined} className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || (parameter && !variable.trim())}>
         Confirm Add {singular}
       </button>
-    </form>
-  )
+  </>
+  return inBuild ? <div id={id} role="group" aria-label={`Add ${singular}`} className="panel sheet-fields">{fields}</div> :
+    <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">{fields}</form>
 }
 
-function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true }: {
+function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild }: {
   state: EntityPlay
   edit: EditEntity
   targets: Targets
@@ -232,6 +233,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   kind: Effect['kind']
   isStatic: boolean
   canAdd?: boolean
+  inBuild: boolean
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic), effectDisplayName)
@@ -256,7 +258,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
           } />)}
         {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
           onClick={() => setAdding(!adding)}>Add {singular}</button>}
-        {canAdd && adding && <AddConditionPrompt id={promptId} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
+        {canAdd && adding && <AddConditionPrompt id={promptId} inBuild={inBuild} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
           edit((current) => ({ ...current, effects: [...current.effects, effect] }))
           setAdding(false)
         }} />}
@@ -265,14 +267,14 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   )
 }
 
-export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons }: {
-  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]; showStaticAddButtons: boolean
+export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, only, inBuild = false }: {
+  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]; showStaticAddButtons: boolean; only?: Effect['kind']; inBuild?: boolean
 }) {
-  return (['Bane', 'Boon'] as const).map((kind) => (
+  return (only ? [only] : ['Bane', 'Boon'] as const).map((kind) => (
     <section key={kind} className="sheet-fields condition-sections" aria-labelledby={`conditions-${kind}`}>
       <h2 id={`conditions-${kind}`}>{kind}s</h2>
-      <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic canAdd={showStaticAddButtons} />
-      <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={false} />
+      <ConditionGroup inBuild={inBuild} state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic canAdd={showStaticAddButtons} />
+      <ConditionGroup inBuild={inBuild} state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={false} />
     </section>
   ))
 }

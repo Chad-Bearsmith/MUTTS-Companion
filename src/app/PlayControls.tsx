@@ -1,3 +1,4 @@
+import type { PlayControl } from '../domain/sheet-layout'
 import { Check } from './Check'
 import { useState } from 'react'
 import { categoryOrder } from '../domain/sheet'
@@ -20,34 +21,44 @@ function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
 }
 
-export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy }: {
+export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy, hidden = [] }: {
   state: EntityPlay
   play: PlayState
   independent: boolean
   autonomous: boolean
   enemy: boolean
+  hidden?: readonly PlayControl[]
   thresholds: { defeat: number | null; ap: number | null }
   edit: EditEntity
   editParent: EditEntity
 }) {
   const damageLocked = enemy && play.enemyDamageLocked === true
+  const showDamage = !hidden.includes('damage')
+  const showDefeatThreshold = !hidden.includes('defeatThreshold')
+  const showDefeated = !hidden.includes('defeated')
+  const showAP = !hidden.includes('ap')
+  const showAPThreshold = !hidden.includes('apThreshold') && !independent
+  const enemyNote = enemy && state.defeated
+  const left = showDamage || showDefeatThreshold || showDefeated
+  const right = showAP || showAPThreshold || enemyNote
+  if (!left && !right) return null
   return (
-    <section className="sheet-grid compact-play-grid play-trackers" aria-label="Play trackers">
-      <div className="panel sheet-fields">
-        <PlayNumber label="Damage Value" value={state.damage} min={damageLocked ? state.damage : undefined}
+    <section className={`sheet-grid compact-play-grid play-trackers${left && right ? '' : ' single-tracker'}`} aria-label="Play trackers">
+      {left && <div className="panel sheet-fields">
+        {showDamage && <PlayNumber label="Damage Value" value={state.damage} min={damageLocked ? state.damage : undefined}
           onChange={(damage) => edit((current) => ({ ...current, damage }))}
-          onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />
-        <p className="threshold-line">Defeat Threshold <strong title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong></p>
-        <Check label="Defeated" caption="Defeated" checked={state.defeated} disabled={damageLocked} onChange={(defeated) =>
+          onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />}
+        {showDefeatThreshold && <p className="threshold-line">Defeat Threshold <strong title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong></p>}
+        {showDefeated && <Check label="Defeated" caption="Defeated" checked={state.defeated} disabled={damageLocked} onChange={(defeated) =>
           edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))
-        } />
-      </div>
-      <div className="panel sheet-fields">
+        } />}
+      </div>}
+      {right && <div className="panel sheet-fields">
         {independent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent} />}
-        {(!independent || autonomous) && <ActionPoints label={independent ? 'Autonomous AP' : 'Action Points'} state={state} edit={edit} />}
-        {enemy && state.defeated && <p className="sheet-note">{damageLocked ? 'Removed from combat. Damage can be reduced after combat ends.' : 'Defeated. Recovery is at the GM’s discretion.'}</p>}
-        {!independent && <p className="threshold-line">Action Point Threshold <strong title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>}
-      </div>
+        {showAP && (!independent || autonomous) && <ActionPoints label={independent ? 'Autonomous AP' : 'Action Points'} state={state} edit={edit} />}
+        {enemyNote && <p className="sheet-note">{damageLocked ? 'Removed from combat. Damage can be reduced after combat ends.' : 'Defeated. Recovery is at the GM’s discretion.'}</p>}
+        {showAPThreshold && <p className="threshold-line">Action Point Threshold <strong title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>}
+      </div>}
     </section>
   )
 }
