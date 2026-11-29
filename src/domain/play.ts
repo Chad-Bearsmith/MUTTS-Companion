@@ -5,6 +5,7 @@ export type ResetScope = typeof resetScopes[number]
 
 export interface Effect {
   id: string
+  layoutList?: string
   name: string
   kind: 'Bane' | 'Boon'
   source: string
@@ -26,6 +27,7 @@ export interface Effect {
 
 export interface SkillTracker {
   id: string
+  layoutList?: string
   name: string
   skillId: string | null
   skillName: string

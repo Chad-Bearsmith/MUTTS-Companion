@@ -1,7 +1,7 @@
 import { Fragment, useId } from 'react'
 import type { ReactNode } from 'react'
-import { layoutSections, readLayoutValue, visibleIn } from '../domain/sheet-layout'
-import type { CustomSection, LayoutField, LayoutValue, SavedLayoutValue, SheetLayout, SheetMode, StandardSection } from '../domain/sheet-layout'
+import { belongsToList, layoutSections, listKindOf, listPlacement, readLayoutValue, standardSections, visibleIn } from '../domain/sheet-layout'
+import type { LayoutEntry, LayoutField, LayoutValue, ListKind, SavedLayoutValue, SheetLayout, SheetMode, StandardSection } from '../domain/sheet-layout'
 import { Check } from './Check'
 
 function LayoutInput({ field, value, onChange, live }: {
@@ -39,30 +39,39 @@ function LayoutInput({ field, value, onChange, live }: {
   </div>
 }
 
-function CustomSheetSection({ section, mode, values, scope, onChange }: {
-  section: CustomSection
+export type ListRender = {
+  title: string
+  listKey?: string
+  headingId: string
+  contains: (entry: LayoutEntry) => boolean
+  fields: ReactNode
+  entryFields: (id: string) => ReactNode
+}
+
+export type SheetListRenderers = Record<ListKind, (list: ListRender) => ReactNode>
+
+function LayoutInputs({ fields, mode, values, scope, entryId, onChange }: {
+  fields: LayoutField[]
   mode: SheetMode
   values?: SavedLayoutValue[]
   scope: string
-  onChange: (field: LayoutField, value: LayoutValue) => void
+  entryId?: string
+  onChange: (field: LayoutField, value: LayoutValue, entryId?: string) => void
 }) {
-  const id = useId()
-  const fields = section.fields.filter((field) => visibleIn(field.visibility, mode))
-  return <section className="sheet-fields panel custom-sheet-section" aria-labelledby={id}>
-    <h2 id={id}>{section.title}</h2>
-    {fields.map((field) => <LayoutInput key={field.id} field={field} value={readLayoutValue(values, scope, field)}
-      live={mode === 'build'} onChange={(value) => onChange(field, value)} />)}
-  </section>
+  return fields.map((field) => <LayoutInput key={scope + '/' + field.id} field={field} value={readLayoutValue(values, scope, field, entryId)}
+    live={mode === 'build'} onChange={(value) => onChange(field, value, entryId)} />)
 }
 
-export function SheetLayoutView({ layout, mode, standard, values, scope, onChange }: {
+export function SheetLayoutView({ layout, mode, standard, lists, values, scope, onChange }: {
   layout?: SheetLayout
   mode: SheetMode
   standard: Partial<Record<StandardSection, ReactNode>>
+  lists: SheetListRenderers
   values?: SavedLayoutValue[]
   scope: string
-  onChange: (field: LayoutField, value: LayoutValue) => void
+  onChange: (field: LayoutField, value: LayoutValue, entryId?: string) => void
 }) {
+  const headingPrefix = useId()
   const sections = layoutSections(layout)
   if (!layout && mode === 'play') {
     const index = sections.findIndex(({ id }) => id === 'enemy')
@@ -70,9 +79,36 @@ export function SheetLayoutView({ layout, mode, standard, values, scope, onChang
     sections.splice(sections.findIndex(({ id }) => id === 'trackers'), 0, enemy)
   }
   return sections.map((section) => {
-    if (section.kind === 'standard') return (mode === 'build' || section.showInPlay) &&
-      <Fragment key={section.id}>{standard[section.id]}</Fragment>
-    return visibleIn(section.visibility, mode) &&
-      <CustomSheetSection key={scope + '/' + section.id} section={section} mode={mode} values={values} scope={scope} onChange={onChange} />
+    if (section.kind === 'custom' ? !visibleIn(section.visibility, mode) : mode === 'play' && !section.showInPlay) return null
+    const title = section.kind === 'standard' ? standardSections[section.id] : section.title
+    const headingId = headingPrefix + '-' + section.id
+    const fields = section.fields?.filter((field) => visibleIn(field.visibility, mode))
+    const inputProps = { mode, values, scope, onChange }
+    const inputs = fields?.length ? <LayoutInputs fields={fields} {...inputProps} /> : null
+    const kind = listKindOf(section)
+
+    if (kind && section.kind !== 'custom') {
+      const listKey = section.kind === 'list' ? listPlacement(scope, section) : undefined
+      const entryFields = section.entryFields?.filter((field) => visibleIn(field.visibility, mode))
+      return <Fragment key={section.id}>{lists[kind]({
+        title, headingId, listKey, fields: inputs,
+        contains: (entry) => belongsToList(layout, scope, kind, entry, listKey),
+        entryFields: (id) => entryFields?.length ? <LayoutInputs fields={entryFields} entryId={id} {...inputProps} /> : null,
+      })}</Fragment>
+    }
+
+    if (section.kind === 'standard') {
+      const content = standard[section.id]
+      if (!inputs || (!content && section.id !== 'art')) return <Fragment key={section.id}>{content}</Fragment>
+      return <section className="sheet-fields layout-augmented" aria-label={title + ' Section'} key={section.id}>
+        {content || <h2>{title}</h2>}
+        <div className="panel sheet-fields" role="group" aria-label={title + ' Custom Fields'}>{inputs}</div>
+      </section>
+    }
+
+    return <section key={scope + '/' + section.id} className="sheet-fields panel custom-sheet-section" aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
+      {inputs}
+    </section>
   })
 }

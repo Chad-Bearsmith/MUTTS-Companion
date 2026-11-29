@@ -30,6 +30,14 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await newFolder(page, 'Chapter', 'Campaign')
   await newFolder(page, 'Empty')
   const library = page.getByRole('region', { name: 'Your Library' })
+  const rowColors = await library.locator('.library-row').evaluateAll((rows) => {
+    const backgrounds = new Map(rows.map((row) => [
+      row.getAttribute('data-kind') + (row.hasAttribute('data-nested') ? ' nested' : ''),
+      getComputedStyle(row).backgroundColor,
+    ]))
+    return [...backgrounds.values()]
+  })
+  expect(new Set(rowColors).size).toBe(3)
   await library.getByRole('button', { name: 'Organize' }).click()
 
   // A finger drag places a sheet inside a folder at portrait width.

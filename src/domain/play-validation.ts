@@ -1,25 +1,25 @@
+import { isListPlacement } from './sheet-layout.ts'
 import { resetScopes } from './play.ts'
 import type { Effect, EntityPlay, Improvement, PlayState, SkillTracker } from './play.ts'
 import type { CharacterSheet } from './sheet.ts'
-import { containsOnly, hasShape, isId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
+import { containsOnly, hasShape, isId, isLayoutEntryId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
 
 function isPlayEntryId(id: unknown, automatic: unknown) {
   if (automatic !== true) return isId(id)
-  if (typeof id !== 'string' || !id.startsWith('auto:')) return false
-  const parts = id.slice(5).split('/')
-  return parts.length === 2 && parts.every(isId)
+  return !isId(id) && isLayoutEntryId(id)
 }
 
 function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
-    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable'])) return false
+    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
     if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
     const { definitionId, ...pin } = catalog
     if (!isPackLock(pin) || typeof definitionId !== 'string' || !definitionId.startsWith(`condition.${String(value.kind).toLowerCase()}.`)) return false
   }
-  return isPlayEntryId(value.id, value.automatic) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
+  return (value.layoutList === undefined || (value.automatic !== true && isListPlacement(value.layoutList))) &&
+    isPlayEntryId(value.id, value.automatic) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.source === 'string' && typeof value.static === 'boolean' &&
     isNumberEntry(value.baseline) && (value.static || value.baseline === null) &&
     isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean' &&
@@ -37,6 +37,7 @@ function isEffect(value: unknown): value is Effect {
 function isTracker(value: unknown): value is SkillTracker {
   if (!isObject(value)) return false
   const keys = ['id', 'name', 'skillId', 'skillName', 'count', 'scope']
+  if (isListPlacement(value.layoutList) && value.skillId === null && value.automatic !== true) keys.push('layoutList')
   if (Object.hasOwn(value, 'resetTo')) {
     if (!isNumberEntry(value.resetTo) || value.resetTo === null) return false
     keys.push('resetTo')

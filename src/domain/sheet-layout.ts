@@ -23,6 +23,12 @@ export const playControls = {
 } as const
 
 export type StandardSection = keyof typeof standardSections
+export const listKinds = ['skills', 'flaws', 'banes', 'boons', 'counters'] as const
+export type ListKind = typeof listKinds[number]
+
+export function isListKind(value: unknown): value is ListKind {
+  return listKinds.some((kind) => kind === value)
+}
 export type PlayControl = keyof typeof playControls
 export const visibilityChoices = ['both', 'build', 'play', 'hidden'] as const
 export type Visibility = typeof visibilityChoices[number]
@@ -37,11 +43,40 @@ export type LayoutField = {
   options: string[]
 }
 export type CustomSection = { kind: 'custom'; id: string; title: string; visibility: Visibility; fields: LayoutField[] }
-export type BuiltinSection = { kind: 'standard'; id: StandardSection; showInPlay: boolean }
-export type LayoutSection = BuiltinSection | CustomSection
+export type BuiltinSection = {
+  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]
+}
+export type ListSection = {
+  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]
+}
+export type LayoutSection = BuiltinSection | CustomSection | ListSection
 export type SheetLayout = { sections: LayoutSection[]; hiddenPlayControls: PlayControl[] }
 export type LayoutValue = string | number | boolean
-export type SavedLayoutValue = { scope: string; field: string; value: LayoutValue }
+export type SavedLayoutValue = { scope: string; field: string; value: LayoutValue; entryId?: string }
+export type LayoutEntry = { id: string; layoutList?: string }
+
+const layoutScopeSyntax = '[a-z][a-z0-9-]+(?:\\.[a-z0-9-]+)+/[a-z][a-z0-9-]{0,63}'
+export const layoutScopePattern = new RegExp(`^${layoutScopeSyntax}$`)
+const layoutListPattern = new RegExp(`^${layoutScopeSyntax}/[a-z][a-z0-9-]{0,63}$`)
+export function isListPlacement(value: unknown) {
+  return typeof value === 'string' && layoutListPattern.test(value)
+}
+
+export function listKindOf(section: LayoutSection): ListKind | undefined {
+  if (section.kind === 'list') return section.source
+  if (section.kind === 'standard' && isListKind(section.id)) return section.id
+}
+
+export function listPlacement(scope: string, section: ListSection) {
+  return `${scope}/${section.id}`
+}
+
+export function belongsToList(layout: SheetLayout | undefined, scope: string, kind: ListKind, entry: LayoutEntry, list?: string) {
+  if (!entry.layoutList) return list === undefined
+  if (list !== undefined) return entry.layoutList === list
+  return !layout?.sections.some((section) =>
+    section.kind === 'list' && section.source === kind && listPlacement(scope, section) === entry.layoutList)
+}
 
 export const layoutId = /^[a-z][a-z0-9-]{0,63}$/
 
@@ -58,13 +93,14 @@ export function visibleIn(visibility: Visibility, mode: SheetMode) {
   return visibility === 'both' || visibility === mode
 }
 
-export function readLayoutValue(values: SavedLayoutValue[] | undefined, scope: string, field: LayoutField): LayoutValue | undefined {
-  const value = values?.find((entry) => entry.scope === scope && entry.field === field.id)?.value
+export function readLayoutValue(values: SavedLayoutValue[] | undefined, scope: string, field: LayoutField, entryId?: string): LayoutValue | undefined {
+  const value = values?.find((entry) => entry.scope === scope && entry.field === field.id && entry.entryId === entryId)?.value
   if (field.kind === 'checkbox') return typeof value === 'boolean' ? value : undefined
   if (field.kind === 'number') return typeof value === 'number' ? value : undefined
   return typeof value === 'string' ? value : undefined
 }
 
-export function setLayoutValue(values: SavedLayoutValue[] = [], scope: string, field: string, value: LayoutValue) {
-  return [...values.filter((entry) => entry.scope !== scope || entry.field !== field), { scope, field, value }]
+export function setLayoutValue(values: SavedLayoutValue[] = [], scope: string, field: string, value: LayoutValue, entryId?: string) {
+  return [...values.filter((entry) => entry.scope !== scope || entry.field !== field || entry.entryId !== entryId),
+    { scope, field, value, ...(entryId !== undefined && { entryId }) }]
 }

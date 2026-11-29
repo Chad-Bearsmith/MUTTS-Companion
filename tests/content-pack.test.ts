@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { inspectContentPack, readContentPack, reviewPackInstallation, validateContentPack } from '../src/library/content-pack.ts'
 import type { ContentPack } from '../src/library/content-pack.ts'
 import { reviewCharacterPacks } from '../src/library/character-packs.ts'
+import { belongsToList, listPlacement } from '../src/domain/sheet-layout.ts'
 
 const example = JSON.parse(readFileSync(new URL('../data/examples/content-pack.json', import.meta.url), 'utf8'))
 const core = JSON.parse(readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'))
@@ -58,7 +59,7 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   }
   assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
   assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
-  assert.throws(() => inspect({ ...example, schemaVersion: 4 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 5 }), /unsupported schema version/)
   assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag, condition, or sheet type/)
   assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
   assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
@@ -148,13 +149,27 @@ test('character picks exact dependencies and preserves version locks from linked
   ])
 })
 
-test('the downloadable schema 3 sample supports both bases and rejects extra or conflicting layout definitions', () => {
+test('the downloadable schema 4 sample supports both bases and rejects extra or conflicting layout definitions', () => {
   const file = new URL('../data/examples/sheet-layout-pack.json', import.meta.url)
   const sample = JSON.parse(readFileSync(file, 'utf8'))
   const validated = validateContentPack(sample)
   assert.deepEqual(validated.sheetTypes?.map(({ base }) => base), ['character', 'enemy'])
   assert.deepEqual(validated.sheetTypes?.[0].layout?.hiddenPlayControls, ['damage'])
-  const custom = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === 'profile')
-  custom.fields.push(custom.fields[0])
+  const layout = validated.sheetTypes?.[0].layout
+  const secondary = layout?.sections.find((section) => section.kind === 'list')
+  assert.ok(secondary && layout)
+  const scope = 'example.table/ally'
+  const key = listPlacement(scope, secondary)
+  const entry = { id: 'skill', layoutList: key }
+  assert.equal(belongsToList(layout, scope, 'skills', entry, key), true)
+  assert.equal(belongsToList(layout, scope, 'skills', entry), false)
+  assert.equal(belongsToList({ ...layout, sections: layout.sections.filter((section) => section.id !== secondary.id) },
+    scope, 'skills', entry), true)
+  assert.equal(belongsToList(layout, 'example.table/rival', 'skills', entry), true)
+
+  assert.throws(() => validateContentPack({ ...sample, schemaVersion: 3 }), /invalid or unsupported fields/)
+  const standard = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === 'skills')
+  const duplicate = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === secondary.id)
+  duplicate.fields.push(standard.entryFields[0])
   assert.throws(() => validateContentPack(sample), /invalid or unsupported fields/)
 })

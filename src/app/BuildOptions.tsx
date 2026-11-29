@@ -1,3 +1,4 @@
+import type { ListRender } from './SheetLayoutView'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useState } from 'react'
 import { resetScopes } from '../domain/play'
@@ -63,15 +64,16 @@ export function CharacterArt({ art, description, onChange, onDescriptionChange, 
   )
 }
 
-export function BuildCounters({ state, skill, activeSkills, onChange }: {
+export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
   state: EntityPlay
   skill?: { id: string; name: string }
   activeSkills?: ReadonlySet<string>
+  list?: ListRender
   onChange: (state: EntityPlay) => void
 }) {
   const skillId = skill?.id ?? null
   const names = useDraftNameOrder()
-  const counters = state.trackers.filter((tracker) => !tracker.automatic && (tracker.skillId === skillId ||
+  const counters = state.trackers.filter((tracker) => !tracker.automatic && (!list || list.contains(tracker)) && (tracker.skillId === skillId ||
     (activeSkills && tracker.skillId !== null && !activeSkills.has(tracker.skillId))))
 
   function update(tracker: SkillTracker) {
@@ -99,6 +101,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
             <PlayNumber live label="Reset Value" value={tracker.resetTo ?? 0}
               onChange={(resetTo) => update({ ...tracker, resetTo })}
               onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />
+            {list?.entryFields(tracker.id)}
             <button className="secondary-button" type="button" onClick={() =>
               onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
             }>Remove Counter</button>
@@ -106,7 +109,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
         </details>
       ))}
       <div><button className="secondary-button" type="button" onClick={() => {
-        const tracker: SkillTracker = { id: crypto.randomUUID(), name: '', skillId, skillName: skill?.name ?? '', count: 0, scope: 'Manual' }
+        const tracker: SkillTracker = { id: crypto.randomUUID(), ...(list?.listKey && { layoutList: list.listKey }), name: '', skillId, skillName: skill?.name ?? '', count: 0, scope: 'Manual' }
         onChange({ ...state, trackers: [...state.trackers, tracker] })
       }}>{skill ? 'Add Counter' : 'Add General Counter'}</button></div>
     </div>

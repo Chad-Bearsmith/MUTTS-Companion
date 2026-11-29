@@ -20,16 +20,27 @@ The Sheet Layout Editor is in **Companion: Library & Content → Content Packs**
 6. Open **Play Tracker Visibility** to control Damage Value, Defeated, Action Points, and threshold display individually. These choices affect presentation. Damage, defeat, Action Points, and thresholds still follow the base rules. Build keeps access to the trackers.
 7. Use **Preview Build** and **Preview Play** to check where items appear on a sample sheet. Select **Download Pack** to keep a portable JSON file. Select **Review Pack** to check the draft and install it on this device. Download before leaving the editor to keep a copy for later editing.
 
+## Extend or duplicate a section
+
+- Open a built-in section in the editor and use **Add Field** under **Section Fields**. This creates one value per sheet for that section. The built-in controls stay available in Build. **Show in Play** controls the visibility of the section.
+- In **Skills**, **Flaws**, **Banes**, **Boons**, or **General Counters**, use **Add Skill Field**, **Add Flaw Field**, **Add Bane Field**, **Add Boon Field**, or **Add Counter Field** for an input on every entry in that list. Each Skill, Flaw, Bane, Boon, or general counter stores its own value. The editor preview includes sample entries for sections with entry fields. Open a sample entry to see the fields.
+- Use **Duplicate Section** on a custom section or a list. The editor inserts a copy directly below the original and names it **Skills Copy**, **Skills Copy 2**, or the equivalent for that section. Rename it under **Section Title**. A copy has its own field IDs and an empty list to fill. Use the copy's own Add button to create entries for it. General Counters are editable in their section in Build on sheets with a custom layout.
+- Skills and conditions in every list still participate in the character's calculations, Improvement, and cleanup. Automatically generated Banes, Boons, and Skill counters stay with their standard sections or parent Skills. Single-instance controls such as Health and Wealth remain on the original sheet block. Use **Duplicate Custom Fields** to copy the extra inputs attached to one of those blocks.
+- Removing a copied list from a new pack version places its existing entries back in the matching standard section. Reusing the copied list's stable ID in a later version brings them back to that list. Hidden and removed custom fields keep their saved data.
+
+In the downloadable **Allies** example, **Skill Plan** is shared by the Skills section and **Training Notes** appear on each Skill. **Specialty Skills** is a separate list with its own **Specialty Plan** and per-Skill **Practice Goal**.
+
 ## Publish an update
 
 Use the same pack ID and sheet type ID to make a new version of a type. Give any changed pack a new content version, such as 2.0.1. Changing an existing file under an already installed ID and version is blocked. Newly created sheets use the newest installed version. Existing sheets keep the version they were created with or last selected. To try an update on an existing sheet, export it first, then pick the new version under **Build → Settings → Sheet Type** and save. Changing the field label, section, order, or visibility preserves values. A field type change can make the old value unavailable for display. Restoring the old type and ID exposes a compatible value if it has not been overwritten.
 
 ## JSON reference
 
-Schema 3 extends schema 2. A pack includes its manifest, `tags`, `conditions`, and `sheetTypes` arrays. A sheet type has `id`, `name`, `plural`, `base` (`character` or `enemy`), and optionally `layout`. Earlier Schema 1 and 2 packs still import.
+Schema 4 extends schema 3 with extra fields on standard sections, per-entry fields, and independent lists. A pack includes its manifest, `tags`, `conditions`, and `sheetTypes` arrays. A sheet type has `id`, `name`, `plural`, `base` (`character` or `enemy`), and optionally `layout`. Earlier schema 1 through 3 packs still import.
 
 - A layout has `sections` in display order and a `hiddenPlayControls` array. Supported tracker IDs are `damage`, `defeatThreshold`, `defeated`, `ap`, and `apThreshold`.
 - A standard section has `kind: "standard"`, its built-in `id`, and `showInPlay`. Omitted standard sections are appended in default order. The built-in IDs are `identity`, `enemy`, `art`, `universal`, `trackers`, `wealth`, `skills`, `flaws`, `banes`, `boons`, `counters`, `cleanup`, and `settings`. Only blocks applicable to the selected mode and sheet are shown. Build manages general counters in Settings.
+- In schema 4, standard sections also accept optional `fields`. Skills, Flaws, Banes, Boons, and General Counters also accept `entryFields`. A duplicate list has `kind: "list"`, an independent `id`, `source` (`skills`, `flaws`, `banes`, `boons`, or `counters`), `title`, `showInPlay`, `fields`, and `entryFields`.
 - A custom section has `kind: "custom"`, `id`, `title`, `visibility`, and ordered `fields`. A field has `id`, `label`, `kind`, `visibility`, `help`, and `options`. Use an empty options array except for dropdowns.
 - Visibility values are `both`, `build`, `play`, and `hidden`. Field kinds are `text`, `textarea`, `number`, `checkbox`, and `select`. IDs use lower-case letters, digits, or hyphens, start with a letter, and have up to 64 characters. Field IDs must be unique across all sections of a sheet type.
 

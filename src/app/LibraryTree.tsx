@@ -12,7 +12,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
   tab: string
   sheets: Character[]
   folders: LibraryFolder[]
-  headingRef: Ref<HTMLHeadingElement>
+  headingRef: Ref<HTMLElement>
   onDirtyChange: (dirty: boolean) => void
   onSave: (before: LibraryNode[], next: LibraryNode[], revisions: ReadonlyMap<string, number>) => Promise<void>
 }) {
@@ -40,7 +40,6 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
   const revisions = () => new Map(sheets.map(({ id, revision }) => [id, revision]))
   const browsing = !draft && !busy
   const dirty = !!draft && draft.nodes !== draft.before
-  const sheetCount = nodes.filter(({ kind }) => kind === 'sheet').length
   const subtree = prompt?.node?.kind === 'folder' ? descendants(nodes, prompt.node.id) : []
   const subtreeSheets = subtree.filter(({ kind }) => kind === 'sheet').length
   const subtreeFolders = subtree.length - subtreeSheets
@@ -177,7 +176,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
       const expanded = open.includes(id)
       const active = target?.anchor === id ? target.position : undefined
       return <li key={id} className="library-node">
-        <div className="library-row" data-library-drop={id} data-kind={kind} data-target={active}
+        <div className="library-row" data-library-drop={id} data-kind={kind} data-nested={depth > 0 || undefined} data-target={active}
           style={{ paddingInlineStart: Math.min(depth, 5) * 10 }}>
           {draft && <button type="button" className="secondary-button drag-handle" aria-label={`Drag ${name}`}
             aria-pressed={selection === id} disabled={busy}
@@ -223,11 +222,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
     : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder & Keep Contents'
       : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
 
-  return <section className="library" aria-labelledby="library-title">
-    <div className="section-title">
-      <h1 id="library-title" className="section-heading" ref={headingRef} tabIndex={-1}>Your Library</h1>
-      <span>{sheetCount} {sheetCount === 1 ? 'sheet' : 'sheets'}</span>
-    </div>
+  return <section className="library" aria-label="Your Library" ref={headingRef} tabIndex={-1}>
     <div className="inline-actions library-toolbar">
       {draft ? <>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>

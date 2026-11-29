@@ -40,6 +40,7 @@ export interface ManualTag {
 
 interface SkillFields {
   id: string
+  layoutList?: string
   name: string
   description: string
   buildPoints: number | null
@@ -62,6 +63,7 @@ export type Skill = SubordinateSkill | IndependentSkill
 
 export interface Flaw {
   id: string
+  layoutList?: string
   name: string
   description: string
   flawPoints: number | null

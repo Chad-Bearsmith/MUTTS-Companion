@@ -1,5 +1,6 @@
+import type { ListRender } from './SheetLayoutView'
 import { useId, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { effectDisplayName } from '../domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '../domain/play'
 import { conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
@@ -57,13 +58,14 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, targets, bindings, sources, update, remove }: {
+function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields }: {
   effect: Effect
   targets: Targets
   bindings: BindingOptions
   sources: readonly string[]
   update: (change: (effect: Effect) => Effect) => void
   remove: () => void
+  entryFields?: ReactNode
 }) {
   const [editing, setEditing] = useState(false)
   const { kind } = effect
@@ -152,6 +154,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove }: {
                   disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />
               </div>
             </div>
+            {entryFields}
             {!effect.automatic && <div className="inline-actions">
               <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : `Edit ${kind}`}</button>
               <button className="secondary-button" type="button" onClick={remove}>Remove {kind}</button>
@@ -224,7 +227,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
     <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">{fields}</form>
 }
 
-function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild }: {
+function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild, list }: {
   state: EntityPlay
   edit: EditEntity
   targets: Targets
@@ -234,9 +237,10 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   isStatic: boolean
   canAdd?: boolean
   inBuild: boolean
+  list: ListRender
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
-  const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic), effectDisplayName)
+  const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic && list.contains(item)), effectDisplayName)
   const [adding, setAdding] = useState(false)
   const promptId = useId()
 
@@ -252,14 +256,14 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
     <section className="sheet-group condition-group">
       <h3>{singular}s</h3>
       {(effects.length > 0 || canAdd) && <div className="sheet-fields">
-        {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources}
+        {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources} entryFields={list.entryFields(effect.id)}
           update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
           } />)}
         {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
           onClick={() => setAdding(!adding)}>Add {singular}</button>}
         {canAdd && adding && <AddConditionPrompt id={promptId} inBuild={inBuild} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
-          edit((current) => ({ ...current, effects: [...current.effects, effect] }))
+          edit((current) => ({ ...current, effects: [...current.effects, list.listKey ? { ...effect, layoutList: list.listKey } : effect] }))
           setAdding(false)
         }} />}
       </div>}
@@ -267,19 +271,22 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   )
 }
 
-export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, only, inBuild = false }: {
-  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]; showStaticAddButtons: boolean; only?: Effect['kind']; inBuild?: boolean
+export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, kind, list, inBuild = false }: {
+  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
+  showStaticAddButtons: boolean; kind: Effect['kind']; list: ListRender; inBuild?: boolean
 }) {
-  return (only ? [only] : ['Bane', 'Boon'] as const).map((kind) => (
-    <section key={kind} className="sheet-fields condition-sections" aria-labelledby={`conditions-${kind}`}>
-      <h2 id={`conditions-${kind}`}>{kind}s</h2>
-      <ConditionGroup inBuild={inBuild} state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic canAdd={showStaticAddButtons} />
-      <ConditionGroup inBuild={inBuild} state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={false} />
-    </section>
-  ))
+  const shared = { inBuild, state, edit, targets, bindings, sources, kind, list }
+  return <section className="sheet-fields condition-sections" aria-labelledby={list.headingId}>
+    <h2 id={list.headingId}>{list.title}</h2>
+    {list.fields}
+    <ConditionGroup {...shared} isStatic canAdd={showStaticAddButtons} />
+    <ConditionGroup {...shared} isStatic={false} />
+  </section>
 }
 
-export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edit: EditEntity }) {
+export function PlayCounters({ trackers, edit, entryFields }: {
+  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode
+}) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
       ...current,
@@ -296,6 +303,7 @@ export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edi
       <PlayNumber label="Count" value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
         onChange={(count) => update(tracker.id, () => count)}
         onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />
+      {entryFields?.(tracker.id)}
     </fieldset>
   ))
 }

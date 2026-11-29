@@ -1,5 +1,5 @@
-import { setLayoutValue } from '../domain/sheet-layout'
-import type { LayoutValue } from '../domain/sheet-layout'
+import { belongsToList, listKindOf, listPlacement, setLayoutValue, visibleIn } from '../domain/sheet-layout'
+import type { LayoutEntry, LayoutValue, ListKind } from '../domain/sheet-layout'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 import { isEnemy, sheetTypeKey, sheetTypeOptionKey } from '../domain/sheet-type'
@@ -201,29 +201,68 @@ export function savePlay(
   })
 }
 
-export function saveCustomField(id: string, typeKey: string, field: string, value: LayoutValue): Promise<Character> {
-  return transact(characterStore, 'readwrite', (store, done, abort) => {
+function layoutEntries(kind: ListKind, sheet: CharacterSheet, play?: PlayState): readonly LayoutEntry[] {
+  switch (kind) {
+    case 'skills': return sheet.skills
+    case 'flaws': return sheet.flaws
+    case 'banes': return play?.root.effects.filter(({ kind }) => kind === 'Bane') ?? []
+    case 'boons': return play?.root.effects.filter(({ kind }) => kind === 'Boon') ?? []
+    case 'counters': return play?.root.trackers.filter(({ skillId }) =>
+      skillId !== 'health' && skillId !== 'stamina' && !sheet.skills.some(({ id }) => id === skillId)) ?? []
+  }
+}
+
+export function saveCustomField(id: string, typeKey: string, field: string, value: LayoutValue, entryId?: string): Promise<Character> {
+  return transactStores([characterStore, contentPackStore], 'readwrite', (transaction, done, abort) => {
+    const store = transaction.objectStore(characterStore)
     const request = store.get(id)
     request.onsuccess = () => {
       const saved = request.result as Character | undefined
       const sheet = saved?.sheet
       const type = sheet?.sheetType
-      const layout = typeof type === 'object' && type.definition.layout
-      const definition = layout ? layout.sections.flatMap((section) => section.kind === 'custom' &&
-        (section.visibility === 'play' || section.visibility === 'both') ? section.fields : [])
-        .find((entry) => entry.id === field && (entry.visibility === 'play' || entry.visibility === 'both')) : undefined
-      if (!saved || !sheet || typeof type !== 'object' ||
-        typeKey !== sheetTypeOptionKey(type) || !definition || !isLayoutValue(value) ||
+      const stale = new CharacterChangedError('This field changed. Reopen the sheet before editing it.')
+      if (!saved || !sheet || typeof type !== 'object' || typeKey !== sheetTypeOptionKey(type) || !isLayoutValue(value)) {
+        abort(stale)
+        return
+      }
+      const layout = type.definition.layout
+      const scope = sheetTypeKey(type)
+      const section = layout?.sections.find((item) => {
+        if (item.kind === 'custom' ? !visibleIn(item.visibility, 'play') : !item.showInPlay) return false
+        if (item.kind === 'standard' && (item.id === 'identity' || item.id === 'settings')) return false
+        const fields = entryId && item.kind !== 'custom' ? item.entryFields : entryId ? undefined : item.fields
+        return fields?.some((definition) => definition.id === field && visibleIn(definition.visibility, 'play'))
+      })
+      const definition = (entryId && section?.kind !== 'custom' ? section?.entryFields : section?.fields)?.find(({ id }) => id === field)
+      if (!section || !definition ||
         (definition.kind === 'checkbox' ? typeof value !== 'boolean' :
           definition.kind === 'number' ? typeof value !== 'number' && value !== '' : typeof value !== 'string') ||
         (definition.kind === 'select' && value !== '' && !definition.options.includes(String(value)))) {
-        abort(new CharacterChangedError('This field changed. Reopen the sheet before editing it.'))
+        abort(stale)
         return
       }
-      const record = { ...saved, revision: saved.revision + 1, updatedAt: new Date().toISOString(),
-        sheet: { ...sheet, layoutValues: setLayoutValue(sheet.layoutValues, sheetTypeKey(type), field, value) } }
-      store.put(record)
-      done(record)
+
+      const write = (play = saved.play) => {
+        if (entryId) {
+          const kind = listKindOf(section)
+          const list = section.kind === 'list' ? listPlacement(scope, section) : undefined
+          const entry = kind && layoutEntries(kind, sheet, play).find(({ id }) => id === entryId)
+          if (!kind || !entry || !belongsToList(layout, scope, kind, entry, list)) {
+            abort(stale)
+            return
+          }
+        }
+        const record = { ...saved, revision: saved.revision + 1, updatedAt: new Date().toISOString(),
+          sheet: { ...sheet, layoutValues: setLayoutValue(sheet.layoutValues, scope, field, value, entryId) } }
+        store.put(record)
+        done(record)
+      }
+
+      const kind = listKindOf(section)
+      if (entryId?.startsWith('auto:') && kind && !layoutEntries(kind, sheet, saved.play).some(({ id }) => id === entryId)) {
+        const packs = transaction.objectStore(contentPackStore).getAll()
+        packs.onsuccess = () => write(resolveCorePlay(saved.play ?? emptyPlay(), sheet, packs.result as ContentPack[]))
+      } else write()
     }
   })
 }

@@ -10,7 +10,9 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
     const link = libraries.getByRole('link', { name: tab, exact: true })
     await link.click()
     await expect(link).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('heading', { level: 1, name: 'Your Library', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your Library', exact: true })).toHaveCount(0)
+    await expect(page.getByText('0 sheets', { exact: true })).toHaveCount(0)
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(54)
     await expect(page.getByRole('heading', { name: tab, exact: true })).toHaveCount(0)
     const library = await page.getByRole('region', { name: 'Your Library' }).boundingBox()
     const create = await page.getByRole('region', { name: `New ${type}` }).boundingBox()
@@ -21,29 +23,26 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   await expect(footer.getByRole('link', { name: 'Companion: Library & Content', exact: true })).toHaveAttribute('href', '#/system')
   await expect(footer.getByRole('link', { name: 'MUTTS - Modular Universal Tag-based Tabletop System', exact: true }))
     .toHaveAttribute('href', 'https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing')
-  const footerRow = page.getByRole('group', { name: 'Reference links and storage information' })
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
-    const footerLayout = await footerRow.evaluate((row) => {
-      const items = Array.from(row.querySelectorAll('a, p'))
-      const centers = items.map((item) => {
-        const { top, height } = item.getBoundingClientRect()
-        return Math.round(top + height / 2)
-      })
-      row.scrollLeft = row.scrollWidth
-      const note = items.at(-1)?.getBoundingClientRect()
+    const footerLayout = await page.getByRole('contentinfo').evaluate((footer) => {
+      const [help, content, rulebook] = [...footer.querySelectorAll('a')].map((link) => link.getBoundingClientRect())
+      const notice = footer.querySelector('p')!.getBoundingClientRect()
       return {
-        lines: new Set(centers).size,
+        firstRowAligned: help.top === content.top,
+        rulebookGap: rulebook.top - Math.max(help.bottom, content.bottom),
+        noticeGap: notice.top - rulebook.bottom,
+        footerFits: footer.scrollWidth === footer.clientWidth,
         pageWidth: document.documentElement.scrollWidth,
-        footerScroll: row.scrollLeft,
-        noteRight: note?.right,
       }
     })
-    expect(footerLayout.lines).toBe(1)
+    expect(footerLayout.firstRowAligned).toBe(true)
+    expect(footerLayout.rulebookGap).toBeGreaterThanOrEqual(0)
+    expect(footerLayout.rulebookGap).toBeLessThan(8)
+    expect(footerLayout.noticeGap).toBeGreaterThanOrEqual(0)
+    expect(footerLayout.noticeGap).toBeLessThan(8)
+    expect(footerLayout.footerFits).toBe(true)
     expect(footerLayout.pageWidth).toBe(width)
-    expect(footerLayout.noteRight).toBeLessThanOrEqual(width)
-    if (width === 320) expect(footerLayout.footerScroll).toBeGreaterThan(0)
-    else expect(footerLayout.footerScroll).toBe(0)
   }
   await page.setViewportSize({ width: 360, height: 800 })
   await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')

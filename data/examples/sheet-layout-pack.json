@@ -1,11 +1,11 @@
 {
   "format": "mutts-content-pack",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "manifest": {
     "packId": "example.table",
     "displayName": "Example Table Pack",
     "kind": "custom",
-    "contentVersion": "2.0.0",
+    "contentVersion": "2.1.0",
     "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
     "source": {
       "title": "MUTTS Companion sheet layout example",
@@ -113,7 +113,54 @@
           {
             "kind": "standard",
             "id": "skills",
-            "showInPlay": true
+            "showInPlay": true,
+            "fields": [
+              {
+                "id": "skill-plan",
+                "label": "Skill Plan",
+                "kind": "textarea",
+                "visibility": "both",
+                "help": "Record one plan for this Skills section.",
+                "options": []
+              }
+            ],
+            "entryFields": [
+              {
+                "id": "training-notes",
+                "label": "Training Notes",
+                "kind": "textarea",
+                "visibility": "both",
+                "help": "Track the training of this individual Skill.",
+                "options": []
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "id": "specialty-skills",
+            "source": "skills",
+            "title": "Specialty Skills",
+            "showInPlay": true,
+            "fields": [
+              {
+                "id": "specialty-plan",
+                "label": "Specialty Plan",
+                "kind": "textarea",
+                "visibility": "both",
+                "help": "Record one plan for the Specialty Skills list.",
+                "options": []
+              }
+            ],
+            "entryFields": [
+              {
+                "id": "practice-goal",
+                "label": "Practice Goal",
+                "kind": "text",
+                "visibility": "both",
+                "help": "Record a goal for the selected Specialty Skill.",
+                "options": []
+              }
+            ]
           },
           {
             "kind": "standard",

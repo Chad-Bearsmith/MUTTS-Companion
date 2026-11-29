@@ -1,5 +1,6 @@
 import { setLayoutValue } from '../domain/sheet-layout'
 import { SheetLayoutView } from './SheetLayoutView'
+import type { SheetListRenderers } from './SheetLayoutView'
 import type { EditEntity } from './EffectAndCounters'
 import { Conditions } from './EffectAndCounters'
 import { PlayCleanup, PlayControls } from './PlayControls'
@@ -16,7 +17,7 @@ import { BuildCounters, CharacterArt } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
@@ -51,8 +52,8 @@ function newTag(category: TagCategory | null = null): ManualTag {
 }
 
 function selectFunction(skill: Skill, kind: SkillFunction): Skill {
-  const { id, name, description, buildPoints, tags } = skill
-  const common = { id, name, description, buildPoints, tags }
+  const { id, name, description, buildPoints, tags, layoutList } = skill
+  const common = { id, name, description, buildPoints, tags, ...(layoutList && { layoutList }) }
   return kind === 'Passive'
     ? { ...common, function: kind, magnitude: null, remainder: null }
     : { ...common, function: kind, total: skill.function === 'Passive' ? null : skill.total }
@@ -228,7 +229,7 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents }: {
+function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields }: {
   skill: Skill
   functions: readonly SkillFunction[]
   subordinate: boolean
@@ -238,6 +239,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   state: EntityPlay
   onSettingsChange: Change<EntityPlay>
   draftEvents: DraftEvents
+  entryFields?: ReactNode
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
@@ -290,6 +292,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
         <hr className="sheet-divider" />
         {counters.map(({ id, name, resetTo, scope }) => <p className="sheet-note" key={id}>{name} counter · Maximum {resetTo} · {scope}</p>)}
         <BuildCounters state={state} skill={skill} onChange={onSettingsChange} />
+        {entryFields}
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <hr className="sheet-divider" />
         <button type="button" className="secondary-button" onClick={() => {
@@ -300,8 +303,8 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   )
 }
 
-function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
-  flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents
+function FlawFields({ flaw, onChange, onRemove, draftEvents, entryFields }: {
+  flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw, installed)
@@ -339,6 +342,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
         <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
         <hr className="sheet-divider" />
+        {entryFields}
         <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>
@@ -509,6 +513,50 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   const conditions = { state, edit: editRoot, inBuild: true, targets: skillTargets(skills), bindings,
     sources: [...skills, ...flaws].map(({ name }) => name), showStaticAddButtons: sheet.showStaticAddButtons === true }
 
+  const activeSkillIds = new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])
+  const lists: SheetListRenderers = {
+    skills: ({ title, headingId, listKey, fields, entryFields, contains }) => <section className="sheet-fields" aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
+      {fields}
+      {names.sort(skills.filter(contains)).map((skill) => (
+        <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
+          hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
+          onChange={(value) => updateSkills(updateEntry(skills, value))}
+          onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
+          entryFields={entryFields(skill.id)}
+        />
+      ))}
+      <button type="button" className="secondary-button" onClick={() =>
+        updateSkills([...skills, {
+          id: crypto.randomUUID(), ...(listKey && { layoutList: listKey }), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
+        }])
+      }>Add Skill</button>
+    </section>,
+    flaws: ({ title, headingId, listKey, fields, entryFields, contains }) => <section className="sheet-fields" aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
+      {fields}
+      {names.sort(flaws.filter(contains)).map((flaw) => (
+        <FlawFields key={flaw.id} flaw={flaw} draftEvents={names.events(flaw)}
+          onChange={(value) => updateFlaws(updateEntry(flaws, value))}
+          onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
+          entryFields={entryFields(flaw.id)}
+        />
+      ))}
+      <button type="button" className="secondary-button" onClick={() =>
+        updateFlaws([...flaws, {
+          id: crypto.randomUUID(), ...(listKey && { layoutList: listKey }), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
+        }])
+      }>Add Flaw</button>
+    </section>,
+    banes: (list) => layout && <Conditions {...conditions} kind="Bane" list={list} />,
+    boons: (list) => layout && <Conditions {...conditions} kind="Boon" list={list} />,
+    counters: (list) => layout && <section className="sheet-fields" aria-labelledby={list.headingId}>
+      <h2 id={list.headingId}>{list.title}</h2>
+      {list.fields}
+      <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} list={list} />
+    </section>,
+  }
+
   return (
     <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected, bindings }}>
     <form className="sheet-form" aria-busy={saving} onSubmit={save} onInvalid={(event) => {
@@ -521,9 +569,9 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
-        <SheetLayoutView layout={layout} mode="build" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues}
-          onChange={(field, value) => setSheet((current) => ({
-            ...current, layoutValues: setLayoutValue(current.layoutValues, sheetTypeKey(current.sheetType), field.id, value),
+        <SheetLayoutView layout={layout} mode="build" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues} lists={lists}
+          onChange={(field, value, entryId) => setSheet((current) => ({
+            ...current, layoutValues: setLayoutValue(current.layoutValues, sheetTypeKey(current.sheetType), field.id, value, entryId),
           }))} standard={{
         identity: !independent && <section className="panel sheet-fields" aria-label="Character details">
           <label>{sheetTypeName(sheet.sheetType)} Name
@@ -580,37 +628,6 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
             onChange={(wealth) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth }))}
             onStep={(delta) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth: stepValue(current?.wealth ?? 0, delta) }))} />
         </section>,
-        skills: <section className="sheet-fields" aria-labelledby="skill-edit">
-          <h2 id="skill-edit">Skills</h2>
-          {names.sort(skills).map((skill) => (
-            <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
-              hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
-              onChange={(value) => updateSkills(updateEntry(skills, value))}
-              onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
-            />
-          ))}
-          <button type="button" className="secondary-button" onClick={() =>
-            updateSkills([...skills, {
-              id: crypto.randomUUID(), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
-            }])
-          }>Add Skill</button>
-        </section>,
-        flaws: <section className="sheet-fields" aria-labelledby="flaw-edit">
-          <h2 id="flaw-edit">Flaws</h2>
-          {names.sort(flaws).map((flaw) => (
-            <FlawFields key={flaw.id} flaw={flaw} draftEvents={names.events(flaw)}
-              onChange={(value) => updateFlaws(updateEntry(flaws, value))}
-              onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
-            />
-          ))}
-          <button type="button" className="secondary-button" onClick={() =>
-            updateFlaws([...flaws, {
-              id: crypto.randomUUID(), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
-            }])
-          }>Add Flaw</button>
-        </section>,
-        banes: layout && <Conditions {...conditions} only="Bane" />,
-        boons: layout && <Conditions {...conditions} only="Boon" />,
         cleanup: layout && <PlayCleanup play={playDraft} sheet={sheet} installed={installed ?? []} revision={character.revision}
           save={(change) => setDraftPlay((current) => change(current ?? emptyPlay()))} />,
         settings: <section className="sheet-fields" aria-labelledby="settings-title">
@@ -664,8 +681,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                   if (entity) updateEntity({ ...entity, showStaticAddButtons })
                   else setSheet({ ...sheet, showStaticAddButtons })
                 }} />
-              <BuildCounters state={state} activeSkills={new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])}
-                onChange={updateSettings} />
+              {!layout && <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} />}
             </div>
           </details>
         </section>,

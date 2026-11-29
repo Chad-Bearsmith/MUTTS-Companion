@@ -19,6 +19,7 @@ import type { Character } from '../domain/character'
 import { isEnemy, sheetTypeKey } from '../domain/sheet-type'
 import type { LayoutValue } from '../domain/sheet-layout'
 import { SheetLayoutView } from './SheetLayoutView'
+import type { SheetListRenderers } from './SheetLayoutView'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
 import { alphabetical } from './alphabetical'
@@ -110,7 +111,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   character: Character
   independent?: IndependentSkill
   onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
-  onLayoutChange?: (field: string, value: LayoutValue) => Promise<void>
+  onLayoutChange?: (field: string, value: LayoutValue, entryId?: string) => Promise<void>
 }) {
   const [error, setError] = useState('')
   const [installed, setInstalled] = useState<ContentPack[]>([])
@@ -159,13 +160,113 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   const layout = !independent && typeof sheet.sheetType === 'object' ? sheet.sheetType.definition.layout : undefined
   const conditions = { state, edit, targets, bindings, sources, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
+  const lists: SheetListRenderers = {
+    skills: ({ title, headingId, fields, entryFields, contains }) => {
+      const listed = skills.filter(contains)
+      return <section className="sheet-fields" aria-labelledby={headingId}>
+        <h2 id={headingId}>{title}</h2>
+        {fields}
+        {!listed.length && <p className="sheet-note">Add Skills in Build.</p>}
+        {skillFunctions.map((kind) => {
+          const group = listed.filter((skill) => skill.function === kind)
+          if (!group.length) return null
+          return (
+            <section className="sheet-group" key={kind}>
+              <h3>{kind} Skills</h3>
+              {alphabetical(group, ({ name }) => name).map((skill) => {
+                const tags = orderedTags(skill.tags, categoryOrder[kind])
+                const cost = skillCost(coreReference, skill, installed)
+                const values = skillBase(skill, cost)
+                const scope = skill.function === 'Independent' ? entityPlay(play, skill.id) : state
+                const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, function: skill.function, universal: skill.function === 'Independent' }
+                const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
+                  modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
+                const total = displayedTotal(values.total, value.total)
+                const blocked = tags.some((tag) => {
+                  const id = findLinkedTag(coreReference, tag)?.id
+                  return id === 'reward-independent.no-improvement' || id === 'reward-restriction.no-improvement'
+                })
+                return (
+                  <div className="skill-card" key={skill.id}>
+                    <div className="skill-heading skill-heading-card">
+                      <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
+                      <details className="sheet-item">
+                        <summary>{skillLabel(skill, tags, total, values.magnitude)}</summary>
+                        <SkillDetails skill={skill} tags={tags} values={values} total={total} />
+                        <div className="sheet-fields skill-actions">
+                          {entryFields(skill.id)}
+                          {!cost.result && (values.total !== null || values.magnitude !== null) &&
+                            <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
+                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
+                          <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === skill.id)} edit={edit} />
+                        </div>
+                      </details>
+                    </div>
+                    <ModifierNotes value={value} />
+                    {skill.function === 'Independent' && (
+                      <a className="secondary-button action-link independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
+                        Open {skill.name} Sheet
+                      </a>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )
+        })}
+      </section>
+    },
+    flaws: ({ title, headingId, fields, entryFields, contains }) => {
+      const listed = flaws.filter(contains)
+      return <section className="sheet-fields" aria-labelledby={headingId}>
+        <h2 id={headingId}>{title}</h2>
+        {fields}
+        {!listed.length && <p className="sheet-note">Add Flaws in Build.</p>}
+        {alphabetical(listed, ({ name }) => name).map((flaw) => {
+          const tags = orderedTags(flaw.tags, ['Flaw'])
+          const cost = flawCost(coreReference, flaw, installed)
+          const magnitude = flawStaticMagnitude(flaw, cost)
+          return (
+            <details className="sheet-item" key={flaw.id}>
+              <summary>{flawLabel(flaw, tags, magnitude)}</summary>
+              <div className="sheet-fields">
+                <div className="sheet-grid">
+                  <p>Function <strong>Flaw</strong></p>
+                  <p>Flaw Points <strong>{flaw.flawPoints ?? '—'}</strong></p>
+                  <p>Static Magnitude <strong>{magnitude ?? '—'}</strong></p>
+                </div>
+                {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
+                {flaw.description && <p className="sheet-description">{flaw.description}</p>}
+                {!flaw.bane && <p>No Bane Tag entered.</p>}
+                <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label="Flaw Tags" />
+                {entryFields(flaw.id)}
+              </div>
+            </details>
+          )
+        })}
+      </section>
+    },
+    banes: (list) => <Conditions {...conditions} kind="Bane" list={list} />,
+    boons: (list) => <Conditions {...conditions} kind="Boon" list={list} />,
+    counters: ({ title, headingId, fields, entryFields, listKey, contains }) => {
+      const trackers = orphans.filter(contains)
+      if (!trackers.length && !fields && !listKey) return null
+      return <section className="sheet-fields" aria-labelledby={headingId}>
+        <h2 id={headingId}>{title}</h2>
+        {fields}
+        <PlayCounters trackers={trackers} edit={edit} entryFields={entryFields} />
+        {listKey && !trackers.length && <p className="sheet-note">Add General Counters in Build.</p>}
+      </section>
+    },
+  }
+
   return (
     <section className="sheet-fields play-sheet" aria-label="Character sheet">
       {error && <p className="notice" role="alert">{error}</p>}
-      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues}
-        onChange={(field, value) => {
+      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues} lists={lists}
+        onChange={(field, value, entryId) => {
           setError('')
-          void onLayoutChange?.(field.id, value).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
+          void onLayoutChange?.(field.id, value, entryId).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
         }} standard={{
       art: (art || description) && <section className="panel sheet-fields" aria-label="Art and description">
         {art && <img className="character-art" src={art} alt={`Art for ${independent?.name ?? character.name}`} />}
@@ -206,87 +307,6 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
       wealth: !independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
           onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
-      </section>,
-      skills: <section className="sheet-fields" aria-labelledby="skills-title">
-        <h2 id="skills-title">Skills</h2>
-        {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
-        {skillFunctions.map((kind) => {
-          const group = skills.filter((skill) => skill.function === kind)
-          if (!group.length) return null
-          return (
-            <section className="sheet-group" key={kind}>
-              <h3>{kind} Skills</h3>
-              {alphabetical(group, ({ name }) => name).map((skill) => {
-                const tags = orderedTags(skill.tags, categoryOrder[kind])
-                const cost = skillCost(coreReference, skill, installed)
-                const values = skillBase(skill, cost)
-                const scope = skill.function === 'Independent' ? entityPlay(play, skill.id) : state
-                const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, function: skill.function, universal: skill.function === 'Independent' }
-                const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
-                  modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
-                const total = displayedTotal(values.total, value.total)
-                const blocked = tags.some((tag) => {
-                  const id = findLinkedTag(coreReference, tag)?.id
-                  return id === 'reward-independent.no-improvement' || id === 'reward-restriction.no-improvement'
-                })
-                return (
-                  <div className="skill-card" key={skill.id}>
-                    <div className="skill-heading skill-heading-card">
-                      <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
-                      <details className="sheet-item">
-                        <summary>{skillLabel(skill, tags, total, values.magnitude)}</summary>
-                        <SkillDetails skill={skill} tags={tags} values={values} total={total} />
-                        <div className="sheet-fields skill-actions">
-                          {!cost.result && (values.total !== null || values.magnitude !== null) &&
-                            <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
-                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
-                          <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === skill.id)} edit={edit} />
-                        </div>
-                      </details>
-                    </div>
-                    <ModifierNotes value={value} />
-                    {skill.function === 'Independent' && (
-                      <a className="secondary-button action-link independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
-                        Open {skill.name} Sheet
-                      </a>
-                    )}
-                  </div>
-                )
-              })}
-            </section>
-          )
-        })}
-      </section>,
-      flaws: <section className="sheet-fields" aria-labelledby="flaws-title">
-        <h2 id="flaws-title">Flaws</h2>
-        {!flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
-        {alphabetical(flaws, ({ name }) => name).map((flaw) => {
-          const tags = orderedTags(flaw.tags, ['Flaw'])
-          const cost = flawCost(coreReference, flaw, installed)
-          const magnitude = flawStaticMagnitude(flaw, cost)
-          return (
-            <details className="sheet-item" key={flaw.id}>
-              <summary>{flawLabel(flaw, tags, magnitude)}</summary>
-              <div className="sheet-fields">
-                <div className="sheet-grid">
-                  <p>Function <strong>Flaw</strong></p>
-                  <p>Flaw Points <strong>{flaw.flawPoints ?? '—'}</strong></p>
-                  <p>Static Magnitude <strong>{magnitude ?? '—'}</strong></p>
-                </div>
-                {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
-                {flaw.description && <p className="sheet-description">{flaw.description}</p>}
-                {!flaw.bane && <p>No Bane Tag entered.</p>}
-                <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label="Flaw Tags" />
-              </div>
-            </details>
-          )
-        })}
-      </section>,
-      banes: <Conditions {...conditions} only="Bane" />,
-      boons: <Conditions {...conditions} only="Boon" />,
-      counters: orphans.length > 0 && <section className="sheet-fields" aria-label="General Counters">
-        <h2>General Counters</h2>
-        <PlayCounters trackers={orphans} edit={edit} />
       </section>,
       cleanup: !independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />,
     }} />

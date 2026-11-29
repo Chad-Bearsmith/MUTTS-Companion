@@ -130,11 +130,11 @@ export function App() {
   const characterPath = characterRoute + activeId
   const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
   const canOpen = !!active && (!isIndependentRoute || !!independent)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useRef<HTMLElement>(null)
   const ready = characters !== null || loadError
   const pageTitle = systemPage ? systemTitle : isReference ? helpTitle
     : activeId ? independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? 'Character')
-      : loadError ? 'Your Library' : null
+      : loadError ? 'Library Unavailable' : null
 
   useEffect(() => {
     let disposed = false
@@ -255,7 +255,7 @@ export function App() {
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        {pageTitle && <h1 ref={heading} tabIndex={-1}>{pageTitle}</h1>}
+        {pageTitle && <h1 ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
@@ -277,8 +277,8 @@ export function App() {
           ) : (
             <>
               <PlaySheet key={sheetPath} character={active} independent={independent}
-                onLayoutChange={async (field, value) => {
-                  updateLibrary([await changeLibrary(() => saveCustomField(active.id, sheetTypeOptionKey(active.sheet?.sheetType), field, value))])
+                onLayoutChange={async (field, value, entryId) => {
+                  updateLibrary([await changeLibrary(() => saveCustomField(active.id, sheetTypeOptionKey(active.sheet?.sheetType), field, value, entryId))])
                 }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
@@ -322,16 +322,14 @@ export function App() {
         )}
       </main>
       <footer className="site-footer">
-        <div className="footer-row" tabIndex={0} role="group" aria-label="Reference links and storage information">
-          <nav className="footer-links" aria-label="Reference">
-            <a href="#/help">{helpTitle}</a>
-            <a href="#/system">{systemTitle}</a>
-            <a href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing">
-              MUTTS - Modular Universal Tag-based Tabletop System
-            </a>
-          </nav>
-          <p>Characters are stored in this browser. Clearing site data can remove them.</p>
-        </div>
+        <nav className="footer-links" aria-label="Reference">
+          <a href="#/help">{helpTitle}</a>
+          <a href="#/system">{systemTitle}</a>
+          <a className="footer-rulebook" href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing">
+            MUTTS - Modular Universal Tag-based Tabletop System
+          </a>
+        </nav>
+        <p>Characters are stored in this browser. Clearing site data can remove them.</p>
       </footer>
     </>
   )
