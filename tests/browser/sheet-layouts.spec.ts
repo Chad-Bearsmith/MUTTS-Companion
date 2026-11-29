@@ -6,9 +6,9 @@ import { validateContentPack } from '../../src/library/content-pack'
 test('visual layout editor previews and publishes a versioned example offline, with persistent field values', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 850 })
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'System', exact: true }).click()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
   const guideDownload = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Download Sheet Layout Guide' }).click()
@@ -41,7 +41,7 @@ test('visual layout editor previews and publishes a versioned example offline, w
   await page.getByRole('heading', { name: 'Profile', exact: true }).click()
   await expect(page.getByLabel('Known As', { exact: true })).toHaveValue('Aster')
 
-  await page.getByRole('link', { name: 'System', exact: true }).click()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
   await page.getByRole('button', { name: 'Review Example Table Pack 2.0.0' }).click()
   await page.getByRole('button', { name: 'Edit Sheet Layouts', exact: true }).click()

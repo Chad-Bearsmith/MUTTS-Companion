@@ -1,6 +1,6 @@
 # Custom Sheet Layouts
 
-The Sheet Layout Editor is in **System → Content Packs**. Layouts work offline and use either the standard Character or Enemy rules. A sheet type adds its own library tab. Custom fields store extra information alongside the standard MUTTS controls and calculations.
+The Sheet Layout Editor is in **Companion: Library & Content → Content Packs**. Layouts work offline and use either the standard Character or Enemy rules. A sheet type adds its own library tab. Custom fields store extra information alongside the standard MUTTS controls and calculations.
 
 ## Try the Example Pack
 

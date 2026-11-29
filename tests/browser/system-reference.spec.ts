@@ -5,9 +5,9 @@ import { parseBackup } from '../../src/domain/backup'
 
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'System', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'System', exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Companion: Library & Content', exact: true })).toBeVisible()
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -49,8 +49,8 @@ test('System searches and filters the versioned Tag reference offline at phone w
 
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'System', exact: true }).click()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   const referenceNav = page.getByRole('navigation', { name: 'System reference' })
   const conditionsLink = referenceNav.getByRole('link', { name: 'Banes & Boons', exact: true })
   await conditionsLink.click()
@@ -92,7 +92,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
 
 test('Content packs validates and previews files offline without changing the library', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Existing hero')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -107,7 +107,7 @@ test('Content packs validates and previews files offline without changing the li
 
   const original = await exportLibrary()
   expect(original.map(({ name }) => name)).toEqual(['Existing hero'])
-  await page.getByRole('link', { name: 'System', exact: true }).click()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   const system = page.getByRole('navigation', { name: 'System reference' })
   await system.getByRole('link', { name: 'Content Packs', exact: true }).click()
   await expect(page).toHaveURL(/#\/system\/packs$/)
@@ -152,7 +152,7 @@ test('Content packs validates and previews files offline without changing the li
 
 test('Build Review updates offline and a warning still allows saving', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Build reviewer')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -195,7 +195,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
 test('Build pins a catalog Tag and restores it offline with its cost preview and manual fallback', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Catalog tester')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -293,7 +293,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   try {
     const restore = await fresh.newPage()
     await restore.goto(new URL(page.url()).origin)
-    await expect(restore.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(restore.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await fresh.setOffline(true)
     await restore.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'catalog-tester.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
@@ -343,7 +343,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
 
 test('Uses offers its confirmed range while other linked variables keep guided text entry', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Variable tester')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -391,7 +391,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
 
 test('X Activation prices a nested Tag and keeps its binding after save', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByLabel('Character Name').fill('Nested Tag Tester')
   await page.getByRole('button', { name: 'Create Character' }).click()

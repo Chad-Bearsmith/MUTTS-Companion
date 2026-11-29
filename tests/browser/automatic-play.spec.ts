@@ -12,7 +12,7 @@ async function addTag(skill: Locator, id: string) {
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Scout')
   await page.getByRole('button', { name: 'Create Character' }).click()

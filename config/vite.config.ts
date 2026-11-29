@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 
+const buildVersion = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  .match(/Current Build: `MUTTS Companion (\[v\.\d+\])`/)?.[1]
+if (!buildVersion) throw new Error('Set the MUTTS Companion build version in README.md.')
+
 function offlineShell(): Plugin {
   return {
     name: 'offline-shell',
@@ -37,5 +41,6 @@ function offlineShell(): Plugin {
 
 export default defineConfig({
   base: './',
+  define: { __MUTTS_BUILD_VERSION__: JSON.stringify(buildVersion) },
   plugins: [react(), offlineShell()],
 })

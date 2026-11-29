@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
+declare const __MUTTS_BUILD_VERSION__: string
+
 type Status = 'setting-up' | 'ready' | 'update' | 'unavailable'
 
 const labels: Record<Status, string> = {
   'setting-up': 'Preparing offline access',
-  ready: 'Ready offline',
-  update: 'Update ready',
+  ready: `Latest Version: ${__MUTTS_BUILD_VERSION__}`,
+  update: '',
   unavailable: 'Offline access unavailable',
 }
 

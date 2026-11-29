@@ -22,7 +22,7 @@ async function newFolder(page: Page, name: string, parent?: string) {
 test('library folders organize with touch and keyboard, restore offline, and confirm both kinds of deletion', async ({ page, context, browser }) => {
   await page.setViewportSize({ width: 320, height: 780 })
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await makeSheet(page, 'Scout')
   await makeSheet(page, 'Guard')
@@ -72,7 +72,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
   try {
     const restored = await clean.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await clean.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({ name: 'tree.json', mimeType: 'application/json', buffer: file })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()

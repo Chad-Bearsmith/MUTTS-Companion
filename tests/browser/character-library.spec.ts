@@ -18,7 +18,7 @@ async function rename(page: Page, name: string) {
 
 test('reopens two renamed characters after an offline reload', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await create(page, 'Rowan')
   await rename(page, 'Rowan Vale')
   const rowanUrl = page.url()
@@ -62,7 +62,7 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
 
 test('Build calculates a sheet for offline Play and allows a confirmed duplicate deletion', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await create(page, 'Ilex')
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('150')
   const discardPrompt = page.waitForEvent('dialog')

@@ -23,6 +23,10 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
   const originalHtml = files.get('index.html')?.toString() ?? ''
   const originalWorker = files.get('sw.js')?.toString() ?? ''
   const updatedRevision = 'a'.repeat(64)
+  const versionMatch = (await readFile('README.md', 'utf8')).match(/\[v\.(\d+)\]/)
+  if (!versionMatch) throw new Error('Expected a release version in README.md.')
+  const currentLabel = `Latest Version: ${versionMatch[0]}`
+  const updatedLabel = `Latest Version: [v.${Number(versionMatch[1]) + 1}]`
   let updated = false
 
   const server = createServer((request, response) => {
@@ -39,6 +43,8 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
       response.end(originalHtml.replace('<title>MUTTS Companion</title>', '<title>MUTTS test update</title>'))
     } else if (updated && file === 'sw.js') {
       response.end(originalWorker.replace(/[a-f0-9]{64}/, updatedRevision))
+    } else if (updated && file.endsWith('.js')) {
+      response.end(body.toString().replace(currentLabel, updatedLabel))
     } else {
       response.end(body)
     }
@@ -52,7 +58,8 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Preview address is unavailable.')
     await page.goto(`http://127.0.0.1:${address.port}${base}`)
-    await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+    const status = page.locator('.offline-status').getByRole('status')
+    await expect(status).toHaveText(currentLabel)
     await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
     await page.getByRole('button', { name: 'Create Character' }).click()
     await page.getByRole('button', { name: 'Save Sheet' }).click()
@@ -67,7 +74,8 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     const oldWorker = context.serviceWorkers()[0]
     updated = true
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update().then(() => {}))
-    await expect(page.getByRole('status').filter({ hasText: 'Update ready' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
+    await expect(status).toBeEmpty()
     await expect(page).toHaveTitle('MUTTS Companion')
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
 
@@ -81,6 +89,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     await context.setOffline(true)
     await page.getByRole('button', { name: 'Update', exact: true }).click()
     await expect(page).toHaveTitle('MUTTS test update')
+    await expect(status).toHaveText(updatedLabel)
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect(editor).toHaveTitle('MUTTS Companion')

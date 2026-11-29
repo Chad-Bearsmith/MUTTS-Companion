@@ -22,6 +22,8 @@ import { OfflineStatus } from './OfflineStatus'
 
 const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
 const characterRoute = '#/character/'
+const helpTitle = 'Companion: Rules & Help'
+const systemTitle = 'Companion: Library & Content'
 
 function locationHash() {
   return window.location.hash
@@ -121,7 +123,6 @@ export function App() {
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = types.get(libraryKey)
   const libraryName = sheetTypeName(libraryType)
-  const libraryPlural = sheetTypePlural(libraryType)
   const active = characters?.find((character) => character.id === activeId)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === independentId && skill.function === 'Independent',
@@ -131,6 +132,9 @@ export function App() {
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLHeadingElement>(null)
   const ready = characters !== null || loadError
+  const pageTitle = systemPage ? systemTitle : isReference ? helpTitle
+    : activeId ? independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? 'Character')
+      : loadError ? 'Your Library' : null
 
   useEffect(() => {
     let disposed = false
@@ -251,9 +255,7 @@ export function App() {
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        <h1 ref={heading} tabIndex={-1}>
-          {systemPage ? 'System' : isReference ? 'Rules & Help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : libraryPlural))}
-        </h1>
+        {pageTitle && <h1 ref={heading} tabIndex={-1}>{pageTitle}</h1>}
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
@@ -299,17 +301,18 @@ export function App() {
               {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
                 aria-current={libraryKey === key ? 'page' : undefined}>{sheetTypePlural(type)}</a>)}
             </nav>
-            <section className="panel" aria-labelledby="create-title">
+            <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} headingRef={heading}
+              onDirtyChange={onDirtyChange} onSave={async (before, after, revisions) => {
+                const result = await changeLibrary(() => saveOrganization(libraryKey, libraryType, before, after, revisions))
+                setFolders(result.folders)
+                setCharacters(result.sheets)
+              }} />
+            <section className="panel library-create" aria-labelledby="create-title">
               <h2 id="create-title">New {libraryName}</h2>
               {sheetTypeOptions(packs).has(sheetTypeOptionKey(libraryType))
                 ? <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
                 : <p className="sheet-note">Install this sheet type’s Content Pack to create another sheet.</p>}
             </section>
-            <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} onDirtyChange={onDirtyChange} onSave={async (before, after, revisions) => {
-              const result = await changeLibrary(() => saveOrganization(libraryKey, libraryType, before, after, revisions))
-              setFolders(result.folders)
-              setCharacters(result.sheets)
-            }} />
             <Backups onRestore={({ records, folders }) => {
               updateLibrary(records)
               setFolders(folders)
@@ -318,7 +321,13 @@ export function App() {
           </>
         )}
         <footer>
-          <nav className="footer-links" aria-label="Reference"><a href="#/help">Rules &amp; Help</a><a href="#/system">System</a></nav>
+          <nav className="footer-links" aria-label="Reference">
+            <a href="#/help">{helpTitle}</a>
+            <a href="#/system">{systemTitle}</a>
+            <a href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing">
+              MUTTS - Modular Universal Tag-based Tabletop System
+            </a>
+          </nav>
           <p>Characters are stored in this browser. Clearing site data can remove them.</p>
         </footer>
       </main>

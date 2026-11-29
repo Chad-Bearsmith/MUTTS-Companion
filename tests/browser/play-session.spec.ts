@@ -35,7 +35,7 @@ test('a simple character reopens after browser restart with pending Improvement 
   try {
     let page = context.pages()[0]
     await page.goto(baseURL ?? '')
-    await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await context.setOffline(true)
     await create(page, 'Rowan')
     await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('60')
@@ -83,8 +83,8 @@ test('a simple character reopens after browser restart with pending Improvement 
     await expect(page.getByText('Defeat Threshold 170', { exact: true })).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Mark Health for Improvement', exact: true })).toBeChecked()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-    await page.getByRole('link', { name: 'Rules & Help' }).click()
-    await expect(page.getByRole('heading', { name: 'Rules & Help', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Companion: Rules & Help' }).click()
+    await expect(page.getByRole('heading', { name: 'Companion: Rules & Help', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Action Points', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Damage & Defeat', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Improvement & Resets', exact: true })).toBeVisible()
@@ -96,7 +96,7 @@ test('a simple character reopens after browser restart with pending Improvement 
 
 test('a complex sheet keeps effects, Uses, and Independent AP separate and restores offline', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await create(page, 'Keeper')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
@@ -191,7 +191,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,

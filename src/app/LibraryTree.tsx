@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, PointerEvent } from 'react'
+import type { FormEvent, PointerEvent, Ref } from 'react'
 import type { Character } from '../domain/character'
 import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder } from '../domain/library-folders'
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
@@ -8,10 +8,11 @@ type Target = { anchor: string | null; position: DropPosition }
 type Prompt = { action: 'add' | 'rename' | 'remove' | 'delete' | 'keep'; node?: LibraryNode }
 type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<string, number> }
 
-export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange }: {
+export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyChange }: {
   tab: string
   sheets: Character[]
   folders: LibraryFolder[]
+  headingRef: Ref<HTMLHeadingElement>
   onDirtyChange: (dirty: boolean) => void
   onSave: (before: LibraryNode[], next: LibraryNode[], revisions: ReadonlyMap<string, number>) => Promise<void>
 }) {
@@ -223,7 +224,10 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange }: {
       : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
 
   return <section className="library" aria-labelledby="library-title">
-    <div className="section-title"><h2 id="library-title">Your Library</h2><span>{sheetCount} {sheetCount === 1 ? 'sheet' : 'sheets'}</span></div>
+    <div className="section-title">
+      <h1 id="library-title" className="section-heading" ref={headingRef} tabIndex={-1}>Your Library</h1>
+      <span>{sheetCount} {sheetCount === 1 ? 'sheet' : 'sheets'}</span>
+    </div>
     <div className="inline-actions library-toolbar">
       {draft ? <>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>

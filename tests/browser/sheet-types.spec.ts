@@ -3,10 +3,24 @@ import { expect, test } from '@playwright/test'
 
 test('Enemy rules and versioned Content Pack sheet types survive offline play, conversion, and backup', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   const libraries = page.getByRole('navigation', { name: 'Sheet libraries' })
-  await libraries.getByRole('link', { name: 'Enemies', exact: true }).click()
+  for (const [tab, type] of [['Characters', 'Character'], ['Enemies', 'Enemy']]) {
+    const link = libraries.getByRole('link', { name: tab, exact: true })
+    await link.click()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { level: 1, name: 'Your Library', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: tab, exact: true })).toHaveCount(0)
+    const library = await page.getByRole('region', { name: 'Your Library' }).boundingBox()
+    const create = await page.getByRole('region', { name: `New ${type}` }).boundingBox()
+    expect(library!.y + library!.height).toBeLessThan(create!.y)
+  }
+  const footer = page.getByRole('navigation', { name: 'Reference' })
+  await expect(footer.getByRole('link', { name: 'Companion: Rules & Help', exact: true })).toHaveAttribute('href', '#/help')
+  await expect(footer.getByRole('link', { name: 'Companion: Library & Content', exact: true })).toHaveAttribute('href', '#/system')
+  await expect(footer.getByRole('link', { name: 'MUTTS - Modular Universal Tag-based Tabletop System', exact: true }))
+    .toHaveAttribute('href', 'https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing')
   await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')
   await page.getByRole('button', { name: 'Create Enemy', exact: true }).click()
   await page.getByLabel('Enemy Threat').selectOption('Elite')
@@ -36,7 +50,7 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   await defeated.click()
   await expect(defeated).not.toBeChecked()
 
-  await page.getByRole('link', { name: 'System', exact: true }).click()
+  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
   const example = JSON.parse(await readFile(new URL('../../data/examples/content-pack.json', import.meta.url), 'utf8'))
   const definition = { id: 'ally', name: 'Ally', plural: 'Allies', base: 'enemy' }
@@ -70,7 +84,7 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({ name: 'watcher.json', mimeType: 'application/json', buffer: backup })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()

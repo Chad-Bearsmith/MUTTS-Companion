@@ -62,8 +62,8 @@ button:disabled { cursor: wait; opacity: .75; }
 }
 
 .offline-status[data-state="ready"] { color: #305642; }
-.update-note { display: block; margin-top: .15rem; }
-.update-button { margin-block-start: .25rem; padding-inline: .6rem; }
+.update-note { display: block; margin-block: .15rem .25rem; }
+.update-button { padding-inline: .6rem; }
 .layout { padding-block: clamp(2rem, 7vw, 4rem) 2.5rem; }
 
 h1 {
@@ -120,7 +120,8 @@ p { line-height: 1.5; }
 }
 .primary-button:hover { background: var(--accent-dark); }
 .notice { margin: .75rem 0 0; color: var(--accent-dark); }
-.library { margin-top: 2rem; }
+.library h1 { margin: 0; font: 700 1.3rem/normal system-ui, sans-serif; }
+.library-create { margin-top: 1.25rem; }
 
 .section-title {
   display: flex;

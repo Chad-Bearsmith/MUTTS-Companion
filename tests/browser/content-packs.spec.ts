@@ -16,7 +16,7 @@ async function preview(page: Page, pack: unknown) {
 test('explicitly installed local pack versions reopen offline and resolve local dependencies', async ({ page, context }) => {
   const pack = JSON.parse(await readFile(examplePath, 'utf8'))
   await page.goto('/#/system/packs')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   const installed = page.getByRole('region', { name: 'Installed Packs', exact: true })
 
@@ -84,7 +84,7 @@ test('offline migration requires a backup and confirmation, and the backup resto
   const pack = JSON.parse(await readFile(examplePath, 'utf8'))
   pack.tags.push({ ...pack.tags[0], id: 'unique.removed-note', label: 'Removed Note', ruleText: 'Text for the removed Tag.' })
   await page.goto('/#/system/packs')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await (await preview(page, {
     ...pack, manifest: { ...pack.manifest, packId: 'example.shared', displayName: 'Shared Example' },
@@ -213,7 +213,7 @@ test('offline migration requires a backup and confirmation, and the backup resto
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(characterUrl).origin)
-    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'character.json', mimeType: 'application/json', buffer: preMigrationBackup,
@@ -307,7 +307,7 @@ test('an installed pack conflict added after preview prevents the whole backup r
   }], [selected, shared])
 
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByLabel('Restore from a JSON Backup').setInputFiles({
     name: 'character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
