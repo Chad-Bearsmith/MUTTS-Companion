@@ -15,14 +15,19 @@ import type { EditEntity } from './EffectAndCounters'
 import { PlayCleanup, PlayControls } from './PlayControls'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
-import type { Flaw, IndependentSkill, ManualTag, Skill } from '../domain/sheet'
+import type { Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '../domain/sheet'
 import type { Character } from '../domain/character'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
+import { alphabetical } from './alphabetical'
 
 function tagLabel(tag: ManualTag) {
   const label = tagDisplayName(tag)
   return label.startsWith('[') && label.endsWith(']') ? label : `[${label}]`
+}
+
+function orderedTags(tags: readonly ManualTag[], categories: readonly TagCategory[]) {
+  return orderTags(alphabetical(tags, tagDisplayName), categories)
 }
 
 function skillLabel(skill: Skill, tags: ManualTag[], total: number | null, magnitude: number | null) {
@@ -146,8 +151,16 @@ export function PlaySheet({ character, independent, onChange }: {
   const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina)
   const description = independent ? independent.description : sheet.description
   const art = independent ? entity?.art : sheet.art
-  const independentTags = independent ? orderTags(independent.tags, categoryOrder.Independent) : []
+  const independentTags = independent ? orderedTags(independent.tags, categoryOrder.Independent) : []
   const targets = skillTargets(skills, independent)
+  const bindings = {
+    skills, tags: [...independentTags, ...skills.flatMap(({ tags }) => tags)], effects: state.effects,
+    hasStamina: !independent,
+  }
+  const sources = [
+    ...state.effects.map(({ source }) => source), ...skills.map(({ name }) => name), ...flaws.map(({ name }) => name),
+    ...(independent ? [independent.name, character.name] : []),
+  ]
   const orphans = state.trackers.filter(({ skillId }) => skillId === null ||
     ((independent || (skillId !== 'health' && skillId !== 'stamina')) && !skills.some(({ id }) => skillId === id)))
 
@@ -173,7 +186,7 @@ export function PlaySheet({ character, independent, onChange }: {
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3><strong>{health.total ?? '—'}</strong> Health</h3>
+            <h3>{health.total ?? '—'} Health</h3>
           </div>
           <ModifierNotes value={health} />
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
@@ -187,7 +200,7 @@ export function PlaySheet({ character, independent, onChange }: {
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3><strong>{stamina.total ?? '—'}</strong> Stamina</h3>
+            <h3>{stamina.total ?? '—'} Stamina</h3>
           </div>
           <ModifierNotes value={stamina} />
           <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />
@@ -209,8 +222,8 @@ export function PlaySheet({ character, independent, onChange }: {
           return (
             <section className="sheet-group" key={kind}>
               <h3>{kind}</h3>
-              {group.map((skill) => {
-                const tags = orderTags(skill.tags, categoryOrder[kind])
+              {alphabetical(group, ({ name }) => name).map((skill) => {
+                const tags = orderedTags(skill.tags, categoryOrder[kind])
                 const cost = skillCost(coreReference, skill, installed)
                 const values = skillBase(skill, cost)
                 const scope = skill.function === 'Independent' ? entityPlay(play, skill.id) : state
@@ -252,8 +265,8 @@ export function PlaySheet({ character, independent, onChange }: {
       <section className="sheet-fields" aria-labelledby="flaws-title">
         <h2 id="flaws-title">Flaws</h2>
         {!flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
-        {flaws.map((flaw) => {
-          const tags = orderTags(flaw.tags, ['Flaw'])
+        {alphabetical(flaws, ({ name }) => name).map((flaw) => {
+          const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw, installed)
           const magnitude = flawStaticMagnitude(flaw, cost)
           return (
@@ -274,7 +287,7 @@ export function PlaySheet({ character, independent, onChange }: {
           )
         })}
       </section>
-      <Conditions state={state} edit={edit} targets={targets} />
+      <Conditions state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} />
       {orphans.length > 0 && <section className="sheet-fields" aria-label="General counters">
         <h2>General counters</h2>
         <PlayCounters trackers={orphans} edit={edit} />

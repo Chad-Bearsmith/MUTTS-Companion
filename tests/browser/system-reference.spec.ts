@@ -16,7 +16,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   const category = page.getByRole('combobox', { name: 'Category', exact: true })
   await category.selectOption('Range')
   await expect(page.getByText('8 Tags found', { exact: true })).toBeVisible()
-  const search = page.getByRole('searchbox', { name: 'Search Tags' })
+  const search = page.getByRole('combobox', { name: 'Search Tags' })
   await search.fill('[Self Only]')
   await expect(page.getByText('1 Tag found', { exact: true })).toBeVisible()
   await page.getByText('[Self Only] · −20 BP', { exact: true }).click()
@@ -40,6 +40,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await category.selectOption('Effect')
   await expect(page.getByText('9 Tags found', { exact: true })).toBeVisible()
   await search.fill('Remove X')
+  await page.getByRole('option', { name: 'Remove X', exact: true }).click()
   await page.getByText('[Remove X] · 5 BP', { exact: true }).click()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -61,7 +62,9 @@ test('System opens the Banes and Boons reference by route and searches it offlin
 
   await page.getByText('Bane and Boon rules', { exact: true }).click()
   await expect(page.getByText(/all Static Magnitudes are reset/)).toBeVisible()
-  const search = page.getByRole('searchbox', { name: 'Search Banes & Boons' })
+  const search = page.getByRole('combobox', { name: 'Search Banes & Boons' })
+  await search.fill('amplify x')
+  await expect(page.getByRole('option', { name: 'Amplify X', exact: true })).toBeVisible()
   await search.fill('[amplify x]')
   const bane = page.getByText('Amplify X · Bane', { exact: true })
   const boon = page.getByText('Amplify X · Boon', { exact: true })
@@ -97,7 +100,7 @@ test('Content packs validates and previews files offline without changing the li
 
   async function exportLibrary() {
     const pending = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export library', exact: true }).click()
+    await page.getByRole('button', { name: 'Export Library', exact: true }).click()
     return parseBackup(await readFile(await (await pending).path(), 'utf8')).characters
   }
 
@@ -212,7 +215,8 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(selection.locator('option[value="restriction.charges"]')).toHaveCount(0)
   await category.selectOption('Restriction')
   await expect(selection).toHaveValue('')
-  await skills.getByRole('searchbox', { name: 'Search library Tags' }).fill('Charges')
+  await skills.getByRole('combobox', { name: 'Search library Tags' }).fill('Charges')
+  await skills.getByRole('option', { name: 'N Charges', exact: true }).click()
   await selection.selectOption('restriction.charges')
   await category.selectOption('Effect')
   await expect(selection.getByRole('option', { name: 'No matching Tags', exact: true })).toHaveCount(1)
@@ -352,8 +356,10 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await draining.fill('25')
   await expect(draining).toHaveAttribute('aria-invalid', 'false')
   await addTag('effect.remove-specific')
-  const removedTag = skills.getByRole('textbox', { name: 'Variable X', exact: true })
+  const removedTag = skills.getByRole('combobox', { name: 'Variable X', exact: true })
   await expect(removedTag).toHaveAccessibleDescription(/Bane or Boon Tag as text/)
+  await removedTag.fill('Fat')
+  await expect(skills.getByRole('option', { name: 'Fatigue', exact: true })).toBeVisible()
   await removedTag.fill('Custom Boon')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 

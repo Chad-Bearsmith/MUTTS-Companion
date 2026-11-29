@@ -1,10 +1,12 @@
 import { useId } from 'react'
 import { hasTagBinding } from '../library/reference'
 import type { ReferenceParameter } from '../library/reference'
+import { SuggestInput, textSuggestions } from './SuggestInput'
 
-export function TagParameterInput({ parameter, value, onChange }: {
+export function TagParameterInput({ parameter, value, suggestions, onChange }: {
   parameter: ReferenceParameter
   value: string
+  suggestions: readonly string[]
   onChange: (value: string) => void
 }) {
   const helpId = useId()
@@ -30,17 +32,18 @@ export function TagParameterInput({ parameter, value, onChange }: {
   const invalid = Boolean(value) && !hasTagBinding(value.trim(), parameter)
   return (
     <div className="tag-parameter-field">
-      <label>Variable {parameter.name}
-        {choices.length > 0 ? (
+      {choices.length > 0 ? (
+        <label>Variable {parameter.name}
           <select value={value} aria-describedby={helpId} aria-invalid={invalid} onChange={(event) => onChange(event.target.value)}>
             <option value="">Select a value</option>
             {value && !choices.includes(value) && <option value={value}>Saved value: {value}</option>}
             {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-        ) : (
-          <input value={value} aria-describedby={helpId} aria-invalid={invalid} onChange={(event) => onChange(event.target.value)} />
-        )}
-      </label>
+        </label>
+      ) : (
+        <SuggestInput label={`Variable ${parameter.name}`} value={value} choices={textSuggestions(suggestions)}
+          describedBy={helpId} invalid={invalid} onChange={onChange} />
+      )}
       <p id={helpId} className="sheet-note">{help}</p>
     </div>
   )

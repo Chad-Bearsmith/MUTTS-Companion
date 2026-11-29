@@ -8,6 +8,7 @@ import { BuildCounters, CharacterArt } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ComponentProps } from 'react'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
@@ -26,10 +27,14 @@ import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterPackSelection } from './CharacterPackSelection'
 import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
+import { buildBindingNames, manualBindingNames } from './binding-suggestions'
+import { SuggestInput, textSuggestions } from './SuggestInput'
+import { useDraftNameOrder } from './alphabetical'
 import { CharacterChangedError } from '../storage/characters'
 import { listInstalledPacks } from '../storage/content-packs'
 
 type Change<T> = (value: T) => void
+type DraftEvents = Pick<ComponentProps<'details'>, 'onFocus' | 'onBlur'>
 
 function newTag(category: TagCategory | null = null): ManualTag {
   return { id: crypto.randomUUID(), label: '', category, variables: [] }
@@ -66,7 +71,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   onRemove: () => void
 }) {
   const { reference } = tag
-  const { installed } = useContext(TagLibrariesContext)
+  const { installed, bindings } = useContext(TagLibrariesContext)
   const localPack = reference && installed.find(({ manifest }) => packLockKey(manifest) === packLockKey(reference))
   const localTag = localPack && localPack.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
   const definition = localTag || findLinkedTag(coreReference, tag)
@@ -131,8 +136,9 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
         {variables.map((variable, index) => {
           const parameter = parameters.find(({ name }) => name === variable.name)
-          if (parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
+          if (definition && parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
             return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
+              suggestions={buildBindingNames(parameter, definition, bindings)}
               onChange={(value) => changeVariable(index, { ...variable, value })} />
           }
           return (
@@ -143,10 +149,9 @@ function TagFields({ tag, categories, onChange, onRemove }: {
                   <input required readOnly={Boolean(reference)} value={variable.name}
                     onChange={(event) => changeVariable(index, { ...variable, name: event.target.value })} />
                 </label>
-                <label>Variable value
-                  <input value={variable.value}
-                    onChange={(event) => changeVariable(index, { ...variable, value: event.target.value })} />
-                </label>
+                <SuggestInput label="Variable value" value={variable.value}
+                  choices={textSuggestions(manualBindingNames(variable.name, bindings))}
+                  onChange={(value) => changeVariable(index, { ...variable, value })} />
               </div>
               {!reference && <button type="button" className="secondary-button" onClick={() =>
                 onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
@@ -201,7 +206,7 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange }: {
+function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents }: {
   skill: Skill
   functions: readonly SkillFunction[]
   subordinate: boolean
@@ -210,6 +215,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   onRemove: () => void
   state: EntityPlay
   onSettingsChange: Change<EntityPlay>
+  draftEvents: DraftEvents
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
@@ -218,7 +224,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   // Keep the original categorization selectable after a Function change.
   const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
   return (
-    <details className="sheet-item">
+    <details className="sheet-item" {...draftEvents}>
       <summary>{skill.name || 'New Skill'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
@@ -267,12 +273,14 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   )
 }
 
-function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void }) {
+function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
+  flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents
+}) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw, installed)
   const magnitude = flawStaticMagnitude(flaw, cost)
   return (
-    <details className="sheet-item">
+    <details className="sheet-item" {...draftEvents}>
       <summary>{flaw.name || 'New Flaw'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
@@ -335,8 +343,14 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
   const functions = entity ? skillFunctions.filter((kind) => kind !== 'Independent') : skillFunctions
+  const names = useDraftNameOrder()
 
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
+  const selected = reviewedPacks?.pickerPacks ?? []
+  const bindings = {
+    skills, tags: [...skills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
+    effects: state.effects, packs: selected, hasStamina: !independent,
+  }
   function updateSettings(state: EntityPlay) {
     setDraftPlay((current) => editEntity(current ?? emptyPlay(), independent?.id, () => state))
   }
@@ -457,7 +471,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   }
 
   return (
-    <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected: reviewedPacks?.pickerPacks ?? [] }}>
+    <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected, bindings }}>
     <form className="sheet-form" aria-busy={saving} onSubmit={save} onInvalid={(event) => {
       let details = (event.target as HTMLElement).closest('details')
       while (details) {
@@ -545,8 +559,8 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         </details>
         <section className="sheet-fields" aria-labelledby="skill-edit">
           <h2 id="skill-edit">Skills</h2>
-          {skills.map((skill) => (
-            <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings}
+          {names.sort(skills).map((skill) => (
+            <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
               hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
               onChange={(value) => updateSkills(updateEntry(skills, value))}
               onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
@@ -560,8 +574,8 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         </section>
         <section className="sheet-fields" aria-labelledby="flaw-edit">
           <h2 id="flaw-edit">Flaws</h2>
-          {flaws.map((flaw) => (
-            <FlawFields key={flaw.id} flaw={flaw}
+          {names.sort(flaws).map((flaw) => (
+            <FlawFields key={flaw.id} flaw={flaw} draftEvents={names.events(flaw)}
               onChange={(value) => updateFlaws(updateEntry(flaws, value))}
               onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
             />

@@ -5,6 +5,8 @@ import type { ReferenceTag } from '../library/reference'
 import { ConditionReference } from './ConditionReference'
 import { ContentPacks } from './ContentPacks'
 import { ReferenceParameters } from './ReferenceParameters'
+import { alphabetical } from './alphabetical'
+import { SuggestInput, textSuggestions } from './SuggestInput'
 
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
@@ -32,7 +34,7 @@ function TagLibrary() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<ReferenceTag['category'] | ''>('')
   const [context, setContext] = useState<ReferenceTag['contexts'][number] | ''>('')
-  const results = findTags(tags, query, category, context)
+  const results = alphabetical(findTags(tags, query, category, context), ({ label }) => label)
 
   return (
     <section className="sheet-fields system-reference" aria-labelledby="tag-library-title">
@@ -43,9 +45,8 @@ function TagLibrary() {
       <p>Browse Skill, Flaw, and Reward Tags. Build previews supported costs and flags selected requirements and conflicts.</p>
 
       <div className="panel sheet-fields">
-        <label>Search Tags
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
+        <SuggestInput label="Search Tags" value={query} onChange={setQuery}
+          choices={textSuggestions(findTags(tags, '', category, context).map(({ label }) => label))} />
         <div className="sheet-grid">
           <label>Category
             <select value={category} onChange={(event) =>

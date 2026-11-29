@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { conditionKinds, findConditions } from '../library/condition-reference'
 import type { ConditionKind } from '../library/condition-reference'
 import { coreConditions } from '../library/core'
+import { alphabetical } from './alphabetical'
+import { SuggestInput, textSuggestions } from './SuggestInput'
 
 export function ConditionReference() {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<ConditionKind | ''>('')
   const { conditions, contentVersion, rules } = coreConditions
-  const results = findConditions(conditions, query, kind)
+  const results = alphabetical(findConditions(conditions, query, kind), ({ label }) => label)
 
   return (
     <section className="sheet-fields" aria-labelledby="condition-reference-title">
@@ -25,9 +27,8 @@ export function ConditionReference() {
         </div>
       </details>
       <div className="panel sheet-fields">
-        <label>Search Banes &amp; Boons
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
+        <SuggestInput label="Search Banes & Boons" value={query} onChange={setQuery}
+          choices={textSuggestions(findConditions(conditions, '', kind).map(({ label }) => label))} />
         <label>Condition type
           <select value={kind} onChange={(event) =>
             setKind(conditionKinds.find((item) => item === event.target.value) ?? '')

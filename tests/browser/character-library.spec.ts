@@ -115,7 +115,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByText('150', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '150 Health', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Skills', exact: true }).getByRole('spinbutton')).toHaveCount(0)
   await page.getByText('76 Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
   await expect(page.getByText('[Homebrew] · X = Cipher')).toBeVisible()
@@ -127,7 +127,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
 
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
-  await expect(page.getByText('150', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '150 Health', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Keep character' }).click()
   await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()

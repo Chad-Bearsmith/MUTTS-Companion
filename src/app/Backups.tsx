@@ -173,7 +173,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
   return (
     <section className="panel backups" aria-labelledby="backups-title">
       <h2 id="backups-title">Backups</h2>
-      <ExportBackupButton label="Export library" />
+      <ExportBackupButton label="Export Library" />
 
       <label htmlFor="backup-file">Restore from a JSON backup</label>
       <input

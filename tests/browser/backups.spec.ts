@@ -52,7 +52,7 @@ test('exports an individual character and restores the full library offline into
   await library(page)
   await create(page, 'Rowan')
   await library(page)
-  const full = await download(page, 'Export library')
+  const full = await download(page, 'Export Library')
   expect(full.characters).toHaveLength(2)
 
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
@@ -66,7 +66,7 @@ test('exports an individual character and restores the full library offline into
     await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await expect(restore.getByRole('status').filter({ hasText: 'Restored 2 characters.' })).toBeVisible()
     await restore.reload()
-    const roundTrip = await download(restore, 'Export library')
+    const roundTrip = await download(restore, 'Export Library')
     expect(roundTrip.characters).toEqual(full.characters)
   } finally {
     await fresh.close()
@@ -83,7 +83,7 @@ test('ID collisions default to a copy and replacement can preserve the previous 
   await expect(page.getByText(/Will import as a copy/)).toBeVisible()
   await page.getByRole('button', { name: 'Restore backup', exact: true }).click()
   await expect(page.getByText('Restored 1 character.', { exact: true })).toBeVisible()
-  const copy = await download(page, 'Export library')
+  const copy = await download(page, 'Export Library')
   expect(copy.characters).toHaveLength(2)
   expect(copy.characters.find(({ name }) => name === 'Imported name')?.id).not.toBe(backup.characters[0].id)
 
@@ -93,7 +93,7 @@ test('ID collisions default to a copy and replacement can preserve the previous 
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   await page.getByRole('button', { name: 'Restore and replace selected' }).click()
   await expect(page.getByRole('link', { name: 'Imported name', exact: true })).toHaveCount(2)
-  expect((await download(page, 'Export library')).characters).toHaveLength(2)
+  expect((await download(page, 'Export Library')).characters).toHaveLength(2)
 })
 
 test('invalid files and stale previews leave the whole library intact', async ({ page, context }) => {
@@ -107,7 +107,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await expect(page.getByRole('alert')).toContainText('valid JSON')
   await select(page, JSON.stringify({ ...backup, schemaVersion: 99 }))
   await expect(page.getByRole('alert')).toContainText('unsupported format version')
-  expect((await download(page, 'Export library')).characters).toEqual(backup.characters)
+  expect((await download(page, 'Export Library')).characters).toEqual(backup.characters)
 
   backup.characters.unshift({
     ...backup.characters[0],
@@ -126,6 +126,6 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('button', { name: 'Restore and replace selected' }).click()
   await expect(page.getByRole('alert')).toContainText('library changed after preview')
   await expect(page.getByRole('checkbox', { name: 'Replace saved character Newer saved name' })).not.toBeChecked()
-  const result = await download(page, 'Export library')
+  const result = await download(page, 'Export Library')
   expect(result.characters.map(({ name }) => name)).toEqual(['Newer saved name'])
 })

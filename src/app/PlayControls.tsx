@@ -7,6 +7,7 @@ import { coreReference } from '../library/core'
 import { findLinkedTag } from '../library/reference'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
+import { alphabetical } from './alphabetical'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
   return <PlayNumber label={label} value={state.ap ?? 0}
@@ -88,7 +89,7 @@ export function PlayCleanup({ play, sheet, save, revision }: {
 
   return (
     <section className="panel sheet-fields" aria-label="Scene and session cleanup">
-      <div className="backup-actions">
+      <div className="character-action-row cleanup-action-row">
         <button type="button" className="secondary-button" aria-expanded={prompt === 'scene'}
           aria-controls={prompt === 'scene' ? 'cleanup-prompt' : undefined} onClick={() => toggle('scene')}>End Scene/Combat</button>
         <button type="button" className="secondary-button" aria-expanded={prompt === 'session'}
@@ -99,16 +100,15 @@ export function PlayCleanup({ play, sheet, save, revision }: {
           <p>Session counters reset and Improvement marks clear when you confirm.</p>
           {pending.length > 0 && <>
             <p>Roll these marked Skills without modifiers, then record any earned Build Points and upgrades in Build.</p>
-            <ul className="reference-rules">{pending.map(({ key, name }) => <li key={key}>{name}</li>)}</ul>
-            <Check label="I reviewed and recorded the marked Improvements" caption="I reviewed and recorded the marked Improvements" checked={rolled} onChange={setRolled} />
+            <ul className="reference-rules">{alphabetical(pending, ({ name }) => name).map(({ key, name }) => <li key={key}>{name}</li>)}</ul>
           </>}
         </>}
         <p>Reset Action Points and clean up the scene for the character and its Independent Skills. Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>
-        <div className="backup-actions">
-          <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
-            {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
-          </button>
-        </div>
+        {prompt === 'session' && pending.length > 0 &&
+          <Check label="I reviewed and recorded the marked Improvements" caption="I reviewed and recorded the marked Improvements" checked={rolled} onChange={setRolled} />}
+        <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
+          {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
+        </button>
       </div>}
     </section>
   )

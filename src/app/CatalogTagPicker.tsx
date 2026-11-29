@@ -4,6 +4,8 @@ import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '../library/reference'
 import { TagLibrariesContext } from './TagLibraries'
+import { alphabetical } from './alphabetical'
+import { SuggestInput, textSuggestions } from './SuggestInput'
 
 const { manifest } = coreReference
 const coreTags = coreReference.tags.map((tag) => ({
@@ -44,7 +46,7 @@ export function CatalogTagPicker({
   const eligible = [...coreTags, ...localTags].filter((tag) => canUseTagDefinition(tag, categories, functionTag))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
-  const candidates = findTags(eligible, query, activeCategory, '')
+  const candidates = alphabetical(findTags(eligible, query, activeCategory, ''), ({ label }) => label)
   const selected = candidates.find(({ optionId }) => optionId === selection)
 
   function copy() {
@@ -76,12 +78,12 @@ export function CatalogTagPicker({
       </div>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
-          <label>Search library Tags
-            <input type="search" value={query} onChange={(event) => {
-              setQuery(event.target.value)
+          <SuggestInput label="Search library Tags" value={query}
+            choices={textSuggestions(eligible.filter((tag) => !activeCategory || tag.category === activeCategory).map(({ label }) => label))}
+            onChange={(value) => {
+              setQuery(value)
               setSelection('')
             }} />
-          </label>
           <label>Tag category
             <select value={activeCategory} onChange={(event) => {
               setCategory(availableCategories.find((item) => item === event.target.value) ?? '')

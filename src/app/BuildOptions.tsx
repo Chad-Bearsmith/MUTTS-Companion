@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { resetScopes } from '../domain/play'
 import type { EntityPlay, SkillTracker } from '../domain/play'
 import { isCharacterArt } from '../domain/sheet-validation'
+import { useDraftNameOrder } from './alphabetical'
 
 export function CharacterArt({ art, description, onChange, onDescriptionChange, onLoading }: {
   art?: string
@@ -69,6 +70,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
   onChange: (state: EntityPlay) => void
 }) {
   const skillId = skill?.id ?? null
+  const names = useDraftNameOrder()
   const counters = state.trackers.filter((tracker) => !tracker.automatic && (tracker.skillId === skillId ||
     (activeSkills && tracker.skillId !== null && !activeSkills.has(tracker.skillId))))
 
@@ -78,8 +80,8 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
 
   return (
     <div className="sheet-fields">
-      {counters.map((tracker) => (
-        <fieldset className="tag-fields sheet-fields" key={tracker.id}>
+      {names.sort(counters).map((tracker) => (
+        <fieldset className="tag-fields sheet-fields" key={tracker.id} {...names.events(tracker)}>
           <legend>{tracker.name || 'New counter'}</legend>
           {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
           <label>Counter name
