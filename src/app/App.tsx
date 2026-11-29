@@ -8,7 +8,7 @@ import { CharacterChangedError, createCharacter, deleteCharacter, duplicateChara
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
-import { SystemReference } from './SystemReference'
+import { SystemReference, systemPages } from './SystemReference'
 import { PlayReference } from './PlayReference'
 import { PlayControls } from './PlayControls'
 import { OfflineStatus } from './OfflineStatus'
@@ -92,8 +92,7 @@ export function App() {
   const [activeId, route, independentId, independentMode] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isReference = hash === '#/help'
-  const showConditions = hash === '#/system/conditions'
-  const isSystem = hash === '#/system' || showConditions
+  const systemPage = systemPages.find(({ href }) => href === hash)?.href
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const active = characters?.find((character) => character.id === activeId)
@@ -117,7 +116,7 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, independentId, isReference, isSystem, showConditions, editing, ready])
+  }, [activeId, independentId, isReference, systemPage, editing, ready])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -206,10 +205,10 @@ export function App() {
           </a>
         )}
         <h1 ref={heading} tabIndex={-1}>
-          {isSystem ? 'System' : isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+          {systemPage ? 'System' : isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
         </h1>
 
-        {isSystem ? <SystemReference showConditions={showConditions} /> : isReference ? <PlayReference /> : loadError ? (
+        {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
             <p role="alert">Could not open local storage on this device.</p>
             <button className="primary-button" onClick={() => {

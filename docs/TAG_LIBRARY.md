@@ -10,6 +10,8 @@ Linked Tags use guidance from their pinned definitions. Charges and Uses offer w
 
 **System → Banes and Boons** searches the 43 condition definitions by name or rule text and filters by kind. It includes the chapter’s shared Magnitude and lifecycle rules. The conditions have their own reference version and exact source revision. Play continues to track conditions manually. [Banes & Boons](RULES.md#banes--boons)
 
+**System → Content packs** validates and previews a local UTF-8 JSON file offline. The preview shows pack metadata, dependencies, Tags, and conditions. It stays in memory for the current view. Installation and per-character selection are future steps. [Example pack](../data/examples/content-pack.json)
+
 Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Pack installation and explicit migration previews are future work.
 
 ## 1. Repository layout and authority
@@ -97,6 +99,12 @@ Tag metadata can drive parameter controls, tooltips, counters, toggles and visib
 - **Custom packs:** locally authored Tags, conditions, reusable definitions and later creation packages. Import/export JSON without accounts or network access.
 
 Use a manifest with stable pack ID, display name, schema version, content version, applicable rules revision, dependencies with explicit compatible versions, source/attribution and file index. Namespace definitions to prevent accidental collisions. Resolve dependencies deterministically and reject ambiguous IDs, missing dependencies and unsupported versions with useful errors. Core replacement/overrides must be explicit, separately approved design decisions; no silent last-loaded-wins behavior. A house-rule pack can propose alternatives, not redefine official rules unnoticed.
+
+### Portable pack preview format
+
+Schema 1 is a single UTF-8 JSON file up to 5 MiB. It uses `format: "mutts-content-pack"`, `schemaVersion: 1`, a `manifest` object, and `tags` and `conditions` arrays. The manifest includes `packId`, `displayName`, `kind` (`custom` or `campaign`), `contentVersion`, `rulesRevision`, `source` with `title`, `attribution`, and `license`, and exact `dependencies` as `{packId, contentVersion}` entries. Tag and condition IDs are scoped to their pack. The bundled `mutts.*` namespace is reserved.
+
+The preview accepts the existing reference shapes for Tags and Banes or Boons. Formula expressions render as text. It reports malformed records and duplicate IDs, unavailable or self dependencies, and mismatched rules revisions. Dependency checks use the bundled versions in this build. [Example pack](../data/examples/content-pack.json)
 
 ## 5. Versioning, offline storage and migration
 

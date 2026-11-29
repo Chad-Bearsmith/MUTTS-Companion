@@ -34,9 +34,13 @@ export function isList<T extends { id: string }>(value: unknown, valid: (entry: 
 
 const lockFields = ['packId', 'contentVersion', 'rulesRevision']
 
-function hasPackFields(value: Record<string, unknown>) {
+export function hasPackIdentity(value: Record<string, unknown>): value is Record<string, unknown> & Pick<PackLock, 'packId' | 'contentVersion'> {
   return typeof value.packId === 'string' && /^[a-z][a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value.packId) &&
-    typeof value.contentVersion === 'string' && /^\d+\.\d+\.\d+$/.test(value.contentVersion) &&
+    typeof value.contentVersion === 'string' && /^\d+\.\d+\.\d+$/.test(value.contentVersion)
+}
+
+function hasPackFields(value: Record<string, unknown>) {
+  return hasPackIdentity(value) &&
     typeof value.rulesRevision === 'string' && /^sha256:[a-f0-9]{64}$/.test(value.rulesRevision)
 }
 

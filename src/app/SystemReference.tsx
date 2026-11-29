@@ -3,16 +3,25 @@ import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '../library/reference'
 import type { ReferenceTag } from '../library/reference'
 import { ConditionReference } from './ConditionReference'
+import { ContentPacks } from './ContentPacks'
+import { ReferenceParameters } from './ReferenceParameters'
 
-export function SystemReference({ showConditions }: { showConditions: boolean }) {
+export const systemPages = [
+  { href: '#/system', label: 'Tag library' },
+  { href: '#/system/conditions', label: 'Banes and Boons' },
+  { href: '#/system/packs', label: 'Content packs' },
+] as const
+
+export function SystemReference({ page }: { page: typeof systemPages[number]['href'] }) {
   const { source } = coreReference.manifest
   return (
     <div className="sheet-fields">
       <nav className="system-nav" aria-label="System reference">
-        <a className="secondary-button" href="#/system" aria-current={!showConditions ? 'page' : undefined}>Tag library</a>
-        <a className="secondary-button" href="#/system/conditions" aria-current={showConditions ? 'page' : undefined}>Banes and Boons</a>
+        {systemPages.map(({ href, label }) => (
+          <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
+        ))}
       </nav>
-      {showConditions ? <ConditionReference /> : <TagLibrary />}
+      {page === '#/system/packs' ? <ContentPacks /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
       <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>
     </div>
   )
@@ -74,21 +83,7 @@ function TagLibrary() {
                 <div className="sheet-fields"><p className="sheet-description">{manifest.sections[tag.section]}</p></div>
               </details>
             )}
-            {tag.parameters.length > 0 && (
-              <dl className="tag-parameters">
-                {tag.parameters.map((parameter) => (
-                  <div key={parameter.name}>
-                    <dt>{parameter.name}</dt>
-                    <dd>{parameter.kind === 'integer'
-                      ? parameter.minimum !== null && parameter.maximum !== null
-                        ? `${parameter.description}. Whole number from ${parameter.minimum} to ${parameter.maximum}.`
-                        : `${parameter.description}. See the rule for any limits.`
-                      : parameter.kind === 'text' ? parameter.description
-                        : `Choose a ${parameter.categories.join(' or ')} Tag and specify its X, Y, and Z variables where applicable. N is optional unless the rules state otherwise.`}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            <ReferenceParameters parameters={tag.parameters} />
             <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
             <p className="sheet-note">Source section · {tag.section}</p>
           </div>

@@ -86,6 +86,66 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
 })
 
+test('Content packs validates and previews files offline without changing the library', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('textbox', { name: 'Character name' }).fill('Existing hero')
+  await page.getByRole('button', { name: 'Create character' }).click()
+  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
+
+  async function exportLibrary() {
+    const pending = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export library', exact: true }).click()
+    return parseBackup(await readFile(await (await pending).path(), 'utf8')).characters
+  }
+
+  const original = await exportLibrary()
+  expect(original.map(({ name }) => name)).toEqual(['Existing hero'])
+  await page.getByRole('link', { name: 'System', exact: true }).click()
+  const system = page.getByRole('navigation', { name: 'System reference' })
+  await system.getByRole('link', { name: 'Content packs', exact: true }).click()
+  await expect(page).toHaveURL(/#\/system\/packs$/)
+  expect((await page.reload())?.fromServiceWorker()).toBe(true)
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download example pack', exact: true }).click()
+  const sample = await readFile(await (await download).path())
+  const picker = page.getByLabel('Content pack file')
+  async function previewFile(buffer: Buffer) {
+    await picker.setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer })
+  }
+
+  await previewFile(sample)
+  const preview = page.getByRole('region', { name: 'Pack preview' })
+  await expect(preview.getByRole('heading', { name: 'Example Table Pack' })).toBeVisible()
+  await expect(preview.getByRole('status')).toHaveText('Pack passed the preview checks.')
+  await expect(preview.getByText('1 Tag · 1 condition')).toBeVisible()
+  await preview.getByText('Example Note · Boon', { exact: true }).click()
+  await expect(preview.getByText('Sample condition text for testing the preview.')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await preview.getByRole('button', { name: 'Discard preview' }).click()
+  await expect(preview).toHaveCount(0)
+
+  const incompatible = JSON.parse(sample.toString())
+  incompatible.manifest.dependencies[0].contentVersion = '0.9.0'
+  incompatible.tags[0].ruleText = '<b>Literal text</b>'
+  await previewFile(Buffer.from(JSON.stringify(incompatible)))
+  await expect(preview.getByRole('alert')).toContainText('Dependency unavailable: mutts.core 0.9.0.')
+  await preview.getByText('Example Note · Unique Tag', { exact: true }).click()
+  await expect(preview.getByText('<b>Literal text</b>', { exact: true })).toBeVisible()
+  await expect(preview.locator('b')).toHaveCount(0)
+  await previewFile(Buffer.from('{'))
+  await expect(page.getByRole('alert')).toContainText('valid JSON')
+  await expect(preview).toHaveCount(0)
+
+  await system.getByRole('link', { name: 'Tag library', exact: true }).click()
+  await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
+  await expect(page.getByText('[Example Note]', { exact: false })).toHaveCount(0)
+  await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
+  expect(await exportLibrary()).toEqual(original)
+})
+
 test('Build review updates offline and a warning still allows saving', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()

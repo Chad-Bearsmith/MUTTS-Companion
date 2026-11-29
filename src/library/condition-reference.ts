@@ -4,14 +4,14 @@ import { referenceSearchTerms } from './reference.ts'
 export const conditionKinds = ['Bane', 'Boon'] as const
 export type ConditionKind = typeof conditionKinds[number]
 
-interface ConditionDefinition {
+export interface ConditionDefinition {
   id: string
   kind: ConditionKind
   label: string
   ruleText: string
 }
 
-function isCondition(value: unknown): value is ConditionDefinition {
+export function isConditionDefinition(value: unknown): value is ConditionDefinition {
   return hasShape(value, ['id', 'kind', 'label', 'ruleText']) &&
     (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.id === 'string' && /^condition\.(bane|boon)\.[a-z][a-z0-9-]*$/.test(value.id) &&
@@ -28,7 +28,7 @@ export function loadConditionReference(value: unknown) {
       typeof contentVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(contentVersion) ||
       typeof rulesRevision !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(rulesRevision) ||
       !Array.isArray(rules) || !rules.length || !rules.every(isNamed) ||
-      !Array.isArray(conditions) || !conditions.every(isCondition) ||
+      !Array.isArray(conditions) || !conditions.every(isConditionDefinition) ||
       !conditionKinds.every((kind) => conditions.some((condition) => condition.kind === kind))) {
     throw new Error('The condition reference file is invalid.')
   }

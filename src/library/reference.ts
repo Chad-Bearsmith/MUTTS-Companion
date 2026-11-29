@@ -99,7 +99,7 @@ function isManifest(value: unknown): value is ReferenceManifest {
     support.tracker === 'manual' && support.execution === 'manual'
 }
 
-function isReferenceTag(value: unknown, version: ReferenceManifest['schemaVersion']): value is ReferenceTag {
+export function isReferenceTag(value: unknown, version: ReferenceManifest['schemaVersion']): value is ReferenceTag {
   if (!isObject(value)) return false
   const fields = ['id', 'label', 'category', 'contexts', 'functions', 'cost', 'parameters', 'section']
   const hasText = version >= 3

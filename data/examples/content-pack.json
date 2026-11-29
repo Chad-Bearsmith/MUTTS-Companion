@@ -1,0 +1,40 @@
+{
+  "format": "mutts-content-pack",
+  "schemaVersion": 1,
+  "manifest": {
+    "packId": "example.table",
+    "displayName": "Example Table Pack",
+    "kind": "custom",
+    "contentVersion": "1.0.0",
+    "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+    "source": {
+      "title": "MUTTS Companion preview example",
+      "attribution": "MUTTS Companion contributors",
+      "license": "CC BY-NC-SA 4.0"
+    },
+    "dependencies": [
+      { "packId": "mutts.core", "contentVersion": "1.0.0" }
+    ]
+  },
+  "tags": [
+    {
+      "id": "unique.example-note",
+      "label": "Example Note",
+      "category": "Unique",
+      "contexts": ["Skill"],
+      "functions": ["Action"],
+      "cost": { "kind": "fixed", "amount": 0, "unit": "BP" },
+      "parameters": [],
+      "section": "Example Table Pack",
+      "ruleText": "Sample text for testing the preview."
+    }
+  ],
+  "conditions": [
+    {
+      "id": "condition.boon.example-note",
+      "label": "Example Note",
+      "kind": "Boon",
+      "ruleText": "Sample condition text for testing the preview."
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { inspectContentPack, readContentPack } from '../src/library/content-pack.ts'
+
+const example = JSON.parse(readFileSync(new URL('../data/examples/content-pack.json', import.meta.url), 'utf8'))
+const core = JSON.parse(readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'))
+const conditions = JSON.parse(readFileSync(new URL('../data/conditions/reference.json', import.meta.url), 'utf8'))
+const environment = {
+  rulesRevision: core.rulesRevision,
+  availablePacks: [core, conditions].map(({ id, contentVersion, rulesRevision }) =>
+    ({ packId: id, contentVersion, rulesRevision }),
+  ),
+}
+
+test('the downloadable sample passes preview and keeps Tags and conditions distinct', async () => {
+  const result = await readContentPack(new Blob([JSON.stringify(example)]), environment)
+  assert.deepEqual(result.issues, [])
+  assert.deepEqual(result.pack, example)
+  assert.equal(result.pack.tags[0].label, result.pack.conditions[0].label)
+  assert.notEqual(result.pack.tags[0].id, result.pack.conditions[0].id)
+})
+
+test('the preview flags reserved namespaces, self-dependencies, and exact version and revision mismatches', () => {
+  const imported = {
+    ...example,
+    manifest: {
+      ...example.manifest,
+      packId: 'mutts.core',
+      rulesRevision: `sha256:${'0'.repeat(64)}`,
+      dependencies: [
+        { packId: 'mutts.core', contentVersion: '1.0.0' },
+        { packId: 'mutts.conditions', contentVersion: '1.0.0' },
+        { packId: 'table.missing', contentVersion: '2.0.0' },
+      ],
+    },
+  }
+  assert.deepEqual(inspectContentPack(JSON.stringify(imported), environment).issues, [
+    'The mutts namespace is reserved for bundled packs.',
+    'This pack targets a different rules revision from the bundled reference.',
+    'A pack cannot depend on itself.',
+    'Dependency uses a different rules revision: mutts.conditions 1.0.0.',
+    'Dependency unavailable: table.missing 2.0.0.',
+  ])
+  imported.manifest.packId = example.manifest.packId
+  imported.manifest.rulesRevision = environment.rulesRevision
+  imported.manifest.dependencies = [{ packId: 'mutts.core', contentVersion: '0.9.0' }]
+  assert.deepEqual(inspectContentPack(JSON.stringify(imported), environment).issues, [
+    'Dependency unavailable: mutts.core 0.9.0.',
+  ])
+})
+
+test('pack validation rejects malformed files, duplicate definitions and dependency IDs, and executable fields', () => {
+  function inspect(value: unknown) {
+    return inspectContentPack(JSON.stringify(value), environment)
+  }
+  assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
+  assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 2 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag or condition/)
+  assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
+  assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
+  assert.throws(() => inspect({
+    ...example,
+    manifest: { ...example.manifest, dependencies: [...example.manifest.dependencies, { packId: 'mutts.core', contentVersion: '2.0.0' }] },
+  }), /each dependency pack ID once/)
+  assert.throws(() => inspect({
+    ...example, tags: [{ ...example.tags[0], cost: { kind: 'handler', name: 'double' } }],
+  }), /Tag entry 1/)
+  assert.throws(() => inspect({
+    ...example, tags: [{ ...example.tags[0], script: 'double' }],
+  }), /Tag entry 1/)
+  assert.throws(() => inspect({
+    ...example, conditions: [{ ...example.conditions[0], kind: 'Bane' }],
+  }), /Condition entry 1/)
+  const ruleText = '<b>Formatting example</b>'
+  const cost = { kind: 'formula', expression: '2 + 2', unit: 'BP' }
+  const { pack } = inspect({ ...example, tags: [{ ...example.tags[0], ruleText, cost }] })
+  assert.equal(pack.tags[0].ruleText, ruleText)
+  assert.deepEqual(pack.tags[0].cost, cost)
+})
+
+test('the pack reader rejects oversized and malformed UTF-8 files', async () => {
+  await assert.rejects(readContentPack(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)]), environment), /5 MiB/)
+  await assert.rejects(readContentPack(new Blob([new Uint8Array([0xc3, 0x28])]), environment), /UTF-8/)
+})
