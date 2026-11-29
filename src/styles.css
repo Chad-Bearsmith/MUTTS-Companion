@@ -289,3 +289,8 @@ footer { margin-top: 2rem; line-height: 1.5; }
 
 .footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
 .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.tag-parameters { margin: 0; }
+.tag-parameters > div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem; }
+.tag-parameters dt { font-weight: 650; }
+.tag-parameters dd { margin: 0; }

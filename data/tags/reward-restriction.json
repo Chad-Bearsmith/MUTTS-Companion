@@ -1,0 +1,27 @@
+[
+  {
+    "id": "reward.uses",
+    "label": "N Uses",
+    "category": "Restriction",
+    "contexts": [
+      "Reward"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-((11-N)×25)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "description": "Total uses before the Skill is lost"
+      }
+    ],
+    "summary": "After N uses, you permanently lose access to the Skill. You recover no Build Points or Wealth spent on it. Adding this Tag outside a Reward requires explicit GM approval.",
+    "section": "Wealth & Rewards → Restriction Tags"
+  }
+]

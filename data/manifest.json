@@ -1,8 +1,8 @@
 {
   "id": "mutts.core",
   "name": "MUTTS Core",
-  "schemaVersion": 1,
-  "contentVersion": "0.1.0",
+  "schemaVersion": 2,
+  "contentVersion": "0.2.0",
   "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
   "dependencies": [],
   "source": {
@@ -14,7 +14,10 @@
     "tags/function.json",
     "tags/range.json",
     "tags/expertise.json",
-    "tags/flaw-function.json"
+    "tags/flaw-function.json",
+    "tags/effect.json",
+    "tags/restriction.json",
+    "tags/reward-restriction.json"
   ],
   "support": {
     "description": "summary",

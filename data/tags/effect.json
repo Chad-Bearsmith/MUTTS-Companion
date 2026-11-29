@@ -1,0 +1,190 @@
+[
+  {
+    "id": "effect.attack",
+    "label": "Attack",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Attack a target. Include at least one Damage or Bane Tag.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.bolster",
+    "label": "Bolster",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Apply a Boon to a target. Include at least one Boon Tag.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.move",
+    "label": "Move",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Move the target up to Final Degrees of Success ÷ 25 Combat Zones. Divide after all other adjustments.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.recover",
+    "label": "Recover",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 40,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Reduce the target’s Damage Value by your Final Degrees of Success.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.remove",
+    "label": "Remove",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Reduce one selected Bane or Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by the selected effect.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.remove-bane",
+    "label": "Remove Bane",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Reduce one selected Bane on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that Bane.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.remove-boon",
+    "label": "Remove Boon",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Reduce one selected Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that Boon.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.remove-specific",
+    "label": "Remove X",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "X",
+        "kind": "tag",
+        "categories": [
+          "Bane",
+          "Boon"
+        ]
+      }
+    ],
+    "summary": "Reduce the specified Bane or Boon on the target by Final Degrees of Success ÷ 5, after all other adjustments. Ignore any Skill Total penalties, reductions to this effect’s Final Degrees of Success, and Disadvantage imposed by that effect.",
+    "section": "Effect Tags"
+  },
+  {
+    "id": "effect.support",
+    "label": "Support",
+    "category": "Effect",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Add your Final Degrees of Success to another Skill’s Final Degrees of Success.",
+    "section": "Effect Tags"
+  }
+]

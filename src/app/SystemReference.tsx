@@ -4,7 +4,9 @@ import { findTags, referenceCategories, tagContexts } from '../library/reference
 import type { ReferenceTag } from '../library/reference'
 
 function costLabel(cost: ReferenceTag['cost']) {
-  return cost.kind === 'inherent' ? 'Inherent' : `${String(cost.amount).replace(/^-/, '−')} ${cost.unit}`
+  if (cost.kind === 'inherent') return 'Inherent'
+  if (cost.kind === 'formula') return `${cost.expression} ${cost.unit}`
+  return `${String(cost.amount).replace(/^-/, '−')} ${cost.unit}`
 }
 
 export function SystemReference() {
@@ -20,7 +22,7 @@ export function SystemReference() {
         <h2 id="tag-library-title">Tag library</h2>
         <span>{manifest.name} {manifest.contentVersion}</span>
       </div>
-      <p>Reference summaries for Function, Range, and Expertise Tags, including the Flaw Function Tag. Build costs and validation are manual.</p>
+      <p>Browse Function, Range, Expertise, and Effect Tags, plus selected Restriction Tags. The summaries and costs are for reference. Build costs and validation are manual.</p>
 
       <div className="panel sheet-fields">
         <label>Search Tags
@@ -56,7 +58,19 @@ export function SystemReference() {
           <summary>[{tag.label}] · {costLabel(tag.cost)}</summary>
           <div className="sheet-fields">
             <p>{tag.summary}</p>
-            <p className="sheet-note">{tag.contexts.join(', ')} · {tag.category} · {tag.functions.join(', ')}</p>
+            {tag.parameters.length > 0 && (
+              <dl className="tag-parameters">
+                {tag.parameters.map((parameter) => (
+                  <div key={parameter.name}>
+                    <dt>{parameter.name}</dt>
+                    <dd>{parameter.kind === 'integer'
+                      ? `${parameter.description}. Whole number from ${parameter.minimum} to ${parameter.maximum}.`
+                      : `Choose a ${parameter.categories.join(' or ')} Tag and specify its X, Y, and Z variables where applicable. N is optional unless the rules state otherwise.`}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
             <p className="sheet-note">Source section · {tag.section}</p>
           </div>
         </details>

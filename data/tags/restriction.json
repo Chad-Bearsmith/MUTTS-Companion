@@ -1,0 +1,27 @@
+[
+  {
+    "id": "restriction.charges",
+    "label": "N Charges",
+    "category": "Restriction",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": null,
+    "cost": {
+      "kind": "formula",
+      "expression": "-((11-N)×5)",
+      "unit": "BP"
+    },
+    "parameters": [
+      {
+        "name": "N",
+        "kind": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "description": "Uses available each combat or scene"
+      }
+    ],
+    "summary": "The Skill can be used up to N times per combat or scene. A restriction only earns its cost reduction if it meaningfully limits the Skill.",
+    "section": "Skill Tags → Restriction Tags"
+  }
+]

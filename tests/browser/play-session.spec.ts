@@ -49,7 +49,8 @@ test('a simple character reopens after browser restart with pending Improvement 
     await context.close()
     context = await chromium.launchPersistentContext(profile, options)
     await context.setOffline(true)
-    page = context.pages()[0]
+    // Chromium can restore the old tab, so use a fresh page for a full navigation.
+    page = await context.newPage()
     expect((await page.goto(savedUrl))?.fromServiceWorker()).toBe(true)
     await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('8')
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('16')
