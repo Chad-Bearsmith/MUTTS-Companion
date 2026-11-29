@@ -1,6 +1,9 @@
+import type { NativeFieldSetting } from './native-sheet-fields.ts'
+
 export const standardSections = {
   identity: 'Sheet Name',
   enemy: 'Enemy Profile',
+  'character:profile': 'Build Profile',
   art: 'Character Art & Description',
   universal: 'Universal Skills',
   trackers: 'Damage & Action Points',
@@ -44,10 +47,10 @@ export type LayoutField = {
 }
 export type CustomSection = { kind: 'custom'; id: string; title: string; visibility: Visibility; fields: LayoutField[] }
 export type BuiltinSection = {
-  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]
+  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]; nativeFields?: NativeFieldSetting[]
 }
 export type ListSection = {
-  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]
+  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]; nativeFields?: NativeFieldSetting[]
 }
 export type LayoutSection = BuiltinSection | CustomSection | ListSection
 export type SheetLayout = { sections: LayoutSection[]; hiddenPlayControls: PlayControl[] }
@@ -86,7 +89,12 @@ export function standardLayout(): BuiltinSection[] {
 
 export function layoutSections(layout?: SheetLayout): LayoutSection[] {
   const sections = layout?.sections ?? []
-  return [...sections, ...standardLayout().filter(({ id }) => !sections.some((entry) => entry.kind === 'standard' && entry.id === id))]
+  const complete = [...sections, ...standardLayout().filter(({ id }) => !sections.some((entry) => entry.kind === 'standard' && entry.id === id))]
+  if (layout && !sections.some((entry) => entry.id === 'character:profile')) {
+    const [profile] = complete.splice(complete.findIndex(({ id }) => id === 'character:profile'), 1)
+    complete.splice(complete.findIndex(({ id }) => id === 'art'), 0, profile)
+  }
+  return complete
 }
 
 export function visibleIn(visibility: Visibility, mode: SheetMode) {

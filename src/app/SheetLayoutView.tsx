@@ -1,3 +1,4 @@
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import { Fragment, useId } from 'react'
 import type { ReactNode } from 'react'
 import { belongsToList, layoutSections, listKindOf, listPlacement, readLayoutValue, standardSections, visibleIn } from '../domain/sheet-layout'
@@ -41,6 +42,7 @@ function LayoutInput({ field, value, onChange, live }: {
 
 export type ListRender = {
   title: string
+  nativeFields?: NativeFieldSetting[]
   listKey?: string
   headingId: string
   contains: (entry: LayoutEntry) => boolean
@@ -65,7 +67,7 @@ function LayoutInputs({ fields, mode, values, scope, entryId, onChange }: {
 export function SheetLayoutView({ layout, mode, standard, lists, values, scope, onChange }: {
   layout?: SheetLayout
   mode: SheetMode
-  standard: Partial<Record<StandardSection, ReactNode>>
+  standard: Partial<Record<StandardSection, ReactNode | ((nativeFields?: NativeFieldSetting[]) => ReactNode)>>
   lists: SheetListRenderers
   values?: SavedLayoutValue[]
   scope: string
@@ -91,14 +93,15 @@ export function SheetLayoutView({ layout, mode, standard, lists, values, scope, 
       const listKey = section.kind === 'list' ? listPlacement(scope, section) : undefined
       const entryFields = section.entryFields?.filter((field) => visibleIn(field.visibility, mode))
       return <Fragment key={section.id}>{lists[kind]({
-        title, headingId, listKey, fields: inputs,
+        title, headingId, listKey, fields: inputs, nativeFields: section.nativeFields,
         contains: (entry) => belongsToList(layout, scope, kind, entry, listKey),
         entryFields: (id) => entryFields?.length ? <LayoutInputs fields={entryFields} entryId={id} {...inputProps} /> : null,
       })}</Fragment>
     }
 
     if (section.kind === 'standard') {
-      const content = standard[section.id]
+      const view = standard[section.id]
+      const content = typeof view === 'function' ? view(section.nativeFields) : view
       if (!inputs || (!content && section.id !== 'art')) return <Fragment key={section.id}>{content}</Fragment>
       return <section className="sheet-fields layout-augmented" aria-label={title + ' Section'} key={section.id}>
         {content || <h2>{title}</h2>}

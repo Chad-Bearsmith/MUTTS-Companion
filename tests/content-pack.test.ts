@@ -59,7 +59,7 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   }
   assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
   assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
-  assert.throws(() => inspect({ ...example, schemaVersion: 5 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 6 }), /unsupported schema version/)
   assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag, condition, or sheet type/)
   assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
   assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
@@ -149,7 +149,7 @@ test('character picks exact dependencies and preserves version locks from linked
   ])
 })
 
-test('the downloadable schema 4 sample supports both bases and rejects extra or conflicting layout definitions', () => {
+test('the downloadable schema 5 sample supports both bases and rejects extra or conflicting layout definitions', () => {
   const file = new URL('../data/examples/sheet-layout-pack.json', import.meta.url)
   const sample = JSON.parse(readFileSync(file, 'utf8'))
   const validated = validateContentPack(sample)
@@ -168,6 +168,14 @@ test('the downloadable schema 4 sample supports both bases and rejects extra or 
   assert.equal(belongsToList(layout, 'example.table/rival', 'skills', entry), true)
 
   assert.throws(() => validateContentPack({ ...sample, schemaVersion: 3 }), /invalid or unsupported fields/)
+  assert.throws(() => validateContentPack({ ...sample, schemaVersion: 4 }), /invalid or unsupported fields/)
+  const invalidNative = structuredClone(sample)
+  invalidNative.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === 'skills').nativeFields.push({ id: 'damage' })
+  assert.throws(() => validateContentPack(invalidNative), /invalid or unsupported fields/)
+  const legacy = structuredClone(sample)
+  legacy.schemaVersion = 4
+  for (const section of legacy.sheetTypes[0].layout.sections) delete section.nativeFields
+  assert.equal(validateContentPack(legacy).schemaVersion, 4)
   const standard = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === 'skills')
   const duplicate = sample.sheetTypes[0].layout.sections.find((section: { id: string }) => section.id === secondary.id)
   duplicate.fields.push(standard.entryFields[0])

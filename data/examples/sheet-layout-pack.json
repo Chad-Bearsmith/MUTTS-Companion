@@ -1,11 +1,11 @@
 {
   "format": "mutts-content-pack",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "manifest": {
     "packId": "example.table",
     "displayName": "Example Table Pack",
     "kind": "custom",
-    "contentVersion": "2.1.0",
+    "contentVersion": "2.2.0",
     "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
     "source": {
       "title": "MUTTS Companion sheet layout example",
@@ -132,6 +132,12 @@
                 "visibility": "both",
                 "help": "Track the training of this individual Skill.",
                 "options": []
+              }
+            ],
+            "nativeFields": [
+              {
+                "id": "bp",
+                "visibility": "build"
               }
             ]
           },

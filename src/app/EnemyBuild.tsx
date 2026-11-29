@@ -1,3 +1,5 @@
+import { NativeFields } from './NativeFields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { CharacterSheet } from '../domain/sheet'
 import { enemyThreats, enemyTiers } from '../domain/sheet-type'
 import type { EnemyProfile } from '../domain/sheet-type'
@@ -9,7 +11,7 @@ const basicBudgets = {
   Boss: { universal: 150, min: 30, max: 120, expertise: 150, skills: 750, skillMax: 150, flaws: 450 },
 }
 
-export function EnemyBuild({ sheet, onChange }: { sheet: CharacterSheet; onChange: (profile: EnemyProfile) => void }) {
+export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterSheet; settings?: NativeFieldSetting[]; onChange: (profile: EnemyProfile) => void }) {
   const profile = sheet.enemyProfile ?? { tier: 'Basic', threat: 'Foe' }
   // Enemy Rules → Basic Enemy Build Points.
   const budget = profile.tier === 'Basic' ? basicBudgets[profile.threat] : undefined
@@ -22,22 +24,25 @@ export function EnemyBuild({ sheet, onChange }: { sheet: CharacterSheet; onChang
   return (
     <section className="panel sheet-fields" aria-labelledby="enemy-build-title">
       <h2 id="enemy-build-title">Enemy Profile</h2>
-      <div className="sheet-grid">
-        <label>Enemy Tier<select value={profile.tier} onChange={(event) => {
+      <NativeFields section="enemy" mode="build" settings={settings} views={{
+        tier: (label) => <label>{label ?? 'Enemy Tier'}<select value={profile.tier} onChange={(event) => {
           const tier = enemyTiers.find((tier) => tier === event.target.value)
           if (tier) onChange({ ...profile, tier })
-        }}>{enemyTiers.map((tier) => <option key={tier}>{tier}</option>)}</select></label>
-        <label>Enemy Threat<select value={profile.threat} onChange={(event) => {
+        }}>{enemyTiers.map((tier) => <option key={tier}>{tier}</option>)}</select></label>,
+        threat: (label) => <label>{label ?? 'Enemy Threat'}<select value={profile.threat} onChange={(event) => {
           const threat = enemyThreats.find((threat) => threat === event.target.value)
           if (threat) onChange({ ...profile, threat })
-        }}>{enemyThreats.map((threat) => <option key={threat}>{threat}</option>)}</select></label>
-      </div>
-      {budget ? <ul className="reference-rules" aria-label="Basic Enemy Build Points">
-        <li>Universal Skills · {(health ?? 0) + (stamina ?? 0)} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
-        <li>Expertise Skills · {spent(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
-        <li>Other Skills · {spent(skills)} / {budget.skills} BP before Flaw BP · 10–{budget.skillMax} BP each</li>
-        <li>Extra BP from Flaws · {flawPoints} / {budget.flaws} BP</li>
-      </ul> : <p className="sheet-note">The rulebook leaves this tier’s Build Points open. Enter your GM’s values in the sheet.</p>}
+        }}>{enemyThreats.map((threat) => <option key={threat}>{threat}</option>)}</select></label>,
+        budget: (label) => budget ? <>
+          {label && <h3>{label}</h3>}
+          <ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
+            <li>Universal Skills · {(health ?? 0) + (stamina ?? 0)} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
+            <li>Expertise Skills · {spent(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
+            <li>Other Skills · {spent(skills)} / {budget.skills} BP before Flaw BP · 10–{budget.skillMax} BP each</li>
+            <li>Extra BP from Flaws · {flawPoints} / {budget.flaws} BP</li>
+          </ul>
+        </> : <p className="sheet-note">The rulebook leaves this tier’s Build Points open. Enter your GM’s values in the sheet.</p>,
+      }} defaults={(draw) => <><div className="sheet-grid">{draw('tier')}{draw('threat')}</div>{draw('budget')}</>} />
     </section>
   )
 }

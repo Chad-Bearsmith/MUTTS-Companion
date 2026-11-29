@@ -202,15 +202,15 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
             <button key={position} type="button" className="secondary-button" onClick={() => drop(selection, { anchor: id, position })}
               aria-label={`Place ${position} ${name}`}>{position === 'inside' ? 'Inside' : position === 'before' ? 'Before' : 'After'}</button>)}
         </div>}
-        {menu === id && browsing && <div className="library-menu inline-actions" role="group" aria-label={`Actions for ${name}`}>
+        {menu === id && browsing && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
           {isFolder ? <>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'add', node })}>New Folder Here</button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'rename', node })}>Rename Folder</button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'keep', node })}>Delete Folder &amp; Keep Contents</button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}>Delete Folder &amp; Contents</button>
+            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'add', node })}><span>New Folder</span></button>
+            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'rename', node })}><span>Rename Folder</span></button>
+            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'keep', node })}><span>Delete Folder</span></button>
+            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Folder &amp; Contents</span></button>
           </> : <>
-            {folderId && <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'remove', node })}>Remove from Folder</button>}
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}>Delete Sheet</button>
+            {folderId && <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
+            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
           </>}
         </div>}
         {isFolder && expanded && <ul className="library-tree" aria-label={`Contents of ${name}`}>{renderRows(id, depth + 1)}</ul>}
@@ -219,10 +219,20 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
   }
 
   const promptTitle = prompt?.action === 'add' ? 'New Folder' : prompt?.action === 'rename' ? 'Rename Folder'
-    : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder & Keep Contents'
+    : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder'
       : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
 
   return <section className="library" aria-label="Your Library" ref={headingRef} tabIndex={-1}>
+    <div className="library-outline">
+      {draft && <>
+        <p className="sheet-note">Drag a handle or select it to see placement buttons.</p>
+        <button type="button" className="secondary-button library-root-drop" data-library-drop="" data-target={target?.anchor === null ? 'inside' : undefined}
+          onClick={() => { if (selection) drop(selection, { anchor: null, position: 'inside' }) }}>Place at Top Level</button>
+        <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
+      </>}
+      {nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
+        <p className="empty-state">Create a sheet to add it to this library.</p>}
+    </div>
     <div className="inline-actions library-toolbar">
       {draft ? <>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
@@ -250,13 +260,5 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
         <button type="button" className="secondary-button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
       </div>
     </form>}
-    {draft && <>
-      <p className="sheet-note">Drag a handle or select it to see placement buttons.</p>
-      <button type="button" className="secondary-button library-root-drop" data-library-drop="" data-target={target?.anchor === null ? 'inside' : undefined}
-        onClick={() => { if (selection) drop(selection, { anchor: null, position: 'inside' }) }}>Place at Top Level</button>
-      <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
-    </>}
-    {nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
-      <p className="empty-state">Create a sheet to add it to this library.</p>}
   </section>
 }

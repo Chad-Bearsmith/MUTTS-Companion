@@ -1,6 +1,9 @@
+import { nativeSheetFields } from './native-sheet-fields.ts'
+import type { NativeFieldSetting } from './native-sheet-fields.ts'
+import type { StandardSection } from './sheet-layout.ts'
 import { fieldKinds, isListKind, isListPlacement, layoutId, layoutScopePattern, playControls, standardSections, visibilityChoices } from './sheet-layout.ts'
 import type { LayoutField, LayoutSection, LayoutValue, SavedLayoutValue, SheetLayout } from './sheet-layout.ts'
-import { enemyThreats, enemyTiers } from './sheet-type.ts'
+import { creationPackages, enemyThreats, enemyTiers } from './sheet-type.ts'
 import type { SheetType, SheetTypeDefinition } from './sheet-type.ts'
 import { skillFunctions, tagCategories } from './sheet.ts'
 import type { CharacterSheet, Flaw, IndependentBuild, ManualTag, PackLock, Skill, SubordinateSkill, TagReference, UniversalSkill } from './sheet.ts'
@@ -163,10 +166,25 @@ function isFieldList(value: unknown): value is LayoutField[] {
   return isList(value, isLayoutField) && value.length <= 50
 }
 
-function isLayoutSection(value: unknown, extended: boolean): value is LayoutSection {
+function isNativeFieldSetting(value: unknown): value is NativeFieldSetting {
+  if (!isObject(value) || !containsOnly(value, ['id', 'label', 'visibility', 'removed'])) return false
+  return typeof value.id === 'string' &&
+    (!Object.hasOwn(value, 'label') || (isNamed(value.label) && value.label.length <= 100 && value.label.trim() === value.label)) &&
+    (!Object.hasOwn(value, 'visibility') || visibilityChoices.some((choice) => choice === value.visibility)) &&
+    (!Object.hasOwn(value, 'removed') || value.removed === true)
+}
+
+function isNativeFieldList(value: unknown, section: unknown) {
+  if (typeof section !== 'string' || !Object.hasOwn(nativeSheetFields, section) || !isList(value, isNativeFieldSetting)) return false
+  const allowed = nativeSheetFields[section as StandardSection]
+  return value.every(({ id }) => allowed.some((field) => field.id === id))
+}
+
+function isLayoutSection(value: unknown, extended: boolean, native: boolean): value is LayoutSection {
   if (isObject(value) && value.kind === 'standard') {
     const fields = ['kind', 'id', 'showInPlay']
     if (extended && isFieldList(value.fields)) fields.push('fields')
+    if (native && isNativeFieldList(value.nativeFields, value.id)) fields.push('nativeFields')
     if (extended && isListKind(value.id) && isFieldList(value.entryFields)) fields.push('entryFields')
     return hasShape(value, fields) &&
       typeof value.id === 'string' && Object.hasOwn(standardSections, value.id) && typeof value.showInPlay === 'boolean'
@@ -174,16 +192,19 @@ function isLayoutSection(value: unknown, extended: boolean): value is LayoutSect
   if (!isObject(value) || typeof value.id !== 'string' || !layoutId.test(value.id) ||
     Object.hasOwn(standardSections, value.id) || !isNamed(value.title) || value.title.length > 100 || !isFieldList(value.fields)) return false
 
-  if (value.kind === 'list') return extended &&
-    hasShape(value, ['kind', 'id', 'source', 'title', 'showInPlay', 'fields', 'entryFields']) &&
-    isListKind(value.source) && typeof value.showInPlay === 'boolean' && isFieldList(value.entryFields)
+  if (value.kind === 'list') {
+    const fields = ['kind', 'id', 'source', 'title', 'showInPlay', 'fields', 'entryFields']
+    if (native && isNativeFieldList(value.nativeFields, value.source)) fields.push('nativeFields')
+    return extended && hasShape(value, fields) &&
+      isListKind(value.source) && typeof value.showInPlay === 'boolean' && isFieldList(value.entryFields)
+  }
 
   return hasShape(value, ['kind', 'id', 'title', 'visibility', 'fields']) &&
     value.kind === 'custom' && visibilityChoices.some((choice) => choice === value.visibility)
 }
 
-function isSheetLayout(value: unknown, extended: boolean): value is SheetLayout {
-  if (!hasShape(value, ['sections', 'hiddenPlayControls']) || !isList(value.sections, (section): section is LayoutSection => isLayoutSection(section, extended)) ||
+function isSheetLayout(value: unknown, extended: boolean, native: boolean): value is SheetLayout {
+  if (!hasShape(value, ['sections', 'hiddenPlayControls']) || !isList(value.sections, (section): section is LayoutSection => isLayoutSection(section, extended, native)) ||
     value.sections.length > 60 || !Array.isArray(value.hiddenPlayControls) ||
     !value.hiddenPlayControls.every((id) => typeof id === 'string' && Object.hasOwn(playControls, id)) ||
     new Set(value.hiddenPlayControls).size !== value.hiddenPlayControls.length) return false
@@ -214,9 +235,9 @@ function isLayoutValues(value: unknown): value is SavedLayoutValue[] {
   }) && new Set(value.map(({ scope, field, entryId }) => `${scope}/${field}/${entryId ?? ''}`)).size === value.length
 }
 
-export function isSheetTypeDefinition(value: unknown, allowLayout = true, extended = true): value is SheetTypeDefinition {
+export function isSheetTypeDefinition(value: unknown, allowLayout = true, extended = true, native = true): value is SheetTypeDefinition {
   const fields = ['id', 'name', 'plural', 'base']
-  if (isObject(value) && allowLayout && isSheetLayout(value.layout, extended)) fields.push('layout')
+  if (isObject(value) && allowLayout && isSheetLayout(value.layout, extended, native)) fields.push('layout')
   return hasShape(value, fields) &&
     typeof value.id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value.id) &&
     isNamed(value.name) && value.name.trim() === value.name && value.name.length <= 60 &&
@@ -233,6 +254,7 @@ export function isCharacterSheet(value: unknown, allowEntities = true): value is
   const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
   if (isObject(value) && isSheetType(value.sheetType)) fields.push('sheetType')
   if (isObject(value) && isLayoutValues(value.layoutValues)) fields.push('layoutValues')
+  if (isObject(value) && creationPackages.some((name) => name === value.creationPackage)) fields.push('creationPackage')
   const profile = isObject(value) ? value.enemyProfile : undefined
   if (hasShape(profile, ['tier', 'threat']) &&
     enemyTiers.some((tier) => tier === profile.tier) && enemyThreats.some((threat) => threat === profile.threat)) fields.push('enemyProfile')

@@ -17,6 +17,12 @@ export interface EnemyProfile {
   threat: typeof enemyThreats[number]
 }
 
+export const creationPackages = [
+  'Flexible Basic Package', 'Flexible Heroic Package', 'Flexible Legendary Package',
+  'Well-Rounded Basic Package', 'Well-Rounded Heroic Package', 'Well-Rounded Legendary Package',
+] as const
+export type CreationPackage = typeof creationPackages[number]
+
 export function isEnemy(type?: SheetType) {
   return type === 'enemy' || (typeof type === 'object' && type.definition.base === 'enemy')
 }

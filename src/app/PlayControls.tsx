@@ -1,6 +1,9 @@
-import type { PlayControl } from '../domain/sheet-layout'
+import { NativeFields } from './NativeFields'
+import type { FieldViews } from './NativeFields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
+import type { PlayControl, SheetMode } from '../domain/sheet-layout'
 import { Check } from './Check'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { categoryOrder } from '../domain/sheet'
 import type { CharacterSheet, IndependentSkill, Skill } from '../domain/sheet'
 import { endScene, endSession } from '../domain/play'
@@ -21,46 +24,55 @@ function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
 }
 
-export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy, hidden = [] }: {
+export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
   state: EntityPlay
   play: PlayState
   independent: boolean
   autonomous: boolean
   enemy: boolean
   hidden?: readonly PlayControl[]
+  mode?: SheetMode
+  settings?: NativeFieldSetting[]
   thresholds: { defeat: number | null; ap: number | null }
   edit: EditEntity
   editParent: EditEntity
 }) {
   const damageLocked = enemy && play.enemyDamageLocked === true
-  const showDamage = !hidden.includes('damage')
-  const showDefeatThreshold = !hidden.includes('defeatThreshold')
-  const showDefeated = !hidden.includes('defeated')
-  const showAP = !hidden.includes('ap')
-  const showAPThreshold = !hidden.includes('apThreshold') && !independent
   const enemyNote = enemy && state.defeated
-  const left = showDamage || showDefeatThreshold || showDefeated
-  const right = showAP || showAPThreshold || enemyNote
-  if (!left && !right) return null
-  return (
-    <section className={`sheet-grid compact-play-grid play-trackers${left && right ? '' : ' single-tracker'}`} aria-label="Play trackers">
-      {left && <div className="panel sheet-fields">
-        {showDamage && <PlayNumber label="Damage Value" value={state.damage} min={damageLocked ? state.damage : undefined}
-          onChange={(damage) => edit((current) => ({ ...current, damage }))}
-          onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />}
-        {showDefeatThreshold && <p className="threshold-line">Defeat Threshold <strong title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong></p>}
-        {showDefeated && <Check label="Defeated" caption="Defeated" checked={state.defeated} disabled={damageLocked} onChange={(defeated) =>
-          edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))
-        } />}
-      </div>}
+    ? <p className="sheet-note">{damageLocked ? 'Removed from combat. Damage can be reduced after combat ends.' : 'Defeated. Recovery is at the GM’s discretion.'}</p>
+    : null
+  const views: FieldViews = {
+    damage: (label) => <PlayNumber label={label ?? 'Damage Value'} value={state.damage} min={damageLocked ? state.damage : undefined}
+      onChange={(damage) => edit((current) => ({ ...current, damage }))}
+      onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />,
+    defeatThreshold: (label) => <p className="threshold-line">{label ?? 'Defeat Threshold'} <strong
+      title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong></p>,
+    defeated: (label) => <Check label={label ?? 'Defeated'} caption={label ?? 'Defeated'} checked={state.defeated}
+      disabled={damageLocked} onChange={(defeated) => edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))} />,
+    ap: (label) => (!independent || autonomous) && <ActionPoints label={label ?? (independent ? 'Autonomous AP' : 'Action Points')}
+      state={state} edit={edit} />,
+    apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
+      title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>,
+  }
+  if (settings?.length) return <section className="panel sheet-fields play-trackers" aria-label="Play trackers">
+    <NativeFields section="trackers" mode={mode} settings={settings} legacyHidden={hidden} views={views} />
+    {enemyNote}
+  </section>
+
+  return <NativeFields section="trackers" mode={mode} legacyHidden={hidden} views={views} defaults={(draw) => {
+    const damage = ['damage', 'defeatThreshold', 'defeated'].map(draw)
+    const actions = [draw('ap'), draw('apThreshold')]
+    const left = damage.some(Boolean)
+    const right = actions.some(Boolean) || !!enemyNote || independent
+    if (!left && !right) return null
+    return <section className={`sheet-grid compact-play-grid play-trackers${left && right ? '' : ' single-tracker'}`} aria-label="Play trackers">
+      {left && <div className="panel sheet-fields">{damage.map((node, index) => <Fragment key={index}>{node}</Fragment>)}</div>}
       {right && <div className="panel sheet-fields">
         {independent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent} />}
-        {showAP && (!independent || autonomous) && <ActionPoints label={independent ? 'Autonomous AP' : 'Action Points'} state={state} edit={edit} />}
-        {enemyNote && <p className="sheet-note">{damageLocked ? 'Removed from combat. Damage can be reduced after combat ends.' : 'Defeated. Recovery is at the GM’s discretion.'}</p>}
-        {showAPThreshold && <p className="threshold-line">Action Point Threshold <strong title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>}
+        {actions[0]}{enemyNote}{actions[1]}
       </div>}
     </section>
-  )
+  }} />
 }
 
 export function PlayCleanup({ play, sheet, installed, save, revision }: {

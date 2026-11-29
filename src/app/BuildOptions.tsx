@@ -1,3 +1,5 @@
+import { NativeFields } from './NativeFields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { ListRender } from './SheetLayoutView'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useState } from 'react'
@@ -6,9 +8,10 @@ import type { EntityPlay, SkillTracker } from '../domain/play'
 import { isCharacterArt } from '../domain/sheet-validation'
 import { useDraftNameOrder } from './alphabetical'
 
-export function CharacterArt({ art, description, onChange, onDescriptionChange, onLoading }: {
+export function CharacterArt({ art, description, settings, onChange, onDescriptionChange, onLoading }: {
   art?: string
   description: string
+  settings?: NativeFieldSetting[]
   onChange: (art?: string) => void
   onDescriptionChange: (description: string) => void
   onLoading: (loading: boolean) => void
@@ -50,16 +53,20 @@ export function CharacterArt({ art, description, onChange, onDescriptionChange, 
   return (
     <section className="panel sheet-fields" aria-label="Character Art">
       <h2>Character Art</h2>
-      {art && <img className="character-art" src={art} alt="Character art preview" />}
-      <label>Choose Character Art
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
-          onChange={(event) => void select(event.currentTarget)} />
-      </label>
-      {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove Art</button>}
-      {error && <p className="notice" role="alert">{error}</p>}
-      <label>Description
-        <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
-      </label>
+      <NativeFields section="art" mode="build" settings={settings} views={{
+        art: (label) => <>
+          {art && <img className="character-art" src={art} alt="Character art preview" />}
+          <label>{label ?? 'Choose Character Art'}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
+              onChange={(event) => void select(event.currentTarget)} />
+          </label>
+          {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove Art</button>}
+          {error && <p className="notice" role="alert">{error}</p>}
+        </>,
+        description: (label) => <label>{label ?? 'Description'}
+          <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
+        </label>,
+      }} />
     </section>
   )
 }
@@ -87,20 +94,25 @@ export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
           <summary>{tracker.name || 'New Counter'}</summary>
           <div className="sheet-fields">
             {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
-            <label>Counter Name
-              <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
-            </label>
-            <label>Reset Scope
-              <select value={tracker.scope} onChange={(event) => {
-                const scope = resetScopes.find((value) => value === event.target.value)
-                if (scope) update({ ...tracker, scope })
-              }}>
-                {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
-              </select>
-            </label>
-            <PlayNumber live label="Reset Value" value={tracker.resetTo ?? 0}
-              onChange={(resetTo) => update({ ...tracker, resetTo })}
-              onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />
+            <NativeFields section="counters" mode="build" settings={list?.nativeFields} views={{
+              name: (label) => <label>{label ?? 'Counter Name'}
+                <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
+              </label>,
+              scope: (label) => <label>{label ?? 'Reset Scope'}
+                <select value={tracker.scope} onChange={(event) => {
+                  const scope = resetScopes.find((value) => value === event.target.value)
+                  if (scope) update({ ...tracker, scope })
+                }}>
+                  {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
+                </select>
+              </label>,
+              reset: (label) => <PlayNumber live label={label ?? 'Reset Value'} value={tracker.resetTo ?? 0}
+                onChange={(resetTo) => update({ ...tracker, resetTo })}
+                onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />,
+              count: (label) => list && <PlayNumber live label={label ?? 'Count'} value={tracker.count}
+                onChange={(count) => update({ ...tracker, count })}
+                onStep={(delta) => update({ ...tracker, count: stepValue(tracker.count, delta) })} />,
+            }} defaults={(draw) => <>{draw('name')}{draw('scope')}{draw('reset')}</>} />
             {list?.entryFields(tracker.id)}
             <button className="secondary-button" type="button" onClick={() =>
               onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })

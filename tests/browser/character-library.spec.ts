@@ -20,6 +20,19 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await create(page, 'Rowan')
+  const profile = page.getByRole('region', { name: 'Build Profile', exact: true })
+  const characterName = page.getByRole('textbox', { name: 'Character Name', exact: true })
+  const characterArt = page.getByRole('region', { name: 'Character Art', exact: true })
+  expect((await characterName.boundingBox())!.y).toBeLessThan((await profile.boundingBox())!.y)
+  expect((await profile.boundingBox())!.y).toBeLessThan((await characterArt.boundingBox())!.y)
+  await expect(page.getByText('Enter Build Points and Tag costs to calculate Skill values.', { exact: true })).toHaveCount(0)
+  const creationPackage = profile.getByRole('combobox', { name: 'Character Creation Package', exact: true })
+  await creationPackage.selectOption('Flexible Basic Package')
+  await expect(profile.getByText('Skills · 600 BP · 10–100 BP each', { exact: true })).toBeVisible()
+  await creationPackage.selectOption('Well-Rounded Heroic Package')
+  await expect(profile.getByText(/leaves this package’s budgets open/)).toBeVisible()
+  await creationPackage.selectOption('Well-Rounded Basic Package')
+  await expect(profile.getByText('Defend Skills · 100 BP · 10–100 BP each', { exact: true })).toBeVisible()
   await rename(page, 'Rowan Vale')
   const rowanUrl = page.url()
   await page.getByRole('link', { name: 'Characters', exact: false }).click()
@@ -39,6 +52,9 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await newTab.goto(rowanUrl)
   await expect(newTab.getByRole('heading', { name: 'Rowan Vale', exact: true })).toBeVisible()
   expect(await newTab.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await newTab.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(newTab.getByRole('combobox', { name: 'Character Creation Package', exact: true })).toHaveValue('Well-Rounded Basic Package')
+
 })
 
 test('a stale rename preserves the newer record and keeps the unsaved draft', async ({ page, context }) => {
@@ -196,7 +212,7 @@ test('the pack database upgrade keeps an earlier character editable', async ({ p
   await expect(health).toHaveValue('')
   await health.fill('60')
   await page.getByRole('button', { name: 'Save Sheet' }).click()
-  await expect(page.getByText('60', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '60 Health', exact: true })).toBeVisible()
 })
 
 test('deletion in another tab preserves the unsaved Build draft until discarded', async ({ page, context }) => {

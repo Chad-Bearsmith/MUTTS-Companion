@@ -1,3 +1,7 @@
+import { NativeFields } from './NativeFields'
+import type { FieldViews } from './NativeFields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
+import type { SheetMode } from '../domain/sheet-layout'
 import type { ListRender } from './SheetLayoutView'
 import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -58,7 +62,7 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields }: {
+function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode }: {
   effect: Effect
   targets: Targets
   bindings: BindingOptions
@@ -66,6 +70,8 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   update: (change: (effect: Effect) => Effect) => void
   remove: () => void
   entryFields?: ReactNode
+  settings?: NativeFieldSetting[]
+  mode: SheetMode
 }) {
   const [editing, setEditing] = useState(false)
   const { kind } = effect
@@ -99,61 +105,72 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
     }
     setEditing(!editing)
   }
+  const views: FieldViews = {
+    active: (label) => <Check label={`${label ?? 'Active'} · ${display}`} caption={label} checked={effect.active}
+      onChange={(active) => update((item) => ({ ...item, active }))} />,
+    name: (label) => !effect.catalog && (editing || (mode === 'build' && !!settings?.length)) && <label>{label ?? 'Name'}
+      <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
+        const name = event.target.value.trim()
+        if (name && name !== effect.name) update((item) => ({ ...item, name }))
+        else event.currentTarget.value = effect.name
+      }} />
+    </label>,
+    source: (label) => effect.automatic ? <label>{label ?? 'Source'}<input disabled value={effect.source} /></label> :
+      <SavedSuggestion label={label ?? 'Source'} value={effect.source} names={sources}
+        onSave={(source) => update((item) => ({ ...item, source }))} />,
+    variable: (label) => hasVariable && (effect.automatic ? <label>{label ?? 'Variable X'}<input disabled value={effect.variable ?? ''} /></label> :
+      targetKind ? <TargetField label={label ?? 'Variable X'} targets={conditionTargets(targets, definition)} value={effect.target ?? ''}
+        empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={targetChange} /> :
+        <SavedSuggestion label={label ?? 'Variable X'} value={effect.variable ?? ''}
+          names={conditionBindingNames(definition?.id ?? '', bindings, sources)}
+          onSave={(variable) => update((item) => ({ ...item, variable }))} />),
+    affected: (label) => !!affected?.length && <p className="sheet-note">
+      {label ?? 'Affected Skills'} · {alphabetical(affected, (name) => name).join(', ')}
+    </p>,
+    confirmation: (label) => effect.eligibility === 'table' && <Check
+      label={label ?? 'Table confirms this condition applies'} caption={label ?? 'Table confirms this condition applies'}
+      checked={effect.conditionConfirmed === true} onChange={(confirmed) => update((item) => {
+        const next = { ...item }
+        if (confirmed) next.conditionConfirmed = true
+        else delete next.conditionConfirmed
+        return next
+      })} />,
+    modifier: (label) => <>
+      {!effect.catalog && !effect.automatic && <Check label={label ?? 'Apply Magnitude to Skill Total'}
+        caption={label ?? `Apply Magnitude as a Skill Total ${kind === 'Bane' ? 'Penalty' : 'Modifier'}`}
+        checked={effect.manualModifier ?? false} onChange={(manualModifier) => update((item) => ({ ...item, manualModifier }))} />}
+      {effect.manualModifier && <TargetField label="Affected Skill or Tag" targets={targets} value={effect.target ?? ''}
+        empty="All Skills" onChange={targetChange} />}
+    </>,
+    baseline: (label) => effect.static && <PlayNumber label={label ?? 'Static Magnitude'} value={effect.baseline} disabled={effect.automatic}
+      onChange={(baseline) => update((item) => ({ ...item, baseline }))}
+      onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />,
+    current: (label) => <PlayNumber label={label ?? 'Current Magnitude'} value={effect.current}
+      onChange={(current) => update((item) => ({ ...item, current }))}
+      onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />,
+    keep: (label) => <Check label={label ?? 'Keep Current Magnitude'} caption={label ?? 'Keep Current Magnitude'}
+      checked={effect.keepAfterScene === true || effect.noReset === true}
+      disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />,
+  }
+  const bindingNote = effect.automatic && targetKind && !effect.target && <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>
   return (
     <fieldset className="tag-fields condition-card">
       <legend className="visually-hidden">{display}</legend>
-      <div className="condition-row">
-        <Check label={`Active · ${display}`} checked={effect.active} onChange={(active) =>
-          update((item) => ({ ...item, active }))
-        } />
+      <div className={settings?.length ? undefined : 'condition-row'}>
+        {!settings?.length && views.active?.()}
         <details className="sheet-item">
           <summary>{display} ({effect.current}){effect.eligibility === 'inactive' && ' · Inactive'}</summary>
           <div className="sheet-fields">
             {definition && <p className="sheet-note">{definition.ruleText}</p>}
-            {!effect.catalog && editing && <label>Name
-              <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
-                const name = event.target.value.trim()
-                if (name && name !== effect.name) update((item) => ({ ...item, name }))
-                else event.currentTarget.value = effect.name
-              }} />
-            </label>}
-            {effect.automatic ? <label>Source<input disabled value={effect.source} /></label> :
-              <SavedSuggestion label="Source" value={effect.source} names={sources}
-                onSave={(source) => update((item) => ({ ...item, source }))} />}
-            {hasVariable && (effect.automatic ? <label>Variable X<input disabled value={effect.variable ?? ''} /></label> :
-              targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={effect.target ?? ''}
-                empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={targetChange} /> :
-                <SavedSuggestion label="Variable X" value={effect.variable ?? ''}
-                  names={conditionBindingNames(definition?.id ?? '', bindings, sources)}
-                  onSave={(variable) => update((item) => ({ ...item, variable }))} />)}
-            {effect.automatic && targetKind && !effect.target &&
-              <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>}
-            {affected && affected.length > 0 && <p className="sheet-note">Affected Skills · {alphabetical(affected, (name) => name).join(', ')}</p>}
-            {effect.eligibility === 'table' && <Check label="Table confirms this condition applies" caption="Table confirms this condition applies"
-              checked={effect.conditionConfirmed === true} onChange={(confirmed) => update((item) => {
-                const next = { ...item }
-                if (confirmed) next.conditionConfirmed = true
-                else delete next.conditionConfirmed
-                return next
-              })} />}
-            {!effect.catalog && !effect.automatic && <Check label="Apply Magnitude to Skill Total"
-              caption={`Apply Magnitude as a Skill Total ${kind === 'Bane' ? 'Penalty' : 'Modifier'}`}
-              checked={effect.manualModifier ?? false} onChange={(manualModifier) => update((item) => ({ ...item, manualModifier }))} />}
-            {effect.manualModifier && <TargetField label="Affected Skill or Tag" targets={targets} value={effect.target ?? ''}
-              empty="All Skills" onChange={targetChange} />}
-            <div className="sheet-grid play-grid">
-              {effect.static && <PlayNumber label="Static Magnitude" value={effect.baseline} disabled={effect.automatic}
-                onChange={(baseline) => update((item) => ({ ...item, baseline }))}
-                onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />}
-              <div className="sheet-fields">
-                <PlayNumber label="Current Magnitude" value={effect.current}
-                  onChange={(current) => update((item) => ({ ...item, current }))}
-                  onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />
-                <Check label="Keep Current Magnitude" caption="Keep Current Magnitude"
-                  checked={effect.keepAfterScene === true || effect.noReset === true}
-                  disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />
-              </div>
-            </div>
+            <NativeFields section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
+              defaults={(draw) => <>
+                {draw('name')}{draw('source')}{draw('variable')}{bindingNote}{draw('affected')}{draw('confirmation')}{draw('modifier')}
+                <div className="sheet-grid play-grid">
+                  {draw('baseline')}
+                  <div className="sheet-fields">{draw('current')}{draw('keep')}</div>
+                </div>
+              </>} />
+            {!!settings?.length && bindingNote}
             {entryFields}
             {!effect.automatic && <div className="inline-actions">
               <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : `Edit ${kind}`}</button>
@@ -257,7 +274,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
       <h3>{singular}s</h3>
       {(effects.length > 0 || canAdd) && <div className="sheet-fields">
         {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources} entryFields={list.entryFields(effect.id)}
-          update={(change) => update(effect.id, change)} remove={() =>
+          settings={list.nativeFields} mode={inBuild ? 'build' : 'play'} update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
           } />)}
         {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
@@ -284,8 +301,8 @@ export function Conditions({ state, edit, targets, bindings, sources, showStatic
   </section>
 }
 
-export function PlayCounters({ trackers, edit, entryFields }: {
-  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode
+export function PlayCounters({ trackers, edit, entryFields, settings }: {
+  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode; settings?: NativeFieldSetting[]
 }) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
@@ -299,10 +316,17 @@ export function PlayCounters({ trackers, edit, entryFields }: {
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
     <fieldset className="tag-fields sheet-fields" key={tracker.id}>
       <legend>{tracker.name}</legend>
-      {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}{tracker.automatic && ` · Maximum ${tracker.resetTo}`}</p>}
-      <PlayNumber label="Count" value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
-        onChange={(count) => update(tracker.id, () => count)}
-        onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />
+      <NativeFields section="counters" mode="play" settings={settings} views={{
+        name: (label) => label && <p className="sheet-note">{label} <strong>{tracker.name}</strong></p>,
+        scope: (label) => <p className="sheet-note">{label ?? 'Reset Scope'} <strong>{tracker.scope}</strong></p>,
+        reset: (label) => tracker.resetTo !== undefined && <p className="sheet-note">{label ?? 'Reset Value'} <strong>{tracker.resetTo}</strong></p>,
+        count: (label) => <PlayNumber label={label ?? 'Count'} value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
+          onChange={(count) => update(tracker.id, () => count)}
+          onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />,
+      }} defaults={(draw) => <>
+        {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}{tracker.automatic && ` · Maximum ${tracker.resetTo}`}</p>}
+        {draw('count')}
+      </>} />
       {entryFields?.(tracker.id)}
     </fieldset>
   ))

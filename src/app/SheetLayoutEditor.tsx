@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { fieldKinds, layoutSections, listKindOf, listPlacement, playControls, standardSections, visibilityChoices } from '../domain/sheet-layout'
-import type { LayoutField, LayoutSection, ListKind, PlayControl, SheetMode, Visibility } from '../domain/sheet-layout'
+import { nativeFieldSettings, nativeSheetFields } from '../domain/native-sheet-fields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
+import { fieldKinds, layoutSections, listKindOf, listPlacement, standardSections, visibilityChoices } from '../domain/sheet-layout'
+import type { LayoutField, LayoutSection, ListKind, PlayControl, SheetMode, StandardSection, Visibility } from '../domain/sheet-layout'
 import type { SheetTypeDefinition } from '../domain/sheet-type'
 import { sheetTypeKey } from '../domain/sheet-type'
 import { emptyPlay } from '../domain/play'
@@ -33,12 +35,12 @@ function newSheetType(): SheetTypeDefinition {
 function draftPack(source?: ContentPack): ContentPack {
   if (source) {
     const [major, minor, patch] = source.manifest.contentVersion.split('.')
-    return { ...source, schemaVersion: 4, manifest: {
+    return { ...source, schemaVersion: 5, manifest: {
       ...source.manifest, contentVersion: `${major}.${minor}.${BigInt(patch) + 1n}`,
     }, sheetTypes: source.sheetTypes?.length ? source.sheetTypes : [newSheetType()] }
   }
   return {
-    format: 'mutts-content-pack', schemaVersion: 4,
+    format: 'mutts-content-pack', schemaVersion: 5,
     manifest: { packId: 'custom.' + newId('layouts'), displayName: 'Custom Sheet Layouts', kind: 'custom', contentVersion: '1.0.0',
       rulesRevision: coreReference.manifest.rulesRevision, dependencies: [],
       source: { title: 'Custom Sheet Layouts', attribution: '', license: '' } },
@@ -123,8 +125,8 @@ function duplicateSection(section: LayoutSection, sections: LayoutSection[]): La
   if (section.kind === 'custom') return { ...section, id, title: name, fields }
   const source = listKindOf(section)
   return source
-    ? { kind: 'list', id, title: name, source, showInPlay: section.showInPlay, fields, entryFields: copyFields(section.entryFields) }
-    : { kind: 'custom', id, title: name, visibility: section.showInPlay && !['identity', 'settings'].includes(section.id) ? 'both' : 'build', fields }
+    ? { kind: 'list', id, title: name, source, showInPlay: section.showInPlay, fields, ...(section.nativeFields && { nativeFields: section.nativeFields.map((item) => ({ ...item })) }), entryFields: copyFields(section.entryFields) }
+    : { kind: 'custom', id, title: name, visibility: section.showInPlay && !['identity', 'settings', 'character:profile'].includes(section.id) ? 'both' : 'build', fields }
 }
 
 function SectionFields({ fields, sections, label, addLabel, update, move }: {
@@ -151,12 +153,62 @@ function SectionFields({ fields, sections, label, addLabel, update, move }: {
   </div>
 }
 
-function SectionEditor({ section, update, remove, duplicate, sections, move }: {
+function BuiltInFieldEditor({ section, settings, hidden, onChange }: {
+  section: StandardSection
+  settings?: NativeFieldSetting[]
+  hidden: readonly PlayControl[]
+  onChange: (settings?: NativeFieldSetting[]) => void
+}) {
+  if (!nativeSheetFields[section].length) return null
+  const entries = nativeFieldSettings(section, settings, hidden)
+
+  function update(field: NativeFieldSetting) {
+    onChange(entries.map((entry) => entry.id === field.id ? field : entry))
+  }
+
+  return <details className="sheet-item">
+    <summary>Built-in Fields</summary>
+    <div className="sheet-fields">
+      <OrderedList items={entries} label={(entry) => entry.label ?? nativeSheetFields[section].find(({ id }) => id === entry.id)?.label ?? entry.id}
+        onChange={onChange} render={(entry) => {
+          const field = nativeSheetFields[section].find(({ id }) => entry.id === id)
+          return <details className="sheet-item">
+            <summary>{entry.label ?? field?.label}{entry.removed && ' · Removed'}</summary>
+            <div className="sheet-fields">
+              <label>Field Label
+                <input key={entry.label ?? field?.label} defaultValue={entry.label ?? field?.label} maxLength={100} onBlur={(event) => {
+                  const { label, ...rest } = entry
+                  const nextLabel = event.target.value.trim()
+                  event.currentTarget.value = nextLabel || field?.label || ''
+                  if (nextLabel === label || (!label && nextLabel === field?.label)) return
+                  update(nextLabel && nextLabel !== field?.label ? { ...rest, label: nextLabel } : rest)
+                }} />
+              </label>
+              <VisibilitySelect value={entry.visibility ?? 'both'} onChange={(visibility) => update({ ...entry, visibility })} />
+              {field?.required && <p className="sheet-note">Available under Required Fields in Build when hidden or removed.</p>}
+              <hr className="sheet-divider editor-divider" />
+              <button type="button" className="secondary-button" onClick={() => {
+                if (entry.removed) {
+                  const next = { ...entry }
+                  delete next.removed
+                  update(next)
+                } else update({ ...entry, removed: true })
+              }}>{entry.removed ? 'Restore to Layout' : 'Remove from Layout'}</button>
+            </div>
+          </details>
+        }} />
+      {settings?.length ? <button type="button" className="secondary-button" onClick={() => onChange()}>Reset Built-in Fields</button> : null}
+    </div>
+  </details>
+}
+
+function SectionEditor({ section, update, remove, duplicate, sections, move, hidden }: {
   section: LayoutSection
   update: (next: LayoutSection) => void
   remove: () => void
   duplicate: () => void
   sections: LayoutSection[]
+  hidden: readonly PlayControl[]
   move: (field: LayoutField, destination: string, placement: FieldPlacement) => void
 }) {
   const kind = listKindOf(section)
@@ -168,16 +220,28 @@ function SectionEditor({ section, update, remove, duplicate, sections, move }: {
       </label>}
       {section.kind === 'custom'
         ? <VisibilitySelect value={section.visibility} onChange={(visibility) => update({ ...section, visibility })} />
-        : (section.kind === 'list' || !['identity', 'settings'].includes(section.id)) && <Check
+        : (section.kind === 'list' || !['identity', 'settings', 'character:profile'].includes(section.id)) && <Check
           label={`Show ${sectionTitle(section)} in Play`} caption="Show in Play"
           checked={section.showInPlay} onChange={(showInPlay) => update({ ...section, showInPlay })} />}
+      {section.kind !== 'custom' && nativeSheetFields[kind ?? (section.kind === 'standard' ? section.id : section.source)].length > 0 && <>
+        {!(section.kind === 'standard' && ['identity', 'settings', 'character:profile'].includes(section.id)) && <hr className="sheet-divider editor-divider" />}
+        <BuiltInFieldEditor section={kind ?? (section.kind === 'standard' ? section.id : section.source)}
+          settings={section.nativeFields} hidden={hidden} onChange={(nativeFields) => {
+            const next = { ...section }
+            if (nativeFields) next.nativeFields = nativeFields
+            else delete next.nativeFields
+            update(next)
+          }} />
+      </>}
+      <hr className="sheet-divider editor-divider" />
       <SectionFields label="Section Fields" addLabel="Add Field" fields={section.fields ?? []} sections={sections}
         update={(fields) => update({ ...section, fields })}
         move={(field, destination) => move(field, destination, 'fields')} />
-      {kind && section.kind !== 'custom' && <SectionFields label={`Fields on Each ${entryNames[kind]}`} addLabel={`Add ${entryNames[kind]} Field`}
+      {kind && section.kind !== 'custom' && <><hr className="sheet-divider editor-divider" /><SectionFields label={`Fields on Each ${entryNames[kind]}`} addLabel={`Add ${entryNames[kind]} Field`}
         fields={section.entryFields ?? []} sections={sections.filter((item) => listKindOf(item) === kind)}
         update={(entryFields) => update({ ...section, entryFields })}
-        move={(field, destination) => move(field, destination, 'entryFields')} />}
+        move={(field, destination) => move(field, destination, 'entryFields')} /></>}
+      {(section.kind !== 'standard' || kind || !!section.fields?.length) && <hr className="sheet-divider editor-divider" />}
       <div className="inline-actions">
         {(section.kind !== 'standard' || kind || !!section.fields?.length) &&
           <button type="button" className="secondary-button" onClick={duplicate}>
@@ -311,11 +375,12 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
           setPack({ ...pack, sheetTypes: types.filter((_, i) => i !== index) }); setIndex(0)
         }}>Remove Sheet Type</button>
       </div></details>
+      <hr className="sheet-divider editor-divider" />
       <h4>Sections</h4>
       <OrderedList items={definition.layout.sections}
         label={sectionTitle}
         onChange={withSections}
-        render={(section, at) => <SectionEditor section={section}
+        render={(section, at) => <SectionEditor section={section} hidden={definition.layout.hiddenPlayControls}
           sections={definition.layout.sections.filter((item) => item !== section)}
           update={(next) => withSections(definition.layout.sections.map((item, i) => i === at ? next : item))}
           remove={() => withSections(definition.layout.sections.filter((_, i) => i !== at))}
@@ -336,14 +401,7 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
       <button type="button" className="secondary-button" onClick={() => withSections([...definition.layout.sections,
         { kind: 'custom', id: newId('section'), title: 'New Section', visibility: 'both', fields: [] },
       ])}>Add Section</button>
-      <details className="sheet-item"><summary>Play Tracker Visibility</summary><div className="sheet-fields">
-        {(Object.keys(playControls) as PlayControl[]).map((control) => <Check key={control}
-          label={`Show ${playControls[control]} in Play`} caption={playControls[control]}
-          checked={!definition.layout.hiddenPlayControls.includes(control)} onChange={(visible) => update({ ...definition, layout: {
-            ...definition.layout, hiddenPlayControls: visible ? definition.layout.hiddenPlayControls.filter((item) => item !== control) :
-              [...definition.layout.hiddenPlayControls, control],
-          } })} />)}
-      </div></details>
+      <hr className="sheet-divider editor-divider" />
       <div className="inline-actions">
         {(['build', 'play'] as const).map((mode) => <button key={mode} type="button" className="secondary-button" aria-pressed={view === mode}
           onClick={() => setView(view === mode ? null : mode)}>{mode === 'build' ? 'Preview Build' : 'Preview Play'}</button>)}

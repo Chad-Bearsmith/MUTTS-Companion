@@ -1,3 +1,6 @@
+import { NativeFields } from './NativeFields'
+import type { NativeFieldSetting } from '../domain/native-sheet-fields'
+import type { ReactNode } from 'react'
 import { hasAutonomousTag, skillTargets } from '../library/automatic-play'
 import { useEffect, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
@@ -81,30 +84,31 @@ function ContextualTotal({ skill, base, state }: { skill: ModifierSkill; base: n
   </div>
 }
 
-function SkillDetails({ skill, tags, values, total }: {
+function SkillDetails({ skill, tags, values, total, settings, trackers }: {
   skill: Skill
   tags: ManualTag[]
   values: ReturnType<typeof skillBase>
   total: string
+  settings?: NativeFieldSetting[]
+  trackers: ReactNode
 }) {
-  return (
-    <div className="sheet-fields">
-      <div className="sheet-grid">
-        <p>Function <strong>{skill.function}</strong></p>
-        <p>Build Points <strong>{skill.buildPoints ?? '—'}</strong></p>
-        {skill.function === 'Passive' ? (
-          <>
-            <p>Static Magnitude <strong>{values.magnitude ?? '—'}</strong></p>
-            <p>Remainder BP <strong>{values.remainder ?? '—'}</strong></p>
-          </>
-        ) : (
-          <p>{skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total'} <strong>{total}</strong></p>
-        )}
-      </div>
-      {skill.description && <p className="sheet-description">{skill.description}</p>}
-      <TagDetails tags={tags} label="Skill Tags" />
-    </div>
-  )
+  return <div className="sheet-fields">
+    <NativeFields section="skills" mode="play" settings={settings} views={{
+      function: (label) => <p>{label ?? 'Function'} <strong>{skill.function}</strong></p>,
+      bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
+      magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
+      remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
+      total: (label) => skill.function !== 'Passive' && <p>
+        {label ?? (skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total')} <strong>{total}</strong>
+      </p>,
+      description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
+      tags: (label) => <TagDetails tags={tags} label={label ?? 'Skill Tags'} />,
+      counters: (label) => trackers && <>{label && <h3>{label}</h3>}{trackers}</>,
+    }} defaults={(draw) => <>
+      <div className="sheet-grid">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
+      {draw('description')}{draw('tags')}
+    </>} />
+  </div>
 }
 
 export function PlaySheet({ character, independent, onChange, onLayoutChange }: {
@@ -161,7 +165,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   const conditions = { state, edit, targets, bindings, sources, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
   const lists: SheetListRenderers = {
-    skills: ({ title, headingId, fields, entryFields, contains }) => {
+    skills: ({ title, headingId, fields, entryFields, contains, nativeFields }) => {
       const listed = skills.filter(contains)
       return <section className="sheet-fields" aria-labelledby={headingId}>
         <h2 id={headingId}>{title}</h2>
@@ -182,6 +186,8 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
                 const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
                   modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
                 const total = displayedTotal(values.total, value.total)
+                const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
+                const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
                 const blocked = tags.some((tag) => {
                   const id = findLinkedTag(coreReference, tag)?.id
                   return id === 'reward-independent.no-improvement' || id === 'reward-restriction.no-improvement'
@@ -192,13 +198,13 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
                       <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
                       <details className="sheet-item">
                         <summary>{skillLabel(skill, tags, total, values.magnitude)}</summary>
-                        <SkillDetails skill={skill} tags={tags} values={values} total={total} />
+                        <SkillDetails skill={skill} tags={tags} values={values} total={total} settings={nativeFields} trackers={trackerFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
                           {!cost.result && (values.total !== null || values.magnitude !== null) &&
                             <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                           {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
-                          <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === skill.id)} edit={edit} />
+                          {!nativeFields?.length && trackerFields}
                         </div>
                       </details>
                     </div>
@@ -216,7 +222,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
         })}
       </section>
     },
-    flaws: ({ title, headingId, fields, entryFields, contains }) => {
+    flaws: ({ title, headingId, fields, entryFields, contains, nativeFields }) => {
       const listed = flaws.filter(contains)
       return <section className="sheet-fields" aria-labelledby={headingId}>
         <h2 id={headingId}>{title}</h2>
@@ -230,15 +236,20 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
             <details className="sheet-item" key={flaw.id}>
               <summary>{flawLabel(flaw, tags, magnitude)}</summary>
               <div className="sheet-fields">
-                <div className="sheet-grid">
-                  <p>Function <strong>Flaw</strong></p>
-                  <p>Flaw Points <strong>{flaw.flawPoints ?? '—'}</strong></p>
-                  <p>Static Magnitude <strong>{magnitude ?? '—'}</strong></p>
-                </div>
-                {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
-                {flaw.description && <p className="sheet-description">{flaw.description}</p>}
-                {!flaw.bane && <p>No Bane Tag entered.</p>}
-                <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label="Flaw Tags" />
+                <NativeFields section="flaws" mode="play" settings={nativeFields} views={{
+                  function: (label) => <p>{label ?? 'Function'} <strong>Flaw</strong></p>,
+                  points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
+                  magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,
+                  description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
+                  tags: (label) => <>
+                    {!flaw.bane && <p>No Bane Tag entered.</p>}
+                    <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label={label ?? 'Flaw Tags'} />
+                  </>,
+                }} defaults={(draw) => <>
+                  <div className="sheet-grid">{draw('function')}{draw('points')}{draw('magnitude')}</div>
+                  {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
+                  {draw('description')}{draw('tags')}
+                </>} />
                 {entryFields(flaw.id)}
               </div>
             </details>
@@ -248,13 +259,13 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
     },
     banes: (list) => <Conditions {...conditions} kind="Bane" list={list} />,
     boons: (list) => <Conditions {...conditions} kind="Boon" list={list} />,
-    counters: ({ title, headingId, fields, entryFields, listKey, contains }) => {
+    counters: ({ title, headingId, fields, entryFields, listKey, contains, nativeFields }) => {
       const trackers = orphans.filter(contains)
       if (!trackers.length && !fields && !listKey) return null
       return <section className="sheet-fields" aria-labelledby={headingId}>
         <h2 id={headingId}>{title}</h2>
         {fields}
-        <PlayCounters trackers={trackers} edit={edit} entryFields={entryFields} />
+        <PlayCounters trackers={trackers} edit={edit} entryFields={entryFields} settings={nativeFields} />
         {listKey && !trackers.length && <p className="sheet-note">Add General Counters in Build.</p>}
       </section>
     },
@@ -268,45 +279,54 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
           setError('')
           void onLayoutChange?.(field.id, value, entryId).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
         }} standard={{
-      art: (art || description) && <section className="panel sheet-fields" aria-label="Art and description">
-        {art && <img className="character-art" src={art} alt={`Art for ${independent?.name ?? character.name}`} />}
-        {art && description && <hr className="portrait-divider" />}
-        {description && <p className="sheet-description">{description}</p>}
+      art: (nativeFields) => (art || description) && <section className="panel sheet-fields" aria-label="Art and description">
+        <NativeFields section="art" mode="play" settings={nativeFields} views={{
+          art: (label) => art && <img className="character-art" src={art} alt={label ?? `Art for ${independent?.name ?? character.name}`} />,
+          description: (label) => description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{description}</p></>,
+        }} defaults={(draw) => <>{draw('art')}{art && description && <hr className="portrait-divider" />}{draw('description')}</>} />
       </section>,
-      universal: <div className="sheet-grid compact-play-grid universal-strip">
-        <section className="panel sheet-fields universal-value">
+      universal: (nativeFields) => <NativeFields section="universal" mode="play" settings={nativeFields} views={{
+        health: (label) => <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3>{health.total ?? '—'} Health</h3>
+            <h3>{health.total ?? '—'} {label ?? 'Health'}</h3>
           </div>
           <ModifierNotes value={health} />
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
           <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
             state.trackers.filter(({ skillId }) => skillId === 'health')} edit={independent ? editParent : edit} />
-        </section>
-        {independent ? <section className="panel sheet-fields" aria-label="Independent Skill details">
+        </section>,
+        stamina: (label) => independent ? <section className="panel sheet-fields" aria-label="Independent Skill details">
           <h3>Independent</h3>
           <p>Creation Flaw BP <strong>{entity?.flawAllowance ?? '—'}</strong></p>
           {independentTags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">{independentTags.map(tagLabel).join(' ')}</p>}
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3>{stamina.total ?? '—'} Stamina</h3>
+            <h3>{stamina.total ?? '—'} {label ?? 'Stamina'}</h3>
           </div>
           <ModifierNotes value={stamina} />
           {(!isEnemy(sheet.sheetType) || !state.defeated) && <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />}
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
-        </section>}
-      </div>,
-      enemy: !independent && isEnemy(sheet.sheetType) && <p className="sheet-note">
+        </section>,
+      }} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-strip">
+        {draw('health')}{draw('stamina')}
+      </div>} />,
+      enemy: (nativeFields) => !independent && isEnemy(sheet.sheetType) && <NativeFields section="enemy" mode="play" settings={nativeFields} views={{
+        tier: (label) => <p className="sheet-note">{label ?? 'Enemy Tier'} <strong>{sheet.enemyProfile?.tier ?? 'Basic'}</strong></p>,
+        threat: (label) => <p className="sheet-note">{label ?? 'Enemy Threat'} <strong>{sheet.enemyProfile?.threat ?? 'Foe'}</strong></p>,
+      }} defaults={() => <p className="sheet-note">
         {sheet.enemyProfile?.tier ?? 'Basic'} {sheet.enemyProfile?.threat ?? 'Foe'} · Enemy
-      </p>,
-      trackers: <PlayControls hidden={layout?.hiddenPlayControls} enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
+      </p>} />,
+      trackers: (nativeFields) => <PlayControls settings={nativeFields} hidden={layout?.hiddenPlayControls}
+        enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />,
-      wealth: !independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
-        <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
-          onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
+      wealth: (nativeFields) => !independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
+        <NativeFields section="wealth" mode="play" settings={nativeFields} views={{
+          wealth: (label) => <PlayNumber label={label ?? 'Wealth'} value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
+            onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />,
+        }} />
       </section>,
       cleanup: !independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />,
     }} />

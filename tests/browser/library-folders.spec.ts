@@ -12,7 +12,8 @@ async function makeSheet(page: Page, name: string, type = 'Character') {
 async function newFolder(page: Page, name: string, parent?: string) {
   if (parent) {
     await page.getByRole('button', { name: `Actions for ${parent}`, exact: true }).click()
-    await page.getByRole('button', { name: 'New Folder Here', exact: true }).click()
+    await page.getByRole('group', { name: `Actions for ${parent}`, exact: true })
+      .getByRole('button', { name: 'New Folder', exact: true }).click()
   } else await page.getByRole('button', { name: 'New Folder', exact: true }).click()
   await page.getByLabel('Folder Name', { exact: true }).fill(name)
   await page.getByRole('button', { name: 'Confirm New Folder', exact: true }).click()
@@ -30,6 +31,33 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await newFolder(page, 'Chapter', 'Campaign')
   await newFolder(page, 'Empty')
   const library = page.getByRole('region', { name: 'Your Library' })
+  const outline = library.locator('.library-outline')
+  await expect(library).toHaveCSS('border-top-width', '1px')
+  await expect(outline).toHaveCSS('border-top-width', '1px')
+  const outlineBox = (await outline.boundingBox())!
+  for (const name of ['New Folder', 'Organize']) {
+    expect((await library.getByRole('button', { name, exact: true }).boundingBox())!.y).toBeGreaterThan(outlineBox.y + outlineBox.height)
+  }
+  async function assertMenuRow(name: string, labels: string[]) {
+    const menu = library.getByRole('group', { name: `Actions for ${name}`, exact: true })
+    const buttons = menu.getByRole('button')
+    await expect(buttons).toHaveText(labels)
+    const geometry = await buttons.evaluateAll((buttons) => buttons.map((button) => {
+      const range = document.createRange()
+      range.selectNodeContents(button.querySelector('span') ?? button)
+      return { y: button.getBoundingClientRect().top, lines: range.getClientRects().length, width: button.clientWidth,
+        labelWidth: range.getBoundingClientRect().width }
+    }))
+    expect(new Set(geometry.map(({ y }) => y)).size).toBe(1)
+    for (const button of geometry) {
+      expect(button.lines).toBe(1)
+      expect(button.labelWidth).toBeLessThanOrEqual(button.width)
+    }
+  }
+  const campaignActions = library.getByRole('button', { name: 'Actions for Campaign', exact: true })
+  await campaignActions.click()
+  await assertMenuRow('Campaign', ['New Folder', 'Rename Folder', 'Delete Folder', 'Delete Folder & Contents'])
+  await campaignActions.click()
   const rowColors = await library.locator('.library-row').evaluateAll((rows) => {
     const backgrounds = new Map(rows.map((row) => [
       row.getAttribute('data-kind') + (row.hasAttribute('data-nested') ? ' nested' : ''),
@@ -95,12 +123,13 @@ test('library folders organize with touch and keyboard, restore offline, and con
   }
 
   await library.getByRole('button', { name: 'Actions for Empty' }).click()
-  await library.getByRole('button', { name: 'Delete Folder & Keep Contents', exact: true }).click()
-  await library.getByRole('button', { name: 'Confirm Delete Folder & Keep Contents', exact: true }).click()
+  await library.getByRole('button', { name: 'Delete Folder', exact: true }).click()
+  await library.getByRole('button', { name: 'Confirm Delete Folder', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()
   await expect(library.getByRole('button', { name: 'Empty', exact: true })).toHaveCount(0)
 
   await chapter.getByRole('button', { name: 'Actions for Scout' }).click()
+  await assertMenuRow('Scout', ['Remove from Folder', 'Delete Sheet'])
   await library.getByRole('button', { name: 'Remove from Folder', exact: true }).click()
   await library.getByRole('button', { name: 'Confirm Remove from Folder', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toHaveCount(0)
