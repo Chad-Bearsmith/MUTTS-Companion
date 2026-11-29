@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { parseBackup } from '../../src/domain/backup'
 
 const examplePath = new URL('../../data/examples/content-pack.json', import.meta.url)
 
@@ -76,4 +77,79 @@ test('a stale preview in another tab cannot overwrite the installed version', as
   await other.getByRole('button', { name: 'Review Example Table Pack 1.0.0', exact: true }).click()
   await competing.getByText('Example Note · Unique Tag', { exact: true }).click()
   await expect(competing.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
+})
+
+test('a character keeps its selected Tag version after a newer pack installs and after backup restore', async ({ page, context, browser }) => {
+  const pack = JSON.parse(await readFile(examplePath, 'utf8'))
+  await page.goto('/#/system/packs')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await (await preview(page, pack)).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Character name', exact: true }).fill('Pack Hero')
+  await page.getByRole('button', { name: 'Create character', exact: true }).click()
+  const skills = page.getByRole('region', { name: 'Skills', exact: true })
+  await skills.getByRole('button', { name: 'Add Skill', exact: true }).click()
+  await skills.getByLabel('Skill name', { exact: true }).fill('Preview Skill')
+  await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  const tags = skills.getByRole('combobox', { name: 'Library Tag', exact: true })
+  await expect(tags.getByRole('option', { name: /^Example Note/ })).toHaveCount(0)
+
+  await page.getByText('Content packs', { exact: true }).click()
+  const pick = page.getByRole('combobox', { name: 'Example Table Pack · example.table', exact: true })
+  await pick.selectOption({ label: '1.0.0' })
+  await tags.selectOption({ label: 'Example Note · Unique · 0 BP · Example Table Pack 1.0.0' })
+  await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  const characterUrl = page.url()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export character', exact: true }).click()
+  const backup = await readFile(await (await download).path())
+  const [record] = parseBackup(backup.toString()).characters
+  expect(record.selectedPacks).toEqual([{ packId: 'example.table', contentVersion: '1.0.0', rulesRevision: pack.manifest.rulesRevision }])
+  expect(record.packLocks).toEqual(record.selectedPacks)
+
+  await page.goto('/#/system/packs')
+  await (await preview(page, {
+    ...pack,
+    manifest: { ...pack.manifest, contentVersion: '2.0.0' },
+    tags: [{ ...pack.tags[0], label: 'Revised Note', ruleText: 'Second version text.' }],
+  })).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await expect(page.getByText('Installed Example Table Pack 2.0.0.', { exact: true })).toBeVisible()
+
+  await page.goto(characterUrl)
+  await page.getByRole('link', { name: 'Open Build', exact: true }).click()
+  await page.getByText('Content packs · 1 selected', { exact: true }).click()
+  await expect(pick.locator('option:checked')).toHaveText('1.0.0')
+  await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await expect(tags.getByRole('option', { name: /^Example Note/ })).toHaveCount(1)
+  await expect(tags.getByRole('option', { name: /^Revised Note/ })).toHaveCount(0)
+  await pick.selectOption({ label: '2.0.0' })
+  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('This character uses versions 2.0.0 and 1.0.0 of example.table')
+
+  const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
+  try {
+    const restored = await fresh.newPage()
+    await restored.goto(new URL(characterUrl).origin)
+    await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
+    await fresh.setOffline(true)
+    await restored.getByLabel('Restore from a JSON backup').setInputFiles({
+      name: 'character.json', mimeType: 'application/json', buffer: backup,
+    })
+    await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restored.getByRole('link', { name: 'Pack Hero', exact: true }).click()
+    await restored.getByText(/Preview Skill.*\[Example Note\]/).click()
+    await expect(restored.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
+    await restored.getByRole('link', { name: 'Open Build', exact: true }).click()
+    await restored.getByText('Content packs · 1 selected · Review needed', { exact: true }).click()
+    await expect(restored.getByText('Pack version unavailable: example.table 1.0.0.', { exact: true })).toBeVisible()
+    await restored.getByRole('button', { name: 'Save sheet', exact: true }).click()
+    await expect(restored.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  } finally {
+    await fresh.close()
+  }
 })

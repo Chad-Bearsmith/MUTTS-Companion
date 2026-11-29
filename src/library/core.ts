@@ -10,3 +10,9 @@ const files = Object.fromEntries(Object.entries(modules).map(([path, data]) =>
 
 export const coreReference = loadReferencePack(manifest, files)
 export const coreConditions = loadConditionReference(conditions)
+export const bundledPackEnvironment = {
+  rulesRevision: coreReference.manifest.rulesRevision,
+  availablePacks: [coreReference.manifest, coreConditions].map(({ id, contentVersion, rulesRevision }) =>
+    ({ packId: id, contentVersion, rulesRevision }),
+  ),
+}

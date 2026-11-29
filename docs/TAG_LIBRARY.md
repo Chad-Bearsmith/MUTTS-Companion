@@ -10,9 +10,11 @@ Linked Tags use guidance from their pinned definitions. Charges and Uses offer w
 
 **System → Banes and Boons** searches the 43 condition definitions by name or rule text and filters by kind. It includes the chapter’s shared Magnitude and lifecycle rules. The conditions have their own reference version and exact source revision. Play continues to track conditions manually. [Banes & Boons](RULES.md#banes--boons)
 
-**System → Content packs** validates and previews a local UTF-8 JSON file offline. **Install pack** saves the reviewed version locally. Installed packs can be reopened there after a reload. Different versions can coexist. Reopening an identical file shows its installed status, and changed content under the same ID and version is blocked. Per-character selection is a future step. [Example pack](../data/examples/content-pack.json)
+**System → Content packs** validates and previews a local UTF-8 JSON file offline. **Install pack** saves the reviewed version locally. Installed packs can be reopened there after a reload. Different versions can coexist. Reopening an identical file shows its installed status, and changed content under the same ID and version is blocked. [Example pack](../data/examples/content-pack.json)
 
-Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Keep the original JSON files as backups of installed packs. Explicit migration previews are future work.
+**Build → Content packs** selects exact installed versions for the character. **Add Tag** shows the Core library and Tags from selected packs and their dependencies. Independent Skills use their character's selection. Existing linked Tags retain their version and snapshot when the picker selection changes. A character cannot save a new conflict between selected, linked, and dependency versions. Review or unlink the affected Tag before switching its version. Local pack rules and costs remain manual.
+
+Backup schema 6 records character pack selections as exact version pins alongside readable snapshots of linked Tags. Schemas 1–5 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable. Install the matching pack JSON on a new device to restore its picker options. Keep the original pack files as backups. Explicit migration previews are future work.
 
 ## 1. Repository layout and authority
 

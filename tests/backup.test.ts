@@ -46,12 +46,24 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 5)
+  assert.equal(legacy.schemaVersion, 6)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
     characters: [{ ...legacyRecord, sheet: { ...sheet, health: { total: -1, buildPoints: 10 } } }],
   })), /invalid sheet data/)
+})
+
+test('version 6 backups preserve exact selected versions even without installed pack files', async () => {
+  const selected = { packId: 'example.table', contentVersion: '1.0.0', rulesRevision: `sha256:${'a'.repeat(64)}` }
+  const backup = createBackup([{ ...character, selectedPacks: [selected] }])
+  assert.deepEqual((await readBackup(new Blob([JSON.stringify(backup)]))).characters[0].selectedPacks, [selected])
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 5 })), /unsupported fields/)
+  assert.throws(() => parseBackup(JSON.stringify({
+    ...backup, characters: [{
+      ...backup.characters[0], selectedPacks: [selected, { ...selected, contentVersion: '2.0.0' }],
+    }],
+  })), /invalid content pack selections/)
 })
 
 test('version 5 preserves exact nested Tag pins and fails safely if the locks do not match', () => {

@@ -5,7 +5,11 @@ import { emptyPlay } from '../domain/play'
 import type { PlayState } from '../domain/play'
 
 import { emptySheet, sheetPackLocks } from '../domain/sheet'
-import type { CharacterSheet } from '../domain/sheet'
+import type { CharacterSheet, PackLock } from '../domain/sheet'
+import { isSelectedPackList } from '../domain/sheet-validation'
+import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
+import { bundledPackEnvironment } from '../library/core'
+import { listInstalledPacks } from './content-packs'
 import { characterStore, transact } from './database'
 
 export class CharacterChangedError extends Error {}
@@ -46,20 +50,37 @@ function changeCharacter<T>(
         abort(new CharacterChangedError('This character changed in another tab. Reopen it to review the latest version.'))
         return
       }
-      done(change(saved, store))
+      try {
+        done(change(saved, store))
+      } catch (error) {
+        abort(error instanceof Error ? error : new Error('Could not save the character.'))
+      }
     }
   })
 }
 
-export function saveCharacter(record: Character, name: string, sheet: CharacterSheet): Promise<Character> {
+export async function saveCharacter(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[]): Promise<Character> {
   const normalized = normalizeCharacterName(name)
+  if (!isSelectedPackList(selectedPacks)) throw new CharacterPackError('Choose one installed version per content pack.')
+  const packLocks = sheetPackLocks(sheet)
+  const hasLocalPacks = selectedPacks.length > 0 || packLocks.some(({ packId }) => !packId.startsWith('mutts.'))
+  // Installed versions are immutable and this app only adds versions to the library.
+  const installed = hasLocalPacks ? await listInstalledPacks() : []
   return changeCharacter(record, (saved, store) => {
+    if (hasLocalPacks) {
+      const previous = reviewCharacterPacks(saved.selectedPacks ?? [], sheetPackLocks(saved.sheet ?? emptySheet()),
+        installed, bundledPackEnvironment)
+      const next = reviewCharacterPacks(selectedPacks, packLocks, installed, bundledPackEnvironment)
+      const newIssue = next.issues.find((issue) => !previous.issues.includes(issue))
+      if (newIssue) throw new CharacterPackError(newIssue)
+    }
     const ids = new Set(sheet.skills.filter((skill) => skill.function === 'Independent').map(({ id }) => id))
     const play = saved.play && {
       ...saved.play,
       independent: saved.play.independent.filter(({ id }) => ids.has(id)),
     }
-    const character = { ...saved, name: normalized, sheet, play, packLocks: sheetPackLocks(sheet), revision: saved.revision + 1, updatedAt: new Date().toISOString() }
+    const character = { ...saved, name: normalized, sheet, play, packLocks, selectedPacks,
+      revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     store.put(character)
     return character
   })

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
 import type { PlayState } from '../domain/play'
-import type { CharacterSheet, IndependentSkill } from '../domain/sheet'
+import type { CharacterSheet, IndependentSkill, PackLock } from '../domain/sheet'
 import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
@@ -151,8 +151,8 @@ export function App() {
     }
   }
 
-  async function save(record: Character, name: string, sheet: CharacterSheet) {
-    updateLibrary([await saveCharacter(record, name, sheet)])
+  async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[]) {
+    updateLibrary([await saveCharacter(record, name, sheet, selectedPacks)])
     draftPending.current = false
     window.location.hash = sheetPath
   }

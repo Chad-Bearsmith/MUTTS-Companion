@@ -43,6 +43,7 @@ function printedCost(tag: ManualTag, definition: ReferenceTag) {
 function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw'): CostLine {
   const line = { id: tag.id, label: tag.label || 'Unnamed Tag' }
   if (!tag.reference) return { ...line, amount: null, note: 'Manual Tag' }
+  if (!tag.reference.packId.startsWith('mutts.')) return { ...line, amount: null, note: 'Review local pack cost at the table' }
   // Backups carry readable descriptions. Use the bundled definition for arithmetic.
   const definition = findLinkedTag(pack, tag)
   if (!definition || !supportsCosts(pack)) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
@@ -85,7 +86,7 @@ export function skillCost(pack: ReferencePack, skill: Skill): CostBreakdown {
     amount: functionCost,
     note: functionCost === null ? 'Manual Function cost' : undefined,
   }]
-  const definitionIds = new Set(skill.tags.map(({ reference }) => reference?.definitionId))
+  const definitionIds = new Set(skill.tags.map((tag) => findLinkedTag(pack, tag)?.id))
   // Rules Review R23: leave the potentially redundant Range credit for table review.
   const checkSelfOnly = definitionIds.has('restriction.self-active') &&
     !definitionIds.has('trigger.on-stamina') && !definitionIds.has('trigger.on-health')
@@ -141,7 +142,7 @@ export function flawCost(pack: ReferencePack, flaw: Flaw): CostBreakdown {
   const cost = breakdown(lines, 'Flaw Points')
   if (cost.total === null) return { ...cost, message: 'Complete the remaining costs at the table.' }
   if (flaw.flawPoints === null) return cost
-  if (flaw.tags.some((tag) => tag.reference?.definitionId === 'flaw.permanent')) {
+  if (flaw.tags.some((tag) => findLinkedTag(pack, tag)?.id === 'flaw.permanent')) {
     return { ...cost, message: 'Check the Permanent Flaw’s Static Magnitude at the table.' }
   }
   const remaining = flaw.flawPoints - cost.total

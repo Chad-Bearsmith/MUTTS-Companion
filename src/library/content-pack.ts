@@ -8,7 +8,7 @@ const schemaVersion = 1
 const maxBytes = 5 * 1024 * 1024
 type Dependency = Pick<PackLock, 'packId' | 'contentVersion'>
 
-interface AvailablePack extends PackLock {
+export interface AvailablePack extends PackLock {
   dependencies?: readonly Dependency[]
 }
 
@@ -95,11 +95,19 @@ function compatibilityIssues({ manifest }: ContentPack, environment: PreviewEnvi
   if (manifest.rulesRevision !== environment.rulesRevision) {
     issues.add('This pack targets a different rules revision from the bundled reference.')
   }
+  return [...issues, ...resolvePackDependencies(manifest.dependencies, {
+    ...environment, rulesRevision: manifest.rulesRevision,
+  }, manifest.packId).issues]
+}
+
+export function resolvePackDependencies(dependencies: readonly Dependency[], environment: PreviewEnvironment, ownerId?: string) {
+  const issues = new Set<string>()
   const available = new Map(environment.availablePacks.map((pack) => [versionKey(pack), pack]))
   const versions = new Map<string, string>()
   const visiting = new Set<string>()
   const checked = new Set<string>()
-  const pending = [...manifest.dependencies].reverse().map((dependency) => ({ dependency, leaving: false }))
+  const resolved: AvailablePack[] = []
+  const pending = [...dependencies].reverse().map((dependency) => ({ dependency, leaving: false }))
 
   while (pending.length) {
     const { dependency, leaving } = pending.pop()!
@@ -111,7 +119,7 @@ function compatibilityIssues({ manifest }: ContentPack, environment: PreviewEnvi
       checked.add(key)
       continue
     }
-    if (packId === manifest.packId) {
+    if (packId === ownerId) {
       issues.add('A pack cannot depend on itself.')
       continue
     }
@@ -128,14 +136,15 @@ function compatibilityIssues({ manifest }: ContentPack, environment: PreviewEnvi
     }
     const pack = available.get(key)
     if (!pack) issues.add(`Dependency unavailable: ${name}.`)
-    else if (pack.rulesRevision !== manifest.rulesRevision) issues.add(`Dependency uses a different rules revision: ${name}.`)
+    else if (pack.rulesRevision !== environment.rulesRevision) issues.add(`Dependency uses a different rules revision: ${name}.`)
     else {
+      resolved.push(pack)
       visiting.add(key)
       pending.push({ dependency, leaving: true })
       for (const child of [...(pack.dependencies ?? [])].reverse()) pending.push({ dependency: child, leaving: false })
     }
   }
-  return [...issues]
+  return { resolved, issues: [...issues] }
 }
 
 export function inspectContentPack(text: string, environment: PreviewEnvironment) {

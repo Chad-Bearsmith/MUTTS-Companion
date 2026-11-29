@@ -9,6 +9,7 @@ export interface Character {
   updatedAt: string
   rulesRevision?: string | null
   packLocks?: PackLock[]
+  selectedPacks?: PackLock[]
   sheet?: CharacterSheet
   play?: PlayState
 }

@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
-import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '../domain/sheet'
-import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
+import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
+import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, PackLock, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
 import { skillCost, flawCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
-import { coreReference } from '../library/core'
+import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
+import type { ContentPack } from '../library/content-pack'
+import { bundledPackEnvironment, coreReference } from '../library/core'
 import { findLinkedTag } from '../library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { CatalogTagPicker } from './CatalogTagPicker'
+import { CharacterPackSelection } from './CharacterPackSelection'
+import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
 import { CharacterChangedError } from '../storage/characters'
+import { listInstalledPacks } from '../storage/content-packs'
 
 type Change<T> = (value: T) => void
 
@@ -59,7 +64,10 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   onRemove: () => void
 }) {
   const { reference } = tag
-  const parameters = findLinkedTag(coreReference, tag)?.parameters ?? []
+  const { installed } = useContext(TagLibrariesContext)
+  const localPack = reference && installed.find(({ manifest }) => packLockKey(manifest) === packLockKey(reference))
+  const localTag = localPack && localPack.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
+  const parameters = (localTag || findLinkedTag(coreReference, tag))?.parameters ?? []
   // A backup can omit a binding. Show an empty field until the player enters a value.
   const variables = [...tag.variables, ...parameters
     .filter((parameter) => !tag.variables.some(({ name }) => name === parameter.name))
@@ -264,7 +272,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
 export function BuildSheet({ character, independentId, onSave, onCancel, onDirtyChange }: {
   character: Character
   independentId?: string
-  onSave: (base: Character, name: string, sheet: CharacterSheet) => Promise<void>
+  onSave: (base: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[]) => Promise<void>
   onCancel: (reload: boolean) => Promise<void>
   onDirtyChange: Change<boolean>
 }) {
@@ -272,10 +280,15 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
   const [name, setName] = useState(character.name)
   const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
   const [original] = useState(sheet)
+  const [originalPacks] = useState(() => character.selectedPacks ?? [])
+  const [selectedPacks, setSelectedPacks] = useState(originalPacks)
+  const [installed, setInstalled] = useState<ContentPack[] | null>(null)
+  const [packsFailed, setPacksFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
-  const dirty = name !== base.name || sheet !== original
+  const dirty = name !== base.name || sheet !== original || selectedPacks !== originalPacks
+  const reviewedPacks = installed && reviewCharacterPacks(selectedPacks, sheetPackLocks(sheet), installed, bundledPackEnvironment)
   const independent = sheet.skills.find((skill): skill is IndependentSkill =>
     skill.function === 'Independent' && skill.id === independentId,
   )
@@ -299,6 +312,15 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
     if (entity) updateEntity({ ...entity, flaws: next })
     else setSheet({ ...sheet, flaws: next })
   }
+
+  useEffect(() => {
+    let active = true
+    listInstalledPacks().then(
+      (packs) => { if (active) setInstalled(packs) },
+      () => { if (active) setPacksFailed(true) },
+    )
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     onDirtyChange(dirty)
@@ -330,11 +352,13 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
     setError('')
     setSaving(true)
     try {
-      await onSave(base, normalized, sheet)
+      await onSave(base, normalized, sheet, selectedPacks)
     } catch (failure) {
       if (failure instanceof CharacterChangedError) {
         setConflict(true)
         setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
+      } else if (failure instanceof CharacterPackError) {
+        setError(failure.message)
       } else {
         setError('Could not save the sheet on this device. Try again.')
       }
@@ -355,6 +379,7 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
   }
 
   return (
+    <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected: reviewedPacks?.pickerPacks ?? [] }}>
     <form className="sheet-form" aria-busy={saving} onSubmit={save}>
       <fieldset disabled={saving} className="sheet-edit">
         <legend>Build</legend>
@@ -377,6 +402,8 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
                 <textarea value={sheet.description} onChange={(event) => setSheet({ ...sheet, description: event.target.value })} />
               </label>
             </section>
+            <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
+              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} />
             <section className="sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
               {(['health', 'stamina'] as const).map((kind) => (
@@ -431,5 +458,6 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
         </button>
       </div>
     </form>
+    </TagLibrariesContext.Provider>
   )
 }

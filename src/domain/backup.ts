@@ -4,10 +4,10 @@ import type { PlayState } from './play.ts'
 import { isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
 import type { CharacterSheet, PackLock } from './sheet.ts'
-import { containsOnly, isCharacterSheet, isObject, isPackLock, uuid } from './sheet-validation.ts'
+import { containsOnly, isCharacterSheet, isObject, isPackLock, isSelectedPackList, uuid } from './sheet-validation.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 5
+const schemaVersion = 6
 const maxBytes = 5 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
@@ -32,15 +32,16 @@ function isTimestamp(value: unknown): value is string {
   return Number.isFinite(time) && new Date(time).toISOString() === value
 }
 
-function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 | 5): BackupCharacter {
+function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 | 5 | 6): BackupCharacter {
   const fields = ['id', 'name', 'createdAt', 'updatedAt', 'rulesRevision', 'packLocks']
   if (version > 1) fields.push('sheet')
   if (version >= 4) fields.push('play')
+  if (version >= 6) fields.push('selectedPacks')
   if (!isObject(value) || !containsOnly(value, fields)) {
     throw new BackupError(`Character ${index + 1} contains unsupported fields or has an invalid format.`)
   }
 
-  const { id, name, createdAt, updatedAt, rulesRevision, packLocks } = value
+  const { id, name, createdAt, updatedAt, rulesRevision, packLocks, selectedPacks } = value
   if (typeof id !== 'string' || !uuid.test(id) ||
       typeof name !== 'string' || !name || name.trim() !== name ||
       !isTimestamp(createdAt) || !isTimestamp(updatedAt) ||
@@ -64,7 +65,14 @@ function decodeCharacter(value: unknown, index: number, version: 1 | 2 | 3 | 4 |
   }
   const play = version >= 4 ? value.play : emptyPlay()
   if (!isPlayState(play, sheet)) throw new BackupError(`Character ${index + 1} contains invalid play data.`)
-  return { id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play }
+  if (selectedPacks !== undefined && (!isSelectedPackList(selectedPacks) || selectedPacks.some((selected) =>
+    packLocks.some((linked) => linked.packId === selected.packId && packLockKey(linked) !== packLockKey(selected)),
+  ))) {
+    throw new BackupError(`Character ${index + 1} contains invalid content pack selections.`)
+  }
+  return { id, name, createdAt, updatedAt, rulesRevision, packLocks, sheet, play,
+    ...(selectedPacks?.length ? { selectedPacks } : {}),
+  }
 }
 
 export function createBackup(characters: readonly Character[]): CharacterBackup {
@@ -72,13 +80,14 @@ export function createBackup(characters: readonly Character[]): CharacterBackup 
     format,
     schemaVersion,
     exportedAt: new Date().toISOString(),
-    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, sheet = emptySheet(), play }) => ({
+    characters: characters.map(({ id, name, createdAt, updatedAt, rulesRevision, selectedPacks, sheet = emptySheet(), play }) => ({
       id,
       name,
       createdAt,
       updatedAt,
       rulesRevision: rulesRevision ?? null,
       packLocks: sheetPackLocks(sheet),
+      ...(selectedPacks?.length ? { selectedPacks } : {}),
       sheet,
       play: play ?? emptyPlay(),
     })),
@@ -97,7 +106,7 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== schemaVersion) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== schemaVersion) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   if (!containsOnly(value, ['format', 'schemaVersion', 'exportedAt', 'characters']) ||

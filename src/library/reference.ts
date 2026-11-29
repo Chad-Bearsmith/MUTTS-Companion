@@ -162,12 +162,12 @@ export function referenceSearchTerms(query: string) {
   return query.toLowerCase().replaceAll('[', ' ').replaceAll(']', ' ').trim().split(/\s+/).filter(Boolean)
 }
 
-export function findTags(
-  tags: readonly ReferenceTag[],
+export function findTags<T extends ReferenceTag>(
+  tags: readonly T[],
   query: string,
   category: TagCategory | '',
   context: TagContext | '',
-): ReferenceTag[] {
+): T[] {
   const terms = referenceSearchTerms(query)
   return tags.filter((tag) => {
     if (category && tag.category !== category) return false

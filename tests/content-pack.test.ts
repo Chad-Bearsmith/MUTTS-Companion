@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inspectContentPack, readContentPack, reviewPackInstallation } from '../src/library/content-pack.ts'
 import type { ContentPack } from '../src/library/content-pack.ts'
+import { reviewCharacterPacks } from '../src/library/character-packs.ts'
 
 const example = JSON.parse(readFileSync(new URL('../data/examples/content-pack.json', import.meta.url), 'utf8'))
 const core = JSON.parse(readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'))
@@ -125,5 +126,24 @@ test('installation resolves exact transitive local versions and flags cycles and
   const cycle = pack('table.rule', '1.0.0', [{ packId: 'table.common', contentVersion: '1.0.0' }])
   assert.deepEqual(reviewPackInstallation(candidate, [common, cycle], environment).issues, [
     'A dependency cycle includes table.common 1.0.0.',
+  ])
+})
+
+test('character picks exact dependencies and preserves version locks from linked Tags', () => {
+  const old = installedExample
+  const newer = { ...old, manifest: { ...old.manifest, contentVersion: '2.0.0' } }
+  const dependent = { ...old, manifest: {
+    ...old.manifest, packId: 'example.dependent',
+    dependencies: [{ packId: old.manifest.packId, contentVersion: old.manifest.contentVersion }],
+  } }
+  const all = [old, newer, dependent]
+  const selected = reviewCharacterPacks([dependent.manifest], [], all, environment)
+  assert.deepEqual(selected.issues, [])
+  assert.deepEqual(selected.pickerPacks, [dependent, old])
+  assert.deepEqual(reviewCharacterPacks([], [old.manifest], all, environment).pickerPacks, [])
+  assert.match(reviewCharacterPacks([newer.manifest], [old.manifest], all, environment).issues[0], /versions 2.0.0 and 1.0.0/)
+  assert.deepEqual(reviewCharacterPacks([old.manifest], [], [newer], environment).pickerPacks, [])
+  assert.deepEqual(reviewCharacterPacks([old.manifest], [], [newer], environment).issues, [
+    'Pack version unavailable: example.table 1.0.0.',
   ])
 })

@@ -2,17 +2,11 @@ import { useEffect, useState } from 'react'
 import examplePackUrl from '../../data/examples/content-pack.json?url&no-inline'
 import { ContentPackError, readContentPack, reviewPackInstallation } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
-import { coreConditions, coreReference } from '../library/core'
+import { bundledPackEnvironment as environment } from '../library/core'
 import { referenceCost } from '../library/reference'
 import { installContentPack, listInstalledPacks } from '../storage/content-packs'
 import { ReferenceParameters } from './ReferenceParameters'
 
-const environment = {
-  rulesRevision: coreReference.manifest.rulesRevision,
-  availablePacks: [coreReference.manifest, coreConditions].map(({ id, contentVersion, rulesRevision }) =>
-    ({ packId: id, contentVersion, rulesRevision }),
-  ),
-}
 const pageSize = 20
 type PackReview = ReturnType<typeof reviewPackInstallation>
 

@@ -40,6 +40,8 @@ function checkTags(pack: ReferencePack, tags: readonly ManualTag[], warnings: Se
       const match = { entry, definition }
       linked.push(match)
       checkBindings(match, warnings)
+    } else if (entry.reference && !entry.reference.packId.startsWith('mutts.')) {
+      warnings.add('Review local pack Tag rules at the table.')
     } else if (entry.reference) {
       warnings.add('Review Tags linked to unavailable definitions or versions at the table.')
     } else {

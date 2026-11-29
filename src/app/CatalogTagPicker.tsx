@@ -1,7 +1,18 @@
-import { useId, useState } from 'react'
+import { useContext, useId, useState } from 'react'
+import { packLockKey } from '../domain/sheet'
 import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
 import { findTags, referenceCost } from '../library/reference'
+import { TagLibrariesContext } from './TagLibraries'
+
+const { manifest } = coreReference
+const coreTags = coreReference.tags.map((tag) => ({
+  ...tag,
+  optionId: tag.id,
+  pin: { packId: manifest.id, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision },
+  attribution: `${manifest.source.title} by ${manifest.source.attribution} · ${manifest.source.license} · Formatting adapted`,
+  packLabel: '',
+}))
 
 export function CatalogTagPicker({
   categories, functionTag, buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
@@ -18,7 +29,19 @@ export function CatalogTagPicker({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagCategory | ''>('')
   const [selection, setSelection] = useState('')
-  const eligible = coreReference.tags.filter((tag) =>
+  const libraries = useContext(TagLibrariesContext)
+  const localTags = libraries.selected.flatMap(({ manifest, tags }) => {
+    const { packId, contentVersion, rulesRevision, displayName, source } = manifest
+    const pin = { packId, contentVersion, rulesRevision }
+    return tags.map((tag) => ({
+      ...tag,
+      optionId: `${packLockKey(pin)}/${tag.id}`,
+      pin,
+      attribution: `${source.title} by ${source.attribution} · ${source.license}`,
+      packLabel: `${displayName} ${contentVersion}`,
+    }))
+  })
+  const eligible = [...coreTags, ...localTags].filter((tag) =>
     tag.category !== 'Function' && categories.includes(tag.category) &&
     (functionTag
       ? (tag.contexts.includes('Skill') || tag.contexts.includes('Reward')) &&
@@ -28,27 +51,24 @@ export function CatalogTagPicker({
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
   const candidates = findTags(eligible, query, activeCategory, '')
-  const selected = candidates.find(({ id }) => id === selection)
+  const selected = candidates.find(({ optionId }) => optionId === selection)
 
   function copy() {
     if (!selected || selected.category === 'Function') return
-    const { id, contentVersion, rulesRevision, source } = coreReference.manifest
     onCopy({
       id: crypto.randomUUID(),
       label: selected.label,
       category: selected.category,
       variables: selected.parameters.map(({ name }) => ({ name, value: '' })),
       reference: {
-        packId: id,
-        contentVersion,
-        rulesRevision,
+        ...selected.pin,
         definitionId: selected.id,
         snapshot: {
           label: selected.label,
           description: selected.ruleText ?? selected.summary ?? '',
           section: selected.section,
           printedCost: referenceCost(selected),
-          attribution: `${source.title} by ${source.attribution} · ${source.license} · Formatting adapted`,
+          attribution: selected.attribution,
         },
       },
     })
@@ -84,11 +104,11 @@ export function CatalogTagPicker({
             </select>
           </label>
           <label>Library Tag
-            <select value={selected?.id ?? ''} onChange={(event) => setSelection(event.target.value)}>
+            <select value={selected?.optionId ?? ''} onChange={(event) => setSelection(event.target.value)}>
               <option value="">{candidates.length ? 'Select a Tag' : 'No matching Tags'}</option>
               {candidates.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.label} · {tag.category} · {referenceCost(tag)}{tag.contexts.includes('Reward') ? ' · Reward' : ''}
+                <option key={tag.optionId} value={tag.optionId}>
+                  {tag.label} · {tag.category} · {referenceCost(tag)}{tag.contexts.includes('Reward') ? ' · Reward' : ''}{tag.packLabel ? ` · ${tag.packLabel}` : ''}
                 </option>
               ))}
             </select>

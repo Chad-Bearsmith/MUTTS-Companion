@@ -48,6 +48,12 @@ export function isPackLock(value: unknown): value is PackLock {
   return hasShape(value, lockFields) && hasPackFields(value)
 }
 
+export function isSelectedPackList(value: unknown): value is PackLock[] {
+  return Array.isArray(value) && value.every(isPackLock) &&
+    value.every(({ packId }) => !packId.startsWith('mutts.')) &&
+    new Set(value.map(({ packId }) => packId)).size === value.length
+}
+
 function isTagReference(value: unknown): value is TagReference {
   return hasShape(value, [...lockFields, 'definitionId', 'snapshot']) && hasPackFields(value) &&
     typeof value.definitionId === 'string' && /^[a-z][a-z0-9-]+\.[a-z][a-z0-9-]+$/.test(value.definitionId) &&
