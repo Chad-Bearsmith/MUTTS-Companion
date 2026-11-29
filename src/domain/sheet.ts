@@ -75,6 +75,7 @@ export interface IndependentBuild {
   skills: SubordinateSkill[]
   flaws: Flaw[]
   flawAllowance: number | null
+  autonomousOverride?: boolean
 }
 
 export function emptyIndependentBuild(): IndependentBuild {

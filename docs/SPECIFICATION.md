@@ -4,9 +4,9 @@ Status: draft for owner review. All UI and architecture choices here are proposa
 
 ## Current Build and Play workflow
 
-- Build calculates Skill Totals and Passive Magnitudes from BP and Tag costs. Linked prices are locked until the Tag is unlinked. Use **Optional override settings** for threshold overrides and general counters. Configure Skill counters within each Skill and upload character art in Build. The artwork is stored on the device and included in JSON backups.
-- Play shows Defeat Threshold and Action Point Threshold from adjusted Health and Stamina, with explicit overrides where entered. The Defeated checkbox is separate from its caption. Banes and Boons use their own sections, with current Magnitudes, sources, and activation controls. See [Tag Library](TAG_LIBRARY.md).
-- Mark Improvement directly on a Skill. **End Scene/Combat** previews temporary condition removal, Static resets, scene counters, and linked Independent Reset. Select exceptions on the individual condition. **End Session** prompts for the marked Skill rolls and recording earned BP at the table. Confirming clears marks and resets session counters. Select scene cleanup separately if the scene also ends. [Skill Improvement](RULES.md#skill-improvement) · [Banes & Boons](RULES.md#banes--boons)
+- Build calculates Skill Totals and Passive Magnitudes from BP and Tag costs. Flaw Static Magnitudes use the Flaw Points left after Tag costs. A previous recorded Magnitude is shown separately when the cost needs review. Linked prices are locked until the Tag is unlinked. Use **Optional override settings** for threshold overrides and general counters. Configure Skill counters within each Skill and upload character art in Build. The artwork is stored on the device and included in JSON backups.
+- Play shows Defeat Threshold and Action Point Threshold from adjusted Health and Stamina, with explicit overrides where entered. Clearing a number saves zero. Use the calculated-threshold button in Edit to remove an override. The Defeated checkbox is separate from its caption. Banes and Boons have a dedicated section with current Magnitudes, sources, and activation controls. See [Tag Library](TAG_LIBRARY.md).
+- Mark Improvement directly on a Skill. **End Scene/Combat** previews temporary condition removal, Static resets, scene counters, and linked Independent Reset. Select exceptions on the individual condition. **End Session** prompts for the marked Skill rolls and recording earned BP at the table. Confirming always ends the scene, resets Action Points for the character and its Independent Skills, and clears session counters and Improvement marks. The prompt lists the owner of each marked subordinate Skill. [Skill Improvement](RULES.md#skill-improvement) · [Banes & Boons](RULES.md#banes--boons)
 
 ## Goal
 
@@ -34,7 +34,7 @@ Skills: expandable cards grouped by Function Tag (Action, Reaction, Passive, Ind
 
 Effects: dynamic Banes/Boons, with name, variables, separate instances and current Magnitudes, static baseline where relevant, optional source reference and activation state. Display effect descriptions. Manual add, change, reduce and remove controls for MVP. Handle Fatigue and other distinct reset rules explicitly in later automation; never blindly reset all effects.
 
-Independent Skills: open a subordinate view for their Skills, Flaws, Damage Value and effects. Their parent Skill Total functions as Health. Represent shared parent AP and Autonomous AP separately; no automatic grant of Stamina or independent AP. Support manual handling of shared/inherited skills and other restrictions before automation.
+Independent Skills: open a subordinate view for their Skills, Flaws, Damage Value and effects. Their parent Skill Total functions as Health. Show shared parent AP and the separate AP pool from the Autonomous Tag. Independent Build can override whether to show the pool. Players enter AP gained at the table. Support manual handling of shared/inherited skills and other restrictions before automation.
 
 ### Edit/build view
 

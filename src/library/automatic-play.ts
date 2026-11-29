@@ -3,7 +3,7 @@ import { entityPlay } from '../domain/play.ts'
 import type { Effect, EntityPlay, PlayState, SkillTracker } from '../domain/play.ts'
 import { skillFunctions } from '../domain/sheet.ts'
 import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '../domain/sheet.ts'
-import { flawCost, skillCost } from './build-cost.ts'
+import { flawCost, flawStaticMagnitude, skillCost } from './build-cost.ts'
 import type { ConditionDefinition } from './condition-reference.ts'
 import type { ContentPack } from './content-pack.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
@@ -70,6 +70,11 @@ type Conditions = {
 
 function coreId(pack: ReferencePack, tag: ManualTag) {
   return findLinkedTag(pack, tag)?.id
+}
+
+// Independent Tags → Autonomous N. This identifies the separate pool; AP gained remains table-entered.
+export function hasAutonomousTag(pack: ReferencePack, skill: IndependentSkill) {
+  return skill.tags.some((tag) => coreId(pack, tag) === 'independent.autonomous-n')
 }
 
 // Restriction Tags → N Charges; Wealth & Rewards → N Uses; designer decision R13.
@@ -158,8 +163,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
     const appliedFlaws = owner ? [...flaws, ...inherited] : flaws.filter((flaw) => !hasTag(flaw, 'flaw.inherited-only'))
     for (const flaw of appliedFlaws) {
       if (!flaw.bane) continue
-      const baseline = flaw.magnitude ?? flawCost(pack, flaw, installed).staticMagnitude
-      if (baseline !== undefined) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline })
+      const baseline = flawStaticMagnitude(flaw, flawCost(pack, flaw, installed))
+      if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline })
     }
 
     const targets = skillTargets(skills, owner)

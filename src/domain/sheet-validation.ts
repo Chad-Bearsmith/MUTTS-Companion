@@ -103,7 +103,9 @@ function isSubordinateSkill(value: unknown): value is SubordinateSkill {
 }
 
 function isIndependentBuild(value: unknown): value is IndependentBuild {
-  return hasShape(value, ['skills', 'flaws', 'flawAllowance']) &&
+  const fields = ['skills', 'flaws', 'flawAllowance']
+  if (isObject(value) && typeof value.autonomousOverride === 'boolean') fields.push('autonomousOverride')
+  return hasShape(value, fields) &&
     isNumberEntry(value.flawAllowance) && isList(value.skills, isSubordinateSkill) && isList(value.flaws, isFlaw)
 }
 

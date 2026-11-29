@@ -54,7 +54,7 @@ test('scene cleanup restores Static Magnitudes and honors Reset and retention ex
   const fixed = effect('Boost', 'Boon', 1, { static: true, baseline: 4 })
   const retained = effect('Hinder', 'Bane', 2, { keepAfterScene: true })
   const state = {
-    ...emptyEntityPlay(0), damage: 9, defeated: true,
+    ...emptyEntityPlay(7), damage: 9, defeated: true,
     effects: [fixed, retained, effect('Fatigue', 'Bane', 8)],
     trackers: [
       { id: 'charges', name: 'Charges', skillId: null, skillName: '', count: 0, resetTo: 4, scope: 'Combat or scene' as const },
@@ -64,13 +64,16 @@ test('scene cleanup restores Static Magnitudes and honors Reset and retention ex
     improvement: [{ skillId: 'health', name: 'Health', status: 'pending' as const }],
   }
   const scene = endScene(state, true)
+  assert.equal(scene.ap, 0)
   assert.equal(scene.damage, 0)
   assert.equal(scene.defeated, false)
   assert.deepEqual(scene.effects, [{ ...fixed, current: 4 }, retained])
   assert.deepEqual(scene.trackers.map(({ count }) => count), [4, 2, 3])
   assert.deepEqual(scene.improvement, state.improvement)
-  const session = endSession(state)
-  assert.deepEqual(session.trackers.map(({ count }) => count), [0, 2, 0])
+  const session = endSession(state, true)
+  assert.deepEqual(session.trackers.map(({ count }) => count), [4, 2, 0])
   assert.deepEqual(session.improvement, [])
-  assert.deepEqual(session.effects, state.effects)
+  assert.deepEqual(session.effects, scene.effects)
+  assert.equal(session.ap, 0)
+  assert.equal(endScene(emptyEntityPlay(null), false).ap, null)
 })

@@ -192,7 +192,7 @@ footer { margin-top: 2rem; line-height: 1.5; }
   margin-top: 1rem;
 }
 
-.mode-link { display: inline-flex; align-items: center; text-decoration: none; margin-bottom: 1rem; }
+.action-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .sheet-note { color: var(--muted); margin-block: 0; }
 .sheet-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -335,11 +335,14 @@ footer { margin-top: 2rem; line-height: 1.5; }
   white-space: nowrap;
 }
 .condition-add form { padding: .65rem; }
-.character-action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .45rem; }
+.character-action-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: .35rem; }
 .character-action-row > div { min-width: 0; overflow-wrap: anywhere; }
-.character-action-row .secondary-button { padding-inline: .35rem; width: 100%; }
+.character-action-row .secondary-button { padding-inline: .3rem; width: 100%; }
+.threshold-line { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 30rem) {
   .compact-play-grid { gap: .4rem; }
+  .threshold-line { font-size: clamp(.625rem, 3.125vw, .75rem); }
+  .character-action-row .secondary-button { font-size: .875rem; }
   .compact-play-grid > .panel { padding: .45rem; gap: .4rem; }
   .compact-play-grid .play-stepper { gap: .2rem; }
   .compact-play-grid .play-stepper button { min-width: 1.85rem; padding-inline: .25rem; }

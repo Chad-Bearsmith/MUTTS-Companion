@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { findTags, loadReferencePack, referenceCost } from '../src/library/reference.ts'
-import { flawCost, skillCost } from '../src/library/build-cost.ts'
+import { flawCost, flawStaticMagnitude, skillCost } from '../src/library/build-cost.ts'
 import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
 import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
 import type { ManualTag, Skill } from '../src/domain/sheet.ts'
@@ -192,6 +192,18 @@ test('Passive Magnitude buys whole increments and the published Slow to Act exam
   assert.equal(flaw.unit, 'Flaw Points')
   assert.equal(flaw.total, 5)
   assert.equal(flaw.result, 'Calculated Static Magnitude 10')
+})
+
+test('Flaw Magnitudes derive from points and include explicit growth and Permanent exceptions', () => {
+  const flaw = { id: 'flaw', name: 'Compulsion', description: '', flawPoints: 145, magnitude: 7,
+    tags: [linkedTag('flaw.permanent')], bane: linkedTag('bane.compel-x', { X: 'Ensure order' }) }
+  assert.equal(flawStaticMagnitude(flaw, flawCost(pack, flaw)), 20)
+  assert.match(flawCost(pack, { ...flaw, flawPoints: 95 }).message ?? '', /requires Static Magnitude 20/)
+  assert.equal(flawCost(pack, { ...flaw, flawPoints: 95, bane: linkedTag('bane.blind') }).staticMagnitude, 10)
+  const growing = { ...flaw, flawPoints: 225, tags: [linkedTag('flaw.n-on-bane', { N: '5' })],
+    bane: linkedTag('flaw-bane.amplify-fatigue') }
+  assert.equal(flawCost(pack, growing).staticMagnitude, 0)
+  assert.equal(flawCost(pack, { ...growing, flawPoints: 226 }).staticMagnitude, undefined)
 })
 
 test('every published Skill, Flaw and Reward Tag definition matches its source text and reference cost', () => {

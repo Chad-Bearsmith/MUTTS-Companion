@@ -54,7 +54,7 @@ test('R13 counters start at N, preserve progress on edits and backup, and only C
   const adjusted = syncAutomaticPlay(play, sheet, pack, [], conditions)
   assert.deepEqual(adjusted.root.trackers.map(({ count }) => count), [2, 1])
   adjusted.root.trackers[0].count = 0
-  assert.deepEqual(endSession(endScene(adjusted.root, false)).trackers.map(({ count }) => count), [2, 1])
+  assert.deepEqual(endSession(adjusted.root, false).trackers.map(({ count }) => count), [2, 1])
 
   const saved = createBackup([{
     id: crypto.randomUUID(), name: 'Tester', revision: 1, createdAt: '2026-11-27T01:00:00.000Z',

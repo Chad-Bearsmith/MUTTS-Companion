@@ -11,11 +11,11 @@ export function PlayReference() {
       </section>
       <section className="panel">
         <h2>Independent Skills</h2>
-        <p>Use the enclosing Skill Total for Health. Independent Skills have their own damage and effects. They usually spend the parent’s AP. Enable an Autonomous pool when the table uses one.</p>
+        <p>Use the enclosing Skill Total for Health. Independent Skills have their own damage and effects. They usually spend the parent’s AP. An Autonomous Tag shows a separate AP pool. You can override it in Edit.</p>
       </section>
       <section className="panel">
         <h2>Improvement and resets</h2>
-        <p>Mark qualifying Skills Pending at the table. After resolving Improvement, apply the build changes and mark the Skill Resolved. Starting a new session clears Improvement marks. Manage effect Magnitudes and counter resets according to their sources.</p>
+        <p>Mark qualifying Skills for Improvement at the table. Record the resulting build changes, then confirm End Session to clear their marks. End Session also runs scene cleanup. Both cleanup actions reset Action Points.</p>
       </section>
       <p className="sheet-note">Quick reference for the manual Play controls.</p>
     </section>

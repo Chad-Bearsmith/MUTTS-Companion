@@ -1,3 +1,4 @@
+import { PlayNumber, stepValue } from './PlayNumber'
 import { useState } from 'react'
 import { resetScopes } from '../domain/play'
 import type { EntityPlay, SkillTracker } from '../domain/play'
@@ -87,13 +88,9 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
               {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
             </select>
           </label>
-          <label>Reset value
-            <input type="number" min={0} max={Number.MAX_SAFE_INTEGER} value={tracker.resetTo ?? 0}
-              onChange={(event) => {
-                const resetTo = event.target.valueAsNumber
-                if (Number.isSafeInteger(resetTo) && resetTo >= 0) update({ ...tracker, resetTo })
-              }} />
-          </label>
+          <PlayNumber live label="Reset value" value={tracker.resetTo ?? 0}
+            onChange={(resetTo) => update({ ...tracker, resetTo })}
+            onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />
           <button className="secondary-button" type="button" onClick={() =>
             onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
           }>Remove counter</button>

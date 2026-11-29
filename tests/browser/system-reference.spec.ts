@@ -154,12 +154,14 @@ test('Build review updates offline and a warning still allows saving', async ({ 
   await page.getByRole('button', { name: 'Create character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.locator(':scope > details').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill name').fill('Fire Strike')
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await skills.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+    await skills.locator('.tag-editor').last().locator(':scope > summary').click()
   }
 
   const review = skills.locator('.build-warnings')
@@ -189,6 +191,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await page.getByRole('button', { name: 'Create character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.locator(':scope > details').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill name').fill('Test Skill')
   await skills.getByLabel('Build Points', { exact: true }).fill('75')
   await skills.getByLabel('Description', { exact: true }).fill('A test of a limited Skill.')
@@ -217,6 +220,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await selection.selectOption('restriction.charges')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await skills.getByRole('button', { name: 'Copy Tag to Build' }).click()
+  await skills.locator('.tag-editor').last().locator(':scope > summary').click()
   const pin = skills.getByText('Linked Tag · N Charges · mutts.core 1.0.0', { exact: true })
   await expect(pin).toBeVisible()
   await pin.click()
@@ -271,7 +275,10 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     })
     await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restore.getByRole('link', { name: 'Catalog tester', exact: true }).click()
-    await restore.getByRole('link', { name: 'Open Build' }).click()
+    await restore.getByRole('link', { name: 'Edit', exact: true }).click()
+    const restoredSkills = restore.getByRole('region', { name: 'Skills', exact: true })
+    await restoredSkills.locator(':scope > details > summary').click()
+    await restoredSkills.locator('.tag-editor > summary').click()
     const restoredPin = restore.getByText('Linked Tag · N Charges · mutts.core 1.0.0', { exact: true })
     await expect(restoredPin).toBeVisible()
     const savedCharges = restore.getByRole('combobox', { name: 'Variable N', exact: true })
@@ -317,12 +324,14 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await page.getByRole('button', { name: 'Create character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.locator(':scope > details').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill name').fill('Variable Skill')
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await skills.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+    await skills.locator('.tag-editor').last().locator(':scope > summary').click()
   }
 
   await addTag('reward.uses')

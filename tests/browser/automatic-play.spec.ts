@@ -5,6 +5,7 @@ async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await skill.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
   await skill.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await skill.locator('.tag-editor').last().locator(':scope > summary').click()
 }
 
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
@@ -14,9 +15,18 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character name' }).fill('Scout')
   await page.getByRole('button', { name: 'Create character' }).click()
+  const health = page.getByRole('group', { name: 'Health', exact: true })
+  await health.getByRole('button', { name: 'Increase Build Points', exact: true }).click()
+  const healthPoints = health.getByRole('spinbutton', { name: 'Build Points', exact: true })
+  await expect(healthPoints).toHaveValue('1')
+  await healthPoints.fill('120')
+  await page.getByRole('group', { name: 'Stamina', exact: true })
+    .getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('450')
   const build = page.getByRole('region', { name: 'Skills', exact: true })
   async function newSkill(name: string, bp: string, kind = 'Action') {
     await build.getByRole('button', { name: 'Add Skill', exact: true }).click()
+    await expect(build.locator(':scope > details').last()).not.toHaveAttribute('open')
+    await build.locator(':scope > details').last().locator(':scope > summary').click()
     const skill = build.locator(':scope > details').last()
     await skill.getByLabel('Skill name', { exact: true }).fill(name)
     await skill.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
@@ -39,19 +49,22 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
+  await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw name', { exact: true }).fill('Sluggish')
-  await flaws.getByLabel('Static Magnitude', { exact: true }).fill('4')
+  await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await flaws.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption('flaw-bane.hinder-initiative')
   await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
   expect(await page.locator('.compact-play-grid').evaluateAll((grids) => grids.map((grid) => {
     const [left, right] = [...grid.children].map((element) => element.getBoundingClientRect())
     return left.top === right.top && left.right < right.left
   }))).toEqual([true, true])
-  expect(await page.locator('.character-action-row button').evaluateAll((buttons) =>
+  expect(await page.locator('.character-action-row .secondary-button').evaluateAll((buttons) =>
     new Set(buttons.map((button) => button.getBoundingClientRect().top)).size)).toBe(1)
+  expect(await page.locator('.threshold-line').evaluateAll((lines) => lines.every((line) => line.scrollWidth <= line.clientWidth))).toBe(true)
   expect(await page.locator('input[type="checkbox"]').evaluateAll((boxes) =>
     boxes.every((box) => (box as HTMLInputElement).labels?.length === 0))).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
@@ -76,7 +89,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
 
   const boonSummary = page.getByText('Static Boons (1)', { exact: true })
   expect((await boonSummary.boundingBox())!.y).toBeGreaterThan((await page.getByRole('heading', { name: 'Flaws' }).boundingBox())!.y)
-  await boonSummary.click()
+  await expect(page.getByRole('heading', { name: 'Banes & Boons', exact: true })).toBeVisible()
   const boon = page.getByRole('group', { name: 'Boost Attack', exact: true })
   const active = boon.getByRole('checkbox', { name: 'Active · Boost Attack', exact: true })
   await expect(active).toBeChecked()
@@ -89,22 +102,26 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await active.click()
   await expect(page.getByText('+3 Boost Attack · Training', { exact: true })).toHaveCount(0)
 
-  await page.getByText('Static Banes (1)', { exact: true }).click()
   const bane = page.getByRole('group', { name: 'Hinder Initiative', exact: true })
   await bane.locator('summary').click()
-  await expect(bane.getByRole('spinbutton', { name: 'Current Magnitude' })).toHaveValue('4')
+  await expect(bane.getByRole('spinbutton', { name: 'Current Magnitude' })).toHaveValue('5')
+  await flaws.getByText(/Sluggish \[Flaw\] – Magnitude 5/).click()
+  await expect(flaws.getByRole('list', { name: 'Flaw Tags' })).toContainText('This Flaw applies Hinder Initiative')
 
-  await page.getByText('Banes', { exact: true }).click()
   await page.locator('summary').filter({ hasText: /^Add Bane$/ }).click()
   await page.getByRole('combobox', { name: 'Bane', exact: true }).selectOption({ label: 'Compel X' })
   await page.locator('.condition-add').getByRole('textbox', { name: 'Variable X', exact: true }).fill('Protect the bridge')
   await page.getByRole('button', { name: 'Add Bane', exact: true }).click()
   await expect(page.getByRole('group', { name: 'Compel Protect the bridge', exact: true })).toBeVisible()
 
+  await page.getByRole('button', { name: 'Increase Action Points', exact: true }).click()
+  const ap = page.getByRole('spinbutton', { name: 'Action Points', exact: true })
+  await expect(ap).toHaveValue('1')
   await page.getByRole('button', { name: 'End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm End Scene/Combat', exact: true }).click()
   await expect(charges.getByRole('spinbutton', { name: 'Count' })).toHaveValue('3')
   await expect(uses.getByRole('spinbutton', { name: 'Count' })).toHaveValue('1')
+  await expect(ap).toHaveValue('0')
   await page.reload()
   await page.locator('.skill-card').filter({ hasText: 'Lunge [Action]' }).locator('summary').click()
   await expect(page.getByRole('group', { name: '2 Uses', exact: true }).getByRole('spinbutton', { name: 'Count' })).toHaveValue('1')

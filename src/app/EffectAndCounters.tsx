@@ -123,12 +123,13 @@ function ConditionCard({ effect, targets, update, remove }: {
             {effect.manualModifier && <TargetField label="Affected Skill or Tag" targets={targets} value={effect.target ?? ''}
               empty="All Skills" onChange={targetChange} />}
             <div className="sheet-grid play-grid">
-              {effect.static && <PlayNumber label="Baseline Magnitude" value={effect.baseline} disabled={effect.automatic}
-                onChange={(baseline) => update((item) => ({ ...item, baseline }))} />}
+              {effect.static && <PlayNumber label="Static Magnitude" value={effect.baseline} disabled={effect.automatic}
+                onChange={(baseline) => update((item) => ({ ...item, baseline }))}
+                onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />}
               <PlayNumber label="Current Magnitude" value={effect.current}
                 headingAction={<Check label="Keep" caption="Keep" checked={effect.keepAfterScene === true || effect.noReset === true}
                   disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />}
-                onChange={(current) => update((item) => ({ ...item, current: current ?? 0 }))}
+                onChange={(current) => update((item) => ({ ...item, current }))}
                 onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />
             </div>
             {!effect.automatic && <div className="inline-actions">
@@ -189,8 +190,8 @@ function ConditionGroup({ state, edit, targets, kind, isStatic }: {
   }
 
   return (
-    <details className="sheet-item play-details">
-      <summary>{singular}s{effects.length > 0 && ` (${effects.length})`}</summary>
+    <section className="sheet-group">
+      <h3>{singular}s{effects.length > 0 && ` (${effects.length})`}</h3>
       <div className="sheet-fields">
         {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets}
           update={(change) => update(effect.id, change)} remove={() =>
@@ -215,26 +216,25 @@ function ConditionGroup({ state, edit, targets, kind, isStatic }: {
             {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
               empty="Choose a Skill, Function, or Tag" onChange={setVariable} /> :
               <label>Variable X<input required value={variable} onChange={(event) => setVariable(event.target.value)} /></label>)}
-            <label>Starting Magnitude
-              <input type="number" min={1} max={Number.MAX_SAFE_INTEGER} required value={magnitude || ''}
-                onChange={(event) => setMagnitude(event.target.valueAsNumber || 0)} />
-            </label>
-            <div><button className="secondary-button" disabled={!choice || (parameter && !variable.trim())}>Add {singular}</button></div>
+            <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
+              onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
+            <div><button className="secondary-button" disabled={!choice || magnitude < 1 || (parameter && !variable.trim())}>Add {singular}</button></div>
           </form>
         </details>
       </div>
-    </details>
+    </section>
   )
 }
 
 export function Conditions({ state, edit, targets }: { state: EntityPlay; edit: EditEntity; targets: Targets }) {
   return (
-    <>
+    <section className="sheet-fields" aria-labelledby="conditions-title">
+      <h2 id="conditions-title">Banes &amp; Boons</h2>
       <ConditionGroup state={state} edit={edit} targets={targets} kind="Bane" isStatic />
       <ConditionGroup state={state} edit={edit} targets={targets} kind="Boon" isStatic />
       <ConditionGroup state={state} edit={edit} targets={targets} kind="Bane" isStatic={false} />
       <ConditionGroup state={state} edit={edit} targets={targets} kind="Boon" isStatic={false} />
-    </>
+    </section>
   )
 }
 
@@ -253,7 +253,7 @@ export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edi
       <legend>{tracker.name}</legend>
       {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}{tracker.automatic && ` · Maximum ${tracker.resetTo}`}</p>}
       <PlayNumber label="Count" value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
-        onChange={(count) => update(tracker.id, () => count ?? 0)}
+        onChange={(count) => update(tracker.id, () => count)}
         onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />
     </fieldset>
   ))

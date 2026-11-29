@@ -101,6 +101,7 @@ export function applyDefeatThreshold(state: EntityPlay, threshold: number | null
 export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
   return {
     ...state,
+    ap: state.ap === null ? null : 0,
     ...(hasReset ? { damage: 0, defeated: false } : {}),
     effects: state.effects.flatMap((effect) => {
       if (effect.keepAfterScene || effect.noReset) return [effect]
@@ -112,8 +113,9 @@ export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
   }
 }
 
-// Skill Improvement. The player rolls and makes any Build changes before confirming cleanup.
-export function endSession(state: EntityPlay): EntityPlay {
-  return { ...state, improvement: [], trackers: state.trackers.map((tracker) => tracker.scope === 'Session'
+// Skill Improvement. End Session also ends the current scene, then resets session trackers.
+export function endSession(state: EntityPlay, hasReset: boolean): EntityPlay {
+  const scene = endScene(state, hasReset)
+  return { ...scene, improvement: [], trackers: scene.trackers.map((tracker) => tracker.scope === 'Session'
     ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker) }
 }

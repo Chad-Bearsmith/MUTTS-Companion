@@ -1,9 +1,9 @@
 import { tagDisplayName } from '../domain/bound-name'
-import { skillTargets } from '../library/automatic-play'
+import { hasAutonomousTag, skillTargets } from '../library/automatic-play'
 import { useEffect, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
-import { skillCost } from '../library/build-cost'
+import { flawCost, flawStaticMagnitude, skillCost } from '../library/build-cost'
 import type { ContentPack } from '../library/content-pack'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { findLinkedTag } from '../library/reference'
@@ -13,7 +13,7 @@ import { listInstalledPacks } from '../storage/content-packs'
 import { Conditions, ImprovementMark, PlayCounters } from './EffectAndCounters'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayCleanup, PlayControls } from './PlayControls'
-import { PlayNumber } from './PlayNumber'
+import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, orderTags, skillFunctions } from '../domain/sheet'
 import type { Flaw, IndependentSkill, ManualTag, Skill } from '../domain/sheet'
 import type { Character } from '../domain/character'
@@ -35,9 +35,9 @@ function skillLabel(skill: Skill, tags: ManualTag[], total: number | null, magni
   return [total ?? '—', name, ...(tags.length ? ['–', ...tags.map(tagLabel)] : [])].join(' ')
 }
 
-function flawLabel(flaw: Flaw, tags: ManualTag[]) {
+function flawLabel(flaw: Flaw, tags: ManualTag[], magnitude: number | null) {
   return [
-    `${flaw.name} [Flaw]`, ...tags.map(tagLabel), '–', `Magnitude ${flaw.magnitude ?? '—'}`,
+    `${flaw.name} [Flaw]`, ...tags.map(tagLabel), '–', `Magnitude ${magnitude ?? '—'}`,
     ...(flaw.bane ? [tagLabel(flaw.bane)] : []),
   ].join(' ')
 }
@@ -46,14 +46,15 @@ function tagVariables({ variables }: ManualTag) {
   return variables.map(({ name, value }) => `${name} = ${value || '—'}`).join(', ')
 }
 
-function TagVariables({ tags }: { tags: ManualTag[] }) {
-  const withVariables = tags.filter((tag) => tag.variables.length > 0)
-  if (!withVariables.length) return null
+function TagDetails({ tags, label }: { tags: ManualTag[]; label: string }) {
+  if (!tags.length) return null
   return (
-    <ul className="tag-bindings">
-      {withVariables.map((tag) => (
+    <ul className="skill-tag-details" aria-label={label}>
+      {tags.map((tag) => (
         <li key={tag.id}>
-          {tagLabel(tag)} · {tagVariables(tag)}
+          <p><strong>{tagLabel(tag)}</strong>{tag.variables.length > 0 && ` · ${tagVariables(tag)}`}</p>
+          {tag.category && <p className="sheet-note">{tag.category}</p>}
+          {tag.reference && <p className="sheet-description">{tag.reference.snapshot.description}</p>}
         </li>
       ))}
     </ul>
@@ -109,17 +110,7 @@ function SkillDetails({ skill, tags, values }: { skill: Skill; tags: ManualTag[]
         )}
       </div>
       {skill.description && <p className="sheet-description">{skill.description}</p>}
-      {tags.length > 0 && (
-        <ul className="skill-tag-details" aria-label="Skill Tags">
-          {tags.map((tag) => (
-            <li key={tag.id}>
-              <p><strong>{tagLabel(tag)}</strong>{tag.variables.length > 0 && ` · ${tagVariables(tag)}`}</p>
-              {tag.category && <p className="sheet-note">{tag.category}</p>}
-              {tag.reference && <p className="sheet-description">{tag.reference.snapshot.description}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <TagDetails tags={tags} label="Skill Tags" />
     </div>
   )
 }
@@ -182,18 +173,15 @@ export function PlaySheet({ character, independent, onChange }: {
           </div>
           <p>Skill Total <strong>{health.total ?? '—'}</strong></p>
           <ModifierNotes value={health} />
-          {independent ? (
-            <>
-              {entity?.flawAllowance != null && <p>Creation Flaw BP allowance {entity.flawAllowance}</p>}
-              {independentTags.length > 0 && <p className="sheet-description">{independentTags.map(tagLabel).join(' ')}</p>}
-              <TagVariables tags={independentTags} />
-            </>
-          ) : null}
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
           <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
             state.trackers.filter(({ skillId }) => skillId === 'health')} edit={independent ? editParent : edit} />
         </section>
-        {!independent && <section className="panel sheet-fields universal-value">
+        {independent ? <section className="panel sheet-fields" aria-label="Independent Skill details">
+          <h3>Independent</h3>
+          <p>Creation Flaw BP <strong>{entity?.flawAllowance ?? '—'}</strong></p>
+          {independentTags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">{independentTags.map(tagLabel).join(' ')}</p>}
+        </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
             <h3>Stamina</h3>
@@ -204,7 +192,8 @@ export function PlaySheet({ character, independent, onChange }: {
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>}
       </div>
-      <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} />
+      <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit}
+        autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />
       <section className="sheet-fields" aria-labelledby="skills-title">
         <h2 id="skills-title">Skills</h2>
         {!skills.length && <p className="sheet-note">Add Skills in Build.</p>}
@@ -244,7 +233,7 @@ export function PlaySheet({ character, independent, onChange }: {
                     <ModifierNotes value={value} />
                     {skill.function === 'Independent' && (
                       <a className="independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
-                        Open {skill.name} sheet
+                        Open {skill.name} Sheet
                       </a>
                     )}
                   </div>
@@ -259,14 +248,21 @@ export function PlaySheet({ character, independent, onChange }: {
         {!flaws.length && <p className="sheet-note">Add Flaws in Build.</p>}
         {flaws.map((flaw) => {
           const tags = orderTags(flaw.tags, ['Flaw'])
+          const cost = flawCost(coreReference, flaw, installed)
+          const magnitude = flawStaticMagnitude(flaw, cost)
           return (
             <details className="sheet-item" key={flaw.id}>
-              <summary>{flawLabel(flaw, tags)}</summary>
+              <summary>{flawLabel(flaw, tags, magnitude)}</summary>
               <div className="sheet-fields">
-                <p>Flaw Points {flaw.flawPoints ?? '—'}</p>
-                {!flaw.bane && <p>No Bane Tag entered.</p>}
+                <div className="sheet-grid">
+                  <p>Function <strong>Flaw</strong></p>
+                  <p>Flaw Points <strong>{flaw.flawPoints ?? '—'}</strong></p>
+                  <p>Static Magnitude <strong>{magnitude ?? '—'}</strong></p>
+                </div>
+                {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
                 {flaw.description && <p className="sheet-description">{flaw.description}</p>}
-                <TagVariables tags={flaw.bane ? [...tags, flaw.bane] : tags} />
+                {!flaw.bane && <p>No Bane Tag entered.</p>}
+                <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label="Flaw Tags" />
               </div>
             </details>
           )
@@ -278,15 +274,17 @@ export function PlaySheet({ character, independent, onChange }: {
         <PlayCounters trackers={orphans} edit={edit} />
       </section>}
       {!independent && <section className="panel sheet-fields" aria-label="Wealth">
-        <PlayNumber label="Wealth" value={play.wealth} onChange={(wealth) => save((current) => ({ ...current, wealth }))} />
+        <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
+          onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />
       </section>}
       <PlayCleanup play={play} sheet={sheet} owner={independent?.id} save={save} revision={character.revision} />
     </section>
   )
 }
 
-export function CharacterActions({ character, onDuplicate, onDelete }: {
+export function CharacterActions({ character, editHref, onDuplicate, onDelete }: {
   character: Character
+  editHref: string
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
 }) {
@@ -310,6 +308,7 @@ export function CharacterActions({ character, onDuplicate, onDelete }: {
   return (
     <section className="panel character-backup" aria-label="Character actions">
       <div className="character-action-row">
+        <a className="secondary-button action-link" href={editHref}>Edit</a>
         <ExportBackupButton label="Export" characterId={character.id} />
         <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => run(onDuplicate)}>Duplicate</button>
         <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => setConfirm(true)}>Delete</button>

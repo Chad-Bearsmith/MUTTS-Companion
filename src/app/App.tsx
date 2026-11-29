@@ -231,13 +231,16 @@ export function App() {
             />
           ) : (
             <>
-              <a className="secondary-button mode-link" href={sheetPath + '/build'}>Open Build</a>
               <PlaySheet key={sheetPath} character={active} independent={independent}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
               />
-              {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
+              {independent ? (
+                <section className="panel character-backup" aria-label="Independent Skill actions">
+                  <a className="secondary-button action-link" href={sheetPath + '/build'}>Edit</a>
+                </section>
+              ) : <CharacterActions key={active.id} character={active} editHref={sheetPath + '/build'} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (

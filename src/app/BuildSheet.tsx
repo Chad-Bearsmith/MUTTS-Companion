@@ -3,8 +3,9 @@ import { tagDisplayName } from '../domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
 import { skillBase, universalTotal } from '../library/skill-totals'
-import { automaticCounters } from '../library/automatic-play'
+import { automaticCounters, hasAutonomousTag } from '../library/automatic-play'
 import { BuildCounters, CharacterArt } from './BuildOptions'
+import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { normalizeCharacterName } from '../domain/character'
@@ -12,7 +13,7 @@ import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, PackLock, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
-import { skillCost, flawCost, editableTagCost } from '../library/build-cost'
+import { skillCost, flawCost, flawStaticMagnitude, editableTagCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import type { ContentPack } from '../library/content-pack'
@@ -46,23 +47,9 @@ function updateEntry<T extends { id: string }>(entries: T[], entry: T): T[] {
   return entries.map((current) => current.id === entry.id ? entry : current)
 }
 
-function NumberField({ label, value, onChange, signed = false }: { label: string; value: number | null; onChange: Change<number | null>; signed?: boolean }) {
-  return (
-    <label>{label}
-      <input
-        type="number"
-        min={signed ? -Number.MAX_SAFE_INTEGER : 0}
-        step={1}
-        max={Number.MAX_SAFE_INTEGER}
-        inputMode="numeric"
-        value={value ?? ''}
-        onChange={(event) => {
-          const number = event.target.valueAsNumber
-          onChange(Number.isNaN(number) ? null : number)
-        }}
-      />
-    </label>
-  )
+function PointField({ label, value, onChange }: { label: string; value: number | null; onChange: Change<number> }) {
+  return <PlayNumber live label={label} value={value} onChange={onChange}
+    onStep={(delta) => onChange(stepValue(value ?? 0, delta))} />
 }
 
 function TagFields({ tag, categories, onChange, onRemove }: {
@@ -94,7 +81,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   }
 
   return (
-    <details open className="sheet-item tag-editor">
+    <details className="sheet-item tag-editor">
       <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
       <fieldset className="tag-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
@@ -132,7 +119,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           <label>Cost
             <input disabled value={cost ?? reference.snapshot.printedCost} />
           </label>
-        ) : <NumberField label="Cost" signed value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
+        ) : <PlayNumber live label="Cost" min={-Number.MAX_SAFE_INTEGER} value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
         {confirmCredit && cost !== null && <Check label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
           onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
         {variables.map((variable, index) => {
@@ -224,7 +211,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   // Keep the original categorization selectable after a Function change.
   const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
   return (
-    <details className="sheet-item" open>
+    <details className="sheet-item">
       <summary>{skill.name || 'New Skill'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
@@ -239,7 +226,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
               {functions.map((kind) => <option key={kind}>{kind}</option>)}
             </select>
           </label>
-          <NumberField label="Build Points" value={skill.buildPoints} onChange={(buildPoints) => onChange({ ...skill, buildPoints })} />
+          <PointField label="Build Points" value={skill.buildPoints} onChange={(buildPoints) => onChange({ ...skill, buildPoints })} />
           {skill.function === 'Passive' ? (
             <>
               <p>Static Magnitude <strong>{values.magnitude ?? '—'}</strong></p>
@@ -275,16 +262,18 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
 
 function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void }) {
   const { installed } = useContext(TagLibrariesContext)
+  const cost = flawCost(coreReference, flaw, installed)
+  const magnitude = flawStaticMagnitude(flaw, cost)
   return (
-    <details className="sheet-item" open>
+    <details className="sheet-item">
       <summary>{flaw.name || 'New Flaw'}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
           <label>Flaw name
             <input required value={flaw.name} onChange={(event) => onChange({ ...flaw, name: event.target.value })} />
           </label>
-          <NumberField label="Flaw Points" value={flaw.flawPoints} onChange={(flawPoints) => onChange({ ...flaw, flawPoints })} />
-          <NumberField label="Static Magnitude" value={flaw.magnitude} onChange={(magnitude) => onChange({ ...flaw, magnitude })} />
+          <PointField label="Flaw Points" value={flaw.flawPoints} onChange={(flawPoints) => onChange({ ...flaw, flawPoints })} />
+          <p>Static Magnitude <strong>{magnitude ?? '—'}</strong>{magnitude !== null && cost.staticMagnitude === undefined && ' · Saved value'}</p>
         </div>
         <label>Description
           <textarea value={flaw.description} onChange={(event) => onChange({ ...flaw, description: event.target.value })} />
@@ -303,7 +292,7 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
           </section>
         )}
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
-        <BuildCostPreview cost={flawCost(coreReference, flaw, installed)} />
+        <BuildCostPreview cost={cost} />
         <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>
@@ -457,12 +446,21 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
         {independent && entity ? (
-          <section className="panel sheet-fields" aria-label="Independent Skill details">
-            <p>Health Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent, installed ?? [])).total ?? '—'}</strong></p>
-            <p className="sheet-note">Health comes from this Independent Skill’s Total in the parent character’s Build.</p>
-            <NumberField label="Creation Flaw BP allowance" value={entity.flawAllowance} onChange={(flawAllowance) =>
-              updateEntity({ ...entity, flawAllowance })
-            } />
+          <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
+            <div className="panel sheet-fields">
+              <h3>Health</h3>
+              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent, installed ?? [])).total ?? '—'}</strong></p>
+              <p className="sheet-note">Health comes from the parent Build.</p>
+            </div>
+            <div className="panel sheet-fields">
+              <h3>Independent</h3>
+              <PointField label="Creation Flaw BP" value={entity.flawAllowance} onChange={(flawAllowance) =>
+                updateEntity({ ...entity, flawAllowance })
+              } />
+              {independent.tags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">
+                {independent.tags.map((tag) => `[${tagDisplayName(tag)}]`).join(' ')}
+              </p>}
+            </div>
           </section>
         ) : (
           <>
@@ -490,7 +488,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                   <fieldset className="panel sheet-fields" key={kind}>
                     <legend>{kind === 'health' ? 'Health' : 'Stamina'}</legend>
                     <p>Skill Total <strong>{universalTotal(sheet[kind]) ?? '—'}</strong></p>
-                    <NumberField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
+                    <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
                       setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
                     } />
                     <BuildCounters state={state} skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} onChange={updateSettings} />
@@ -503,11 +501,28 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         <details className="sheet-item">
           <summary>Optional override settings</summary>
           <div className="sheet-fields">
-            <NumberField label="Defeat Threshold override" value={state.defeatThreshold}
+            <PlayNumber live label="Defeat Threshold override" value={state.defeatThreshold}
               onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
-            {!independent && <NumberField label="Action Point Threshold override" value={state.apThreshold}
-              onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />}
-            <p className="sheet-note">Leave a threshold blank to use the calculated value.</p>
+            {state.defeatThreshold !== null && <button type="button" className="secondary-button"
+              onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use calculated Defeat Threshold</button>}
+            {!independent && <>
+              <PlayNumber live label="Action Point Threshold override" value={state.apThreshold}
+                onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />
+              {state.apThreshold !== null && <button type="button" className="secondary-button"
+                onClick={() => updateSettings({ ...state, apThreshold: null })}>Use calculated Action Point Threshold</button>}
+            </>}
+            {independent && entity && <>
+              <Check label="Override Autonomous AP" caption="Override Autonomous AP" checked={entity.autonomousOverride !== undefined}
+                onChange={(checked) => {
+                  const next = { ...entity }
+                  if (checked) next.autonomousOverride = !hasAutonomousTag(coreReference, independent)
+                  else delete next.autonomousOverride
+                  updateEntity(next)
+                }} />
+              {entity.autonomousOverride !== undefined && <Check label="Enable Autonomous AP" caption="Enable Autonomous AP"
+                checked={entity.autonomousOverride}
+                onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
+            </>}
             <BuildCounters state={state} activeSkills={new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])}
               onChange={updateSettings} />
           </div>

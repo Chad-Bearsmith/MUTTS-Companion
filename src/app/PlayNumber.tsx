@@ -1,44 +1,56 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 
-export function PlayNumber({ label, value, onChange, onStep, headingAction, disabled, max = Number.MAX_SAFE_INTEGER }: {
+export function PlayNumber({ label, value, onChange, onStep, headingAction, disabled, live = false, min = 0, max = Number.MAX_SAFE_INTEGER }: {
   headingAction?: ReactNode
   disabled?: boolean
+  live?: boolean
+  min?: number
   max?: number
   label: string
   value: number | null
-  onChange: (value: number | null) => void
+  onChange: (value: number) => void
   onStep?: (delta: number) => void
 }) {
   const id = useId()
+  const [draft, setDraft] = useState<string | null>(null)
   return (
     <div className="play-number">
       <div className="number-heading"><label htmlFor={id}>{label}</label>{headingAction}</div>
       <div className={onStep ? 'play-stepper' : undefined}>
-        {onStep && <button type="button" className="secondary-button" disabled={disabled || value === 0} aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
+        {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}
+          aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
         <input
-          key={value}
           id={id}
           type="number"
-          inputMode="numeric"
-          min={0}
-          max={max} disabled={disabled}
+          inputMode={min < 0 ? 'text' : 'numeric'}
+          min={min}
+          max={max}
+          disabled={disabled}
           step={1}
-          defaultValue={value ?? ''}
+          value={draft ?? value ?? ''}
+          onChange={(event) => {
+            const input = event.currentTarget
+            setDraft(input.value)
+            const next = input.value === '' ? 0 : input.valueAsNumber
+            if (live && input.validity.valid && next !== value) onChange(next)
+          }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
           }}
           onBlur={(event) => {
             const input = event.currentTarget
-            if (!input.validity.valid || (onStep && input.value === '')) {
-              input.value = String(value ?? '')
-              return
-            }
-            const next = input.value === '' ? null : input.valueAsNumber
+            setDraft(null)
+            if (!input.validity.valid || (draft === null && value === null)) return
+            const next = input.value === '' ? 0 : input.valueAsNumber
             if (next !== value) onChange(next)
           }}
         />
-        {onStep && <button type="button" className="secondary-button" disabled={disabled || (value !== null && value >= max)} aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>}
+        {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) >= max}
+          aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>}
       </div>
     </div>
   )

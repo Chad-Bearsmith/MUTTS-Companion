@@ -92,9 +92,6 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
   if (isReward && !tag.creditConfirmed) return { ...line, amount, note: 'Reward or GM approval required' }
   // Skill Tags → Restriction Tags and Rules Review R04.
   if (definition.category === 'Restriction' && !tag.creditConfirmed) return { ...line, amount, note: 'Confirm the credit at the table' }
-  if (definition.id === 'flaw.inherited' || definition.id === 'flaw.inherited-only') {
-    return { ...line, amount, note: 'Review the Independent Skills requirement' }
-  }
   return { ...line, amount }
 }
 
@@ -168,18 +165,41 @@ export function skillCost(pack: ReferencePack, skill: Skill, installed: readonly
 export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly ContentPack[] = []): CostBreakdown {
   // Creating Flaws and Flaw Tags → Bane Tags. Shared Banes use Flaw Points here.
   const lines = flaw.tags.map((tag) => tagLine(pack, tag, 'Flaw', installed))
-  lines.push(flaw.bane ? tagLine(pack, flaw.bane, 'Flaw', installed) : {
+  const bane = flaw.bane ? tagLine(pack, flaw.bane, 'Flaw', installed) : {
     id: 'bane', label: 'Bane Tag', amount: null, note: 'Choose a Bane Tag',
-  })
+  }
+  lines.push(bane)
   const cost = breakdown(lines, 'Flaw Points')
   if (cost.total === null) return { ...cost, message: 'Complete the remaining costs at the table.' }
   if (flaw.flawPoints === null) return cost
-  if (flaw.tags.some((tag) => findLinkedTag(pack, tag)?.id === 'flaw.permanent')) {
-    return { ...cost, message: 'Check the Permanent Flaw’s Static Magnitude at the table.' }
-  }
   const remaining = flaw.flawPoints - cost.total
   if (!Number.isSafeInteger(remaining)) return cost
-  if (remaining < 25) return { ...cost, message: 'At least 25 Flaw Points must remain to buy Static Magnitude 5.' }
-  if (remaining % 5 !== 0) return { ...cost, result: `${remaining} Flaw Points left to spend on Static Magnitude` }
-  return { ...cost, staticMagnitude: remaining / 5, result: `Calculated Static Magnitude ${remaining / 5}` }
+  const definitions = flaw.tags.map((tag) => findLinkedTag(pack, tag)?.id)
+  const growing = flaw.tags.filter((_, index) => /^flaw\.n-(on|when)-/.test(definitions[index] ?? ''))
+  const minimum = growing.length ? 0 : 5
+  if (remaining < minimum * 5) return { ...cost, message: `At least ${minimum * 5} Flaw Points must remain to buy Static Magnitude ${minimum}.` }
+  if (remaining % 5 !== 0) return { ...cost, message: 'Allocate the remaining Flaw Points in groups of 5 to buy Static Magnitude.' }
+  const staticMagnitude = remaining / 5
+
+  // Flaw Tags → Permanent and designer decision R22. Unclear Bane cases remain flagged under R26.
+  if (definitions.includes('flaw.permanent')) {
+    const id = flaw.bane && findLinkedTag(pack, flaw.bane)?.id
+    if (!id || ['bane.compel', 'bane.control', 'bane.z-bane', 'flaw-bane.disable-x', 'flaw-bane.inactivate-x'].includes(id)) {
+      return { ...cost, message: 'Confirm the Permanent Static Magnitude for this Bane at the table.' }
+    }
+    const usesBaneCost = id === 'bane.compel-x' || id.startsWith('bane.misfortune') || id === 'flaw-bane.misfortune-x'
+    if (usesBaneCost && staticMagnitude !== bane.amount) {
+      return { ...cost, message: `This Permanent Bane requires Static Magnitude ${bane.amount}.` }
+    }
+  }
+
+  const message = growing.length && staticMagnitude < 5 && !growing.some((tag) => Number(tagVariableValue(tag, 'N')) >= 5)
+    ? 'Either Static Magnitude or a growth Tag’s N must reach 5 to earn Flaw Points.'
+    : definitions.some((id) => id === 'flaw.inherited' || id === 'flaw.inherited-only')
+      ? 'Review the Independent Skills requirement.' : undefined
+  return { ...cost, staticMagnitude, result: `Calculated Static Magnitude ${staticMagnitude}`, message }
+}
+
+export function flawStaticMagnitude(flaw: Flaw, cost: CostBreakdown) {
+  return cost.staticMagnitude ?? flaw.magnitude
 }
