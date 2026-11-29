@@ -39,15 +39,26 @@ export function ConditionReference() {
         </label>
       </div>
       <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'condition found' : 'conditions found'}</p>
-      {results.map((condition) => (
-        <details className="sheet-item" key={condition.id}>
-          <summary>{condition.label} · {condition.kind}</summary>
-          <div className="sheet-fields">
-            <p>{condition.ruleText}</p>
-            <p className="sheet-note">Source section · {condition.kind === 'Bane' ? 'Banes' : 'Boons'}</p>
-          </div>
-        </details>
-      ))}
+      {conditionKinds.map((groupKind) => {
+        const entries = results.filter((condition) => condition.kind === groupKind)
+        if (!entries.length) return null
+        const heading = groupKind === 'Bane' ? 'Banes' : 'Boons'
+        const headingId = `reference-${heading.toLowerCase()}`
+        return (
+          <section className="sheet-fields reference-group" key={groupKind} aria-labelledby={headingId}>
+            <h3 className="section-heading" id={headingId}>{heading}</h3>
+            {entries.map((condition) => (
+              <details className="sheet-item" key={condition.id}>
+                <summary>{condition.label} · {condition.kind}</summary>
+                <div className="sheet-fields">
+                  <p>{condition.ruleText}</p>
+                  <p className="sheet-note">Source section · {heading}</p>
+                </div>
+              </details>
+            ))}
+          </section>
+        )
+      })}
     </section>
   )
 }

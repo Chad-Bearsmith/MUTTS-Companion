@@ -4,19 +4,40 @@ import { expect, test } from '@playwright/test'
 import { parseBackup } from '../../src/domain/backup'
 
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Companion: Library & Content', exact: true })).toBeVisible()
+  async function expectSingleLineTitle(name: string) {
+    const title = page.getByRole('heading', { name, level: 1, exact: true })
+    await expect(title).toBeVisible()
+    const textFits = await title.evaluate((heading) => {
+      const range = document.createRange()
+      range.selectNodeContents(heading)
+      return range.getClientRects().length === 1 && range.getBoundingClientRect().width <= heading.clientWidth
+    })
+    expect(textFits).toBe(true)
+  }
+  await expectSingleLineTitle('Companion: Library & Content')
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.getByText('MUTTS Core 1.0.0', { exact: true })).toBeVisible()
   await expect(page.getByText(/Rule text from MUTTS.* by Chad Bearsmith/)).toBeVisible()
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
+  const library = page.getByRole('region', { name: 'Tag Library', exact: true })
+  await expect(library.getByRole('heading', { level: 3 })).toHaveText([
+    'Function Tags', 'Trigger Tags', 'Opposition Tags', 'Effect Tags', 'Damage Tags',
+    'Bane Tags', 'Boon Tags', 'Unique Tags', 'Restriction Tags', 'Range Tags',
+    'Independent Tags', 'Expertise Tags', 'Flaw Tags',
+  ])
+  const rangeTags = library.getByRole('region', { name: 'Range Tags', exact: true })
+  await expect(rangeTags).toHaveCSS('border-top-width', '1px')
   const category = page.getByRole('combobox', { name: 'Category', exact: true })
   await category.selectOption('Range')
   await expect(page.getByText('8 Tags found', { exact: true })).toBeVisible()
+  await expect(library.getByRole('heading', { level: 3 })).toHaveText(['Range Tags'])
+  await expect(rangeTags.locator(':scope > details')).toHaveCount(8)
   const search = page.getByRole('combobox', { name: 'Search Tags' })
   await search.fill('[Self Only]')
   await expect(page.getByText('1 Tag found', { exact: true })).toBeVisible()
@@ -44,7 +65,9 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.getByRole('option', { name: 'Remove X', exact: true }).click()
   await page.getByText('[Remove X] · 5 BP', { exact: true }).click()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.getByRole('link', { name: 'Companion: Rules & Help', exact: true }).click()
+  await expectSingleLineTitle('Companion: Rules & Help')
 })
 
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
@@ -60,6 +83,11 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await expect(conditionsLink).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { name: 'Banes & Boons', exact: true })).toBeVisible()
   await expect(page.getByText('43 conditions found', { exact: true })).toBeVisible()
+  const banes = page.getByRole('region', { name: 'Banes', exact: true })
+  const boons = page.getByRole('region', { name: 'Boons', exact: true })
+  await expect(banes).toHaveCSS('border-top-width', '1px')
+  await expect(boons).toHaveCSS('border-top-width', '1px')
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Banes', 'Boons'])
 
   await page.getByText('Bane & Boon Rules', { exact: true }).click()
   await expect(page.getByText(/all Static Magnitudes are reset/)).toBeVisible()
@@ -67,13 +95,13 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await search.fill('amplify x')
   await expect(page.getByRole('option', { name: 'Amplify X', exact: true })).toBeVisible()
   await search.fill('[amplify x]')
-  const bane = page.getByText('Amplify X · Bane', { exact: true })
-  const boon = page.getByText('Amplify X · Boon', { exact: true })
+  const bane = banes.getByText('Amplify X · Bane', { exact: true })
+  const boon = boons.getByText('Amplify X · Boon', { exact: true })
   await expect(bane).toBeVisible()
   await expect(boon).toBeVisible()
   const kind = page.getByRole('combobox', { name: 'Condition Type' })
   await kind.selectOption('Boon')
-  await expect(bane).toHaveCount(0)
+  await expect(banes).toHaveCount(0)
   await boon.click()
   await expect(page.getByText(/Increase the Final Degrees of Success of \(X specified Boon Tag\)/)).toBeVisible()
   await expect(page.getByText('Source section · Boons', { exact: true }).filter({ visible: true })).toBeVisible()

@@ -255,7 +255,8 @@ export function App() {
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        {pageTitle && <h1 ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
+        {pageTitle && <h1 className={systemPage || isReference ? 'reference-page-title' : undefined}
+          ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">

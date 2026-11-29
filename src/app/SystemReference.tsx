@@ -72,24 +72,34 @@ function TagLibrary() {
       </div>
 
       <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'Tag found' : 'Tags found'}</p>
-      {results.map((tag) => (
-        <details className="sheet-item" key={tag.id}>
-          <summary>[{tag.label}] · {referenceCost(tag)}</summary>
-          <div className="sheet-fields">
-            <p>{tag.ruleText ?? tag.summary}</p>
-            {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
-            {manifest.sections?.[tag.section] && (
-              <details className="sheet-item">
-                <summary>Category Rules</summary>
-                <div className="sheet-fields"><p className="sheet-description">{manifest.sections[tag.section]}</p></div>
+      {referenceCategories.map((groupCategory) => {
+        const entries = results.filter((tag) => tag.category === groupCategory)
+        if (!entries.length) return null
+        const headingId = `tag-category-${groupCategory.toLowerCase()}`
+        return (
+          <section className="sheet-fields reference-group" key={groupCategory} aria-labelledby={headingId}>
+            <h3 className="section-heading" id={headingId}>{groupCategory} Tags</h3>
+            {entries.map((tag) => (
+              <details className="sheet-item" key={tag.id}>
+                <summary>[{tag.label}] · {referenceCost(tag)}</summary>
+                <div className="sheet-fields">
+                  <p>{tag.ruleText ?? tag.summary}</p>
+                  {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
+                  {manifest.sections?.[tag.section] && (
+                    <details className="sheet-item">
+                      <summary>Category Rules</summary>
+                      <div className="sheet-fields"><p className="sheet-description">{manifest.sections[tag.section]}</p></div>
+                    </details>
+                  )}
+                  <ReferenceParameters parameters={tag.parameters} />
+                  <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
+                  <p className="sheet-note">Source section · {tag.section}</p>
+                </div>
               </details>
-            )}
-            <ReferenceParameters parameters={tag.parameters} />
-            <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
-            <p className="sheet-note">Source section · {tag.section}</p>
-          </div>
-        </details>
-      ))}
+            ))}
+          </section>
+        )
+      })}
     </section>
   )
 }

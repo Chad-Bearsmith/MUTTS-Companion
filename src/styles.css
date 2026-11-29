@@ -73,6 +73,7 @@ h1 {
 }
 
 h1:focus:not(:focus-visible) { outline: none; }
+.reference-page-title { font-size: clamp(1rem, 5.8vw, 1.875rem); }
 
 h2 { margin: 0; font-size: 1.3rem; }
 h2, h4, .section-heading, .sheet-group > h3, .sheet-edit > legend {
@@ -338,6 +339,7 @@ p { line-height: 1.5; }
 .system-nav { display: flex; flex-wrap: wrap; gap: .65rem; }
 .system-nav a { display: inline-flex; align-items: center; text-decoration: none; }
 .system-nav a[aria-current="page"] { background: var(--accent-dark); color: white; }
+.reference-group { border-top: 1px solid var(--line); padding-top: .75rem; }
 .pack-preview { overflow-wrap: anywhere; }
 .pack-example-link { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; }
 
