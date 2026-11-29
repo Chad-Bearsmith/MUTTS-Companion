@@ -42,7 +42,7 @@ See the decision log below for current status. Players can use the manual sheet 
 
 ## Designer decision log
 
-Recorded November 28, 2026. The question IDs above provide the source references. These decisions guide later implementation and source-based tests.
+Initial rulings were recorded November 28, 2026. R25 and R26 were recorded November 29, 2026. The question IDs above provide the source references. These decisions guide later implementation and source-based tests.
 
 | ID | Status | Designer decision |
 |---|---|---|
@@ -64,6 +64,10 @@ Recorded November 28, 2026. The question IDs above provide the source references
 | R20 | Confirmed | Only GMs build Rewards, so those builds have explicit GM approval. |
 | R21 | Confirmed | An Independent Skill's Reset at combat end also clears Defeated, including after a critical recovery failure. |
 | R22 | Confirmed | Blind no longer qualifies for the special Permanent Flaw requirement. The designer replaced Blind with Compel X in the example in the original document. |
+| R23 | Open | Credit for overlapping restrictions outside the explicit On Stamina and On Health exceptions. |
+| R24 | Open | How to break and revisit ties between Compel X or Controlled by X effects with the same highest Magnitude. |
+| R25 | Confirmed | Amplify Fatigue and Reduce Fatigue adjust each incoming Fatigue application once, as it is applied. Subsequent changes to these effects apply to future Fatigue applications. |
+| R26 | Confirmed | For a Permanent Flaw, set Static Magnitude equal to the Bane Tag's Flaw Point cost if Magnitude has no numerical impact under Permanent. Ignore duration and priority alone when assessing that impact. |
 
 The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 
