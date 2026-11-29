@@ -53,6 +53,7 @@ export interface EntityPlay {
 }
 
 export interface PlayState {
+  enemyDamageLocked?: boolean
   startedAt: string | null
   root: EntityPlay
   independent: { id: string; state: EntityPlay }[]

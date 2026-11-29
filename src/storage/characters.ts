@@ -1,15 +1,18 @@
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
+import { isEnemy } from '../domain/sheet-type'
+import type { SheetType } from '../domain/sheet-type'
 import { applyDefeatThreshold, emptyPlay } from '../domain/play'
 import type { PlayState } from '../domain/play'
 
-import { emptySheet, sheetPackLocks } from '../domain/sheet'
+import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet'
 import type { CharacterSheet, PackLock } from '../domain/sheet'
 import { isPlayState } from '../domain/play-validation'
 import { isSelectedPackList } from '../domain/sheet-validation'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import { bundledPackEnvironment, conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '../library/build-cost'
+import { sameReferenceData } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
 import { effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
 import { preparePackMigration } from '../library/pack-migration'
@@ -26,7 +29,10 @@ export function listCharacters(): Promise<Character[]> {
   })
 }
 
-export function createCharacter(input: string): Promise<Character> {
+export async function createCharacter(input: string, sheetType?: SheetType): Promise<Character> {
+  if (typeof sheetType === 'object') {
+    validateInstalledSheetType(sheetType, await listInstalledPacks())
+  }
   const now = new Date().toISOString()
   const character: Character = {
     id: crypto.randomUUID(),
@@ -34,7 +40,7 @@ export function createCharacter(input: string): Promise<Character> {
     revision: 1,
     createdAt: now,
     updatedAt: now,
-    sheet: emptySheet(),
+    sheet: { ...emptySheet(), ...(sheetType && { sheetType }) },
   }
 
   return transact(characterStore, 'readwrite', (store, done) => {
@@ -64,6 +70,12 @@ function changeCharacter<T>(
   })
 }
 
+function validateInstalledSheetType(type: Extract<SheetType, object>, installed: readonly ContentPack[]) {
+  const pack = installed.find(({ manifest }) => packLockKey(manifest) === packLockKey(type))
+  const definition = pack?.sheetTypes?.find(({ id }) => id === type.definition.id)
+  if (!definition || !sameReferenceData(definition, type.definition)) throw new CharacterPackError('Choose an installed sheet type.')
+}
+
 function reconcileThresholds(play: PlayState, sheet: CharacterSheet, installed: readonly ContentPack[]) {
   const health = modifiedTotal(universalTotal(sheet.health), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
   const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health).defeat)
@@ -77,14 +89,29 @@ function reconcileThresholds(play: PlayState, sheet: CharacterSheet, installed: 
   return { ...play, root, independent }
 }
 
+// Enemy Rules → Enemy Defeat Threshold and Enemy Alternate Defeat Conditions.
+function reconcilePlay(play: PlayState, previous: PlayState, sheet: CharacterSheet, installed: readonly ContentPack[], wasEnemy = isEnemy(sheet.sheetType)) {
+  const enemy = isEnemy(sheet.sheetType)
+  const root = enemy && previous.enemyDamageLocked && play.enemyDamageLocked !== false
+    ? { ...play.root, defeated: true, ap: 0, damage: Math.max(previous.root.damage, play.root.damage) }
+    : play.root
+  const next = reconcileThresholds({ ...play, root }, sheet, installed)
+  if (!enemy) delete next.enemyDamageLocked
+  else if (next.root.defeated && (!previous.root.defeated || !wasEnemy)) next.enemyDamageLocked = true
+  return next
+}
+
 export async function saveCharacter(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], draftPlay?: PlayState): Promise<Character> {
   const normalized = normalizeCharacterName(name)
   if (!isSelectedPackList(selectedPacks)) throw new CharacterPackError('Choose one installed version per content pack.')
   const packLocks = sheetPackLocks(sheet)
   const hasLocalPacks = selectedPacks.length > 0 || packLocks.some(({ packId }) => !packId.startsWith('mutts.'))
   // Installed versions are immutable and this app only adds versions to the library.
-  const installed = hasLocalPacks ? await listInstalledPacks() : []
+  const installed = hasLocalPacks || typeof sheet.sheetType === 'object' ? await listInstalledPacks() : []
   return changeCharacter(record, (saved, store) => {
+    if (typeof sheet.sheetType === 'object' && !sameReferenceData(sheet.sheetType, saved.sheet?.sheetType)) {
+      validateInstalledSheetType(sheet.sheetType, installed)
+    }
     if (hasLocalPacks) {
       const previous = reviewCharacterPacks(saved.selectedPacks ?? [], sheetPackLocks(saved.sheet ?? emptySheet()),
         installed, bundledPackEnvironment)
@@ -100,7 +127,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
     }
     if (play && !isPlayState(play, sheet)) throw new CharacterPackError('Check the names and values of your counters and overrides.')
     const computed = resolveCorePlay(play ?? emptyPlay(), sheet, installed)
-    const reconciled = reconcileThresholds(computed, sheet, installed)
+    const reconciled = reconcilePlay(computed, saved.play ?? emptyPlay(), sheet, installed, isEnemy(saved.sheet?.sheetType))
     const keepPlay = play || reconciled.root.defeated || reconciled.root.effects.length || reconciled.root.trackers.length || reconciled.independent.length
     const character = { ...saved, name: normalized, sheet, play: keepPlay ? reconciled : undefined, packLocks, selectedPacks,
       revision: saved.revision + 1, updatedAt: new Date().toISOString() }
@@ -154,7 +181,7 @@ export function savePlay(
         try {
           const play = change(resolveCorePlay(record.play ?? emptyPlay(), sheet, installed))
           const computed = resolveCorePlay(play, sheet, installed)
-          const reconciled = reconcileThresholds(computed, sheet, installed)
+          const reconciled = reconcilePlay(computed, record.play ?? emptyPlay(), sheet, installed)
           const character = { ...record, play: resolveCorePlay(reconciled, sheet, installed),
             revision: revision + 1, updatedAt: new Date().toISOString() }
           store.put(character)

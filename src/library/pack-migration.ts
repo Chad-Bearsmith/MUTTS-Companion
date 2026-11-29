@@ -95,6 +95,16 @@ function linkedTagComparisons(sheet: CharacterSheet, sourceKey: string, sourcePa
   })
 }
 
+function nestedPackIssue(sheet: CharacterSheet, sourceKey: string) {
+  for (const { tag } of sheetTagUses(sheet)) {
+    for (let nested = tag.nestedTag; nested; nested = nested.nestedTag) {
+      if (nested.reference && packLockKey(nested.reference) === sourceKey) {
+        return 'Switch nested Tags from this pack to text in Build before migrating. Choose their new library definitions after migration.'
+      }
+    }
+  }
+}
+
 export function previewPackMigration(
   sheet: CharacterSheet, selected: readonly PackLock[], source: PackLock, target: ContentPack,
   installed: readonly ContentPack[], bundled: PreviewEnvironment, play?: PlayState,
@@ -131,7 +141,7 @@ export function previewPackMigration(
     sourcePack, tags, tagCatalog, conditions, trackers: [...trackers.values()], manualEffects,
     dependencies: dependencyChanges(before.resolvedPacks, after.resolvedPacks, source.packId),
     currentIssues: before.issues,
-    prospectiveIssues: after.issues,
+    prospectiveIssues: [...after.issues, ...[nestedPackIssue(sheet, sourceKey)].filter((issue) => issue !== undefined)],
   }
 }
 
@@ -151,6 +161,8 @@ export function preparePackMigration(
     return { issues: ['This character no longer uses the source pack version.'] }
   }
 
+  const nestedIssue = nestedPackIssue(sheet, sourceKey)
+  if (nestedIssue) return { issues: [nestedIssue] }
   const sourcePack = installed.find(({ manifest }) => packLockKey(manifest) === sourceKey)
   const manual = new Set(request.manualTagKeys)
   const replacements = new Map<ManualTag, ManualTag>()

@@ -1,8 +1,8 @@
-import { tagDisplayName } from '../domain/bound-name.ts'
+import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { categoryOrder, packLockKey } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
 import type { ContentPack } from './content-pack.ts'
-import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
+import { findLinkedTag, hasTagBinding, tagSnapshot, tagVariableValue } from './reference.ts'
 import type { ReferencePack, ReferenceTag } from './reference.ts'
 
 interface CostLine {
@@ -41,17 +41,83 @@ const integerCosts: Record<string, (n: number) => number> = {
   '-((11-N)×5)': (n) => (n - 11) * 5, '-((11-N)×25)': (n) => (n - 11) * 25,
 }
 
-function printedCost(tag: ManualTag, definition: ReferenceTag, core: boolean) {
-  const { cost } = definition
+const restrictionWrappers = ['restriction.x-activation', 'independent.x-summon']
+const cumulativeWrappers = ['bane.cumulative-x', 'boon.cumulative-x']
+const delayedWrappers = ['bane.delayed-n-x', 'boon.delayed-n-x']
+
+export function usesNestedCost(id: string) {
+  return [...restrictionWrappers, ...cumulativeWrappers, ...delayedWrappers].includes(id)
+}
+
+function escapePattern(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Legacy sheets kept X as text. Price it only when exactly one complete Core binding matches.
+function legacyNestedTag(pack: ReferencePack, value: string, categories: readonly string[], requireN: boolean) {
+  const input = bareName(value)
+  if (!input || input.length > 256) return
+  const matches = pack.tags.flatMap((definition): ManualTag[] => {
+    if (definition.label === 'Z' || definition.category === 'Function' || !categories.includes(definition.category) || !definition.contexts.includes('Skill')) return []
+    const names = new Set(definition.parameters.map(({ name }) => name))
+    const slots: string[] = []
+    const pattern = definition.label.split(/(\(N×10\)|\b[A-Z]\b)/g).map((part) => {
+      if (part === '(N×10)' && names.has('N')) {
+        slots.push('%')
+        return '([+-]?\\d+)'
+      }
+      if (!names.has(part)) return escapePattern(part)
+      slots.push(part)
+      return part === 'N' ? (requireN ? '([+-]?\\d+)' : '([+-]?\\d+|N)') : '(.+?)'
+    }).join('')
+    const match = new RegExp(`^${pattern}$`, 'i').exec(input)
+    if (!match) return []
+    const variables = new Map<string, string>()
+    for (const [index, slot] of slots.entries()) {
+      const name = slot === '%' ? 'N' : slot
+      const text = slot === '%' ? String(Number(match[index + 1]) / 10) : match[index + 1]
+      if ((name !== 'N' && name === text.toUpperCase()) || (variables.has(name) && variables.get(name) !== text)) return []
+      variables.set(name, text)
+    }
+    const { id, contentVersion, rulesRevision } = pack.manifest
+    return [{ id: definition.id, label: definition.label, category: definition.category,
+      variables: [...variables].map(([name, value]) => ({ name, value })),
+      reference: { packId: id, contentVersion, rulesRevision, definitionId: definition.id, snapshot: tagSnapshot(definition, 'Core') } }]
+  })
+  const exact = matches.filter(({ label, variables }) => !variables.length && label.toLowerCase() === input.toLowerCase())
+  const candidates = exact.length ? exact : matches
+  return candidates.length === 1 ? candidates[0] : undefined
+}
+
+function printedCost(tag: ManualTag, definition: ReferenceTag, pack: ReferencePack, installed: readonly ContentPack[], depth = 0): number | null {
+  const { cost, id } = definition
   if (cost.kind === 'fixed') return cost.amount
   if (cost.kind === 'inherent') return 0
+  if (tag.reference?.packId !== pack.manifest.id || depth > 8) return null
 
-  // Only the listed integer formulas from MUTTS Core run. Nested X Cost needs a table value (R05).
-  if (!core || !Object.hasOwn(integerCosts, cost.expression)) return null
   const parameter = definition.parameters.find(({ name }) => name === 'N')
   const n = tagVariableValue(tag, 'N')
-  if (parameter?.kind !== 'integer' || !hasTagBinding(n, parameter)) return null
-  const amount = integerCosts[cost.expression](Number(n))
+  const numericN = parameter?.kind === 'integer' && hasTagBinding(n, parameter) ? Number(n) : null
+  if (usesNestedCost(id)) {
+    const x = definition.parameters.find(({ name }) => name === 'X')
+    if (x?.kind !== 'tag') return null
+    const restriction = restrictionWrappers.includes(id)
+    const nested = tag.nestedTag ?? legacyNestedTag(pack, tagVariableValue(tag, 'X'), x.categories, restriction)
+    const target = nested && pinnedCostDefinition(pack, nested, installed)
+    if (!nested || !target || !x.categories.includes(target.category) || !target.contexts.some((context) => context !== 'Flaw') ||
+        target.cost.kind === 'inherent' || target.cost.unit !== 'BP') return null
+    if (target.parameters.some((parameter) =>
+      (parameter.name !== 'N' || restriction || !['', 'N'].includes(tagVariableValue(nested, 'N'))) &&
+      !hasTagBinding(tagVariableValue(nested, parameter.name), parameter))) return null
+    const nestedCost = restriction && target.id === 'restriction.exhausting-n' && nested.reference?.packId === pack.manifest.id
+      ? -25 * Number(tagVariableValue(nested, 'N')) : printedCost(nested, target, pack, installed, depth + 1)
+    if (nestedCost === null) return null
+    const amount = restriction ? nestedCost : cumulativeWrappers.includes(id) ? nestedCost + 25
+      : numericN === null ? null : Math.max(5, nestedCost - numericN * 5)
+    return Number.isSafeInteger(amount) ? amount : null
+  }
+  if (numericN === null || !Object.hasOwn(integerCosts, cost.expression)) return null
+  const amount = integerCosts[cost.expression](numericN)
   return Number.isSafeInteger(amount) ? amount : null
 }
 
@@ -66,7 +132,7 @@ function pinnedCostDefinition(pack: ReferencePack, tag: ManualTag, installed: re
 export function editableTagCost(pack: ReferencePack, tag: ManualTag, installed: readonly ContentPack[] = []) {
   if (!tag.reference) return tag.cost ?? null
   const definition = pinnedCostDefinition(pack, tag, installed)
-  return definition ? printedCost(tag, definition, tag.reference.packId === pack.manifest.id) : null
+  return definition ? printedCost(tag, definition, pack, installed) : null
 }
 
 function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 'Flaw', installed: readonly ContentPack[]): CostLine {
@@ -75,7 +141,7 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
   // Backups carry readable descriptions. Use the bundled definition for arithmetic.
   const definition = pinnedCostDefinition(pack, tag, installed)
   if (!definition) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
-  const amount = printedCost(tag, definition, tag.reference.packId === pack.manifest.id)
+  const amount = printedCost(tag, definition, pack, installed)
   const isReward = definition.contexts.includes('Reward')
   if (kind === 'Flaw' ? !definition.contexts.includes('Flaw') :
     (!definition.contexts.includes('Skill') && !isReward) ||
@@ -88,7 +154,8 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
       ? 'Enter a whole number from 1 to 10'
       : 'Check the required variables' }
   }
-  if (amount === null) return { ...line, amount: null, note: 'Manual cost calculation' }
+  if (amount === null) return { ...line, amount: null, note: usesNestedCost(definition.id)
+    ? 'Choose and complete the nested Tag to calculate X Cost' : 'Manual cost calculation' }
   if (isReward && !tag.creditConfirmed) return { ...line, amount, note: 'Reward or GM approval required' }
   // Skill Tags → Restriction Tags and Rules Review R04.
   if (definition.category === 'Restriction' && !tag.creditConfirmed) return { ...line, amount, note: 'Confirm the credit at the table' }

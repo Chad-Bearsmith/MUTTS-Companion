@@ -1,10 +1,9 @@
 import type { PackLock } from '../domain/sheet.ts'
-import { hasPackIdentity, hasShape, isNamed, isObject, isPackLock } from '../domain/sheet-validation.ts'
+import { hasPackIdentity, hasShape, isNamed, isObject, isPackLock, isSheetTypeDefinition } from '../domain/sheet-validation.ts'
 import { isConditionDefinition } from './condition-reference.ts'
 import { isReferenceTag } from './reference.ts'
 
 const format = 'mutts-content-pack'
-const schemaVersion = 1
 const maxBytes = 5 * 1024 * 1024
 type Dependency = Pick<PackLock, 'packId' | 'contentVersion'>
 
@@ -75,16 +74,20 @@ export function validateContentPack(value: unknown) {
   if (!isObject(value) || value.format !== format) {
     throw new ContentPackError('Choose a MUTTS content pack JSON file.')
   }
-  if (value.schemaVersion !== schemaVersion) throw new ContentPackError('This pack uses an unsupported schema version.')
-  if (!hasShape(value, ['format', 'schemaVersion', 'manifest', 'tags', 'conditions'])) {
+  const { schemaVersion } = value
+  if (schemaVersion !== 1 && schemaVersion !== 2) throw new ContentPackError('This pack uses an unsupported schema version.')
+  const fields = ['format', 'schemaVersion', 'manifest', 'tags', 'conditions']
+  if (schemaVersion === 2) fields.push('sheetTypes')
+  if (!hasShape(value, fields)) {
     throw new ContentPackError('The pack contains missing or unsupported fields.')
   }
   const manifest = readManifest(value.manifest)
   // Portable schema 1 uses the existing reference-only Tag definition shape.
   const tags = readDefinitions(value.tags, 'Tag', (entry) => isReferenceTag(entry, 3))
   const conditions = readDefinitions(value.conditions, 'Condition', isConditionDefinition)
-  if (!tags.length && !conditions.length) throw new ContentPackError('Add at least one Tag or condition to the pack.')
-  return { format, schemaVersion, manifest, tags, conditions }
+  const sheetTypes = schemaVersion === 2 ? readDefinitions(value.sheetTypes, 'Sheet type', isSheetTypeDefinition) : undefined
+  if (!tags.length && !conditions.length && !sheetTypes?.length) throw new ContentPackError('Add at least one Tag, condition, or sheet type to the pack.')
+  return { format, schemaVersion, manifest, tags, conditions, ...(sheetTypes && { sheetTypes }) }
 }
 
 export type ContentPack = ReturnType<typeof validateContentPack>

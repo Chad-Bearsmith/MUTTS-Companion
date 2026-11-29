@@ -82,7 +82,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveCount(0)
   await expect(page.getByText(/Lethargic/)).toHaveCount(0)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await page.getByText('Optional Override Settings', { exact: true }).click()
+  await page.getByText('Optional Overrides', { exact: true }).click()
   await page.getByRole('checkbox', { name: 'Override Autonomous AP', exact: true }).check()
   await expect(page.getByRole('checkbox', { name: 'Enable Autonomous AP', exact: true })).toBeChecked()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()

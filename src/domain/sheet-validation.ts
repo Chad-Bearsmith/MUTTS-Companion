@@ -1,3 +1,5 @@
+import { enemyThreats, enemyTiers } from './sheet-type.ts'
+import type { SheetType, SheetTypeDefinition } from './sheet-type.ts'
 import { skillFunctions, tagCategories } from './sheet.ts'
 import type { CharacterSheet, Flaw, IndependentBuild, ManualTag, PackLock, Skill, SubordinateSkill, TagReference, UniversalSkill } from './sheet.ts'
 
@@ -61,7 +63,7 @@ function isTagReference(value: unknown): value is TagReference {
     Object.values(value.snapshot).every(isNamed)
 }
 
-function isTag(value: unknown): value is ManualTag {
+function isTag(value: unknown, depth = 0): value is ManualTag {
   const fields = ['id', 'label', 'category', 'variables']
   if (isObject(value) && Object.hasOwn(value, 'reference')) {
     if (!isTagReference(value.reference) || value.category === null) return false
@@ -75,6 +77,10 @@ function isTag(value: unknown): value is ManualTag {
     if (!Object.hasOwn(value, 'reference') || typeof value.creditConfirmed !== 'boolean') return false
     fields.push('creditConfirmed')
   }
+  if (isObject(value) && Object.hasOwn(value, 'nestedTag')) {
+    if (depth >= 8 || !value.reference || !isTag(value.nestedTag, depth + 1)) return false
+    fields.push('nestedTag')
+  }
   return hasShape(value, fields) &&
     isId(value.id) && isNamed(value.label) &&
     (value.category === null || tagCategories.some((category) => category === value.category)) &&
@@ -87,7 +93,7 @@ const skillFields = ['id', 'name', 'description', 'function', 'buildPoints', 'ta
 
 function hasSkillFields(value: Record<string, unknown>) {
   return isId(value.id) && isNamed(value.name) && typeof value.description === 'string' &&
-    isNumberEntry(value.buildPoints) && isList(value.tags, isTag)
+    isNumberEntry(value.buildPoints) && isList(value.tags, (tag): tag is ManualTag => isTag(tag))
 }
 
 function skillFieldsFor(value: Record<string, unknown>) {
@@ -127,7 +133,7 @@ function isFlaw(value: unknown): value is Flaw {
   const { bane, tags } = value
   return isId(value.id) && isNamed(value.name) && typeof value.description === 'string' &&
     isNumberEntry(value.flawPoints) && isNumberEntry(value.magnitude) &&
-    isList(tags, isTag) && tags.every((tag) => tag.category === 'Flaw' || tag.category === null) &&
+    isList(tags, (tag): tag is ManualTag => isTag(tag)) && tags.every((tag) => tag.category === 'Flaw' || tag.category === null) &&
     (bane === null || (isTag(bane) && bane.category === 'Bane' && tags.every((tag) => tag.id !== bane.id)))
 }
 
@@ -135,8 +141,25 @@ function isUniversal(value: unknown): value is UniversalSkill {
   return hasShape(value, ['total', 'buildPoints']) && isNumberEntry(value.total) && isNumberEntry(value.buildPoints)
 }
 
+export function isSheetTypeDefinition(value: unknown): value is SheetTypeDefinition {
+  return hasShape(value, ['id', 'name', 'plural', 'base']) &&
+    typeof value.id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value.id) &&
+    isNamed(value.name) && value.name.trim() === value.name && value.name.length <= 60 &&
+    isNamed(value.plural) && value.plural.trim() === value.plural && value.plural.length <= 60 &&
+    (value.base === 'character' || value.base === 'enemy')
+}
+
+export function isSheetType(value: unknown): value is SheetType {
+  return value === 'enemy' || (hasShape(value, [...lockFields, 'definition']) && hasPackFields(value) &&
+    typeof value.packId === 'string' && !value.packId.startsWith('mutts.') && isSheetTypeDefinition(value.definition))
+}
+
 export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
   const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
+  if (isObject(value) && isSheetType(value.sheetType)) fields.push('sheetType')
+  const profile = isObject(value) ? value.enemyProfile : undefined
+  if (hasShape(profile, ['tier', 'threat']) &&
+    enemyTiers.some((tier) => tier === profile.tier) && enemyThreats.some((threat) => threat === profile.threat)) fields.push('enemyProfile')
   if (isObject(value) && typeof value.showStaticAddButtons === 'boolean') fields.push('showStaticAddButtons')
   if (isObject(value) && Object.hasOwn(value, 'art')) {
     if (!isCharacterArt(value.art)) return false

@@ -20,7 +20,10 @@ function resolveBackupRoots(
     availablePacks: [...available.map(({ manifest }) => manifest), ...bundled.availablePacks],
   }
   const roots = new Map(characters
-    .flatMap((character) => [...(character.selectedPacks ?? []), ...linkedPacks(character)])
+    .flatMap((character) => {
+      const type = character.sheet?.sheetType
+      return [...(character.selectedPacks ?? []), ...linkedPacks(character), ...(typeof type === 'object' ? [type] : [])]
+    })
     .filter(({ packId }) => !packId.startsWith('mutts.'))
     .map((lock) => [packLockKey(lock), lock]))
 
@@ -86,6 +89,15 @@ export function planBackupPackRestore(
       if (!sameReferenceData(saved, pack)) issues.add(`Different content is already installed for ${key}.`)
     } else {
       packsToInstall.push(pack)
+    }
+  }
+
+  for (const { sheet } of characters) {
+    const type = sheet?.sheetType
+    if (typeof type !== 'object') continue
+    const pack = combined.find(({ manifest }) => packLockKey(manifest) === packLockKey(type))
+    if (pack && !sameReferenceData(pack.sheetTypes?.find(({ id }) => id === type.definition.id), type.definition)) {
+      issues.add(`Sheet type ${type.definition.name} does not match its pinned pack ${versionKey(type)}.`)
     }
   }
 

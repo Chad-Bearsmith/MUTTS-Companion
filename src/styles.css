@@ -75,7 +75,6 @@ h1 {
 h1:focus:not(:focus-visible) { outline: none; }
 
 h2 { margin: 0; font-size: 1.3rem; }
-h4 { font-size: 1.0625rem; }
 h2, h4, .section-heading, .sheet-group > h3, .sheet-edit > legend {
   text-decoration: underline;
   text-decoration-thickness: .075em;
@@ -210,7 +209,6 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .sheet-fields { display: grid; gap: .7rem; min-width: 0; }
 .sheet-fields p { margin: 0; }
 .sheet-fields h3 { margin: 0; font-size: 1rem; }
-.sheet-fields .section-heading, .sheet-group > h3 { font-size: 1.125rem; }
 .sheet-fields label { display: grid; gap: .3rem; min-width: 0; }
 .sheet-fields button, .sheet-edit button { justify-self: start; }
 
@@ -239,6 +237,10 @@ footer { margin-top: 2rem; line-height: 1.5; }
   background: var(--paper);
   overflow-wrap: anywhere;
 }
+.sheet-item .sheet-item, .sheet-item .linked-tag { background: #f8f3e9; }
+.sheet-item .sheet-item .sheet-item { background: #fffdf8; }
+.sheet-divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.play-sheet > section:not(.panel) { border-top: 1px solid var(--line); padding-top: .75rem; }
 .sheet-item > summary { padding: .7rem .85rem; min-height: 44px; cursor: pointer; font-weight: 650; }
 .sheet-item > .sheet-fields { padding: .65rem .85rem 1rem; border-top: 1px solid var(--line); }
 .build-warnings { border-inline-start: .2rem solid var(--accent); }
@@ -390,3 +392,5 @@ footer { margin-top: 2rem; line-height: 1.5; }
   .compact-play-grid .modifier-notes { padding-inline-start: .95rem; overflow-wrap: anywhere; }
   .sheet-edit .universal-build-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.library-tabs { margin-block-end: 1rem; }

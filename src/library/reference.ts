@@ -1,3 +1,4 @@
+import { tagDisplayName } from '../domain/bound-name.ts'
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
 import type { ManualTag, SkillFunction, TagReference } from '../domain/sheet.ts'
 import { containsOnly, hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
@@ -152,6 +153,7 @@ export function findLinkedTag(pack: ReferencePack, tag: ManualTag) {
 }
 
 export function tagVariableValue(tag: ManualTag, name: string) {
+  if (name === 'X' && tag.nestedTag) return tagDisplayName(tag.nestedTag)
   const matches = tag.variables.filter((variable) => variable.name === name)
   return matches.length === 1 ? matches[0].value.trim() : ''
 }

@@ -48,6 +48,11 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
           : 'None'}</dd></div>
       </dl>
       <p>{tags.length} {tags.length === 1 ? 'Tag' : 'Tags'} · {conditions.length} {conditions.length === 1 ? 'condition' : 'conditions'}</p>
+      {!!pack.sheetTypes?.length && <section className="sheet-fields" aria-labelledby="pack-sheet-types">
+        <h4 id="pack-sheet-types">Sheet Types</h4>
+        <ul className="reference-rules">{pack.sheetTypes.map(({ id, plural, base }) =>
+          <li key={id}>{plural} · {base === 'enemy' ? 'Enemy rules' : 'Character rules'}</li>)}</ul>
+      </section>}
       {definitions.slice(0, visibleCount).map((definition) => {
         const tag = 'category' in definition ? definition : undefined
         return (

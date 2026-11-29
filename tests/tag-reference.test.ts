@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { findTags, loadReferencePack, referenceCost } from '../src/library/reference.ts'
-import { flawCost, flawStaticMagnitude, skillCost } from '../src/library/build-cost.ts'
+import { editableTagCost, flawCost, flawStaticMagnitude, skillCost } from '../src/library/build-cost.ts'
 import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
 import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
 import type { ManualTag, Skill } from '../src/domain/sheet.ts'
@@ -295,4 +295,28 @@ test('the original manifest formats remain readable and invalid parameter bounds
   assert.throws(() => loadReferencePack(manifest, {
     ...files, 'tags/restriction.json': [broken, ...restrictions.slice(1)],
   }), /Invalid Tag definition/)
+})
+
+
+test('the six X Cost Tags price their nested definitions and wrapper-specific exceptions', () => {
+  // RULES.md → Bane Tags, Boon Tags, Restriction Tags, and Independent Tags.
+  const exhausting = linkedTag('restriction.exhausting-n', { N: '2' })
+  for (const id of ['restriction.x-activation', 'independent.x-summon']) {
+    assert.equal(editableTagCost(pack, { ...linkedTag(id), nestedTag: exhausting }), -50)
+    assert.equal(editableTagCost(pack, linkedTag(id, { X: '[Exhausting 2]' })), -50)
+    assert.equal(editableTagCost(pack, linkedTag(id, { X: 'Exhausting N' })), null)
+  }
+  assert.equal(editableTagCost(pack, exhausting), -25)
+  for (const [category, base] of [['bane', 'bane.hinder'], ['boon', 'boon.boost']] as const) {
+    const nestedTag = linkedTag(base)
+    const baseCost = editableTagCost(pack, nestedTag)!
+    assert.equal(editableTagCost(pack, { ...linkedTag(`${category}.cumulative-x`), nestedTag }), baseCost + 25)
+    assert.equal(editableTagCost(pack, linkedTag(`${category}.cumulative-x`, { X: nestedTag.label })), baseCost + 25)
+    assert.equal(editableTagCost(pack, { ...linkedTag(`${category}.delayed-n-x`, { N: '1' }), nestedTag }), baseCost - 5)
+    assert.equal(editableTagCost(pack, { ...linkedTag(`${category}.delayed-n-x`, { N: '9' }), nestedTag }), 5)
+  }
+  const boost = linkedTag('boon.boost-x-universal-or-category', { X: 'Health' })
+  assert.equal(editableTagCost(pack, linkedTag('boon.cumulative-x', { X: 'Boost Health' })), null)
+  assert.equal(editableTagCost(pack, { ...linkedTag('boon.cumulative-x'), nestedTag: boost }), 35)
+  assert.equal(editableTagCost(pack, { ...linkedTag('bane.cumulative-x'), nestedTag: boost }), null)
 })

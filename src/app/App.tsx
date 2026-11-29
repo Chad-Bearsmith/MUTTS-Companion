@@ -1,3 +1,8 @@
+import { sheetTypeKey, sheetTypeName, sheetTypeOptionKey, sheetTypePlural } from '../domain/sheet-type'
+import type { SheetType } from '../domain/sheet-type'
+import type { ContentPack } from '../library/content-pack'
+import { listInstalledPacks } from '../storage/content-packs'
+import { libraryHref, librarySheetTypes, sheetTypeOptions } from './sheet-types'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '../domain/character'
@@ -19,8 +24,13 @@ function locationHash() {
   return window.location.hash
 }
 
-function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> }) {
+function navigate(hash: string) {
+  window.location.hash = hash
+}
+
+function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: string) => Promise<void> }) {
   const [name, setName] = useState('')
+  const label = sheetTypeName(type)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -31,7 +41,7 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
     try {
       normalized = normalizeCharacterName(name)
     } catch {
-      setError('Enter a character name.')
+      setError('Enter a name.')
       return
     }
 
@@ -49,7 +59,7 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
 
   return (
     <form onSubmit={submit} aria-busy={saving} className="name-form">
-      <label htmlFor="character-name">Character Name</label>
+      <label htmlFor="character-name">{label} Name</label>
       <div className="name-fields">
         <input
           id="character-name"
@@ -64,7 +74,7 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
           autoComplete="off"
           aria-describedby={error ? 'name-error' : undefined}
         />
-        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Create Character'}</button>
+        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : `Create ${label}`}</button>
       </div>
       {error && <p id="name-error" role="alert" className="notice">{error}</p>}
     </form>
@@ -73,6 +83,8 @@ function NewCharacterForm({ onSave }: { onSave: (name: string) => Promise<void> 
 
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
+  const [packs, setPacks] = useState<ContentPack[]>([])
+  const [packRefresh, setPackRefresh] = useState(0)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const draftPending = useRef(false)
@@ -101,6 +113,11 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === hash)?.href
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
+  const types = librarySheetTypes(packs, characters ?? [])
+  const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
+  const libraryType = types.get(libraryKey)
+  const libraryName = sheetTypeName(libraryType)
+  const libraryPlural = sheetTypePlural(libraryType)
   const active = characters?.find((character) => character.id === activeId)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === independentId && skill.function === 'Independent',
@@ -121,6 +138,12 @@ export function App() {
   }, [loadAttempt])
 
   useEffect(() => {
+    let active = true
+    listInstalledPacks().then((records) => { if (active) setPacks(records) }, () => {})
+    return () => { active = false }
+  }, [hash, packRefresh])
+
+  useEffect(() => {
     if (ready) heading.current?.focus()
   }, [activeId, independentId, isReference, systemPage, editing, ready])
 
@@ -135,9 +158,9 @@ export function App() {
   }
 
   async function add(name: string) {
-    const record = await trackSave(() => createCharacter(name))
+    const record = await trackSave(() => createCharacter(name, libraryType))
     updateLibrary([record])
-    window.location.hash = characterRoute + record.id + '/build'
+    navigate(characterRoute + record.id + '/build')
     // Browsers may decline this request. Local saves still work.
     void navigator.storage?.persist?.().catch(() => {})
   }
@@ -169,13 +192,13 @@ export function App() {
   async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], play?: PlayState) {
     updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, selectedPacks, play))])
     draftPending.current = false
-    window.location.hash = sheetPath
+    navigate(sheetPath)
   }
 
   async function migrate(record: Character, request: PackMigrationRequest) {
     updateLibrary([await trackSave(() => migrateCharacterPack(record, request))])
     draftPending.current = false
-    window.location.hash = sheetPath
+    navigate(sheetPath)
   }
 
   async function closeBuild(record: Character, reload: boolean) {
@@ -190,22 +213,22 @@ export function App() {
       )) destination = characterPath
     }
     draftPending.current = false
-    window.location.hash = destination
+    navigate(destination)
   }
 
   async function duplicate(record: Character) {
     const copy = await changeLibrary(() => duplicateCharacter(record))
     updateLibrary([copy])
-    window.location.hash = characterRoute + copy.id
+    navigate(characterRoute + copy.id)
   }
 
   async function remove(record: Character) {
     const id = await changeLibrary(() => deleteCharacter(record))
     setCharacters((current) => current?.filter((character) => character.id !== id) ?? [])
-    window.location.hash = '#/'
+    navigate(libraryHref(record.sheet?.sheetType))
   }
 
-  const recent = characters && [...characters].sort((a, b) =>
+  const recent = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name))
 
   return (
@@ -221,12 +244,12 @@ export function App() {
       </header>
       <main className="layout">
         {activeId && (!editing || !canOpen) && (
-          <a href={isIndependentRoute && active ? characterPath : '#/'} className="back-link">
-            {isIndependentRoute && active ? `← ${active.name}` : '← Characters'}
+          <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
+            {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
         <h1 ref={heading} tabIndex={-1}>
-          {systemPage ? 'System' : isReference ? 'Rules & Help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+          {systemPage ? 'System' : isReference ? 'Rules & Help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : libraryPlural))}
         </h1>
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
@@ -264,14 +287,20 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
+            <nav className="system-nav library-tabs" aria-label="Sheet libraries">
+              {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
+                aria-current={libraryKey === key ? 'page' : undefined}>{sheetTypePlural(type)}</a>)}
+            </nav>
             <section className="panel" aria-labelledby="create-title">
-              <h2 id="create-title">New Character</h2>
-              <NewCharacterForm onSave={add} />
+              <h2 id="create-title">New {libraryName}</h2>
+              {sheetTypeOptions(packs).has(sheetTypeOptionKey(libraryType))
+                ? <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
+                : <p className="sheet-note">Install this sheet type’s Content Pack to create another sheet.</p>}
             </section>
             <section className="library" aria-labelledby="library-title">
               <div className="section-title">
                 <h2 id="library-title">Your Library</h2>
-                <span>{characters.length} {characters.length === 1 ? 'character' : 'characters'}</span>
+                <span>{recent?.length ?? 0} {recent?.length === 1 ? 'sheet' : 'sheets'}</span>
               </div>
               {recent?.length ? (
                 <ul className="character-list">
@@ -285,10 +314,13 @@ export function App() {
                   ))}
                 </ul>
               ) : (
-                <p className="empty-state">Create a character to add it to your library.</p>
+                <p className="empty-state">Create a sheet to add it to this library.</p>
               )}
             </section>
-            <Backups onRestore={updateLibrary} />
+            <Backups onRestore={(records) => {
+              updateLibrary(records)
+              setPackRefresh((current) => current + 1)
+            }} />
           </>
         )}
         <footer>

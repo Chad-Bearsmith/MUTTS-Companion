@@ -1,3 +1,5 @@
+import type { EnemyProfile, SheetType } from './sheet-type.ts'
+
 export const skillFunctions = ['Action', 'Reaction', 'Passive', 'Independent', 'Expertise'] as const
 export type SkillFunction = typeof skillFunctions[number]
 
@@ -29,6 +31,7 @@ export interface ManualTag {
   label: string
   category: TagCategory | null
   variables: { name: string; value: string }[]
+  nestedTag?: ManualTag
   cost?: number | null
   creditConfirmed?: boolean
   reference?: TagReference
@@ -85,6 +88,8 @@ export function emptyIndependentBuild(): IndependentBuild {
 }
 
 export interface CharacterSheet {
+  sheetType?: SheetType
+  enemyProfile?: EnemyProfile
   description: string
   art?: string
   showStaticAddButtons?: boolean
@@ -121,10 +126,12 @@ export function* sheetTagUses(sheet: CharacterSheet): Generator<SheetTagUse> {
 
 export function sheetPackLocks(sheet: CharacterSheet): PackLock[] {
   const locks = new Map<string, PackLock>()
-  for (const { tag: { reference } } of sheetTagUses(sheet)) {
-    if (!reference) continue
-    const { packId, contentVersion, rulesRevision } = reference
-    locks.set(packLockKey(reference), { packId, contentVersion, rulesRevision })
+  for (const { tag } of sheetTagUses(sheet)) {
+    for (let entry: ManualTag | undefined = tag; entry; entry = entry.nestedTag) {
+      if (!entry.reference) continue
+      const { packId, contentVersion, rulesRevision } = entry.reference
+      locks.set(packLockKey(entry.reference), { packId, contentVersion, rulesRevision })
+    }
   }
   return [...locks.values()]
 }

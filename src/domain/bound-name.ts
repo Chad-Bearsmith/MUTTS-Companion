@@ -15,8 +15,10 @@ export function boundName(template: string, variables: readonly { name: string; 
   })
 }
 
-export function tagDisplayName(tag: ManualTag) {
-  return boundName(tag.label, tag.variables)
+export function tagDisplayName(tag: ManualTag): string {
+  return boundName(tag.label, tag.nestedTag
+    ? [...tag.variables, { name: 'X', value: tagDisplayName(tag.nestedTag) }]
+    : tag.variables)
 }
 
 export function effectDisplayName(effect: Effect) {

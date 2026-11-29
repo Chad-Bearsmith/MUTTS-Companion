@@ -16,6 +16,7 @@ import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions } from '../domain/sheet'
 import type { IndependentSkill, ManualTag, Skill } from '../domain/sheet'
 import type { Character } from '../domain/character'
+import { isEnemy } from '../domain/sheet-type'
 import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
 import { alphabetical } from './alphabetical'
@@ -153,7 +154,7 @@ export function PlaySheet({ character, independent, onChange }: {
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
   return (
-    <section className="sheet-fields" aria-label="Character sheet">
+    <section className="sheet-fields play-sheet" aria-label="Character sheet">
       {error && <p className="notice" role="alert">{error}</p>}
       {(art || description) && <section className="panel sheet-fields" aria-label="Art and description">
         {art && <img className="character-art" src={art} alt={`Art for ${independent?.name ?? character.name}`} />}
@@ -182,11 +183,14 @@ export function PlaySheet({ character, independent, onChange }: {
             <h3>{stamina.total ?? '—'} Stamina</h3>
           </div>
           <ModifierNotes value={stamina} />
-          <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />
+          {(!isEnemy(sheet.sheetType) || !state.defeated) && <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />}
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>}
       </div>
-      <PlayControls state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
+      {!independent && isEnemy(sheet.sheetType) && <p className="sheet-note">
+        {sheet.enemyProfile?.tier ?? 'Basic'} {sheet.enemyProfile?.threat ?? 'Foe'} · Enemy
+      </p>}
+      <PlayControls enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />
       {!independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <PlayNumber label="Wealth" value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
@@ -273,7 +277,7 @@ export function PlaySheet({ character, independent, onChange }: {
         <h2>General Counters</h2>
         <PlayCounters trackers={orphans} edit={edit} />
       </section>}
-      {!independent && <PlayCleanup play={play} sheet={sheet} save={save} revision={character.revision} />}
+      {!independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />}
     </section>
   )
 }

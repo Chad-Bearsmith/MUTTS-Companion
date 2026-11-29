@@ -1,3 +1,6 @@
+import { isEnemy, sheetTypeName, sheetTypeOptionKey } from '../domain/sheet-type'
+import { sheetTypeOptions } from './sheet-types'
+import { EnemyBuild } from './EnemyBuild'
 import { Check } from './Check'
 import { tagDisplayName } from '../domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
@@ -14,7 +17,7 @@ import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, PackLock, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
-import { skillCost, flawCost, flawStaticMagnitude, editableTagCost } from '../library/build-cost'
+import { skillCost, flawCost, flawStaticMagnitude, editableTagCost, usesNestedCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import type { ContentPack } from '../library/content-pack'
@@ -27,6 +30,7 @@ import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterPackSelection } from './CharacterPackSelection'
 import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
+import { NestedCostBinding } from './NestedCostBinding'
 import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
@@ -124,22 +128,25 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
             <input disabled value={cost ?? reference.snapshot.printedCost} />
           </label>
         ) : <PlayNumber live label="Cost" min={-Number.MAX_SAFE_INTEGER} value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
-        {reference && (
-          <details className="linked-tag">
-            <summary>Linked Tag</summary>
-            <div className="sheet-fields">
-              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
-              <p>{reference.snapshot.description}</p>
-              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
-              <p className="sheet-note">{reference.snapshot.section}</p>
-            </div>
-          </details>
-        )}
         {confirmCredit && cost !== null && <Check label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
           onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
         {variables.map((variable, index) => {
           const parameter = parameters.find(({ name }) => name === variable.name)
           if (definition && parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
+            if (parameter.name === 'X' && parameter.kind === 'tag' && reference?.packId === coreReference.manifest.id && usesNestedCost(definition.id)) {
+              return <NestedCostBinding key={parameter.name} parameter={parameter} value={variable.value} nested={tag.nestedTag}
+                suggestions={buildBindingNames(parameter, definition, bindings)} changeText={(value) => changeVariable(index, { ...variable, value })} changeTag={(nestedTag) => {
+                  const next = { ...tag }
+                  if (nestedTag) next.nestedTag = nestedTag
+                  else {
+                    if (tag.nestedTag) next.variables = [
+                      ...tag.variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) },
+                    ]
+                    delete next.nestedTag
+                  }
+                  onChange(next)
+                }} />
+            }
             return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
               suggestions={buildBindingNames(parameter, definition, bindings)}
               onChange={(value) => changeVariable(index, { ...variable, value })} />
@@ -162,12 +169,25 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
             </fieldset>
           )
         })}
+        {reference && (
+          <details className="linked-tag">
+            <summary>Linked Tag</summary>
+            <div className="sheet-fields">
+              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
+              <p>{reference.snapshot.description}</p>
+              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
+              <p className="sheet-note">{reference.snapshot.section}</p>
+            </div>
+          </details>
+        )}
         <div className="backup-actions">
           {reference ? (
             <button type="button" className="secondary-button" onClick={() => {
               if (!window.confirm('Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, cost, and variables will be kept.')) return
               const { id, label, category, variables } = tag
-              onChange({ id, label, category, variables, cost })
+              onChange({ id, label, category, variables: tag.nestedTag
+                ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
+                : variables, cost })
             }}>Edit Tag</button>
           ) : (
             <button type="button" className="secondary-button" onClick={() =>
@@ -257,6 +277,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
         <label>Description
           <textarea value={skill.description} onChange={(event) => onChange({ ...skill, description: event.target.value })} />
         </label>
+        <hr className="sheet-divider" />
         <TagList tags={skill.tags} categories={categories} functionTag={skill.function} onChange={(tags) => {
           const next = { ...skill, tags }
           delete next.gmApprovedNegativeCost
@@ -267,9 +288,11 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
         {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
           <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
             checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
+        <hr className="sheet-divider" />
         {counters.map(({ id, name, resetTo, scope }) => <p className="sheet-note" key={id}>{name} counter · Maximum {resetTo} · {scope}</p>)}
         <BuildCounters state={state} skill={skill} onChange={onSettingsChange} />
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
+        <hr className="sheet-divider" />
         <button type="button" className="secondary-button" onClick={() => {
           if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
         }}>Remove Skill</button>
@@ -299,6 +322,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
         <label>Description
           <textarea value={flaw.description} onChange={(event) => onChange({ ...flaw, description: event.target.value })} />
         </label>
+        <hr className="sheet-divider" />
         <TagList tags={flaw.tags} categories={['Flaw']} onChange={(tags) => onChange({ ...flaw, tags })} />
         {flaw.bane ? (
           <TagFields tag={flaw.bane}
@@ -314,6 +338,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
         )}
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
         <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
+        <hr className="sheet-divider" />
         <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>
@@ -348,6 +373,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   )
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
+  const sheetTypes = sheetTypeOptions(installed ?? [], sheet.sheetType)
   const functions = entity ? skillFunctions.filter((kind) => kind !== 'Independent') : skillFunctions
   const names = useDraftNameOrder()
 
@@ -489,10 +515,12 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         <legend>Build</legend>
         <p className="sheet-note">Enter Build Points and Tag costs to calculate Skill values.</p>
         {!independent && <section className="panel sheet-fields" aria-label="Character details">
-          <label>Character Name
+          <label>{sheetTypeName(sheet.sheetType)} Name
             <input required value={name} onChange={(event) => setName(event.target.value)} />
           </label>
         </section>}
+        {!independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet}
+          onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />}
         <CharacterArt art={independent ? entity?.art : sheet.art} description={independent?.description ?? sheet.description}
           onLoading={setArtLoading} onChange={updateArt} onDescriptionChange={updateDescription} />
         {independent && entity ? (
@@ -514,9 +542,6 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           </section>
         ) : (
           <>
-            <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
-              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play}
-              migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict && !artLoading, onApply: applyMigration }} />
             <section className="sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
               <div className="sheet-grid compact-play-grid universal-build-fields">
@@ -534,40 +559,6 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
             </section>
           </>
         )}
-        <details className="sheet-item">
-          <summary>Optional Override Settings</summary>
-          <div className="sheet-fields">
-            <PlayNumber live label="Defeat Threshold Override" value={state.defeatThreshold}
-              onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
-            {state.defeatThreshold !== null && <button type="button" className="secondary-button"
-              onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use Calculated Defeat Threshold</button>}
-            {!independent && <>
-              <PlayNumber live label="Action Point Threshold Override" value={state.apThreshold}
-                onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />
-              {state.apThreshold !== null && <button type="button" className="secondary-button"
-                onClick={() => updateSettings({ ...state, apThreshold: null })}>Use Calculated Action Point Threshold</button>}
-            </>}
-            {independent && entity && <>
-              <Check label="Override Autonomous AP" caption="Override Autonomous AP" checked={entity.autonomousOverride !== undefined}
-                onChange={(checked) => {
-                  const next = { ...entity }
-                  if (checked) next.autonomousOverride = !hasAutonomousTag(coreReference, independent)
-                  else delete next.autonomousOverride
-                  updateEntity(next)
-                }} />
-              {entity.autonomousOverride !== undefined && <Check label="Enable Autonomous AP" caption="Enable Autonomous AP"
-                checked={entity.autonomousOverride}
-                onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
-            </>}
-            <Check label="Show Static Add Buttons" caption="Show Static Add Buttons"
-              checked={(entity ?? sheet).showStaticAddButtons === true} onChange={(showStaticAddButtons) => {
-                if (entity) updateEntity({ ...entity, showStaticAddButtons })
-                else setSheet({ ...sheet, showStaticAddButtons })
-              }} />
-            <BuildCounters state={state} activeSkills={new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])}
-              onChange={updateSettings} />
-          </div>
-        </details>
         <section className="sheet-fields" aria-labelledby="skill-edit">
           <h2 id="skill-edit">Skills</h2>
           {names.sort(skills).map((skill) => (
@@ -596,6 +587,62 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
               id: crypto.randomUUID(), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
             }])
           }>Add Flaw</button>
+        </section>
+        <section className="sheet-fields" aria-labelledby="settings-title">
+          <h2 id="settings-title">Settings</h2>
+          {!independent && <label>Sheet Type
+            <select value={sheetTypeOptionKey(sheet.sheetType)} onChange={(event) => {
+              if (!sheetTypes.has(event.target.value)) return
+              const next = { ...sheet }
+              const sheetType = sheetTypes.get(event.target.value)
+              if (sheetType) next.sheetType = sheetType
+              else delete next.sheetType
+              setSheet(next)
+            }}>
+              {[...sheetTypes].map(([key, type]) => <option key={key} value={key}>
+                {sheetTypeName(type)}{typeof type === 'object' ? ` · ${type.packId} ${type.contentVersion}` : ''}
+              </option>)}
+            </select>
+          </label>}
+          {!independent && (
+            <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
+              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play}
+              migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict && !artLoading, onApply: applyMigration }} />
+          )}
+          <details className="sheet-item">
+            <summary>Optional Overrides</summary>
+            <div className="sheet-fields">
+              <PlayNumber live label="Defeat Threshold Override" value={state.defeatThreshold}
+                onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
+              {state.defeatThreshold !== null && <button type="button" className="secondary-button"
+                onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use Calculated Defeat Threshold</button>}
+              {!independent && <>
+                <PlayNumber live label="Action Point Threshold Override" value={state.apThreshold}
+                  onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />
+                {state.apThreshold !== null && <button type="button" className="secondary-button"
+                  onClick={() => updateSettings({ ...state, apThreshold: null })}>Use Calculated Action Point Threshold</button>}
+              </>}
+              {independent && entity && <>
+                <Check label="Override Autonomous AP" caption="Override Autonomous AP" checked={entity.autonomousOverride !== undefined}
+                  onChange={(checked) => {
+                    const next = { ...entity }
+                    if (checked) next.autonomousOverride = !hasAutonomousTag(coreReference, independent)
+                    else delete next.autonomousOverride
+                    updateEntity(next)
+                  }} />
+                {entity.autonomousOverride !== undefined && <Check label="Enable Autonomous AP" caption="Enable Autonomous AP"
+                  checked={entity.autonomousOverride}
+                  onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
+              </>}
+              <Check label="Show Static Add Buttons" caption="Show Static Add Buttons"
+                checked={(entity ?? sheet).showStaticAddButtons === true} onChange={(showStaticAddButtons) => {
+                  if (entity) updateEntity({ ...entity, showStaticAddButtons })
+                  else setSheet({ ...sheet, showStaticAddButtons })
+                }} />
+              <BuildCounters state={state} activeSkills={new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])}
+                onChange={updateSettings} />
+            </div>
+          </details>
         </section>
       </fieldset>
       {error && <p role="alert" className="notice">{error}</p>}

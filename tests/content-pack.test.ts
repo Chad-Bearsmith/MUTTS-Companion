@@ -58,8 +58,8 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   }
   assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
   assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
-  assert.throws(() => inspect({ ...example, schemaVersion: 2 }), /unsupported schema version/)
-  assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag or condition/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 3 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag, condition, or sheet type/)
   assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
   assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
   assert.throws(() => inspect({
