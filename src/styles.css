@@ -245,6 +245,7 @@ footer { margin-top: 2rem; line-height: 1.5; }
 .cost-lines li + li, .build-review-list li + li { margin-top: .35rem; }
 .tag-fields, .tag-variable { min-width: 0; border: 1px solid var(--line); border-radius: .45rem; margin: 0; }
 .tag-variable { margin-top: .65rem; }
+.tag-parameter-field { display: grid; gap: .3rem; margin-top: .65rem; }
 .tag-bindings { margin: 0; padding-left: 1.2rem; }
 .tag-add-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .skill-tag-details { list-style: none; margin: 0; padding: 0; }

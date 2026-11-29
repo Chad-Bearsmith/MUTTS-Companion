@@ -8,9 +8,11 @@ import { isCharacterSheet } from '../domain/sheet-validation'
 import { skillCost, flawCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { coreReference } from '../library/core'
+import { findLinkedTag } from '../library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { CatalogTagPicker } from './CatalogTagPicker'
+import { TagParameterInput } from './TagParameterInput'
 import { CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
@@ -57,6 +59,19 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   onRemove: () => void
 }) {
   const { reference } = tag
+  const parameters = findLinkedTag(coreReference, tag)?.parameters ?? []
+  // A backup can omit a binding. Show an empty field until the player enters a value.
+  const variables = [...tag.variables, ...parameters
+    .filter((parameter) => !tag.variables.some(({ name }) => name === parameter.name))
+    .map(({ name }) => ({ name, value: '' }))]
+
+  function changeVariable(index: number, variable: ManualTag['variables'][number]) {
+    const next = [...tag.variables]
+    if (index < next.length) next[index] = variable
+    else next.push(variable)
+    onChange({ ...tag, variables: next })
+  }
+
   return (
     <fieldset className="tag-fields">
       <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
@@ -90,36 +105,31 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           </label>
         )}
       </div>
-      {tag.variables.map((variable, index) => (
-        <fieldset className="tag-variable" key={index}>
-          <legend>Variable {index + 1}</legend>
-          <div className="sheet-grid">
-            <label>Variable name
-              <input
-                required
-                readOnly={Boolean(reference)}
-                value={variable.name}
-                onChange={(event) => onChange({
-                  ...tag,
-                  variables: tag.variables.map((item, i) => i === index ? { ...item, name: event.target.value } : item),
-                })}
-              />
-            </label>
-            <label>Variable value
-              <input
-                value={variable.value}
-                onChange={(event) => onChange({
-                  ...tag,
-                  variables: tag.variables.map((item, i) => i === index ? { ...item, value: event.target.value } : item),
-                })}
-              />
-            </label>
-          </div>
-          {!reference && <button type="button" className="text-button" onClick={() =>
-            onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
-          }>Remove variable</button>}
-        </fieldset>
-      ))}
+      {variables.map((variable, index) => {
+        const parameter = parameters.find(({ name }) => name === variable.name)
+        if (parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
+          return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
+            onChange={(value) => changeVariable(index, { ...variable, value })} />
+        }
+        return (
+          <fieldset className="tag-variable" key={index}>
+            <legend>Variable {index + 1}</legend>
+            <div className="sheet-grid">
+              <label>Variable name
+                <input required readOnly={Boolean(reference)} value={variable.name}
+                  onChange={(event) => changeVariable(index, { ...variable, name: event.target.value })} />
+              </label>
+              <label>Variable value
+                <input value={variable.value}
+                  onChange={(event) => changeVariable(index, { ...variable, value: event.target.value })} />
+              </label>
+            </div>
+            {!reference && <button type="button" className="text-button" onClick={() =>
+              onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
+            }>Remove variable</button>}
+          </fieldset>
+        )
+      })}
       <div className="backup-actions">
         {reference ? (
           <button type="button" className="text-button tag-edit-button" onClick={() => {

@@ -29,7 +29,7 @@ interface ReferenceManifest {
   }
 }
 
-type ReferenceParameter =
+export type ReferenceParameter =
   | { name: string; kind: 'integer'; minimum: number | null; maximum: number | null; description: string }
   | { name: string; kind: 'tag'; categories: TagCategory[] }
   | { name: string; kind: 'text'; description: string }
@@ -150,7 +150,7 @@ export function tagVariableValue(tag: ManualTag, name: string) {
   return matches.length === 1 ? matches[0].value.trim() : ''
 }
 
-export function hasTagBinding(value: string, parameter: ReferenceTag['parameters'][number]) {
+export function hasTagBinding(value: string, parameter: ReferenceParameter) {
   if (parameter.kind !== 'integer') return value !== ''
   if (!/^[+-]?\d+$/.test(value)) return false
   const number = Number(value)

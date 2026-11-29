@@ -6,6 +6,8 @@ The Build cost breakdown previews Function and fixed Tag costs, the combined 60 
 
 **Build review** flags required categories, confirmed Tag prerequisites and explicit conflicts, missing or invalid top-level variables, and GM-approval cases. Function and category checks use assigned categories. Named checks use the exact bundled definition IDs and version. Custom Tags and unavailable definitions remain usable and go to table review. Nested matches, contextual eligibility, substantive Flaw or Restriction credit, and recording GM approval are outside these checks. Warnings update as the draft changes and allow saving. See [Skill Tags](RULES.md#skill-tags), [Flaw Tags](RULES.md#flaw-tags), and [Wealth & Rewards](RULES.md#wealth--rewards).
 
+Linked Tags use guidance from their pinned definitions. Charges and Uses offer whole-number choices from 1 to 10, as confirmed in R13. Existing values outside those choices stay as saved until changed. Other variables use text entry with rule guidance. Custom Tags and unavailable versions retain the manual editor. Nested references and matching remain open under R05. [Rules review](RULES_REVIEW.md#designer-decision-log)
+
 Backup schema 5 records exact pack versions and rules revisions with a readable snapshot of each linked definition. Schemas 1–4 still restore. If a pinned version is unavailable, the snapshot and bindings remain readable and its cost goes to table review. Pack installation and explicit migration previews are future work.
 
 ## 1. Repository layout and authority

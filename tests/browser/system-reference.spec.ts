@@ -124,8 +124,10 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(skills.getByText('Chad Bearsmith', { exact: false })).toHaveCount(0)
   await expect(skills.getByLabel('Tag label')).toHaveValue('N Charges')
   await expect(skills.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('Restriction')
-  await expect(skills.getByLabel('Variable name')).toHaveValue('N')
-  await skills.getByLabel('Variable value').fill('3')
+  const charges = skills.getByRole('combobox', { name: 'Variable N', exact: true })
+  await expect(charges).toHaveAccessibleDescription(/Whole number from 1 to 10/)
+  await expect(charges.locator('option')).toHaveText(['Select a value', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
+  await charges.selectOption('3')
   await skills.getByLabel('Tag label').fill('3 Charges')
   await skills.getByText('Cost breakdown · Table review').click()
   await expect(skills.getByText('3 Charges · -40 BP (reference cost)')).toBeVisible()
@@ -146,9 +148,13 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export character', exact: true }).click()
   const file = await readFile(await (await download).path())
-  const [record] = parseBackup(file.toString()).characters
+  const saved = parseBackup(file.toString())
+  const [record] = saved.characters
   expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: '1.0.0' }])
   expect(record.sheet.skills[0].tags[0].reference?.definitionId).toBe('restriction.charges')
+  expect(record.sheet.skills[0].tags[0].variables).toEqual([{ name: 'N', value: '3' }])
+  // Simulate an older backup that accepted a value outside the R13 choices.
+  record.sheet.skills[0].tags[0].variables[0].value = '11'
 
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
   try {
@@ -157,14 +163,17 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await expect(restore.getByText('Ready offline', { exact: true })).toBeVisible()
     await fresh.setOffline(true)
     await restore.getByLabel('Restore from a JSON backup').setInputFiles({
-      name: 'catalog-tester.json', mimeType: 'application/json', buffer: file,
+      name: 'catalog-tester.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
     })
     await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restore.getByRole('link', { name: 'Catalog tester', exact: true }).click()
     await restore.getByRole('link', { name: 'Open Build' }).click()
     const restoredPin = restore.getByText('Linked Tag · N Charges · mutts.core 1.0.0', { exact: true })
     await expect(restoredPin).toBeVisible()
-    await expect(restore.getByLabel('Variable value')).toHaveValue('3')
+    const savedCharges = restore.getByRole('combobox', { name: 'Variable N', exact: true })
+    await expect(savedCharges).toHaveValue('11')
+    await expect(savedCharges).toHaveAttribute('aria-invalid', 'true')
+    await expect(savedCharges.getByRole('option', { name: 'Saved value: 11' })).toHaveCount(1)
     const edit = restore.getByRole('button', { name: 'Edit Tag', exact: true })
     const cancelled = restore.waitForEvent('dialog').then(async (dialog) => {
       const message = dialog.message()
@@ -174,20 +183,66 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await edit.click()
     expect(await cancelled).toContain('unlink it from the Tag Library')
     await expect(restoredPin).toBeVisible()
+    await expect(savedCharges).toHaveValue('11')
     await expect(restore.getByRole('button', { name: 'Add variable' })).toHaveCount(0)
     restore.once('dialog', (dialog) => dialog.accept())
     await edit.click()
     await expect(restore.getByRole('button', { name: 'Add variable' })).toBeVisible()
     await expect(restoredPin).toHaveCount(0)
+    await expect(restore.getByLabel('Variable value')).toHaveValue('11')
     await restore.getByRole('button', { name: 'Save sheet' }).click()
     await expect(restore.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
     const manualDownload = restore.waitForEvent('download')
     await restore.getByRole('button', { name: 'Export character', exact: true }).click()
     const manual = parseBackup(await readFile(await (await manualDownload).path(), 'utf8')).characters[0]
     expect(manual.packLocks).toEqual([])
-    expect(manual.sheet.skills[0].tags[0]).toMatchObject({ label: '3 Charges', variables: [{ name: 'N', value: '3' }] })
+    expect(manual.sheet.skills[0].tags[0]).toMatchObject({ label: '3 Charges', variables: [{ name: 'N', value: '11' }] })
     expect(manual.sheet.skills[0].tags[0].reference).toBeUndefined()
   } finally {
     await fresh.close()
   }
+})
+
+test('Uses offers its confirmed range while other linked variables keep guided text entry', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('textbox', { name: 'Character name' }).fill('Variable tester')
+  await page.getByRole('button', { name: 'Create character' }).click()
+  const skills = page.getByRole('region', { name: 'Skills', exact: true })
+  await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.getByLabel('Skill name').fill('Variable Skill')
+
+  async function addTag(id: string) {
+    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    await skills.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
+    await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  }
+
+  await addTag('reward.uses')
+  const uses = skills.getByRole('combobox', { name: 'Variable N', exact: true })
+  await expect(uses).toHaveAccessibleDescription(/Total uses before the Skill is lost.*Whole number from 1 to 10/)
+  await skills.getByText('Cost breakdown · Table review', { exact: true }).click()
+  await uses.selectOption('1')
+  await expect(skills.getByText(/N Uses · -250 BP/)).toBeVisible()
+  await uses.selectOption('10')
+  await expect(skills.getByText(/N Uses · -25 BP/)).toBeVisible()
+  await uses.selectOption('')
+  await expect(uses).toHaveValue('')
+  await uses.selectOption('10')
+
+  await addTag('restriction.draining-n')
+  const draining = skills.getByRole('textbox', { name: 'Variable N', exact: true })
+  await expect(draining).toHaveAccessibleDescription(/see the Tag rule for any limits/)
+  await draining.fill('25')
+  await expect(draining).toHaveAttribute('aria-invalid', 'false')
+  await addTag('effect.remove-specific')
+  const removedTag = skills.getByRole('textbox', { name: 'Variable X', exact: true })
+  await expect(removedTag).toHaveAccessibleDescription(/Bane or Boon Tag as text/)
+  await removedTag.fill('Custom Boon')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
+  await page.getByText(/Variable Skill.*N Uses/).click()
+  await expect(page.getByRole('list', { name: 'Skill Tags' }).getByText('[Remove X] · X = Custom Boon')).toBeVisible()
 })
