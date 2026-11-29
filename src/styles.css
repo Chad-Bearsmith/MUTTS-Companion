@@ -64,7 +64,7 @@ button:disabled { cursor: wait; opacity: .75; }
 .offline-status[data-state="ready"] { color: #305642; }
 .update-note { display: block; margin-block: .15rem .25rem; }
 .update-button { padding-inline: .6rem; }
-.layout { padding-block: clamp(2rem, 7vw, 4rem) 2.5rem; }
+.layout { padding-block: clamp(2rem, 7vw, 4rem) 2rem; }
 
 h1 {
   margin: 0 0 1.5rem;
@@ -177,7 +177,7 @@ p { line-height: 1.5; }
   color: var(--accent-dark);
 }
 
-footer { margin-top: 2rem; line-height: 1.5; }
+.site-footer { padding-bottom: 2.5rem; line-height: 1.5; }
 
 @media (max-width: 30rem) {
   .name-fields { grid-template-columns: minmax(0, 1fr); }
@@ -318,7 +318,18 @@ footer { margin-top: 2rem; line-height: 1.5; }
   .play-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 1rem;
+  overflow-x: auto;
+  padding: .375rem clamp(1rem, 5vw, 2rem);
+  white-space: nowrap;
+}
+.footer-row:focus-visible { outline-offset: -3px; }
+.footer-row > * { flex: none; margin: 0; }
+.footer-links { display: flex; gap: 1rem; }
 .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .system-nav { display: flex; flex-wrap: wrap; gap: .65rem; }
 .system-nav a { display: inline-flex; align-items: center; text-decoration: none; }

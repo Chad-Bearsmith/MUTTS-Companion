@@ -21,6 +21,31 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   await expect(footer.getByRole('link', { name: 'Companion: Library & Content', exact: true })).toHaveAttribute('href', '#/system')
   await expect(footer.getByRole('link', { name: 'MUTTS - Modular Universal Tag-based Tabletop System', exact: true }))
     .toHaveAttribute('href', 'https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing')
+  const footerRow = page.getByRole('group', { name: 'Reference links and storage information' })
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const footerLayout = await footerRow.evaluate((row) => {
+      const items = Array.from(row.querySelectorAll('a, p'))
+      const centers = items.map((item) => {
+        const { top, height } = item.getBoundingClientRect()
+        return Math.round(top + height / 2)
+      })
+      row.scrollLeft = row.scrollWidth
+      const note = items.at(-1)?.getBoundingClientRect()
+      return {
+        lines: new Set(centers).size,
+        pageWidth: document.documentElement.scrollWidth,
+        footerScroll: row.scrollLeft,
+        noteRight: note?.right,
+      }
+    })
+    expect(footerLayout.lines).toBe(1)
+    expect(footerLayout.pageWidth).toBe(width)
+    expect(footerLayout.noteRight).toBeLessThanOrEqual(width)
+    if (width === 320) expect(footerLayout.footerScroll).toBeGreaterThan(0)
+    else expect(footerLayout.footerScroll).toBe(0)
+  }
+  await page.setViewportSize({ width: 360, height: 800 })
   await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')
   await page.getByRole('button', { name: 'Create Enemy', exact: true }).click()
   await page.getByLabel('Enemy Threat').selectOption('Elite')

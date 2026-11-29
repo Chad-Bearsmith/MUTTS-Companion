@@ -320,7 +320,9 @@ export function App() {
             }} />
           </>
         )}
-        <footer>
+      </main>
+      <footer className="site-footer">
+        <div className="footer-row" tabIndex={0} role="group" aria-label="Reference links and storage information">
           <nav className="footer-links" aria-label="Reference">
             <a href="#/help">{helpTitle}</a>
             <a href="#/system">{systemTitle}</a>
@@ -329,8 +331,8 @@ export function App() {
             </a>
           </nav>
           <p>Characters are stored in this browser. Clearing site data can remove them.</p>
-        </footer>
-      </main>
+        </div>
+      </footer>
     </>
   )
 }
