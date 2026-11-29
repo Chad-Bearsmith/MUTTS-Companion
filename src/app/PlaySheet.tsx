@@ -284,19 +284,26 @@ export function CharacterActions({ character, editHref, onDuplicate, onDelete }:
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
 }) {
-  const [confirm, setConfirm] = useState(false)
+  const [prompt, setPrompt] = useState<'duplicate' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const deleting = prompt === 'delete'
 
-  async function run(action: (character: Character) => Promise<void>) {
+  function toggle(next: 'duplicate' | 'delete') {
+    setError('')
+    setPrompt(prompt === next ? null : next)
+  }
+
+  async function confirm() {
+    if (!prompt || busy) return
     setBusy(true)
     setError('')
     try {
-      await action(character)
+      await (deleting ? onDelete(character) : onDuplicate(character))
     } catch (failure) {
-      setConfirm(false)
       setError(failure instanceof CharacterChangedError ? failure.message : 'Could not complete this action. Try again.')
     } finally {
+      setPrompt(null)
       setBusy(false)
     }
   }
@@ -306,15 +313,16 @@ export function CharacterActions({ character, editHref, onDuplicate, onDelete }:
       <div className="character-action-row">
         <a className="secondary-button action-link" href={editHref}>Build</a>
         <ExportBackupButton label="Export" characterId={character.id} />
-        <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => run(onDuplicate)}>Duplicate</button>
-        <button className="secondary-button" type="button" disabled={busy || confirm} onClick={() => setConfirm(true)}>Delete</button>
+        <button className="secondary-button" type="button" disabled={busy} aria-expanded={prompt === 'duplicate'}
+          aria-controls={prompt === 'duplicate' ? 'character-action-prompt' : undefined} onClick={() => toggle('duplicate')}>Duplicate</button>
+        <button className="secondary-button" type="button" disabled={busy} aria-expanded={deleting}
+          aria-controls={deleting ? 'character-action-prompt' : undefined} onClick={() => toggle('delete')}>Delete</button>
       </div>
-      {confirm && (
-        <div role="group" aria-label="Confirm character deletion">
-          <p>Delete {character.name} from this library? You can export a backup first.</p>
+      {prompt && (
+        <div id="character-action-prompt" role="group" aria-label={deleting ? 'Confirm character deletion' : 'Confirm character duplication'}>
+          <p>{deleting ? `Delete ${character.name} from this library? You can export a backup first.` : `Create a copy of ${character.name} in this library?`}</p>
           <div className="backup-actions">
-            <button className="primary-button" type="button" disabled={busy} onClick={() => run(onDelete)}>Confirm Deletion</button>
-            <button className="secondary-button" type="button" disabled={busy} onClick={() => setConfirm(false)}>Keep Character</button>
+            <button className="primary-button" type="button" disabled={busy} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>
           </div>
         </div>
       )}

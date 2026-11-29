@@ -70,7 +70,7 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
 
   return (
     <section className="sheet-fields pack-preview" aria-labelledby="pack-comparison-title">
-      <h3 id="pack-comparison-title">{source.packId} · {source.contentVersion} → {target.manifest.contentVersion}</h3>
+      <h3 id="pack-comparison-title" className="section-heading">{source.packId} · {source.contentVersion} → {target.manifest.contentVersion}</h3>
       {!result.sourcePack && <p className="notice">The source pack file is unavailable. This comparison uses saved Tag snapshots and partial dependency information.</p>}
       {result.prospectiveIssues.length > 0 && (
         <div className="sheet-fields">

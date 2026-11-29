@@ -4,8 +4,7 @@ import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '../library/reference'
 import { TagLibrariesContext } from './TagLibraries'
-import { alphabetical } from './alphabetical'
-import { SuggestInput, textSuggestions } from './SuggestInput'
+import { SuggestInput } from './SuggestInput'
 
 const { manifest } = coreReference
 const coreTags = coreReference.tags.map((tag) => ({
@@ -46,7 +45,7 @@ export function CatalogTagPicker({
   const eligible = [...coreTags, ...localTags].filter((tag) => canUseTagDefinition(tag, categories, functionTag))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
-  const candidates = alphabetical(findTags(eligible, query, activeCategory, ''), ({ label }) => label)
+  const candidates = findTags(eligible, query, activeCategory, '')
   const selected = candidates.find(({ optionId }) => optionId === selection)
 
   function copy() {
@@ -78,12 +77,6 @@ export function CatalogTagPicker({
       </div>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
-          <SuggestInput label="Search Library Tags" value={query}
-            choices={textSuggestions(eligible.filter((tag) => !activeCategory || tag.category === activeCategory).map(({ label }) => label))}
-            onChange={(value) => {
-              setQuery(value)
-              setSelection('')
-            }} />
           <label>Tag Category
             <select value={activeCategory} onChange={(event) => {
               setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
@@ -93,16 +86,21 @@ export function CatalogTagPicker({
               {availableCategories.map((item) => <option key={item}>{item}</option>)}
             </select>
           </label>
-          <label>Library Tag
-            <select value={selected?.optionId ?? ''} onChange={(event) => setSelection(event.target.value)}>
-              <option value="">{candidates.length ? 'Select a Tag' : 'No matching Tags'}</option>
-              {candidates.map((tag) => (
-                <option key={tag.optionId} value={tag.optionId}>
-                  {tag.label} · {tag.category} · {referenceCost(tag)}{tag.contexts.includes('Reward') ? ' · Reward' : ''}{tag.packLabel ? ` · ${tag.packLabel}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SuggestInput label="Search Library Tags" value={query} preFiltered noResults="No matching Tags"
+            choices={candidates.map((tag) => ({
+              value: tag.optionId, label: tag.label,
+              detail: [tag.category, referenceCost(tag), tag.contexts.includes('Reward') ? 'Reward' : '', tag.packLabel].filter(Boolean).join(' · '),
+            }))}
+            onChange={(value) => {
+              setQuery(value)
+              setSelection('')
+            }}
+            onPick={(optionId) => {
+              const tag = candidates.find((candidate) => candidate.optionId === optionId)
+              if (!tag) return
+              setQuery(tag.label)
+              setSelection(optionId)
+            }} />
           {selected && <p>{selected.ruleText ?? selected.summary}</p>}
           <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
           <p className="sheet-note">The Tag stays linked to this library version. Fill in the variables to complete its name.</p>

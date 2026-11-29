@@ -1,3 +1,4 @@
+import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parseBackup } from '../../src/domain/backup'
@@ -162,9 +163,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-    const picker = skills.getByRole('combobox', { name: 'Library Tag', exact: true })
-    await picker.selectOption(id)
-    const label = (await picker.locator('option:checked').textContent())!.split(' · ')[0].trim()
+    const label = await chooseLibraryTag(skills, id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
     await skills.locator('.tag-editor > summary').and(skills.getByText(label, { exact: true })).click()
   }
@@ -182,6 +181,10 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
   await addTag('restriction.others')
   await expect(skills.locator('.tag-editor > summary')).toHaveText(['Attack', 'Acid', 'Fire', 'Others', '0'])
+  await skills.getByText('Cost Breakdown · Table Review', { exact: true }).click()
+  await expect(skills.locator('.cost-lines li')).toHaveText([
+    /^Action · /, /^Attack · /, /^Acid · 5 BP/, /^Fire · 10 BP/, /^Others · /, /^0 · /,
+  ])
   await review.getByText('Build Review · 1 item', { exact: true }).click()
   await expect(review.getByText('[Others] is incompatible with [Attack].', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -211,26 +214,35 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   })).toBe(true)
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   const category = skills.getByRole('combobox', { name: 'Tag Category', exact: true })
-  const selection = skills.getByRole('combobox', { name: 'Library Tag', exact: true })
+  const selection = libraryTagInput(skills)
+  const options = libraryTagOptions(skills)
+  const copy = skills.getByRole('button', { name: 'Copy Tag to Build', exact: true })
   await expect(category).toHaveValue('')
   await expect(category.getByRole('option', { name: 'Trigger', exact: true })).toHaveCount(0)
   await category.selectOption('Effect')
-  await selection.selectOption('effect.attack')
-  await expect(selection.locator('option[value="restriction.charges"]')).toHaveCount(0)
+  await selection.click()
+  await expect(options.getByRole('option', { name: /^Attack/ })).toBeVisible()
+  await expect(options.locator('[data-value="restriction.charges"]')).toHaveCount(0)
   await category.selectOption('Restriction')
-  await expect(selection).toHaveValue('')
-  await skills.getByRole('combobox', { name: 'Search Library Tags' }).fill('Charges')
-  await skills.getByRole('option', { name: 'N Charges', exact: true }).click()
-  await selection.selectOption('restriction.charges')
+  await selection.fill('can only be used N time')
+  await expect(options.locator('[data-value="restriction.charges"]')).toBeVisible()
+  await selection.fill('[N Charges]')
+  await selection.press('ArrowDown')
+  await selection.press('Enter')
+  await expect(selection).toHaveValue('N Charges')
+  await expect(copy).toBeEnabled()
   await category.selectOption('Effect')
-  await expect(selection.getByRole('option', { name: 'No matching Tags', exact: true })).toHaveCount(1)
+  await expect(copy).toBeDisabled()
+  await selection.click()
+  await expect(skills.getByText('No matching Tags', { exact: true })).toBeVisible()
   await category.selectOption('Restriction')
-  await selection.selectOption('restriction.charges')
+  await chooseLibraryTag(skills, 'restriction.charges')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await skills.getByRole('button', { name: 'Copy Tag to Build' }).click()
+  await copy.click()
   await skills.locator('.tag-editor').last().locator(':scope > summary').click()
   const pin = skills.getByText('Linked Tag', { exact: true })
   await expect(pin).toBeVisible()
+  expect((await pin.boundingBox())!.y).toBeGreaterThan((await skills.getByLabel('Cost', { exact: true }).boundingBox())!.y)
   await pin.click()
   await expect(skills.getByText('mutts.core 1.0.0', { exact: true })).toBeVisible()
   await expect(skills.getByText('Skill Tags → Restriction Tags', { exact: true })).toBeVisible()
@@ -338,9 +350,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-    const picker = skills.getByRole('combobox', { name: 'Library Tag', exact: true })
-    await picker.selectOption(id)
-    const label = (await picker.locator('option:checked').textContent())!.split(' · ')[0].trim()
+    const label = await chooseLibraryTag(skills, id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
     await skills.locator('.tag-editor > summary').and(skills.getByText(label, { exact: true })).click()
   }

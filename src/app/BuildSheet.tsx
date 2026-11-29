@@ -99,17 +99,6 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
       <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
       <fieldset className="tag-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
-        {reference && (
-          <details className="linked-tag">
-            <summary>Linked Tag</summary>
-            <div className="sheet-fields">
-              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
-              <p>{reference.snapshot.description}</p>
-              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
-              <p className="sheet-note">{reference.snapshot.section}</p>
-            </div>
-          </details>
-        )}
         <div className="sheet-grid">
           <label>Name
             <input required disabled={Boolean(reference)} value={reference ? tagDisplayName(tag) : tag.label} onChange={(event) => onChange({ ...tag, label: event.target.value })} />
@@ -135,6 +124,17 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
             <input disabled value={cost ?? reference.snapshot.printedCost} />
           </label>
         ) : <PlayNumber live label="Cost" min={-Number.MAX_SAFE_INTEGER} value={cost} onChange={(cost) => onChange({ ...tag, cost })} />}
+        {reference && (
+          <details className="linked-tag">
+            <summary>Linked Tag</summary>
+            <div className="sheet-fields">
+              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
+              <p>{reference.snapshot.description}</p>
+              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
+              <p className="sheet-note">{reference.snapshot.section}</p>
+            </div>
+          </details>
+        )}
         {confirmCredit && cost !== null && <Check label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
           onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
         {variables.map((variable, index) => {
@@ -263,7 +263,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
           onChange(next)
         }} />
         <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
-        <BuildCostPreview cost={cost} />
+        <BuildCostPreview cost={cost} tags={tags} />
         {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
           <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
             checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
@@ -284,9 +284,10 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
   const { installed } = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw, installed)
   const magnitude = flawStaticMagnitude(flaw, cost)
+  const tags = orderedTags(flaw.tags, ['Flaw'])
   return (
     <details className="sheet-item" {...draftEvents}>
-      <summary>{flawLabel(flaw, orderedTags(flaw.tags, ['Flaw']), magnitude)}</summary>
+      <summary>{flawLabel(flaw, tags, magnitude)}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
           <label>Flaw Name
@@ -312,7 +313,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
           </section>
         )}
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
-        <BuildCostPreview cost={cost} />
+        <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
         <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
     </details>

@@ -1,3 +1,4 @@
+import { chooseLibraryTag } from './library-tag-picker'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -105,7 +106,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   await skills.getByLabel('Function').selectOption('Independent')
   await skills.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('125')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-  await skills.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption('independent.autonomous-n')
+  await chooseLibraryTag(skills, 'independent.autonomous-n')
   await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
   await skills.locator('.tag-editor > summary').click()
   await skills.getByRole('textbox', { name: 'Variable N', exact: true }).fill('1')
@@ -247,23 +248,12 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await expect(prompt.getByText(/Reset Action Points and clean up the scene/)).toBeVisible()
     const confirm = prompt.getByRole('button', { name: 'Confirm End Session', exact: true })
     await expect(prompt.getByRole('button', { name: 'Cancel cleanup', exact: true })).toHaveCount(0)
-    await expect(confirm).toBeDisabled()
-    const attestation = 'I reviewed & recorded the marked Improvements.'
-    const reviewed = prompt.getByLabel(attestation, { exact: true })
-    expect(await confirm.evaluate((button) => button.previousElementSibling?.querySelector('input')?.getAttribute('aria-label')))
-      .toBe(attestation)
-    expect(await prompt.getByText(attestation, { exact: true }).evaluate((caption) => {
-      const text = document.createRange()
-      text.selectNodeContents(caption)
-      return text.getClientRects().length
-    })).toBe(1)
-    await reviewed.check()
+    await expect(confirm).toBeEnabled()
+    await expect(prompt.getByRole('checkbox')).toHaveCount(0)
     await endSession.click()
     await expect(prompt).toHaveCount(0)
     await expect(restored.getByRole('checkbox', { name: 'Mark Scout for Improvement', exact: true })).toBeChecked()
     await endSession.click()
-    await expect(reviewed).not.toBeChecked()
-    await reviewed.check()
     await confirm.click()
 
     await expect(restored.getByRole('checkbox', { name: 'Mark Scout for Improvement', exact: true })).not.toBeChecked()

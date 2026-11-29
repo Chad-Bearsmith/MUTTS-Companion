@@ -8,7 +8,8 @@ export function textSuggestions(values: readonly string[]): Suggestion[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].map((value) => ({ value, label: value }))
 }
 
-export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, placeholder, required, describedBy, invalid }: {
+export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, preFiltered = false, noResults,
+  placeholder, required, describedBy, invalid }: {
   label: string
   value: string
   choices: readonly Suggestion[]
@@ -16,6 +17,8 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   onPick?: (value: string) => void
   onBlur?: () => void
   selectOnly?: boolean
+  preFiltered?: boolean
+  noResults?: string
   placeholder?: string
   required?: boolean
   describedBy?: string
@@ -28,10 +31,10 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   const selected = selectOnly && value ? choices.find((choice) => choice.value === value) : undefined
   const text = selectOnly ? query ?? selected?.label ?? '' : value
   const search = (selectOnly ? query ?? '' : value).trim().toLocaleLowerCase()
-  const matches = open ? alphabetical(choices.filter(({ label, detail }) =>
+  const matches = open ? alphabetical(preFiltered ? choices : choices.filter(({ label, detail }) =>
     `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search)), ({ label }) => label) : []
   const expanded = matches.length > 0
-  const combobox = selectOnly || choices.length > 0
+  const combobox = selectOnly || preFiltered || choices.length > 0
 
   function close() {
     setOpen(false)
@@ -52,8 +55,9 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
       close()
     }
     if (event.key === 'Enter') {
-      const match = matches[active] ?? (selectOnly && query !== null && matches.length === 1 ? matches[0] : undefined)
-      if (match || (selectOnly && query !== null)) event.preventDefault()
+      const picking = preFiltered || (selectOnly && query !== null)
+      const match = matches[active] ?? (picking && matches.length === 1 ? matches[0] : undefined)
+      if (match || picking) event.preventDefault()
       if (match) choose(match)
     }
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && choices.length) {
@@ -97,12 +101,13 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
           }} />
         {expanded && <ul id={`${id}-choices`} role="listbox" aria-label={`${label} suggestions`} className="suggest-list">
           {matches.map((option, index) => (
-            <li id={`${id}-option-${index}`} key={option.value} role="option" aria-selected={active === index}
+            <li id={`${id}-option-${index}`} key={option.value} data-value={option.value} role="option" aria-selected={active === index}
               onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
               {option.label}{option.detail && <small>{option.detail}</small>}
             </li>
           ))}
         </ul>}
+        {open && !expanded && noResults && <p className="sheet-note" role="status">{noResults}</p>}
       </div>
     </div>
   )

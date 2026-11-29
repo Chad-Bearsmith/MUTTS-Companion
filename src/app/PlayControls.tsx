@@ -51,7 +51,6 @@ export function PlayCleanup({ play, sheet, save, revision }: {
   save: (change: (play: PlayState) => PlayState, expectedRevision?: number) => void
 }) {
   const [prompt, setPrompt] = useState<'scene' | 'session' | null>(null)
-  const [rolled, setRolled] = useState(false)
   const scoped = [play.root, ...play.independent.map(({ state }) => state)]
   const pending = [
     ...play.root.improvement.filter(({ status }) => status === 'pending')
@@ -69,12 +68,11 @@ export function PlayCleanup({ play, sheet, save, revision }: {
     fixed && baseline !== null && !keepAfterScene && !noReset).length, 0)
 
   function toggle(next: 'scene' | 'session') {
-    setRolled(false)
     setPrompt(prompt === next ? null : next)
   }
 
   function confirm() {
-    if (!prompt || (prompt === 'session' && pending.length && !rolled)) return
+    if (!prompt) return
     const endingSession = prompt === 'session'
     const resetIds = new Set(sheet.skills.filter((skill) => skill.function === 'Independent' &&
       skill.tags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'independent.reset')).map(({ id }) => id))
@@ -104,9 +102,7 @@ export function PlayCleanup({ play, sheet, save, revision }: {
           </>}
         </>}
         <p>Reset Action Points and clean up the scene for the character and its Independent Skills. Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>
-        {prompt === 'session' && pending.length > 0 &&
-          <Check label="I reviewed &amp; recorded the marked Improvements." caption="I reviewed &amp; recorded the marked Improvements." checked={rolled} onChange={setRolled} />}
-        <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
+        <button type="button" className="primary-button" onClick={confirm}>
           {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
         </button>
       </div>}

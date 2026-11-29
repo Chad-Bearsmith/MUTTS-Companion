@@ -26,7 +26,7 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
 
   return (
     <section className="panel sheet-fields pack-preview" aria-labelledby="pack-preview-title">
-      <h3 id="pack-preview-title">Pack Preview</h3>
+      <h3 id="pack-preview-title" className="section-heading">Pack Preview</h3>
       {issues.length > 0 ? (
         <div role="alert">
           <p>Review these pack issues.</p>
@@ -163,7 +163,7 @@ export function ContentPacks() {
         pack={preview} review={review} canInstall={installed !== null}
         busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)} />}
       <section className="panel sheet-fields pack-preview" aria-labelledby="installed-packs-title">
-        <h3 id="installed-packs-title">Installed Packs</h3>
+        <h3 id="installed-packs-title" className="section-heading">Installed Packs</h3>
         {libraryError ? (
           <p role="alert" className="notice">{libraryError}</p>
         ) : installed === null ? (

@@ -1,11 +1,10 @@
+import { chooseLibraryTag } from './library-tag-picker'
 import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
-  const picker = skill.getByRole('combobox', { name: 'Library Tag', exact: true })
-  await picker.selectOption(id)
-  const label = (await picker.locator('option:checked').textContent())!.split(' · ')[0].trim()
+  const label = await chooseLibraryTag(skill, id)
   await skill.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
   await skill.locator('.tag-editor > summary').and(skill.getByText(label, { exact: true })).click()
 }
@@ -63,7 +62,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
-  await flaws.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption('flaw-bane.hinder-initiative')
+  await chooseLibraryTag(flaws, 'flaw-bane.hinder-initiative')
   await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
   await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
@@ -96,6 +95,12 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 
   const strikeRow = page.locator('.skill-card').filter({ hasText: 'Strike [Action]' })
+  const skillsHeading = page.getByRole('heading', { name: 'Skills', exact: true })
+  const actionHeading = page.getByRole('heading', { name: 'Action', exact: true })
+  await expect(skillsHeading).toHaveCSS('text-decoration-line', 'underline')
+  await expect(actionHeading).toHaveCSS('text-decoration-line', 'underline')
+  await expect(strikeRow.locator('summary')).toHaveCSS('text-decoration-line', 'none')
+  await expect(strikeRow.locator('summary')).toHaveCSS('color', await skillsHeading.evaluate((heading) => getComputedStyle(heading).color))
   await expect(page.getByRole('region', { name: 'Skills', exact: true }).locator('.skill-card summary').first()).toContainText('Lunge [Action]')
   const mark = strikeRow.getByRole('checkbox', { name: 'Mark Strike for Improvement' })
   const strikeTitle = strikeRow.locator('summary')

@@ -193,7 +193,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
 
       {preview && (
         <section className="restore-preview" aria-labelledby="restore-title">
-          <h3 id="restore-title">Restore Preview</h3>
+          <h3 id="restore-title" className="section-heading">Restore Preview</h3>
           <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
           {!!preview.backup.contentPacks?.length && (
             <section aria-labelledby="restore-packs-title">
