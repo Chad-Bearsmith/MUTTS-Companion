@@ -2,7 +2,7 @@ import { useContext, useId, useState } from 'react'
 import { packLockKey } from '../domain/sheet'
 import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
 import { coreReference } from '../library/core'
-import { canUseTagDefinition, findTags, referenceCost } from '../library/reference'
+import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '../library/reference'
 import { TagLibrariesContext } from './TagLibraries'
 
 const { manifest } = coreReference
@@ -57,13 +57,7 @@ export function CatalogTagPicker({
       reference: {
         ...selected.pin,
         definitionId: selected.id,
-        snapshot: {
-          label: selected.label,
-          description: selected.ruleText ?? selected.summary ?? '',
-          section: selected.section,
-          printedCost: referenceCost(selected),
-          attribution: selected.attribution,
-        },
+        snapshot: tagSnapshot(selected, selected.attribution),
       },
     })
     setOpen(false)

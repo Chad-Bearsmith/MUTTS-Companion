@@ -30,7 +30,13 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof BackupError ? error.message : fallback
 }
 
-export function ExportBackupButton({ label, characterId }: { label: string; characterId?: string }) {
+export function ExportBackupButton({ label, characterId, expectedRevision, filename, onPrepared }: {
+  label: string
+  characterId?: string
+  expectedRevision?: number
+  filename?: string
+  onPrepared?: () => void
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [warning, setWarning] = useState('')
@@ -44,10 +50,14 @@ export function ExportBackupButton({ label, characterId }: { label: string; char
       if (characterId) {
         const character = characters.find(({ id }) => id === characterId)
         if (!character) throw new BackupError('This character could not be found on this device.')
-        setWarning(packAvailabilityMessage(downloadBackup([character], installed, `mutts-character-${characterId}.json`)))
+        if (expectedRevision !== undefined && expectedRevision !== character.revision) {
+          throw new BackupError('This character changed after the preview opened. Reopen Build to download the current backup.')
+        }
+        setWarning(packAvailabilityMessage(downloadBackup([character], installed, filename ?? `mutts-character-${characterId}.json`)))
       } else {
         setWarning(packAvailabilityMessage(downloadBackup(characters, installed, 'mutts-library.json')))
       }
+      onPrepared?.()
     } catch (failure) {
       setError(errorText(failure, 'Could not export this backup. Try again.'))
     } finally {

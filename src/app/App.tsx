@@ -4,7 +4,8 @@ import type { Character } from '../domain/character'
 import { normalizeCharacterName } from '../domain/character'
 import type { PlayState } from '../domain/play'
 import type { CharacterSheet, IndependentSkill, PackLock } from '../domain/sheet'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
+import type { PackMigrationRequest } from '../library/pack-migration'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, migrateCharacterPack, saveCharacter, savePlay } from '../storage/characters'
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
@@ -157,6 +158,12 @@ export function App() {
     window.location.hash = sheetPath
   }
 
+  async function migrate(record: Character, request: PackMigrationRequest) {
+    updateLibrary([await migrateCharacterPack(record, request)])
+    draftPending.current = false
+    window.location.hash = sheetPath
+  }
+
   async function closeBuild(record: Character, reload: boolean) {
     let destination = sheetPath
     if (reload) {
@@ -220,7 +227,7 @@ export function App() {
           <p role="status">Opening character library…</p>
         ) : active && canOpen ? (
           editing ? (
-            <BuildSheet key={sheetPath} character={active} independentId={independent?.id} onSave={save} onDirtyChange={onDirtyChange}
+            <BuildSheet key={sheetPath} character={active} independentId={independent?.id} onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
               onCancel={(reload) => closeBuild(active, reload)}
             />
           ) : (

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { emptyPlay } from '../src/domain/play.ts'
-import { emptyIndependentBuild, emptySheet } from '../src/domain/sheet.ts'
+import { emptyIndependentBuild, emptySheet, sheetTagUses } from '../src/domain/sheet.ts'
 import type { ManualTag } from '../src/domain/sheet.ts'
 import { validateContentPack } from '../src/library/content-pack.ts'
 import type { ContentPack } from '../src/library/content-pack.ts'
-import { previewPackMigration } from '../src/library/pack-migration.ts'
+import { migrationTagKey, preparePackMigration, previewPackMigration } from '../src/library/pack-migration.ts'
 import { referenceCost } from '../src/library/reference.ts'
 import type { ReferenceTag } from '../src/library/reference.ts'
 
@@ -90,10 +90,11 @@ test('migration preview compares exact linked IDs, costs, variables, dependencie
   assert.deepEqual(result.tagCatalog?.added.map(({ id }) => id), ['unique.replacement'])
   assert.deepEqual(result.conditions?.removed.map(({ id }) => id), ['condition.boon.example-note'])
   assert.deepEqual(result.tags[0].changes, ['Rule text', 'Reference cost', 'Variables'])
-  assert.match(result.tags[0].review.join(' '), /saved value for N.*saved value for X.*nested Tag references.*point totals/)
+  assert.match(result.tags[0].blockers.join(' '), /saved value for N.*saved value for X/)
+  assert.match(result.tags[0].review.join(' '), /nested Tag references.*point totals/)
   assert.equal(result.tags[1].target, undefined, 'A matching label does not substitute for the exact definition ID')
   assert.equal(result.tags[2].use.independent?.name, 'Hound')
-  assert.match(result.tags[2].review[0], /does not fit this Skill or Flaw slot/)
+  assert.match(result.tags[2].blockers[0], /does not fit this Skill or Flaw slot/)
   assert.deepEqual(result.trackers.map(({ tracker }) => tracker.id), ['tracker'])
   assert.equal(result.manualEffects, 1)
   assert.deepEqual({ sheet, play }, saved)
@@ -114,4 +115,57 @@ test('migration preview uses saved snapshots if the source pack is missing and r
   assert.ok(result.tags[0].changes.includes('Rule text'))
   assert.ok(result.currentIssues.includes('Pack version unavailable: example.table 1.0.0.'))
   assert.ok(result.prospectiveIssues.some((issue) => /competing versions of example.shared/.test(issue)))
+})
+
+function pin({ manifest: { packId, contentVersion, rulesRevision } }: ContentPack) {
+  return { packId, contentVersion, rulesRevision }
+}
+
+test('migration requires a choice for an incompatible Bane and preserves entered values on the migrated sheet', () => {
+  const sheet = emptySheet()
+  const compatible = { ...linkedTag(crypto.randomUUID(), firstTag, 'Unique'), label: 'Custom label', variables: [{ name: 'N', value: '2' }] }
+  const incompatible = linkedTag(crypto.randomUUID(), bane, 'Bane')
+  sheet.skills.push({
+    id: crypto.randomUUID(), function: 'Action', name: 'Example Skill', description: '', buildPoints: 14, total: 9, tags: [compatible],
+  }, {
+    id: crypto.randomUUID(), function: 'Independent', name: 'Hound', description: '', buildPoints: 60, total: 10, tags: [],
+    entity: {
+      ...emptyIndependentBuild(),
+      flaws: [{ id: crypto.randomUUID(), name: 'Example Flaw', description: '', flawPoints: 55, magnitude: 10, tags: [], bane: incompatible }],
+    },
+  })
+  const saved = structuredClone(sheet)
+  const candidate = { ...target, tags: [{ ...target.tags[0], parameters: [target.tags[0].parameters[0]] }, ...target.tags.slice(1)] }
+  const installed = [source, candidate, shared, sharedNew]
+  const request = { source: pin(source), target: pin(candidate), manualTagKeys: [] as string[] }
+  const blocked = preparePackMigration(sheet, [pin(source)], request, installed, bundled)
+  assert.equal(blocked.sheet, undefined)
+  assert.match(blocked.issues[0], /Example Flaw · Example Bane/)
+
+  const uses = [...sheetTagUses(sheet)]
+  request.manualTagKeys = [migrationTagKey(uses[1])]
+  const migrated = preparePackMigration(sheet, [pin(source)], request, installed, bundled)
+  assert.deepEqual(migrated.issues, [])
+  assert.deepEqual(migrated.selectedPacks, [pin(candidate)])
+  assert.ok(migrated.sheet)
+  const [action, independent] = migrated.sheet.skills
+  assert.deepEqual(action, { ...saved.skills[0], tags: [{ ...compatible, reference: {
+    ...pin(candidate), definitionId: firstTag.id, snapshot: {
+      label: firstTag.label, description: 'Revised example text.', printedCost: '5 BP',
+      section: firstTag.section,
+      attribution: `${candidate.manifest.source.title} by ${candidate.manifest.source.attribution} · ${candidate.manifest.source.license}`,
+    },
+  } }] })
+  assert.ok(independent.function === 'Independent' && independent.entity)
+  const { id, label, category, variables } = incompatible
+  assert.deepEqual(independent.entity.flaws[0].bane, { id, label, category, variables })
+  assert.deepEqual(sheet, saved)
+
+  const linkedOnly = preparePackMigration(sheet, [], request, installed, bundled)
+  assert.deepEqual(linkedOnly.selectedPacks, [])
+  assert.equal(linkedOnly.sheet?.skills[0].tags[0].reference?.contentVersion, '2.0.0')
+
+  const conflict = preparePackMigration(sheet, [pin(source), pin(shared)], request, installed, bundled)
+  assert.equal(conflict.sheet, undefined)
+  assert.ok(conflict.issues.some((issue) => /competing versions of example.shared/.test(issue)))
 })

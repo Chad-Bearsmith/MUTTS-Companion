@@ -4,8 +4,9 @@ import type { PlayState } from '../domain/play'
 import { bundledPackEnvironment } from '../library/core'
 import type { ContentPack } from '../library/content-pack'
 import { PackMigrationPreview } from './PackMigrationPreview'
+import type { MigrationAction } from './PackMigrationPreview'
 
-export function CharacterPackSelection({ selected, installed, issues, loadFailed, onChange, sheet, play }: {
+export function CharacterPackSelection({ selected, installed, issues, loadFailed, onChange, sheet, play, migration }: {
   selected: PackLock[]
   installed: ContentPack[] | null
   issues: string[]
@@ -13,6 +14,7 @@ export function CharacterPackSelection({ selected, installed, issues, loadFailed
   onChange: (selected: PackLock[]) => void
   sheet: CharacterSheet
   play?: PlayState
+  migration: MigrationAction
 }) {
   const packIds = new Set([...(installed?.map(({ manifest }) => manifest.packId) ?? []), ...selected.map(({ packId }) => packId)])
   return (
@@ -53,7 +55,7 @@ export function CharacterPackSelection({ selected, installed, issues, loadFailed
           )
         })}
         {issues.length > 0 && <ul className="build-review-list">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-        {installed && <PackMigrationPreview sheet={sheet} selected={selected} installed={installed} play={play} />}
+        {installed && <PackMigrationPreview sheet={sheet} selected={selected} installed={installed} play={play} action={migration} />}
       </div>
     </details>
   )

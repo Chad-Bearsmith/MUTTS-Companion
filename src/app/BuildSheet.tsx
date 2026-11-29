@@ -9,6 +9,7 @@ import { skillCost, flawCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import type { ContentPack } from '../library/content-pack'
+import type { PackMigrationRequest } from '../library/pack-migration'
 import { bundledPackEnvironment, coreReference } from '../library/core'
 import { findLinkedTag } from '../library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
@@ -269,10 +270,11 @@ function FlawFields({ flaw, onChange, onRemove }: { flaw: Flaw; onChange: Change
   )
 }
 
-export function BuildSheet({ character, independentId, onSave, onCancel, onDirtyChange }: {
+export function BuildSheet({ character, independentId, onSave, onMigrate, onCancel, onDirtyChange }: {
   character: Character
   independentId?: string
   onSave: (base: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[]) => Promise<void>
+  onMigrate: (base: Character, request: PackMigrationRequest) => Promise<void>
   onCancel: (reload: boolean) => Promise<void>
   onDirtyChange: Change<boolean>
 }) {
@@ -333,6 +335,17 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
     }
   }, [dirty, onDirtyChange])
 
+  function reportSaveError(failure: unknown, fallback: string) {
+    if (failure instanceof CharacterChangedError) {
+      setConflict(true)
+      setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
+    } else if (failure instanceof CharacterPackError) {
+      setError(failure.message)
+    } else {
+      setError(fallback)
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving || conflict) return
@@ -354,14 +367,20 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
     try {
       await onSave(base, normalized, sheet, selectedPacks)
     } catch (failure) {
-      if (failure instanceof CharacterChangedError) {
-        setConflict(true)
-        setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
-      } else if (failure instanceof CharacterPackError) {
-        setError(failure.message)
-      } else {
-        setError('Could not save the sheet on this device. Try again.')
-      }
+      reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function applyMigration(request: PackMigrationRequest) {
+    if (dirty || saving || conflict) return
+    setError('')
+    setSaving(true)
+    try {
+      await onMigrate(base, request)
+    } catch (failure) {
+      reportSaveError(failure, 'Could not apply the migration. Try again.')
     } finally {
       setSaving(false)
     }
@@ -403,7 +422,8 @@ export function BuildSheet({ character, independentId, onSave, onCancel, onDirty
               </label>
             </section>
             <CharacterPackSelection selected={selectedPacks} installed={installed} loadFailed={packsFailed}
-              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play} />
+              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play}
+              migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict, onApply: applyMigration }} />
             <section className="sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
               {(['health', 'stamina'] as const).map((kind) => (

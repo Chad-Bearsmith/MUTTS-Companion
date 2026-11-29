@@ -1,12 +1,24 @@
 import { entityPlay } from '../domain/play.ts'
 import type { PlayState, SkillTracker } from '../domain/play.ts'
 import { categoryOrder, packLockKey, sheetPackLocks, sheetTagUses } from '../domain/sheet.ts'
-import type { CharacterSheet, PackLock, SheetTagUse } from '../domain/sheet.ts'
+import type { CharacterSheet, Flaw, ManualTag, PackLock, SheetTagUse } from '../domain/sheet.ts'
+import { isCharacterSheet, isSelectedPackList } from '../domain/sheet-validation.ts'
 import { reviewCharacterPacks } from './character-packs.ts'
 import { sameReferenceData } from './content-pack.ts'
 import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
-import { canUseTagDefinition, hasTagBinding, referenceCost, tagVariableValue } from './reference.ts'
+import { canUseTagDefinition, hasTagBinding, referenceCost, tagSnapshot, tagVariableValue } from './reference.ts'
 import type { ReferenceTag } from './reference.ts'
+
+export interface PackMigrationRequest {
+  source: PackLock
+  target: PackLock
+  manualTagKeys: readonly string[]
+}
+
+export function migrationTagKey({ independent, owner, tag, baneSlot }: SheetTagUse) {
+  const slot = 'function' in owner ? 'skill' : baneSlot ? 'bane' : 'flaw'
+  return `${independent?.id ?? 'root'}/${slot}/${owner.id}/${tag.id}`
+}
 
 function catalogChanges<T extends { id: string; label: string }>(before: readonly T[], after: readonly T[]) {
   const old = new Map(before.map((definition) => [definition.id, definition]))
@@ -23,8 +35,9 @@ function compareLinkedTag(use: SheetTagUse, target: ReferenceTag | undefined, so
   const snapshot = tag.reference!.snapshot // Only exact linked instances enter this comparison.
   const changes: string[] = []
   const review: string[] = []
+  const blockers: string[] = []
   if (!target) {
-    review.push('The same definition ID is absent from the target version. Choose a replacement or keep this Tag manual.')
+    blockers.push('The same definition ID is absent from the target version.')
   } else {
     if (snapshot.label !== target.label) changes.push('Library label')
     if (snapshot.description !== (target.ruleText ?? target.summary ?? '')) changes.push('Rule text')
@@ -45,13 +58,13 @@ function compareLinkedTag(use: SheetTagUse, target: ReferenceTag | undefined, so
 
     const kind = 'function' in owner ? owner.function : undefined
     const categories = kind ? categoryOrder[kind] : baneSlot ? ['Bane'] as const : ['Flaw'] as const
-    if (!canUseTagDefinition(target, categories, kind)) review.push('The target Tag does not fit this Skill or Flaw slot.')
+    if (!canUseTagDefinition(target, categories, kind)) blockers.push('The target Tag does not fit this Skill or Flaw slot.')
     const targetNames = new Set(target.parameters.map(({ name }) => name))
     const surplus = tag.variables.filter(({ name }) => !targetNames.has(name)).map(({ name }) => name)
-    if (surplus.length) review.push(`Saved variables absent from the target: ${[...new Set(surplus)].join(', ')}.`)
+    if (surplus.length) blockers.push(`Saved variables absent from the target: ${[...new Set(surplus)].join(', ')}.`)
     for (const parameter of target.parameters) {
       if (!hasTagBinding(tagVariableValue(tag, parameter.name), parameter)) {
-        review.push(`Review the saved value for ${parameter.name}. The target requires a valid binding.`)
+        blockers.push(`Review the saved value for ${parameter.name}. The target requires a valid binding.`)
       }
     }
     if (target.parameters.some(({ kind }) => kind === 'tag')) {
@@ -59,7 +72,7 @@ function compareLinkedTag(use: SheetTagUse, target: ReferenceTag | undefined, so
     }
     if (changes.includes('Reference cost')) review.push('Review the build’s point totals at the table.')
   }
-  return { use, target, source, changes, review }
+  return { use, target, source, changes, blockers, review }
 }
 
 function dependencyChanges(before: readonly PackLock[], after: readonly PackLock[], migratedId: string) {
@@ -72,19 +85,23 @@ function dependencyChanges(before: readonly PackLock[], after: readonly PackLock
   })
 }
 
+function linkedTagComparisons(sheet: CharacterSheet, sourceKey: string, sourcePack: ContentPack | undefined, target: ContentPack) {
+  const oldTags = new Map(sourcePack?.tags.map((tag) => [tag.id, tag]))
+  const targetTags = new Map(target.tags.map((tag) => [tag.id, tag]))
+  return [...sheetTagUses(sheet)].flatMap((use) => {
+    const reference = use.tag.reference
+    if (!reference || packLockKey(reference) !== sourceKey) return []
+    return [compareLinkedTag(use, targetTags.get(reference.definitionId), oldTags.get(reference.definitionId))]
+  })
+}
+
 export function previewPackMigration(
   sheet: CharacterSheet, selected: readonly PackLock[], source: PackLock, target: ContentPack,
   installed: readonly ContentPack[], bundled: PreviewEnvironment, play?: PlayState,
 ) {
   const sourceKey = packLockKey(source)
   const sourcePack = installed.find(({ manifest }) => packLockKey(manifest) === sourceKey)
-  const oldTags = new Map(sourcePack?.tags.map((tag) => [tag.id, tag]))
-  const targetTags = new Map(target.tags.map((tag) => [tag.id, tag]))
-  const tags = [...sheetTagUses(sheet)].flatMap((use) => {
-    const reference = use.tag.reference
-    if (!reference || packLockKey(reference) !== sourceKey) return []
-    return [compareLinkedTag(use, targetTags.get(reference.definitionId), oldTags.get(reference.definitionId))]
-  })
+  const tags = linkedTagComparisons(sheet, sourceKey, sourcePack, target)
   const linked = sheetPackLocks(sheet)
   const replaceSource = (lock: PackLock) => packLockKey(lock) === sourceKey ? target.manifest : lock
   const before = reviewCharacterPacks(selected, linked, installed, bundled)
@@ -93,8 +110,8 @@ export function previewPackMigration(
   const conditions = sourcePack && catalogChanges(sourcePack.conditions, target.conditions)
   const trackers = new Map<string, { key: string; label: string; tracker: SkillTracker }>()
   if (play) {
-    for (const { use, changes, review } of tags) {
-      if (!('function' in use.owner) || (!changes.length && !review.length)) continue
+    for (const { use, changes, review, blockers } of tags) {
+      if (!('function' in use.owner) || (!changes.length && !review.length && !blockers.length)) continue
       const entity = entityPlay(play, use.independent?.id)
       for (const tracker of entity.trackers) {
         if (tracker.skillId === use.owner.id) {
@@ -116,4 +133,71 @@ export function previewPackMigration(
     currentIssues: before.issues,
     prospectiveIssues: after.issues,
   }
+}
+
+export function preparePackMigration(
+  sheet: CharacterSheet, selected: readonly PackLock[], request: PackMigrationRequest,
+  installed: readonly ContentPack[], bundled: PreviewEnvironment,
+) {
+  const sourceKey = packLockKey(request.source)
+  const targetKey = packLockKey(request.target)
+  const target = installed.find(({ manifest }) => packLockKey(manifest) === targetKey)
+  const linked = sheetPackLocks(sheet)
+  if (!target || request.source.packId !== request.target.packId || sourceKey === targetKey ||
+      target.manifest.rulesRevision !== bundled.rulesRevision) {
+    return { issues: ['Choose a different installed version of this pack that matches the character builder’s rules revision.'] }
+  }
+  if (![...selected, ...linked].some((pin) => packLockKey(pin) === sourceKey)) {
+    return { issues: ['This character no longer uses the source pack version.'] }
+  }
+
+  const sourcePack = installed.find(({ manifest }) => packLockKey(manifest) === sourceKey)
+  const manual = new Set(request.manualTagKeys)
+  const replacements = new Map<ManualTag, ManualTag>()
+  const issues: string[] = []
+  const { packId, contentVersion, rulesRevision, source } = target.manifest
+  const targetPin = { packId, contentVersion, rulesRevision }
+  const attribution = `${source.title} by ${source.attribution} · ${source.license}`
+  for (const { use, target: definition, blockers } of linkedTagComparisons(sheet, sourceKey, sourcePack, target)) {
+    const choice = migrationTagKey(use)
+    const { id, label, category, variables } = use.tag
+    if (blockers.length && manual.delete(choice)) {
+      replacements.set(use.tag, { id, label, category, variables })
+    } else if (!definition || definition.category === 'Function' || blockers.length) {
+      issues.push(`Choose how to handle ${use.owner.name} · ${label} before applying the migration.`)
+    } else {
+      replacements.set(use.tag, {
+        id, label, category: definition.category, variables,
+        reference: { ...targetPin, definitionId: definition.id, snapshot: tagSnapshot(definition, attribution) },
+      })
+    }
+  }
+  if (manual.size) issues.push('The reviewed manual Tag choices no longer match this sheet.')
+  if (issues.length) return { issues }
+
+  const replace = (tag: ManualTag) => replacements.get(tag) ?? tag
+  const replaceFlaw = (flaw: Flaw) => ({ ...flaw, tags: flaw.tags.map(replace), bane: flaw.bane && replace(flaw.bane) })
+  const migrated = {
+    ...sheet,
+    skills: sheet.skills.map((skill) => {
+      if (skill.function !== 'Independent' || !skill.entity) return { ...skill, tags: skill.tags.map(replace) }
+      return {
+        ...skill, tags: skill.tags.map(replace),
+        entity: {
+          ...skill.entity, skills: skill.entity.skills.map((child) => ({ ...child, tags: child.tags.map(replace) })),
+          flaws: skill.entity.flaws.map(replaceFlaw),
+        },
+      }
+    }),
+    flaws: sheet.flaws.map(replaceFlaw),
+  }
+  const selectedPacks = selected.map((pin) => packLockKey(pin) === sourceKey ? targetPin : pin)
+  if (!isCharacterSheet(migrated) || !isSelectedPackList(selectedPacks)) {
+    return { issues: ['The migration would create an invalid sheet or pack selection. Review the affected Tags and pack choices.'] }
+  }
+  const resolved = reviewCharacterPacks(selectedPacks, sheetPackLocks(migrated), installed, bundled)
+  const current = new Set(reviewCharacterPacks(selected, linked, installed, bundled).issues)
+  const newIssues = resolved.issues.filter((issue) => !current.has(issue))
+  if (newIssues.length) return { issues: newIssues }
+  return { issues: [], sheet: migrated, selectedPacks }
 }

@@ -79,8 +79,9 @@ test('a stale preview in another tab cannot overwrite the installed version', as
   await expect(competing.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
 })
 
-test('a character keeps its selected Tag version after a newer pack installs and after backup restore', async ({ page, context, browser }) => {
+test('offline migration requires a backup and confirmation, and the backup restores the original version', async ({ page, context, browser }) => {
   const pack = JSON.parse(await readFile(examplePath, 'utf8'))
+  pack.tags.push({ ...pack.tags[0], id: 'unique.removed-note', label: 'Removed Note', ruleText: 'Text for the removed Tag.' })
   await page.goto('/#/system/packs')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await context.setOffline(true)
@@ -107,8 +108,13 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await pick.selectOption({ label: '1.0.0' })
   await tags.selectOption({ label: 'Example Note · Unique · 0 BP · Example Table Pack 1.0.0' })
   await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await tags.selectOption({ label: 'Removed Note · Unique · 0 BP · Example Table Pack 1.0.0' })
+  await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Increase Action Points', exact: true }).click()
+  await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
   const characterUrl = page.url()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export character', exact: true }).click()
@@ -118,6 +124,7 @@ test('a character keeps its selected Tag version after a newer pack installs and
   expect(archive.contentPacks?.map(({ manifest }) => manifest.packId)).toEqual(['example.table', 'example.shared'])
   expect(record.selectedPacks).toEqual([{ packId: 'example.table', contentVersion: '1.0.0', rulesRevision: pack.manifest.rulesRevision }])
   expect(record.packLocks).toEqual(record.selectedPacks)
+  expect(record.play?.root.ap).toBe(1)
 
   await page.goto('/#/system/packs')
   await (await preview(page, {
@@ -136,7 +143,7 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
   await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
   const comparison = page.getByRole('region', { name: 'example.table · 1.0.0 → 2.0.0', exact: true })
-  await expect(comparison.getByText('Tag definitions · 0 added · 0 removed · 1 changed', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('Tag definitions · 0 added · 1 removed · 1 changed', { exact: true })).toBeVisible()
   await comparison.getByText('Preview Skill · Example Note · Review', { exact: true }).click()
   await expect(comparison.getByText('Target rule · Second version text.', { exact: true })).toBeVisible()
   await expect(comparison.getByText('5 BP', { exact: true })).toBeVisible()
@@ -150,6 +157,47 @@ test('a character keeps its selected Tag version after a newer pack installs and
   await pick.selectOption({ label: '2.0.0' })
   await page.getByRole('button', { name: 'Save sheet', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('This character uses versions 2.0.0 and 1.0.0 of example.table')
+  await migration.click()
+  await expect(comparison.getByText(/Save or discard Build edits/)).toBeVisible()
+  await page.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await page.getByRole('link', { name: 'Open Build', exact: true }).click()
+  await page.getByText('Content packs · 1 selected', { exact: true }).click()
+  await migration.click()
+  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+
+  const apply = comparison.getByRole('button', { name: 'Apply migration', exact: true })
+  await expect(apply).toBeDisabled()
+  const beforeDownload = page.waitForEvent('download')
+  await comparison.getByRole('button', { name: 'Download pre-migration backup', exact: true }).click()
+  const preMigrationBackup = await readFile(await (await beforeDownload).path())
+  const archived = parseBackup(preMigrationBackup.toString())
+  expect(archived.characters).toEqual(archive.characters)
+  expect(archived.contentPacks).toEqual(archive.contentPacks)
+  await expect(comparison.getByText('Backup download started.', { exact: true })).toBeVisible()
+  await expect(apply).toBeDisabled()
+  await comparison.getByText('Preview Skill · Removed Note · Missing in target', { exact: true }).click()
+  await comparison.getByRole('checkbox', { name: 'Keep as manual Tag and unlink from the library', exact: true }).check()
+  await expect(apply).toBeEnabled()
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await apply.click()
+  await expect(pick.locator('option:checked')).toHaveText('1.0.0')
+  page.once('dialog', (dialog) => dialog.accept())
+  await apply.click()
+  await expect(page.getByRole('heading', { name: 'Play', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
+
+  const afterDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export character', exact: true }).click()
+  const [migrated] = parseBackup(await readFile(await (await afterDownload).path(), 'utf8')).characters
+  expect(migrated.selectedPacks).toEqual([{ ...record.selectedPacks![0], contentVersion: '2.0.0' }])
+  expect(migrated.packLocks).toEqual(migrated.selectedPacks)
+  expect(migrated.play).toEqual(record.play)
+  const [relinked, manual] = migrated.sheet.skills[0].tags
+  expect(relinked.label).toBe('Example Note')
+  expect(relinked.reference?.snapshot.description).toBe('Second version text.')
+  expect(manual.label).toBe('Removed Note')
+  expect(manual.reference).toBeUndefined()
 
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
   try {
@@ -158,13 +206,14 @@ test('a character keeps its selected Tag version after a newer pack installs and
     await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON backup').setInputFiles({
-      name: 'character.json', mimeType: 'application/json', buffer: backup,
+      name: 'character.json', mimeType: 'application/json', buffer: preMigrationBackup,
     })
     await expect(restored.getByText('2 pack versions will be installed.', { exact: true })).toBeVisible()
     await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Pack Hero', exact: true }).click()
     await restored.getByText(/Preview Skill.*\[Example Note\]/).click()
     await expect(restored.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
+    await expect(restored.getByText('Text for the removed Tag.', { exact: true })).toBeVisible()
     await restored.getByRole('link', { name: 'Open Build', exact: true }).click()
     await restored.getByText('Content packs · 1 selected', { exact: true }).click()
     const restoredPick = restored.getByRole('combobox', { name: 'Example Table Pack · example.table', exact: true })
@@ -179,6 +228,53 @@ test('a character keeps its selected Tag version after a newer pack installs and
   } finally {
     await fresh.close()
   }
+})
+
+test('a pre-migration backup from an earlier character revision cannot authorize a write', async ({ page, context }) => {
+  const pack = JSON.parse(await readFile(examplePath, 'utf8'))
+  const { packId, contentVersion, rulesRevision } = pack.manifest
+  const backup = createBackup([{
+    id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82', name: 'Concurrent Hero', revision: 1,
+    createdAt: '2026-11-27T01:00:00.000Z', updatedAt: '2026-11-28T01:00:00.000Z',
+    selectedPacks: [{ packId, contentVersion, rulesRevision }],
+  }], [pack])
+
+  await page.goto('/')
+  await page.getByLabel('Restore from a JSON backup').setInputFiles({
+    name: 'character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  })
+  await page.getByRole('button', { name: 'Restore backup', exact: true }).click()
+  await page.getByRole('link', { name: 'Concurrent Hero', exact: true }).click()
+  const playUrl = page.url()
+  await page.goto('/#/system/packs')
+  await (await preview(page, { ...pack, manifest: { ...pack.manifest, contentVersion: '2.0.0' } }))
+    .getByRole('button', { name: 'Install pack', exact: true }).click()
+  await expect(page.getByText('Installed Example Table Pack 2.0.0.', { exact: true })).toBeVisible()
+
+  await page.goto(playUrl)
+  await page.getByRole('link', { name: 'Open Build', exact: true }).click()
+  await page.getByText('Content packs · 1 selected', { exact: true }).click()
+  await page.getByText('Preview pack migration', { exact: true }).click()
+  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download pre-migration backup', exact: true }).click()
+  await download
+
+  const other = await context.newPage()
+  await other.goto(playUrl)
+  await other.getByRole('button', { name: 'Increase Action Points', exact: true }).click()
+  await expect(other.getByLabel('Action Points', { exact: true })).toHaveValue('1')
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Apply migration', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('This character changed in another tab.')
+  await page.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
+  await page.getByRole('link', { name: 'Open Build', exact: true }).click()
+  await page.getByText('Content packs · 1 selected', { exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Example Table Pack · example.table', exact: true })
+    .locator('option:checked')).toHaveText('1.0.0')
 })
 
 test('an installed pack conflict added after preview prevents the whole backup restore', async ({ page, context }) => {

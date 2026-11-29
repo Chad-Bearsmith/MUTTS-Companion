@@ -8,6 +8,8 @@ import type { CharacterSheet, PackLock } from '../domain/sheet'
 import { isSelectedPackList } from '../domain/sheet-validation'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import { bundledPackEnvironment } from '../library/core'
+import { preparePackMigration } from '../library/pack-migration'
+import type { PackMigrationRequest } from '../library/pack-migration'
 import { listInstalledPacks } from './content-packs'
 import { characterStore, transact } from './database'
 
@@ -82,6 +84,26 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
       revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     store.put(character)
     return character
+  })
+}
+
+export async function migrateCharacterPack(record: Character, request: PackMigrationRequest): Promise<Character> {
+  // Installed versions are immutable. The saved character revision is checked in the write transaction.
+  const installed = await listInstalledPacks()
+  return changeCharacter(record, (saved, store) => {
+    const result = preparePackMigration(saved.sheet ?? emptySheet(), saved.selectedPacks ?? [],
+      request, installed, bundledPackEnvironment)
+    if (!result.sheet) throw new CharacterPackError(result.issues[0] ?? 'Review the migration before saving.')
+    const migrated = {
+      ...saved,
+      sheet: result.sheet,
+      selectedPacks: result.selectedPacks,
+      packLocks: sheetPackLocks(result.sheet),
+      revision: saved.revision + 1,
+      updatedAt: new Date().toISOString(),
+    }
+    store.put(migrated)
+    return migrated
   })
 }
 

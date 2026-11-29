@@ -1,5 +1,5 @@
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
-import type { ManualTag, SkillFunction } from '../domain/sheet.ts'
+import type { ManualTag, SkillFunction, TagReference } from '../domain/sheet.ts'
 import { containsOnly, hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
 
 export const referenceCategories = ['Function', ...tagCategories] as const
@@ -189,4 +189,14 @@ export function referenceCost(tag: ReferenceTag): string {
   const value = cost.kind === 'fixed' ? String(cost.amount).replace(/^-/, '−') : cost.expression
   const unit = tag.contexts.includes('Skill') && tag.contexts.includes('Flaw') ? 'BP or Flaw Points' : cost.unit
   return `${value} ${unit}`
+}
+
+export function tagSnapshot(tag: ReferenceTag, attribution: string): TagReference['snapshot'] {
+  return {
+    label: tag.label,
+    description: tag.ruleText ?? tag.summary ?? '',
+    section: tag.section,
+    printedCost: referenceCost(tag),
+    attribution,
+  }
 }

@@ -4,11 +4,20 @@ import { packLockKey, sheetPackLocks } from '../domain/sheet'
 import type { CharacterSheet, PackLock } from '../domain/sheet'
 import type { ContentPack } from '../library/content-pack'
 import { bundledPackEnvironment } from '../library/core'
-import { previewPackMigration } from '../library/pack-migration'
+import { migrationTagKey, preparePackMigration, previewPackMigration } from '../library/pack-migration'
+import type { PackMigrationRequest } from '../library/pack-migration'
 import { referenceCost } from '../library/reference'
+import { ExportBackupButton } from './Backups'
 import { ReferenceParameters } from './ReferenceParameters'
 
 type Migration = ReturnType<typeof previewPackMigration>
+
+export interface MigrationAction {
+  characterId: string
+  revision: number
+  canApply: boolean
+  onApply: (request: PackMigrationRequest) => Promise<void>
+}
 
 function DefinitionChanges({ title, diff }: { title: string; diff: Migration['tagCatalog'] | Migration['conditions'] }) {
   if (!diff) return null
@@ -35,7 +44,28 @@ function DefinitionChanges({ title, diff }: { title: string; diff: Migration['ta
   )
 }
 
-function MigrationComparison({ result, source, target }: { result: Migration; source: PackLock; target: ContentPack }) {
+function MigrationComparison({ result, sheet, selected, source, target, installed, action }: {
+  result: Migration
+  sheet: CharacterSheet
+  selected: readonly PackLock[]
+  source: PackLock
+  target: ContentPack
+  installed: readonly ContentPack[]
+  action: MigrationAction
+}) {
+  const [manualTagKeys, setManualTagKeys] = useState<string[]>([])
+  const [backupPrepared, setBackupPrepared] = useState(false)
+  const { packId, contentVersion, rulesRevision } = target.manifest
+  const request = { source, target: { packId, contentVersion, rulesRevision }, manualTagKeys }
+  const plan = preparePackMigration(sheet, selected, request, installed, bundledPackEnvironment)
+
+  function apply() {
+    if (!action.canApply || !backupPrepared || plan.issues.length) return
+    if (window.confirm(`Apply migration for ${packId} from ${source.contentVersion} to ${contentVersion}?`)) {
+      void action.onApply(request)
+    }
+  }
+
   return (
     <section className="sheet-fields pack-preview" aria-labelledby="pack-comparison-title">
       <h3 id="pack-comparison-title">{source.packId} · {source.contentVersion} → {target.manifest.contentVersion}</h3>
@@ -69,12 +99,14 @@ function MigrationComparison({ result, source, target }: { result: Migration; so
       <section className="sheet-fields" aria-labelledby="migration-tags-title">
         <h4 id="migration-tags-title">Linked Tags on this sheet</h4>
         {result.tags.length === 0 && <p>This version has no linked Tags on the sheet.</p>}
-        {result.tags.map(({ use, source: previous, target: definition, changes, review }) => {
+        {result.tags.map(({ use, source: previous, target: definition, changes, review, blockers }) => {
           const snapshot = use.tag.reference!.snapshot
+          const tagKey = migrationTagKey(use)
+          const label = `${use.independent ? `${use.independent.name} / ` : ''}${use.owner.name} · ${use.tag.label}`
           return (
-            <details className="sheet-item" key={`${use.independent?.id ?? 'root'}/${use.owner.id}/${use.tag.id}`}>
-              <summary>{use.independent ? `${use.independent.name} / ` : ''}{use.owner.name} · {use.tag.label} · {definition
-                ? changes.length || review.length ? 'Review' : 'Same definition'
+            <details className="sheet-item" key={tagKey}>
+              <summary>{label} · {definition
+                ? changes.length || review.length || blockers.length ? 'Review' : 'Same definition'
                 : 'Missing in target'}</summary>
               <div className="sheet-fields">
                 <p className="sheet-note">Definition ID · {use.tag.reference!.definitionId}</p>
@@ -103,6 +135,17 @@ function MigrationComparison({ result, source, target }: { result: Migration; so
                   </>
                 )}
                 {review.length > 0 && <ul className="reference-rules">{review.map((item) => <li key={item}>{item}</li>)}</ul>}
+                {blockers.length > 0 && (
+                  <>
+                    <ul className="reference-rules">{blockers.map((item) => <li key={item}>{item}</li>)}</ul>
+                    <label className="play-check">
+                      <input type="checkbox" checked={manualTagKeys.includes(tagKey)}
+                        onChange={(event) => setManualTagKeys(event.target.checked
+                          ? [...manualTagKeys, tagKey] : manualTagKeys.filter((key) => key !== tagKey))} />
+                      Keep as manual Tag and unlink from the library
+                    </label>
+                  </>
+                )}
               </div>
             </details>
           )
@@ -117,15 +160,30 @@ function MigrationComparison({ result, source, target }: { result: Migration; so
         </section>
       )}
       {result.manualEffects > 0 && <p>Review the {result.manualEffects} manually tracked effects with your table if a condition definition applies to them.</p>}
+      <section className="sheet-fields" aria-labelledby="migration-apply-title">
+        <h4 id="migration-apply-title">Apply migration</h4>
+        {action.canApply ? (
+          <>
+            {plan.issues.length > 0 && <ul className="reference-rules">{plan.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+            <ExportBackupButton characterId={action.characterId} label="Download pre-migration backup"
+              expectedRevision={action.revision} filename={`mutts-before-migration-${action.characterId}.json`}
+              onPrepared={() => setBackupPrepared(true)} />
+            {backupPrepared && <p role="status">Backup download started.</p>}
+            <div><button className="primary-button" type="button" disabled={!backupPrepared || plan.issues.length > 0}
+              onClick={apply}>Apply migration</button></div>
+          </>
+        ) : <p>Save or discard Build edits, then reopen the preview to apply a migration to the saved character.</p>}
+      </section>
     </section>
   )
 }
 
-export function PackMigrationPreview({ sheet, selected, installed, play }: {
+export function PackMigrationPreview({ sheet, selected, installed, play, action }: {
   sheet: CharacterSheet
   selected: readonly PackLock[]
   installed: readonly ContentPack[]
   play?: PlayState
+  action: MigrationAction
 }) {
   const [sourceKey, setSourceKey] = useState('')
   const [targetKey, setTargetKey] = useState('')
@@ -141,7 +199,7 @@ export function PackMigrationPreview({ sheet, selected, installed, play }: {
     <details className="sheet-item">
       <summary>Preview pack migration</summary>
       <div className="sheet-fields">
-        <p>Compare installed versions against this Build draft. This preview is read-only.</p>
+        <p>Compare installed versions against the current Build.</p>
         <label>Current pack version
           <select value={source ? sourceKey : ''} onChange={(event) => {
             setSourceKey(event.target.value)
@@ -159,7 +217,8 @@ export function PackMigrationPreview({ sheet, selected, installed, play }: {
             )}
           </select>
         </label>
-        {source && target && <MigrationComparison source={source} target={target}
+        {source && target && <MigrationComparison key={JSON.stringify([sourceKey, targetKey, action.revision, action.canApply])}
+          sheet={sheet} selected={selected} source={source} target={target} installed={installed} action={action}
           result={previewPackMigration(sheet, selected, source, target, installed, bundledPackEnvironment, play)} />}
       </div>
     </details>
