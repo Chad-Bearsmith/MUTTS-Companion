@@ -74,20 +74,20 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
       {!result.sourcePack && <p className="notice">The source pack file is unavailable. This comparison uses saved Tag snapshots and partial dependency information.</p>}
       {result.prospectiveIssues.length > 0 && (
         <div className="sheet-fields">
-          <h4>Proposed pack issues</h4>
+          <h4>Proposed Pack Issues</h4>
           <ul className="reference-rules">{result.prospectiveIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
         </div>
       )}
       {result.currentIssues.length > 0 && (
         <details className="sheet-item">
-          <summary>Current pack issues</summary>
+          <summary>Current Pack Issues</summary>
           <div className="sheet-fields">
             <ul className="reference-rules">{result.currentIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
           </div>
         </details>
       )}
       <section className="sheet-fields" aria-labelledby="migration-dependencies-title">
-        <h4 id="migration-dependencies-title">Dependency changes</h4>
+        <h4 id="migration-dependencies-title">Dependency Changes</h4>
         {result.dependencies.length ? (
           <ul className="reference-rules">
             {result.dependencies.map(({ packId, previous, target: next }) =>
@@ -96,10 +96,10 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
           </ul>
         ) : <p>No changes in resolved dependencies.</p>}
       </section>
-      <DefinitionChanges title="Tag definitions" diff={result.tagCatalog} />
-      <DefinitionChanges title="Condition definitions" diff={result.conditions} />
+      <DefinitionChanges title="Tag Definitions" diff={result.tagCatalog} />
+      <DefinitionChanges title="Condition Definitions" diff={result.conditions} />
       <section className="sheet-fields" aria-labelledby="migration-tags-title">
-        <h4 id="migration-tags-title">Linked Tags on this sheet</h4>
+        <h4 id="migration-tags-title">Linked Tags on this Sheet</h4>
         {result.tags.length === 0 && <p>This version has no linked Tags on the sheet.</p>}
         {result.tags.map(({ use, source: previous, target: definition, changes, review, blockers }) => {
           const snapshot = use.tag.reference!.snapshot
@@ -152,7 +152,7 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
       </section>
       {result.trackers.length > 0 && (
         <section className="sheet-fields" aria-labelledby="migration-trackers-title">
-          <h4 id="migration-trackers-title">Trackers to review</h4>
+          <h4 id="migration-trackers-title">Trackers to Review</h4>
           <ul className="reference-rules">{result.trackers.map(({ key, label, tracker }) =>
             <li key={key}>{label} · {tracker.name} · {tracker.count} ({tracker.scope})</li>,
           )}</ul>
@@ -160,16 +160,16 @@ function MigrationComparison({ result, sheet, selected, source, target, installe
       )}
       {result.manualEffects > 0 && <p>Review the {result.manualEffects} manually tracked effects with your table if a condition definition applies to them.</p>}
       <section className="sheet-fields" aria-labelledby="migration-apply-title">
-        <h4 id="migration-apply-title">Apply migration</h4>
+        <h4 id="migration-apply-title">Apply Migration</h4>
         {action.canApply ? (
           <>
             {plan.issues.length > 0 && <ul className="reference-rules">{plan.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-            <ExportBackupButton characterId={action.characterId} label="Download pre-migration backup"
+            <ExportBackupButton characterId={action.characterId} label="Download Pre-Migration Backup"
               expectedRevision={action.revision} filename={`mutts-before-migration-${action.characterId}.json`}
               onPrepared={() => setBackupPrepared(true)} />
             {backupPrepared && <p role="status">Backup download started.</p>}
             <div><button className="primary-button" type="button" disabled={!backupPrepared || plan.issues.length > 0}
-              onClick={apply}>Apply migration</button></div>
+              onClick={apply}>Apply Migration</button></div>
           </>
         ) : <p>Save or discard Build edits, then reopen the preview to apply a migration to the saved character.</p>}
       </section>
@@ -196,10 +196,10 @@ export function PackMigrationPreview({ sheet, selected, installed, play, action 
 
   return (
     <details className="sheet-item">
-      <summary>Preview pack migration</summary>
+      <summary>Preview Pack Migration</summary>
       <div className="sheet-fields">
         <p>Compare installed versions against the current Build.</p>
-        <label>Current pack version
+        <label>Current Pack Version
           <select value={source ? sourceKey : ''} onChange={(event) => {
             setSourceKey(event.target.value)
             setTargetKey('')
@@ -208,7 +208,7 @@ export function PackMigrationPreview({ sheet, selected, installed, play, action 
             {[...sources].map(([key, lock]) => <option key={key} value={key}>{lock.packId} {lock.contentVersion}</option>)}
           </select>
         </label>
-        <label>Target pack version
+        <label>Target Pack Version
           <select disabled={!source} value={target ? targetKey : ''} onChange={(event) => setTargetKey(event.target.value)}>
             <option value="">Choose another version</option>
             {targets.map(({ manifest }) =>

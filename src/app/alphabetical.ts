@@ -11,12 +11,11 @@ export function alphabetical<T>(entries: readonly T[], name: (entry: T) => strin
   return [...entries].sort((a, b) => compareNames(name(a), name(b)))
 }
 
-export function useDraftNameOrder() {
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
+export function useDraftOrder<T extends { id: string }>() {
+  const [editing, setEditing] = useState<T | null>(null)
   return {
-    sort: <T extends { id: string; name: string }>(items: readonly T[]) =>
-      alphabetical(items, (item) => editing?.id === item.id ? editing.name : item.name),
-    events: (item: { id: string; name: string }) => ({
+    sortKey: (item: T) => editing?.id === item.id ? editing : item,
+    events: (item: T) => ({
       onFocus: ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
         if (!currentTarget.contains(relatedTarget)) setEditing(item)
       },
@@ -24,5 +23,14 @@ export function useDraftNameOrder() {
         if (!currentTarget.contains(relatedTarget)) setEditing(null)
       },
     }),
+  }
+}
+
+export function useDraftNameOrder() {
+  const drafts = useDraftOrder<{ id: string; name: string }>()
+  return {
+    sort: <T extends { id: string; name: string }>(items: readonly T[]) =>
+      alphabetical(items, (item) => drafts.sortKey(item).name),
+    events: drafts.events,
   }
 }

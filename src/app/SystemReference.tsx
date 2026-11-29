@@ -80,7 +80,7 @@ function TagLibrary() {
             {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
             {manifest.sections?.[tag.section] && (
               <details className="sheet-item">
-                <summary>Category rules</summary>
+                <summary>Category Rules</summary>
                 <div className="sheet-fields"><p className="sheet-description">{manifest.sections[tag.section]}</p></div>
               </details>
             )}

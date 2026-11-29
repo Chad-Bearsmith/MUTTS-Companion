@@ -26,7 +26,7 @@ async function download(page: Page, label: string) {
 
 async function select(page: Page, backup: CharacterBackup | string) {
   const buffer = Buffer.from(typeof backup === 'string' ? backup : JSON.stringify(backup))
-  await page.getByLabel('Restore from a JSON backup').setInputFiles({
+  await page.getByLabel('Restore from a JSON Backup').setInputFiles({
     name: 'mutts-backup.json',
     mimeType: 'application/json',
     buffer,
@@ -60,10 +60,10 @@ test('exports an individual character and restores the full library offline into
     const restore = await fresh.newPage()
     await readyOffline(restore, fresh, new URL(page.url()).origin)
     await select(restore, full)
-    await expect(restore.getByRole('heading', { name: 'Restore preview' })).toBeVisible()
+    await expect(restore.getByRole('heading', { name: 'Restore Preview' })).toBeVisible()
     expect(await restore.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await expect(restore.getByRole('link', { name: 'Élan' })).toHaveCount(0)
-    await restore.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restore.getByRole('button', { name: 'Restore Backup', exact: true }).click()
     await expect(restore.getByRole('status').filter({ hasText: 'Restored 2 characters.' })).toBeVisible()
     await restore.reload()
     const roundTrip = await download(restore, 'Export Library')
@@ -81,17 +81,17 @@ test('ID collisions default to a copy and replacement can preserve the previous 
   await library(page)
   await select(page, backup)
   await expect(page.getByText(/Will import as a copy/)).toBeVisible()
-  await page.getByRole('button', { name: 'Restore backup', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore Backup', exact: true }).click()
   await expect(page.getByText('Restored 1 character.', { exact: true })).toBeVisible()
   const copy = await download(page, 'Export Library')
   expect(copy.characters).toHaveLength(2)
   expect(copy.characters.find(({ name }) => name === 'Imported name')?.id).not.toBe(backup.characters[0].id)
 
   await select(page, backup)
-  const before = await download(page, 'Export saved version of Saved name')
+  const before = await download(page, 'Export Saved Version of Saved name')
   expect(before.characters[0].name).toBe('Saved name')
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
-  await page.getByRole('button', { name: 'Restore and replace selected' }).click()
+  await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()
   await expect(page.getByRole('link', { name: 'Imported name', exact: true })).toHaveCount(2)
   expect((await download(page, 'Export Library')).characters).toHaveLength(2)
 })
@@ -123,7 +123,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await otherTab.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Restore and replace selected' }).click()
+  await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()
   await expect(page.getByRole('alert')).toContainText('library changed after preview')
   await expect(page.getByRole('checkbox', { name: 'Replace saved character Newer saved name' })).not.toBeChecked()
   const result = await download(page, 'Export Library')

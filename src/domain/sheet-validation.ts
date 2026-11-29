@@ -106,6 +106,7 @@ function isIndependentBuild(value: unknown): value is IndependentBuild {
   const fields = ['skills', 'flaws', 'flawAllowance']
   if (isObject(value) && typeof value.autonomousOverride === 'boolean') fields.push('autonomousOverride')
   if (isObject(value) && isCharacterArt(value.art)) fields.push('art')
+  if (isObject(value) && typeof value.showStaticAddButtons === 'boolean') fields.push('showStaticAddButtons')
   return hasShape(value, fields) &&
     isNumberEntry(value.flawAllowance) && isList(value.skills, isSubordinateSkill) && isList(value.flaws, isFlaw)
 }
@@ -136,6 +137,7 @@ function isUniversal(value: unknown): value is UniversalSkill {
 
 export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
   const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
+  if (isObject(value) && typeof value.showStaticAddButtons === 'boolean') fields.push('showStaticAddButtons')
   if (isObject(value) && Object.hasOwn(value, 'art')) {
     if (!isCharacterArt(value.art)) return false
     fields.push('art')

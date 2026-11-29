@@ -29,7 +29,8 @@ import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
 import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
-import { useDraftNameOrder } from './alphabetical'
+import { useDraftNameOrder, useDraftOrder } from './alphabetical'
+import { displayedTotal, flawLabel, orderedTags, skillLabel } from './sheet-display'
 import { CharacterChangedError } from '../storage/characters'
 import { listInstalledPacks } from '../storage/content-packs'
 
@@ -64,11 +65,12 @@ function PointField({ label, value, onChange }: { label: string; value: number |
     onStep={(delta) => onChange(stepValue(value ?? 0, delta))} />
 }
 
-function TagFields({ tag, categories, onChange, onRemove }: {
+function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   tag: ManualTag
   categories?: readonly TagCategory[]
   onChange: Change<ManualTag>
   onRemove: () => void
+  draftEvents?: DraftEvents
 }) {
   const { reference } = tag
   const { installed, bindings } = useContext(TagLibrariesContext)
@@ -93,14 +95,15 @@ function TagFields({ tag, categories, onChange, onRemove }: {
   }
 
   return (
-    <details className="sheet-item tag-editor">
+    <details className="sheet-item tag-editor" {...draftEvents}>
       <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
       <fieldset className="tag-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
         {reference && (
-          <details className="sheet-item">
-            <summary>Linked Tag · {reference.snapshot.label} · {reference.packId} {reference.contentVersion}</summary>
+          <details className="linked-tag">
+            <summary>Linked Tag</summary>
             <div className="sheet-fields">
+              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
               <p>{reference.snapshot.description}</p>
               <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
               <p className="sheet-note">{reference.snapshot.section}</p>
@@ -145,17 +148,17 @@ function TagFields({ tag, categories, onChange, onRemove }: {
             <fieldset className="tag-variable" key={index}>
               <legend>Variable {index + 1}</legend>
               <div className="sheet-grid">
-                <label>Variable name
+                <label>Variable Name
                   <input required readOnly={Boolean(reference)} value={variable.name}
                     onChange={(event) => changeVariable(index, { ...variable, name: event.target.value })} />
                 </label>
-                <SuggestInput label="Variable value" value={variable.value}
+                <SuggestInput label="Variable Value" value={variable.value}
                   choices={textSuggestions(manualBindingNames(variable.name, bindings))}
                   onChange={(value) => changeVariable(index, { ...variable, value })} />
               </div>
               {!reference && <button type="button" className="secondary-button" onClick={() =>
                 onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
-              }>Remove variable</button>}
+              }>Remove Variable</button>}
             </fieldset>
           )
         })}
@@ -169,7 +172,7 @@ function TagFields({ tag, categories, onChange, onRemove }: {
           ) : (
             <button type="button" className="secondary-button" onClick={() =>
               onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
-            }>Add variable</button>
+            }>Add Variable</button>
           )}
           <button type="button" className="secondary-button" onClick={onRemove}>Remove Tag</button>
         </div>
@@ -184,10 +187,11 @@ function TagList({ tags, categories, functionTag, onChange }: {
   functionTag?: SkillFunction
   onChange: Change<ManualTag[]>
 }) {
+  const drafts = useDraftOrder<ManualTag>()
   return (
     <>
-      {tags.map((tag) => (
-        <TagFields key={tag.id} tag={tag} categories={categories}
+      {orderedTags(tags, functionTag ? categoryOrder[functionTag] : categories, drafts.sortKey).map((tag) => (
+        <TagFields key={tag.id} tag={tag} categories={categories} draftEvents={drafts.events(tag)}
           onChange={(value) => onChange(updateEntry(tags, value))}
           onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
         />
@@ -220,12 +224,13 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
   const values = skillBase(skill, cost)
+  const tags = orderedTags(skill.tags, categoryOrder[skill.function])
   const counters = automaticCounters([skill], [], coreReference)
   // Keep the original categorization selectable after a Function change.
   const categories = [...new Set([...categoryOrder[skill.function], ...skill.tags.flatMap(({ category }) => category ? [category] : [])])]
   return (
     <details className="sheet-item" {...draftEvents}>
-      <summary>{skill.name || 'New Skill'}</summary>
+      <summary>{skillLabel(skill, tags, displayedTotal(values.total), values.magnitude)}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
           <label>Skill Name
@@ -281,7 +286,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
   const magnitude = flawStaticMagnitude(flaw, cost)
   return (
     <details className="sheet-item" {...draftEvents}>
-      <summary>{flaw.name || 'New Flaw'}</summary>
+      <summary>{flawLabel(flaw, orderedTags(flaw.tags, ['Flaw']), magnitude)}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
           <label>Flaw Name
@@ -531,15 +536,15 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         <details className="sheet-item">
           <summary>Optional Override Settings</summary>
           <div className="sheet-fields">
-            <PlayNumber live label="Defeat Threshold override" value={state.defeatThreshold}
+            <PlayNumber live label="Defeat Threshold Override" value={state.defeatThreshold}
               onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
             {state.defeatThreshold !== null && <button type="button" className="secondary-button"
-              onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use calculated Defeat Threshold</button>}
+              onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use Calculated Defeat Threshold</button>}
             {!independent && <>
-              <PlayNumber live label="Action Point Threshold override" value={state.apThreshold}
+              <PlayNumber live label="Action Point Threshold Override" value={state.apThreshold}
                 onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />
               {state.apThreshold !== null && <button type="button" className="secondary-button"
-                onClick={() => updateSettings({ ...state, apThreshold: null })}>Use calculated Action Point Threshold</button>}
+                onClick={() => updateSettings({ ...state, apThreshold: null })}>Use Calculated Action Point Threshold</button>}
             </>}
             {independent && entity && <>
               <Check label="Override Autonomous AP" caption="Override Autonomous AP" checked={entity.autonomousOverride !== undefined}
@@ -553,6 +558,11 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                 checked={entity.autonomousOverride}
                 onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
             </>}
+            <Check label="Show Static Add Buttons" caption="Show Static Add Buttons"
+              checked={(entity ?? sheet).showStaticAddButtons === true} onChange={(showStaticAddButtons) => {
+                if (entity) updateEntity({ ...entity, showStaticAddButtons })
+                else setSheet({ ...sheet, showStaticAddButtons })
+              }} />
             <BuildCounters state={state} activeSkills={new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])}
               onChange={updateSettings} />
           </div>

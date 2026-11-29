@@ -18,7 +18,7 @@ export function ConditionReference() {
         <span>Reference {contentVersion}</span>
       </div>
       <details className="sheet-item">
-        <summary>Bane and Boon rules</summary>
+        <summary>Bane &amp; Boon Rules</summary>
         <div className="sheet-fields">
           <ul className="reference-rules">
             {rules.map((rule) => <li key={rule}>{rule}</li>)}
@@ -29,7 +29,7 @@ export function ConditionReference() {
       <div className="panel sheet-fields">
         <SuggestInput label="Search Banes & Boons" value={query} onChange={setQuery}
           choices={textSuggestions(findConditions(conditions, '', kind).map(({ label }) => label))} />
-        <label>Condition type
+        <label>Condition Type
           <select value={kind} onChange={(event) =>
             setKind(conditionKinds.find((item) => item === event.target.value) ?? '')
           }>

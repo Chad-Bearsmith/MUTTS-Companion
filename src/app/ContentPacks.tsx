@@ -26,7 +26,7 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
 
   return (
     <section className="panel sheet-fields pack-preview" aria-labelledby="pack-preview-title">
-      <h3 id="pack-preview-title">Pack preview</h3>
+      <h3 id="pack-preview-title">Pack Preview</h3>
       {issues.length > 0 ? (
         <div role="alert">
           <p>Review these pack issues.</p>
@@ -71,17 +71,17 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard }: {
       })}
       {visibleCount < definitions.length && (
         <button type="button" className="secondary-button" onClick={() => setVisibleCount((count) => count + pageSize)}>
-          Show more definitions
+          Show More Definitions
         </button>
       )}
       <div className="tag-add-actions">
         {!alreadyInstalled && (
           <button type="button" className="primary-button" disabled={!canInstall || busy || issues.length > 0} onClick={onInstall}>
-            {busy ? 'Installing…' : 'Install pack'}
+            {busy ? 'Installing…' : 'Install Pack'}
           </button>
         )}
         <button type="button" className="text-button" disabled={busy} onClick={onDiscard}>
-          {alreadyInstalled ? 'Close preview' : 'Discard preview'}
+          {alreadyInstalled ? 'Close Preview' : 'Discard Preview'}
         </button>
       </div>
     </section>
@@ -147,14 +147,14 @@ export function ContentPacks() {
       <h2 id="content-packs-title">Content Packs</h2>
       <p>Preview a local JSON pack before installing that version on this device.</p>
       <div className="panel sheet-fields">
-        <label>Content pack file
+        <label>Content Pack File
           <input type="file" accept=".json,application/json" disabled={busy !== null} onChange={(event) => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
             if (file) void selectFile(file)
           }} />
         </label>
-        <a className="pack-example-link" href={examplePackUrl} download="mutts-example-pack.json">Download example pack</a>
+        <a className="pack-example-link" href={examplePackUrl} download="mutts-example-pack.json">Download Example Pack</a>
       </div>
       {busy === 'reading' && <p role="status">Reading content pack…</p>}
       {error && <p role="alert" className="notice">{error}</p>}
@@ -163,7 +163,7 @@ export function ContentPacks() {
         pack={preview} review={review} canInstall={installed !== null}
         busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)} />}
       <section className="panel sheet-fields pack-preview" aria-labelledby="installed-packs-title">
-        <h3 id="installed-packs-title">Installed packs</h3>
+        <h3 id="installed-packs-title">Installed Packs</h3>
         {libraryError ? (
           <p role="alert" className="notice">{libraryError}</p>
         ) : installed === null ? (

@@ -76,6 +76,7 @@ export interface IndependentBuild {
   flaws: Flaw[]
   flawAllowance: number | null
   autonomousOverride?: boolean
+  showStaticAddButtons?: boolean
   art?: string
 }
 
@@ -86,6 +87,7 @@ export function emptyIndependentBuild(): IndependentBuild {
 export interface CharacterSheet {
   description: string
   art?: string
+  showStaticAddButtons?: boolean
   health: UniversalSkill
   stamina: UniversalSkill
   skills: Skill[]
@@ -146,10 +148,11 @@ export const categoryOrder: Record<SkillFunction, readonly TagCategory[]> = {
   Expertise: ['Expertise', 'Unique', 'Restriction'],
 }
 
-export function orderTags(tags: readonly ManualTag[], order: readonly TagCategory[]): ManualTag[] {
+export function orderTags(tags: readonly ManualTag[], order: readonly TagCategory[],
+  categoryOf = (tag: ManualTag) => tag.category): ManualTag[] {
   function rank(category: TagCategory | null) {
     const index = category === null ? -1 : order.indexOf(category)
     return index === -1 ? order.length : index
   }
-  return [...tags].sort((a, b) => rank(a.category) - rank(b.category))
+  return [...tags].sort((a, b) => rank(categoryOf(a)) - rank(categoryOf(b)))
 }

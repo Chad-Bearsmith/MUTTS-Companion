@@ -78,13 +78,13 @@ export function CatalogTagPicker({
       </div>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
-          <SuggestInput label="Search library Tags" value={query}
+          <SuggestInput label="Search Library Tags" value={query}
             choices={textSuggestions(eligible.filter((tag) => !activeCategory || tag.category === activeCategory).map(({ label }) => label))}
             onChange={(value) => {
               setQuery(value)
               setSelection('')
             }} />
-          <label>Tag category
+          <label>Tag Category
             <select value={activeCategory} onChange={(event) => {
               setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
               setSelection('')

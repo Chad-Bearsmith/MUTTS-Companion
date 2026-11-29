@@ -25,7 +25,7 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
   editParent: EditEntity
 }) {
   return (
-    <section className="sheet-grid compact-play-grid" aria-label="Play trackers">
+    <section className="sheet-grid compact-play-grid play-trackers" aria-label="Play trackers">
       <div className="panel sheet-fields">
         <PlayNumber label="Damage Value" value={state.damage}
           onChange={(damage) => edit((current) => ({ ...current, damage }))}
@@ -105,7 +105,7 @@ export function PlayCleanup({ play, sheet, save, revision }: {
         </>}
         <p>Reset Action Points and clean up the scene for the character and its Independent Skills. Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>
         {prompt === 'session' && pending.length > 0 &&
-          <Check label="I reviewed and recorded the marked Improvements" caption="I reviewed and recorded the marked Improvements" checked={rolled} onChange={setRolled} />}
+          <Check label="I reviewed &amp; recorded the marked Improvements." caption="I reviewed &amp; recorded the marked Improvements." checked={rolled} onChange={setRolled} />}
         <button type="button" className="primary-button" disabled={prompt === 'session' && pending.length > 0 && !rolled} onClick={confirm}>
           {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
         </button>

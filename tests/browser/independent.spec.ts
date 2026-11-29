@@ -41,9 +41,11 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(strike.getByLabel('Function').locator('option', { hasText: 'Independent' })).toHaveCount(0)
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
     await strike.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
-    await strike.locator('.tag-editor').last().locator(':scope > summary').click()
-    const tag = strike.getByRole('group', { name: 'Tag', exact: true }).last()
-    await tag.getByLabel('Name', { exact: true }).fill(label)
+    const summaries = strike.locator('.tag-editor > summary')
+    await summaries.and(strike.getByText('New Tag', { exact: true })).click()
+    const tagByName = (name: string) => strike.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText(name, { exact: true })) })
+    await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
+    const tag = tagByName(label)
     await tag.getByLabel('Category').selectOption(category)
     await tag.getByLabel('Cost').fill('0')
   }
@@ -94,10 +96,10 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await restored.getByLabel('Restore from a JSON backup').setInputFiles({
+    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,
     })
-    await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()
     const portrait = restored.getByRole('region', { name: 'Art and description', exact: true })

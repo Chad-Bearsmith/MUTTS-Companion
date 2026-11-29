@@ -41,6 +41,13 @@ test('a simple character reopens after browser restart with pending Improvement 
     await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('31')
     await page.getByRole('button', { name: 'Save Sheet' }).click()
     await expect(page.getByText('Action Point Threshold 4', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Add Static (Bane|Boon)$/ })).toHaveCount(0)
+    const trackers = page.getByRole('region', { name: 'Play trackers', exact: true })
+    for (const label of ['Action Points', 'Damage Value']) {
+      const caption = trackers.getByText(label, { exact: true })
+      await expect(caption).toHaveCSS('font-weight', '700')
+      await expect(caption).toHaveCSS('text-align', 'center')
+    }
 
     await page.getByRole('button', { name: 'Increase Action Points' }).dblclick()
     await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('2')
@@ -55,7 +62,7 @@ test('a simple character reopens after browser restart with pending Improvement 
     await expect(page.getByRole('checkbox', { name: 'Defeated', exact: true })).toBeChecked()
     await page.getByRole('link', { name: 'Build', exact: true }).click()
     await page.getByText('Optional Override Settings', { exact: true }).click()
-    await page.getByLabel('Defeat Threshold override', { exact: true }).fill('170')
+    await page.getByLabel('Defeat Threshold Override', { exact: true }).fill('170')
     await page.getByRole('button', { name: 'Save Sheet' }).click()
     await expect(page.getByText('Defeat Threshold 170', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('16')
@@ -112,8 +119,12 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   await page.getByRole('region', { name: 'Character Art', exact: true }).getByLabel('Description').fill('Keeper of the watch.')
   await expect(page.getByRole('img', { name: 'Character art preview', exact: true })).toBeVisible()
   await skills.getByRole('button', { name: 'Add Counter', exact: true }).click()
-  await skills.getByLabel('Counter name').fill('Uses')
-  await skills.getByLabel('Reset scope').selectOption('Persistent')
+  await expect(skills.getByLabel('Counter Name')).toBeHidden()
+  await skills.getByText('New Counter', { exact: true }).click()
+  await skills.getByLabel('Counter Name').fill('Uses')
+  await skills.getByLabel('Reset Scope').selectOption('Persistent')
+  await page.getByText('Optional Override Settings', { exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet' }).click()
 
   await enterNumber(page, 'Action Points', '6')
@@ -175,17 +186,18 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export' }).click()
   const buffer = await readFile(await (await download).path())
-  const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
+  const fresh = await browser.newContext({ viewport: { width: 320, height: 800 } })
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
     await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
     await fresh.setOffline(true)
-    await restored.getByLabel('Restore from a JSON backup').setInputFiles({
+    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,
     })
-    await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
+    await expect(restored.getByRole('button', { name: 'Add Static Bane', exact: true })).toBeVisible()
     const art = restored.getByRole('region', { name: 'Art and description', exact: true })
     await expect(art.getByRole('img', { name: 'Art for Keeper', exact: true })).toBeVisible()
     expect(await art.evaluate((element) => {
@@ -209,6 +221,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await expect(restoredStatic.getByLabel('Current Magnitude', { exact: true })).toHaveValue('3')
     await expect(restored.getByRole('group', { name: 'Hinder', exact: true }).getByLabel('Current Magnitude', { exact: true })).toHaveValue('2')
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()
+    await expect(restored.getByRole('button', { name: /^Add Static (Bane|Boon)$/ })).toHaveCount(0)
     await expect(restored.getByLabel('Autonomous AP', { exact: true })).toHaveValue('2')
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveValue('9')
     await expect(restored.getByRole('spinbutton', { name: 'Parent Action Points', exact: true })).toHaveValue('5')
@@ -225,7 +238,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await endScene.click()
     await expect(scene).toHaveCount(0)
     await expect(restored.getByRole('spinbutton', { name: 'Action Points', exact: true })).toHaveValue('5')
-    await expect(restored.getByText('Banes (1)', { exact: true })).toBeVisible()
+    await expect(restored.getByRole('heading', { level: 3, name: 'Banes', exact: true })).toBeVisible()
     const endSession = restored.getByRole('button', { name: 'End Session', exact: true })
     await endSession.click()
     const prompt = restored.getByRole('group', { name: 'Confirm session cleanup', exact: true })
@@ -235,9 +248,15 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     const confirm = prompt.getByRole('button', { name: 'Confirm End Session', exact: true })
     await expect(prompt.getByRole('button', { name: 'Cancel cleanup', exact: true })).toHaveCount(0)
     await expect(confirm).toBeDisabled()
-    const reviewed = prompt.getByLabel('I reviewed and recorded the marked Improvements', { exact: true })
+    const attestation = 'I reviewed & recorded the marked Improvements.'
+    const reviewed = prompt.getByLabel(attestation, { exact: true })
     expect(await confirm.evaluate((button) => button.previousElementSibling?.querySelector('input')?.getAttribute('aria-label')))
-      .toBe('I reviewed and recorded the marked Improvements')
+      .toBe(attestation)
+    expect(await prompt.getByText(attestation, { exact: true }).evaluate((caption) => {
+      const text = document.createRange()
+      text.selectNodeContents(caption)
+      return text.getClientRects().length
+    })).toBe(1)
     await reviewed.check()
     await endSession.click()
     await expect(prompt).toHaveCount(0)
@@ -258,6 +277,13 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await expect(restored.getByRole('spinbutton', { name: 'Action Points', exact: true })).toHaveValue('0')
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()
     await expect(restored.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveValue('0')
+    await restored.getByRole('link', { name: '← Keeper' }).click()
+    await restored.getByRole('link', { name: 'Build', exact: true }).click()
+    await restored.getByText('Optional Override Settings', { exact: true }).click()
+    await restored.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).uncheck()
+    await restored.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+    await expect(restored.getByRole('button', { name: /^Add Static (Bane|Boon)$/ })).toHaveCount(0)
+    await expect(restored.getByRole('group', { name: 'Fatigue', exact: true })).toBeVisible()
   } finally {
     await fresh.close()
   }

@@ -6,10 +6,10 @@ import { createBackup, parseBackup } from '../../src/domain/backup'
 const examplePath = new URL('../../data/examples/content-pack.json', import.meta.url)
 
 async function preview(page: Page, pack: unknown) {
-  await page.getByLabel('Content pack file').setInputFiles({
+  await page.getByLabel('Content Pack File').setInputFiles({
     name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
-  return page.getByRole('region', { name: 'Pack preview', exact: true })
+  return page.getByRole('region', { name: 'Pack Preview', exact: true })
 }
 
 test('explicitly installed local pack versions reopen offline and resolve local dependencies', async ({ page, context }) => {
@@ -17,11 +17,11 @@ test('explicitly installed local pack versions reopen offline and resolve local 
   await page.goto('/#/system/packs')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await context.setOffline(true)
-  const installed = page.getByRole('region', { name: 'Installed packs', exact: true })
+  const installed = page.getByRole('region', { name: 'Installed Packs', exact: true })
 
   const first = await preview(page, pack)
   await expect(installed.getByText('No local packs installed.')).toBeVisible()
-  await first.getByRole('button', { name: 'Install pack', exact: true }).click()
+  await first.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   const v1 = installed.getByRole('button', { name: 'Review Example Table Pack 1.0.0', exact: true })
@@ -30,14 +30,14 @@ test('explicitly installed local pack versions reopen offline and resolve local 
   const { manifest, ...rest } = pack
   const same = await preview(page, { ...rest, manifest })
   await expect(same.getByText('This version is installed locally.', { exact: true })).toBeVisible()
-  await expect(same.getByRole('button', { name: 'Install pack', exact: true })).toHaveCount(0)
+  await expect(same.getByRole('button', { name: 'Install Pack', exact: true })).toHaveCount(0)
 
   const changed = { ...pack, tags: [{ ...pack.tags[0], ruleText: 'Updated example text.' }] }
   const conflict = await preview(page, changed)
   await expect(conflict.getByRole('alert')).toContainText('Different content is already installed')
-  await expect(conflict.getByRole('button', { name: 'Install pack', exact: true })).toBeDisabled()
+  await expect(conflict.getByRole('button', { name: 'Install Pack', exact: true })).toBeDisabled()
   const second = await preview(page, { ...changed, manifest: { ...manifest, contentVersion: '2.0.0' } })
-  await second.getByRole('button', { name: 'Install pack', exact: true }).click()
+  await second.getByRole('button', { name: 'Install Pack', exact: true }).click()
   const v2 = installed.getByRole('button', { name: 'Review Example Table Pack 2.0.0', exact: true })
   await expect(v1).toBeVisible()
   await expect(v2).toBeVisible()
@@ -49,7 +49,7 @@ test('explicitly installed local pack versions reopen offline and resolve local 
       dependencies: [{ packId: 'example.table', contentVersion: '1.0.0' }],
     },
   })
-  await dependent.getByRole('button', { name: 'Install pack', exact: true }).click()
+  await dependent.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Dependent Example 1.0.0.', { exact: true })).toBeVisible()
   await v1.click()
   await first.getByText('Example Note · Unique Tag', { exact: true }).click()
@@ -66,9 +66,9 @@ test('a stale preview in another tab cannot overwrite the installed version', as
   const competing = await preview(other, {
     ...pack, tags: [{ ...pack.tags[0], ruleText: 'Competing text from another tab.' }],
   })
-  const rivalInstall = competing.getByRole('button', { name: 'Install pack', exact: true })
+  const rivalInstall = competing.getByRole('button', { name: 'Install Pack', exact: true })
   await expect(rivalInstall).toBeEnabled()
-  await first.getByRole('button', { name: 'Install pack', exact: true }).click()
+  await first.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
   await rivalInstall.click()
   await expect(competing.getByRole('alert')).toContainText('Different content is already installed')
@@ -87,10 +87,10 @@ test('offline migration requires a backup and confirmation, and the backup resto
   await context.setOffline(true)
   await (await preview(page, {
     ...pack, manifest: { ...pack.manifest, packId: 'example.shared', displayName: 'Shared Example' },
-  })).getByRole('button', { name: 'Install pack', exact: true }).click()
+  })).getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Shared Example 1.0.0.', { exact: true })).toBeVisible()
   pack.manifest.dependencies.push({ packId: 'example.shared', contentVersion: '1.0.0' })
-  await (await preview(page, pack)).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await (await preview(page, pack)).getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
@@ -134,19 +134,19 @@ test('offline migration requires a backup and confirmation, and the backup resto
     ...pack,
     manifest: { ...pack.manifest, contentVersion: '2.0.0' },
     tags: [{ ...pack.tags[0], label: 'Revised Note', ruleText: 'Second version text.', cost: { kind: 'fixed', amount: 5, unit: 'BP' } }],
-  })).getByRole('button', { name: 'Install pack', exact: true }).click()
+  })).getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.0.0.', { exact: true })).toBeVisible()
 
   await page.goto(characterUrl)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByText('Content Packs · 1 selected', { exact: true }).click()
   await expect(pick.locator('option:checked')).toHaveText('1.0.0')
-  const migration = page.getByText('Preview pack migration', { exact: true })
+  const migration = page.getByText('Preview Pack Migration', { exact: true })
   await migration.click()
-  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
-  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+  await page.getByRole('combobox', { name: 'Current Pack Version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target Pack Version', exact: true }).selectOption({ label: '2.0.0' })
   const comparison = page.getByRole('region', { name: 'example.table · 1.0.0 → 2.0.0', exact: true })
-  await expect(comparison.getByText('Tag definitions · 0 added · 1 removed · 1 changed', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('Tag Definitions · 0 added · 1 removed · 1 changed', { exact: true })).toBeVisible()
   await comparison.getByText('Preview Skill · Example Note · Review', { exact: true }).click()
   await expect(comparison.getByText('Target rule · Second version text.', { exact: true })).toBeVisible()
   await expect(comparison.getByText('5 BP', { exact: true })).toBeVisible()
@@ -167,13 +167,13 @@ test('offline migration requires a backup and confirmation, and the backup resto
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByText('Content Packs · 1 selected', { exact: true }).click()
   await migration.click()
-  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
-  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+  await page.getByRole('combobox', { name: 'Current Pack Version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target Pack Version', exact: true }).selectOption({ label: '2.0.0' })
 
-  const apply = comparison.getByRole('button', { name: 'Apply migration', exact: true })
+  const apply = comparison.getByRole('button', { name: 'Apply Migration', exact: true })
   await expect(apply).toBeDisabled()
   const beforeDownload = page.waitForEvent('download')
-  await comparison.getByRole('button', { name: 'Download pre-migration backup', exact: true }).click()
+  await comparison.getByRole('button', { name: 'Download Pre-Migration Backup', exact: true }).click()
   const preMigrationBackup = await readFile(await (await beforeDownload).path())
   const archived = parseBackup(preMigrationBackup.toString())
   expect(archived.characters).toEqual(archive.characters)
@@ -209,11 +209,11 @@ test('offline migration requires a backup and confirmation, and the backup resto
     await restored.goto(new URL(characterUrl).origin)
     await expect(restored.getByText('Ready offline', { exact: true })).toBeVisible()
     await fresh.setOffline(true)
-    await restored.getByLabel('Restore from a JSON backup').setInputFiles({
+    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'character.json', mimeType: 'application/json', buffer: preMigrationBackup,
     })
     await expect(restored.getByText('2 pack versions will be installed.', { exact: true })).toBeVisible()
-    await restored.getByRole('button', { name: 'Restore backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Pack Hero', exact: true }).click()
     await restored.getByText(/Preview Skill.*\[Example Note\]/).click()
     await expect(restored.getByText('Sample text for testing the preview.', { exact: true })).toBeVisible()
@@ -245,25 +245,25 @@ test('a pre-migration backup from an earlier character revision cannot authorize
   }], [pack])
 
   await page.goto('/')
-  await page.getByLabel('Restore from a JSON backup').setInputFiles({
+  await page.getByLabel('Restore from a JSON Backup').setInputFiles({
     name: 'character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   })
-  await page.getByRole('button', { name: 'Restore backup', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore Backup', exact: true }).click()
   await page.getByRole('link', { name: 'Concurrent Hero', exact: true }).click()
   const playUrl = page.url()
   await page.goto('/#/system/packs')
   await (await preview(page, { ...pack, manifest: { ...pack.manifest, contentVersion: '2.0.0' } }))
-    .getByRole('button', { name: 'Install pack', exact: true }).click()
+    .getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.0.0.', { exact: true })).toBeVisible()
 
   await page.goto(playUrl)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByText('Content Packs · 1 selected', { exact: true }).click()
-  await page.getByText('Preview pack migration', { exact: true }).click()
-  await page.getByRole('combobox', { name: 'Current pack version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
-  await page.getByRole('combobox', { name: 'Target pack version', exact: true }).selectOption({ label: '2.0.0' })
+  await page.getByText('Preview Pack Migration', { exact: true }).click()
+  await page.getByRole('combobox', { name: 'Current Pack Version', exact: true }).selectOption({ label: 'example.table 1.0.0' })
+  await page.getByRole('combobox', { name: 'Target Pack Version', exact: true }).selectOption({ label: '2.0.0' })
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download pre-migration backup', exact: true }).click()
+  await page.getByRole('button', { name: 'Download Pre-Migration Backup', exact: true }).click()
   await download
 
   const other = await context.newPage()
@@ -272,7 +272,7 @@ test('a pre-migration backup from an earlier character revision cannot authorize
   await expect(other.getByLabel('Action Points', { exact: true })).toHaveValue('1')
 
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Apply migration', exact: true }).click()
+  await page.getByRole('button', { name: 'Apply Migration', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('This character changed in another tab.')
   await page.getByRole('button', { name: 'Discard Draft', exact: true }).click()
   await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('1')
@@ -301,17 +301,17 @@ test('an installed pack conflict added after preview prevents the whole backup r
   await page.goto('/')
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
   await context.setOffline(true)
-  await page.getByLabel('Restore from a JSON backup').setInputFiles({
+  await page.getByLabel('Restore from a JSON Backup').setInputFiles({
     name: 'character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   })
   await expect(page.getByText('2 pack versions will be installed.', { exact: true })).toBeVisible()
-  const restore = page.getByRole('button', { name: 'Restore backup', exact: true })
+  const restore = page.getByRole('button', { name: 'Restore Backup', exact: true })
   await expect(restore).toBeEnabled()
 
   const other = await context.newPage()
   await other.goto(new URL('/#/system/packs', page.url()).href)
   const conflicting = { ...shared, tags: [{ ...shared.tags[0], ruleText: 'Competing version content.' }] }
-  await (await preview(other, conflicting)).getByRole('button', { name: 'Install pack', exact: true }).click()
+  await (await preview(other, conflicting)).getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(other.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
 
   await restore.click()

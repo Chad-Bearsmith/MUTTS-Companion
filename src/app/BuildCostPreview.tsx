@@ -3,7 +3,7 @@ import type { CostBreakdown } from '../library/build-cost'
 export function BuildCostPreview({ cost }: { cost: CostBreakdown }) {
   return (
     <details className="sheet-item">
-      <summary>Cost breakdown{cost.total === null ? ' · Table review' : ` · ${cost.total} ${cost.unit}`}</summary>
+      <summary>Cost Breakdown{cost.total === null ? ' · Table Review' : ` · ${cost.total} ${cost.unit}`}</summary>
       <div className="sheet-fields">
         <ul className="cost-lines">
           {cost.lines.map(({ id, label, amount, note }) => (

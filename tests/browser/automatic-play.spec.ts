@@ -3,9 +3,11 @@ import type { Locator } from '@playwright/test'
 
 async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
-  await skill.getByRole('combobox', { name: 'Library Tag', exact: true }).selectOption(id)
+  const picker = skill.getByRole('combobox', { name: 'Library Tag', exact: true })
+  await picker.selectOption(id)
+  const label = (await picker.locator('option:checked').textContent())!.split(' · ')[0].trim()
   await skill.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-  await skill.locator('.tag-editor').last().locator(':scope > summary').click()
+  await skill.locator('.tag-editor > summary').and(skill.getByText(label, { exact: true })).click()
 }
 
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
@@ -31,7 +33,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
     await skill.getByLabel('Skill Name', { exact: true }).fill(name)
     await skill.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
     await skill.getByLabel('Build Points', { exact: true }).fill(bp)
-    return build.locator(':scope > details').filter({ has: page.getByText(name, { exact: true }) })
+    return build.locator(':scope > details').filter({ has: page.locator('summary').filter({ hasText: `${name} [${kind}]` }) })
   }
   const strike = await newSkill('Strike', '50')
   await addTag(strike, 'effect.attack')
@@ -53,7 +55,10 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
-  await expect(build.locator(':scope > details > summary')).toHaveText(['Lunge', 'Strike', 'Training'])
+  await expect(build.locator(':scope > details > summary')).toHaveText([
+    /Lunge \[Action\].*\[Attack\].*\[2 Uses\]/, /Strike \[Action\].*\[Attack\].*\[3 Charges\]/,
+    'Training [Passive] – Magnitude 3 [Boost Attack]',
+  ])
   await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
@@ -67,7 +72,11 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await newFlaw.getByLabel('Flaw Name', { exact: true }).pressSequentially('A Manual Flaw')
   await expect(newFlaw.getByLabel('Flaw Name', { exact: true })).toHaveValue('A Manual Flaw')
   await flaws.getByRole('heading', { name: 'Flaws', exact: true }).click()
-  await expect(flaws.locator(':scope > details > summary')).toHaveText(['A Manual Flaw', 'Sluggish'])
+  await expect(flaws.locator(':scope > details > summary')).toHaveText([
+    'A Manual Flaw [Flaw] – Magnitude —', 'Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]',
+  ])
+  await page.getByText('Optional Override Settings', { exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   for (const name of ['120 Health', '450 Stamina']) {
@@ -110,9 +119,9 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const flawsHeading = page.getByRole('heading', { name: 'Flaws', exact: true })
   expect((await banes.boundingBox())!.y).toBeGreaterThan((await flawsHeading.boundingBox())!.y)
   expect((await boons.boundingBox())!.y).toBeGreaterThan((await banes.boundingBox())!.y)
-  await expect(banes.getByRole('heading', { name: 'Static Banes (1)', exact: true })).toBeVisible()
+  await expect(banes.getByRole('heading', { name: 'Static Banes', exact: true })).toBeVisible()
   await expect(flaws.locator('summary').first()).toContainText('A Manual Flaw')
-  await expect(boons.getByRole('heading', { name: 'Static Boons (1)', exact: true })).toBeVisible()
+  await expect(boons.getByRole('heading', { name: 'Static Boons', exact: true })).toBeVisible()
   const boon = boons.getByRole('group', { name: 'Boost Attack', exact: true })
   const active = boon.getByRole('checkbox', { name: 'Active · Boost Attack', exact: true })
   await expect(active).toBeChecked()

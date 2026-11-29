@@ -19,7 +19,7 @@ export function CharacterPackSelection({ selected, installed, issues, loadFailed
   const packIds = new Set([...(installed?.map(({ manifest }) => manifest.packId) ?? []), ...selected.map(({ packId }) => packId)])
   return (
     <details className="sheet-item">
-      <summary>Content Packs{selected.length > 0 ? ` · ${selected.length} selected` : ''}{issues.length > 0 ? ' · Review needed' : ''}</summary>
+      <summary>Content Packs{selected.length > 0 ? ` · ${selected.length} selected` : ''}{issues.length > 0 ? ' · Review Needed' : ''}</summary>
       <div className="sheet-fields">
         <p>Choose versions for Add Tag. Existing Tags keep their exact links.</p>
         {loadFailed ? <p role="alert">Could not load installed packs. Reopen Build to retry.</p> :

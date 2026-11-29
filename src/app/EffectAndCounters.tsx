@@ -223,7 +223,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   )
 }
 
-function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic }: {
+function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true }: {
   state: EntityPlay
   edit: EditEntity
   targets: Targets
@@ -231,6 +231,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   sources: readonly string[]
   kind: Effect['kind']
   isStatic: boolean
+  canAdd?: boolean
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic), effectDisplayName)
@@ -247,15 +248,15 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
 
   return (
     <section className="sheet-group">
-      <h3>{singular}s{effects.length > 0 && ` (${effects.length})`}</h3>
+      <h3>{singular}s</h3>
       <div className="sheet-fields">
         {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources}
           update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
           } />)}
-        <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
-          onClick={() => setAdding(!adding)}>Add {singular}</button>
-        {adding && <AddConditionPrompt id={promptId} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
+        {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
+          onClick={() => setAdding(!adding)}>Add {singular}</button>}
+        {canAdd && adding && <AddConditionPrompt id={promptId} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
           edit((current) => ({ ...current, effects: [...current.effects, effect] }))
           setAdding(false)
         }} />}
@@ -264,13 +265,13 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   )
 }
 
-export function Conditions({ state, edit, targets, bindings, sources }: {
-  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
+export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons }: {
+  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]; showStaticAddButtons: boolean
 }) {
   return (['Bane', 'Boon'] as const).map((kind) => (
     <section key={kind} className="sheet-fields" aria-labelledby={`conditions-${kind}`}>
       <h2 id={`conditions-${kind}`}>{kind}s</h2>
-      <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic />
+      <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic canAdd={showStaticAddButtons} />
       <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={false} />
     </section>
   ))

@@ -175,7 +175,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
       <h2 id="backups-title">Backups</h2>
       <ExportBackupButton label="Export Library" />
 
-      <label htmlFor="backup-file">Restore from a JSON backup</label>
+      <label htmlFor="backup-file">Restore from a JSON Backup</label>
       <input
         id="backup-file"
         type="file"
@@ -193,11 +193,11 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
 
       {preview && (
         <section className="restore-preview" aria-labelledby="restore-title">
-          <h3 id="restore-title">Restore preview</h3>
+          <h3 id="restore-title">Restore Preview</h3>
           <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
           {!!preview.backup.contentPacks?.length && (
             <section aria-labelledby="restore-packs-title">
-              <h4 id="restore-packs-title">Content Packs in this backup</h4>
+              <h4 id="restore-packs-title">Content Packs in this Backup</h4>
               <ul>
                 {preview.backup.contentPacks.map((pack) => {
                   const { displayName, packId, contentVersion } = pack.manifest
@@ -237,8 +237,8 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
                         className="secondary-button"
                         disabled={busy !== null}
                         onClick={() => void exportExisting(existing)}
-                        aria-label={`Export saved version of ${existing.name}`}
-                      >Export saved version</button>
+                        aria-label={`Export Saved Version of ${existing.name}`}
+                      >Export Saved Version</button>
                     </>
                   ) : <p>Will add as a new character.</p>}
                 </li>
@@ -254,7 +254,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
           <div className="backup-actions">
             {preview.entries.length > 0 && (
               <button type="button" className="primary-button" disabled={busy !== null || preview.packPlan.issues.length > 0} onClick={restore}>
-                {busy === 'restoring' ? 'Restoring…' : replacements ? 'Restore and replace selected' : 'Restore backup'}
+                {busy === 'restoring' ? 'Restoring…' : replacements ? 'Restore & Replace Selected' : 'Restore Backup'}
               </button>
             )}
             <button
@@ -265,7 +265,7 @@ export function Backups({ onRestore }: { onRestore: (records: Character[]) => vo
                 setPreview(null)
                 setError('')
               }}
-            >Cancel preview</button>
+            >Cancel Preview</button>
           </div>
         </section>
       )}

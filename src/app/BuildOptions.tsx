@@ -54,7 +54,7 @@ export function CharacterArt({ art, description, onChange, onDescriptionChange, 
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
           onChange={(event) => void select(event.currentTarget)} />
       </label>
-      {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove art</button>}
+      {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove Art</button>}
       {error && <p className="notice" role="alert">{error}</p>}
       <label>Description
         <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
@@ -81,27 +81,29 @@ export function BuildCounters({ state, skill, activeSkills, onChange }: {
   return (
     <div className="sheet-fields">
       {names.sort(counters).map((tracker) => (
-        <fieldset className="tag-fields sheet-fields" key={tracker.id} {...names.events(tracker)}>
-          <legend>{tracker.name || 'New counter'}</legend>
-          {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
-          <label>Counter name
-            <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
-          </label>
-          <label>Reset scope
-            <select value={tracker.scope} onChange={(event) => {
-              const scope = resetScopes.find((value) => value === event.target.value)
-              if (scope) update({ ...tracker, scope })
-            }}>
-              {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
-            </select>
-          </label>
-          <PlayNumber live label="Reset value" value={tracker.resetTo ?? 0}
-            onChange={(resetTo) => update({ ...tracker, resetTo })}
-            onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />
-          <button className="secondary-button" type="button" onClick={() =>
-            onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
-          }>Remove counter</button>
-        </fieldset>
+        <details className="sheet-item counter-editor" key={tracker.id} {...names.events(tracker)}>
+          <summary>{tracker.name || 'New Counter'}</summary>
+          <div className="sheet-fields">
+            {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
+            <label>Counter Name
+              <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
+            </label>
+            <label>Reset Scope
+              <select value={tracker.scope} onChange={(event) => {
+                const scope = resetScopes.find((value) => value === event.target.value)
+                if (scope) update({ ...tracker, scope })
+              }}>
+                {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
+              </select>
+            </label>
+            <PlayNumber live label="Reset Value" value={tracker.resetTo ?? 0}
+              onChange={(resetTo) => update({ ...tracker, resetTo })}
+              onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />
+            <button className="secondary-button" type="button" onClick={() =>
+              onChange({ ...state, trackers: state.trackers.filter(({ id }) => id !== tracker.id) })
+            }>Remove Counter</button>
+          </div>
+        </details>
       ))}
       <div><button className="secondary-button" type="button" onClick={() => {
         const tracker: SkillTracker = { id: crypto.randomUUID(), name: '', skillId, skillName: skill?.name ?? '', count: 0, scope: 'Manual' }

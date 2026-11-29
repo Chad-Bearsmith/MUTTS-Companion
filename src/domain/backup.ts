@@ -9,7 +9,7 @@ import { ContentPackError, validateContentPack, versionKey } from '../library/co
 import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 11
+const schemaVersion = 12
 const maxBytes = 32 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
