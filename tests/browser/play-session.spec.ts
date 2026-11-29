@@ -125,7 +125,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   await skills.getByLabel('Counter Name').fill('Uses')
   await skills.getByLabel('Reset Scope').selectOption('Persistent')
   await page.getByText('Optional Overrides', { exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Add Static Bane/Boon Buttons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet' }).click()
 
   await enterNumber(page, 'Action Points', '6')
@@ -271,7 +271,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await restored.getByRole('link', { name: '← Keeper' }).click()
     await restored.getByRole('link', { name: 'Build', exact: true }).click()
     await restored.getByText('Optional Overrides', { exact: true }).click()
-    await restored.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).uncheck()
+    await restored.getByRole('checkbox', { name: 'Add Static Bane/Boon Buttons', exact: true }).uncheck()
     await restored.getByRole('button', { name: 'Save Sheet', exact: true }).click()
     await expect(restored.getByRole('button', { name: /^Add Static (Bane|Boon)$/ })).toHaveCount(0)
     await expect(restored.getByRole('group', { name: 'Fatigue', exact: true })).toBeVisible()

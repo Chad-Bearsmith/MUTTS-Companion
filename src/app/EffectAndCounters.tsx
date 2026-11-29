@@ -247,9 +247,9 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   }
 
   return (
-    <section className="sheet-group">
+    <section className="sheet-group condition-group">
       <h3>{singular}s</h3>
-      <div className="sheet-fields">
+      {(effects.length > 0 || canAdd) && <div className="sheet-fields">
         {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources}
           update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
@@ -260,7 +260,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
           edit((current) => ({ ...current, effects: [...current.effects, effect] }))
           setAdding(false)
         }} />}
-      </div>
+      </div>}
     </section>
   )
 }
@@ -269,7 +269,7 @@ export function Conditions({ state, edit, targets, bindings, sources, showStatic
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]; showStaticAddButtons: boolean
 }) {
   return (['Bane', 'Boon'] as const).map((kind) => (
-    <section key={kind} className="sheet-fields" aria-labelledby={`conditions-${kind}`}>
+    <section key={kind} className="sheet-fields condition-sections" aria-labelledby={`conditions-${kind}`}>
       <h2 id={`conditions-${kind}`}>{kind}s</h2>
       <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic canAdd={showStaticAddButtons} />
       <ConditionGroup state={state} edit={edit} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={false} />

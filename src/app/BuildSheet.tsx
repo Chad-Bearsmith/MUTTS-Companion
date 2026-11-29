@@ -30,7 +30,7 @@ import { CatalogTagPicker } from './CatalogTagPicker'
 import { CharacterPackSelection } from './CharacterPackSelection'
 import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
-import { NestedCostBinding } from './NestedCostBinding'
+import { NestedCostBinding, withNestedBinding } from './NestedCostBinding'
 import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
@@ -83,7 +83,7 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   const definition = localTag || findLinkedTag(coreReference, tag)
   const parameters = definition?.parameters ?? []
   const cost = editableTagCost(coreReference, tag, installed)
-  const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Use printed credit'
+  const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Approved Cost'
   const confirmCredit = definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
     definition.id === 'range.self-only')
   // A backup can omit a binding. Show an empty field until the player enters a value.
@@ -101,7 +101,7 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   return (
     <details className="sheet-item tag-editor" {...draftEvents}>
       <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
-      <fieldset className="tag-fields">
+      <fieldset className="tag-fields sheet-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
         <div className="sheet-grid">
           <label>Name
@@ -135,17 +135,8 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
           if (definition && parameter && !tag.variables.some((item, i) => i !== index && item.name === variable.name)) {
             if (parameter.name === 'X' && parameter.kind === 'tag' && reference?.packId === coreReference.manifest.id && usesNestedCost(definition.id)) {
               return <NestedCostBinding key={parameter.name} parameter={parameter} value={variable.value} nested={tag.nestedTag}
-                suggestions={buildBindingNames(parameter, definition, bindings)} changeText={(value) => changeVariable(index, { ...variable, value })} changeTag={(nestedTag) => {
-                  const next = { ...tag }
-                  if (nestedTag) next.nestedTag = nestedTag
-                  else {
-                    if (tag.nestedTag) next.variables = [
-                      ...tag.variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) },
-                    ]
-                    delete next.nestedTag
-                  }
-                  onChange(next)
-                }} />
+                suggestions={buildBindingNames(parameter, definition, bindings)}
+                onChange={(value, nestedTag) => onChange(withNestedBinding(tag, value, nestedTag))} />
             }
             return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
               suggestions={buildBindingNames(parameter, definition, bindings)}
@@ -201,10 +192,11 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   )
 }
 
-function TagList({ tags, categories, functionTag, onChange }: {
+function TagList({ tags, categories, functionTag, flaw = false, onChange }: {
   tags: ManualTag[]
   categories: readonly TagCategory[]
   functionTag?: SkillFunction
+  flaw?: boolean
   onChange: Change<ManualTag[]>
 }) {
   const drafts = useDraftOrder<ManualTag>()
@@ -217,6 +209,7 @@ function TagList({ tags, categories, functionTag, onChange }: {
         />
       ))}
       <CatalogTagPicker categories={categories} functionTag={functionTag}
+        buttonLabel={flaw ? 'Add Flaw Tag' : undefined} customButtonLabel={flaw ? 'Add Custom Flaw Tag' : undefined}
         onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => onChange([...tags, newTag()])}
       />
     </>
@@ -283,6 +276,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
           delete next.gmApprovedNegativeCost
           onChange(next)
         }} />
+        <hr className="sheet-divider" />
         <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
         <BuildCostPreview cost={cost} tags={tags} />
         {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
@@ -309,7 +303,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
   const magnitude = flawStaticMagnitude(flaw, cost)
   const tags = orderedTags(flaw.tags, ['Flaw'])
   return (
-    <details className="sheet-item" {...draftEvents}>
+    <details className="sheet-item flaw-editor" {...draftEvents}>
       <summary>{flawLabel(flaw, tags, magnitude)}</summary>
       <div className="sheet-fields">
         <div className="sheet-grid">
@@ -323,19 +317,20 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents }: {
           <textarea value={flaw.description} onChange={(event) => onChange({ ...flaw, description: event.target.value })} />
         </label>
         <hr className="sheet-divider" />
-        <TagList tags={flaw.tags} categories={['Flaw']} onChange={(tags) => onChange({ ...flaw, tags })} />
+        <TagList tags={flaw.tags} categories={['Flaw']} flaw onChange={(tags) => onChange({ ...flaw, tags })} />
         {flaw.bane ? (
           <TagFields tag={flaw.bane}
             onChange={(bane) => onChange({ ...flaw, bane })}
             onRemove={() => onChange({ ...flaw, bane: null })}
           />
         ) : (
-          <section className="sheet-fields" aria-label="Bane Tag">
+          <div className="sheet-fields" role="region" aria-label="Bane Tag">
             <CatalogTagPicker categories={['Bane']} buttonLabel="Add Bane Tag" customButtonLabel="Add Custom Bane Tag"
               onCopy={(bane) => onChange({ ...flaw, bane })} onAddCustom={() => onChange({ ...flaw, bane: newTag('Bane') })}
             />
-          </section>
+          </div>
         )}
+        <hr className="sheet-divider" />
         <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
         <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
         <hr className="sheet-divider" />
@@ -634,7 +629,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                   checked={entity.autonomousOverride}
                   onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
               </>}
-              <Check label="Show Static Add Buttons" caption="Show Static Add Buttons"
+              <Check label="Add Static Bane/Boon Buttons" caption="Add Static Bane/Boon Buttons"
                 checked={(entity ?? sheet).showStaticAddButtons === true} onChange={(showStaticAddButtons) => {
                   if (entity) updateEntity({ ...entity, showStaticAddButtons })
                   else setSheet({ ...sheet, showStaticAddButtons })

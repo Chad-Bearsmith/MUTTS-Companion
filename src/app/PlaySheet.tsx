@@ -161,7 +161,7 @@ export function PlaySheet({ character, independent, onChange }: {
         {art && description && <hr className="portrait-divider" />}
         {description && <p className="sheet-description">{description}</p>}
       </section>}
-      <div className="sheet-grid compact-play-grid">
+      <div className="sheet-grid compact-play-grid universal-strip">
         <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}

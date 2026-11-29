@@ -9,7 +9,7 @@ export function textSuggestions(values: readonly string[]): Suggestion[] {
 }
 
 export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, preFiltered = false, noResults,
-  placeholder, required, describedBy, invalid }: {
+  filterValue, placeholder, required, describedBy, invalid }: {
   label: string
   value: string
   choices: readonly Suggestion[]
@@ -19,6 +19,7 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   selectOnly?: boolean
   preFiltered?: boolean
   noResults?: string
+  filterValue?: string
   placeholder?: string
   required?: boolean
   describedBy?: string
@@ -30,7 +31,7 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   const [active, setActive] = useState(-1)
   const selected = selectOnly && value ? choices.find((choice) => choice.value === value) : undefined
   const text = selectOnly ? query ?? selected?.label ?? '' : value
-  const search = (selectOnly ? query ?? '' : value).trim().toLocaleLowerCase()
+  const search = (selectOnly ? query ?? '' : filterValue ?? value).trim().toLocaleLowerCase()
   const matches = open ? alphabetical(preFiltered ? choices : choices.filter(({ label, detail }) =>
     `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search)), ({ label }) => label) : []
   const expanded = matches.length > 0

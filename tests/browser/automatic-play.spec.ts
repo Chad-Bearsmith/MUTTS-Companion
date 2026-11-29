@@ -24,6 +24,9 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('group', { name: 'Stamina', exact: true })
     .getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('450')
   const build = page.getByRole('region', { name: 'Skills', exact: true })
+  await expect(build.getByRole('heading', { name: 'Skills', exact: true })).toHaveCSS('text-align', 'center')
+  await expect(build).toHaveCSS('border-top-width', '0px')
+  expect(await build.evaluate((section) => getComputedStyle(section, '::before').borderTopWidth)).toBe('1px')
   async function newSkill(name: string, bp: string, kind = 'Action') {
     await build.getByRole('button', { name: 'Add Skill', exact: true }).click()
     await expect(build.locator(':scope > details').last()).not.toHaveAttribute('open')
@@ -61,6 +64,12 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
+  for (const kind of ['Flaw', 'Bane']) {
+    const add = await flaws.getByRole('button', { name: `Add ${kind} Tag`, exact: true }).boundingBox()
+    const custom = await flaws.getByRole('button', { name: `Add Custom ${kind} Tag`, exact: true }).boundingBox()
+    expect(add!.y).toBe(custom!.y)
+    expect(add!.x + add!.width).toBeLessThan(custom!.x)
+  }
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await chooseLibraryTag(flaws, 'flaw-bane.hinder-initiative')
   await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
@@ -75,9 +84,10 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
     'A Manual Flaw [Flaw] – Magnitude —', 'Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]',
   ])
   await page.getByText('Optional Overrides', { exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Show Static Add Buttons', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Add Static Bane/Boon Buttons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
+  await expect(page.locator('.universal-strip')).toHaveCSS('border-top-width', '1px')
   for (const name of ['120 Health', '450 Stamina']) {
     const heading = page.getByRole('heading', { name, exact: true })
     await expect(heading).toBeVisible()
@@ -98,7 +108,9 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const skillsHeading = page.getByRole('heading', { name: 'Skills', exact: true })
   const actionHeading = page.getByRole('heading', { name: 'Action', exact: true })
   await expect(skillsHeading).toHaveCSS('text-decoration-line', 'underline')
+  await expect(skillsHeading).toHaveCSS('text-align', 'center')
   await expect(actionHeading).toHaveCSS('text-decoration-line', 'underline')
+  await expect(actionHeading).not.toHaveCSS('text-align', 'center')
   await expect(strikeRow.locator('summary')).toHaveCSS('text-decoration-line', 'none')
   await expect(strikeRow.locator('summary')).toHaveCSS('color', await skillsHeading.evaluate((heading) => getComputedStyle(heading).color))
   await expect(page.getByRole('region', { name: 'Skills', exact: true }).locator('.skill-card summary').first()).toContainText('Lunge [Action]')
@@ -165,7 +177,12 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await banePrompt.getByRole('textbox', { name: 'Variable X', exact: true }).fill('Protect the bridge')
   await banePrompt.getByRole('button', { name: 'Confirm Add Bane', exact: true }).click()
   await expect(banePrompt).toHaveCount(0)
-  await expect(banes.getByRole('group', { name: 'Compel Protect the bridge', exact: true })).toBeVisible()
+  const compel = banes.getByRole('group', { name: 'Compel Protect the bridge', exact: true })
+  await compel.locator('summary').click()
+  const edit = await compel.getByRole('button', { name: 'Edit Bane', exact: true }).boundingBox()
+  const remove = await compel.getByRole('button', { name: 'Remove Bane', exact: true }).boundingBox()
+  expect(edit!.y).toBe(remove!.y)
+  expect(edit!.x + edit!.width).toBeLessThan(remove!.x)
 
   for (const kind of ['Boon', 'Static Boon']) {
     const add = boons.getByRole('button', { name: `Add ${kind}`, exact: true })
