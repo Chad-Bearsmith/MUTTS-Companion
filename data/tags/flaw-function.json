@@ -1,0 +1,19 @@
+[
+  {
+    "id": "flaw.function",
+    "label": "Flaw",
+    "category": "Function",
+    "contexts": [
+      "Flaw"
+    ],
+    "functions": [
+      "Flaw"
+    ],
+    "cost": {
+      "kind": "inherent"
+    },
+    "parameters": [],
+    "summary": "Every Flaw has this Function Tag. Build the Flaw with Flaw Points and choose one Bane Tag.",
+    "section": "Flaw Function Tags"
+  }
+]

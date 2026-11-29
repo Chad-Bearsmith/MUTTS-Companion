@@ -1,0 +1,161 @@
+[
+  {
+    "id": "range.self-only",
+    "label": "Self Only",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": -20,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "A Reaction with this Tag targets only you. It cannot have a second Range Tag.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.self",
+    "label": "Self",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 0,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "You are an eligible target.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.same-zone",
+    "label": "0",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "You and anyone in your Combat Zone are eligible targets.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.distance-1",
+    "label": "1",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Target someone exactly 1 Combat Zone away.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.distance-2",
+    "label": "2",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Target someone exactly 2 Combat Zones away.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.distance-3",
+    "label": "3",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Target someone exactly 3 Combat Zones away.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.distance-4",
+    "label": "4",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 5,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Target someone exactly 4 Combat Zones away.",
+    "section": "Range Tags"
+  },
+  {
+    "id": "range.any",
+    "label": "Any",
+    "category": "Range",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action",
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Target someone in any Combat Zone. Any is the Range Tag available when Stunting.",
+    "section": "Range Tags"
+  }
+]

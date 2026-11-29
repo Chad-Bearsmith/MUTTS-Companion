@@ -1,0 +1,59 @@
+[
+  {
+    "id": "expertise.broad",
+    "label": "Broad",
+    "category": "Expertise",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Expertise"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Covers a broad set of capabilities.",
+    "section": "Expertise Tags"
+  },
+  {
+    "id": "expertise.limited",
+    "label": "Limited",
+    "category": "Expertise",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Expertise"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 25,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Covers a limited set of capabilities.",
+    "section": "Expertise Tags"
+  },
+  {
+    "id": "expertise.specific",
+    "label": "Specific",
+    "category": "Expertise",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Expertise"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 0,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Covers one specific capability.",
+    "section": "Expertise Tags"
+  }
+]

@@ -8,6 +8,7 @@ import { CharacterChangedError, createCharacter, deleteCharacter, duplicateChara
 import { Backups } from './Backups'
 import { BuildSheet } from './BuildSheet'
 import { CharacterActions, PlaySheet } from './PlaySheet'
+import { SystemReference } from './SystemReference'
 import { PlayReference } from './PlayReference'
 import { PlayControls } from './PlayControls'
 import { OfflineStatus } from './OfflineStatus'
@@ -91,6 +92,7 @@ export function App() {
   const [activeId, route, independentId, independentMode] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isReference = hash === '#/help'
+  const isSystem = hash === '#/system'
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const active = characters?.find((character) => character.id === activeId)
@@ -114,7 +116,7 @@ export function App() {
 
   useEffect(() => {
     if (ready) heading.current?.focus()
-  }, [activeId, independentId, isReference, editing, ready])
+  }, [activeId, independentId, isReference, isSystem, editing, ready])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -203,10 +205,10 @@ export function App() {
           </a>
         )}
         <h1 ref={heading} tabIndex={-1}>
-          {isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
+          {isSystem ? 'System' : isReference ? 'Rules & help' : independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? (activeId ? 'Character' : 'Characters'))}
         </h1>
 
-        {isReference ? <PlayReference /> : loadError ? (
+        {isSystem ? <SystemReference /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
             <p role="alert">Could not open local storage on this device.</p>
             <button className="primary-button" onClick={() => {
@@ -268,7 +270,7 @@ export function App() {
           </>
         )}
         <footer>
-          <a href="#/help">Rules &amp; help</a>
+          <nav className="footer-links" aria-label="Reference"><a href="#/help">Rules &amp; help</a><a href="#/system">System</a></nav>
           <p>Characters are stored in this browser. Clearing site data can remove them.</p>
         </footer>
       </main>

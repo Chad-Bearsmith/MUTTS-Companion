@@ -1,0 +1,114 @@
+[
+  {
+    "id": "function.action",
+    "label": "Action",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Action"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "On your turn, spend 1 AP to use this Skill. Choose at least one Effect Tag and one Range Tag.",
+    "section": "Function Tags"
+  },
+  {
+    "id": "function.reaction",
+    "label": "Reaction",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Reaction"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Spend 1 AP to react to a trigger. Include a Trigger and a Range Tag, plus at least one Opposition or Effect Tag.",
+    "section": "Function Tags"
+  },
+  {
+    "id": "function.passive",
+    "label": "Passive",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Passive"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 10,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Applies at least one Boon to you. Enter a Static Magnitude for the Skill.",
+    "section": "Function Tags"
+  },
+  {
+    "id": "function.independent",
+    "label": "Independent",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Independent"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 50,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Represents an entity with its own sheet. This Skill uses Independent Tags.",
+    "section": "Function Tags"
+  },
+  {
+    "id": "function.expertise",
+    "label": "Expertise",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Expertise"
+    ],
+    "cost": {
+      "kind": "fixed",
+      "amount": 0,
+      "unit": "BP"
+    },
+    "parameters": [],
+    "summary": "Represents an area of expertise. Choose one Expertise Tag. Adding Unique or Restriction Tags requires GM approval.",
+    "section": "Function Tags"
+  },
+  {
+    "id": "function.universal",
+    "label": "Universal",
+    "category": "Function",
+    "contexts": [
+      "Skill"
+    ],
+    "functions": [
+      "Universal"
+    ],
+    "cost": {
+      "kind": "inherent"
+    },
+    "parameters": [],
+    "summary": "Built into Health and Stamina. Roll these Skills only when their rules call for it. Universal is their only Tag.",
+    "section": "Function Tags"
+  }
+]

@@ -286,3 +286,6 @@ footer { margin-top: 2rem; line-height: 1.5; }
 @media (max-width: 30rem) {
   .play-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.footer-links a { display: inline-flex; align-items: center; min-height: 44px; }

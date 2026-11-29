@@ -2,7 +2,7 @@
 
 A mobile-first, offline-first companion for in-person play of MUTTS (Modular Universal Tag-based Tabletop System). It complements physical dice and tabletop interaction rather than replacing them with a virtual tabletop.
 
-**Status:** The manual MVP candidate includes local characters, Build editing, Play trackers for characters and their Independent Skills, and JSON backup and restore.
+**Status:** The manual MVP candidate includes local characters, Build editing, Play trackers for characters and their Independent Skills, JSON backup and restore, and a searchable offline Tag reference.
 
 ## Run locally
 
