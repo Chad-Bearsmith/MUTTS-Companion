@@ -12,6 +12,4 @@
 
 **Verified Foundry Version: v14 Stable 12 (Build 370)**
 
-**Manifest URL: `N/A`**
-
-[Download a test build](https://github.com/Chad-Bearsmith/MUTTS-Companion/actions/workflows/foundry.yml) · [Installation and character exchange](apps/foundry/README.md)
+**Manifest URL** · <https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/public/system.json>

@@ -12,5 +12,7 @@
     "Item": {"skill": {}, "flaw": {}}
   },
   "languages": [{"lang": "en", "name": "English", "path": "en.json"}],
+  "manifest": "https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/public/system.json",
+  "download": "https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/releases/mutts-0.1.0.zip",
   "url": "https://github.com/Chad-Bearsmith/MUTTS-Companion"
 }

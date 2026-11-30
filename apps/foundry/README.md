@@ -2,11 +2,15 @@
 
 Version 0.1.0 was tested on Foundry VTT v14 Stable 12 (Build 370). The first build includes character and enemy Actor sheets, editable Skill and Flaw Items, shared BP and Skill Total calculations, and single-character exchange with the Companion.
 
-## Install the test build
+## Install in Foundry
 
-Download the versioned system ZIP from the **Package MUTTS Foundry system** Actions run. If GitHub wraps the artifact, unzip the artifact first to obtain `mutts-0.1.0.zip`. Stop Foundry, then extract the contents of the system ZIP into the user data directory at `Data/systems/mutts/`. Check that `system.json` sits directly inside `mutts/`. Restart Foundry and create a disposable world using **MUTTS**. A public manifest-install URL has yet to be published.
+In Foundry Setup, open **Game Systems → Install System**, paste the URL below into **Manifest URL**, and click **Install**. Then create a world using **MUTTS**.
+
+<https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/public/system.json>
 
 To build locally, use Node 24 and the `zip` command. Run `npm ci` at the repository root, followed by `npm run build:foundry`. The unpacked system is in `apps/foundry/dist/` and the ZIP and manifest are in `apps/foundry/artifacts/`.
+
+For a new public version, update the package and manifest versions and the manifest’s versioned download URL. Build the system and commit its ZIP under `apps/foundry/releases/` with the updated manifest. Keep previously published ZIPs available at their original URLs.
 
 ## Characters and Items
 
