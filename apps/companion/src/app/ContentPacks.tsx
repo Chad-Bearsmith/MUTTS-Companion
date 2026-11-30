@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import examplePackUrl from '../../../../data/examples/sheet-layout-pack.json?url&no-inline'
+import examplePackUrl from '../../examples/sheet-layout-pack.json?url&no-inline'
 import { ContentPackError, readContentPack, reviewPackInstallation, versionKey } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
 import { bundledPackEnvironment as environment } from '../library/core'

@@ -2,7 +2,8 @@
   "name": "mutts-workspace",
   "private": true,
   "workspaces": [
-    "apps/companion"
+    "apps/companion",
+    "packages/*"
   ],
   "engines": {
     "node": ">=24"

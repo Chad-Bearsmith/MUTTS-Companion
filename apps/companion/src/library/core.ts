@@ -1,5 +1,4 @@
-import conditions from '../../../../data/conditions/reference.json'
-import manifest from '../../../../data/manifest.json'
+import { conditions, manifest, tagFiles } from '@mutts/data'
 import { packLockKey } from '../domain/sheet'
 import type { CharacterSheet } from '../domain/sheet'
 import type { PlayState } from '../domain/play'
@@ -8,12 +7,7 @@ import type { ContentPack } from './content-pack'
 import { loadConditionReference } from './condition-reference'
 import { loadReferencePack } from './reference'
 
-const modules = import.meta.glob('../../../../data/tags/*.json', { eager: true, import: 'default' })
-const files = Object.fromEntries(Object.entries(modules).map(([path, data]) =>
-  [path.replace('../../../../data/', ''), data],
-))
-
-export const coreReference = loadReferencePack(manifest, files)
+export const coreReference = loadReferencePack(manifest, tagFiles)
 export const coreConditions = loadConditionReference(conditions)
 export const conditionPin = {
   packId: coreConditions.id, contentVersion: coreConditions.contentVersion, rulesRevision: coreConditions.rulesRevision,

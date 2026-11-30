@@ -40,7 +40,7 @@ On the phone you plan to use at the table, open the test build once and wait for
 - [ROADMAP.md](ROADMAP.md): incremental implementation and acceptance criteria.
 - [RULES_REVIEW.md](RULES_REVIEW.md): initial questions, examples and regression-test targets; not new rules.
 - [TAG_LIBRARY.md](TAG_LIBRARY.md): proposed Tag catalog, data packs, versioning, editor and implementation requirements.
-- [data/README.md](../data/README.md): reserved location for curated data and contributor workflow.
+- [packages/data/README.md](../packages/data/README.md): reserved location for curated data and contributor workflow.
 - [Original setup and Phase 0 brief](archive/START_HERE.md)
 
 The Companion runs independently of FoundryVTT. The [repository roadmap](ROADMAP.md) covers the planned Foundry system and shared packages.

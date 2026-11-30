@@ -1,10 +1,10 @@
+import { conditions as json } from '@mutts/data'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { findConditions, loadConditionReference } from '../src/library/condition-reference.ts'
 
-const json = JSON.parse(readFileSync(new URL('../../../data/conditions/reference.json', import.meta.url), 'utf8'))
 const reference = loadConditionReference(json)
 
 test('the condition catalog preserves the full Banes & Boons chapter and its source revision', () => {

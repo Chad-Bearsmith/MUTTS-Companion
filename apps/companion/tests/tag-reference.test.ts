@@ -1,3 +1,4 @@
+import { manifest, tagFiles as files } from '@mutts/data'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -8,13 +9,16 @@ import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
 import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
 import type { ManualTag, Skill } from '../src/domain/sheet.ts'
 
-const data = new URL('../../../data/', import.meta.url)
+const data = new URL('../../../packages/data/', import.meta.url)
 const fileIndex = readdirSync(new URL('tags/', data)).map((name) => `tags/${name}`)
-const files = Object.fromEntries(fileIndex.map((path) => [path, JSON.parse(readFileSync(new URL(path, data), 'utf8'))]))
-const manifest = JSON.parse(readFileSync(new URL('manifest.json', data), 'utf8'))
 const rules = readFileSync(new URL('../../../docs/RULES.md', import.meta.url), 'utf8')
 const pack = loadReferencePack(manifest, files)
 const { tags } = pack
+
+test('the bundled Tag index covers every manifest entry and category file', () => {
+  assert.deepEqual(Object.keys(files).sort(), [...manifest.files].sort())
+  assert.deepEqual(fileIndex.sort(), [...manifest.files].sort())
+})
 
 function linkedTag(id: string, bindings: Record<string, string> = {}): ManualTag {
   const definition = tags.find((tag) => tag.id === id)

@@ -87,7 +87,7 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
 
   await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
   await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
-  const example = JSON.parse(await readFile(new URL('../../../../data/examples/content-pack.json', import.meta.url), 'utf8'))
+  const example = JSON.parse(await readFile(new URL('../../examples/content-pack.json', import.meta.url), 'utf8'))
   const definition = { id: 'ally', name: 'Ally', plural: 'Allies', base: 'enemy' }
   const pack = { ...example, schemaVersion: 2, tags: [], conditions: [], sheetTypes: [definition] }
   await page.getByLabel('Content Pack File').setInputFiles({ name: 'allies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

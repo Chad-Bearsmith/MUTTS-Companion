@@ -11,7 +11,7 @@ import { loadConditionReference } from '../src/library/condition-reference.ts'
 import { loadReferencePack, tagSnapshot } from '../src/library/reference.ts'
 import { modifiedTotal } from '../src/library/skill-totals.ts'
 
-const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../data/${file}`, import.meta.url), 'utf8'))
+const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../packages/data/${file}`, import.meta.url), 'utf8'))
 const manifest = read('manifest.json')
 const pack = loadReferencePack(manifest, Object.fromEntries(manifest.files.map((file: string) => [file, read(file)])))
 const conditions = loadConditionReference(read('conditions/reference.json'))

@@ -10,7 +10,7 @@ import { migrationTagKey, preparePackMigration, previewPackMigration } from '../
 import { referenceCost } from '../src/library/reference.ts'
 import type { ReferenceTag } from '../src/library/reference.ts'
 
-const example = validateContentPack(JSON.parse(readFileSync(new URL('../../../data/examples/content-pack.json', import.meta.url), 'utf8')))
+const example = validateContentPack(JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8')))
 const { rulesRevision } = example.manifest
 const bundled = {
   rulesRevision,

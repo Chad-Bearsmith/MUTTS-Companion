@@ -7,7 +7,7 @@ import { collectBackupPacks, planBackupPackRestore } from '../src/library/backup
 import { validateContentPack } from '../src/library/content-pack.ts'
 import type { ContentPack } from '../src/library/content-pack.ts'
 
-const example = validateContentPack(JSON.parse(readFileSync(new URL('../../../data/examples/content-pack.json', import.meta.url), 'utf8')))
+const example = validateContentPack(JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8')))
 const { rulesRevision } = example.manifest
 const bundled = {
   rulesRevision,
