@@ -1,3 +1,4 @@
+import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
@@ -71,7 +72,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         if (!now) throw new Error('This Skill has changed.')
         const base = statistics(now,current).value
         const recipient = skill.universal ? {...health,tags:now.tags} : now
-        return {base,...adjusted(base,recipient,entityPlay(current.characters[0].play,currentEntry.id).effects,context)}
+        const state = entityPlay(current.characters[0].play,currentEntry.id)
+        return {base,profile:rollProfile(skill.universal ? {id:health.id} : now,state),...adjusted(base,recipient,state.effects,context)}
       })
     }
     const root = await sheetElement('item',{

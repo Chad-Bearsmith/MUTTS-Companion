@@ -1,0 +1,38 @@
+.mutts-chat {
+  --mc-paper:#fffcf6; --mc-ink:#29251f; --mc-muted:#60594f; --mc-line:#d5cec1; --mc-chip:#eee9df;
+  --mc-win:#215742; --mc-win-bg:#e5f0e7; --mc-loss:#792e3c; --mc-loss-bg:#f6e7e7;
+  background:var(--mc-paper); color:var(--mc-ink); border:1px solid var(--mc-line); border-radius:6px;
+  padding:11px; display:grid; gap:7px; font:13px/1.35 "Open Sans",system-ui,sans-serif; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums; text-shadow:none;
+}
+.theme-dark .mutts-chat {
+  --mc-paper:#252421; --mc-ink:#f5efe5; --mc-muted:#c5bdb1; --mc-line:#504b44; --mc-chip:#35322c;
+  --mc-win:#b1e4c6; --mc-win-bg:#263d32; --mc-loss:#ffc1c7; --mc-loss-bg:#462e33;
+}
+.mutts-chat .mc-title {font:600 23px/1.1 Georgia,serif;color:inherit;border:0;padding:0;margin:0}
+.mutts-chat .mc-kind {font-size:10px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--mc-muted)}
+.mutts-chat .mc-tags {display:flex;flex-wrap:wrap;gap:3px}
+.mutts-chat .mc-tags span {padding:1px 5px;background:var(--mc-chip);border-radius:3px;font-size:11px}
+.mutts-chat .mc-outcome {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-left:3px solid currentColor;border-radius:3px}
+.mutts-chat .mc-positive {background:var(--mc-win-bg);color:var(--mc-win)}
+.mutts-chat .mc-negative {background:var(--mc-loss-bg);color:var(--mc-loss)}
+.mutts-chat .mc-outcome strong,.mutts-chat .mc-outcome small {display:block}
+.mutts-chat .mc-outcome b {font:600 32px/1 Georgia,serif}
+.mutts-chat .mc-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mutts-chat .mc-metric {display:grid;grid-template-rows:1fr auto;padding:1px 6px}
+.mutts-chat .mc-metric + .mc-metric {border-left:1px solid var(--mc-line)}
+.mutts-chat .mc-metric strong {font-size:18px}
+.mutts-chat :is(.mc-metric small,.mc-mark,.mc-line small) {color:var(--mc-muted);font-size:11px}
+.mutts-chat details {border-top:1px solid var(--mc-line);padding-top:5px}
+.mutts-chat summary {cursor:pointer;font-weight:600}
+.mutts-chat .mc-line {display:grid;grid-template-columns:1fr auto;gap:0 5px;padding:4px 1px}
+.mutts-chat .mc-line small {grid-column:1/-1}
+.mutts-chat .mc-effect {display:grid;gap:3px;padding:7px;border:1px solid var(--mc-line);border-radius:4px;margin:6px 0}
+.mutts-chat label {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px}
+.mutts-chat input {width:62px;height:26px;color:var(--mc-ink);background:var(--mc-paper);border:1px solid var(--mc-line)}
+.mutts-chat button {color:var(--mc-ink);background:var(--mc-chip);border:1px solid var(--mc-line);font-weight:600;line-height:1.3;font-family:inherit;font-size:12px;white-space:normal;height:auto;min-height:27px}
+.mutts-chat details.mc-effect {display:block;margin:4px 0;padding:6px 8px}
+.mutts-chat .mc-effect summary b {float:right;margin-inline-start:6px}
+.mutts-chat .mc-effect[open] button {width:100%}
+.mutts-chat .mc-change {background:var(--mc-chip);color:var(--mc-ink)}
+.mutts-chat .mc-line b {text-align:end;overflow-wrap:anywhere;min-width:0}

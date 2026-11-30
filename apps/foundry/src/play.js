@@ -1,3 +1,4 @@
+import { resolutionView, resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, conditionResets, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -116,13 +117,13 @@ export function cardControls(parent) {
     const actor = globalThis.game.actors.get(recipient.value)
     const delta = Number(amount.value)
     if (!actor?.visible || !delta || !Number.isSafeInteger(delta)) throw new Error('Choose a recipient and a non-zero whole number.')
-    const label = el('p', `${actor.name}: ${resourceNames[resource.value]} ${delta > 0 ? '+' : ''}${delta}`)
+    const label = resourceView(resourceNames[resource.value],actor.name,delta)
     await CONFIG.ChatMessage.documentClass.create({ content: label.outerHTML,
       flags: { mutts: { resourceCard: { actorId: actor.id, resource: resource.value, delta } } } })
   }))
 }
 
-function resolveFromRoll(name) {
+function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   const dialog = sheetDialog('Resolve '+name)
   const choices = []
   for (const actor of globalThis.game.actors.filter(a => a.visible)) {
@@ -137,19 +138,31 @@ function resolveFromRoll(name) {
     ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record recovery'],
     ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
   ])
-  const amount = field(dialog,'Amount',1,'number')
+  if (proposal) { action.value = proposal.action; action.disabled = true }
+  const amount = field(dialog,proposal ? 'Amount to apply (editable)' : 'Amount',estimate ?? 1,'number')
   amount.removeAttribute('min')
   const source = field(dialog,'Effect source',name)
   const duration = choose(dialog,'Duration',[['temporary','Temporary'],['static','Static']])
   const binding = choose(dialog,'Condition binding',[])
   const variable = field(dialog,'Condition variable','')
+  function receiptKey() {
+    if (!cardKey) return undefined
+    return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
+  }
   async function update() {
+    const receiptId = receiptKey()
     const type = catalog.conditions.find(c => c.id === action.value)
     const targeted = type && /(?:boost|hinder)-x$/.test(type.id)
     duration.parentElement.hidden = source.parentElement.hidden = !type
     binding.parentElement.hidden = !targeted
     variable.parentElement.hidden = !type || targeted
     amount.parentElement.hidden = action.value === 'recover'
+    if (receiptId) {
+      const recipient = target.value ? await globalThis.fromUuid(target.value) : null
+      const applied = recipient?.getFlag('mutts','appliedCards')?.[receiptId]
+      submit.disabled = Boolean(applied)
+      submit.textContent = applied ? 'Already applied to '+recipient.name : 'Apply to recipient'
+    }
     if (!targeted) return
     const doc = target.value && await globalThis.fromUuid(target.value)
     binding.replaceChildren(new Option('Choose a binding',''))
@@ -159,24 +172,29 @@ function resolveFromRoll(name) {
     for (const t of skillTargets(skills,entry)) binding.add(new Option(t.label,t.id))
   }
   action.onchange = target.onchange = update
-  update()
-  dialog.append(button('Apply to recipient',async () => {
+  const submit = button('Apply to recipient',async () => {
+    const receiptId = receiptKey()
     const doc = target.value && await globalThis.fromUuid(target.value)
     requireOwner(doc)
+    if (receiptId && doc.getFlag('mutts','appliedCards')?.[receiptId]) throw new Error('Already applied to this recipient.')
     const n = amount.valueAsNumber
-    if (action.value === 'recover') await recover(doc)
+    if (action.value === 'recover') await recover(doc,receiptId)
     else if (['damage','heal','ap'].includes(action.value)) {
       if (action.value !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
-      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n)
+      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n,receiptId)
     } else {
       if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a binding.')
       await applyCondition(doc,{definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',
         target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text})
+      if (receiptId) await doc.setFlag('mutts','appliedCards.'+receiptId,true)
       await enforceThreshold(doc)
     }
+    if (row) row.append(el('small',(proposal ? 'Applied' : action.selectedOptions[0].text+' applied')+' to '+doc.name))
     globalThis.ui.notifications.info('Applied to '+doc.name+'.')
     dialog.close()
-  }),button('Cancel',() => dialog.close()))
+  })
+  update()
+  dialog.append(submit,button('Cancel',() => dialog.close()))
   document.body.append(dialog)
   dialog.onclose = () => dialog.remove()
   dialog.showModal()
@@ -184,21 +202,55 @@ function resolveFromRoll(name) {
 
 export function registerCards() {
   Hooks.on('renderChatMessageHTML', (message, element) => {
+    const content = element.querySelector('.message-content')
+    if (!content || message.isContentVisible === false) return
     const rolled = message.getFlag('mutts','rolledSkill')
-    if (typeof rolled === 'string') element.querySelector('.message-content')?.append(button('Resolve an effect',() => resolveFromRoll(rolled)))
-    const card = message.getFlag('mutts', 'resourceCard')
-    if (!card || !Object.hasOwn(resourceNames, card.resource) || !Number.isSafeInteger(card.delta)) return
-    const actor = globalThis.game.actors.get(card.actorId)
-    if (!actor?.isOwner) return
-    const applied = actor.getFlag('mutts', 'appliedCards')?.[message.id]
-    const control = button(applied ? 'Applied' : 'Apply resource change', async () => {
-      await applyResource(actor, card.resource, card.delta, message.id)
-      control.replaceWith(el('span', 'Applied'))
-    })
-    control.disabled = Boolean(applied)
-    const confirmation = el('div', `${actor.name} · ${resourceNames[card.resource]} ${card.delta > 0 ? '+' : ''}${card.delta} `)
-    confirmation.append(control)
-    element.querySelector('.message-content')?.append(confirmation)
+    const r = message.getFlag('mutts','rollCard')
+    if (r && typeof rolled === 'string') {
+      const card = rollView(r)
+      if (r.fn !== 'Expertise' || r.effects.length) {
+        const pane = resolutionView(r,(effect,amount,index,row) =>
+          resolveFromRoll(rolled,effect,amount,effect ? message.id+'_'+index : message.id+'_manual',row ?? pane))
+        pane.addEventListener('toggle',() => {
+          if (!pane.open) return
+          const rows = pane.querySelectorAll('.mc-effect')
+          for (const actor of globalThis.game.actors.filter(a => a.visible)) {
+            for (const doc of [actor,...actor.items.filter(item => item.visible)]) {
+              const receipts = doc.getFlag('mutts','appliedCards')
+              if (!receipts) continue
+              for (const key of Object.keys(receipts)) {
+                const prefix = message.id+'_manual_'
+                if (!key.startsWith(prefix)) continue
+                const action = key.slice(prefix.length).replaceAll('_','.')
+                const label = catalog.conditions.find(c => c.id === action)?.label ??
+                  ({heal:'Reduce Damage',recover:'Recovery',...resourceNames})[action]
+                if (label) pane.append(el('small',label+' applied to '+doc.name))
+              }
+              rows.forEach((row,i) => {
+                if (receipts[message.id+'_'+i]) row.append(el('small','Applied to '+doc.name))
+              })
+            }
+          }
+        },{once:true})
+        card.append(pane)
+      }
+      content.replaceChildren(card)
+    } else if (typeof rolled === 'string') content.append(button('Resolve an effect',() => resolveFromRoll(rolled)))
+    const data = message.getFlag('mutts','resourceCard')
+    if (!data || !Object.hasOwn(resourceNames,data.resource) || !Number.isSafeInteger(data.delta)) return
+    const actor = globalThis.game.actors.get(data.actorId)
+    if (!actor?.visible) return
+    const card = resourceView(resourceNames[data.resource],actor.name,data.delta)
+    content.replaceChildren(card)
+    const applied = actor.getFlag('mutts','appliedCards')?.[message.id]
+    if (applied) card.append(el('small','Applied to '+actor.name))
+    else if (actor.isOwner) {
+      const control = button('Apply '+resourceNames[data.resource],async () => {
+        await applyResource(actor,data.resource,data.delta,message.id)
+        control.replaceWith(el('small','Applied to '+actor.name))
+      })
+      card.append(control)
+    }
   })
 }
 
@@ -385,12 +437,14 @@ async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,
   if (value.current || fixed) await doc.createEmbeddedDocuments('ActiveEffect', [effectSource(value, nextEffectOrder(doc))])
 }
 
-export async function recover(doc) {
+export async function recover(doc,receiptId) {
   requireOwner(doc)
   const { record, state, limits } = currentScope(doc)
   if (doc.type === 'enemy' && record.play.enemyDamageLocked) throw new Error('Recovery is locked.')
   if (limits.defeat !== null && state.damage >= limits.defeat) throw new Error('Reduce Damage below the Defeat Threshold first.')
   const stored = JSON.parse(doc.system.portable)
   storedState(doc, stored).defeated = false
-  await doc.update({ 'system.portable': JSON.stringify(stored) })
+  const changes = { 'system.portable': JSON.stringify(stored) }
+  if (receiptId) changes['flags.mutts.appliedCards.'+receiptId] = true
+  await doc.update(changes)
 }

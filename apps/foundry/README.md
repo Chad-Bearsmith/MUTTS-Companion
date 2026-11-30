@@ -54,3 +54,9 @@ The approved redesign is available in the development build for Foundry v14 Buil
 - Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save changes**.
 
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)
+
+### Roll cards in chat
+
+New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
+
+On combat rolls, expand **Resolve effects**, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Choose the recipient and confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.

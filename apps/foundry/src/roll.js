@@ -1,6 +1,7 @@
 import { el, button, choose, field, sheetDialog } from './controls.js'
 
-import { resolveRoll } from './dice.ts'
+import { rollView } from './chat-card.js'
+import { reverseDie, resolveRoll } from './dice.ts'
 
 export function rollDialog(actor, name, inspect, untrained = false) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
@@ -8,29 +9,37 @@ export function rollDialog(actor, name, inspect, untrained = false) {
   if (untrained) dialog.append(el('p','Skill Total 25'))
   const difficulty = field(dialog,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
+  const combat = ['Action','Reaction'].includes(inspect('ordinary').profile?.fn)
+  const stunt = combat && field(dialog,'Skill Stunting penalty (positive amount)',0,'number')
   const mode = choose(dialog,'Roll mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   const preview = el('p')
   preview.className = 'breakdown'
   function values() {
     const value = inspect(context?.value ?? 'ordinary')
     const delta = difficulty.valueAsNumber
-    const total = value.total === null ? null : value.total + delta
+    const total = value.total === null ? null : value.total + delta - (stunt ? stunt.valueAsNumber : 0)
     const lines = value.modifiers.map(m => m.name + ' ' + m.amount + ' (' + m.sources.join(', ') + ')')
-    return { total, summary: ['Base ' + (value.base ?? '—'), ...lines, 'Difficulty ' + (Number.isFinite(delta) ? delta : '—'), 'Adjusted ' + (Number.isSafeInteger(total) ? total : '—')].join(' · ') }
+    return { ...value,total, summary: ['Base ' + (value.base ?? '—'), ...lines, 'Difficulty ' + (Number.isFinite(delta) ? delta : '—'), ...(stunt?.valueAsNumber ? ['Skill Stunting −'+stunt.valueAsNumber] : []), 'Adjusted ' + (Number.isSafeInteger(total) ? total : '—')].join(' · ') }
   }
   dialog.oninput = () => { preview.textContent = values().summary }
   dialog.oninput()
   const submit = button('Roll d100',async () => {
-    const { total, summary } = values()
+    const { total,base,modifiers,profile } = values()
+    if (stunt && (!stunt.validity.valid || !Number.isSafeInteger(stunt.valueAsNumber))) throw new Error('Enter a whole, non-negative penalty.')
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
+    const inputs = {
+      name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
+      difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
+    }
     const roll = await new globalThis.Roll('1d100').evaluate()
-    const { used, critical, degrees } = resolveRoll(roll.total,total,mode.value)
-    const outcome = degrees < 0 ? 'Failure' : 'Success'
-    const card = el('article')
-    card.append(el('h3',name),el('strong',(critical ? 'Critical ' : '') + outcome),
-      el('p',`d100 ${roll.total} · ${mode.selectedOptions[0].text} · Result ${used}`),
-      el('p',Math.abs(degrees) + ' Degrees of ' + outcome),el('small',summary))
-    await roll.toMessage({ speaker: globalThis.ChatMessage.getSpeaker({actor}), content: card.outerHTML, flags:{mutts:{rolledSkill:name}} })
+    const snapshot = {
+      ...inputs, die:roll.total, reverse:reverseDie(roll.total),
+      ...resolveRoll(roll.total,total,inputs.mode),
+      floor:total-base-modifiers.reduce((sum,m)=>sum+m.amount,0)-inputs.difficulty-inputs.stunt,
+    }
+    await roll.toMessage({speaker:globalThis.ChatMessage.getSpeaker({actor}),content:rollView(snapshot).outerHTML,
+      flags:{mutts:{rolledSkill:name,rollCard:snapshot}}})
     dialog.close()
   })
   submit.className = 'primary'

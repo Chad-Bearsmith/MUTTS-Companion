@@ -1,3 +1,4 @@
+import { rollProfile } from './chat-card.js'
 import { characterBudget, enemyBudget } from '@mutts/core/library/build-profile'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { skillBase, sheetFlawMagnitude, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
@@ -13,7 +14,7 @@ export function entryCard(entry, id, { sheet, packs, state, editable }, independ
   const cost = flaw ? flawCost(reference,entry,packs) : skillCost(reference,entry,packs)
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
-  const inspect = context => ({base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
+  const inspect = context => ({profile:rollProfile(entry,state),base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
     independent ? independentEffects : state.effects,context)})
   const result = fixed ? null : inspect()
   const breakdown = fixed ? cost.result ?? cost.message :
@@ -62,7 +63,7 @@ export function actorView(actor, editable) {
   const rollInputs = new Map()
   const universals = ['health','stamina'].map(id => {
     const base = sheetUniversalTotal(sheet,id)
-    const inspect = context => ({base,...adjusted(base,{id,universal:true},state.effects,context)})
+    const inspect = context => ({profile:rollProfile({id},state),base,...adjusted(base,{id,universal:true},state.effects,context)})
     rollInputs.set(id,inspect)
     return stat(id,id === 'health' ? 'Health' : 'Stamina',base,inspect().total)
   })

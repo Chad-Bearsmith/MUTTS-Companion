@@ -101,3 +101,7 @@ On Build 370, validate placement, movement, token double-click, permissions, dam
 Use the simple migration fixture, a many-Skill character with long custom names, a many-condition character with duplicate and inactive sources, the complex Field Team Independent fixture, and a Basic Enemy with damage recovery locked. Record the actual Foundry build, window dimensions, theme, user role, observed visual defects, fixes and repeat captures. The standalone prototype and the Build 370 captures are identified separately above.
 
 MUTTS rules and official catalog text by Chad Bearsmith, adapted for digital use under CC BY-NC-SA 4.0. [Rules](../RULES.md) · [License](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+## Chat card review on Build 370
+
+The disposable world used fixed D100 inputs for repeatable visual comparisons. Cartography covered ordinary and Critical successes and failures. Take cover used Disadvantage. Signal flare used Advantage, two Fatigue sources, Boost, Hinder, Difficulty and a manually entered Skill Stunting penalty. Its Fire Damage, Blind, Boost and Recovery effects each had independent DoS adjustments and an explicit application step. The recipient check included repeat application after reopening the card. Chat captures covered both themes at a 292 px message width and a narrower 242 px message. [Narrow Critical roll](chat-narrow.png) · [Multi-effect resolution](chat-resolution.png)
