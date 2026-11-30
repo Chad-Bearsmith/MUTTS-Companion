@@ -6,7 +6,6 @@ import { isConditionDefinition } from './condition-reference.ts'
 import { isReferenceTag } from './reference.ts'
 
 const format = 'mutts-content-pack'
-const maxBytes = 5 * 1024 * 1024
 type Dependency = Pick<PackLock, 'packId' | 'contentVersion'>
 
 export interface AvailablePack extends PackLock {
@@ -62,7 +61,7 @@ function readDefinitions<T extends { id: string }>(
   })
 }
 
-function decodeContentPack(text: string) {
+export function decodeContentPack(text: string) {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -183,16 +182,4 @@ export function reviewPackInstallation(pack: ContentPack, installed: readonly Co
     issues.push('Different content is already installed under this pack ID and version. Use a new version for the changed pack.')
   }
   return { issues, alreadyInstalled }
-}
-
-export async function readContentPack(file: Blob) {
-  if (file.size > maxBytes) throw new ContentPackError('Choose a content pack file of 5 MiB or less.')
-  const bytes = await file.arrayBuffer()
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new ContentPackError('This pack file must use UTF-8 text.')
-  }
-  return decodeContentPack(text)
 }

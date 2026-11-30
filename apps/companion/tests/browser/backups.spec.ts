@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
-import { parseBackup } from '../../src/domain/backup'
-import type { CharacterBackup } from '../../src/domain/backup'
+import { parseBackup } from '@mutts/core/domain/backup'
+import type { CharacterBackup } from '@mutts/core/domain/backup'
 
 async function create(page: Page, name: string) {
   const createButton = page.getByRole('button', { name: 'Create Character' })

@@ -1,13 +1,13 @@
-import { entityPlay } from '../domain/play.ts'
-import type { PlayState, SkillTracker } from '../domain/play.ts'
-import { categoryOrder, packLockKey, sheetPackLocks, sheetTagUses } from '../domain/sheet.ts'
-import type { CharacterSheet, Flaw, ManualTag, PackLock, SheetTagUse } from '../domain/sheet.ts'
-import { isCharacterSheet, isSelectedPackList } from '../domain/sheet-validation.ts'
-import { reviewCharacterPacks } from './character-packs.ts'
-import { sameReferenceData } from './content-pack.ts'
-import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
-import { canUseTagDefinition, hasTagBinding, referenceCost, tagSnapshot, tagVariableValue } from './reference.ts'
-import type { ReferenceTag } from './reference.ts'
+import { entityPlay } from '@mutts/core/domain/play'
+import type { PlayState, SkillTracker } from '@mutts/core/domain/play'
+import { categoryOrder, packLockKey, sheetPackLocks, sheetTagUses } from '@mutts/core/domain/sheet'
+import type { CharacterSheet, Flaw, ManualTag, PackLock, SheetTagUse } from '@mutts/core/domain/sheet'
+import { isCharacterSheet, isSelectedPackList } from '@mutts/core/domain/sheet-validation'
+import { reviewCharacterPacks } from '@mutts/core/library/character-packs'
+import { sameReferenceData } from '@mutts/core/library/content-pack'
+import type { ContentPack, PreviewEnvironment } from '@mutts/core/library/content-pack'
+import { canUseTagDefinition, hasTagBinding, referenceCost, tagSnapshot, tagVariableValue } from '@mutts/core/library/reference'
+import type { ReferenceTag } from '@mutts/core/library/reference'
 
 export interface PackMigrationRequest {
   source: PackLock

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { emptyPlay } from '../src/domain/play.ts'
-import { emptyIndependentBuild, emptySheet, sheetTagUses } from '../src/domain/sheet.ts'
-import type { ManualTag } from '../src/domain/sheet.ts'
-import { validateContentPack } from '../src/library/content-pack.ts'
-import type { ContentPack } from '../src/library/content-pack.ts'
+import { emptyPlay } from '@mutts/core/domain/play'
+import { emptyIndependentBuild, emptySheet, sheetTagUses } from '@mutts/core/domain/sheet'
+import type { ManualTag } from '@mutts/core/domain/sheet'
+import { validateContentPack } from '@mutts/core/library/content-pack'
+import type { ContentPack } from '@mutts/core/library/content-pack'
 import { migrationTagKey, preparePackMigration, previewPackMigration } from '../src/library/pack-migration.ts'
-import { referenceCost } from '../src/library/reference.ts'
-import type { ReferenceTag } from '../src/library/reference.ts'
+import { referenceCost } from '@mutts/core/library/reference'
+import type { ReferenceTag } from '@mutts/core/library/reference'
 
 const example = validateContentPack(JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8')))
 const { rulesRevision } = example.manifest

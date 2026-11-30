@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { emptySheet } from '../src/domain/sheet.ts'
-import type { SubordinateSkill } from '../src/domain/sheet.ts'
-import { allocateBuildBP } from '../src/library/build-profile.ts'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import type { SubordinateSkill } from '@mutts/core/domain/sheet'
+import { allocateBuildBP } from '@mutts/core/library/build-profile'
 
 test('R27 spends dedicated BP first, then general BP and earned Flaw BP, with overflow shown', () => {
   const sheet = emptySheet()

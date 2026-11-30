@@ -1,9 +1,9 @@
-import { allocateBuildBP, earnedFlawBP, isDefendSkill, spentSkillBP } from '../library/build-profile'
-import type { NativeFieldSetting } from '../domain/native-sheet-fields'
-import type { CharacterSheet } from '../domain/sheet'
-import { creationPackages } from '../domain/sheet-type'
-import type { CreationPackage } from '../domain/sheet-type'
-import { universalTotal } from '../library/skill-totals'
+import { allocateBuildBP, earnedFlawBP, isDefendSkill, spentSkillBP } from '@mutts/core/library/build-profile'
+import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
+import type { CharacterSheet } from '@mutts/core/domain/sheet'
+import { creationPackages } from '@mutts/core/domain/sheet-type'
+import type { CreationPackage } from '@mutts/core/domain/sheet-type'
+import { universalTotal } from '@mutts/core/library/skill-totals'
 import { NativeFields } from './NativeFields'
 
 export function CharacterBuildProfile({ sheet, settings, onChange }: {

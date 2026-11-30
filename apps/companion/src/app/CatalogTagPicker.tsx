@@ -1,8 +1,8 @@
 import { useContext, useId, useState } from 'react'
-import { packLockKey } from '../domain/sheet'
-import type { ManualTag, SkillFunction, TagCategory } from '../domain/sheet'
+import { packLockKey } from '@mutts/core/domain/sheet'
+import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
-import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '../library/reference'
+import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { TagLibrariesContext } from './TagLibraries'
 import { SuggestInput } from './SuggestInput'
 

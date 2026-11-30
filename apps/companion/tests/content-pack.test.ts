@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { inspectContentPack, readContentPack, reviewPackInstallation, validateContentPack } from '../src/library/content-pack.ts'
-import type { ContentPack } from '../src/library/content-pack.ts'
-import { reviewCharacterPacks } from '../src/library/character-packs.ts'
-import { belongsToList, listPlacement } from '../src/domain/sheet-layout.ts'
+import { inspectContentPack, reviewPackInstallation, validateContentPack } from '@mutts/core/library/content-pack'
+import { readContentPack } from '../src/storage/content-pack-file.ts'
+import type { ContentPack } from '@mutts/core/library/content-pack'
+import { reviewCharacterPacks } from '@mutts/core/library/character-packs'
+import { belongsToList, listPlacement } from '@mutts/core/domain/sheet-layout'
 
 const example = JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8'))
 const core = JSON.parse(readFileSync(new URL('../../../packages/data/manifest.json', import.meta.url), 'utf8'))

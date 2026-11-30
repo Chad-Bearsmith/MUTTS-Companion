@@ -1,12 +1,12 @@
 import { summaryText } from './sheet-display'
 import { NativeFields } from './NativeFields'
-import type { NativeFieldSetting } from '../domain/native-sheet-fields'
+import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ListRender } from './SheetLayoutView'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useState } from 'react'
-import { resetScopes } from '../domain/play'
-import type { EntityPlay, SkillTracker } from '../domain/play'
-import { isCharacterArt } from '../domain/sheet-validation'
+import { resetScopes } from '@mutts/core/domain/play'
+import type { EntityPlay, SkillTracker } from '@mutts/core/domain/play'
+import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 import { useDraftNameOrder } from './alphabetical'
 
 export function CharacterArt({ art, description, settings, onChange, onDescriptionChange, onLoading }: {

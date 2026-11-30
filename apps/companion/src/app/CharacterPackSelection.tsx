@@ -1,8 +1,8 @@
-import { packLockKey } from '../domain/sheet'
-import type { CharacterSheet, PackLock } from '../domain/sheet'
-import type { PlayState } from '../domain/play'
+import { packLockKey } from '@mutts/core/domain/sheet'
+import type { CharacterSheet, PackLock } from '@mutts/core/domain/sheet'
+import type { PlayState } from '@mutts/core/domain/play'
 import { bundledPackEnvironment } from '../library/core'
-import type { ContentPack } from '../library/content-pack'
+import type { ContentPack } from '@mutts/core/library/content-pack'
 import { PackMigrationPreview } from './PackMigrationPreview'
 import type { MigrationAction } from './PackMigrationPreview'
 

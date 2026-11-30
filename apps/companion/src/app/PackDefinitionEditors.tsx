@@ -1,10 +1,10 @@
 import {
   conditionAmounts, conditionCleanup, conditionContexts, conditionScopes, conditionStacking, defaultConditionAutomation,
-} from '../domain/condition-automation'
-import { skillFunctions } from '../domain/sheet'
-import { referenceCategories, tagContexts } from '../library/reference'
-import type { ReferenceParameter, ReferenceTag } from '../library/reference'
-import type { ConditionDefinition } from '../library/condition-reference'
+} from '@mutts/core/domain/condition-automation'
+import { skillFunctions } from '@mutts/core/domain/sheet'
+import { referenceCategories, tagContexts } from '@mutts/core/library/reference'
+import type { ReferenceParameter, ReferenceTag } from '@mutts/core/library/reference'
+import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
 import { Check } from './Check'
 
 const tagFunctions = [...skillFunctions, 'Universal', 'Flaw'] as const

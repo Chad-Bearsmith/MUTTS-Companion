@@ -12,9 +12,9 @@
     "dev": "npm run dev --workspace mutts-companion --",
     "build": "npm run build --workspace mutts-companion --",
     "preview": "npm run preview --workspace mutts-companion --",
-    "lint": "npm run lint --workspace mutts-companion --",
-    "typecheck": "npm run typecheck --workspace mutts-companion --",
-    "test": "npm run test --workspace mutts-companion --",
+    "lint": "npm run lint --workspace mutts-companion && eslint --config apps/companion/config/eslint.config.js packages",
+    "typecheck": "npm run typecheck --workspace @mutts/core && npm run typecheck --workspace mutts-companion --",
+    "test": "npm test --workspace @mutts/core && npm test --workspace mutts-companion --",
     "test:browser": "npm run test:browser --workspace mutts-companion --"
   }
 }

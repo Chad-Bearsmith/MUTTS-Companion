@@ -2,7 +2,7 @@ import { libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createBackup, parseBackup } from '../../src/domain/backup'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 
 const examplePath = new URL('../../examples/content-pack.json', import.meta.url)
 

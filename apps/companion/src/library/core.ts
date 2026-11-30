@@ -1,11 +1,11 @@
 import { conditions, manifest, tagFiles } from '@mutts/data'
-import { packLockKey } from '../domain/sheet'
-import type { CharacterSheet } from '../domain/sheet'
-import type { PlayState } from '../domain/play'
+import { packLockKey } from '@mutts/core/domain/sheet'
+import type { CharacterSheet } from '@mutts/core/domain/sheet'
+import type { PlayState } from '@mutts/core/domain/play'
 import { syncAutomaticPlay } from './automatic-play'
-import type { ContentPack } from './content-pack'
-import { loadConditionReference } from './condition-reference'
-import { loadReferencePack } from './reference'
+import type { ContentPack } from '@mutts/core/library/content-pack'
+import { loadConditionReference } from '@mutts/core/library/condition-reference'
+import { loadReferencePack } from '@mutts/core/library/reference'
 
 export const coreReference = loadReferencePack(manifest, tagFiles)
 export const coreConditions = loadConditionReference(conditions)

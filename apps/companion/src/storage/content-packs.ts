@@ -1,10 +1,10 @@
-import type { Character } from '../domain/character'
+import type { Character } from '@mutts/core/domain/character'
 import type { LibraryFolder } from '../domain/library-folders'
-import { sheetPackLocks } from '../domain/sheet'
-import type { PackLock } from '../domain/sheet'
-import { versionKey } from '../library/content-pack'
-import { reviewPackInstallation } from '../library/content-pack'
-import type { ContentPack, PreviewEnvironment } from '../library/content-pack'
+import { sheetPackLocks } from '@mutts/core/domain/sheet'
+import type { PackLock } from '@mutts/core/domain/sheet'
+import { versionKey } from '@mutts/core/library/content-pack'
+import { reviewPackInstallation } from '@mutts/core/library/content-pack'
+import type { ContentPack, PreviewEnvironment } from '@mutts/core/library/content-pack'
 import { characterStore, contentPackStore, folderStore, transact, transactStores } from './database'
 
 export function listInstalledPacks(): Promise<ContentPack[]> {

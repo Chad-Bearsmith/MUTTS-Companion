@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { conditionKinds, findConditions } from '../library/condition-reference'
-import type { ConditionKind } from '../library/condition-reference'
+import { conditionKinds, findConditions } from '@mutts/core/library/condition-reference'
+import type { ConditionKind } from '@mutts/core/library/condition-reference'
 import { coreConditions } from '../library/core'
 import { alphabetical } from './alphabetical'
 import { SuggestInput, textSuggestions } from './SuggestInput'

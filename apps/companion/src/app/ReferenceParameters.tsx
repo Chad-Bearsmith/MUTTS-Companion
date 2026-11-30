@@ -1,4 +1,4 @@
-import type { ReferenceParameter } from '../library/reference'
+import type { ReferenceParameter } from '@mutts/core/library/reference'
 
 export function ReferenceParameters({ parameters }: { parameters: readonly ReferenceParameter[] }) {
   if (!parameters.length) return null

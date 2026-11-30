@@ -1,5 +1,5 @@
-import { comparisons, operations } from '../domain/layout-calculation'
-import type { Comparison, ComparisonOperand, ConditionalOutput, ConditionalResult, NumericFormula, NumericOperand } from '../domain/layout-calculation'
+import { comparisons, operations } from '@mutts/core/domain/layout-calculation'
+import type { Comparison, ComparisonOperand, ConditionalOutput, ConditionalResult, NumericFormula, NumericOperand } from '@mutts/core/domain/layout-calculation'
 
 export type OperandChoice = { label: string; operand: Exclude<NumericOperand, { kind: 'constant' }> }
 export const defaultFormula: NumericFormula = { operation: 'value', left: { kind: 'constant', value: 0 } }

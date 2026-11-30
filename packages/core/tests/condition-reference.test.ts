@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { findConditions, loadConditionReference } from '../src/library/condition-reference.ts'
+import { findConditions, loadConditionReference } from '@mutts/core/library/condition-reference'
 
 const reference = loadConditionReference(json)
 

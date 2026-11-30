@@ -1,10 +1,10 @@
-import { allocateBuildBP, earnedFlawBP, spentSkillBP } from '../library/build-profile'
+import { allocateBuildBP, earnedFlawBP, spentSkillBP } from '@mutts/core/library/build-profile'
 import { NativeFields } from './NativeFields'
-import type { NativeFieldSetting } from '../domain/native-sheet-fields'
-import type { CharacterSheet } from '../domain/sheet'
-import { enemyThreats, enemyTiers } from '../domain/sheet-type'
-import type { EnemyProfile } from '../domain/sheet-type'
-import { universalTotal } from '../library/skill-totals'
+import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
+import type { CharacterSheet } from '@mutts/core/domain/sheet'
+import { enemyThreats, enemyTiers } from '@mutts/core/domain/sheet-type'
+import type { EnemyProfile } from '@mutts/core/domain/sheet-type'
+import { universalTotal } from '@mutts/core/library/skill-totals'
 
 const basicBudgets = {
   Foe: { universal: 100, min: 20, max: 80, expertise: 100, skills: 300, skillMax: 100, flaws: 100 },

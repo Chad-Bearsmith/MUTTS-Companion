@@ -1,8 +1,8 @@
 import type { LibraryFolder } from '../domain/library-folders'
-import type { Character } from '../domain/character'
-import { sheetTypeKey, sheetTypeOptionKey } from '../domain/sheet-type'
-import type { SheetType } from '../domain/sheet-type'
-import type { ContentPack } from '../library/content-pack'
+import type { Character } from '@mutts/core/domain/character'
+import { sheetTypeKey, sheetTypeOptionKey } from '@mutts/core/domain/sheet-type'
+import type { SheetType } from '@mutts/core/domain/sheet-type'
+import type { ContentPack } from '@mutts/core/library/content-pack'
 import { alphabetical } from './alphabetical'
 
 export function installedSheetTypes(packs: readonly ContentPack[]) {

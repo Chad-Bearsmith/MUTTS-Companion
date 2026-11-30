@@ -1,5 +1,5 @@
-import type { CostBreakdown } from '../library/build-cost'
-import type { ManualTag } from '../domain/sheet'
+import type { CostBreakdown } from '@mutts/core/library/build-cost'
+import type { ManualTag } from '@mutts/core/domain/sheet'
 
 export function BuildCostPreview({ cost, tags }: { cost: CostBreakdown; tags: readonly ManualTag[] }) {
   const order = ['function', ...tags.flatMap(({ id, category }, index) =>

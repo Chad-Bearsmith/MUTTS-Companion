@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { normalizeCharacterName } from '../src/domain/character.ts'
+import { normalizeCharacterName } from '@mutts/core/domain/character'
 
 test('character names preserve accents and internal spacing while trimming the edges', () => {
   assert.equal(normalizeCharacterName('  Élan  II  '), 'Élan  II')

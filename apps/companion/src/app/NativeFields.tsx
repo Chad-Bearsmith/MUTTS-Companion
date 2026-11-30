@@ -1,8 +1,8 @@
 import { createContext, Fragment, useContext } from 'react'
 import type { ReactNode } from 'react'
-import { nativeFieldSettings, nativeSheetFields, orderedLayoutFields, visibleNativeField } from '../domain/native-sheet-fields'
-import type { NativeFieldSetting } from '../domain/native-sheet-fields'
-import type { LayoutField, PlayControl, SheetMode, StandardSection } from '../domain/sheet-layout'
+import { nativeFieldSettings, nativeSheetFields, orderedLayoutFields, visibleNativeField } from '@mutts/core/domain/native-sheet-fields'
+import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
+import type { LayoutField, PlayControl, SheetMode, StandardSection } from '@mutts/core/domain/sheet-layout'
 
 export type FieldViews = Partial<Record<string, (label?: string) => ReactNode>>
 export type NativeFieldDraw = (id: string) => ReactNode

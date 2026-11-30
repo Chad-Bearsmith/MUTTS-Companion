@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createBackup, parseBackup } from '../src/domain/backup.ts'
-import type { Character } from '../src/domain/character.ts'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import type { Character } from '@mutts/core/domain/character'
 import { childrenOf, libraryNodes, moveNode, removeFolder } from '../src/domain/library-folders.ts'
 import type { LibraryFolder } from '../src/domain/library-folders.ts'
-import { emptySheet } from '../src/domain/sheet.ts'
+import { emptySheet } from '@mutts/core/domain/sheet'
 
 const root = 'e25dd0de-93bc-4115-9d3d-44ef36c0f76d'
 const nested = '90d44927-00a4-4bd8-af43-17aa86092d28'

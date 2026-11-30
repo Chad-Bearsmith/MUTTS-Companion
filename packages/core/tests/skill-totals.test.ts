@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '../src/domain/play.ts'
-import type { Effect } from '../src/domain/play.ts'
-import { setLayoutValue } from '../src/domain/sheet-layout.ts'
-import type { LayoutField } from '../src/domain/sheet-layout.ts'
-import type { CalculationOverride } from '../src/domain/layout-calculation.ts'
-import { emptySheet, packLockKey } from '../src/domain/sheet.ts'
-import { applyIncomingModifiers, effectiveThresholds, modifiedTotal } from '../src/library/skill-totals.ts'
+import { applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '@mutts/core/domain/play'
+import type { Effect } from '@mutts/core/domain/play'
+import { setLayoutValue } from '@mutts/core/domain/sheet-layout'
+import type { LayoutField } from '@mutts/core/domain/sheet-layout'
+import type { CalculationOverride } from '@mutts/core/domain/layout-calculation'
+import { emptySheet, packLockKey } from '@mutts/core/domain/sheet'
+import { applyIncomingModifiers, effectiveThresholds, modifiedTotal } from '@mutts/core/library/skill-totals'
 
 const pin = { packId: 'mutts.conditions', contentVersion: '1.0.0', rulesRevision: `sha256:${'0'.repeat(64)}` }
 const key = packLockKey(pin)

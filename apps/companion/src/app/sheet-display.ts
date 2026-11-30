@@ -1,7 +1,7 @@
-import type { SummaryPosition } from '../domain/sheet-layout'
-import { tagDisplayName } from '../domain/bound-name'
-import { orderTags } from '../domain/sheet'
-import type { Flaw, ManualTag, Skill, TagCategory } from '../domain/sheet'
+import type { SummaryPosition } from '@mutts/core/domain/sheet-layout'
+import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { orderTags } from '@mutts/core/domain/sheet'
+import type { Flaw, ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
 import { alphabetical } from './alphabetical'
 
 export function orderedTags(tags: readonly ManualTag[], categories: readonly TagCategory[], sortKey = (tag: ManualTag) => tag) {

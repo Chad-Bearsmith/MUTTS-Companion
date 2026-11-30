@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { parseBackup } from '../../src/domain/backup'
-import { validateContentPack } from '../../src/library/content-pack'
+import { parseBackup } from '@mutts/core/domain/backup'
+import { validateContentPack } from '@mutts/core/library/content-pack'
 
 test('visual layout editor previews and publishes a versioned example offline, with persistent field values', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 850 })

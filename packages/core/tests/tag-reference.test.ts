@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
-import { findTags, loadReferencePack, referenceCost } from '../src/library/reference.ts'
-import { editableTagCost, flawCost, flawStaticMagnitude, skillCost } from '../src/library/build-cost.ts'
-import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
-import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
-import type { ManualTag, Skill } from '../src/domain/sheet.ts'
+import { findTags, loadReferencePack, referenceCost } from '@mutts/core/library/reference'
+import { editableTagCost, flawCost, flawStaticMagnitude, skillCost } from '@mutts/core/library/build-cost'
+import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
+import { incompatibleTags, requiredTags } from '@mutts/core/library/core-build-rules'
+import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
 
-const data = new URL('../../../packages/data/', import.meta.url)
+const data = new URL('../../data/', import.meta.url)
 const fileIndex = readdirSync(new URL('tags/', data)).map((name) => `tags/${name}`)
 const rules = readFileSync(new URL('../../../docs/RULES.md', import.meta.url), 'utf8')
 const pack = loadReferencePack(manifest, files)

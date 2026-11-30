@@ -1,11 +1,11 @@
-import { playPackLocks } from '../domain/play.ts'
+import { playPackLocks } from '@mutts/core/domain/play'
 import type { LibraryFolder } from '../domain/library-folders.ts'
-import type { Character } from '../domain/character.ts'
-import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet.ts'
-import type { PackLock } from '../domain/sheet.ts'
-import { reviewCharacterPacks } from './character-packs.ts'
-import { resolvePackDependencies, sameReferenceData, versionKey } from './content-pack.ts'
-import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
+import type { Character } from '@mutts/core/domain/character'
+import { emptySheet, packLockKey, sheetPackLocks } from '@mutts/core/domain/sheet'
+import type { PackLock } from '@mutts/core/domain/sheet'
+import { reviewCharacterPacks } from '@mutts/core/library/character-packs'
+import { resolvePackDependencies, sameReferenceData, versionKey } from '@mutts/core/library/content-pack'
+import type { ContentPack, PreviewEnvironment } from '@mutts/core/library/content-pack'
 
 type CharacterPacks = Pick<Character, 'selectedPacks' | 'sheet' | 'play'>
 

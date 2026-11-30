@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { ContentPack } from '../library/content-pack'
+import type { ContentPack } from '@mutts/core/library/content-pack'
 import { emptyBindingOptions } from './binding-suggestions'
 import type { BindingOptions } from './binding-suggestions'
 

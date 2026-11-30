@@ -1,15 +1,7 @@
-import type { Character } from './character.ts'
-import { sheetTypeKey } from './sheet-type.ts'
-import type { SheetType } from './sheet-type.ts'
-
-export interface LibraryPlacement { folderId: string | null; order: number }
-
-export interface LibraryFolder extends LibraryPlacement {
-  id: string
-  name: string
-  tab: string
-  type?: Extract<SheetType, object>
-}
+import type { Character } from '@mutts/core/domain/character'
+import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
+import type { LibraryFolder, LibraryPlacement } from '@mutts/core/domain/library-folders'
+export type { LibraryFolder, LibraryPlacement } from '@mutts/core/domain/library-folders'
 
 export interface LibraryNode extends LibraryPlacement {
   id: string

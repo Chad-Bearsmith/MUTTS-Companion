@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
-import { baseThresholds, editEntity, emptyPlay } from '../src/domain/play.ts'
-import { emptySheet } from '../src/domain/sheet.ts'
-import type { ManualTag } from '../src/domain/sheet.ts'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import { backupFile, readBackup } from '../src/storage/backup-file.ts'
+import { baseThresholds, editEntity, emptyPlay } from '@mutts/core/domain/play'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import type { ManualTag } from '@mutts/core/domain/sheet'
 
 const character = {
   id: '50a5f8d3-bb58-4ba7-ba55-823057d92c82',

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { createBackup, parseBackup } from '../src/domain/backup.ts'
-import { boundName, effectDisplayName } from '../src/domain/bound-name.ts'
-import { emptyPlay, endScene, endSession, entityPlay } from '../src/domain/play.ts'
-import { emptyIndependentBuild, emptySheet, packLockKey } from '../src/domain/sheet.ts'
-import type { ManualTag, Skill } from '../src/domain/sheet.ts'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import { boundName, effectDisplayName } from '@mutts/core/domain/bound-name'
+import { emptyPlay, endScene, endSession, entityPlay } from '@mutts/core/domain/play'
+import { emptyIndependentBuild, emptySheet, packLockKey } from '@mutts/core/domain/sheet'
+import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
 import { syncAutomaticPlay } from '../src/library/automatic-play.ts'
-import { loadConditionReference } from '../src/library/condition-reference.ts'
-import { loadReferencePack, tagSnapshot } from '../src/library/reference.ts'
-import { modifiedTotal } from '../src/library/skill-totals.ts'
+import { loadConditionReference } from '@mutts/core/library/condition-reference'
+import { loadReferencePack, tagSnapshot } from '@mutts/core/library/reference'
+import { modifiedTotal } from '@mutts/core/library/skill-totals'
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../packages/data/${file}`, import.meta.url), 'utf8'))
 const manifest = read('manifest.json')

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, PointerEvent, Ref } from 'react'
-import type { Character } from '../domain/character'
+import type { Character } from '@mutts/core/domain/character'
 import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder } from '../domain/library-folders'
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
 

@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { hasTagBinding } from '../library/reference'
-import type { ReferenceParameter } from '../library/reference'
+import { hasTagBinding } from '@mutts/core/library/reference'
+import type { ReferenceParameter } from '@mutts/core/library/reference'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 
 export function TagParameterInput({ parameter, value, suggestions, onChange }: {

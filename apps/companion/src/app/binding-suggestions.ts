@@ -1,10 +1,10 @@
-import { bareName, tagDisplayName, effectDisplayName } from '../domain/bound-name'
-import type { Effect } from '../domain/play'
-import type { ManualTag, Skill, TagCategory } from '../domain/sheet'
-import { skillFunctions } from '../domain/sheet'
+import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
+import type { Effect } from '@mutts/core/domain/play'
+import type { ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
+import { skillFunctions } from '@mutts/core/domain/sheet'
 import { coreConditions, coreReference } from '../library/core'
-import type { ContentPack } from '../library/content-pack'
-import type { ReferenceParameter, ReferenceTag } from '../library/reference'
+import type { ContentPack } from '@mutts/core/library/content-pack'
+import type { ReferenceParameter, ReferenceTag } from '@mutts/core/library/reference'
 
 export interface BindingOptions {
   skills: readonly Skill[]

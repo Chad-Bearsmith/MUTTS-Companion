@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { createBackup, parseBackup } from '../src/domain/backup.ts'
-import { emptySheet } from '../src/domain/sheet.ts'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import { emptySheet } from '@mutts/core/domain/sheet'
 import { collectBackupPacks, planBackupPackRestore } from '../src/library/backup-packs.ts'
-import { validateContentPack } from '../src/library/content-pack.ts'
-import type { ContentPack } from '../src/library/content-pack.ts'
+import { validateContentPack } from '@mutts/core/library/content-pack'
+import type { ContentPack } from '@mutts/core/library/content-pack'
 
 const example = validateContentPack(JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8')))
 const { rulesRevision } = example.manifest

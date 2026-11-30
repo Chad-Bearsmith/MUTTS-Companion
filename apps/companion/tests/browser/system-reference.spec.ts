@@ -1,7 +1,7 @@
 import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { parseBackup } from '../../src/domain/backup'
+import { parseBackup } from '@mutts/core/domain/backup'
 
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 800 })
