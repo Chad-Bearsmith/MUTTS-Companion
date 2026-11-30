@@ -6,7 +6,7 @@ import { boundName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import { emptyPlay, endScene, endSession, entityPlay } from '@mutts/core/domain/play'
 import { emptyIndependentBuild, emptySheet, packLockKey } from '@mutts/core/domain/sheet'
 import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
-import { syncAutomaticPlay } from '../src/library/automatic-play.ts'
+import { permanentSources, syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 import { loadConditionReference } from '@mutts/core/library/condition-reference'
 import { loadReferencePack, tagSnapshot } from '@mutts/core/library/reference'
 import { modifiedTotal } from '@mutts/core/library/skill-totals'
@@ -90,4 +90,18 @@ test('Passive and Flaw sources supply distinct Static Magnitudes and identify al
   assert.deepEqual(synced.root.effects.map(({ source, current, active }) => [source, current, active]),
     [['Renamed training', 2, false], ['Sluggish', 4, true]])
   assert.equal(endScene(synced.root, false).effects[0].current, 5)
+})
+
+test('Permanent protects only the Static source supplied by that Passive or Flaw', () => {
+  const sheet = emptySheet()
+  const boon = tag('boon.boost')
+  const bane = tag('flaw-bane.misfortune-x', { X: 'Health' })
+  sheet.skills.push({ id: 'ward', name: 'Ward', function: 'Passive', buildPoints: null, magnitude: 2,
+    remainder: null, description: '', tags: [boon, tag('unique.permanent')] })
+  const flaw = { id: 'hindrance', name: 'Hindrance', flawPoints: null, magnitude: 2,
+    description: '', tags: [tag('flaw.permanent')], bane }
+  const independent: Skill = { id: 'ally', name: 'Ally', description: '', tags: [], function: 'Independent', total: null, buildPoints: 10, entity: { ...emptyIndependentBuild(), flaws: [flaw] } }
+  sheet.skills.push(independent)
+  assert.deepEqual([...permanentSources(sheet, pack)], [`auto:ward/${boon.id}`])
+  assert.deepEqual([...permanentSources(sheet, pack, independent)], [`auto:ward/${boon.id}`, `auto:hindrance/${bane.id}`])
 })

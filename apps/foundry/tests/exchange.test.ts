@@ -69,3 +69,30 @@ test('schema 1 opens and unsupported imports fail before Actor creation', () => 
   assert.ok(missing.warnings.some(w => w.includes('example.baseline@1.0.0')))
   assert.deepEqual(exportActor(missing.actor).characters, original.characters)
 })
+
+test('Build 370 Active Effects keep portable identity, ordering and independent ownership', () => {
+  const { actor } = previewImport(file)
+  const effects = Array.from(actor.effects ?? [])
+  assert.equal(effects.length, 2)
+  effects[0].disabled = true
+  actor.effects = effects.reverse()
+  const item = actor.items[0]
+  const stored = JSON.parse(item.system.portable)
+  delete stored.session
+  item.system.portable = JSON.stringify(stored)
+  item.effects = [effects[0]]
+  const [out] = exportActor(actor).characters
+  assert.deepEqual(out.play.root.effects.map(e => e.id), original.characters[0].play.root.effects.map((e: {id: string}) => e.id))
+  assert.equal(out.play.root.effects[0].active, false)
+  assert.equal(out.play.independent[0].state.effects[0].id, out.play.root.effects[1].id)
+  assert.equal(out.play.independent[0].state.ap, null)
+})
+
+test('Phase 4 conditions export intact before conversion', () => {
+  const { actor } = previewImport(file)
+  const stored = JSON.parse(actor.system.portable)
+  stored.play.root.effects = original.characters[0].play.root.effects
+  actor.system.portable = JSON.stringify(stored)
+  delete actor.effects
+  assert.deepEqual(exportActor(actor).characters, original.characters)
+})

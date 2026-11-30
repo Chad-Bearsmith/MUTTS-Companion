@@ -1,3 +1,5 @@
+import { el, button, field, numberValue, choose } from './controls.js'
+import { actorBackup, appendPlay, adjusted, registerCards } from './play.js'
 import { characterBudget, enemyBudget, spentSkillBP } from '@mutts/core/library/build-profile'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { skillBase, sheetUniversalTotal, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
@@ -5,57 +7,11 @@ import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/s
 import { skillFunctions } from '@mutts/core/domain/sheet'
 import { tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
-import { exportActor, itemSource, newActor, newItem, previewImport, readItem, reference } from './exchange.ts'
+import { itemSource, newActor, newItem, previewImport, readItem, reference } from './exchange.ts'
 
 const { foundry, Hooks, CONFIG } = globalThis
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets
 const limit = 32 * 1024 * 1024
-
-function el(tag, text) {
-  const node = document.createElement(tag)
-  if (text !== undefined) node.textContent = text
-  return node
-}
-
-function button(label, action) {
-  const node = el('button', label)
-  node.type = 'button'
-  node.addEventListener('click', async () => {
-    node.disabled = true
-    try { await action() } catch (error) { globalThis.ui.notifications.error(error.message) }
-    finally { node.disabled = false }
-  })
-  return node
-}
-
-function field(parent, label, value, type = 'text') {
-  const wrapper = el('label', label)
-  const input = el(type === 'textarea' ? 'textarea' : 'input')
-  if (type !== 'textarea') input.type = type
-  if (type === 'number') { input.min = '0'; input.step = '1' }
-  input.value = value ?? ''
-  wrapper.append(input)
-  parent.append(wrapper)
-  return input
-}
-
-function numberValue(input) {
-  if (!input.validity.valid) throw new Error('Enter a non-negative whole number or leave the value blank.')
-  return input.value === '' ? null : Number(input.value)
-}
-
-function choose(parent, label, entries) {
-  const wrapper = el('label', label)
-  const select = el('select')
-  for (const [value, name] of entries) select.add(new Option(name, value))
-  wrapper.append(select)
-  parent.append(wrapper)
-  return select
-}
-
-function actorData(actor) {
-  return { name: actor.name, type: actor.type, system: actor.system, items: Array.from(actor.items) }
-}
 
 async function importFile(file, owner) {
   if (!file) return
@@ -94,7 +50,7 @@ function importButton() {
 }
 
 function exportFile(actor) {
-  const backup = exportActor(actorData(actor))
+  const backup = actorBackup(actor)
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
   if (blob.size > limit) throw new Error('This export exceeds the Companion file limit of 32 MiB.')
   const link = el('a')
@@ -104,11 +60,11 @@ function exportFile(actor) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-function summary(entry, sheet, packs) {
+function summary(entry, sheet, packs, effects = []) {
   if ('function' in entry) {
     const cost = skillCost(reference, entry, packs)
     const base = skillBase(entry, cost, sheet)
-    const value = entry.function === 'Passive' ? `Static Magnitude ${base.magnitude ?? '—'}` : `Skill Total ${base.total ?? '—'}`
+    const value = entry.function === 'Passive' ? `Static Magnitude ${base.magnitude ?? '—'}` : `Skill Total ${adjusted(base.total, entry, effects).total ?? '—'}`
     return `${entry.function} · ${entry.buildPoints ?? '—'} BP · Tag cost ${cost.total ?? '—'} BP · ${value}`
   }
   const cost = flawCost(reference, entry, packs)
@@ -132,7 +88,7 @@ class MuttsActorSheet extends ActorSheetV2 {
 
   async _renderHTML() {
     const actor = this.document
-    const backup = exportActor(actorData(actor))
+    const backup = actorBackup(actor)
     const { sheet } = backup.characters[0]
     const original = { name: actor.name, portable: actor.system.portable }
     const root = el('section')
@@ -165,7 +121,8 @@ class MuttsActorSheet extends ActorSheetV2 {
       stored.character.updatedAt = new Date().toISOString()
       await actor.update({ name: name.value.trim(), 'system.portable': JSON.stringify(stored) })
     }))
-    root.append(el('p', `Health Total ${sheetUniversalTotal(sheet, 'health') ?? '—'} · Stamina Total ${sheetUniversalTotal(sheet, 'stamina') ?? '—'}`))
+    const effects = backup.characters[0].play.root.effects
+    root.append(el('p', `Health Total ${adjusted(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, effects).total ?? '—'} · Stamina Total ${adjusted(sheetUniversalTotal(sheet, 'stamina'), { id: 'stamina', universal: true }, effects).total ?? '—'}`))
     const budget = actor.type === 'enemy' ? enemyBudget(sheet) : characterBudget(sheet)
     if (budget) root.append(el('p', `BP remaining · Universal ${budget.universalRemaining} · General ${budget.pools.remaining.general} · Flaws ${budget.pools.remaining.flaws} · Over budget ${budget.overBudget}`))
     root.append(el('p', `Non-Universal Skills · ${spentSkillBP(sheet.skills)} BP invested`), el('h3', 'Skills and Flaws'))
@@ -173,7 +130,7 @@ class MuttsActorSheet extends ActorSheetV2 {
       const { entry } = readItem(item)
       const row = el('div')
       row.className = 'mutts-entry'
-      row.append(button(item.name, () => item.sheet.render({ force: true })), el('span', summary(entry, sheet, backup.contentPacks ?? [])))
+      row.append(button(item.name, () => item.sheet.render({ force: true })), el('span', summary(entry, sheet, backup.contentPacks ?? [], effects)))
       if (this.isEditable) row.append(button('Remove', async () => {
         const confirmed = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Remove Item' },
           content: '<p>Remove this Item and its subordinate build and play data from the Actor?</p>' })
@@ -192,6 +149,7 @@ class MuttsActorSheet extends ActorSheetV2 {
       add.append(button('Add Skill', () => addItem(newItem('skill', 'New Skill', fn.value))),
         button('Add Flaw', () => addItem(newItem('flaw', 'New Flaw'))))
     }
+    appendPlay(root, actor, backup.characters[0])
     if (actor.isOwner) root.append(button('Export Companion character', () => exportFile(actor)))
     if (CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)) root.append(importButton())
     return root
@@ -206,10 +164,10 @@ class MuttsItemSheet extends ItemSheetV2 {
   async _renderHTML() {
     const item = this.document
     const original = { name: item.name, portable: item.system.portable }
-    const { entry, session } = readItem(item)
-    const actor = item.actor ? exportActor(actorData(item.actor)) : null
+    const { entry } = readItem(item)
+    const actor = item.actor ? actorBackup(item.actor) : null
     const root = el('section')
-    root.append(el('p', summary(entry, actor?.characters[0].sheet, actor?.contentPacks ?? [])))
+    root.append(el('p', summary(entry, actor?.characters[0].sheet, actor?.contentPacks ?? [], actor?.characters[0].play.root.effects)))
     const controls = group(root, this.isEditable)
     const name = field(controls, 'Name', entry.name)
     const description = field(controls, 'Description', entry.description, 'textarea')
@@ -283,10 +241,13 @@ class MuttsItemSheet extends ItemSheetV2 {
         if (entity === null) delete edited.entity
         else edited.entity = entity
       }
-      const source = itemSource(edited, item.sort, session)
+      const source = itemSource(edited, item.sort)
       readItem(source)
-      await item.update({ name: source.name, 'system.portable': source.system.portable })
+      const stored = JSON.parse(original.portable)
+      stored.entry = JSON.parse(source.system.portable).entry
+      await item.update({ name: source.name, 'system.portable': JSON.stringify(stored) })
     }))
+    if (actor && entry.function === 'Independent') appendPlay(root, item, actor.characters[0], entry)
     return root
   }
 
@@ -324,3 +285,5 @@ Hooks.on('renderActorDirectory', (_app, element) => {
   const parent = element.querySelector('.directory-header') ?? element
   parent.append(control)
 })
+
+registerCards()

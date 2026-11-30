@@ -1,15 +1,15 @@
-import { automaticCounters } from '@mutts/core/library/skill-trackers'
-import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
-import { entityPlay } from '@mutts/core/domain/play'
-import type { Effect, EntityPlay, PlayState } from '@mutts/core/domain/play'
-import { skillFunctions } from '@mutts/core/domain/sheet'
-import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
-import { flawCost, skillCost } from '@mutts/core/library/build-cost'
-import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
-import type { ContentPack } from '@mutts/core/library/content-pack'
-import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import type { ReferencePack } from '@mutts/core/library/reference'
-import { effectTagTarget, sheetFlawMagnitude, skillBase } from '@mutts/core/library/skill-totals'
+import { automaticCounters } from './skill-trackers.ts'
+import { bareName, tagDisplayName } from '../domain/bound-name.ts'
+import { entityPlay } from '../domain/play.ts'
+import type { Effect, EntityPlay, PlayState } from '../domain/play.ts'
+import { skillFunctions } from '../domain/sheet.ts'
+import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '../domain/sheet.ts'
+import { flawCost, skillCost } from './build-cost.ts'
+import type { ConditionDefinition } from './condition-reference.ts'
+import type { ContentPack } from './content-pack.ts'
+import { findLinkedTag, tagVariableValue } from './reference.ts'
+import type { ReferencePack } from './reference.ts'
+import { effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
 
 interface SkillTarget {
   id: string
@@ -117,6 +117,23 @@ interface StaticSource {
   baseline: number
 }
 
+function sourceId(owner: Skill | Flaw, tag: ManualTag) {
+  return `auto:${owner.id}/${tag.id}`
+}
+
+// Permanent Passive and Flaw Tags protect their Static sources from ordinary reductions.
+export function permanentSources(sheet: CharacterSheet, pack: ReferencePack, independent?: IndependentSkill) {
+  const protectedIds = new Set<string>()
+  for (const skill of [...sheet.skills, ...(independent?.entity?.skills ?? [])]) {
+    if (skill.function !== 'Passive' || !skill.tags.some(tag => coreId(pack, tag) === 'unique.permanent')) continue
+    for (const tag of skill.tags) if (tag.category === 'Boon') protectedIds.add(sourceId(skill, tag))
+  }
+  for (const flaw of [...sheet.flaws, ...(independent?.entity?.flaws ?? [])]) {
+    if (flaw.bane && flaw.tags.some(tag => coreId(pack, tag) === 'flaw.permanent')) protectedIds.add(sourceId(flaw, flaw.bane))
+  }
+  return protectedIds
+}
+
 // Passive Skills, Flaw Rules, Shared, Inherited, No Reset and R15.
 export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: ReferencePack, installed: readonly ContentPack[], catalog: Conditions): PlayState {
   const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
@@ -152,7 +169,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       return label ? { ...effect, variable: label } : effect
     })
     for (const { owner, tag, kind, baseline } of sources) {
-      const id = `auto:${owner.id}/${tag.id}`
+      const id = sourceId(owner, tag)
       const old = previous.get(id)
       const { name, definition, variable } = sourceCondition(tag, kind, pack, catalog)
       const ids = new Set(owner.tags.flatMap((tag) => coreId(pack, tag) ?? []))

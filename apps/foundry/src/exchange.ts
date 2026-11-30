@@ -3,8 +3,8 @@ import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { emptySheet, packLockKey, skillFunctions } from '@mutts/core/domain/sheet'
 import type { Flaw, Skill, CharacterSheet, SkillFunction } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
-import { emptyPlay, playPackLocks } from '@mutts/core/domain/play'
-import type { PlayState } from '@mutts/core/domain/play'
+import { emptyEntityPlay, emptyPlay, playPackLocks } from '@mutts/core/domain/play'
+import type { Effect, PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { collectBackupPacks, planBackupPackRestore } from '@mutts/core/library/backup-packs'
 import type { ContentPack } from '@mutts/core/library/content-pack'
@@ -13,9 +13,10 @@ import { loadConditionReference } from '@mutts/core/library/condition-reference'
 import { manifest, tagFiles, conditions } from '@mutts/data'
 
 export const reference = loadReferencePack(manifest, tagFiles)
+export const catalog = loadConditionReference(conditions)
 const bundled = {
   rulesRevision: manifest.rulesRevision,
-  availablePacks: [reference.manifest, loadConditionReference(conditions)].map(p => ({
+  availablePacks: [reference.manifest, catalog].map(p => ({
     packId: p.id, contentVersion: p.contentVersion, rulesRevision: p.rulesRevision,
   })),
 }
@@ -33,15 +34,37 @@ interface StoredActor {
   play: Omit<PlayState, 'independent'>
   packs: ContentPack[]
 }
+interface NativeEffect {
+  name: string
+  disabled: boolean
+  flags: { mutts?: { condition?: string; order?: number } }
+}
+
+// Each native effect owns one portable source. Unrelated Foundry effects are ignored.
+export function effectSource(effect: Effect, order = 0) {
+  return { name: effect.name, disabled: !effect.active, transfer: false,
+    flags: { mutts: { order, condition: JSON.stringify(effect) } } }
+}
+
+export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> = []): Effect[] {
+  const result = [...legacy]
+  for (const document of [...documents].sort((a, b) => (a.flags.mutts?.order ?? 0) - (b.flags.mutts?.order ?? 0))) {
+    const data = document.flags.mutts?.condition
+    if (typeof data === 'string') result.push({ ...JSON.parse(data), name: document.name, active: !document.disabled })
+  }
+  return result
+}
 export interface ItemSource {
   type: ItemKind
   name: string
   sort: number
+  effects?: Iterable<NativeEffect>
   system: { portable: string }
 }
 export interface ActorSource {
   type: 'character' | 'enemy'
   name: string
+  effects?: Iterable<NativeEffect>
   system: { portable: string }
   items: ItemSource[]
 }
@@ -49,7 +72,8 @@ export interface ActorSource {
 export function itemSource(entry: Entry, sort: number, session?: StoredItem['session']): ItemSource {
   const { name, ...fields } = entry
   return { type: 'function' in entry ? 'skill' : 'flaw', name, sort,
-    system: { portable: JSON.stringify({ entry: fields, session }) } }
+    effects: session?.state.effects.map(effectSource),
+    system: { portable: JSON.stringify({ entry: fields, session: session && { ...session, state: { ...session.state, effects: [] } } }) } }
 }
 
 export function readItem(item: ItemSource) {
@@ -60,7 +84,11 @@ export function readItem(item: ItemSource) {
   else if (item.type === 'flaw' && !('function' in entry)) sheet.flaws.push(entry)
   else throw new Error('The entry does not match the Foundry Item type.')
   if (!isCharacterSheet(sheet)) throw new Error('Check the name, points, Tags and Independent build data.')
-  return { entry, session: stored.session }
+  const effects = readEffects(stored.session?.state.effects ?? [], item.effects)
+  const session = stored.session ?? (effects.length && 'function' in entry && entry.function === 'Independent'
+    ? { order: item.sort, state: emptyEntityPlay(null) } : undefined)
+  if (session) session.state.effects = effects
+  return { entry, session }
 }
 
 export function newItem(type: ItemKind, name: string, fn: SkillFunction = 'Action') {
@@ -78,9 +106,9 @@ export function actorSource(record: BackupCharacter, packs: ContentPack[]): Acto
   const { skills, flaws, ...sheetFields } = sheet
   const { independent, ...playFields } = play
   const sessions = new Map(independent.map(({ id, state }, order) => [id, { order, state }]))
-  const stored: StoredActor = { character, sheet: sheetFields, play: playFields, packs }
+  const stored: StoredActor = { character, sheet: sheetFields, play: { ...playFields, root: { ...playFields.root, effects: [] } }, packs }
   return {
-    name, type: isEnemy(sheet.sheetType) ? 'enemy' : 'character', system: { portable: JSON.stringify(stored) },
+    effects: play.root.effects.map(effectSource), name, type: isEnemy(sheet.sheetType) ? 'enemy' : 'character', system: { portable: JSON.stringify(stored) },
     items: [...skills.map((skill, i) => itemSource(skill, i + 1, skill.function === 'Independent' ? sessions.get(skill.id) : undefined)),
       ...flaws.map((flaw, i) => itemSource(flaw, i + 1))],
   }
@@ -104,7 +132,8 @@ export function exportActor(actor: ActorSource) {
     else sheet.flaws.push(entry)
     if (session) independent.push({ id: entry.id, ...session })
   }
-  const play = { ...stored.play, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
+  const root = { ...stored.play.root, effects: readEffects(stored.play.root.effects, actor.effects) }
+  const play = { ...stored.play, root, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
   const record = { ...stored.character, revision: 1, name: actor.name, sheet, play }
   const needed = new Set(collectBackupPacks([record], stored.packs, bundled).contentPacks.map(p => packLockKey(p.manifest)))
   const backup = createBackup([record], stored.packs.filter(p => needed.has(packLockKey(p.manifest))))
