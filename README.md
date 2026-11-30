@@ -12,4 +12,4 @@
 
 **Compatible Foundry Version: `N/A`**
 
-[Foundry System Module Manifest]()
+**Foundry System Module Manifest URL: `N/A`**
