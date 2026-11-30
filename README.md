@@ -8,8 +8,10 @@
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `N/A`**
+**Current Build: `0.1.0`**
 
-**Compatible Foundry Version: `N/A`**
+**Verified Foundry Version: v14 Stable 12 (Build 370)**
 
 **Manifest URL: `N/A`**
+
+[Download a test build](https://github.com/Chad-Bearsmith/MUTTS-Companion/actions/workflows/foundry.yml) · [Installation and character exchange](apps/foundry/README.md)

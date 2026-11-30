@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { emptySheet } from '@mutts/core/domain/sheet'
-import { collectBackupPacks, planBackupPackRestore } from '../src/library/backup-packs.ts'
+import { collectBackupPacks, planBackupPackRestore } from '@mutts/core/library/backup-packs'
 import { validateContentPack } from '@mutts/core/library/content-pack'
 import type { ContentPack } from '@mutts/core/library/content-pack'
 

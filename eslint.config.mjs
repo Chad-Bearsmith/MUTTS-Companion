@@ -12,6 +12,15 @@ export default defineConfig(
     ...reactHooks.configs.flat.recommended,
   },
   {
+    files: ['apps/foundry/src/system.js'],
+    languageOptions: { globals: { document: 'readonly', Option: 'readonly', TextDecoder: 'readonly', Blob: 'readonly',
+      URL: 'readonly', setTimeout: 'readonly', crypto: 'readonly' } },
+  },
+  {
+    files: ['apps/foundry/package.mjs'],
+    languageOptions: { globals: { console: 'readonly' } },
+  },
+  {
     files: ['apps/companion/src/service-worker.js'],
     languageOptions: {
       globals: { self: 'readonly', caches: 'readonly', Request: 'readonly', URL: 'readonly', fetch: 'readonly' },

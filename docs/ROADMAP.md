@@ -39,6 +39,8 @@ Target Foundry VTT v14 Stable 12 (Build 370), the owner’s current working vers
 
 Verify compatibility on Build 370 by installing the packaged system in a fresh world and completing the character round trip before listing the build as compatible. Build each app with its shared dependencies from a clean checkout. Each app owns its release version and artifact. Foundry distribution uses a stable manifest URL and a versioned installable ZIP. Settle public distribution and code licensing with the owner before publication.
 
+Foundry 0.1.0 builds independently as an installable system ZIP. Its Actor and Item sheets use the shared rules packages, and single-character imports preview exact pack dependencies before creating a new Actor. Adapter tests exercise import, editing and export with the fixed backups. The character round trip passed in a fresh world on licensed Build 370, including a Skill edit, a new Flaw, restoration in a fresh Companion profile and a world restart. [Installation and playtest](../apps/foundry/README.md)
+
 ## Phase 5 — Foundry assisted play
 
 Add shared Tag modifiers and penalties, Bane/Boon management through Active Effects, then supported Magnitude calculation, stacking and reduction. Preserve each source and Static baseline. Add resource buttons and interactive chat cards for a user-selected recipient and change. Test permissions and repeated clicks. Players and GMs determine target legality, reactions, Skill eligibility, combat resolution and subsequent actions. Keep these decisions at the table.

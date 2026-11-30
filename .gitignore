@@ -4,3 +4,4 @@ coverage/
 *.local
 playwright-report/
 test-results/
+/apps/foundry/artifacts/

@@ -1,0 +1,132 @@
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import type { BackupCharacter } from '@mutts/core/domain/backup'
+import { emptySheet, packLockKey, skillFunctions } from '@mutts/core/domain/sheet'
+import type { Flaw, Skill, CharacterSheet, SkillFunction } from '@mutts/core/domain/sheet'
+import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
+import { emptyPlay, playPackLocks } from '@mutts/core/domain/play'
+import type { PlayState } from '@mutts/core/domain/play'
+import { isEnemy } from '@mutts/core/domain/sheet-type'
+import { collectBackupPacks, planBackupPackRestore } from '@mutts/core/library/backup-packs'
+import type { ContentPack } from '@mutts/core/library/content-pack'
+import { loadReferencePack } from '@mutts/core/library/reference'
+import { loadConditionReference } from '@mutts/core/library/condition-reference'
+import { manifest, tagFiles, conditions } from '@mutts/data'
+
+export const reference = loadReferencePack(manifest, tagFiles)
+const bundled = {
+  rulesRevision: manifest.rulesRevision,
+  availablePacks: [reference.manifest, loadConditionReference(conditions)].map(p => ({
+    packId: p.id, contentVersion: p.contentVersion, rulesRevision: p.rulesRevision,
+  })),
+}
+
+type ItemKind = 'skill' | 'flaw'
+type Entry = Skill | Flaw
+type EntityState = PlayState['independent'][number]['state']
+interface StoredItem {
+  entry: Omit<Skill, 'name'> | Omit<Flaw, 'name'>
+  session?: { order: number; state: EntityState }
+}
+interface StoredActor {
+  character: Omit<BackupCharacter, 'name' | 'packLocks' | 'sheet' | 'play'>
+  sheet: Omit<CharacterSheet, 'skills' | 'flaws'>
+  play: Omit<PlayState, 'independent'>
+  packs: ContentPack[]
+}
+export interface ItemSource {
+  type: ItemKind
+  name: string
+  sort: number
+  system: { portable: string }
+}
+export interface ActorSource {
+  type: 'character' | 'enemy'
+  name: string
+  system: { portable: string }
+  items: ItemSource[]
+}
+
+export function itemSource(entry: Entry, sort: number, session?: StoredItem['session']): ItemSource {
+  const { name, ...fields } = entry
+  return { type: 'function' in entry ? 'skill' : 'flaw', name, sort,
+    system: { portable: JSON.stringify({ entry: fields, session }) } }
+}
+
+export function readItem(item: ItemSource) {
+  const stored: StoredItem = JSON.parse(item.system.portable)
+  const entry = { ...stored.entry, name: item.name } as Entry
+  const sheet = emptySheet()
+  if (item.type === 'skill' && 'function' in entry) sheet.skills.push(entry)
+  else if (item.type === 'flaw' && !('function' in entry)) sheet.flaws.push(entry)
+  else throw new Error('The entry does not match the Foundry Item type.')
+  if (!isCharacterSheet(sheet)) throw new Error('Check the name, points, Tags and Independent build data.')
+  return { entry, session: stored.session }
+}
+
+export function newItem(type: ItemKind, name: string, fn: SkillFunction = 'Action') {
+  const base = { id: crypto.randomUUID(), name, description: '', tags: [] }
+  if (type === 'flaw') return itemSource({ ...base, flawPoints: null, magnitude: null, bane: null }, 0)
+  if (!skillFunctions.includes(fn)) throw new Error('Choose a Skill function.')
+  return itemSource(fn === 'Passive'
+    ? { ...base, function: fn, buildPoints: null, magnitude: null, remainder: null }
+    : { ...base, function: fn, buildPoints: null, total: null }, 0)
+}
+
+export function actorSource(record: BackupCharacter, packs: ContentPack[]): ActorSource {
+  const { name, sheet, play, packLocks: _locks, ...character } = record
+  void _locks
+  const { skills, flaws, ...sheetFields } = sheet
+  const { independent, ...playFields } = play
+  const sessions = new Map(independent.map(({ id, state }, order) => [id, { order, state }]))
+  const stored: StoredActor = { character, sheet: sheetFields, play: playFields, packs }
+  return {
+    name, type: isEnemy(sheet.sheetType) ? 'enemy' : 'character', system: { portable: JSON.stringify(stored) },
+    items: [...skills.map((skill, i) => itemSource(skill, i + 1, skill.function === 'Independent' ? sessions.get(skill.id) : undefined)),
+      ...flaws.map((flaw, i) => itemSource(flaw, i + 1))],
+  }
+}
+
+export function newActor(type: ActorSource['type'], name: string) {
+  const now = new Date().toISOString()
+  const sheet = emptySheet()
+  if (type === 'enemy') sheet.sheetType = 'enemy'
+  return actorSource({ id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, sheet, play: emptyPlay(),
+    rulesRevision: manifest.rulesRevision, packLocks: [] }, [])
+}
+
+export function exportActor(actor: ActorSource) {
+  const stored: StoredActor = JSON.parse(actor.system.portable)
+  const sheet: CharacterSheet = { ...stored.sheet, skills: [], flaws: [] }
+  const independent: { id: string; order: number; state: EntityState }[] = []
+  for (const item of [...actor.items].sort((a, b) => a.sort - b.sort)) {
+    const { entry, session } = readItem(item)
+    if ('function' in entry) sheet.skills.push(entry)
+    else sheet.flaws.push(entry)
+    if (session) independent.push({ id: entry.id, ...session })
+  }
+  const play = { ...stored.play, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
+  const record = { ...stored.character, revision: 1, name: actor.name, sheet, play }
+  const needed = new Set(collectBackupPacks([record], stored.packs, bundled).contentPacks.map(p => packLockKey(p.manifest)))
+  const backup = createBackup([record], stored.packs.filter(p => needed.has(packLockKey(p.manifest))))
+  // Re-run the portable structural checks on native edits before exporting.
+  return parseBackup(JSON.stringify(backup))
+}
+
+export function previewImport(text: string) {
+  const backup = parseBackup(text)
+  if (backup.characters.length !== 1 || backup.folders || backup.characters[0].placement)
+    throw new Error('Use Export on a single Companion character or enemy sheet to import it here.')
+  const [record] = backup.characters
+  const packs = backup.contentPacks ?? []
+  const plan = planBackupPackRestore([record], packs, [], bundled)
+  if (plan.issues.length) throw new Error(plan.issues.join('\n'))
+  const official = new Set(bundled.availablePacks.map(packLockKey))
+  const warnings = [...plan.unavailable.map(id => `Missing pack: ${id}`)]
+  for (const pin of [...record.packLocks, ...playPackLocks(record.play)]) {
+    if (pin.packId.startsWith('mutts.') && !official.has(packLockKey(pin)))
+      warnings.push(`Unavailable official revision: ${packLockKey(pin)}`)
+  }
+  if (record.rulesRevision && record.rulesRevision !== bundled.rulesRevision) warnings.push('The saved rules revision differs from the bundled rules.')
+  if (typeof record.sheet.sheetType === 'object') warnings.push('Custom layout and field values are preserved for export. This Actor uses the MUTTS Foundry sheet.')
+  return { actor: actorSource(record, packs), record, packs, warnings: [...new Set(warnings)] }
+}

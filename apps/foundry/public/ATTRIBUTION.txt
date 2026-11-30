@@ -1,0 +1,5 @@
+MUTTS rules and official Tag and condition text by Chad Bearsmith.
+Source: https://github.com/Chad-Bearsmith/MUTTS-Companion/blob/main/docs/RULES.md
+Rules and catalog text: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+The bundled catalog adapts the rulebook formatting for digital use.

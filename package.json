@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": [
     "apps/companion",
+    "apps/foundry",
     "packages/*"
   ],
   "engines": {
@@ -12,10 +13,11 @@
     "dev": "npm run dev --workspace mutts-companion --",
     "build": "npm run build --workspace mutts-companion --",
     "preview": "npm run preview --workspace mutts-companion --",
-    "lint": "eslint apps/companion packages",
-    "typecheck": "npm run typecheck --workspace @mutts/core && npm run typecheck --workspace mutts-companion --",
-    "test": "npm test --workspace @mutts/core && npm test --workspace mutts-companion --",
-    "test:browser": "npm run test:browser --workspace mutts-companion --"
+    "lint": "eslint apps packages",
+    "typecheck": "npm run typecheck --workspace @mutts/core && npm run typecheck --workspace mutts-companion -- && npm run typecheck --workspace @mutts/foundry",
+    "test": "npm test --workspace @mutts/core && npm test --workspace mutts-companion -- && npm run test --workspace @mutts/foundry",
+    "test:browser": "npm run test:browser --workspace mutts-companion --",
+    "build:foundry": "npm run build --workspace @mutts/foundry"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { parseBackup } from '@mutts/core/domain/backup'
+import { isEnemy } from '@mutts/core/domain/sheet-type'
+import { skillCost } from '@mutts/core/library/build-cost'
+import { skillBase } from '@mutts/core/library/skill-totals'
+import { actorSource, exportActor, itemSource, newActor, newItem, previewImport, readItem, reference } from '../src/exchange.ts'
+
+const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
+const file = fixture('v18-ally')
+const original = JSON.parse(file)
+
+test('native Actor and embedded Item sources preserve the complex Companion backup', () => {
+  const { actor, warnings } = previewImport(file)
+  assert.equal(actor.type, 'character')
+  assert.match(warnings.join(' '), /Custom layout/)
+  const stored = JSON.parse(actor.system.portable)
+  assert.equal(stored.sheet.skills, undefined)
+  const item = actor.items[0]
+  const { entry, session } = readItem(item)
+  assert.equal(item.type, 'skill')
+  assert.equal(entry.id, original.characters[0].sheet.skills[0].id)
+  assert.deepEqual(session?.state, original.characters[0].play.independent[0].state)
+  const exported = exportActor(structuredClone(actor))
+  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, original)
+})
+
+test('native edits are exported and Item removal drops its Independent state', () => {
+  const { actor } = previewImport(file)
+  actor.name = 'Renamed Ally'
+  const originalItem = actor.items[0]
+  const { entry, session } = readItem(originalItem)
+  assert.ok('function' in entry && entry.function === 'Independent')
+  actor.items[0] = itemSource({ ...entry, name: 'Edited partner', buildPoints: 120 }, originalItem.sort, session)
+  const flaw = newItem('flaw', 'Manual Flaw')
+  actor.items.push(flaw)
+  const [saved] = exportActor(actor).characters
+  assert.equal(saved.name, actor.name)
+  assert.equal(saved.sheet.skills[0].name, 'Edited partner')
+  assert.equal(saved.sheet.skills[0].buildPoints, 120)
+  assert.equal(saved.sheet.flaws[0].name, flaw.name)
+  assert.deepEqual(saved.play.independent, original.characters[0].play.independent)
+  assert.deepEqual(saved.sheet.layoutValues, original.characters[0].sheet.layoutValues)
+  actor.items.shift()
+  assert.deepEqual(exportActor(actor).characters[0].play.independent, [])
+})
+
+test('new native records have persistent portable IDs and use shared cost arithmetic', () => {
+  const actor = newActor('enemy', 'Enemy')
+  actor.items = [newItem('skill', 'Expertise', 'Expertise'), newItem('skill', 'Passive', 'Passive')]
+  const [record] = exportActor(actor).characters
+  assert.ok(isEnemy(record.sheet.sheetType))
+  assert.equal(record.id, exportActor(actor).characters[0].id)
+  const [skill] = record.sheet.skills
+  skill.buildPoints = 50
+  const result = skillBase(skill, skillCost(reference, skill), record.sheet)
+  assert.equal(result.total, 50)
+  assert.deepEqual(exportActor(actorSource(record, [])).characters[0], record)
+})
+
+test('schema 1 opens and unsupported imports fail before Actor creation', () => {
+  const legacy = fixture('v1-character')
+  assert.deepEqual(exportActor(previewImport(legacy).actor).characters, parseBackup(legacy).characters)
+  assert.throws(() => previewImport('{'), /valid JSON/)
+  assert.throws(() => previewImport(JSON.stringify({ ...original, folders: [] })), /single Companion/)
+  assert.throws(() => previewImport(JSON.stringify({ ...original, characters: [] })), /single Companion/)
+  const missing = previewImport(JSON.stringify({ ...original, contentPacks: [] }))
+  assert.ok(missing.warnings.some(w => w.includes('example.baseline@1.0.0')))
+  assert.deepEqual(exportActor(missing.actor).characters, original.characters)
+})

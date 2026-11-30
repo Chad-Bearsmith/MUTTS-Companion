@@ -1,0 +1,16 @@
+{
+  "id": "mutts",
+  "title": "MUTTS",
+  "description": "Modular Universal Tag-based Tabletop System",
+  "version": "0.1.0",
+  "authors": [{"name": "Chad Bearsmith"}],
+  "compatibility": {"minimum": "14", "verified": "14.370", "maximum": "14"},
+  "esmodules": ["mutts.js"],
+  "styles": ["mutts.css"],
+  "documentTypes": {
+    "Actor": {"character": {}, "enemy": {}},
+    "Item": {"skill": {}, "flaw": {}}
+  },
+  "languages": [{"lang": "en", "name": "English", "path": "en.json"}],
+  "url": "https://github.com/Chad-Bearsmith/MUTTS-Companion"
+}

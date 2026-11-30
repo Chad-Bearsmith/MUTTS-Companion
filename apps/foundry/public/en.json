@@ -1,0 +1,6 @@
+{
+  "TYPES.Actor.character": "Character",
+  "TYPES.Actor.enemy": "Enemy",
+  "TYPES.Item.skill": "Skill",
+  "TYPES.Item.flaw": "Flaw"
+}
