@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 async function makeSheet(page: Page, name: string, type = 'Character') {
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
@@ -38,6 +38,17 @@ test('library folders organize with touch and keyboard, restore offline, and con
   for (const name of ['New Folder', 'Organize']) {
     expect((await library.getByRole('button', { name, exact: true }).boundingBox())!.y).toBeGreaterThan(outlineBox.y + outlineBox.height)
   }
+  async function assertPromptToggle(button: Locator, title: string) {
+    const prompt = library.getByRole('form', { name: title, exact: true })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(prompt.getByRole('button')).toHaveText([`Confirm ${title}`])
+    await button.click()
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(prompt).toHaveCount(0)
+  }
+  await assertPromptToggle(library.getByRole('button', { name: 'New Folder', exact: true }), 'New Folder')
+
   async function assertMenuRow(name: string, labels: string[]) {
     const menu = library.getByRole('group', { name: `Actions for ${name}`, exact: true })
     const buttons = menu.getByRole('button')
@@ -64,6 +75,11 @@ test('library folders organize with touch and keyboard, restore offline, and con
   const campaignActions = library.getByRole('button', { name: 'Actions for Campaign', exact: true })
   await campaignActions.click()
   await assertMenuRow('Campaign', ['New Folder', 'Rename', 'Delete', 'Delete All'])
+  const campaignMenu = library.getByRole('group', { name: 'Actions for Campaign', exact: true })
+  for (const [label, title] of [['New Folder', 'New Folder'], ['Rename', 'Rename Folder'], ['Delete', 'Delete Folder']]) {
+    await assertPromptToggle(campaignMenu.getByRole('button', { name: label, exact: true }), title)
+  }
+  await expect(campaignActions).toHaveAttribute('aria-expanded', 'true')
   await campaignActions.click()
   const rowColors = await library.locator('.library-row').evaluateAll((rows) => {
     const backgrounds = new Map(rows.map((row) => [
@@ -137,6 +153,9 @@ test('library folders organize with touch and keyboard, restore offline, and con
 
   await chapter.getByRole('button', { name: 'Actions for Scout' }).click()
   await assertMenuRow('Scout', ['Remove from Folder', 'Delete Sheet'])
+  const scoutMenu = library.getByRole('group', { name: 'Actions for Scout', exact: true })
+  await assertPromptToggle(scoutMenu.getByRole('button', { name: 'Delete Sheet', exact: true }), 'Delete Sheet')
+  await assertPromptToggle(scoutMenu.getByRole('button', { name: 'Remove from Folder', exact: true }), 'Remove from Folder')
   await library.getByRole('button', { name: 'Remove from Folder', exact: true }).click()
   await library.getByRole('button', { name: 'Confirm Remove from Folder', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toHaveCount(0)
@@ -148,14 +167,13 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await library.getByRole('button', { name: 'Done', exact: true }).click()
   await chapter.getByRole('link', { name: 'Guard' }).waitFor()
   await library.getByRole('button', { name: 'Actions for Chapter' }).click()
-  await library.getByRole('button', { name: 'Delete All', exact: true }).click()
-  const confirm = library.getByRole('group', { name: 'Actions for Chapter', exact: true })
-    .getByRole('form', { name: 'Delete Folder & Contents', exact: true })
-  await expect(confirm).toContainText('1 sheet')
-  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+  const chapterMenu = library.getByRole('group', { name: 'Actions for Chapter', exact: true })
+  const deleteAll = chapterMenu.getByRole('button', { name: 'Delete All', exact: true })
+  const confirm = chapterMenu.getByRole('form', { name: 'Delete Folder & Contents', exact: true })
+  await assertPromptToggle(deleteAll, 'Delete Folder & Contents')
   await expect(chapter.getByRole('link', { name: 'Guard' })).toBeVisible()
-  await library.getByRole('button', { name: 'Actions for Chapter' }).click()
-  await library.getByRole('button', { name: 'Delete All', exact: true }).click()
+  await deleteAll.click()
+  await expect(confirm).toContainText('1 sheet')
   await confirm.getByRole('button', { name: 'Confirm Delete Folder & Contents', exact: true }).click()
   await expect(library.getByRole('link', { name: 'Guard' })).toHaveCount(0)
   await expect(library.getByRole('link', { name: 'Scout' })).toBeVisible()

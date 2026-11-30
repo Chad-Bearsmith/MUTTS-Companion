@@ -71,8 +71,12 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
     setOpen((ids) => ids.includes(id) ? ids : [...ids, id])
   }
 
-  function startPrompt(next: Prompt) {
+  function togglePrompt(next: Prompt) {
     setError('')
+    if (prompt?.action === next.action && prompt.node?.id === next.node?.id) {
+      setPrompt(null)
+      return
+    }
     setMenu(next.node?.id ?? null)
     setName(next.action === 'rename' ? next.node?.name ?? '' : '')
     setPrompt(next)
@@ -187,7 +191,6 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
             : `Permanently delete ${prompt.node?.name}?`}</p>}
       <div className="inline-actions">
         <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPrompt(null); setMenu(null) }}>Cancel</button>
       </div>
     </form>
   }
@@ -227,13 +230,13 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
         </div>}
         {menu === id && !draft && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
           <div className="library-menu-buttons">{isFolder ? <>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => startPrompt({ action: 'add', node })}>New Folder</button>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => startPrompt({ action: 'rename', node })}>Rename</button>
-            <button type="button" className="secondary-button" title="Delete folder & keep contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'keep'} onClick={() => startPrompt({ action: 'keep', node })}>Delete</button>
-            <button type="button" className="secondary-button" title="Delete folder & contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}>Delete All</button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => togglePrompt({ action: 'add', node })}>New Folder</button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => togglePrompt({ action: 'rename', node })}>Rename</button>
+            <button type="button" className="secondary-button" title="Delete folder & keep contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'keep'} onClick={() => togglePrompt({ action: 'keep', node })}>Delete</button>
+            <button type="button" className="secondary-button" title="Delete folder & contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => togglePrompt({ action: 'delete', node })}>Delete All</button>
           </> : <>
-            {folderId && <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'remove'} onClick={() => startPrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
+            {folderId && <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'remove'} onClick={() => togglePrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => togglePrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
           </>}</div>
           {prompt?.node?.id === id && renderPrompt()}
         </div>}
@@ -259,7 +262,8 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { setDraft(null); select(null); setError('') }}>Cancel</button>
       </> : <>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => startPrompt({ action: 'add' })}>New Folder</button>
+        <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
+          onClick={() => togglePrompt({ action: 'add' })}>New Folder</button>
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
           setMenu(null); setPrompt(null); setError('')
           setDraft({ before: current, nodes: current, revisions: revisions() })
