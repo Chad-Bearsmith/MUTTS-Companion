@@ -8,7 +8,7 @@
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `MUTTS - Modular Universal Tag-based Tabletop System [v.0]`**
+**Current Build: `N/A`**
 
 **Compatible Foundry Version: `N/A`**
 
