@@ -1,6 +1,6 @@
 # MUTTS Foundry sheet design review
 
-**Phase 6 · Layout approved · Development build in owner review · Foundry v14 Stable 12, Build 370**
+**Phase 6 · Approved and released in 0.3.0 · Foundry v14 Stable 12, Build 370**
 
 ![Mara Vale’s proposed Combat tab, with both Universal Skill Totals, resource controls and effective conditions](combat.png)
 

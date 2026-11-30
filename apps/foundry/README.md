@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.2.0 adds assisted play to the character, enemy and Independent sheets on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
+Version 0.3.0 adds redesigned Actor and Item sheets, Independent tokens, assisted chat cards and native Combat Tracker initiative on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
 
 ## Install in Foundry
 
@@ -12,7 +12,7 @@ To build locally, use Node 24 and the `zip` command. Run `npm ci` at the reposit
 
 For a new public version, update the package and manifest versions and the manifest’s versioned download URL. Build the system and commit its ZIP under `apps/foundry/releases/` with the updated manifest. Keep previously published ZIPs available at their original URLs.
 
-## Characters and Items in the published 0.2.0 package
+## Characters and Items in version 0.3.0
 
 Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Advanced fields accept the portable JSON shape for custom Tags, a Flaw’s Bane and an Independent’s subordinate build.
 
@@ -42,7 +42,7 @@ On Build 370, Field Team from the complex fixture was exported from Companion v.
 
 See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and open rules questions.
 
-## Phase 6 development interface
+## Phase 6 player interface
 
 The approved redesign is available in the development build for Foundry v14 Build 370.
 
