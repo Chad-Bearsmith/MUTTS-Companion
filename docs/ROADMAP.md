@@ -35,9 +35,9 @@ Build `[v.41]` consumes `@mutts/data` for both official catalogs. The manifest, 
 
 ## Phase 4 — Foundry installation and character exchange
 
-Select a supported Foundry major version. Create `apps/foundry/` with its own instructions, system manifest, Actor and Item sheets, Skill/Flaw editing, and shared BP and Skill Total displays. Map native document IDs to stable MUTTS IDs. Preview imports, preserve exact dependencies and custom data, and verify Companion → Foundry → Companion against the fixed complex backup.
+Target Foundry VTT v14 Stable 12 (Build 370), the owner’s current working version. Create `apps/foundry/` with its own instructions, system manifest, Actor and Item sheets, Skill/Flaw editing, and shared BP and Skill Total displays. Map native document IDs to stable MUTTS IDs. Preview imports, preserve exact dependencies and custom data, and verify Companion → Foundry → Companion against the fixed complex backup.
 
-Accept the first system build after clean-world installation and a lossless character round trip. Build each app with its shared dependencies from a clean checkout. Each app owns its release version and artifact. Foundry distribution uses a stable manifest URL and a versioned installable ZIP. Settle public distribution and code licensing with the owner before publication.
+Verify compatibility on Build 370 by installing the packaged system in a fresh world and completing the character round trip before listing the build as compatible. Build each app with its shared dependencies from a clean checkout. Each app owns its release version and artifact. Foundry distribution uses a stable manifest URL and a versioned installable ZIP. Settle public distribution and code licensing with the owner before publication.
 
 ## Phase 5 — Foundry assisted play
 
