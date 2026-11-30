@@ -1,0 +1,249 @@
+{
+  "format": "mutts-companion-backup",
+  "schemaVersion": 18,
+  "exportedAt": "2026-11-30T04:56:40.682Z",
+  "contentPacks": [
+    {
+      "format": "mutts-content-pack",
+      "schemaVersion": 7,
+      "manifest": {
+        "packId": "example.baseline",
+        "contentVersion": "1.0.0",
+        "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+        "displayName": "Baseline layout fixture",
+        "kind": "custom",
+        "dependencies": [
+          {
+            "packId": "mutts.core",
+            "contentVersion": "1.0.0"
+          }
+        ],
+        "source": {
+          "title": "MUTTS Companion sheet layout example",
+          "attribution": "MUTTS Companion contributors",
+          "license": "CC BY-NC-SA 4.0"
+        }
+      },
+      "tags": [],
+      "conditions": [],
+      "sheetTypes": [
+        {
+          "id": "ally",
+          "name": "Ally",
+          "plural": "Allies",
+          "base": "character",
+          "layout": {
+            "sections": [
+              {
+                "kind": "custom",
+                "id": "profile",
+                "title": "Profile",
+                "visibility": "both",
+                "fields": [
+                  {
+                    "id": "known-as",
+                    "label": "Known As",
+                    "kind": "text",
+                    "visibility": "both",
+                    "help": "Enter an alias or short descriptor.",
+                    "options": []
+                  }
+                ]
+              }
+            ],
+            "hiddenPlayControls": []
+          }
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "f57262c5-49cf-4038-8c1c-000000000001",
+      "name": "Field Team",
+      "createdAt": "2026-11-29T18:00:00.000Z",
+      "updatedAt": "2026-11-29T18:00:00.000Z",
+      "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+      "packLocks": [
+        {
+          "packId": "mutts.core",
+          "contentVersion": "1.0.0",
+          "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a"
+        }
+      ],
+      "selectedPacks": [
+        {
+          "packId": "example.baseline",
+          "contentVersion": "1.0.0",
+          "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a"
+        }
+      ],
+      "sheet": {
+        "description": "",
+        "health": {
+          "total": null,
+          "buildPoints": 60
+        },
+        "stamina": {
+          "total": null,
+          "buildPoints": 40
+        },
+        "skills": [
+          {
+            "id": "f57262c5-49cf-4038-8c1c-000000000002",
+            "name": "Field Partner",
+            "description": "",
+            "function": "Independent",
+            "buildPoints": 75,
+            "total": 25,
+            "tags": [],
+            "entity": {
+              "skills": [
+                {
+                  "id": "f57262c5-49cf-4038-8c1c-000000000003",
+                  "function": "Expertise",
+                  "name": "Trail signs",
+                  "description": "",
+                  "buildPoints": 50,
+                  "total": null,
+                  "tags": [
+                    {
+                      "id": "f57262c5-49cf-4038-8c1c-000000000004",
+                      "label": "Limited",
+                      "category": "Expertise",
+                      "variables": [],
+                      "reference": {
+                        "packId": "mutts.core",
+                        "contentVersion": "1.0.0",
+                        "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+                        "definitionId": "expertise.limited",
+                        "snapshot": {
+                          "label": "Limited",
+                          "description": "This Skill can be used for a limited set of expertise or capabilities.",
+                          "section": "Expertise Tags",
+                          "printedCost": "25 BP",
+                          "attribution": "Chad Bearsmith"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "flaws": [],
+              "flawAllowance": null
+            }
+          }
+        ],
+        "flaws": [],
+        "sheetType": {
+          "packId": "example.baseline",
+          "contentVersion": "1.0.0",
+          "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+          "definition": {
+            "id": "ally",
+            "name": "Ally",
+            "plural": "Allies",
+            "base": "character",
+            "layout": {
+              "sections": [
+                {
+                  "kind": "custom",
+                  "id": "profile",
+                  "title": "Profile",
+                  "visibility": "both",
+                  "fields": [
+                    {
+                      "id": "known-as",
+                      "label": "Known As",
+                      "kind": "text",
+                      "visibility": "both",
+                      "help": "Enter an alias or short descriptor.",
+                      "options": []
+                    }
+                  ]
+                }
+              ],
+              "hiddenPlayControls": []
+            }
+          }
+        },
+        "layoutValues": [
+          {
+            "scope": "example.baseline/ally",
+            "field": "known-as",
+            "value": "Scout"
+          }
+        ]
+      },
+      "play": {
+        "startedAt": null,
+        "root": {
+          "damage": 7,
+          "defeated": false,
+          "ap": 3,
+          "defeatThreshold": null,
+          "apThreshold": null,
+          "effects": [
+            {
+              "name": "Fatigue",
+              "kind": "Bane",
+              "active": true,
+              "catalog": {
+                "packId": "mutts.conditions",
+                "contentVersion": "1.0.0",
+                "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+                "definitionId": "condition.bane.fatigue"
+              },
+              "id": "f57262c5-49cf-4038-8c1c-000000000005",
+              "source": "Table entry A",
+              "static": true,
+              "baseline": 4,
+              "current": 2
+            },
+            {
+              "name": "Fatigue",
+              "kind": "Bane",
+              "active": true,
+              "catalog": {
+                "packId": "mutts.conditions",
+                "contentVersion": "1.0.0",
+                "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
+                "definitionId": "condition.bane.fatigue"
+              },
+              "id": "f57262c5-49cf-4038-8c1c-000000000006",
+              "source": "Table entry B",
+              "static": false,
+              "baseline": null,
+              "current": 3
+            }
+          ],
+          "trackers": [],
+          "improvement": []
+        },
+        "independent": [
+          {
+            "id": "f57262c5-49cf-4038-8c1c-000000000002",
+            "state": {
+              "damage": 4,
+              "defeated": false,
+              "ap": null,
+              "defeatThreshold": null,
+              "apThreshold": null,
+              "effects": [],
+              "trackers": [],
+              "improvement": [
+                {
+                  "skillId": "f57262c5-49cf-4038-8c1c-000000000003",
+                  "name": "Trail signs",
+                  "status": "pending"
+                }
+              ]
+            }
+          }
+        ],
+        "wealth": null,
+        "notes": ""
+      }
+    }
+  ]
+}

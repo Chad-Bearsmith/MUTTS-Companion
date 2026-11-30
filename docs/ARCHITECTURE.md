@@ -1,6 +1,6 @@
 # MUTTS Companion architecture
 
-**Phase 0 proposal for owner review.** MUTTS Companion is a standalone, setting-agnostic PWA for one player managing multiple local characters on one device at an in-person table. The MVP covers a manual character sheet, session bookkeeping and backup/restore. Physical dice and table adjudication are sufficient for the entire MVP. [Specification](SPECIFICATION.md) · [Roadmap](ROADMAP.md)
+**Companion architecture.** The [repository roadmap](ROADMAP.md) defines the shared package boundaries and migration milestones for Companion and FoundryVTT. MUTTS Companion is a standalone, setting-agnostic PWA for one player managing multiple local characters on one device at an in-person table. The MVP covers a manual character sheet, session bookkeeping and backup/restore. Physical dice and table adjudication are sufficient for the entire MVP. [Specification](SPECIFICATION.md) · [Roadmap](ROADMAP.md)
 
 ## Rules the application must represent
 

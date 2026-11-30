@@ -25,7 +25,7 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
-Backups include character sheets, Play state, pack selections, and the available local packs those characters use. Backup schema 7 carries the exact pack versions and their dependencies. Versions 1–6 still restore. Restore previews any embedded packs and adds those packs and the characters together. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
+Backups include character sheets, Play state, pack selections, and the available local packs those characters use. The current exporter writes backup schema 18. The reader accepts schemas 1–18. Embedded packs and their exact dependencies have been supported since schema 7. Single-character exports carry the sheet and its Play state. Library exports can also include folders and sheet placement. Restore previews any embedded packs and adds those packs and the characters together. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
 
 ## Tabletop playtest
 
@@ -43,7 +43,7 @@ On the phone you plan to use at the table, open the test build once and wait for
 - [data/README.md](../data/README.md): reserved location for curated data and contributor workflow.
 - [Original setup and Phase 0 brief](archive/START_HERE.md)
 
-No setting-specific material or FoundryVTT implementation is required.
+The Companion runs independently of FoundryVTT. The [repository roadmap](ROADMAP.md) covers the planned Foundry system and shared packages.
 
 ## Licensing
 
