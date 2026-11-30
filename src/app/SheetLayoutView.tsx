@@ -1,17 +1,28 @@
+import { entryNumberValues, layoutCalculator } from '../domain/layout-calculation'
+import type { CharacterSheet } from '../domain/sheet'
+import type { EntityPlay } from '../domain/play'
+import { FieldOrderContext } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
-import { Fragment, useId } from 'react'
+import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { belongsToList, layoutSections, listKindOf, listPlacement, readLayoutValue, standardSections, visibleIn } from '../domain/sheet-layout'
-import type { LayoutEntry, LayoutField, LayoutValue, ListKind, SavedLayoutValue, SheetLayout, SheetMode, StandardSection } from '../domain/sheet-layout'
+import type { LayoutSection, LayoutEntry, LayoutField, LayoutValue, ListKind, SheetLayout, SheetMode, StandardSection } from '../domain/sheet-layout'
 import { Check } from './Check'
 
-function LayoutInput({ field, value, onChange, live }: {
+function LayoutInput({ field, value, onChange, live, calculated }: {
   field: LayoutField
   value: LayoutValue | undefined
   onChange: (value: LayoutValue) => void
   live: boolean
+  calculated?: number | null
 }) {
   const id = useId()
+  if (field.kind === 'divider') return <hr className="sheet-divider layout-field-divider" />
+  if (field.kind === 'calculated') return <div className="sheet-fields layout-input">
+    <label htmlFor={id}>{field.label}</label>
+    <output id={id}>{calculated ?? 'Unavailable'}</output>
+    {field.help && <p className="sheet-note">{field.help}</p>}
+  </div>
   if (field.kind === 'checkbox') return <div className="sheet-fields">
     <Check label={field.label} caption={field.label} checked={value === true} onChange={onChange} />
     {field.help && <p className="sheet-note">{field.help}</p>}
@@ -43,6 +54,7 @@ function LayoutInput({ field, value, onChange, live }: {
 export type ListRender = {
   title: string
   nativeFields?: NativeFieldSetting[]
+  arranged?: boolean
   listKey?: string
   headingId: string
   contains: (entry: LayoutEntry) => boolean
@@ -52,27 +64,25 @@ export type ListRender = {
 
 export type SheetListRenderers = Record<ListKind, (list: ListRender) => ReactNode>
 
-function LayoutInputs({ fields, mode, values, scope, entryId, onChange }: {
-  fields: LayoutField[]
-  mode: SheetMode
-  values?: SavedLayoutValue[]
-  scope: string
-  entryId?: string
-  onChange: (field: LayoutField, value: LayoutValue, entryId?: string) => void
-}) {
-  return fields.map((field) => <LayoutInput key={scope + '/' + field.id} field={field} value={readLayoutValue(values, scope, field, entryId)}
-    live={mode === 'build'} onChange={(value) => onChange(field, value, entryId)} />)
-}
-
-export function SheetLayoutView({ layout, mode, standard, lists, values, scope, onChange }: {
+export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, scope, onChange }: {
   layout?: SheetLayout
   mode: SheetMode
   standard: Partial<Record<StandardSection, ReactNode | ((nativeFields?: NativeFieldSetting[]) => ReactNode)>>
   lists: SheetListRenderers
-  values?: SavedLayoutValue[]
+  sheet: CharacterSheet
+  state?: EntityPlay
   scope: string
   onChange: (field: LayoutField, value: LayoutValue, entryId?: string) => void
 }) {
+  function renderField(section: LayoutSection, field: LayoutField, entryId?: string) {
+    if (!visibleIn(field.visibility, mode)) return null
+    const calculated = field.kind === 'calculated' && layout
+      ? layoutCalculator(sheet, layout, section, entryId, entryNumberValues(section, entryId, sheet, state)).calculate(field)
+      : undefined
+    return <LayoutInput key={field.id} field={field} value={readLayoutValue(sheet.layoutValues, scope, field, entryId)}
+      calculated={calculated} live={mode === 'build'} onChange={(value) => onChange(field, value, entryId)} />
+  }
+
   const headingPrefix = useId()
   const sections = layoutSections(layout)
   if (!layout && mode === 'play') {
@@ -84,25 +94,30 @@ export function SheetLayoutView({ layout, mode, standard, lists, values, scope, 
     if (section.kind === 'custom' ? !visibleIn(section.visibility, mode) : mode === 'play' && !section.showInPlay) return null
     const title = section.kind === 'standard' ? standardSections[section.id] : section.title
     const headingId = headingPrefix + '-' + section.id
-    const fields = section.fields?.filter((field) => visibleIn(field.visibility, mode))
-    const inputProps = { mode, values, scope, onChange }
-    const inputs = fields?.length ? <LayoutInputs fields={fields} {...inputProps} /> : null
     const kind = listKindOf(section)
+    const sectionFields = section.fields ?? []
+    const fieldOrder = section.kind === 'custom' ? undefined : section.fieldOrder
+    const inputs = !kind && fieldOrder ? null : sectionFields.map((field) => renderField(section, field)).filter(Boolean)
+    const arrange = (sectionId: StandardSection, fields: LayoutField[], children: ReactNode) =>
+      <FieldOrderContext.Provider key={section.id} value={fieldOrder
+        ? { section: sectionId, fields, order: fieldOrder, render: (field, entryId) => renderField(section, field, entryId) }
+        : null}>{children}</FieldOrderContext.Provider>
 
     if (kind && section.kind !== 'custom') {
       const listKey = section.kind === 'list' ? listPlacement(scope, section) : undefined
-      const entryFields = section.entryFields?.filter((field) => visibleIn(field.visibility, mode))
-      return <Fragment key={section.id}>{lists[kind]({
-        title, headingId, listKey, fields: inputs, nativeFields: section.nativeFields,
+      const entryFields = section.entryFields ?? []
+      return arrange(kind, entryFields, lists[kind]({
+        title, headingId, listKey, fields: inputs, arranged: fieldOrder !== undefined, nativeFields: section.nativeFields,
         contains: (entry) => belongsToList(layout, scope, kind, entry, listKey),
-        entryFields: (id) => entryFields?.length ? <LayoutInputs fields={entryFields} entryId={id} {...inputProps} /> : null,
-      })}</Fragment>
+        entryFields: (id) => !fieldOrder && entryFields.map((field) => renderField(section, field, id)),
+      }))
     }
 
     if (section.kind === 'standard') {
       const view = standard[section.id]
-      const content = typeof view === 'function' ? view(section.nativeFields) : view
-      if (!inputs || (!content && section.id !== 'art')) return <Fragment key={section.id}>{content}</Fragment>
+      // An empty settings array signals ordered layout even when all built-in settings are defaults.
+      const content = typeof view === 'function' ? view(section.nativeFields ?? (fieldOrder ? [] : undefined)) : view
+      if (!inputs?.length || (!content && section.id !== 'art')) return arrange(section.id, sectionFields, content)
       return <section className="sheet-fields layout-augmented" aria-label={title + ' Section'} key={section.id}>
         {content || <h2>{title}</h2>}
         <div className="panel sheet-fields" role="group" aria-label={title + ' Custom Fields'}>{inputs}</div>

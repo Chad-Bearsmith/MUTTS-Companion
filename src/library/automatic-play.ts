@@ -3,12 +3,12 @@ import { entityPlay } from '../domain/play.ts'
 import type { Effect, EntityPlay, PlayState, SkillTracker } from '../domain/play.ts'
 import { skillFunctions } from '../domain/sheet.ts'
 import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '../domain/sheet.ts'
-import { flawCost, flawStaticMagnitude, skillCost } from './build-cost.ts'
+import { flawCost, skillCost } from './build-cost.ts'
 import type { ConditionDefinition } from './condition-reference.ts'
 import type { ContentPack } from './content-pack.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
 import type { ReferencePack } from './reference.ts'
-import { effectTagTarget, skillBase } from './skill-totals.ts'
+import { effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
 
 interface SkillTarget {
   id: string
@@ -154,7 +154,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
     const passiveSkills = owner ? [...skills, ...shared] : skills.filter((skill) => !hasTag(skill, 'unique.shared-only'))
     for (const skill of passiveSkills) {
       if (skill.function !== 'Passive') continue
-      const baseline = skillBase(skill, skillCost(pack, skill, installed)).magnitude
+      const baseline = skillBase(skill, skillCost(pack, skill, installed), sheet).magnitude
       if (baseline === null) continue
       for (const tag of skill.tags) {
         if (tag.category === 'Boon') sources.push({ owner: skill, tag, kind: 'Boon', baseline })
@@ -163,7 +163,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
     const appliedFlaws = owner ? [...flaws, ...inherited] : flaws.filter((flaw) => !hasTag(flaw, 'flaw.inherited-only'))
     for (const flaw of appliedFlaws) {
       if (!flaw.bane) continue
-      const baseline = flawStaticMagnitude(flaw, flawCost(pack, flaw, installed))
+      const baseline = sheetFlawMagnitude(flaw, flawCost(pack, flaw, installed), sheet)
       if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline })
     }
 

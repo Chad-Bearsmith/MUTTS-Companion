@@ -16,7 +16,7 @@ import { alphabetical } from './alphabetical'
 import { displayedTotal, orderedTags, skillLabel } from './sheet-display'
 import { skillCost } from '../library/build-cost'
 import type { ContentPack } from '../library/content-pack'
-import { skillBase, universalTotal } from '../library/skill-totals'
+import { sheetUniversalTotal, skillBase } from '../library/skill-totals'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
   return <PlayNumber label={label} value={state.ap ?? 0}
@@ -54,7 +54,7 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
     apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>,
   }
-  if (settings?.length) return <section className="panel sheet-fields play-trackers" aria-label="Play trackers">
+  if (settings) return <section className="panel sheet-fields play-trackers" aria-label="Play trackers">
     <NativeFields section="trackers" mode={mode} settings={settings} legacyHidden={hidden} views={views} />
     {enemyNote}
   </section>
@@ -86,7 +86,7 @@ export function PlayCleanup({ play, sheet, installed, save, revision }: {
   const scoped = [play.root, ...play.independent.map(({ state }) => state)]
   function improvement(skill: Skill | undefined, name: string) {
     if (!skill) return { summary: name, target: null }
-    const { total, magnitude, remainder } = skillBase(skill, skillCost(coreReference, skill, installed))
+    const { total, magnitude, remainder } = skillBase(skill, skillCost(coreReference, skill, installed), sheet)
     // Skill Improvement → Improving & Upgrading a Passive Skill.
     const passiveTarget = magnitude !== null && remainder !== null ? magnitude * 5 + remainder : null
     return {
@@ -97,7 +97,7 @@ export function PlayCleanup({ play, sheet, installed, save, revision }: {
   const pending = [
     ...play.root.improvement.filter(({ status }) => status === 'pending').map(({ skillId, name }) => {
       if (skillId === 'health' || skillId === 'stamina') {
-        const target = universalTotal(sheet[skillId])
+        const target = sheetUniversalTotal(sheet, skillId)
         const name = skillId === 'health' ? 'Health' : 'Stamina'
         return { key: skillId, name, summary: `${displayedTotal(target)} ${name} [Universal]`, target }
       }

@@ -5,11 +5,11 @@ import { hasAutonomousTag, skillTargets } from '../library/automatic-play'
 import { useEffect, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
-import { flawCost, flawStaticMagnitude, skillCost } from '../library/build-cost'
+import { flawCost, skillCost } from '../library/build-cost'
 import type { ContentPack } from '../library/content-pack'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { findLinkedTag } from '../library/reference'
-import { conditionId, effectiveThresholds, isEffectActive, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
+import { conditionId, effectiveThresholds, isEffectActive, modifiedTotal, sheetFlawMagnitude, sheetUniversalTotal, skillBase } from '../library/skill-totals'
 import type { ModifiedTotal, ModifierSkill } from '../library/skill-totals'
 import { listInstalledPacks } from '../storage/content-packs'
 import { Conditions, ImprovementMark, PlayCounters } from './EffectAndCounters'
@@ -93,7 +93,7 @@ function SkillDetails({ skill, tags, values, total, settings, trackers }: {
   trackers: ReactNode
 }) {
   return <div className="sheet-fields">
-    <NativeFields section="skills" mode="play" settings={settings} views={{
+    <NativeFields section="skills" entryId={skill.id} mode="play" settings={settings} views={{
       function: (label) => <p>{label ?? 'Function'} <strong>{skill.function}</strong></p>,
       bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
       magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
@@ -130,13 +130,20 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   const { skills, flaws } = entity ?? sheet
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, installed)
   const state = entityPlay(play, independent?.id)
-  const healthBase = independent ? skillBase(independent, skillCost(coreReference, independent, installed)).total : universalTotal(sheet.health)
-  const staminaBase = universalTotal(sheet.stamina)
+  const independentCost = independent && skillCost(coreReference, independent, installed)
+  const healthBase = independent && independentCost
+    ? skillBase(independent, independentCost, sheet).total : sheetUniversalTotal(sheet, 'health')
+  const staminaBase = sheetUniversalTotal(sheet, 'stamina')
   const healthSkill: ModifierSkill = { id: 'health', universal: true, tags: independent?.tags }
   const staminaSkill: ModifierSkill = { id: 'stamina', universal: true }
   const health = modifiedTotal(healthBase, healthSkill, state.effects, conditionCatalogKey)
   const stamina = modifiedTotal(staminaBase, staminaSkill, state.effects, conditionCatalogKey)
-  const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina)
+  const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina, independent ? undefined : sheet, 'display')
+  const displayHealth = independent && independentCost
+    ? skillBase(independent, independentCost, sheet, 'display').total : sheetUniversalTotal(sheet, 'health', 'display')
+  const displayStamina = sheetUniversalTotal(sheet, 'stamina', 'display')
+  const shownHealth = displayHealth === healthBase ? health : modifiedTotal(displayHealth, healthSkill, state.effects, conditionCatalogKey)
+  const shownStamina = displayStamina === staminaBase ? stamina : modifiedTotal(displayStamina, staminaSkill, state.effects, conditionCatalogKey)
   const description = independent ? independent.description : sheet.description
   const art = independent ? entity?.art : sheet.art
   const independentTags = independent ? orderedTags(independent.tags, categoryOrder.Independent) : []
@@ -165,7 +172,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   const conditions = { state, edit, targets, bindings, sources, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
   const lists: SheetListRenderers = {
-    skills: ({ title, headingId, fields, entryFields, contains, nativeFields }) => {
+    skills: ({ title, headingId, fields, entryFields, contains, nativeFields, arranged }) => {
       const listed = skills.filter(contains)
       return <section className="sheet-fields" aria-labelledby={headingId}>
         <h2 id={headingId}>{title}</h2>
@@ -180,12 +187,14 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
               {alphabetical(group, ({ name }) => name).map((skill) => {
                 const tags = orderedTags(skill.tags, categoryOrder[kind])
                 const cost = skillCost(coreReference, skill, installed)
-                const values = skillBase(skill, cost)
+                const rules = skillBase(skill, cost, sheet)
+                const values = skillBase(skill, cost, sheet, 'display')
                 const scope = skill.function === 'Independent' ? entityPlay(play, skill.id) : state
                 const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, function: skill.function, universal: skill.function === 'Independent' }
                 const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
-                  modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
-                const total = displayedTotal(values.total, value.total)
+                  modifiedTotal(rules.total, identity, scope.effects, conditionCatalogKey)
+                const shown = values.total === rules.total ? value.total : modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey).total
+                const total = displayedTotal(values.total, shown)
                 const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
                 const blocked = tags.some((tag) => {
@@ -203,8 +212,8 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
                           {entryFields(skill.id)}
                           {!cost.result && (values.total !== null || values.magnitude !== null) &&
                             <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
-                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={values.total} state={scope} />}
-                          {!nativeFields?.length && trackerFields}
+                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
+                          {!arranged && !nativeFields?.length && trackerFields}
                         </div>
                       </details>
                     </div>
@@ -231,12 +240,12 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
         {alphabetical(listed, ({ name }) => name).map((flaw) => {
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw, installed)
-          const magnitude = flawStaticMagnitude(flaw, cost)
+          const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
           return (
             <details className="sheet-item" key={flaw.id}>
               <summary>{flawLabel(flaw, tags, magnitude)}</summary>
               <div className="sheet-fields">
-                <NativeFields section="flaws" mode="play" settings={nativeFields} views={{
+                <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
                   function: (label) => <p>{label ?? 'Function'} <strong>Flaw</strong></p>,
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
                   magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,
@@ -274,12 +283,12 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   return (
     <section className="sheet-fields play-sheet" aria-label="Character sheet">
       {error && <p className="notice" role="alert">{error}</p>}
-      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues} lists={lists}
+      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} sheet={sheet} state={state} lists={lists}
         onChange={(field, value, entryId) => {
           setError('')
           void onLayoutChange?.(field.id, value, entryId).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
         }} standard={{
-      art: (nativeFields) => (art || description) && <section className="panel sheet-fields" aria-label="Art and description">
+      art: (nativeFields) => (art || description || nativeFields) && <section className="panel sheet-fields" aria-label="Art and description">
         <NativeFields section="art" mode="play" settings={nativeFields} views={{
           art: (label) => art && <img className="character-art" src={art} alt={label ?? `Art for ${independent?.name ?? character.name}`} />,
           description: (label) => description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{description}</p></>,
@@ -290,7 +299,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3>{health.total ?? '—'} {label ?? 'Health'}</h3>
+            <h3>{shownHealth.total ?? '—'} {label ?? 'Health'}</h3>
           </div>
           <ModifierNotes value={health} />
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
@@ -304,7 +313,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3>{stamina.total ?? '—'} {label ?? 'Stamina'}</h3>
+            <h3>{shownStamina.total ?? '—'} {label ?? 'Stamina'}</h3>
           </div>
           <ModifierNotes value={stamina} />
           {(!isEnemy(sheet.sheetType) || !state.defeated) && <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />}

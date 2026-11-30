@@ -1,3 +1,5 @@
+import { calculatedNativeFields, entryNumbers, formulaOperands, numericFields, operations, sheetNumbers } from './layout-calculation.ts'
+import type { NumericFormula, NumericOperand } from './layout-calculation.ts'
 import { nativeSheetFields } from './native-sheet-fields.ts'
 import type { NativeFieldSetting } from './native-sheet-fields.ts'
 import type { StandardSection } from './sheet-layout.ts'
@@ -151,67 +153,160 @@ function isUniversal(value: unknown): value is UniversalSkill {
   return hasShape(value, ['total', 'buildPoints']) && isNumberEntry(value.total) && isNumberEntry(value.buildPoints)
 }
 
-function isLayoutField(value: unknown): value is LayoutField {
-  return hasShape(value, ['id', 'label', 'kind', 'visibility', 'help', 'options']) &&
-    typeof value.id === 'string' && layoutId.test(value.id) &&
-    isNamed(value.label) && value.label.length <= 100 && typeof value.help === 'string' && value.help.length <= 500 &&
-    fieldKinds.some((kind) => kind === value.kind) && visibilityChoices.some((choice) => choice === value.visibility) &&
-    Array.isArray(value.options) && value.options.length <= 50 &&
-    value.options.every((option) => isNamed(option) && option.length <= 100) &&
-    new Set(value.options).size === value.options.length &&
-    (value.kind === 'select' ? value.options.length > 0 : value.options.length === 0)
-}
-
-function isFieldList(value: unknown): value is LayoutField[] {
-  return isList(value, isLayoutField) && value.length <= 50
-}
-
-function isNativeFieldSetting(value: unknown): value is NativeFieldSetting {
-  if (!isObject(value) || !containsOnly(value, ['id', 'label', 'visibility', 'removed'])) return false
-  return typeof value.id === 'string' &&
-    (!Object.hasOwn(value, 'label') || (isNamed(value.label) && value.label.length <= 100 && value.label.trim() === value.label)) &&
-    (!Object.hasOwn(value, 'visibility') || visibilityChoices.some((choice) => choice === value.visibility)) &&
-    (!Object.hasOwn(value, 'removed') || value.removed === true)
-}
-
-function isNativeFieldList(value: unknown, section: unknown) {
-  if (typeof section !== 'string' || !Object.hasOwn(nativeSheetFields, section) || !isList(value, isNativeFieldSetting)) return false
-  const allowed = nativeSheetFields[section as StandardSection]
-  return value.every(({ id }) => allowed.some((field) => field.id === id))
-}
-
-function isLayoutSection(value: unknown, extended: boolean, native: boolean): value is LayoutSection {
-  if (isObject(value) && value.kind === 'standard') {
-    const fields = ['kind', 'id', 'showInPlay']
-    if (extended && isFieldList(value.fields)) fields.push('fields')
-    if (native && isNativeFieldList(value.nativeFields, value.id)) fields.push('nativeFields')
-    if (extended && isListKind(value.id) && isFieldList(value.entryFields)) fields.push('entryFields')
-    return hasShape(value, fields) &&
-      typeof value.id === 'string' && Object.hasOwn(standardSections, value.id) && typeof value.showInPlay === 'boolean'
+function isOperand(value: unknown): value is NumericOperand {
+  if (!isObject(value)) return false
+  switch (value.kind) {
+    case 'constant': return hasShape(value, ['kind', 'value']) && typeof value.value === 'number' && Number.isFinite(value.value)
+    case 'original': return hasShape(value, ['kind'])
+    case 'entry':
+    case 'sheet':
+    case 'field': return hasShape(value, ['kind', 'id']) && typeof value.id === 'string'
+    default: return false
   }
-  if (!isObject(value) || typeof value.id !== 'string' || !layoutId.test(value.id) ||
-    Object.hasOwn(standardSections, value.id) || !isNamed(value.title) || value.title.length > 100 || !isFieldList(value.fields)) return false
+}
+
+function isFormula(value: unknown): value is NumericFormula {
+  if (!isObject(value) || typeof value.operation !== 'string' || !Object.hasOwn(operations, value.operation) ||
+    !isOperand(value.left)) return false
+  const keys = ['operation', 'left']
+  if (value.operation !== 'value') {
+    if (!isOperand(value.right)) return false
+    keys.push('right')
+  }
+  if (value.round === 'up' || value.round === 'down') keys.push('round')
+  return hasShape(value, keys)
+}
+
+function isFieldList(value: unknown, calculated: boolean): value is LayoutField[] {
+  return isList(value, (entry): entry is LayoutField => {
+    const keys = ['id', 'label', 'kind', 'visibility', 'help', 'options']
+    if (!isObject(entry)) return false
+    if (entry.kind === 'calculated') {
+      if (!calculated || !isFormula(entry.formula)) return false
+      keys.push('formula')
+    }
+    return hasShape(entry, keys) &&
+      typeof entry.id === 'string' && layoutId.test(entry.id) &&
+      isNamed(entry.label) && entry.label.length <= 100 && typeof entry.help === 'string' && entry.help.length <= 500 &&
+      fieldKinds.some((kind) => kind === entry.kind) && (calculated || entry.kind !== 'divider') &&
+      visibilityChoices.some((choice) => choice === entry.visibility) &&
+      Array.isArray(entry.options) && entry.options.length <= 50 &&
+      entry.options.every((option) => isNamed(option) && option.length <= 100) &&
+      new Set(entry.options).size === entry.options.length &&
+      (entry.kind === 'select' ? entry.options.length > 0 : entry.options.length === 0)
+  }) && value.length <= 50
+}
+
+function isNativeFieldList(value: unknown, section: unknown, calculated: boolean) {
+  if (typeof section !== 'string' || !Object.hasOwn(nativeSheetFields, section)) return false
+  const standard = section as StandardSection
+  return isList(value, (field): field is NativeFieldSetting => {
+    if (!isObject(field) || !containsOnly(field, ['id', 'label', 'visibility', 'removed', ...(calculated ? ['calculation'] : [])])) return false
+    return nativeSheetFields[standard].some(({ id }) => id === field.id) &&
+      (!Object.hasOwn(field, 'label') || (isNamed(field.label) && field.label.length <= 100 && field.label.trim() === field.label)) &&
+      (!Object.hasOwn(field, 'visibility') || visibilityChoices.some((choice) => choice === field.visibility)) &&
+      (!Object.hasOwn(field, 'removed') || field.removed === true) &&
+      (!Object.hasOwn(field, 'calculation') || (
+        calculatedNativeFields[standard]?.includes(String(field.id)) === true &&
+        hasShape(field.calculation, ['scope', 'formula']) &&
+        (field.calculation.scope === 'display' || field.calculation.scope === 'rules') && isFormula(field.calculation.formula)
+      ))
+  })
+}
+
+function isFieldOrder(value: unknown, standard: StandardSection, fields?: LayoutField[]) {
+  if (!Array.isArray(value)) return false
+  const ids = new Set([...nativeSheetFields[standard].map(({ id }) => 'native:' + id), ...(fields ?? []).map(({ id }) => 'field:' + id)])
+  return value.every((id) => typeof id === 'string' && ids.has(id)) && new Set(value).size === value.length
+}
+
+function isLayoutSection(value: unknown, extended: boolean, native: boolean, calculated: boolean): value is LayoutSection {
+  if (!isObject(value) || typeof value.id !== 'string') return false
+  if (value.kind === 'standard') {
+    if (!Object.hasOwn(standardSections, value.id)) return false
+    const standard = value.id as StandardSection
+    const fields = ['kind', 'id', 'showInPlay']
+    const sectionFields = isFieldList(value.fields, calculated) ? value.fields : undefined
+    const entryFields = isListKind(standard) && isFieldList(value.entryFields, calculated) ? value.entryFields : undefined
+    if (extended && sectionFields) fields.push('fields')
+    if (native && isNativeFieldList(value.nativeFields, standard, calculated)) fields.push('nativeFields')
+    if (extended && entryFields) fields.push('entryFields')
+    if (calculated && nativeSheetFields[standard].length && isFieldOrder(value.fieldOrder, standard,
+      isListKind(standard) ? entryFields : sectionFields)) fields.push('fieldOrder')
+    return hasShape(value, fields) && typeof value.showInPlay === 'boolean'
+  }
+  if (!layoutId.test(value.id) || Object.hasOwn(standardSections, value.id) || !isNamed(value.title) ||
+    value.title.length > 100 || !isFieldList(value.fields, calculated)) return false
 
   if (value.kind === 'list') {
     const fields = ['kind', 'id', 'source', 'title', 'showInPlay', 'fields', 'entryFields']
-    if (native && isNativeFieldList(value.nativeFields, value.source)) fields.push('nativeFields')
-    return extended && hasShape(value, fields) &&
-      isListKind(value.source) && typeof value.showInPlay === 'boolean' && isFieldList(value.entryFields)
+    if (!extended || !isListKind(value.source) || !isFieldList(value.entryFields, calculated)) return false
+    if (native && isNativeFieldList(value.nativeFields, value.source, calculated)) fields.push('nativeFields')
+    if (calculated && isFieldOrder(value.fieldOrder, value.source, value.entryFields)) fields.push('fieldOrder')
+    return hasShape(value, fields) && typeof value.showInPlay === 'boolean'
   }
 
   return hasShape(value, ['kind', 'id', 'title', 'visibility', 'fields']) &&
     value.kind === 'custom' && visibilityChoices.some((choice) => choice === value.visibility)
 }
 
-function isSheetLayout(value: unknown, extended: boolean, native: boolean): value is SheetLayout {
-  if (!hasShape(value, ['sections', 'hiddenPlayControls']) || !isList(value.sections, (section): section is LayoutSection => isLayoutSection(section, extended, native)) ||
-    value.sections.length > 60 || !Array.isArray(value.hiddenPlayControls) ||
+export function layoutFormulaIssue(sections: readonly LayoutSection[]): string | undefined {
+  for (const section of sections) {
+    const kind = section.kind === 'list' ? section.source : section.id
+    const entries = isListKind(kind) && section.kind !== 'custom' ? section.entryFields : undefined
+    const validate = (formula: NumericFormula, withinEntry: boolean, original: boolean) => {
+      const numeric = new Set(numericFields(sections, section, withinEntry).map(({ id }) => id))
+      return formulaOperands(formula).every((operand) => {
+        switch (operand.kind) {
+          case 'constant': return true
+          case 'original': return original
+          case 'field': return numeric.has(operand.id)
+          case 'sheet': return Object.hasOwn(sheetNumbers, operand.id)
+          case 'entry': return withinEntry && isListKind(kind) && Object.hasOwn(entryNumbers[kind], operand.id)
+        }
+      })
+    }
+    for (const field of section.fields ?? []) {
+      if (field.formula && !validate(field.formula, false, false)) return `Check the numeric references in ${field.label}.`
+    }
+    for (const field of entries ?? []) {
+      if (field.formula && !validate(field.formula, true, false)) return `Check the numeric references in ${field.label}.`
+    }
+    if (section.kind !== 'custom') {
+      for (const field of section.nativeFields ?? []) {
+        if (field.calculation && !validate(field.calculation.formula, isListKind(kind), true)) {
+          return `Check the numeric references in the built-in field ${field.label ?? field.id}.`
+        }
+      }
+    }
+  }
+
+  const formulas = new Map(sections.flatMap((section) => [
+    ...(section.fields ?? []), ...(section.kind === 'custom' ? [] : section.entryFields ?? []),
+  ]).flatMap(({ id, formula }) => formula ? [[id, formula] as const] : []))
+  // Remove formulas whose dependencies have already been resolved. Any remainder is cyclic.
+  const dependencies = new Map([...formulas].map(([id, formula]) => [id, formulaOperands(formula).flatMap((operand) =>
+    operand.kind === 'field' && formulas.has(operand.id) ? [operand.id] : [])]))
+  let depth = 0
+  while (dependencies.size) {
+    const ready = [...dependencies].filter(([, ids]) => ids.every((id) => !dependencies.has(id)))
+    if (!ready.length) return `Remove the circular reference in calculated fields ${[...dependencies.keys()].join(', ')}.`
+    depth += 1
+    if (depth > 64) return 'Limit chains of calculated fields to 64 fields.'
+    for (const [id] of ready) dependencies.delete(id)
+  }
+}
+
+function isSheetLayout(value: unknown, extended: boolean, native: boolean, calculated: boolean): value is SheetLayout {
+  if (!hasShape(value, ['sections', 'hiddenPlayControls']) || !Array.isArray(value.sections) || value.sections.length > 60 ||
+    !isList(value.sections, (section): section is LayoutSection => isLayoutSection(section, extended, native, calculated)) ||
+    !Array.isArray(value.hiddenPlayControls) ||
     !value.hiddenPlayControls.every((id) => typeof id === 'string' && Object.hasOwn(playControls, id)) ||
     new Set(value.hiddenPlayControls).size !== value.hiddenPlayControls.length) return false
   const fieldIds = value.sections.flatMap((section) => [
     ...(section.fields ?? []), ...(section.kind === 'custom' ? [] : section.entryFields ?? []),
   ]).map(({ id }) => id)
-  return new Set(fieldIds).size === fieldIds.length
+  return new Set(fieldIds).size === fieldIds.length && (!calculated || !layoutFormulaIssue(value.sections))
 }
 
 export function isLayoutValue(value: unknown): value is LayoutValue {
@@ -235,9 +330,9 @@ function isLayoutValues(value: unknown): value is SavedLayoutValue[] {
   }) && new Set(value.map(({ scope, field, entryId }) => `${scope}/${field}/${entryId ?? ''}`)).size === value.length
 }
 
-export function isSheetTypeDefinition(value: unknown, allowLayout = true, extended = true, native = true): value is SheetTypeDefinition {
+export function isSheetTypeDefinition(value: unknown, allowLayout = true, extended = true, native = true, calculated = true): value is SheetTypeDefinition {
   const fields = ['id', 'name', 'plural', 'base']
-  if (isObject(value) && allowLayout && isSheetLayout(value.layout, extended, native)) fields.push('layout')
+  if (isObject(value) && allowLayout && isSheetLayout(value.layout, extended, native, calculated)) fields.push('layout')
   return hasShape(value, fields) &&
     typeof value.id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value.id) &&
     isNamed(value.name) && value.name.trim() === value.name && value.name.length <= 60 &&
@@ -245,14 +340,14 @@ export function isSheetTypeDefinition(value: unknown, allowLayout = true, extend
     (value.base === 'character' || value.base === 'enemy')
 }
 
-export function isSheetType(value: unknown): value is SheetType {
+export function isSheetType(value: unknown, calculated = true): value is SheetType {
   return value === 'enemy' || (hasShape(value, [...lockFields, 'definition']) && hasPackFields(value) &&
-    typeof value.packId === 'string' && !value.packId.startsWith('mutts.') && isSheetTypeDefinition(value.definition))
+    typeof value.packId === 'string' && !value.packId.startsWith('mutts.') && isSheetTypeDefinition(value.definition, true, true, true, calculated))
 }
 
-export function isCharacterSheet(value: unknown, allowEntities = true): value is CharacterSheet {
+export function isCharacterSheet(value: unknown, allowEntities = true, calculated = true): value is CharacterSheet {
   const fields = ['description', 'health', 'stamina', 'skills', 'flaws']
-  if (isObject(value) && isSheetType(value.sheetType)) fields.push('sheetType')
+  if (isObject(value) && isSheetType(value.sheetType, calculated)) fields.push('sheetType')
   if (isObject(value) && isLayoutValues(value.layoutValues)) fields.push('layoutValues')
   if (isObject(value) && creationPackages.some((name) => name === value.creationPackage)) fields.push('creationPackage')
   const profile = isObject(value) ? value.enemyProfile : undefined

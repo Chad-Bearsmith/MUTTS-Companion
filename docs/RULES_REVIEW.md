@@ -39,6 +39,7 @@ See the decision log below for current status. Players can use the manual sheet 
 | R24 | Compel X and Controlled by X give priority to the highest Magnitude. If two different compulsions or controllers tie for highest, who decides which one has priority, and when is the tie revisited? | [Banes & Boons → Banes, Compel X and Controlled by X](RULES.md#banes) |
 | R25 | Amplify Fatigue and Reduce Fatigue refer to all Fatigue applied to an entity. Do they change each incoming application once, or do they continuously adjust every current Fatigue Magnitude when either effect changes or expires? How should this interact with distinct Static and non-Static Magnitudes? | [Banes & Boons → Banes, Amplify Fatigue and Fatigue](RULES.md#banes) · [Banes & Boons → Boons, Reduce Fatigue](RULES.md#boons) · [Flaw Rules, distinct Static and non-Static Banes](RULES.md#flaw-rules) |
 | R26 | For Permanent Flaws with Control, Disable X, Inactivate X, a custom Z Bane, or the generic Compel Tag, which Banes should use a Static Magnitude equal to the Bane's cost? Some use Magnitude only for duration or priority. Compel X and Misfortune have established examples or explicit wording. | [Flaw Tags → Flaw Tags, Permanent](RULES.md#flaw-tags-1) · [Skill Tags → Bane Tags](RULES.md#bane-tags) · [Banes & Boons → Banes](RULES.md#banes) |
+| R27 | Which points are spent first when a Skill qualifies for a dedicated Expertise or Defend budget and the general or earned Flaw BP pool? The same question applies to the general and earned Flaw BP pools on Flexible Basic Characters and Basic Enemies. The profiles show live category spending and earned Flaw BP while exact per-pool balances await a ruling. | [Well-Rounded Basic Package](RULES.md#well-rounded-basic-package) · [Flexible Basic Package](RULES.md#flexible-basic-package) · [Basic Enemy Build Points](RULES.md#basic-enemy-build-points) · [Flaw Points](RULES.md#flaw-points) |
 
 ## Designer decision log
 
@@ -68,6 +69,7 @@ Initial rulings were recorded November 28, 2026. R25 and R26 were recorded Novem
 | R24 | Open | How to break and revisit ties between Compel X or Controlled by X effects with the same highest Magnitude. |
 | R25 | Confirmed | Amplify Fatigue and Reduce Fatigue adjust each incoming Fatigue application once, as it is applied. Subsequent changes to these effects apply to future Fatigue applications. |
 | R26 | Confirmed | For a Permanent Flaw, set Static Magnitude equal to the Bane Tag's Flaw Point cost if Magnitude has no numerical impact under Permanent. Ignore duration and priority alone when assessing that impact. |
+| R27 | Open | Decide how to assign BP to eligible pools before the app calculates exact remaining balances by pool. |
 
 The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 

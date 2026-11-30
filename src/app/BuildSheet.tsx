@@ -15,7 +15,7 @@ import { Check } from './Check'
 import { tagDisplayName } from '../domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
-import { effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
+import { effectiveThresholds, modifiedTotal, sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '../library/skill-totals'
 import { automaticCounters, hasAutonomousTag, skillTargets } from '../library/automatic-play'
 import { BuildCounters, CharacterArt } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
@@ -27,7 +27,7 @@ import type { Character } from '../domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '../domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, PackLock, Skill, SkillFunction, SubordinateSkill, TagCategory } from '../domain/sheet'
 import { isCharacterSheet } from '../domain/sheet-validation'
-import { skillCost, flawCost, flawStaticMagnitude, editableTagCost, usesNestedCost } from '../library/build-cost'
+import { skillCost, flawCost, editableTagCost, usesNestedCost } from '../library/build-cost'
 import { flawWarnings, skillWarnings } from '../library/build-warnings'
 import { CharacterPackError, reviewCharacterPacks } from '../library/character-packs'
 import type { ContentPack } from '../library/content-pack'
@@ -233,7 +233,7 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields }: {
+function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields, arranged }: {
   skill: Skill
   functions: readonly SkillFunction[]
   subordinate: boolean
@@ -243,12 +243,14 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   state: EntityPlay
   onSettingsChange: Change<EntityPlay>
   draftEvents: DraftEvents
+  sheet: CharacterSheet
   entryFields?: ReactNode
   nativeFields?: NativeFieldSetting[]
+  arranged?: boolean
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
-  const values = skillBase(skill, cost)
+  const values = skillBase(skill, cost, sheet, 'display')
   const tags = orderedTags(skill.tags, categoryOrder[skill.function])
   const counters = automaticCounters([skill], [], coreReference)
   // Keep the original categorization selectable after a Function change.
@@ -303,7 +305,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
     <details className="sheet-item" {...draftEvents}>
       <summary>{skillLabel(skill, tags, displayedTotal(values.total), values.magnitude)}</summary>
       <div className="sheet-fields">
-        <NativeFields section="skills" mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
+        <NativeFields section="skills" entryId={skill.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
           <div className="sheet-grid">
             {draw('name')}{draw('function')}{draw('bp')}{draw('total')}{draw('magnitude')}{draw('remainder')}{costNote}
           </div>
@@ -313,7 +315,7 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
           <hr className="sheet-divider" />
           {draw('counters')}
         </>} />
-        {!!nativeFields?.length && <>{costNote}{review}</>}
+        {(arranged || !!nativeFields?.length) && <>{costNote}{review}</>}
         {entryFields}
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
         <hr className="sheet-divider" />
@@ -325,12 +327,12 @@ function SkillFields({ skill, functions, subordinate, hasPlayState, onChange, on
   )
 }
 
-function FlawFields({ flaw, onChange, onRemove, draftEvents, entryFields, nativeFields }: {
-  flaw: Flaw; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]
+function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields, nativeFields }: {
+  flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw, installed)
-  const magnitude = flawStaticMagnitude(flaw, cost)
+  const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
   const tags = orderedTags(flaw.tags, ['Flaw'])
   const views: FieldViews = {
     name: (label) => <label>{label ?? 'Flaw Name'}
@@ -362,7 +364,7 @@ function FlawFields({ flaw, onChange, onRemove, draftEvents, entryFields, native
     <details className="sheet-item flaw-editor" {...draftEvents}>
       <summary>{flawLabel(flaw, tags, magnitude)}</summary>
       <div className="sheet-fields">
-        <NativeFields section="flaws" mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
+        <NativeFields section="flaws" entryId={flaw.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
           <div className="sheet-grid">{draw('name')}{draw('points')}{draw('magnitude')}</div>
           {draw('description')}
           <hr className="sheet-divider" />
@@ -545,15 +547,15 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
 
   const activeSkillIds = new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])
   const lists: SheetListRenderers = {
-    skills: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields }) => <section className="sheet-fields" aria-labelledby={headingId}>
+    skills: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, arranged }) => <section className="sheet-fields" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
       {fields}
       {names.sort(skills.filter(contains)).map((skill) => (
-        <SkillFields key={skill.id} skill={skill} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
+        <SkillFields key={skill.id} skill={skill} sheet={sheet} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
           onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
-          entryFields={entryFields(skill.id)} nativeFields={nativeFields}
+          entryFields={entryFields(skill.id)} nativeFields={nativeFields} arranged={arranged}
         />
       ))}
       <button type="button" className="secondary-button" onClick={() =>
@@ -566,7 +568,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       <h2 id={headingId}>{title}</h2>
       {fields}
       {names.sort(flaws.filter(contains)).map((flaw) => (
-        <FlawFields key={flaw.id} flaw={flaw} draftEvents={names.events(flaw)}
+        <FlawFields key={flaw.id} flaw={flaw} sheet={sheet} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
           onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
           entryFields={entryFields(flaw.id)} nativeFields={nativeFields}
@@ -597,7 +599,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
       }
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView layout={layout} mode="build" scope={sheetTypeKey(sheet.sheetType)} values={sheet.layoutValues} lists={lists}
+        <SheetLayoutView layout={layout} mode="build" scope={sheetTypeKey(sheet.sheetType)} sheet={sheet} state={state} lists={lists}
           onChange={(field, value, entryId) => setSheet((current) => ({
             ...current, layoutValues: setLayoutValue(current.layoutValues, sheetTypeKey(current.sheetType), field.id, value, entryId),
           }))} standard={{
@@ -623,7 +625,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
             <div className="panel sheet-fields">
               <h3>Health</h3>
-              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent, installed ?? [])).total ?? '—'}</strong></p>
+              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent, installed ?? []), sheet, 'display').total ?? '—'}</strong></p>
               <p className="sheet-note">Health comes from the parent Build.</p>
             </div>
             <div className="panel sheet-fields">
@@ -644,7 +646,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
                 (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
                   <fieldset className="panel sheet-fields">
                     <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
-                    <p>Skill Total <strong>{universalTotal(sheet[kind]) ?? '—'}</strong></p>
+                    <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
                     <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
                       setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
                     } />
@@ -659,8 +661,8 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         ),
         trackers: (nativeFields) => layout && <PlayControls mode="build" settings={nativeFields} state={state} play={playDraft} enemy={isEnemy(sheet.sheetType)}
           thresholds={effectiveThresholds(state,
-            modifiedTotal(universalTotal(sheet.health), { id: 'health', universal: true }, state.effects, conditionCatalogKey),
-            modifiedTotal(universalTotal(sheet.stamina), { id: 'stamina', universal: true }, state.effects, conditionCatalogKey))}
+            modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, state.effects, conditionCatalogKey),
+            modifiedTotal(sheetUniversalTotal(sheet, 'stamina'), { id: 'stamina', universal: true }, state.effects, conditionCatalogKey), sheet, 'display')}
           independent={false} autonomous={false} edit={editRoot} editParent={editRoot} />,
         wealth: (nativeFields) => layout && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
           <NativeFields section="wealth" mode="build" settings={nativeFields} views={{

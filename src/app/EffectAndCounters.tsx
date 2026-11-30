@@ -162,7 +162,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
           <summary>{display} ({effect.current}){effect.eligibility === 'inactive' && ' · Inactive'}</summary>
           <div className="sheet-fields">
             {definition && <p className="sheet-note">{definition.ruleText}</p>}
-            <NativeFields section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
+            <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
               defaults={(draw) => <>
                 {draw('name')}{draw('source')}{draw('variable')}{bindingNote}{draw('affected')}{draw('confirmation')}{draw('modifier')}
                 <div className="sheet-grid play-grid">
@@ -316,7 +316,7 @@ export function PlayCounters({ trackers, edit, entryFields, settings }: {
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
     <fieldset className="tag-fields sheet-fields" key={tracker.id}>
       <legend>{tracker.name}</legend>
-      <NativeFields section="counters" mode="play" settings={settings} views={{
+      <NativeFields section="counters" entryId={tracker.id} mode="play" settings={settings} views={{
         name: (label) => label && <p className="sheet-note">{label} <strong>{tracker.name}</strong></p>,
         scope: (label) => <p className="sheet-note">{label ?? 'Reset Scope'} <strong>{tracker.scope}</strong></p>,
         reset: (label) => tracker.resetTo !== undefined && <p className="sheet-note">{label ?? 'Reset Value'} <strong>{tracker.resetTo}</strong></p>,

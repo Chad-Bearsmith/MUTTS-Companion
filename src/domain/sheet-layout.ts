@@ -1,3 +1,4 @@
+import type { NumericFormula } from './layout-calculation.ts'
 import type { NativeFieldSetting } from './native-sheet-fields.ts'
 
 export const standardSections = {
@@ -36,7 +37,7 @@ export type PlayControl = keyof typeof playControls
 export const visibilityChoices = ['both', 'build', 'play', 'hidden'] as const
 export type Visibility = typeof visibilityChoices[number]
 export type SheetMode = 'build' | 'play'
-export const fieldKinds = ['text', 'textarea', 'number', 'checkbox', 'select'] as const
+export const fieldKinds = ['text', 'textarea', 'number', 'checkbox', 'select', 'calculated', 'divider'] as const
 export type LayoutField = {
   id: string
   label: string
@@ -44,13 +45,14 @@ export type LayoutField = {
   visibility: Visibility
   help: string
   options: string[]
+  formula?: NumericFormula
 }
 export type CustomSection = { kind: 'custom'; id: string; title: string; visibility: Visibility; fields: LayoutField[] }
 export type BuiltinSection = {
-  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]; nativeFields?: NativeFieldSetting[]
+  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
 }
 export type ListSection = {
-  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]; nativeFields?: NativeFieldSetting[]
+  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
 }
 export type LayoutSection = BuiltinSection | CustomSection | ListSection
 export type SheetLayout = { sections: LayoutSection[]; hiddenPlayControls: PlayControl[] }

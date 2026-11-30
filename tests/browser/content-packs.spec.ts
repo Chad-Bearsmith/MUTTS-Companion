@@ -330,3 +330,49 @@ test('an installed pack conflict added after preview prevents the whole backup r
   await expect(other.getByRole('button', { name: 'Review Example Table Pack 1.0.0', exact: true })).toBeVisible()
   await expect(other.getByRole('button', { name: 'Review Dependent Example 1.0.0', exact: true })).toHaveCount(0)
 })
+
+test('uninstall protects exact dependencies and saved custom sheets offline', async ({ page, context }) => {
+  const pack = JSON.parse(await readFile(examplePath, 'utf8'))
+  const { manifest } = pack
+  await page.goto('/#/system/packs')
+  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await context.setOffline(true)
+  const customPack = {
+    ...pack, schemaVersion: 2,
+    sheetTypes: [{ id: 'ally', name: 'Ally', plural: 'Allies', base: 'character' }],
+  }
+  const source = await preview(page, customPack)
+  await source.getByRole('button', { name: 'Install Pack', exact: true }).click()
+  await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
+  const dependent = await preview(page, { ...pack, manifest: {
+    ...manifest, packId: 'example.dependent', displayName: 'Dependent Example',
+    dependencies: [{ packId: manifest.packId, contentVersion: manifest.contentVersion }],
+  } })
+  await dependent.getByRole('button', { name: 'Install Pack', exact: true }).click()
+  await expect(page.getByText('Installed Dependent Example 1.0.0.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
+  await page.getByRole('link', { name: 'Allies', exact: true }).click()
+  await page.getByLabel('Ally Name', { exact: true }).fill('Pinned Ally')
+  await page.getByRole('button', { name: 'Create Ally', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await page.goto('/#/system/packs')
+  const remove = page.getByRole('button', { name: 'Uninstall Example Table Pack 1.0.0', exact: true })
+  const confirm = page.getByRole('button', { name: 'Confirm Uninstall', exact: true })
+  await remove.click()
+  await confirm.click()
+  await expect(page.getByRole('alert')).toContainText('Pack · Dependent Example 1.0.0')
+  await expect(page.getByRole('alert')).toContainText('Sheet · Pinned Ally')
+  await remove.click()
+  await expect(confirm).toHaveCount(0)
+  await page.getByRole('button', { name: 'Uninstall Dependent Example 1.0.0', exact: true }).click()
+  await confirm.click()
+  await expect(page.getByText('Uninstalled Dependent Example 1.0.0.')).toBeVisible()
+
+  await remove.click()
+  await confirm.click()
+  await expect(page.getByRole('alert')).toContainText('Sheet · Pinned Ally')
+  expect((await page.reload())?.fromServiceWorker()).toBe(true)
+  await expect(remove).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Uninstall Dependent Example 1.0.0' })).toHaveCount(0)
+})

@@ -1,3 +1,4 @@
+import { earnedFlawBP, isDefendSkill, spentSkillBP } from '../library/build-profile'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { CharacterSheet } from '../domain/sheet'
 import { creationPackages } from '../domain/sheet-type'
@@ -13,6 +14,9 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
   const selected = sheet.creationPackage
   const flexible = selected === 'Flexible Basic Package'
   const wellRounded = selected === 'Well-Rounded Basic Package'
+  const expertise = sheet.skills.filter(({ function: kind }) => kind === 'Expertise')
+  const defend = sheet.skills.filter(isDefendSkill)
+  const other = sheet.skills.filter((skill) => skill.function !== 'Expertise' && !isDefendSkill(skill))
   const universal = (universalTotal(sheet.health) ?? 0) + (universalTotal(sheet.stamina) ?? 0)
 
   return <section className="panel sheet-fields" aria-labelledby="creation-profile-title">
@@ -30,12 +34,18 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
           {/* Character Creation Packages → Flexible Basic Package and Well-Rounded Basic Package. */}
           <ul className="reference-rules" aria-label={label ?? 'Character Creation Budget'}>
             <li>Universal Skills · {universal} / 100 BP · 20–80 BP each</li>
-            {wellRounded && <li>Expertise Skills · 200 BP · 10–100 BP each</li>}
-            {wellRounded && <li>Defend Skills · 100 BP · 10–100 BP each</li>}
-            <li>Skills · {flexible ? 600 : 300} BP · 10–100 BP each</li>
-            <li>Extra BP from Flaws · Up to 200 BP for non-Universal Skills</li>
+            {wellRounded && <li>Expertise Skills · {spentSkillBP(expertise)} / 200 BP · 10–100 BP each</li>}
+            {wellRounded && <li>Defend Skills · {spentSkillBP(defend)} / 100 BP · 10–100 BP each</li>}
+            {flexible
+              ? <li>Skills · {spentSkillBP(sheet.skills)} / 600 BP before Flaw BP · 10–100 BP each</li>
+              : <>
+                <li>Other Skills · {spentSkillBP(other)} / 300 BP general budget before Flaw BP · 10–100 BP each</li>
+                <li>Total non-Universal Skills · {spentSkillBP(sheet.skills)} BP invested</li>
+              </>}
+            <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, 200)} / 200 BP earned · For non-Universal Skills</li>
             <li>Starting Wealth · 100¤ · Available after Character Creation</li>
           </ul>
+          {wellRounded && <p className="sheet-note">Other Skills excludes Expertise &amp; Defend. Use the table to assign spending between eligible BP pools.</p>}
         </>
         return selected ? <p className="sheet-note">The rulebook leaves this package’s budgets open. Use your GM’s values.</p> : null
       },

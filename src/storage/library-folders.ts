@@ -1,10 +1,12 @@
+import { packLockKey } from '../domain/sheet'
+import type { ContentPack } from '../library/content-pack'
 import type { Character } from '../domain/character'
 import { libraryNodes } from '../domain/library-folders'
 import type { LibraryFolder, LibraryNode } from '../domain/library-folders'
 import { sheetTypeKey } from '../domain/sheet-type'
 import type { SheetType } from '../domain/sheet-type'
 import { CharacterChangedError } from './characters'
-import { characterStore, folderStore, transact, transactStores } from './database'
+import { characterStore, contentPackStore, folderStore, transact, transactStores } from './database'
 
 export function listFolders(): Promise<LibraryFolder[]> {
   return transact(folderStore, 'readonly', (store, done) => {
@@ -19,13 +21,14 @@ export function saveOrganization(
   tab: string, type: SheetType | undefined, before: readonly LibraryNode[], after: readonly LibraryNode[],
   revisions: ReadonlyMap<string, number>,
 ): Promise<LibrarySnapshot> {
-  return transactStores([characterStore, folderStore], 'readwrite', (transaction, done, abort) => {
+  return transactStores([characterStore, contentPackStore, folderStore], 'readwrite', (transaction, done, abort) => {
     const folderRecords = transaction.objectStore(folderStore)
     const sheetRecords = transaction.objectStore(characterStore)
     const folders = folderRecords.getAll()
     const sheets = sheetRecords.getAll()
+    const packs = transaction.objectStore(contentPackStore).getAll()
 
-    sheets.onsuccess = () => {
+    packs.onsuccess = () => {
       const allFolders = folders.result as LibraryFolder[]
       const allSheets = sheets.result as Character[]
       const currentNodes = libraryNodes(allFolders, allSheets, tab)
@@ -45,6 +48,16 @@ export function saveOrganization(
         return
       }
 
+      if (typeof type === 'object' && after.some(({ kind }) => kind === 'folder')) {
+        const key = packLockKey(type)
+        const installed = (packs.result as ContentPack[]).some(({ manifest }) => packLockKey(manifest) === key)
+        const pinned = [...allFolders.map(({ type }) => type), ...allSheets.map(({ sheet }) => sheet?.sheetType)]
+          .some((type) => typeof type === 'object' && packLockKey(type) === key)
+        if (!installed && !pinned) {
+          abort(new CharacterChangedError('This sheet type was uninstalled. Reopen the library to continue.'))
+          return
+        }
+      }
       const savedFolders: LibraryFolder[] = []
       for (const folder of allFolders) {
         if (folder.tab !== tab) {

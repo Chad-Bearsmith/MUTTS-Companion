@@ -16,10 +16,9 @@ import { bundledPackEnvironment, conditionCatalogKey, coreReference, resolveCore
 import { skillCost } from '../library/build-cost'
 import { sameReferenceData } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
-import { effectiveThresholds, modifiedTotal, skillBase, universalTotal } from '../library/skill-totals'
+import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '../library/skill-totals'
 import { preparePackMigration } from '../library/pack-migration'
 import type { PackMigrationRequest } from '../library/pack-migration'
-import { listInstalledPacks } from './content-packs'
 import { characterStore, contentPackStore, transact, transactStores } from './database'
 
 export class CharacterChangedError extends Error {}
@@ -32,9 +31,6 @@ export function listCharacters(): Promise<Character[]> {
 }
 
 export async function createCharacter(input: string, sheetType?: SheetType): Promise<Character> {
-  if (typeof sheetType === 'object') {
-    validateInstalledSheetType(sheetType, await listInstalledPacks())
-  }
   const now = new Date().toISOString()
   const character: Character = {
     id: crypto.randomUUID(),
@@ -45,30 +41,49 @@ export async function createCharacter(input: string, sheetType?: SheetType): Pro
     sheet: { ...emptySheet(), ...(sheetType && { sheetType }) },
   }
 
-  return transact(characterStore, 'readwrite', (store, done) => {
-    store.add(character)
-    done(character)
+  return transactStores([characterStore, contentPackStore], 'readwrite', (transaction, done, abort) => {
+    const store = transaction.objectStore(characterStore)
+    const write = () => { store.add(character); done(character) }
+    if (typeof sheetType !== 'object') {
+      write()
+      return
+    }
+    const packs = transaction.objectStore(contentPackStore).getAll()
+    packs.onsuccess = () => {
+      try {
+        validateInstalledSheetType(sheetType, packs.result as ContentPack[])
+        write()
+      } catch (failure) {
+        abort(failure as Error)
+      }
+    }
   })
 }
 
 function changeCharacter<T>(
   record: Character,
-  change: (current: Character, store: IDBObjectStore) => T,
+  change: (current: Character, store: IDBObjectStore, installed: readonly ContentPack[]) => T,
+  usePacks = false,
 ): Promise<T> {
-  return transact(characterStore, 'readwrite', (store, done, abort) => {
+  const stores = usePacks ? [characterStore, contentPackStore] : [characterStore]
+  return transactStores(stores, 'readwrite', (transaction, done, abort) => {
+    const store = transaction.objectStore(characterStore)
     const request = store.get(record.id)
-    request.onsuccess = () => {
+    const packs = usePacks ? transaction.objectStore(contentPackStore).getAll() : undefined
+    function write() {
       const saved: Character | undefined = request.result
       if (!saved || saved.revision !== record.revision) {
         abort(new CharacterChangedError('This character changed in another tab. Reopen it to review the latest version.'))
         return
       }
       try {
-        done(change(saved, store))
+        done(change(saved, store, packs?.result ?? []))
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Could not save the character.'))
       }
     }
+    if (packs) packs.onsuccess = write
+    else request.onsuccess = write
   })
 }
 
@@ -79,12 +94,12 @@ function validateInstalledSheetType(type: Extract<SheetType, object>, installed:
 }
 
 function reconcileThresholds(play: PlayState, sheet: CharacterSheet, installed: readonly ContentPack[]) {
-  const health = modifiedTotal(universalTotal(sheet.health), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
-  const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health).defeat)
+  const health = modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
+  const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health, undefined, sheet).defeat)
   const independent = play.independent.map(({ id, state }) => {
     const skill = sheet.skills.find((item) => item.id === id && item.function === 'Independent')
     if (!skill) return { id, state }
-    const total = skillBase(skill, skillCost(coreReference, skill, installed)).total
+    const total = skillBase(skill, skillCost(coreReference, skill, installed), sheet).total
     const health = modifiedTotal(total, { id: 'health', universal: true, tags: skill.tags }, state.effects, conditionCatalogKey)
     return { id, state: applyDefeatThreshold(state, effectiveThresholds(state, health).defeat) }
   })
@@ -108,9 +123,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
   if (!isSelectedPackList(selectedPacks)) throw new CharacterPackError('Choose one installed version per content pack.')
   const packLocks = sheetPackLocks(sheet)
   const hasLocalPacks = selectedPacks.length > 0 || packLocks.some(({ packId }) => !packId.startsWith('mutts.'))
-  // Installed versions are immutable and this app only adds versions to the library.
-  const installed = hasLocalPacks || typeof sheet.sheetType === 'object' ? await listInstalledPacks() : []
-  return changeCharacter(record, (saved, store) => {
+  return changeCharacter(record, (saved, store, installed) => {
     if (typeof sheet.sheetType === 'object' && !sameReferenceData(sheet.sheetType, saved.sheet?.sheetType)) {
       validateInstalledSheetType(sheet.sheetType, installed)
     }
@@ -136,13 +149,11 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
     if (sheetTypeKey(saved.sheet?.sheetType) !== sheetTypeKey(sheet.sheetType)) delete character.placement
     store.put(character)
     return character
-  })
+  }, hasLocalPacks || typeof sheet.sheetType === 'object')
 }
 
 export async function migrateCharacterPack(record: Character, request: PackMigrationRequest): Promise<Character> {
-  // Installed versions are immutable. The saved character revision is checked in the write transaction.
-  const installed = await listInstalledPacks()
-  return changeCharacter(record, (saved, store) => {
+  return changeCharacter(record, (saved, store, installed) => {
     const result = preparePackMigration(saved.sheet ?? emptySheet(), saved.selectedPacks ?? [],
       request, installed, bundledPackEnvironment)
     if (!result.sheet) throw new CharacterPackError(result.issues[0] ?? 'Review the migration before saving.')
@@ -156,7 +167,7 @@ export async function migrateCharacterPack(record: Character, request: PackMigra
     }
     store.put(migrated)
     return migrated
-  })
+  }, true)
 }
 
 export function savePlay(
@@ -234,7 +245,7 @@ export function saveCustomField(id: string, typeKey: string, field: string, valu
         return fields?.some((definition) => definition.id === field && visibleIn(definition.visibility, 'play'))
       })
       const definition = (entryId && section?.kind !== 'custom' ? section?.entryFields : section?.fields)?.find(({ id }) => id === field)
-      if (!section || !definition ||
+      if (!section || !definition || definition.kind === 'calculated' || definition.kind === 'divider' ||
         (definition.kind === 'checkbox' ? typeof value !== 'boolean' :
           definition.kind === 'number' ? typeof value !== 'number' && value !== '' : typeof value !== 'string') ||
         (definition.kind === 'select' && value !== '' && !definition.options.includes(String(value)))) {
@@ -242,27 +253,27 @@ export function saveCustomField(id: string, typeKey: string, field: string, valu
         return
       }
 
-      const write = (play = saved.play) => {
+      const packs = transaction.objectStore(contentPackStore).getAll()
+      packs.onsuccess = () => {
+        const installed = packs.result as ContentPack[]
+        const current = resolveCorePlay(saved.play ?? emptyPlay(), sheet, installed)
         if (entryId) {
           const kind = listKindOf(section)
           const list = section.kind === 'list' ? listPlacement(scope, section) : undefined
-          const entry = kind && layoutEntries(kind, sheet, play).find(({ id }) => id === entryId)
+          const entry = kind && layoutEntries(kind, sheet, current).find(({ id }) => id === entryId)
           if (!kind || !entry || !belongsToList(layout, scope, kind, entry, list)) {
             abort(stale)
             return
           }
         }
+        const nextSheet = { ...sheet, layoutValues: setLayoutValue(sheet.layoutValues, scope, field, value, entryId) }
+        const computed = resolveCorePlay(current, nextSheet, installed)
+        const reconciled = reconcilePlay(computed, current, nextSheet, installed)
         const record = { ...saved, revision: saved.revision + 1, updatedAt: new Date().toISOString(),
-          sheet: { ...sheet, layoutValues: setLayoutValue(sheet.layoutValues, scope, field, value, entryId) } }
+          sheet: nextSheet, play: resolveCorePlay(reconciled, nextSheet, installed) }
         store.put(record)
         done(record)
       }
-
-      const kind = listKindOf(section)
-      if (entryId?.startsWith('auto:') && kind && !layoutEntries(kind, sheet, saved.play).some(({ id }) => id === entryId)) {
-        const packs = transaction.objectStore(contentPackStore).getAll()
-        packs.onsuccess = () => write(resolveCorePlay(saved.play ?? emptyPlay(), sheet, packs.result as ContentPack[]))
-      } else write()
     }
   })
 }

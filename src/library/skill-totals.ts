@@ -1,18 +1,33 @@
+import { calculationSection, overrideNumber } from '../domain/layout-calculation.ts'
+import { flawStaticMagnitude } from './build-cost.ts'
 import { effectDisplayName } from '../domain/bound-name.ts'
 import { baseThresholds } from '../domain/play.ts'
 import type { Effect, EntityPlay } from '../domain/play.ts'
 import { packLockKey } from '../domain/sheet.ts'
-import type { ManualTag, Skill, SkillFunction, UniversalSkill } from '../domain/sheet.ts'
+import type { CharacterSheet, Flaw, ManualTag, Skill, SkillFunction, UniversalSkill } from '../domain/sheet.ts'
 import type { CostBreakdown } from './build-cost.ts'
 
 export function universalTotal(skill: UniversalSkill) {
   return skill.buildPoints ?? skill.total
 }
 
-export function skillBase(skill: Skill, cost: CostBreakdown): { total: number | null; magnitude: number | null; remainder: number | null } {
+export function sheetUniversalTotal(sheet: CharacterSheet, id: 'health' | 'stamina', view: 'display' | 'rules' = 'rules') {
+  return overrideNumber(sheet, calculationSection(sheet, 'universal'), id, universalTotal(sheet[id]), view)
+}
+
+export function skillBase(skill: Skill, cost: CostBreakdown, sheet?: CharacterSheet, view: 'display' | 'rules' = 'rules') {
+  const section = sheet?.skills.some(({ id }) => id === skill.id) ? calculationSection(sheet, 'skills', skill) : undefined
+  const value = (id: string, original: number | null) =>
+    sheet ? overrideNumber(sheet, section, id, original, view, skill.id, { buildPoints: skill.buildPoints }) : original
   return skill.function === 'Passive'
-    ? { total: null, magnitude: cost.staticMagnitude ?? skill.magnitude, remainder: cost.remainder ?? skill.remainder }
-    : { total: cost.skillTotal ?? skill.total, magnitude: null, remainder: null }
+    ? { total: null, magnitude: value('magnitude', cost.staticMagnitude ?? skill.magnitude), remainder: value('remainder', cost.remainder ?? skill.remainder) }
+    : { total: value('total', cost.skillTotal ?? skill.total), magnitude: null, remainder: null }
+}
+
+export function sheetFlawMagnitude(flaw: Flaw, cost: CostBreakdown, sheet?: CharacterSheet, view: 'display' | 'rules' = 'rules') {
+  const original = flawStaticMagnitude(flaw, cost)
+  if (!sheet?.flaws.some(({ id }) => id === flaw.id)) return original
+  return overrideNumber(sheet, calculationSection(sheet, 'flaws', flaw), 'magnitude', original, view, flaw.id, { flawPoints: flaw.flawPoints })
 }
 
 export interface ModifierSkill {
@@ -113,7 +128,13 @@ export function modifiedTotal(base: number | null, skill: ModifierSkill, effects
 
 export type ModifiedTotal = ReturnType<typeof modifiedTotal>
 
-export function effectiveThresholds(state: EntityPlay, health: ModifiedTotal, stamina?: ModifiedTotal) {
+export function effectiveThresholds(state: EntityPlay, health: ModifiedTotal, stamina?: ModifiedTotal, sheet?: CharacterSheet,
+  view: 'display' | 'rules' = 'rules') {
   const base = baseThresholds(health.total, stamina?.total ?? null)
-  return { defeat: state.defeatThreshold ?? base.defeat, ap: stamina ? state.apThreshold ?? base.ap : null }
+  const section = sheet && calculationSection(sheet, 'trackers')
+  const value = (id: string, original: number | null) => sheet ? overrideNumber(sheet, section, id, original, view) : original
+  return {
+    defeat: state.defeatThreshold ?? value('defeatThreshold', base.defeat),
+    ap: stamina ? state.apThreshold ?? value('apThreshold', base.ap) : null,
+  }
 }

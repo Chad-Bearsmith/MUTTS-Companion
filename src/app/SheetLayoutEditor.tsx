@@ -1,5 +1,10 @@
+import { layoutFormulaIssue } from '../domain/sheet-validation'
+import { calculatedNativeFields, entryNumbers, numericFields, sheetNumbers } from '../domain/layout-calculation'
+import type { NumericFormula, NumericOperand } from '../domain/layout-calculation'
+import { defaultFormula, FormulaEditor } from './FormulaEditor'
+import type { OperandChoice } from './FormulaEditor'
 import { useState } from 'react'
-import { nativeFieldSettings, nativeSheetFields } from '../domain/native-sheet-fields'
+import { nativeFieldSettings, nativeSheetFields, orderedLayoutFields } from '../domain/native-sheet-fields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import { fieldKinds, layoutSections, listKindOf, listPlacement, standardSections, visibilityChoices } from '../domain/sheet-layout'
 import type { LayoutField, LayoutSection, ListKind, PlayControl, SheetMode, StandardSection, Visibility } from '../domain/sheet-layout'
@@ -20,7 +25,7 @@ const visibilityLabels: Record<Visibility, string> = {
   both: 'Build & Play', build: 'Build only', play: 'Play only', hidden: 'Hidden',
 }
 const kindLabels: Record<LayoutField['kind'], string> = {
-  text: 'Short text', textarea: 'Long text', number: 'Number', checkbox: 'Checkbox', select: 'Dropdown',
+  text: 'Short text', textarea: 'Long text', number: 'Number', checkbox: 'Checkbox', select: 'Dropdown', calculated: 'Calculated Number', divider: 'Divider',
 }
 
 function newId(prefix: string) {
@@ -35,12 +40,12 @@ function newSheetType(): SheetTypeDefinition {
 function draftPack(source?: ContentPack): ContentPack {
   if (source) {
     const [major, minor, patch] = source.manifest.contentVersion.split('.')
-    return { ...source, schemaVersion: 5, manifest: {
+    return { ...source, schemaVersion: 6, manifest: {
       ...source.manifest, contentVersion: `${major}.${minor}.${BigInt(patch) + 1n}`,
     }, sheetTypes: source.sheetTypes?.length ? source.sheetTypes : [newSheetType()] }
   }
   return {
-    format: 'mutts-content-pack', schemaVersion: 5,
+    format: 'mutts-content-pack', schemaVersion: 6,
     manifest: { packId: 'custom.' + newId('layouts'), displayName: 'Custom Sheet Layouts', kind: 'custom', contentVersion: '1.0.0',
       rulesRevision: coreReference.manifest.rulesRevision, dependencies: [],
       source: { title: 'Custom Sheet Layouts', attribution: '', license: '' } },
@@ -56,28 +61,35 @@ function VisibilitySelect({ value, onChange }: { value: Visibility; onChange: (v
   </label>
 }
 
-function FieldEditor({ field, update, remove, move, sections }: {
+function FieldEditor({ field, update, remove, move, sections, choices }: {
   field: LayoutField
   update: (next: LayoutField) => void
   remove: () => void
   move: (destination: string) => void
   sections: LayoutSection[]
+  choices: OperandChoice[]
 }) {
   const [options, setOptions] = useState(field.options.join('\n'))
   return <details className="sheet-item">
-    <summary>{field.label || 'Unnamed Field'} · {kindLabels[field.kind]}</summary>
+    <summary>{field.kind === 'divider' ? field.label : `${field.label || 'Unnamed Field'} · ${kindLabels[field.kind]}`}</summary>
     <div className="sheet-fields">
       <label>Field Label<input maxLength={100} value={field.label} onChange={(event) => update({ ...field, label: event.target.value })} /></label>
-      <label>Input Type
+      {field.kind !== 'divider' && <label>Input Type
         <select value={field.kind} onChange={(event) => {
           const kind = fieldKinds.find((kind) => kind === event.target.value) ?? 'text'
-          update({ ...field, kind, options: kind === 'select' ? options.split('\n').map((line) => line.trim()).filter(Boolean) : [] })
+          const next = { ...field, kind, options: kind === 'select' ? options.split('\n').map((line) => line.trim()).filter(Boolean) : [] }
+          if (kind === 'calculated') next.formula ??= defaultFormula
+          else delete next.formula
+          update(next)
         }}>
-          {fieldKinds.map((kind) => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}
+          {fieldKinds.filter((kind) => kind !== 'divider').map((kind) => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}
         </select>
-      </label>
+      </label>}
       <VisibilitySelect value={field.visibility} onChange={(visibility) => update({ ...field, visibility })} />
-      <label>Help Text<textarea maxLength={500} value={field.help} onChange={(event) => update({ ...field, help: event.target.value })} /></label>
+      {field.kind !== 'divider' && <label>Help Text<textarea maxLength={500} value={field.help} onChange={(event) => update({ ...field, help: event.target.value })} /></label>}
+      {field.kind === 'calculated' && <FormulaEditor formula={field.formula ?? defaultFormula}
+        choices={choices.filter(({ operand }) => operand.kind !== 'field' || operand.id !== field.id)}
+        onChange={(formula) => update({ ...field, formula })} />}
       {field.kind === 'select' && <label>Dropdown Options, One per Line
         <textarea value={options} onChange={(event) => {
           setOptions(event.target.value)
@@ -94,7 +106,7 @@ function FieldEditor({ field, update, remove, move, sections }: {
         }} /></label>
         <p className="sheet-note">Keep the same ID when renaming or moving a field to preserve its saved values.</p>
       </div></details>
-      <button type="button" className="secondary-button" onClick={remove}>Remove Field</button>
+      <button type="button" className="secondary-button" onClick={remove}>{field.kind === 'divider' ? 'Remove Divider' : 'Remove Field'}</button>
     </div>
   </details>
 }
@@ -119,87 +131,164 @@ function duplicateSection(section: LayoutSection, sections: LayoutSection[]): La
     name = title.slice(0, 100 - suffix.length).trimEnd() + suffix
     serial += 1
   } while (names.has(name.toLowerCase()))
-  const copyFields = (fields: LayoutField[] = []) => fields.map((field) => ({ ...field, id: newId('field'), options: [...field.options] }))
+  const originals = [...(section.fields ?? []), ...(section.kind === 'custom' ? [] : section.entryFields ?? [])]
+  const ids = new Map(originals.map(({ id }) => [id, newId('field')]))
+  const copyFields = (fields: LayoutField[] = []) => fields.map((field) => ({
+    ...field, id: ids.get(field.id) ?? field.id, options: [...field.options],
+    ...(field.formula && { formula: rebindFormula(field.formula, ids) }),
+  }))
   const id = newId('section')
   const fields = copyFields(section.fields)
   if (section.kind === 'custom') return { ...section, id, title: name, fields }
   const source = listKindOf(section)
   return source
-    ? { kind: 'list', id, title: name, source, showInPlay: section.showInPlay, fields, ...(section.nativeFields && { nativeFields: section.nativeFields.map((item) => ({ ...item })) }), entryFields: copyFields(section.entryFields) }
+    ? { kind: 'list', id, title: name, source, showInPlay: section.showInPlay, fields, ...(section.nativeFields && { nativeFields: section.nativeFields.map((item) => ({
+      ...item, ...(item.calculation && { calculation: { ...item.calculation, formula: rebindFormula(item.calculation.formula, ids) } }),
+    })) }), ...(section.fieldOrder && { fieldOrder: section.fieldOrder.map((key) => {
+      const mapped = key.startsWith('field:') && ids.get(key.slice(6))
+      return mapped ? 'field:' + mapped : key
+    }) }), entryFields: copyFields(section.entryFields) }
     : { kind: 'custom', id, title: name, visibility: section.showInPlay && !['identity', 'settings', 'character:profile'].includes(section.id) ? 'both' : 'build', fields }
 }
 
-function SectionFields({ fields, sections, label, addLabel, update, move }: {
-  fields: LayoutField[]
-  sections: LayoutSection[]
-  label: string
-  addLabel: string
-  update: (fields: LayoutField[]) => void
-  move: (field: LayoutField, destination: string) => void
-}) {
-  return <div className="sheet-fields">
-    <h4>{label}</h4>
-    <OrderedList items={fields} label={({ label }) => label || 'Unnamed Field'}
-      onChange={update}
-      render={(field, index) => <FieldEditor field={field} sections={sections}
-        update={(next) => update(fields.map((item, i) => i === index ? next : item))}
-        remove={() => {
-          if (window.confirm(`Remove ${field.label} from this layout draft?`)) update(fields.filter((_, i) => i !== index))
-        }}
-        move={(destination) => move(field, destination)} />} />
-    <button type="button" className="secondary-button" onClick={() => update([...fields,
-      { id: newId('field'), kind: 'text', label: 'New Field', visibility: 'both', help: '', options: [] },
-    ])}>{addLabel}</button>
-  </div>
+function rebindFormula(formula: NumericFormula, ids: ReadonlyMap<string, string>): NumericFormula {
+  const rebind = (operand: NumericOperand): NumericOperand => operand.kind === 'field'
+    ? { ...operand, id: ids.get(operand.id) ?? operand.id } : operand
+  return { ...formula, left: rebind(formula.left), ...(formula.right && { right: rebind(formula.right) }) }
 }
 
-function BuiltInFieldEditor({ section, settings, hidden, onChange }: {
+function BuiltInFieldEditor({ section, entry, update, choices }: {
   section: StandardSection
-  settings?: NativeFieldSetting[]
-  hidden: readonly PlayControl[]
-  onChange: (settings?: NativeFieldSetting[]) => void
+  entry: NativeFieldSetting
+  update: (entry: NativeFieldSetting) => void
+  choices: OperandChoice[]
 }) {
-  if (!nativeSheetFields[section].length) return null
-  const entries = nativeFieldSettings(section, settings, hidden)
-
-  function update(field: NativeFieldSetting) {
-    onChange(entries.map((entry) => entry.id === field.id ? field : entry))
-  }
-
+  const field = nativeSheetFields[section].find(({ id }) => entry.id === id)
+  const calculation = entry.calculation
+  const mayCalculate = calculatedNativeFields[section]?.includes(entry.id)
   return <details className="sheet-item">
-    <summary>Built-in Fields</summary>
+    <summary>{entry.label ?? field?.label}{entry.removed && ' · Removed'}</summary>
     <div className="sheet-fields">
-      <OrderedList items={entries} label={(entry) => entry.label ?? nativeSheetFields[section].find(({ id }) => id === entry.id)?.label ?? entry.id}
-        onChange={onChange} render={(entry) => {
-          const field = nativeSheetFields[section].find(({ id }) => entry.id === id)
-          return <details className="sheet-item">
-            <summary>{entry.label ?? field?.label}{entry.removed && ' · Removed'}</summary>
-            <div className="sheet-fields">
-              <label>Field Label
-                <input key={entry.label ?? field?.label} defaultValue={entry.label ?? field?.label} maxLength={100} onBlur={(event) => {
-                  const { label, ...rest } = entry
-                  const nextLabel = event.target.value.trim()
-                  event.currentTarget.value = nextLabel || field?.label || ''
-                  if (nextLabel === label || (!label && nextLabel === field?.label)) return
-                  update(nextLabel && nextLabel !== field?.label ? { ...rest, label: nextLabel } : rest)
-                }} />
-              </label>
-              <VisibilitySelect value={entry.visibility ?? 'both'} onChange={(visibility) => update({ ...entry, visibility })} />
-              {field?.required && <p className="sheet-note">Available under Required Fields in Build when hidden or removed.</p>}
-              <hr className="sheet-divider editor-divider" />
-              <button type="button" className="secondary-button" onClick={() => {
-                if (entry.removed) {
-                  const next = { ...entry }
-                  delete next.removed
-                  update(next)
-                } else update({ ...entry, removed: true })
-              }}>{entry.removed ? 'Restore to Layout' : 'Remove from Layout'}</button>
-            </div>
-          </details>
+      <label>Field Label
+        <input key={entry.label ?? field?.label} defaultValue={entry.label ?? field?.label} maxLength={100} onBlur={(event) => {
+          const { label, ...rest } = entry
+          const nextLabel = event.target.value.trim()
+          event.currentTarget.value = nextLabel || field?.label || ''
+          if (nextLabel === label || (!label && nextLabel === field?.label)) return
+          update(nextLabel && nextLabel !== field?.label ? { ...rest, label: nextLabel } : rest)
         }} />
-      {settings?.length ? <button type="button" className="secondary-button" onClick={() => onChange()}>Reset Built-in Fields</button> : null}
+      </label>
+      <VisibilitySelect value={entry.visibility ?? 'both'} onChange={(visibility) => update({ ...entry, visibility })} />
+      {field?.required && <p className="sheet-note">Available under Required Fields in Build when hidden or removed.</p>}
+      {mayCalculate && <>
+        <hr className="sheet-divider editor-divider" />
+        <label>Calculation<select value={calculation?.scope ?? ''} onChange={(event) => {
+          const next = { ...entry }
+          const scope = event.target.value
+          if (scope === 'display' || scope === 'rules') {
+            next.calculation = { scope, formula: calculation?.formula ?? { operation: 'value', left: { kind: 'original' } } }
+          } else delete next.calculation
+          update(next)
+        }}>
+          <option value="">Official rule</option>
+          <option value="display">Override Display</option>
+          <option value="rules">Override Rules & Display</option>
+        </select></label>
+        {calculation && <>
+          <FormulaEditor formula={calculation.formula} choices={[{ label: 'Official value', operand: { kind: 'original' } }, ...choices]}
+            onChange={(formula) => update({ ...entry, calculation: { ...calculation, formula } })} />
+          <p className="sheet-note">Built-in overrides use whole non-negative numbers. If unavailable, the official result applies.</p>
+        </>}
+      </>}
+      <hr className="sheet-divider editor-divider" />
+      <button type="button" className="secondary-button" onClick={() => {
+        const next = { ...entry }
+        if (entry.removed) delete next.removed
+        else next.removed = true
+        update(next)
+      }}>{entry.removed ? 'Restore to Layout' : 'Remove from Layout'}</button>
     </div>
   </details>
+}
+
+function SectionFields({ section, sections, placement, label, addLabel, update, move, hidden, native }: {
+  section: LayoutSection
+  sections: LayoutSection[]
+  placement: FieldPlacement
+  label: string
+  addLabel: string
+  update: (section: LayoutSection) => void
+  move: (field: LayoutField, destination: string) => void
+  hidden: readonly PlayControl[]
+  native?: StandardSection
+}) {
+  const fields = (placement === 'fields' ? section.fields : section.kind !== 'custom' ? section.entryFields : undefined) ?? []
+  const kind = listKindOf(section)
+  const settings = native && section.kind !== 'custom' ? section.nativeFields : undefined
+  const order = native && section.kind !== 'custom' ? section.fieldOrder : undefined
+  const entries = native ? nativeFieldSettings(native, settings, hidden) : []
+  const items = orderedLayoutFields(entries, fields, order)
+  const choices: OperandChoice[] = [
+    ...Object.entries(sheetNumbers).map(([id, label]): OperandChoice => ({ label: 'Sheet · ' + label, operand: { kind: 'sheet', id } })),
+    ...(kind && placement === 'entryFields' ? Object.entries(entryNumbers[kind]).map(([id, label]): OperandChoice =>
+      ({ label: 'This entry · ' + label, operand: { kind: 'entry', id } })) : []),
+    ...numericFields([section, ...sections], section, placement === 'entryFields').map(({ id, label }): OperandChoice =>
+      ({ label: 'Field · ' + label, operand: { kind: 'field', id } })),
+  ]
+
+  function setFields(next: LayoutField[], fieldOrder = order) {
+    if (section.kind === 'custom') {
+      update({ ...section, fields: next })
+      return
+    }
+    const changed = { ...section, [placement]: next }
+    if (native && fieldOrder) changed.fieldOrder = fieldOrder
+    update(changed)
+  }
+
+  function add(kind: 'text' | 'divider') {
+    const field: LayoutField = {
+      id: newId('field'), kind, label: kind === 'divider' ? 'Divider' : 'New Field', visibility: 'both', help: '', options: [],
+    }
+    setFields([...fields, field], native ? [...items.map(({ id }) => id), 'field:' + field.id] : undefined)
+  }
+
+  const controls = <div className="sheet-fields">
+    <OrderedList items={items} label={({ field, native: entry }) => field?.label || entry?.label ||
+      (native && nativeSheetFields[native].find(({ id }) => id === entry?.id)?.label) || 'Unnamed Field'}
+      onChange={(next) => {
+        if (native && section.kind !== 'custom') update({ ...section, fieldOrder: next.map(({ id }) => id) })
+        else setFields(next.flatMap(({ field }) => field ?? []))
+      }}
+      render={({ field, native: entry }) => field ? <FieldEditor field={field}
+        sections={placement === 'entryFields' ? sections.filter((item) => listKindOf(item) === kind) : sections} choices={choices}
+        update={(next) => setFields(fields.map((item) => item === field ? next : item),
+          order?.map((key) => key === 'field:' + field.id ? 'field:' + next.id : key))}
+        remove={() => {
+          if (window.confirm(`Remove ${field.label} from this layout draft?`)) {
+            setFields(fields.filter((item) => item !== field), order?.filter((key) => key !== 'field:' + field.id))
+          }
+        }}
+        move={(destination) => move(field, destination)} />
+        : entry && native && <BuiltInFieldEditor section={native} entry={entry} choices={choices} update={(changed) => {
+          if (section.kind !== 'custom') update({ ...section, nativeFields: entries.map((item) => item.id === changed.id ? changed : item) })
+        }} />} />
+    <div className="inline-actions">
+      <button type="button" className="secondary-button" onClick={() => add('text')}>{addLabel}</button>
+      <button type="button" className="secondary-button" onClick={() => add('divider')}>Add Divider</button>
+      {section.kind !== 'custom' && native && (settings?.length || order) && <button type="button" className="secondary-button" onClick={() => {
+        const next = { ...section }
+        delete next.nativeFields
+        delete next.fieldOrder
+        update(next)
+      }}>Reset Built-in Fields</button>}
+    </div>
+  </div>
+  return native ? <details className="sheet-item">
+    <summary>Built-in Fields</summary>
+    <p className="sheet-note">Order built-in fields, custom fields & dividers together.</p>
+    {controls}
+  </details> : <div className="sheet-fields"><h4>{label}</h4>{controls}</div>
 }
 
 function SectionEditor({ section, update, remove, duplicate, sections, move, hidden }: {
@@ -212,6 +301,9 @@ function SectionEditor({ section, update, remove, duplicate, sections, move, hid
   move: (field: LayoutField, destination: string, placement: FieldPlacement) => void
 }) {
   const kind = listKindOf(section)
+  const builtIn = section.kind === 'standard' ? section.id : kind
+  const native = builtIn && nativeSheetFields[builtIn].length ? builtIn : undefined
+  const sectionProps = { section, hidden, update }
   return <details className="sheet-item">
     <summary>{sectionTitle(section)}</summary>
     <div className="sheet-fields">
@@ -223,24 +315,14 @@ function SectionEditor({ section, update, remove, duplicate, sections, move, hid
         : (section.kind === 'list' || !['identity', 'settings', 'character:profile'].includes(section.id)) && <Check
           label={`Show ${sectionTitle(section)} in Play`} caption="Show in Play"
           checked={section.showInPlay} onChange={(showInPlay) => update({ ...section, showInPlay })} />}
-      {section.kind !== 'custom' && nativeSheetFields[kind ?? (section.kind === 'standard' ? section.id : section.source)].length > 0 && <>
-        {!(section.kind === 'standard' && ['identity', 'settings', 'character:profile'].includes(section.id)) && <hr className="sheet-divider editor-divider" />}
-        <BuiltInFieldEditor section={kind ?? (section.kind === 'standard' ? section.id : section.source)}
-          settings={section.nativeFields} hidden={hidden} onChange={(nativeFields) => {
-            const next = { ...section }
-            if (nativeFields) next.nativeFields = nativeFields
-            else delete next.nativeFields
-            update(next)
-          }} />
-      </>}
+      {native && <hr className="sheet-divider editor-divider" />}
+      {kind && native && <SectionFields {...sectionProps} placement="entryFields" label={`Fields on Each ${entryNames[kind]}`}
+        native={native} addLabel={`Add ${entryNames[kind]} Field`} sections={sections}
+        move={(field, destination) => move(field, destination, 'entryFields')} />}
       <hr className="sheet-divider editor-divider" />
-      <SectionFields label="Section Fields" addLabel="Add Field" fields={section.fields ?? []} sections={sections}
-        update={(fields) => update({ ...section, fields })}
-        move={(field, destination) => move(field, destination, 'fields')} />
-      {kind && section.kind !== 'custom' && <><hr className="sheet-divider editor-divider" /><SectionFields label={`Fields on Each ${entryNames[kind]}`} addLabel={`Add ${entryNames[kind]} Field`}
-        fields={section.entryFields ?? []} sections={sections.filter((item) => listKindOf(item) === kind)}
-        update={(entryFields) => update({ ...section, entryFields })}
-        move={(field, destination) => move(field, destination, 'entryFields')} /></>}
+      <SectionFields {...sectionProps} placement="fields" label="Section Fields" native={!kind ? native : undefined}
+        addLabel="Add Field" sections={sections} move={(field, destination) => move(field, destination, 'fields')} />
+      {kind && native && <hr className="sheet-divider editor-divider" />}
       {(section.kind !== 'standard' || kind || !!section.fields?.length) && <hr className="sheet-divider editor-divider" />}
       <div className="inline-actions">
         {(section.kind !== 'standard' || kind || !!section.fields?.length) &&
@@ -282,7 +364,7 @@ function previewCharacter(pack: ContentPack, definition: SheetTypeDefinition): C
   const play = emptyPlay()
   layoutSections(definition.layout).forEach((section, index) => {
     const kind = listKindOf(section)
-    if (!kind || section.kind === 'custom' || !section.entryFields?.length) return
+    if (!kind || section.kind === 'custom' || !section.entryFields?.length && !section.fieldOrder && !section.nativeFields?.some(({ calculation }) => calculation)) return
     const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`
     const placement = section.kind === 'list' ? { layoutList: listPlacement(sheetTypeKey(sheetType), section) } : {}
     const entry = { id, name: `Sample ${entryNames[kind]}`, ...placement }
@@ -336,6 +418,10 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
 
   function finish(action: (checked: ContentPack) => void) {
     try {
+      for (const type of types) {
+        const issue = type.layout && layoutFormulaIssue(type.layout.sections)
+        if (issue) throw new Error(issue)
+      }
       const checked = validateContentPack(pack)
       setError('')
       action(checked)
@@ -391,12 +477,12 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
           }}
           move={(field, destination, placement) => withSections(definition.layout.sections.map((item, i) => {
             if (i !== at && item.id !== destination) return item
-            if (placement === 'entryFields' && item.kind !== 'custom') {
-              const current = item.entryFields ?? []
-              return { ...item, entryFields: i === at ? current.filter((entry) => entry !== field) : [...current, field] }
+            const current = placement === 'entryFields' && item.kind !== 'custom' ? item.entryFields ?? [] : item.fields ?? []
+            const next = { ...item, [placement]: i === at ? current.filter((entry) => entry !== field) : [...current, field] }
+            if (i === at && next.kind !== 'custom' && next.fieldOrder) {
+              next.fieldOrder = next.fieldOrder.filter((key) => key !== 'field:' + field.id)
             }
-            const current = item.fields ?? []
-            return { ...item, fields: i === at ? current.filter((entry) => entry !== field) : [...current, field] }
+            return next
           }))} />} />
       <button type="button" className="secondary-button" onClick={() => withSections([...definition.layout.sections,
         { kind: 'custom', id: newId('section'), title: 'New Section', visibility: 'both', fields: [] },

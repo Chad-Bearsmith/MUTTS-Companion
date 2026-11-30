@@ -94,7 +94,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
           <summary>{tracker.name || 'New Counter'}</summary>
           <div className="sheet-fields">
             {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
-            <NativeFields section="counters" mode="build" settings={list?.nativeFields} views={{
+            <NativeFields section="counters" entryId={tracker.id} mode="build" settings={list?.nativeFields} views={{
               name: (label) => <label>{label ?? 'Counter Name'}
                 <input required value={tracker.name} onChange={(event) => update({ ...tracker, name: event.target.value })} />
               </label>,

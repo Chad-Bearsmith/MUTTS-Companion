@@ -1,6 +1,11 @@
+import type { Character } from '../domain/character'
+import type { LibraryFolder } from '../domain/library-folders'
+import { sheetPackLocks } from '../domain/sheet'
+import type { PackLock } from '../domain/sheet'
+import { versionKey } from '../library/content-pack'
 import { reviewPackInstallation } from '../library/content-pack'
 import type { ContentPack, PreviewEnvironment } from '../library/content-pack'
-import { contentPackStore, transact } from './database'
+import { characterStore, contentPackStore, folderStore, transact, transactStores } from './database'
 
 export function listInstalledPacks(): Promise<ContentPack[]> {
   return transact(contentPackStore, 'readonly', (store, done) => {
@@ -33,6 +38,44 @@ export function installContentPack(pack: ContentPack, environment: PreviewEnviro
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Could not install the pack.'))
       }
+    }
+  })
+}
+
+export function uninstallContentPack(version: Pick<PackLock, 'packId' | 'contentVersion'>): Promise<{
+  installed: ContentPack[]
+  blockedBy: string[]
+}> {
+  const key = versionKey(version)
+  return transactStores([characterStore, contentPackStore, folderStore], 'readwrite', (transaction, done) => {
+    const store = transaction.objectStore(contentPackStore)
+    const packs = store.getAll()
+    const sheets = transaction.objectStore(characterStore).getAll()
+    const folders = transaction.objectStore(folderStore).getAll()
+    folders.onsuccess = () => {
+      const installed = packs.result as ContentPack[]
+      const remaining = installed.filter(({ manifest }) => versionKey(manifest) !== key)
+      const blockedBy: string[] = []
+      if (installed.length !== remaining.length) {
+        const matches = (lock: Pick<PackLock, 'packId' | 'contentVersion'>) => versionKey(lock) === key
+        for (const { manifest } of remaining) {
+          if (manifest.dependencies.some(matches)) blockedBy.push(`Pack · ${manifest.displayName} ${manifest.contentVersion}`)
+        }
+        for (const { type, name } of folders.result as LibraryFolder[]) {
+          if (type && matches(type)) blockedBy.push(`Folder · ${name}`)
+        }
+        for (const { name, sheet, selectedPacks, play } of sheets.result as Character[]) {
+          const type = sheet?.sheetType
+          const states = play ? [play.root, ...play.independent.map(({ state }) => state)] : []
+          if ((typeof type === 'object' && matches(type)) || selectedPacks?.some(matches) ||
+            (sheet && sheetPackLocks(sheet).some(matches)) ||
+            states.some(({ effects }) => effects.some(({ catalog }) => catalog && matches(catalog)))) {
+            blockedBy.push(`Sheet · ${name}`)
+          }
+        }
+        if (!blockedBy.length) store.delete([version.packId, version.contentVersion])
+      }
+      done({ installed: blockedBy.length ? installed : remaining, blockedBy })
     }
   })
 }

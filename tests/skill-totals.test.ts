@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '../src/domain/play.ts'
 import type { Effect } from '../src/domain/play.ts'
-import { packLockKey } from '../src/domain/sheet.ts'
+import { setLayoutValue } from '../src/domain/sheet-layout.ts'
+import type { LayoutField } from '../src/domain/sheet-layout.ts'
+import type { CalculationOverride } from '../src/domain/layout-calculation.ts'
+import { emptySheet, packLockKey } from '../src/domain/sheet.ts'
 import { effectiveThresholds, modifiedTotal } from '../src/library/skill-totals.ts'
 
 const pin = { packId: 'mutts.conditions', contentVersion: '1.0.0', rulesRevision: `sha256:${'0'.repeat(64)}` }
@@ -76,4 +79,33 @@ test('scene cleanup restores Static Magnitudes and honors Reset and retention ex
   assert.deepEqual(session.effects, scene.effects)
   assert.equal(session.ap, 0)
   assert.equal(endScene(emptyEntityPlay(null), false).ap, null)
+})
+
+test('pack overrides distinguish display from play and retain official values for missing or invalid results', () => {
+  const rulesRevision = 'draft'
+  const sheet = emptySheet()
+  sheet.health.buildPoints = 50
+  const fields: LayoutField[] = [
+    { id: 'base', label: 'Base', kind: 'number', options: [], visibility: 'both', help: '' },
+    { id: 'limit', label: 'Limit', kind: 'calculated', options: [], visibility: 'both', help: '',
+      formula: { operation: 'multiply', left: { kind: 'field', id: 'base' }, right: { kind: 'constant', value: 2 } } },
+  ]
+  const override: CalculationOverride = { scope: 'display', formula: { operation: 'value', left: { kind: 'field', id: 'limit' } } }
+  sheet.sheetType = { packId: 'custom.table', contentVersion: '1.0.0', rulesRevision, definition: {
+    id: 'hero', name: 'Hero', plural: 'Heroes', base: 'character', layout: { hiddenPlayControls: [], sections: [
+      { kind: 'standard', id: 'trackers', showInPlay: true, fields, nativeFields: [{ id: 'defeatThreshold', calculation: override }] },
+    ] },
+  } }
+  const state = emptyEntityPlay(0)
+  const health = { total: 50, modifiers: [] }
+  sheet.layoutValues = setLayoutValue([], 'custom.table/hero', 'base', 30)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet, 'display').defeat, 60)
+  override.scope = 'rules'
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 60)
+  assert.equal(effectiveThresholds({ ...state, defeatThreshold: 70 }, health, undefined, sheet, 'display').defeat, 70)
+  sheet.layoutValues = []
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+  sheet.layoutValues = setLayoutValue([], 'custom.table/hero', 'base', 0.1)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
 })

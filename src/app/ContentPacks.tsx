@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import examplePackUrl from '../../data/examples/sheet-layout-pack.json?url&no-inline'
-import { ContentPackError, readContentPack, reviewPackInstallation } from '../library/content-pack'
+import { ContentPackError, readContentPack, reviewPackInstallation, versionKey } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
 import { bundledPackEnvironment as environment } from '../library/core'
 import { referenceCost } from '../library/reference'
-import { installContentPack, listInstalledPacks } from '../storage/content-packs'
+import { installContentPack, listInstalledPacks, uninstallContentPack } from '../storage/content-packs'
 import layoutGuideUrl from '../../docs/SHEET_LAYOUTS.md?url&no-inline'
 import { ReferenceParameters } from './ReferenceParameters'
 
@@ -102,9 +102,11 @@ export function ContentPacks() {
   const [editor, setEditor] = useState<{ id: string; source?: ContentPack } | null>(null)
   const [preview, setPreview] = useState<ContentPack | null>(null)
   const [installed, setInstalled] = useState<ContentPack[] | null>(null)
-  const [busy, setBusy] = useState<'reading' | 'installing' | null>(null)
+  const [busy, setBusy] = useState<'reading' | 'installing' | 'removing' | null>(null)
   const [error, setError] = useState('')
   const [libraryError, setLibraryError] = useState('')
+  const [removePrompt, setRemovePrompt] = useState<string | null>(null)
+  const [removeBlockers, setRemoveBlockers] = useState<string[]>([])
   const [message, setMessage] = useState('')
   const review = preview && reviewPackInstallation(preview, installed ?? [], environment)
 
@@ -153,6 +155,29 @@ export function ContentPacks() {
     }
   }
 
+  async function uninstall(pack: ContentPack) {
+    if (busy) return
+    setBusy('removing')
+    setRemoveBlockers([])
+    setError('')
+    setMessage('')
+    try {
+      const result = await uninstallContentPack(pack.manifest)
+      setInstalled(result.installed)
+      if (result.blockedBy.length) {
+        setRemoveBlockers(result.blockedBy)
+        return
+      }
+      setRemovePrompt(null)
+      setPreview((current) => current && versionKey(current.manifest) === versionKey(pack.manifest) ? null : current)
+      setMessage(`Uninstalled ${pack.manifest.displayName} ${pack.manifest.contentVersion}.`)
+    } catch {
+      setError('Could not uninstall this pack. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <section className="sheet-fields" aria-labelledby="content-packs-title">
       <h2 id="content-packs-title">Content Packs</h2>
@@ -180,7 +205,7 @@ export function ContentPacks() {
       </Suspense>}
       {preview && review && <PackPreview key={`${preview.manifest.packId}@${preview.manifest.contentVersion}`}
         pack={preview} review={review} canInstall={installed !== null}
-        busy={busy === 'installing'} onInstall={() => void install()} onDiscard={() => setPreview(null)}
+        busy={busy !== null} onInstall={() => void install()} onDiscard={() => setPreview(null)}
         onEdit={() => {
           if (editor && !window.confirm('Replace the open layout draft with a copy of this pack?')) return
           setEditor({ id: crypto.randomUUID(), source: preview })
@@ -196,16 +221,35 @@ export function ContentPacks() {
           <p className="sheet-note">No local packs installed.</p>
         ) : installed.map((pack) => {
           const { packId, displayName, contentVersion } = pack.manifest
+          const key = versionKey(pack.manifest)
+          const removing = removePrompt === key
           return (
             <div key={`${packId}@${contentVersion}`} className="sheet-fields">
               <p><strong>{displayName} {contentVersion}</strong> · {packId}</p>
-              <button type="button" className="secondary-button" disabled={busy !== null}
-                onClick={() => {
-                  setError('')
-                  setMessage('')
-                  setPreview(pack)
-                }}
-              >Review {displayName} {contentVersion}</button>
+              <div className="inline-actions">
+                <button type="button" className="secondary-button" disabled={busy !== null}
+                  onClick={() => {
+                    setError('')
+                    setMessage('')
+                    setPreview(pack)
+                  }}
+                >Review {displayName} {contentVersion}</button>
+                <button type="button" className="secondary-button" disabled={busy !== null}
+                  aria-label={`Uninstall ${displayName} ${contentVersion}`} aria-expanded={removing}
+                  onClick={() => {
+                    setRemovePrompt(removing ? null : key)
+                    setRemoveBlockers([])
+                  }}>Uninstall</button>
+              </div>
+              {removing && <div className="sheet-fields">
+                <p>Uninstall this version from this browser? You can reinstall it from its JSON file.</p>
+                {removeBlockers.length > 0 && <div role="alert">
+                  <p>This version is still used by:</p>
+                  <ul className="reference-rules">{removeBlockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul>
+                </div>}
+                <button type="button" className="secondary-button" disabled={busy !== null}
+                  onClick={() => void uninstall(pack)}>Confirm Uninstall</button>
+              </div>}
             </div>
           )
         })}

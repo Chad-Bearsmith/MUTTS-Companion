@@ -1,4 +1,5 @@
-import type { PlayControl, SheetMode, StandardSection, Visibility } from './sheet-layout.ts'
+import type { CalculationOverride } from './layout-calculation.ts'
+import type { LayoutField, PlayControl, SheetMode, StandardSection, Visibility } from './sheet-layout.ts'
 
 interface NativeField {
   id: string
@@ -55,6 +56,7 @@ export interface NativeFieldSetting {
   label?: string
   visibility?: Visibility
   removed?: true
+  calculation?: CalculationOverride
 }
 
 export function nativeFieldSettings(section: StandardSection, settings: readonly NativeFieldSetting[] = [],
@@ -69,4 +71,25 @@ export function nativeFieldSettings(section: StandardSection, settings: readonly
 
 export function visibleNativeField(setting: NativeFieldSetting, mode: SheetMode) {
   return !setting.removed && (!setting.visibility || setting.visibility === 'both' || setting.visibility === mode)
+}
+
+
+interface OrderedLayoutField {
+  id: string
+  native?: NativeFieldSetting
+  field?: LayoutField
+}
+
+export function orderedLayoutFields(native: NativeFieldSetting[], fields: LayoutField[], order: readonly string[] = []) {
+  const items = new Map<string, OrderedLayoutField>()
+  for (const setting of native) {
+    const id = 'native:' + setting.id
+    items.set(id, { id, native: setting })
+  }
+  for (const field of fields) {
+    const id = 'field:' + field.id
+    items.set(id, { id, field })
+  }
+  const ids = new Set([...order, ...items.keys()])
+  return [...ids].flatMap((id) => items.get(id) ?? [])
 }
