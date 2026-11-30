@@ -1,0 +1,18 @@
+<div class="mutts-desk mutts-builder">
+  <header class="mutts-identity">
+    <img src="{{image}}" alt="">
+    <div class="mutts-title"><small>{{kind}}</small><h2>{{name}}</h2><span>{{owner}}</span></div>
+    {{#if play}}<button type="button" class="mutts-stat" data-health><small>Health</small><strong>{{play.health}}</strong><span>Base {{play.base}}</span></button>{{/if}}
+  </header>
+  <nav aria-label="Item sections">{{#each tabs}}<button type="button" data-tab="{{this}}">{{this}}</button>{{/each}}</nav>
+  {{#if play}}<div class="mutts-independent-resources">
+    {{#each play.resources}}<div><small>{{name}}</small><strong>{{value}}</strong>
+      {{#if ../editable}}<button type="button" data-resource="{{key}}" data-delta="-1" title="Decrease {{name}}" aria-label="Decrease {{name}}">−</button>
+      <button type="button" data-resource="{{key}}" data-delta="1" title="Increase {{name}}" aria-label="Increase {{name}}">+</button>{{/if}}
+    </div>{{/each}}
+    <div><small>Defeat Threshold</small><strong>{{play.defeat}}</strong></div>
+    {{#if play.defeated}}<div><b>Defeated</b>{{#if editable}}<button data-recover>Record recovery</button>{{/if}}</div>{{/if}}
+    {{#each play.effects}}<span class="mutts-effect-chip">{{kind}} · {{name}} {{current}}</span>{{/each}}
+  </div>{{/if}}
+  <main class="mutts-pane"><section data-body></section></main>
+</div>

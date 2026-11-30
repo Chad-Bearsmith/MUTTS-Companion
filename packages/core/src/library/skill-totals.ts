@@ -67,7 +67,8 @@ export function isEffectActive(effect: Effect) {
     (effect.eligibility !== 'table' || effect.conditionConfirmed === true)
 }
 
-function groupMagnitude(group: readonly Effect[]) {
+export function groupMagnitude(group: readonly Effect[]) {
+  if (!group.length) return 0
   const highest = group.reduce((maximum, { current }) => Math.max(maximum, current), 0)
   const normal = highest + group.length - 1
   const stacked = group.filter(({ static: fixed, stackable }) => fixed && stackable)

@@ -1,7 +1,7 @@
 import { applyDefeatThreshold, conditionResets, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
+import { effectiveThresholds, groupMagnitude, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { permanentSources, skillTargets, syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
@@ -9,7 +9,6 @@ import { catalog, effectSource, exportActor, readEffects, readItem, reference } 
 import { button, choose, el, field, numberValue } from './controls.js'
 
 const { Hooks, CONFIG } = globalThis
-const openSheets = new WeakSet()
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
 const catalogKey = packLockKey(pin)
 export function adjusted(base, skill, effects, context = 'ordinary') {
@@ -29,7 +28,7 @@ function scope(record, independent) {
   return record.play.independent.find(s => s.id === independent.id)?.state ?? emptyEntityPlay(null)
 }
 
-function thresholds(doc, record, state, independent) {
+export function thresholds(doc, record, state, independent) {
   const { sheet } = record
   const base = independent ? skillBase(independent, skillCost(reference, independent, JSON.parse(doc.actor.system.portable).packs), sheet).total
     : sheetUniversalTotal(sheet, 'health')
@@ -57,7 +56,7 @@ function storedState(doc, stored) {
 
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
-async function applyResource(doc, resource, delta, cardId) {
+export async function applyResource(doc, resource, delta, cardId) {
   requireOwner(doc)
   if (!Object.hasOwn(resourceNames, resource) || !Number.isSafeInteger(delta) || !delta) throw new Error('Choose a non-zero whole number.')
   if (cardId && doc.getFlag('mutts', 'appliedCards')?.[cardId]) throw new Error('This card was already applied.')
@@ -75,7 +74,39 @@ async function applyResource(doc, resource, delta, cardId) {
   await doc.update(update)
 }
 
-function cardControls(parent) {
+export function conditionGroups(effects) {
+  const groups = []
+  for (const effect of effects.filter(isEffectActive)) {
+    let group = groups.find(g => sameCondition(g[0],effect))
+    if (!group) { group = []; groups.push(group) }
+    group.push(effect)
+  }
+  return groups.map(group => ({
+    kind:group[0].kind,name:effectDisplayName(group[0]),source:group.map(e => e.source).join(' · '),
+    current:group[0].automation?.stacking === 'sum' ? group.reduce((n,e) => n+e.current,0) : groupMagnitude(group)
+  }))
+}
+
+export async function adjustTracker(doc,id,delta) {
+  requireOwner(doc)
+  const stored = JSON.parse(doc.system.portable)
+  const tracker = storedState(doc,stored).trackers.find(t => t.id === id)
+  if (!tracker) throw new Error('This counter is no longer available.')
+  tracker.count = Math.min(tracker.automatic ? tracker.resetTo ?? Infinity : Infinity,Math.max(0,tracker.count + delta))
+  if (!Number.isSafeInteger(tracker.count)) throw new Error('Counter out of range.')
+  await doc.update({'system.portable':JSON.stringify(stored)})
+}
+
+export async function setImprovement(doc,skill,status) {
+  requireOwner(doc)
+  const stored = JSON.parse(doc.system.portable)
+  const state = storedState(doc,stored)
+  state.improvement = state.improvement.filter(m => m.skillId !== skill.id)
+  if (status) state.improvement.push({skillId:skill.id,name:skill.name,status})
+  await doc.update({'system.portable':JSON.stringify(stored)})
+}
+
+export function cardControls(parent) {
   const recipients = globalThis.game.actors.filter(a => a.visible)
   const recipient = choose(parent, 'Card recipient', [['', 'Choose an Actor'], ...recipients.map(a => [a.id, a.name])])
   const resource = choose(parent, 'Resource', Object.entries(resourceNames))
@@ -91,8 +122,72 @@ function cardControls(parent) {
   }))
 }
 
+function resolveFromRoll(name) {
+  const dialog = el('dialog')
+  dialog.className = 'mutts-prompt'
+  dialog.append(el('h2','Resolve '+name))
+  const choices = []
+  for (const actor of globalThis.game.actors.filter(a => a.visible)) {
+    choices.push([actor.uuid,actor.name])
+    for (const item of actor.items) {
+      if (item.type === 'skill' && JSON.parse(item.system.portable).entry.function === 'Independent' && item.visible)
+        choices.push([item.uuid,actor.name+' / '+item.name])
+    }
+  }
+  const target = choose(dialog,'Recipient',[['','Choose a recipient'],...choices])
+  const action = choose(dialog,'Apply',[
+    ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record recovery'],
+    ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
+  ])
+  const amount = field(dialog,'Amount',1,'number')
+  amount.removeAttribute('min')
+  const source = field(dialog,'Effect source',name)
+  const duration = choose(dialog,'Duration',[['temporary','Temporary'],['static','Static']])
+  const binding = choose(dialog,'Condition binding',[])
+  const variable = field(dialog,'Condition variable','')
+  async function update() {
+    const type = catalog.conditions.find(c => c.id === action.value)
+    const targeted = type && /(?:boost|hinder)-x$/.test(type.id)
+    duration.parentElement.hidden = source.parentElement.hidden = !type
+    binding.parentElement.hidden = !targeted
+    variable.parentElement.hidden = !type || targeted
+    amount.parentElement.hidden = action.value === 'recover'
+    if (!targeted) return
+    const doc = target.value && await globalThis.fromUuid(target.value)
+    binding.replaceChildren(new Option('Choose a binding',''))
+    if (!doc) return
+    const entry = doc.documentName === 'Item' ? readItem(doc).entry : undefined
+    const skills = entry ? entry.entity?.skills ?? [] : actorBackup(doc).characters[0].sheet.skills
+    for (const t of skillTargets(skills,entry)) binding.add(new Option(t.label,t.id))
+  }
+  action.onchange = target.onchange = update
+  update()
+  dialog.append(button('Apply to recipient',async () => {
+    const doc = target.value && await globalThis.fromUuid(target.value)
+    requireOwner(doc)
+    const n = amount.valueAsNumber
+    if (action.value === 'recover') await recover(doc)
+    else if (['damage','heal','ap'].includes(action.value)) {
+      if (action.value !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
+      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n)
+    } else {
+      if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a binding.')
+      await applyCondition(doc,{definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',
+        target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text})
+      await enforceThreshold(doc)
+    }
+    globalThis.ui.notifications.info('Applied to '+doc.name+'.')
+    dialog.close()
+  }),button('Cancel',() => dialog.close()))
+  document.body.append(dialog)
+  dialog.onclose = () => dialog.remove()
+  dialog.showModal()
+}
+
 export function registerCards() {
   Hooks.on('renderChatMessageHTML', (message, element) => {
+    const rolled = message.getFlag('mutts','rolledSkill')
+    if (typeof rolled === 'string') element.querySelector('.message-content')?.append(button('Resolve an effect',() => resolveFromRoll(rolled)))
     const card = message.getFlag('mutts', 'resourceCard')
     if (!card || !Object.hasOwn(resourceNames, card.resource) || !Number.isSafeInteger(card.delta)) return
     const actor = globalThis.game.actors.get(card.actorId)
@@ -129,7 +224,7 @@ function nextEffectOrder(doc) {
   return 1 + Math.max(-1, ...doc.effects.map(e => e.flags.mutts?.order ?? -1))
 }
 
-function conditionControls(parent, doc, skills, independent) {
+export function conditionControls(parent, doc, skills, independent) {
   const change = (label, action) => button(label, async () => {
     requireOwner(doc)
     await action()
@@ -172,13 +267,20 @@ function conditionControls(parent, doc, skills, independent) {
     if (remove.length) await doc.deleteEmbeddedDocuments('ActiveEffect', remove)
     if (byId.size) await doc.createEmbeddedDocuments('ActiveEffect', [...byId.values()].map((effect, index) => effectSource(effect, nextEffectOrder(doc) + index)))
   }))
+  const sections = new Map()
+  for (const kind of ['Bane','Boon']) {
+    const section = el('section')
+    section.append(el('h3',kind+'s'))
+    parent.append(section)
+    sections.set(kind,section)
+  }
   for (const effect of doc.effects) {
     const [data] = readEffects([], [effect])
     if (!data) continue
     const line = el('div')
-    line.className = 'mutts-entry'
+    line.className = 'mutts-card'
     const description = `${effectDisplayName(data)} · ${data.kind} · ${data.source || 'Unspecified source'} · current ${data.current}${data.static ? ' / Static ' + (data.baseline ?? '—') : ''}`
-    line.append(el('span', description), change('Reduce', async () => {
+    line.append(el('span', description), change('Reduce matching sources', async () => {
       const reduction = amountFrom(amount, mode)
       const protectedIds = permanentSources(currentScope(doc).record.sheet, reference, independent)
       const updates = [], remove = []
@@ -205,91 +307,65 @@ function conditionControls(parent, doc, skills, independent) {
       const [latest] = readEffects([], [effect])
       await effect.update({ 'flags.mutts.condition': JSON.stringify({ ...latest, current: latest.baseline }) })
     }))
-    parent.append(line)
+    line.prepend(el('small',effect.disabled ? 'Disabled' : isEffectActive(data) ? 'Active' : 'Inactive'))
+    line.append(change('Increase source',async () => {
+      const [latest] = readEffects([], [effect])
+      const current = latest.current + amountFrom(amount,mode)
+      if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
+      await effect.update({'flags.mutts.condition':JSON.stringify({...latest,current})})
+    }),change('Remove source',async () => {
+      if (await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Remove condition source'},content:'<p>Remove this instance from the recipient?</p>'})) await effect.delete()
+    }))
+    sections.get(data.kind).append(line)
   }
-  const definition = choose(parent, 'Condition', catalog.conditions.map(d => [d.id, d.kind + ' · ' + d.label]))
-  const target = choose(parent, 'Binding for targeted conditions', [['', 'Choose when applicable'], ...skillTargets(skills, independent).map(t => [t.id, t.label])])
-  const variable = field(parent, 'Condition variable (if applicable)', '')
-  const type = choose(parent, 'Duration', [['temporary', 'Temporary'], ['static', 'Static']])
-  const source = field(parent, 'Condition source', '')
-  parent.append(change('Apply condition', async () => {
+  const form = el('details')
+  form.append(el('summary','Apply a Bane or Boon'))
+  parent.append(form)
+  const definition = choose(form, 'Condition', catalog.conditions.map(d => [d.id, d.kind + ' · ' + d.label]))
+  const target = choose(form, 'Binding for targeted conditions', [['', 'Choose when applicable'], ...skillTargets(skills, independent).map(t => [t.id, t.label])])
+  const variable = field(form, 'Condition variable (if applicable)', '')
+  const type = choose(form, 'Duration', [['temporary', 'Temporary'], ['static', 'Static']])
+  const source = field(form, 'Condition source', '')
+  form.append(change('Apply condition', async () => {
     const d = catalog.conditions.find(d => d.id === definition.value)
     if (!source.value.trim()) throw new Error('Enter the source for this application.')
     const magnitude = amountFrom(amount, mode)
     const fixed = type.value === 'static'
     const targeted = /(?:boost|hinder)-x$/.test(d.id)
     if (targeted && !target.value) throw new Error('Choose the affected Skill, Function or Tag.')
-    const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
-      source: source.value.trim(), current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
-      catalog: { ...pin, definitionId: d.id }, ...(variable.value.trim() && { variable: variable.value.trim() }), ...(targeted && { target: target.value, variable: target.selectedOptions[0].text }) },
-      currentScope(doc).state.effects, catalogKey)
-    if (!fixed && value.current > 0) {
-      for (const native of doc.effects) {
-        const [old] = readEffects([], [native])
-        if (!old || old.static || !old.active || old.source !== value.source || !sameCondition(old, value)) continue
-        // Banes & Boons: replace a lower temporary Magnitude, otherwise add one.
-        const current = value.current > old.current ? value.current : old.current + 1
-        if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
-        await native.update({ 'flags.mutts.condition': JSON.stringify({ ...old, current }) })
-        return
-      }
-    }
-    if (value.current || fixed) await doc.createEmbeddedDocuments('ActiveEffect', [effectSource(value, nextEffectOrder(doc))])
+    await applyCondition(doc,{definitionId:d.id,source:source.value.trim(),magnitude,fixed,
+      variable:targeted ? target.selectedOptions[0].text : variable.value.trim(),target:targeted ? target.value : ''})
   }))
 }
 
-export function appendPlay(root, doc, record, independent) {
-  const details = el('details')
-  details.open = openSheets.has(doc)
-  details.addEventListener('toggle', () => {
-    if (!details.isConnected) return
-    if (details.open) openSheets.add(doc)
-    else openSheets.delete(doc)
-  })
-  details.append(el('summary', 'Assisted play'))
-  const state = scope(record, independent)
-  const limits = thresholds(doc, record, state, independent)
-  details.append(el('p', `Damage ${state.damage} / ${limits.defeat ?? '—'} · AP ${state.ap ?? '—'} · AP threshold ${limits.ap ?? '—'} · ${state.defeated ? 'Defeated' : 'Active'}`))
-  const skills = independent ? independent.entity?.skills ?? [] : record.sheet.skills
-  const choices = [{ id: 'health', name: 'Health', universal: true, tags: independent?.tags }]
-  if (!independent) choices.push({ id: 'stamina', name: 'Stamina', universal: true })
-  choices.push(...skills.filter(s => s.function !== 'Passive'))
-  const selection = choose(details, 'Inspect Skill', choices.map(s => [s.id, s.name]))
-  const context = choose(details, 'Roll context', [['ordinary', 'Ordinary'], ['other-target', 'Targeting others'], ['initiative', 'Initiative']])
-  const breakdown = el('p')
-  function showTotal() {
-    const skill = choices.find(s => s.id === selection.value)
-    const owner = doc.documentName === 'Item' ? doc.actor : doc
-    const packs = JSON.parse(owner.system.portable).packs
-    let base
-    if (skill.id === 'health' && independent) base = skillBase(independent, skillCost(reference, independent, packs), record.sheet).total
-    else if (skill.universal) base = sheetUniversalTotal(record.sheet, skill.id)
-    else base = skillBase(skill, skillCost(reference, skill, packs), record.sheet).total
-    const result = adjusted(base, skill, state.effects, context.value)
-    breakdown.textContent = [`Base ${base ?? '—'} · Adjusted ${result.total ?? '—'}`,
-      ...result.modifiers.map(m => `${m.name} ${m.amount > 0 ? '+' : ''}${m.amount} (${m.sources.join(', ')})`)].join(' · ')
+async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target}) {
+  requireOwner(doc)
+  const d = catalog.conditions.find(c => c.id === definitionId)
+  if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
+  const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
+    source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
+    catalog: { ...pin, definitionId: d.id }, ...(variable && {variable}), ...(target && {target}) },
+    currentScope(doc).state.effects, catalogKey)
+  if (!fixed && value.current > 0) {
+    for (const native of doc.effects) {
+      const [old] = readEffects([], [native])
+      if (!old || old.static || !old.active || old.source !== value.source || !sameCondition(old, value)) continue
+      // Banes & Boons: replace a lower temporary Magnitude, otherwise add one.
+      const current = value.current > old.current ? value.current : old.current + 1
+      if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
+      await native.update({ 'flags.mutts.condition': JSON.stringify({ ...old, current }) })
+      return
+    }
   }
-  selection.addEventListener('change', showTotal)
-  context.addEventListener('change', showTotal)
-  showTotal()
-  details.append(breakdown)
-  const controls = el('fieldset')
-  controls.disabled = !doc.isOwner
-  for (const [key, label] of Object.entries(resourceNames)) {
-    if (state[key] === null) continue
-    for (const delta of [-1, 1]) controls.append(button(`${label} ${delta > 0 ? '+1' : '−1'}`, () => applyResource(doc, key, delta)))
-  }
-  if (state.defeated) controls.append(button('Record recovery', async () => {
-    requireOwner(doc)
-    const { record, state, limits } = currentScope(doc)
-    if (doc.type === 'enemy' && record.play.enemyDamageLocked) throw new Error('Recovery is locked.')
-    if (limits.defeat !== null && state.damage >= limits.defeat) throw new Error('Reduce Damage below the Defeat Threshold first.')
-    const stored = JSON.parse(doc.system.portable)
-    storedState(doc, stored).defeated = false
-    await doc.update({ 'system.portable': JSON.stringify(stored) })
-  }))
-  conditionControls(controls, doc, skills, independent)
-  details.append(controls)
-  if (!independent) cardControls(details)
-  root.append(details)
+  if (value.current || fixed) await doc.createEmbeddedDocuments('ActiveEffect', [effectSource(value, nextEffectOrder(doc))])
+}
+
+export async function recover(doc) {
+  requireOwner(doc)
+  const { record, state, limits } = currentScope(doc)
+  if (doc.type === 'enemy' && record.play.enemyDamageLocked) throw new Error('Recovery is locked.')
+  if (limits.defeat !== null && state.damage >= limits.defeat) throw new Error('Reduce Damage below the Defeat Threshold first.')
+  const stored = JSON.parse(doc.system.portable)
+  storedState(doc, stored).defeated = false
+  await doc.update({ 'system.portable': JSON.stringify(stored) })
 }

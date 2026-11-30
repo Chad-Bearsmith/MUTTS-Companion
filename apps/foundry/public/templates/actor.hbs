@@ -1,0 +1,44 @@
+<div class="mutts-desk">
+  <header class="mutts-identity">
+    <img src="{{portrait}}" alt="{{name}}">
+    <div class="mutts-title"><small>{{kind}}</small><h2>{{name}}</h2><span>{{profile}}</span></div>
+    {{#each universals}}<button type="button" class="mutts-stat" data-roll="{{id}}"><small>{{name}}</small><strong>{{total}}</strong><span>Base {{base}}</span></button>{{/each}}
+  </header>
+  <nav aria-label="Sheet sections">{{#each tabs}}<button type="button" data-page="{{this}}">{{this}}</button>{{/each}}</nav>
+  <div class="mutts-spread">
+    <main class="mutts-pane">
+      {{#each lists}}
+      <section data-panel="{{name}}">
+        <header><h2>{{name}}{{#unless flaws}} Skills{{/unless}}</h2>{{#if roll}}<button type="button" data-untrained>Untrained Skill Roll</button>{{/if}}</header>
+        {{#if searchable}}<label>Search {{name}}<input type="search" data-search="{{name}}"></label>{{/if}}
+        {{#each groups}}<div class="mutts-group">{{#if title}}<h3>{{title}}</h3>{{/if}}
+          {{#each entries}}
+          <article class="mutts-card" data-filter="{{filter}}" {{#if independent}}draggable="true" data-independent="{{id}}"{{/if}}><div class="mutts-card-line">
+            <button type="button" data-expand="{{id}}"><b>{{name}} {{#if marked}}<small title="Improvement pending">◆</small>{{/if}}</b><span>{{#each tags}}<i>{{this}}</i>{{/each}}</span></button>
+            <div class="mutts-score"><strong>{{value}}</strong><small>{{label}}</small></div>
+            {{#if rollable}}<button type="button" class="mutts-roll" data-roll="{{id}}">Roll</button>{{/if}}
+            {{#if independent}}<button type="button" data-open="{{id}}">Open</button> <button type="button" data-place="{{id}}" title="Place token at view center">Place token</button>{{/if}}
+          </div><div class="mutts-card-detail" data-detail="{{id}}" hidden><p>{{description}}</p><p>{{breakdown}}</p>
+            {{#each counters}}<span>{{name}} · {{count}}</span> <button type="button" data-counter="{{id}}" data-delta="-1" aria-label="Spend one {{name}}" title="Spend one {{name}}">−</button><button type="button" data-counter="{{id}}" data-delta="1" aria-label="Restore one {{name}}" title="Restore one {{name}}">+</button>{{/each}}
+            {{#if spend}}<button type="button" data-spend="{{id}}">Spend 1 AP</button>{{/if}}
+            {{#if trackImprovement}}<button type="button" data-mark="{{id}}">{{#if marked}}Clear Improvement mark{{else}}Mark for Improvement{{/if}}</button>{{/if}}
+            <button type="button" data-open="{{id}}">{{../openLabel}}</button>
+          </div></article>
+          {{/each}}</div>{{/each}}
+        <p data-empty>No matching {{name}} entries.</p>
+      </section>{{/each}}
+      <section data-panel="Effects"><h2>Effects</h2><div data-effects></div></section>
+      <section data-panel="Build"><h2>Build</h2><div data-build></div></section>
+      <section data-panel="Details"><h2>Details</h2><div data-details></div></section>
+    </main>
+    <aside><button type="button" data-summary aria-expanded="false">Resources and active effects</button><div class="mutts-side-content"><h2>Resources</h2>
+      {{#each resources}}<div class="mutts-meter"><b>{{name}}</b><div><strong>{{value}}</strong>
+        {{#if ../editable}}<button type="button" data-resource="{{key}}" data-delta="-1" aria-label="Decrease {{name}}" title="Decrease {{name}}">−</button>
+        <button type="button" data-resource="{{key}}" data-delta="1" aria-label="Increase {{name}}" title="Increase {{name}}">+</button>{{/if}}</div><small>{{thresholdName}} {{threshold}}</small></div>{{/each}}
+      {{#if defeated}}<b>Defeated</b><div data-recover></div>{{/if}}
+      {{#if showWealth}}<p>Wealth <b>{{wealth}} ¤</b> {{#if editable}}<button type="button" data-wealth>Adjust</button>{{/if}}</p>{{/if}}
+      <h2>Active effects</h2>{{#each effects}}<button class="mutts-condition" type="button" data-jump="Effects"><span>{{kind}} · {{name}}</span><b>{{current}}</b><small>{{source}}</small></button>{{else}}<p>No active effects</p>{{/each}}
+      <details><summary>Post resource card</summary><div data-chat></div></details>
+    </div></aside>
+  </div>
+</div>
