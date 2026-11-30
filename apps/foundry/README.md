@@ -41,3 +41,7 @@ On Build 370, Field Team from the complex fixture was exported from Companion v.
 3. On Field Partner’s Item sheet, apply a temporary Boost of 1 twice from one named source and once from a second source. Export Field Team and restore it in a fresh Companion profile. On Field Partner, the sources should have Magnitudes 2 and 1. The Actor’s own effects should retain their values.
 
 See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and open rules questions.
+
+## Player interface design review
+
+Phase 6 proposes a persistent play header, a resource panel, five Actor tabs, and structured Skill and Flaw builders for Build 370. The interactive design uses a disposable sample character and runs separately from the installed system. [Review the prototype and implementation plan](../../docs/foundry-sheet-review/README.md)
