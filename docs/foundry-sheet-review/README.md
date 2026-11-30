@@ -1,10 +1,10 @@
 # MUTTS Foundry sheet design review
 
-**Phase 6 · Awaiting layout approval · Foundry v14 Stable 12, Build 370**
+**Phase 6 · Layout approved · Development build in owner review · Foundry v14 Stable 12, Build 370**
 
 ![Mara Vale’s proposed Combat tab, with both Universal Skill Totals, resource controls and effective conditions](combat.png)
 
-Mara Vale is a field surveyor built with the Flexible Basic Package. Her sample sheet includes four combat Functions, two Expertise Skills, a charge-limited Skill, an Independent with a subordinate Skill, two Fatigue sources and a Static Boon. The portrait was generated for this design. The prototype reads the shipped catalog and calls shared Core for costs, budgets, modified totals, thresholds and source bookkeeping. Edits last for the current preview session. Reload to reset it.
+Mara Vale is a field surveyor built with the Flexible Basic Package. Her sample sheet includes three combat Functions, two Expertise Skills, a charge-limited Skill, an Independent with a subordinate Skill, two Fatigue sources and a Static Boon. The portrait was generated for this design. The prototype reads the shipped catalog and calls shared Core for costs, budgets, modified totals, thresholds and source bookkeeping. Edits last for the current preview session. Reload to reset it.
 
 Open the supplied standalone HTML file offline, or run `npm ci` followed by `npx vite docs/foundry-sheet-review` from the repository root and open the printed local address. To regenerate the single-file handout, run `node docs/foundry-sheet-review/export.mjs /tmp/MUTTS-Actor-sheet.html`. The demo sits outside the Foundry and Companion builds.
 
@@ -12,12 +12,25 @@ Open the supplied standalone HTML file offline, or run `npm ci` followed by `npx
 
 1. Compare Health 56 to its base of 60. Open **Effects** to see how Long march (3) and Heavy pack (2, Static baseline 4) produce effective Fatigue 4. Disable Long march and check Health, Stamina, thresholds and Skill Totals again.
 2. Expand **First aid**, spend a charge and change AP separately. Roll **Stamina**, switch the context to Initiative, and inspect the sources. **Preview roll card** uses a fixed d100 result of 33 so reviewers can reproduce the Critical. Choose a recipient and a signed change to try manual application.
-3. Search Expertise for “map”. Open the Independent’s subordinate sheet from Combat. Edit a Skill’s BP and review its cost and updated total. Type a session note, switch tabs, and return to the draft.
-4. Toggle the theme or narrow the window. On a narrow sheet the resource summary opens on demand. The character identity and navigation remain visible while the selected tab scrolls.
+3. Search Expertise for “map”. Open Field partner from the **Independent** tab and try its six tabs. Choose **Place as Token**, drag the name onto the sample scene or click a square, then open the token. Moving a token changes only its position. All placements of the same Independent reopen its current sheet. Edit a Skill’s BP and review its cost and updated total. Type a session note, switch tabs, and return to the draft.
+4. Open **Flaws** to view Overextended, its Bane Tag and its calculated Static Magnitude. Choose **Untrained Skill Roll** in Combat or Expertise to roll a fresh d100 against 25 with the selected difficulty and roll mode. This action has no Tags or Improvement mark.
+5. Toggle the theme or narrow the window. On a narrow sheet the resource summary opens on demand. The character identity and navigation remain visible while the selected tab scrolls.
 
 Chromium checks exercised the standalone HTML over localhost at 1200 × 910 and 420 × 720. The charge counter, source toggles, Static restoration, resource adjustment, contextual roll preview, explicit recipient application, BP draft, tab switching, retained notes and subordinate editor passed. The baseline passed lint, typecheck, both builds, 69 unit tests including character exchange, and 34 Companion browser tests. [Dark Effects view](effects-dark.png) · [Narrow Combat view](combat-narrow.png)
 
 The approval covers the layout, information hierarchy and interaction model. This prototype samples the Skill editor, resource chat card and Independent scope. Full Tag authoring, Foundry dice and chat, import/export, multi-client updates and the Enemy variant belong to the implementation stages below.
+
+## Build 370 review
+
+The development system runs in a disposable Foundry world. The Actor and Item applications use native v14 document sheets, Handlebars, sheet-local drafts and Core calculations. Tabs, search and disclosure actions update locally. The Independent token uses the parent’s native Actor and stores the embedded Item UUID on the token. Opening its synthetic Actor sheet resolves that UUID and opens the canonical Item. This preserves per-token position and Independent damage, effects and subordinate builds.
+
+The GM review covered a fresh character, a character with sixteen or more Skills, an expedition leader with eleven effect sources, Mara Vale’s Field partner and a Basic Enemy. Each was captured at 520 × 700 and 980 × 700 in both light and dark. The narrow layout puts an expandable resource and condition summary above the scrolling tab. The roll review exercised an Untrained d100, posted the result to chat and applied a Fatigue instance to an explicitly selected recipient. A notes draft survived a Damage update, and an adjustment from 100 to 107 Wealth persisted. A token opened Field partner and its Damage adjustment updated the owning Item. Saving a subordinate Skill changed its BP on that same Item. A drag from the Independent card created a scene token. A placement on a second scene resolved the same Item after a new login. A player with Observer access saw read-only fields. After receiving ownership, the player saved a notes draft while a GM changed Damage in a second browser.
+
+A trained roll posted the chosen context’s modifier breakdown and signed difficulty. The Effects controls increased one source, reduced matching Fatigue sources, restored a Static baseline, and disabled an instance. Two browser users applied the same resource card to a shared Actor. The card changed AP once. Repository checks passed lint, typecheck, both builds, 71 unit tests and 34 Companion browser tests.
+
+After restarting the Foundry server, the review recovered both scene placements, the Independent’s saved Damage and subordinate BP, and the parent’s Wealth and session notes.
+
+The complex Field Team fixture went through the running world's native documents and the sheet's export button. Its backup matched the original after excluding the envelope timestamp. The prototype renders below document the approved design. The images here show the installed development system. [Live Combat](live-combat.png) · [Live Independent](live-partner.png) · [Narrow Independent tab](live-narrow.png)
 
 ## Findings from the 0.2.0 sheets
 
@@ -41,13 +54,21 @@ Dock the portrait, identity and Universal totals above the tab strip. Keep the r
 | Surface | Primary actions and detail |
 |---|---|
 | Persistent header | Portrait and name, Health and Stamina with base and signed adjustments, Damage Value and Defeat Threshold, AP and AP Threshold, explicit Defeated/recovery, Wealth where present, and effective Bane/Boon summaries. Universal totals open roll context. Resource changes use labelled steppers. |
-| Combat | Action, Reaction, Passive and Independent groups. Each row shows name, formatted Tags, adjusted total or Static Magnitude, Improvement status and a direct action. Expand for sources, trackers, relevant activation, edit and mark controls. An Independent opens its own sheet. |
+| Combat | Action, Reaction and Passive groups. Each row shows name, formatted Tags, adjusted total or Static Magnitude, Improvement status and a direct action. Expand for sources, trackers, relevant activation, edit and mark controls. |
+| Independent | Search Independent Skills by name or description. Expand a card, open its sheet, or place a token from its scene controls. |
 | Expertise | Search by name and description, with direct roll, expandable text, base, individual modifiers and source names. Preserve the query as players move between tabs. |
+| Flaws | View descriptions, Flaw Points, formatted Tags and Static Magnitudes. Open the editor from each Flaw. |
 | Effects | Separate Banes and Boons. Group equivalent conditions with their bindings and exact pack versions. Show effective Magnitude, then each source’s current Magnitude, Static baseline, activation, and table-confirmed eligibility. Offer application, increase, reduction, removal and eligible restoration. An ordinary reduction previews all affected sources and protects Permanent sources. Label a manual change to one instance separately. Preserve legacy conversion and explicit Static refresh. |
 | Build | Creation Package and BP pool balances, Universal BP, Skill and Flaw lists, add/edit/remove and Improvements. Use shared cost and budget results including overspend, unresolved costs, and supported manual overrides. |
 | Details | Description, session notes, portrait and supported typed custom fields from the pinned sheet layout. Preserve per-entry values and visibility. Use the existing import preview and separate-Actor creation, and offer compatible export to an owner. |
 
 **Enemy and Independent scopes.** Enemy Build shows tier, threat and supported budget pools. Honor the recovery lock in every entry point. The Independent sheet uses its Item identity and session, its own Health, Damage, effects, counters and subordinate Skills/Flaws. Show separate AP only when its state provides a pool. Keep parent and subordinate resource changes explicit. Retain a usable editor for unowned/world Items.
+
+### Independent tokens in Foundry
+
+Provide **Place as Token** and drag-to-canvas on the Independent card. Use native scene tokens with separate positions and a stable link to the owning embedded Item. Where Foundry requires a backing Actor, use a linked proxy that delegates sheet opening, rolls, resources, effects and chat recipient actions to the canonical Independent. Resolve by document UUID, including token-specific parent scope. Store placement metadata in Foundry and keep Companion exchange on the original Item. Deleting or moving a token must preserve the build and session. Copies of the same Independent share state.
+
+On Build 370, validate placement, movement, token double-click, permissions, damage and effect actions from token and parent, two tokens on different scenes, reload, parent renames, deleted source and synthetic parent Actors. Check independent permission to place a scene token and to edit the Item. Show a missing-source state when a link cannot resolve. Verify that explicit parent AP spending reaches the correct parent and that an Autonomous Independent’s own AP stays separate.
 
 ## Proposed v14 implementation
 
@@ -75,6 +96,6 @@ Dock the portrait, identity and Universal totals above the tab strip. Keep the r
 | 3. Builders, variants and exchange | Edit root and subordinate Skills and Flaws, Tags, bindings, custom packs, custom fields, portrait and notes. Inspect Enemy budget and recovery behavior. Exercise unsaved edits while another user updates resources, modifies the same field, or removes the edited Item. |
 | 4. Visual and release review | Capture each representative Actor at narrow (about 520 px) and wide (about 1000 px) sheet widths in light and dark. Inspect at increased text size and with keyboard only. Reopen documents and restart the world. Run mechanical, exchange, lint, typecheck, build and browser suites. Compare the fixed complex Companion → Foundry → Companion export, including pack pins, Independent play, source IDs, baseline/current values and custom layout values. Present actual sheets and cards for owner review before release. |
 
-Use the simple migration fixture, a many-Skill character with long custom names, a many-condition character with duplicate and inactive sources, the complex Field Team Independent fixture, and a Basic Enemy with damage recovery locked. Record the actual Foundry build, window dimensions, theme, user role, observed visual defects, fixes and repeat captures. This review’s screenshots are browser renders of the isolated design.
+Use the simple migration fixture, a many-Skill character with long custom names, a many-condition character with duplicate and inactive sources, the complex Field Team Independent fixture, and a Basic Enemy with damage recovery locked. Record the actual Foundry build, window dimensions, theme, user role, observed visual defects, fixes and repeat captures. The standalone prototype and the Build 370 captures are identified separately above.
 
 MUTTS rules and official catalog text by Chad Bearsmith, adapted for digital use under CC BY-NC-SA 4.0. [Rules](../RULES.md) · [License](https://creativecommons.org/licenses/by-nc-sa/4.0/)

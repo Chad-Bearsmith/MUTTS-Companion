@@ -12,7 +12,7 @@ To build locally, use Node 24 and the `zip` command. Run `npm ci` at the reposit
 
 For a new public version, update the package and manifest versions and the manifest’s versioned download URL. Build the system and commit its ZIP under `apps/foundry/releases/` with the updated manifest. Keep previously published ZIPs available at their original URLs.
 
-## Characters and Items
+## Characters and Items in the published 0.2.0 package
 
 Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Advanced fields accept the portable JSON shape for custom Tags, a Flaw’s Bane and an Independent’s subordinate build.
 
@@ -42,6 +42,15 @@ On Build 370, Field Team from the complex fixture was exported from Companion v.
 
 See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and open rules questions.
 
-## Player interface design review
+## Phase 6 development interface
 
-Phase 6 proposes a persistent play header, a resource panel, five Actor tabs, and structured Skill and Flaw builders for Build 370. The interactive design uses a disposable sample character and runs separately from the installed system. [Review the prototype and implementation plan](../../docs/foundry-sheet-review/README.md)
+The approved redesign is available in the development build for Foundry v14 Build 370.
+
+- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve an effect** on the resulting chat card opens a recipient and amount picker.
+- The header shows Health and Stamina. The resource panel adjusts Damage, AP and Wealth. At narrow widths, open **Resources and active effects** above the tab content.
+- Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
+- **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
+- **Build** manages the Actor’s package, Universal Skills, budgets and embedded Items. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save build** to commit a draft.
+- Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save changes**.
+
+[Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)
