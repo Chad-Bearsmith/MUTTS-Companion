@@ -510,7 +510,7 @@ p { line-height: 1.5; }
 .sheet-page-title {
   min-width: 0;
   text-align: center;
-  font-size: clamp(1.35rem, 5.5vw, 1.85rem);
+  font-size: clamp(1.55rem, 6.25vw, 2.125rem);
   overflow: hidden;
 }
 .sheet-page-title > span { display: inline-block; white-space: nowrap; }
