@@ -129,3 +129,16 @@ test('invalid files and stale previews leave the whole library intact', async ({
   const result = await download(page, 'Export Library')
   expect(result.characters.map(({ name }) => name)).toEqual(['Newer saved name'])
 })
+
+test('the v.39 Ally backup restores offline with its custom layout, pack and Independent state', async ({ page, context }) => {
+  const file = await readFile('tests/fixtures/backups/v18-ally.json', 'utf8')
+  const original = JSON.parse(file)
+  await readyOffline(page, context, '/')
+  await select(page, file)
+  await page.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Restored 1 character.' })).toBeVisible()
+  await page.reload()
+  const restored = await download(page, 'Export Library')
+  expect(restored.characters).toEqual(original.characters)
+  expect(restored.contentPacks).toEqual(original.contentPacks)
+})

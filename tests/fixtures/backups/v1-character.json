@@ -1,0 +1,15 @@
+{
+  "format": "mutts-companion-backup",
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-30T04:56:40.667Z",
+  "characters": [
+    {
+      "id": "f57262c5-49cf-4038-8c1c-000000000001",
+      "name": "Field Notes",
+      "createdAt": "2026-11-29T18:00:00.000Z",
+      "updatedAt": "2026-11-29T18:00:00.000Z",
+      "rulesRevision": null,
+      "packLocks": []
+    }
+  ]
+}

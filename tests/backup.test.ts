@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { backupFile, createBackup, parseBackup, readBackup } from '../src/domain/backup.ts'
 import { baseThresholds, editEntity, emptyPlay } from '../src/domain/play.ts'
@@ -176,4 +177,23 @@ test('play backups preserve distinct effects and owner state, and reject unknown
   })), /invalid play data/)
 
   assert.deepEqual(baseThresholds(62, 31), { defeat: 186, ap: 4 })
+})
+
+test('the original schema 1 export retains its metadata and gains empty build and play records', async () => {
+  const file = await readFile(new URL('./fixtures/backups/v1-character.json', import.meta.url), 'utf8')
+  const original = JSON.parse(file)
+  const backup = await readBackup(new Blob([file]))
+  assert.equal(backup.exportedAt, original.exportedAt)
+  assert.deepEqual(backup.characters, [
+    { ...original.characters[0], sheet: emptySheet(), play: emptyPlay() },
+  ])
+})
+
+test('the v.39 character export retains the complete sheet, play state and embedded pack on re-export', async () => {
+  const file = await readFile(new URL('./fixtures/backups/v18-ally.json', import.meta.url), 'utf8')
+  const original = JSON.parse(file)
+  const restored = await readBackup(new Blob([file]))
+  const characters = restored.characters.map(character => ({ ...character, revision: 1 }))
+  const exported = JSON.parse(await backupFile(characters, restored.contentPacks).text())
+  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, original)
 })
