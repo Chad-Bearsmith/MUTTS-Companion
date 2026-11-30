@@ -49,7 +49,7 @@ test('visual layout editor previews and publishes a versioned example offline, w
   await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
   await page.getByRole('button', { name: 'Review Example Table Pack 2.4.0' }).click()
   await page.getByRole('button', { name: 'Edit Pack', exact: true }).click()
-  const packEditor = page.getByRole('region', { name: 'Sheet Layout Editor' })
+  const packEditor = page.getByRole('region', { name: 'New Pack Editor' })
   const editor = packEditor.locator('.pack-sheet-type').filter({ has: page.locator('summary').filter({ hasText: /^Ally$/ }) })
   await editor.locator(':scope > summary').click()
   const profile = editor.locator('details:has(> summary:text-is("Profile"))')
@@ -83,7 +83,7 @@ test('visual layout editor previews and publishes a versioned example offline, w
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 
   const newDownload = page.waitForEvent('download')
-  await packEditor.getByRole('button', { name: 'Download Pack', exact: true }).click()
+  await packEditor.getByRole('button', { name: 'Save', exact: true }).click()
   const version = validateContentPack(JSON.parse(await readFile(await (await newDownload).path(), 'utf8')))
   expect(version.manifest.contentVersion).toBe('2.4.1')
   const revised = version.sheetTypes?.find(({ id }) => id === 'ally')?.layout?.sections
@@ -91,7 +91,6 @@ test('visual layout editor previews and publishes a versioned example offline, w
   expect(savedProfile?.kind === 'custom' && savedProfile.fields.map(({ label }) => label)).toEqual([
     'Known As', 'Table Role', 'Available', 'New Nickname',
   ])
-  await packEditor.getByRole('button', { name: 'Review Pack', exact: true }).click()
   await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.4.1.', { exact: true })).toBeVisible()
 
@@ -126,7 +125,7 @@ test('built-in lists can have section fields and entry fields, and each copy own
   const file = await readFile(new URL('../../data/examples/sheet-layout-pack.json', import.meta.url))
   await page.getByLabel('Content Pack File').setInputFiles({ name: 'layout.json', mimeType: 'application/json', buffer: file })
   await page.getByRole('button', { name: 'Edit Pack', exact: true }).click()
-  const packEditor = page.getByRole('region', { name: 'Sheet Layout Editor' })
+  const packEditor = page.getByRole('region', { name: 'New Pack Editor' })
   const editor = packEditor.locator('.pack-sheet-type').filter({ has: page.locator('summary').filter({ hasText: /^Ally$/ }) })
   await editor.locator(':scope > summary').click()
   const editorSection = (title: string) => editor.locator(`details:has(> summary:text-is("${title}"))`)
@@ -159,7 +158,7 @@ test('built-in lists can have section fields and entry fields, and each copy own
     await expect(editorSection(title + ' Copy').locator(':scope > summary')).toBeVisible()
   }
 
-  await packEditor.getByRole('button', { name: 'Review Pack', exact: true }).click()
+  await packEditor.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.4.1.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
@@ -280,7 +279,7 @@ test('built-in field changes preserve values and keep required editors accessibl
   await packs.click()
   await page.getByRole('button', { name: 'Review Example Table Pack 2.4.0' }).click()
   await page.getByRole('button', { name: 'Edit Pack', exact: true }).click()
-  const packEditor = page.getByRole('region', { name: 'Sheet Layout Editor' })
+  const packEditor = page.getByRole('region', { name: 'New Pack Editor' })
   const editor = packEditor.locator('.pack-sheet-type').filter({ has: page.locator('summary').filter({ hasText: /^Ally$/ }) })
   await editor.locator(':scope > summary').click()
   const section = editor.locator('details:has(> summary:text-is("Skills"))')
@@ -301,7 +300,7 @@ test('built-in field changes preserve values and keep required editors accessibl
     await field.getByRole('button', { name: 'Remove from Layout', exact: true }).click()
     await expect(panel(`${title} · Removed`).getByRole('button', { name: 'Restore to Layout', exact: true })).toBeVisible()
   }
-  await packEditor.getByRole('button', { name: 'Review Pack', exact: true }).click()
+  await packEditor.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.4.1.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
@@ -342,7 +341,7 @@ test('a pack can reorder built-in fields with a divider and override applied Def
   const sample = await readFile(new URL('../../data/examples/sheet-layout-pack.json', import.meta.url))
   await page.getByLabel('Content Pack File').setInputFiles({ name: 'example.json', mimeType: 'application/json', buffer: sample })
   await page.getByRole('button', { name: 'Edit Pack', exact: true }).click()
-  const packEditor = page.getByRole('region', { name: 'Sheet Layout Editor' })
+  const packEditor = page.getByRole('region', { name: 'New Pack Editor' })
   const editor = packEditor.locator('.pack-sheet-type').filter({ has: page.locator('summary').filter({ hasText: /^Ally$/ }) })
   await editor.locator(':scope > summary').click()
   const trackers = editor.locator('details:has(> summary:text-is("Damage & Action Points"))')
@@ -366,7 +365,7 @@ test('a pack can reorder built-in fields with a divider and override applied Def
   await threshold.locator(':scope > summary').click()
   await threshold.getByRole('combobox', { name: 'Calculation', exact: true }).selectOption('rules')
   await threshold.getByRole('combobox', { name: 'First Value', exact: true }).selectOption({ label: 'Field · Damage Limit' })
-  await packEditor.getByRole('button', { name: 'Review Pack', exact: true }).click()
+  await packEditor.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Example Table Pack 2.4.1.', { exact: true })).toBeVisible()
 
@@ -401,18 +400,28 @@ test('authors a portable pack from a blank draft and uses a custom Bane offline'
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Create New Pack', exact: true }).click()
-  const editor = page.getByRole('region', { name: 'Sheet Layout Editor' })
+  const editor = page.getByRole('region', { name: 'New Pack Editor' })
   await expect(editor.locator(':scope > details > summary')).toHaveText(['Pack Details'])
   const toolbar = editor.getByRole('group', { name: 'Pack editor actions' })
-  expect(await toolbar.getByRole('button').evaluateAll((buttons) =>
-    new Set(buttons.map((button) => button.getBoundingClientRect().top)).size)).toBe(1)
+  const buttons = toolbar.getByRole('button')
+  await expect(buttons).toHaveText(['Sheet', 'Tag', 'Bane', 'Boon', 'Save', 'Close'])
+  const geometry = await buttons.evaluateAll((items) => items.map((button) => {
+    const { top, left, right, height } = button.getBoundingClientRect()
+    return { top, left, right, height, textFits: button.scrollWidth <= button.clientWidth }
+  }))
+  expect(new Set(geometry.map(({ top }) => top)).size).toBe(1)
+  for (const [index, button] of geometry.entries()) {
+    expect(button.height).toBeGreaterThanOrEqual(44)
+    expect(button.textFits).toBe(true)
+    if (index > 0) expect(button.left - geometry[index - 1].right).toBeCloseTo(6)
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 
   await editor.getByText('Pack Details', { exact: true }).click()
   await editor.getByLabel('Pack Name', { exact: true }).fill('Practice Pack')
   await editor.getByLabel('Author / Attribution', { exact: true }).fill('Example Author')
   await editor.getByLabel('License', { exact: true }).fill('Example License')
-  await toolbar.getByRole('button', { name: 'Add Sheet Type', exact: true }).click()
+  await toolbar.getByRole('button', { name: 'Sheet', exact: true }).click()
   const type = editor.locator('.pack-sheet-type')
   await type.locator(':scope > summary').click()
   await type.getByText('Sheet Type Details', { exact: true }).click()
@@ -441,7 +450,7 @@ test('authors a portable pack from a blank draft and uses a custom Bane offline'
   await conditional.getByLabel('Field Label', { exact: true }).fill('Training Rating')
 
   for (const kind of ['Tag', 'Bane', 'Boon'] as const) {
-    await toolbar.getByRole('button', { name: `Add ${kind}`, exact: true }).click()
+    await toolbar.getByRole('button', { name: kind, exact: true }).click()
     const entry = editor.locator(`details:has(> summary:text-is("New ${kind} · ${kind}"))`)
     await entry.locator(':scope > summary').click()
     await entry.getByLabel('Rule Text', { exact: true }).fill('Optional pack rule.')
@@ -458,7 +467,7 @@ test('authors a portable pack from a blank draft and uses a custom Bane offline'
     }
     await entry.getByLabel(`${kind} Name`, { exact: true }).fill('Practice ' + kind)
   }
-  await toolbar.getByRole('button', { name: 'Review Pack', exact: true }).click()
+  await toolbar.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
   await expect(page.getByText('Installed Practice Pack 1.0.0.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()

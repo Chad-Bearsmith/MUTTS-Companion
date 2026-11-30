@@ -1,6 +1,6 @@
 # Custom Sheet Layouts
 
-The Sheet Layout Editor is in **Companion: Library & Content → Content Packs**. Layouts work offline and use either the standard Character or Enemy rules. A sheet type adds its own library tab. Custom fields can store extra information, calculate a read-only result, or provide a divider. Packs can customize selected built-in calculations.
+The New Pack Editor is in **Companion: Library & Content → Content Packs**. Layouts work offline and use either the standard Character or Enemy rules. A sheet type adds its own library tab. Custom fields can store extra information, calculate a read-only result, or provide a divider. Packs can customize selected built-in calculations.
 
 ## Try the Example Pack
 
@@ -13,12 +13,12 @@ The Sheet Layout Editor is in **Companion: Library & Content → Content Packs**
 ## Edit or create a layout
 
 1. Choose **Create New Pack** to start a new pack. To start from a file, import it and choose **Edit Pack** in Pack Preview. To start from an installed pack, select its **Review** button and then **Edit Pack**. The editor gives a copy of an existing pack the next patch version. Use **Pack Details** to set the pack name, ID, version, credits, and license.
-2. Open a sheet type’s collapsible entry or select **Add Sheet Type**. In **Sheet Type Details**, set the singular name, library tab name, stable ID, and Character or Enemy base. Give each type a unique ID within its pack.
+2. Open a sheet type’s collapsible entry or select **Sheet**. In **Sheet Type Details**, set the singular name, library tab name, stable ID, and Character or Enemy base. Give each type a unique ID within its pack.
 3. Select **Add Section**, open the new section, and give it a title. Set its visibility for Build, Play, both modes, or neither. Use the handle to drag the section into order or use the up and down buttons. Use **Section Visibility** on any section to choose Build & Play, Build Only, Play Only, or Hidden. Choose **Add Divider** beside **Add Section** to insert a standalone line. Move, hide, or remove section dividers with the same controls as other sections. Save Sheet and Discard Draft remain outside the layout. The sheet name, Character Build Profile, and settings belong to Build. The Enemy Profile appears on Enemy-based sheets.
 4. In a custom section, select **Add Field**. Set the field label, input type, visibility, and optional help text. Choose short text, long text, number, calculated number, conditional calculation, checkbox, or dropdown. Enter one distinct choice per line for a dropdown. A field is visible only when both its section and its own setting allow the current mode.
 5. Drag fields to reorder, use the arrow buttons, or choose **Move Field to Section** to move a field to another compatible section. **Remove Field** and **Remove Section** remove that definition from the draft. Use **Hidden** to retain the definition in the editor and keep it off both sheets. Keep the same field ID when moving or renaming fields. Adding a field back with its original ID restores compatible saved values.
 6. Open the **Damage & Action Points** section and its **Built-in Fields** to control Damage Value, Defeated, Action Points, and threshold display individually. These choices affect presentation. Damage, defeat, Action Points, and thresholds still follow the base rules. Build keeps access to the trackers.
-7. Use **Preview Build** and **Preview Play** to check where items appear on a sample sheet. Select **Download Pack** to keep a portable JSON file. Select **Review Pack** to check the draft and install it on this device. Download before leaving the editor to keep a copy for later editing.
+7. Use **Preview Build** and **Preview Play** to check where items appear on a sample sheet. Select **Save** to download the pack as a JSON file and open its installation preview. Select **Install Pack** there to install it on this device.
 
 ## Extend or duplicate a section
 
@@ -54,7 +54,7 @@ Open **Summary Placement** on a field that repeats for each Skill, Flaw, Bane, B
 
 ## Author Tags, Banes & Boons
 
-A new draft opens with **Pack Details**. Use the compact toolbar to add a Sheet Type, Tag, Bane, or Boon. Each entry opens on its own. For Tags, select the category, eligible contexts and Skill Functions, cost, and parameter definitions. Formula references describe a Tag cost for table review.
+A new draft opens with **Pack Details**. Use **Sheet**, **Tag**, **Bane**, or **Boon** in the toolbar to add an entry. Each entry opens on its own. For Tags, select the category, eligible contexts and Skill Functions, cost, and parameter definitions. Formula references describe a Tag cost for table review.
 
 Bane and Boon entries have a name and rule text. Once the pack is enabled on the sheet, its entries also appear in the Play picker. To configure a custom Skill Total adjustment, turn on **Enable Automation** and set **Apply To** to **Skill Totals While Active**. Choose all Skills, a specific type of target, or a target to select when adding the condition. Choose the roll context and whether the amount follows Current, Static, or Starting Magnitude or uses a fixed number. Magnitude-based modifiers support a multiplier and a signed offset. The app rounds up and uses a non-negative amount. Banes apply penalties and Boons apply bonuses.
 

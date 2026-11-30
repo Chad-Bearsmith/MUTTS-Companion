@@ -227,10 +227,10 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
         </div>}
         {menu === id && !draft && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
           <div className="library-menu-buttons">{isFolder ? <>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => startPrompt({ action: 'add', node })}><span>New Folder</span></button>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => startPrompt({ action: 'rename', node })}><span>Rename Folder</span></button>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'keep'} onClick={() => startPrompt({ action: 'keep', node })}><span>Delete Folder</span></button>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Folder &amp; Contents</span></button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => startPrompt({ action: 'add', node })}>New Folder</button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => startPrompt({ action: 'rename', node })}>Rename</button>
+            <button type="button" className="secondary-button" title="Delete folder & keep contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'keep'} onClick={() => startPrompt({ action: 'keep', node })}>Delete</button>
+            <button type="button" className="secondary-button" title="Delete folder & contents" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}>Delete All</button>
           </> : <>
             {folderId && <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'remove'} onClick={() => startPrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
             <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>

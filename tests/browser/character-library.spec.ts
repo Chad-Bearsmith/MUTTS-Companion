@@ -20,7 +20,7 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await create(page, 'Rowan')
-  await expect(page.getByRole('heading', { name: 'Rowan', exact: true }).locator('span')).toHaveCSS('font-size', '24.8px')
+  await expect(page.getByRole('heading', { name: 'Rowan', exact: true }).locator('span')).toHaveCSS('font-size', '32.24px')
   const profile = page.getByRole('region', { name: 'Build Profile', exact: true })
   const characterName = page.getByRole('textbox', { name: 'Character Name', exact: true })
   const characterArt = page.getByRole('region', { name: 'Character Art', exact: true })

@@ -199,9 +199,9 @@ export function ContentPacks() {
       {busy === 'reading' && <p role="status">Reading content pack…</p>}
       {error && <p role="alert" className="notice">{error}</p>}
       {message && <p role="status">{message}</p>}
-      {editor && <Suspense fallback={<p role="status">Opening Sheet Layout Editor…</p>}>
+      {editor && <Suspense fallback={<p role="status">Opening New Pack Editor…</p>}>
         <SheetLayoutEditor key={editor.id} source={editor.source} onClose={() => setEditor(null)}
-          onReview={(pack) => { setPreview(pack); setMessage(''); setError('') }} />
+          onSave={(pack) => { setPreview(pack); setMessage(''); setError('') }} />
       </Suspense>}
       {preview && review && <PackPreview key={`${preview.manifest.packId}@${preview.manifest.contentVersion}`}
         pack={preview} review={review} canInstall={installed !== null}

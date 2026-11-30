@@ -441,8 +441,8 @@ function LayoutPreview({ pack, definition, mode }: { pack: ContentPack; definiti
   </section>
 }
 
-function EditorAction({ label, short, onClick, primary }: { label: string; short: string; onClick: () => void; primary?: boolean }) {
-  return <button className={primary ? 'primary-button' : 'secondary-button'} type="button" aria-label={label} title={label} onClick={onClick}>{short}</button>
+function EditorAction({ label, title, onClick, primary }: { label: string; title: string; onClick: () => void; primary?: boolean }) {
+  return <button className={primary ? 'primary-button' : 'secondary-button'} type="button" title={title} onClick={onClick}>{label}</button>
 }
 
 function SheetTypeEditor({ type, pack, update, remove }: {
@@ -505,17 +505,17 @@ function SheetTypeEditor({ type, pack, update, remove }: {
   </div></details>
 }
 
-export function SheetLayoutEditor({ source, onClose, onReview }: {
+export function SheetLayoutEditor({ source, onClose, onSave }: {
   source?: ContentPack
   onClose: () => void
-  onReview: (pack: ContentPack) => void
+  onSave: (pack: ContentPack) => void
 }) {
   const [pack, setPack] = useState(() => draftPack(source))
   const [error, setError] = useState('')
   const types = pack.sheetTypes ?? []
   const manifest = pack.manifest
 
-  function finish(action: (checked: ContentPack) => void) {
+  function save() {
     try {
       for (const type of types) {
         const issue = type.layout && layoutFormulaIssue(type.layout.sections)
@@ -523,14 +523,15 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
       }
       const checked = validateContentPack(pack)
       setError('')
-      action(checked)
+      exportPack(checked)
+      onSave(checked)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message + ' Check the names, IDs, and dropdown options in your draft.' : 'Check your layout draft.')
     }
   }
 
   return <section className="panel sheet-fields layout-editor" aria-labelledby="layout-editor-title">
-    <h3 id="layout-editor-title">Sheet Layout Editor</h3>
+    <h3 id="layout-editor-title">New Pack Editor</h3>
     <details className="sheet-item"><summary>Pack Details</summary><div className="sheet-fields">
       <label>Pack Name<input value={manifest.displayName} onChange={(event) => setPack({ ...pack, manifest: { ...manifest, displayName: event.target.value } })} /></label>
       <label>Pack ID<input value={manifest.packId} onChange={(event) => setPack({ ...pack, manifest: { ...manifest, packId: event.target.value } })} /></label>
@@ -552,21 +553,20 @@ export function SheetLayoutEditor({ source, onClose, onReview }: {
       onChange={(next) => setPack({ ...pack, conditions: pack.conditions.map((item, i) => i === index ? next : item) })}
       onRemove={() => { if (window.confirm(`Remove ${condition.label} from the draft?`)) setPack({ ...pack, conditions: pack.conditions.filter((_, i) => i !== index) }) }} />)}
     <div className="pack-editor-toolbar" aria-label="Pack editor actions" role="group">
-      <EditorAction label="Add Sheet Type" short="+ Sheet" onClick={() =>
+      <EditorAction label="Sheet" title="Add a sheet type" onClick={() =>
         setPack({ ...pack, sheetTypes: [...types, newSheetType(types)] })} />
-      <EditorAction label="Add Tag" short="+ Tag" onClick={() => {
+      <EditorAction label="Tag" title="Add a Tag" onClick={() => {
         const tag: ReferenceTag = { id: 'custom.' + newId('tag'), label: 'New Tag', category: 'Unique', contexts: ['Skill'],
           functions: null, cost: { kind: 'fixed', amount: 0, unit: 'BP' }, parameters: [], ruleText: '', section: pack.manifest.displayName }
         setPack({ ...pack, tags: [...pack.tags, tag] })
       }} />
-      {(['Bane', 'Boon'] as const).map((kind) => <EditorAction key={kind} label={`Add ${kind}`} short={'+ ' + kind} onClick={() => {
+      {(['Bane', 'Boon'] as const).map((kind) => <EditorAction key={kind} label={kind} title={`Add a ${kind}`} onClick={() => {
         const condition: ConditionDefinition = { id: 'condition.' + kind.toLowerCase() + '.' + newId('custom'), kind, label: 'New ' + kind, ruleText: '' }
         setPack({ ...pack, conditions: [...pack.conditions, condition] })
       }} />)}
-      <EditorAction label="Review Pack" short="Review" primary onClick={() => finish(onReview)} />
-      <EditorAction label="Download Pack" short="Save File" onClick={() => finish(exportPack)} />
-      <EditorAction label="Close Editor" short="Close" onClick={() => {
-        if (window.confirm('Close the pack editor and discard this draft? Download it first to keep a copy.')) onClose()
+      <EditorAction label="Save" title="Download the pack and open its installation preview" primary onClick={save} />
+      <EditorAction label="Close" title="Close the pack editor" onClick={() => {
+        if (window.confirm('Close the pack editor and discard this draft? Save it first to keep a copy.')) onClose()
       }} />
     </div>
     {error && <p className="notice" role="alert">{error}</p>}

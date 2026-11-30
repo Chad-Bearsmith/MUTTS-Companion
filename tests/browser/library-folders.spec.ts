@@ -45,10 +45,17 @@ test('library folders organize with touch and keyboard, restore offline, and con
     const geometry = await buttons.evaluateAll((buttons) => buttons.map((button) => {
       const range = document.createRange()
       range.selectNodeContents(button.querySelector('span') ?? button)
-      return { y: button.getBoundingClientRect().top, lines: range.getClientRects().length, width: button.clientWidth,
+      const { top, left, right, height } = button.getBoundingClientRect()
+      return { top, left, right, height, lines: range.getClientRects().length, width: button.clientWidth,
         labelWidth: range.getBoundingClientRect().width }
     }))
-    expect(new Set(geometry.map(({ y }) => y)).size).toBe(1)
+    expect(new Set(geometry.map(({ top }) => top)).size).toBe(1)
+    if (labels.length === 4) {
+      for (const [index, button] of geometry.entries()) {
+        expect(button.height).toBeGreaterThanOrEqual(44)
+        if (index > 0) expect(button.left - geometry[index - 1].right).toBeCloseTo(6)
+      }
+    }
     for (const button of geometry) {
       expect(button.lines).toBe(1)
       expect(button.labelWidth).toBeLessThanOrEqual(button.width)
@@ -56,7 +63,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
   }
   const campaignActions = library.getByRole('button', { name: 'Actions for Campaign', exact: true })
   await campaignActions.click()
-  await assertMenuRow('Campaign', ['New Folder', 'Rename Folder', 'Delete Folder', 'Delete Folder & Contents'])
+  await assertMenuRow('Campaign', ['New Folder', 'Rename', 'Delete', 'Delete All'])
   await campaignActions.click()
   const rowColors = await library.locator('.library-row').evaluateAll((rows) => {
     const backgrounds = new Map(rows.map((row) => [
@@ -123,7 +130,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
   }
 
   await library.getByRole('button', { name: 'Actions for Empty' }).click()
-  await library.getByRole('button', { name: 'Delete Folder', exact: true }).click()
+  await library.getByRole('button', { name: 'Delete', exact: true }).click()
   await library.getByRole('button', { name: 'Confirm Delete Folder', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()
   await expect(library.getByRole('button', { name: 'Empty', exact: true })).toHaveCount(0)
@@ -141,14 +148,14 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await library.getByRole('button', { name: 'Done', exact: true }).click()
   await chapter.getByRole('link', { name: 'Guard' }).waitFor()
   await library.getByRole('button', { name: 'Actions for Chapter' }).click()
-  await library.getByRole('button', { name: 'Delete Folder & Contents', exact: true }).click()
+  await library.getByRole('button', { name: 'Delete All', exact: true }).click()
   const confirm = library.getByRole('group', { name: 'Actions for Chapter', exact: true })
     .getByRole('form', { name: 'Delete Folder & Contents', exact: true })
   await expect(confirm).toContainText('1 sheet')
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Guard' })).toBeVisible()
   await library.getByRole('button', { name: 'Actions for Chapter' }).click()
-  await library.getByRole('button', { name: 'Delete Folder & Contents', exact: true }).click()
+  await library.getByRole('button', { name: 'Delete All', exact: true }).click()
   await confirm.getByRole('button', { name: 'Confirm Delete Folder & Contents', exact: true }).click()
   await expect(library.getByRole('link', { name: 'Guard' })).toHaveCount(0)
   await expect(library.getByRole('link', { name: 'Scout' })).toBeVisible()
