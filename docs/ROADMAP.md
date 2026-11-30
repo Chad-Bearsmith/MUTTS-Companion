@@ -53,6 +53,8 @@ Both apps run their relevant checks when shared packages change. Each app releas
 
 **Layout approved. Implementation in owner review on Foundry v14 Build 370.** The development package opens on Combat, with persistent resources, separate Expertise, Independent and Flaws tabs, and contextual d100 rolls. Independent tokens reference the owning Skill by UUID. The Skill and Flaw builders use structured fields for Tags and subordinate builds. The Companion exchange adapter and public distribution manifest retain their existing contracts.
 
+Foundry’s native Combat Tracker handles individual and bulk Stamina Initiative rolls. Equal Initiative uses the adjusted Stamina total, with a GM order control for remaining ties.
+
 The approved HTML design and live sheet interiors share typography, icons, resource cards and responsive styles. Wealth uses the same one-point controls as Damage Value and Action Points.
 
 The disposable review world covers a simple Actor, a crowded Skill list, multiple condition sources, an Independent and an Enemy. Browser captures cover 520 px and 980 px sheet widths in both Foundry application themes. A live export of the complex Field Team fixture matched the original character, content packs, Independent play data and custom fields. Public release follows owner review of the rendered interface. [Design, architecture and review evidence](foundry-sheet-review/README.md)

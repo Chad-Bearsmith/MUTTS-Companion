@@ -1,3 +1,4 @@
+import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
 import { el, button } from './controls.js'
 import { actorBackup, registerCards } from './play.js'
@@ -64,6 +65,7 @@ class PortableModel extends foundry.abstract.TypeDataModel {
 }
 
 Hooks.once('init', () => {
+  registerInitiative()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
     for (const type of types) CONFIG[key].dataModels[type] = class extends PortableModel {}
     foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG[key].documentClass, 'mutts', Sheet, { types, makeDefault: true, label: 'MUTTS' })

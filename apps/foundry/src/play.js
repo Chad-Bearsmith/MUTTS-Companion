@@ -208,7 +208,7 @@ export function registerCards() {
     const r = message.getFlag('mutts','rollCard')
     if (r && typeof rolled === 'string') {
       const card = rollView(r)
-      if (r.fn !== 'Expertise' || r.effects.length) {
+      if (r.initiative === undefined && (r.fn !== 'Expertise' || r.effects.length)) {
         const pane = resolutionView(r,(effect,amount,index,row) =>
           resolveFromRoll(rolled,effect,amount,effect ? message.id+'_'+index : message.id+'_manual',row ?? pane))
         pane.addEventListener('toggle',() => {

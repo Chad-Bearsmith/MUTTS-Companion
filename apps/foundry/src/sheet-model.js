@@ -55,6 +55,11 @@ export function railView(doc,record,state,entry) {
   return {resources,effects,summary,defeated:state.defeated}
 }
 
+export function universalRoll(sheet,state,id,context) {
+  const base = sheetUniversalTotal(sheet,id)
+  return {profile:rollProfile({id},state),base,...adjusted(base,{id,universal:true},state.effects,context)}
+}
+
 export function actorView(actor, editable) {
   const backup = actorBackup(actor)
   const record = backup.characters[0]
@@ -62,10 +67,10 @@ export function actorView(actor, editable) {
   const state = play.root
   const rollInputs = new Map()
   const universals = ['health','stamina'].map(id => {
-    const base = sheetUniversalTotal(sheet,id)
-    const inspect = context => ({profile:rollProfile({id},state),base,...adjusted(base,{id,universal:true},state.effects,context)})
+    const inspect = context => universalRoll(sheet,state,id,context)
+    const {base,total} = inspect()
     rollInputs.set(id,inspect)
-    return stat(id,id === 'health' ? 'Health' : 'Stamina',base,inspect().total)
+    return stat(id,id === 'health' ? 'Health' : 'Stamina',base,total)
   })
   const cards = [...actor.items].sort((a,b) => a.sort-b.sort).map(item => {
     const {entry,session} = readItem(item)

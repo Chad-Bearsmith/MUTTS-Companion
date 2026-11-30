@@ -17,3 +17,7 @@
 .mutts-desk :is([data-independent-build]:not(:empty),[data-tags]) {margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .mutts-desk .rail details {margin-top:12px}
 .mutts-actor .editor-layout {display:flex;min-height:0;flex:1}
+.mutts-initiative section {padding:8px 0;border-top:1px solid var(--line)}
+.mutts-initiative section h3 {margin:0 0 4px;color:var(--ink)}
+.mutts-initiative .initiative-fields {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.combat-tracker .mutts-tie {width:auto;height:auto;font-size:11px;padding:0 4px;line-height:1.5}

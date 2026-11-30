@@ -3,9 +3,23 @@ import { el, button, choose, field, sheetDialog } from './controls.js'
 import { rollView } from './chat-card.js'
 import { reverseDie, resolveRoll } from './dice.ts'
 
+export async function evaluateSkillRoll(inputs) {
+  const roll = await new globalThis.Roll('1d100').evaluate()
+  const snapshot = {
+    ...inputs, die:roll.total, reverse:reverseDie(roll.total),
+    ...resolveRoll(roll.total,inputs.total,inputs.mode),
+    floor:inputs.total-inputs.base-inputs.modifiers.reduce((sum,m)=>sum+m.amount,0)-inputs.difficulty-inputs.stunt,
+  }
+  return {roll,snapshot}
+}
+
+export function cardData(snapshot,speaker) {
+  return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
+}
+
 export function rollDialog(actor, name, inspect, untrained = false) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
-  const context = !untrained && choose(dialog,'Context',[['ordinary','Ordinary'],['other-target','Targeting others'],['initiative','Initiative']])
+  const context = !untrained && choose(dialog,'Context',[['ordinary','Ordinary'],['other-target','Targeting others']])
   if (untrained) dialog.append(el('p','Skill Total 25'))
   const difficulty = field(dialog,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
@@ -32,14 +46,8 @@ export function rollDialog(actor, name, inspect, untrained = false) {
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
     }
-    const roll = await new globalThis.Roll('1d100').evaluate()
-    const snapshot = {
-      ...inputs, die:roll.total, reverse:reverseDie(roll.total),
-      ...resolveRoll(roll.total,total,inputs.mode),
-      floor:total-base-modifiers.reduce((sum,m)=>sum+m.amount,0)-inputs.difficulty-inputs.stunt,
-    }
-    await roll.toMessage({speaker:globalThis.ChatMessage.getSpeaker({actor}),content:rollView(snapshot).outerHTML,
-      flags:{mutts:{rolledSkill:name,rollCard:snapshot}}})
+    const {roll,snapshot} = await evaluateSkillRoll(inputs)
+    await roll.toMessage(cardData(snapshot,globalThis.ChatMessage.getSpeaker({actor})))
     dialog.close()
   })
   submit.className = 'primary'

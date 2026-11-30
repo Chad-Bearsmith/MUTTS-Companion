@@ -156,7 +156,7 @@ function roll(s) {
     modal(s.name, '<p>Skill Total unavailable. Review the Tag costs and saved base value.</p>' + btn('Edit Skill','edit',s.id))
     return
   }
-  modal('Roll ' + s.name, `<label>Roll context<select id="context"><option value="ordinary">Ordinary</option><option value="other-target">Targeting others</option><option value="initiative">Initiative</option></select></label><div id="roll-values"></div>${btn('Preview roll card','sample',s.id,'primary')}`)
+  modal('Roll ' + s.name, `<label>Roll context<select id="context"><option value="ordinary">Ordinary</option><option value="other-target">Targeting others</option></select></label><div id="roll-values"></div>${btn('Preview roll card','sample',s.id,'primary')}`)
   function show() { $('#roll-values').innerHTML = notes(readTotal(s,$('#context').value)) }
   $('#context').onchange = show
   show()

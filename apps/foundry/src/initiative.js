@@ -1,0 +1,171 @@
+import { initiativeScore } from './dice.ts'
+import { universalRoll } from './sheet-model.js'
+import { actorBackup } from './play.js'
+import { cardData, evaluateSkillRoll } from './roll.js'
+import { el, field, choose, button, sheetDialog } from './controls.js'
+
+function stamina(c) {
+  if (!c.actor || c.token?.getFlag('mutts','independentItem')) return null
+  const {sheet,play} = actorBackup(c.actor).characters[0]
+  const {base,total,modifiers,profile} = universalRoll(sheet,play.root,'stamina','initiative')
+  return {base,total,modifiers,...profile}
+}
+
+function modal(dialog) {
+  document.body.append(dialog)
+  const closed = new Promise(resolve => dialog.addEventListener('close',() => {
+    dialog.remove()
+    resolve()
+  },{once:true}))
+  dialog.showModal()
+  return closed
+}
+
+async function review(combat, ids) {
+  const dialog = sheetDialog('Roll Initiative')
+  dialog.classList.add('mutts-initiative')
+  const entries = []
+  for (const id of new Set(ids)) {
+    const c = combat.combatants.get(id)
+    if (!c?.isOwner) continue
+    const section = el('section')
+    dialog.append(section)
+    section.append(el('h3',c.name))
+    const value = stamina(c)
+    if (value?.total == null) {
+      section.append(el('small',c.token?.getFlag('mutts','independentItem') ? 'Independent · uses parent initiative' : 'Stamina unavailable'))
+      continue
+    }
+    const fields = el('div')
+    fields.className = 'initiative-fields'
+    section.append(fields)
+    const difficulty = field(fields,'Difficulty Modifier',0,'number')
+    difficulty.removeAttribute('min')
+    const mode = choose(fields,'Roll mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+    const preview = el('small')
+    section.append(preview)
+    const refresh = () => {
+      const total = value.total + difficulty.valueAsNumber
+      preview.textContent = ['Stamina '+(Number.isSafeInteger(total) ? total : '—'),'Base '+value.base,
+        ...value.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')')].join(' · ')
+    }
+    difficulty.oninput = refresh
+    refresh()
+    entries.push({id,mode,difficulty,initiative:c.initiative,oldRoll:c.getFlag('mutts','initiativeRoll')?.id})
+  }
+  if (!entries.length) {
+    if (dialog.querySelector('section')) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
+    return []
+  }
+  let selections = []
+  dialog.append(button('Roll Initiative',() => {
+    selections = entries.map(({id,mode,difficulty,initiative,oldRoll}) => {
+      if (!Number.isSafeInteger(difficulty.valueAsNumber)) throw new Error('Enter a whole-number difficulty for each combatant.')
+      return {id,mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}
+    })
+    dialog.close()
+  }))
+  await modal(dialog)
+  return selections
+}
+
+function tieTotal(c) {
+  return c.getFlag('mutts','initiativeRoll')?.total ?? stamina(c)?.total ?? null
+}
+
+function tieSignature(members) {
+  return members.map(c => c.id+':'+(c.getFlag('mutts','initiativeRoll')?.id ?? '')).sort().join('|')
+}
+
+function order(c) {
+  const flag = c.getFlag('mutts','tieOrder')
+  if (!flag || flag.score !== c.initiative || flag.total !== tieTotal(c)) return Infinity
+  const members = c.parent.combatants.filter(other => other.initiative === c.initiative && tieTotal(other) === flag.total)
+  return flag.group === tieSignature(members) ? flag.rank : Infinity
+}
+
+function group(combat,c,gm) {
+  return combat.turns.filter(other => (gm || other.visible) && other.initiative === c.initiative && tieTotal(other) === tieTotal(c))
+}
+
+function chooseOrder(combat,members) {
+  const dialog = sheetDialog('Set tied turn order')
+  const fields = members.map((c,i) => field(dialog,c.name,i+1,'number'))
+  const signature = tieSignature(members)
+  const original = members.map(c=>[c.id,c.initiative,tieTotal(c)])
+  dialog.append(button('Save order',async () => {
+    if (!globalThis.game.user.isGM) throw new Error('Only a GM can set the tie order.')
+    const tied = group(combat,members[0],true)
+    const current = tied.map(c=>[c.id,c.initiative,tieTotal(c)])
+    if (signature !== tieSignature(tied) || JSON.stringify(original)!==JSON.stringify(current)) throw new Error('The tie changed. Reopen the tracker control.')
+    const ranks = fields.map(f=>f.valueAsNumber)
+    if (new Set(ranks).size !== members.length || ranks.some(n=>!Number.isInteger(n)||n<1||n>members.length))
+      throw new Error('Use each position from 1 to '+members.length+' once.')
+    await combat.updateEmbeddedDocuments('Combatant',members.map((c,i)=>({_id:c.id,
+      'flags.mutts.tieOrder':{score:c.initiative,total:tieTotal(c),group:signature,rank:ranks[i]}})),{turnEvents:false})
+    dialog.close()
+  }))
+  return modal(dialog)
+}
+
+export function registerInitiative() {
+  const {CONFIG,Hooks,game,foundry} = globalThis
+  class MuttsCombat extends CONFIG.Combat.documentClass {
+    _sortCombatants(a,b) {
+      if (a.initiative == null || a.initiative !== b.initiative) return super._sortCombatants(a,b)
+      return (tieTotal(b) ?? -Infinity)-(tieTotal(a) ?? -Infinity) || order(a)-order(b) || 0
+    }
+
+    async rollInitiative(ids,{updateTurn=true,messageMode,messageOptions={}}={}) {
+      const selections = await review(this,typeof ids === 'string' ? [ids] : ids)
+      const updates = [], messages = []
+      for (const choice of selections) {
+        const c = this.combatants.get(choice.id)
+        if (!c?.isOwner || c.initiative !== choice.initiative ||
+          c.getFlag('mutts','initiativeRoll')?.id !== choice.oldRoll) continue
+        const value = stamina(c)
+        if (value?.total == null) continue
+        const total = value.total + choice.difficulty
+        if (!Number.isSafeInteger(total)) throw new Error('The adjusted Stamina total is out of range.')
+        const {roll,snapshot} = await evaluateSkillRoll({...value,total,name:'Stamina Initiative',context:'Initiative',
+          mode:choice.mode,difficulty:choice.difficulty,stunt:0})
+        snapshot.initiative = initiativeScore(snapshot)
+        updates.push({_id:c.id,initiative:snapshot.initiative,'flags.mutts.initiativeRoll':{total,id:crypto.randomUUID()},'flags.mutts.-=tieOrder':null})
+        const speaker = CONFIG.ChatMessage.documentClass.getSpeaker({actor:c.actor,token:c.token,alias:c.name})
+        const data = foundry.utils.mergeObject({...messageOptions},cardData(snapshot,speaker),{inplace:false})
+        data.flags.core = {...data.flags.core,initiativeRoll:true}
+        const message = await roll.toMessage(data,{create:false,messageMode:messageMode ?? (c.hidden?'gm':undefined)})
+        if (messages.length) message.sound = null
+        messages.push(message)
+      }
+      if (updates.length) {
+        await this.updateEmbeddedDocuments('Combatant',updates,{turnEvents:false,...(!updateTurn && {combatTurn:this.turn})})
+        await CONFIG.ChatMessage.documentClass.create(messages)
+      }
+      return this
+    }
+  }
+  CONFIG.Combat.documentClass = MuttsCombat
+  CONFIG.Combatant.documentClass = class extends CONFIG.Combatant.documentClass {
+    async rollInitiative() {
+      await this.parent.rollInitiative(this.id)
+      return this
+    }
+  }
+  Hooks.on('renderCombatTracker',(tracker,element) => {
+    const combat = tracker.viewed
+    if (!combat) return
+    for (const row of element.querySelectorAll('[data-combatant-id]')) {
+      const c = combat.combatants.get(row.dataset.combatantId)
+      if (c?.initiative == null || row.querySelector('.mutts-tie')) continue
+      const members = group(combat,c,game.user.isGM)
+      if (members.length < 2) continue
+      const label = Number.isFinite(order(c)) ? 'Tie order '+order(c) : 'Tied'
+      const tag = game.user.isGM ? button(label,()=>chooseOrder(combat,members)) : el('small',label)
+      tag.className = 'mutts-tie'
+      tag.title = game.user.isGM ? 'Set turn order for tied combatants' : 'Equal Initiative and Stamina totals'
+      tag.addEventListener('click',e=>e.stopPropagation())
+      row.querySelector('.combatant-controls')?.append(tag)
+    }
+  })
+}

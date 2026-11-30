@@ -60,3 +60,11 @@ The approved redesign is available in the development build for Foundry v14 Buil
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
 On combat rolls, expand **Resolve effects**, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Choose the recipient and confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
+
+### Initiative in the Combat Tracker
+
+Use the native individual roll, **Roll All** or **Roll NPCs**. One review dialog shows the participating combatants and their Stamina modifiers. Set each combatant’s Difficulty Modifier and roll mode before confirming. Cancel closes the review without rolling. Independent Skills act on the parent’s turn.
+
+Initiative is the signed difference between the adjusted Stamina Skill Total and the effective D100 result, doubled on a Critical. The tracker sorts descending, then compares the adjusted Stamina totals used for the rolls. A manually entered score without a saved roll uses the current initiative-context Stamina total for that comparison. If both values tie, the GM can click **Tied** and assign turn positions while keeping the scores equal. The native Initiative field remains editable. The chat card records the initial degrees and signed tracker score.
+
+The Build 370 implementation extends Foundry’s Combat and Combatant documents. The native tracker determines which combatants are eligible for its individual and bulk controls. [Foundry v14 Combat API](https://foundryvtt.com/api/v14/classes/foundry.documents.Combat.html) · [MUTTS Initiative](../../docs/RULES.md#initiative)

@@ -8,3 +8,10 @@ export function resolveRoll(die: number, total: number, mode: string) {
   const used = mode === 'advantage' ? Math.min(die, reverse) : mode === 'disadvantage' ? Math.max(die, reverse) : die
   return { used, critical: die === 100 || die % 11 === 0, degrees: total - used }
 }
+
+// Combat Rules → Initiative uses signed degrees, doubled on either Critical.
+export function initiativeScore({ degrees, critical }: ReturnType<typeof resolveRoll>) {
+  const score = degrees * (critical ? 2 : 1)
+  if (!Number.isSafeInteger(score)) throw new Error('Initiative is out of range.')
+  return score
+}
