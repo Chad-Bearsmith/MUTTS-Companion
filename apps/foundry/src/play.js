@@ -6,7 +6,7 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { permanentSources, skillTargets, syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
 import { catalog, effectSource, exportActor, readEffects, readItem, reference } from './exchange.ts'
-import { button, choose, el, field, numberValue } from './controls.js'
+import { button, choose, el, field, numberValue, sheetDialog } from './controls.js'
 
 const { Hooks, CONFIG } = globalThis
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
@@ -82,7 +82,7 @@ export function conditionGroups(effects) {
     group.push(effect)
   }
   return groups.map(group => ({
-    kind:group[0].kind,name:effectDisplayName(group[0]),source:group.map(e => e.source).join(' · '),
+    kind:group[0].kind,tone:group[0].kind.toLowerCase(),sourceCount:group.length+' source'+(group.length === 1 ? '' : 's'),name:effectDisplayName(group[0]),source:group.map(e => e.source).join(' · '),
     current:group[0].automation?.stacking === 'sum' ? group.reduce((n,e) => n+e.current,0) : groupMagnitude(group)
   }))
 }
@@ -123,9 +123,7 @@ export function cardControls(parent) {
 }
 
 function resolveFromRoll(name) {
-  const dialog = el('dialog')
-  dialog.className = 'mutts-prompt'
-  dialog.append(el('h2','Resolve '+name))
+  const dialog = sheetDialog('Resolve '+name)
   const choices = []
   for (const actor of globalThis.game.actors.filter(a => a.visible)) {
     choices.push([actor.uuid,actor.name])
@@ -244,9 +242,11 @@ export function conditionControls(parent, doc, skills, independent) {
     }))
     return
   }
-  const mode = choose(parent, 'Magnitude input', [['magnitude', 'Entered Magnitude'], ['degrees', 'Final Degrees of Success ÷ 5 (round up)']])
-  const amount = field(parent, 'Amount to apply or reduce', 1, 'number')
-  parent.append(change('Refresh Static Tag sources', async () => {
+  const settings = el('details')
+  settings.append(el('summary','Magnitude and Static source controls'))
+  const mode = choose(settings, 'Magnitude input', [['magnitude', 'Entered Magnitude'], ['degrees', 'Final Degrees of Success ÷ 5 (round up)']])
+  const amount = field(settings, 'Amount to apply or reduce', 1, 'number')
+  settings.append(change('Refresh Static Tag sources', async () => {
     const { record } = currentScope(doc)
     const owner = doc.actor ?? doc
     const synced = syncAutomaticPlay(record.play, record.sheet, reference, JSON.parse(owner.system.portable).packs, catalog)
@@ -270,7 +270,21 @@ export function conditionControls(parent, doc, skills, independent) {
   const sections = new Map()
   for (const kind of ['Bane','Boon']) {
     const section = el('section')
-    section.append(el('h3',kind+'s'))
+    section.className = 'group'
+    const sources = readEffects([],doc.effects).filter(e => e.kind === kind)
+    const heading = el('div')
+    heading.className = 'group-head'
+    const count = el('span',sources.length)
+    count.className = 'count'
+    heading.append(el('h3',kind+'s'),count)
+    section.append(heading)
+    for (const group of conditionGroups(sources)) {
+      const summary = el('p',group.name+' · Effective Magnitude ')
+      summary.className = 'subtle'
+      summary.append(el('b',group.current))
+      section.append(summary)
+    }
+    if (!sources.length) section.append(el('small','No sources'))
     parent.append(section)
     sections.set(kind,section)
   }
@@ -278,9 +292,18 @@ export function conditionControls(parent, doc, skills, independent) {
     const [data] = readEffects([], [effect])
     if (!data) continue
     const line = el('div')
-    line.className = 'mutts-card'
-    const description = `${effectDisplayName(data)} · ${data.kind} · ${data.source || 'Unspecified source'} · current ${data.current}${data.static ? ' / Static ' + (data.baseline ?? '—') : ''}`
-    line.append(el('span', description), change('Reduce matching sources', async () => {
+    line.className = 'box'
+    const heading = el('div')
+    heading.className = 'source-title'
+    heading.append(el('h3',data.source || effectDisplayName(data)),el('strong',data.current))
+    const caption = [data.static ? 'Static baseline '+(data.baseline ?? '—') : 'Temporary',effect.disabled ? 'Disabled' : isEffectActive(data) ? 'Enabled' : 'Inactive']
+    line.append(heading,el('small',caption.join(' · ')))
+    line.title = effectDisplayName(data)
+    const actions = el('div')
+    actions.className = 'actions'
+    const more = el('details')
+    more.append(el('summary','Adjust '+effectDisplayName(data)))
+    more.append(change('Reduce matching sources', async () => {
       const reduction = amountFrom(amount, mode)
       const protectedIds = permanentSources(currentScope(doc).record.sheet, reference, independent)
       const updates = [], remove = []
@@ -294,21 +317,21 @@ export function conditionControls(parent, doc, skills, independent) {
       }
       if (updates.length) await doc.updateEmbeddedDocuments('ActiveEffect', updates)
       if (remove.length) await doc.deleteEmbeddedDocuments('ActiveEffect', remove)
-    }), change(effect.disabled ? 'Enable' : 'Disable', async () => {
+    }))
+    actions.append(change(effect.disabled ? 'Enable source' : 'Disable source', async () => {
       await effect.update({ disabled: !effect.disabled })
     }))
-    if (data.eligibility === 'table') line.append(change(data.conditionConfirmed ? 'Withdraw eligibility' : 'Confirm eligibility', async () => {
+    if (data.eligibility === 'table') actions.append(change(data.conditionConfirmed ? 'Withdraw eligibility' : 'Confirm eligibility', async () => {
       const [latest] = readEffects([], [effect])
       if (latest.conditionConfirmed) delete latest.conditionConfirmed
       else latest.conditionConfirmed = true
       await effect.update({ 'flags.mutts.condition': JSON.stringify(latest) })
     }))
-    if (data.active && data.static && data.baseline !== null && conditionResets(data, false)) line.append(change('Restore baseline', async () => {
+    if (data.active && data.static && data.baseline !== null && data.current !== data.baseline && conditionResets(data, false)) actions.append(change('Restore baseline', async () => {
       const [latest] = readEffects([], [effect])
       await effect.update({ 'flags.mutts.condition': JSON.stringify({ ...latest, current: latest.baseline }) })
     }))
-    line.prepend(el('small',effect.disabled ? 'Disabled' : isEffectActive(data) ? 'Active' : 'Inactive'))
-    line.append(change('Increase source',async () => {
+    more.append(change('Increase source',async () => {
       const [latest] = readEffects([], [effect])
       const current = latest.current + amountFrom(amount,mode)
       if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
@@ -316,11 +339,13 @@ export function conditionControls(parent, doc, skills, independent) {
     }),change('Remove source',async () => {
       if (await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Remove condition source'},content:'<p>Remove this instance from the recipient?</p>'})) await effect.delete()
     }))
+    actions.append(more)
+    line.append(actions)
     sections.get(data.kind).append(line)
   }
   const form = el('details')
   form.append(el('summary','Apply a Bane or Boon'))
-  parent.append(form)
+  parent.append(settings,form)
   const definition = choose(form, 'Condition', catalog.conditions.map(d => [d.id, d.kind + ' · ' + d.label]))
   const target = choose(form, 'Binding for targeted conditions', [['', 'Choose when applicable'], ...skillTargets(skills, independent).map(t => [t.id, t.label])])
   const variable = field(form, 'Condition variable (if applicable)', '')

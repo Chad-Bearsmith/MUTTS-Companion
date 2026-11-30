@@ -1,0 +1,29 @@
+<section data-panel="{{name}}">
+  <div class="heading"><h2>{{name}}{{#unless flaws}} Skills{{/unless}}</h2>
+    {{#if roll}}<div class="roll-tools"><button type="button" data-untrained><i data-icon="die"></i>Untrained Skill Roll</button>{{#if combat}}<button type="button" data-jump="Build"><i data-icon="sliders"></i>Manage Skills</button>{{/if}}</div>{{/if}}
+  </div>
+  {{#if searchable}}<label class="search">Search {{name}}<input type="search" data-search="{{name}}" placeholder="Skill name or description"></label>{{/if}}
+  {{#each groups}}
+  <section {{#if title}}class="group"{{/if}}>
+    {{#if title}}<div class="group-head"><h3>{{title}}</h3><span class="count">{{entries.length}}</span></div>{{/if}}
+    {{#each entries}}
+    {{#if flaw}}<article class="box" data-filter="{{filter}}"><div class="source-title"><h3>{{name}}</h3><b>Static Magnitude {{value}}</b></div><p>{{description}}</p>
+      <div class="tags">{{#each tags}}<span class="tag">{{this}}</span>{{/each}}</div><small>{{points}} Flaw Points · Tag cost {{cost}}</small>
+      <div class="actions"><button type="button" data-open="{{id}}">{{../openLabel}}</button></div></article>
+    {{else}}
+    <article class="skill" data-filter="{{filter}}" {{#if independent}}draggable="true" data-independent="{{id}}"{{/if}}>
+      <div class="row">
+        <button type="button" class="disclose" data-expand="{{id}}" aria-expanded="false"><i data-icon="chevron"></i><span><span class="skill-name">{{name}}{{#if marked}}<span aria-label="Improvement pending" title="Improvement pending"><i data-icon="mark"></i></span>{{/if}}</span>
+        <span class="tags">{{#each tags}}<span class="tag">{{this}}</span>{{else}}{{#if independent}}<small>Subordinate sheet</small>{{/if}}{{/each}}</span></span></button>
+        <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
+        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open="{{id}}">Open</button><button type="button" class="minor" data-place="{{id}}" title="Place token at view center">Scene</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
+      </div>
+      <div class="skill-info" data-detail="{{id}}" hidden><p>{{description}}</p><div class="breakdown">{{breakdown}}</div>
+        {{#each counters}}<div class="actions"><b>{{name}} · {{count}}</b><button type="button" data-counter="{{id}}" data-delta="-1">Spend charge</button><button type="button" data-counter="{{id}}" data-delta="1">Restore charge</button></div>{{/each}}
+        <div class="actions"><button type="button" data-open="{{id}}">{{../openLabel}}</button>
+        {{#if trackImprovement}}<button type="button" data-mark="{{id}}">{{#if marked}}Clear Improvement{{else}}Mark Improvement{{/if}}</button>{{/if}}
+        {{#if spend}}<button type="button" data-spend="{{id}}">{{spend}}</button>{{/if}}</div>
+      </div>
+    </article>{{/if}}{{/each}}</section>{{/each}}
+  <small data-empty>No matching {{name}} entries.</small>
+</section>

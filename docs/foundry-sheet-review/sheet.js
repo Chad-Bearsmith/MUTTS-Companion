@@ -6,20 +6,7 @@ import { characterBudget } from '@mutts/core/library/build-profile'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { changeResource, limits as scopeLimits, play, readTotal as scopeTotal, sheet, universals } from './model.js'
 
-const paths = {
-  combat:'M13 2 4 14h7l-1 8 10-13h-8z', expertise:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
-  independent:'M4 5h7v7H4z M13 13h7v7h-7z M7 12v5h6', flaws:'m13 2-4 8 5 3-4 9 M4 3h16v18H4z', effects:'m12 2 2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z',
-  build:'m3 19 1-5L16 2l5 5L9 19l-6 1z M13 5l5 5', details:'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h7',
-  health:'M12 21 3 12C-2 4 7 0 12 7c5-7 14-3 9 5z', stamina:'M2 13h5l3-9 4 16 3-8h5',
-  chevron:'m9 5 7 7-7 7', die:'m12 2 10 7-3 10-7 3-8-4L2 8z M2 8l10 2 10-1 M12 10v12',
-  moon:'M20 15a9 9 0 0 1-11-12A9 9 0 1 0 20 15z', sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-  damage:'M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z', wealth:'M3 7c0-4 17-4 17 0s-17 4-17 0z M3 7v5c0 4 17 4 17 0V7 M3 12v5c0 4 17 4 17 0v-5',
-  bane:'m5 7 7 7 7-7 M5 13l7 7 7-7', boon:'m5 11 7-7 7 7 M5 17l7-7 7 7',
-  mark:'M6 3h12v18l-6-4-6 4z', close:'m6 6 12 12 M6 18 18 6', sliders:'M3 7h6m5 0h7 M3 17h11m5 0h2 M9 4v6m6 4v6',
-}
-function icon(key) {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[key] + '"/></svg>'
-}
+import { icon } from '../../apps/foundry/src/icons.js'
 const $ = selector => document.querySelector(selector)
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const tabs = ['Combat','Expertise','Independent','Flaws','Effects','Build','Details']
@@ -71,10 +58,10 @@ function updateHeader() {
   function meter(key, name, threshold, caption) {
     const parentAP = owner && key === 'ap' && state().ap === null
     const resourceState = parentAP ? play.root : state()
-    const n = resourceState[key]
-    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'combat' : 'damage')}${name}</h3><div class="count-line"><b class="large-number">${n}</b><div class="stepper">${[-1,1].map(d =>
+    const n = key === 'wealth' ? play.wealth : resourceState[key]
+    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'combat' : key)}${name}</h3><div class="count-line"><b class="large-number">${n}${key === 'wealth' ? ' ¤' : ''}</b><div class="stepper">${[-1,1].map(d =>
       `<button data-resource="${key}" data-owner="${parentAP ? 'parent' : 'self'}" data-delta="${d}" aria-label="${d > 0 ? 'Increase' : 'Decrease'} ${name}" title="${d > 0 ? 'Increase' : 'Decrease'} ${name}" ${(n === 0 && d < 0 || key === 'ap' && resourceState.defeated && d > 0) ? 'disabled' : ''}>${d > 0 ? '+' : '−'}</button>`).join('')}</div></div>
-      <div class="track" aria-hidden="true"><i style="width:${Math.min(100,n/threshold*100)}%"></i></div><small>${caption} <b>${threshold}</b></small></section>`
+      ${key === 'wealth' ? '' : `<div class="track" aria-hidden="true"><i style="width:${Math.min(100,n/threshold*100)}%"></i></div><small>${caption} <b>${threshold}</b></small>`}</section>`
   }
   const compactEffects = []
   const summaries = ['Bane','Boon'].map(kind => {
@@ -86,7 +73,7 @@ function updateHeader() {
     return `<button class="condition-link ${kind.toLowerCase()}" data-tab="Effects"><span class="emblem">${icon(kind.toLowerCase())}</span><span><b>${group[0].name}</b><small>${kind} · ${group.length} source${group.length === 1 ? '' : 's'}</small></span><strong title="Effective Magnitude">${Math.abs(line.amount)}</strong></button>`
   }).join('')
   $('#rail').innerHTML = `<h2>Resources</h2>${meter('damage','Damage Value',thresholds.defeat,'Defeat Threshold')}${owner && state().ap === null ? meter('ap','Mara Vale’s Action Points',scopeLimits().ap,'Parent AP Threshold') : meter('ap','Action Points',thresholds.ap,'Action Point Threshold')}
-    ${state().defeated ? '<p><b>Defeated</b></p>' + btn('Record recovery','recover') : ''}${owner ? btn('Place as Token','scene',owner.id) : `<div class="wealth">${icon('wealth')}Wealth<b>${play.wealth} ¤</b></div>`}<section class="conditions"><h2>Active effects</h2>${summaries || '<small>No active effects</small>'}<button class="section-link" data-tab="Effects">Manage effects ${icon('chevron')}</button></section>`
+    ${state().defeated ? '<p><b>Defeated</b></p>' + btn('Record recovery','recover') : ''}${owner ? btn('Place as Token','scene',owner.id) : meter('wealth','Wealth')}<section class="conditions"><h2>Active effects</h2>${summaries || '<small>No active effects</small>'}<button class="section-link" data-tab="Effects">Manage effects ${icon('chevron')}</button></section>`
   $('#rail-toggle').textContent = `Damage ${state().damage}${state().ap === null ? '' : ' · AP ' + state().ap} · ${compactEffects.join(' · ') || 'No effects'} ▾`
   $('#rail-toggle').setAttribute('aria-expanded', $('aside').classList.contains('open'))
 }
@@ -155,7 +142,7 @@ function navigate(tab, remember = true) {
   if (remember) scroll.set(scope + active,$('#page').scrollTop)
   active = tab
   const visibleTabs = owner ? tabs.filter(t => t !== 'Independent') : tabs
-  $('.tabs').innerHTML = visibleTabs.map(t => `<button data-tab="${t}" ${active === t ? 'aria-current="page"' : ''}>${icon(t.toLowerCase())}${t}</button>`).join('')
+  $('.sheet-tabs').innerHTML = visibleTabs.map(t => `<button data-tab="${t}" ${active === t ? 'aria-current="page"' : ''}>${icon(t.toLowerCase())}${t}</button>`).join('')
   page()
   $('#page').scrollTop = scroll.get(scope + tab) || 0
 }
@@ -244,12 +231,13 @@ document.addEventListener('click', event => {
   if (!b) return
   if (b.dataset.tab) {
     navigate(b.dataset.tab)
-    if (!b.closest('.tabs')) { $('aside').classList.remove('open'); updateHeader(); $('#page').focus() }
-    else $('.tabs [aria-current]').focus()
+    if (!b.closest('.sheet-tabs')) { $('aside').classList.remove('open'); updateHeader(); $('#page').focus() }
+    else $('.sheet-tabs [aria-current]').focus()
     return
   }
   if (b.dataset.resource) {
-    changeResource(b.dataset.resource, Number(b.dataset.delta), b.dataset.owner === 'parent' ? null : owner)
+    if (b.dataset.resource === 'wealth') play.wealth = Math.max(0,play.wealth + Number(b.dataset.delta))
+    else changeResource(b.dataset.resource, Number(b.dataset.delta), b.dataset.owner === 'parent' ? null : owner)
     updateHeader()
     document.querySelector(`[data-resource="${b.dataset.resource}"][data-delta="${b.dataset.delta}"]`)?.focus()
     return

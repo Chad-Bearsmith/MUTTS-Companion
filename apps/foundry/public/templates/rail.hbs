@@ -1,0 +1,22 @@
+<aside aria-label="Persistent resources">
+  <button type="button" data-summary class="rail-toggle" aria-expanded="false">{{summary}} ▾</button>
+  <div class="rail"><h2>Resources</h2>
+    {{#each resources}}<section class="meter {{key}}"><h3><i data-icon="{{icon}}"></i>{{name}}</h3>
+      <div class="count-line"><b class="large-number">{{value}}{{#if currency}} ¤{{/if}}</b>
+        {{#if ../editable}}<div class="stepper">
+          <button type="button" data-resource="{{key}}" data-delta="-1" {{#if parentAP}}data-parent-ap{{/if}} title="Decrease {{name}}" aria-label="Decrease {{name}}" {{#if atMinimum}}disabled{{/if}}>−</button>
+          <button type="button" data-resource="{{key}}" data-delta="1" {{#if parentAP}}data-parent-ap{{/if}} title="Increase {{name}}" aria-label="Increase {{name}}" {{#if atMaximum}}disabled{{/if}}>+</button>
+        </div>{{/if}}
+      </div>{{#if thresholdName}}<div class="track" aria-hidden="true"><i style="width:{{fill}}%"></i></div><small>{{thresholdName}} <b>{{threshold}}</b></small>{{/if}}
+    </section>{{/each}}
+    {{#if defeated}}<p><b>Defeated</b></p>{{#if editable}}<button type="button" data-recover>Record recovery</button>{{/if}}{{/if}}
+    {{#if parentName}}{{#if editable}}<button type="button" data-place>Place as Token</button>{{/if}}{{/if}}
+    <section class="conditions"><h2>Active effects</h2>
+      {{#each effects}}<button type="button" class="condition-link {{tone}}" data-jump="Effects" title="{{source}}">
+        <span class="emblem"><i data-icon="{{tone}}"></i></span><span><b>{{name}}</b><small>{{kind}} · {{sourceCount}}</small></span>
+        <strong title="Effective Magnitude">{{current}}</strong></button>{{else}}<small>No active effects</small>{{/each}}
+      <button type="button" class="section-link" data-jump="Effects">Manage effects <i data-icon="chevron"></i></button>
+    </section>
+    {{#unless parentName}}<details><summary>Post resource card</summary><div data-chat></div></details>{{/unless}}
+  </div>
+</aside>

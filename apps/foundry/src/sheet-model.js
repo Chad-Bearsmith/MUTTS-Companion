@@ -5,60 +5,83 @@ import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { actorBackup, adjusted, conditionGroups, thresholds } from './play.js'
 import { readItem, reference } from './exchange.ts'
+import { stat, meter } from './sheet-shell.js'
+
+export function entryCard(entry, id, { sheet, packs, state, editable }, independentEffects = []) {
+  const fn = entry.function ?? 'Flaw'
+  const flaw = fn === 'Flaw', independent = fn === 'Independent'
+  const cost = flaw ? flawCost(reference,entry,packs) : skillCost(reference,entry,packs)
+  const fixed = flaw || fn === 'Passive'
+  const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
+  const inspect = context => ({base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
+    independent ? independentEffects : state.effects,context)})
+  const result = fixed ? null : inspect()
+  const breakdown = fixed ? cost.result ?? cost.message :
+    ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')
+  const mark = state.improvement.find(m => m.skillId === entry.id)
+  return {id, name:entry.name, fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
+    points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
+    description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
+    label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
+    spend:editable && !fixed && !independent ? (state.ap === null ? 'Spend 1 parent AP' : 'Spend 1 AP') : null,
+    tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag =>
+      (flaw && tag.category ? tag.category+' · ' : tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag)),
+    trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
+    portableId:entry.id, marked:mark?.status === 'pending', counters:state.trackers.filter(t => t.skillId === entry.id) }
+}
+
+export function skillList(name,cards,editable) {
+  const combat = name === 'Combat', flaws = name === 'Flaws'
+  const groups = (combat ? ['Action','Reaction','Passive'] : [flaws ? 'Flaw' : name]).map(fn => ({
+    title:combat ? fn : '', openLabel:editable ? 'Edit '+(flaws ? 'Flaw' : 'Skill') : 'View details',
+    entries:cards.filter(card => card.fn === fn)
+  })).filter(g => g.entries.length)
+  return {name,groups,combat,flaws,roll:combat || name === 'Expertise',searchable:name === 'Independent' || name === 'Expertise'}
+}
+
+export function railView(doc,record,state,entry) {
+  const limits = thresholds(doc,record,state,entry)
+  const resources = [meter('damage','Damage Value',state.damage,'Defeat Threshold',limits.defeat)]
+  const parentAP = Boolean(entry && state.ap === null)
+  const apState = parentAP ? record.play.root : state
+  if (apState.ap !== null) resources.push(meter('ap',parentAP ? doc.actor.name+'’s Action Points' : 'Action Points',apState.ap,
+    parentAP ? 'Parent AP Threshold' : 'Action Point Threshold',parentAP ? thresholds(doc.actor,record,apState).ap : limits.ap,
+    {parentAP,atMaximum:apState.defeated || apState.ap === Number.MAX_SAFE_INTEGER}))
+  if (!entry && (doc.type !== 'enemy' || record.play.wealth != null)) resources.push(meter('wealth','Wealth',record.play.wealth ?? 0))
+  const effects = conditionGroups(state.effects)
+  const summary = ['Damage '+state.damage, ...(state.ap !== null ? ['AP '+state.ap] : []),
+    ...effects.map(e => e.name+' '+e.current), ...(!effects.length ? ['No effects'] : [])].join(' · ')
+  return {resources,effects,summary,defeated:state.defeated}
+}
 
 export function actorView(actor, editable) {
   const backup = actorBackup(actor)
   const record = backup.characters[0]
-  const { sheet, play } = record
+  const { sheet,play } = record
   const state = play.root
   const rollInputs = new Map()
-  function total(id, base, skill, effects) {
-    function inspect(context) { return { base, ...adjusted(base,skill,effects,context) } }
-    rollInputs.set(id,inspect)
-    return inspect()
-  }
   const universals = ['health','stamina'].map(id => {
-    const value = total(id,sheetUniversalTotal(sheet,id),{id,universal:true},state.effects)
-    return { id, name: id === 'health' ? 'Health' : 'Stamina', base: value.base ?? '—', total: value.total ?? '—' }
+    const base = sheetUniversalTotal(sheet,id)
+    const inspect = context => ({base,...adjusted(base,{id,universal:true},state.effects,context)})
+    rollInputs.set(id,inspect)
+    return stat(id,id === 'health' ? 'Health' : 'Stamina',base,inspect().total)
   })
   const cards = [...actor.items].sort((a,b) => a.sort-b.sort).map(item => {
-    const { entry, session } = readItem(item)
-    const fn = entry.function ?? 'Flaw'
-    const independent = fn === 'Independent'
-    const cost = fn === 'Flaw' ? flawCost(reference,entry,backup.contentPacks) : skillCost(reference,entry,backup.contentPacks)
-    const staticValue = fn === 'Flaw' || fn === 'Passive'
-    let value, breakdown
-    if (staticValue) {
-      value = fn === 'Flaw' ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet).magnitude
-      breakdown = cost.result ?? cost.message
-    } else {
-      const base = skillBase(entry,cost,sheet).total
-      const result = total(item.id,base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,independent ? session?.state.effects ?? [] : state.effects)
-      value = result.total
-      breakdown = ['Base ' + (base ?? '—'), ...result.modifiers.map(m => m.name + ' ' + m.amount + ' (' + m.sources.join(', ') + ')')].join(' · ')
-    }
-    return { id:item.id, name:entry.name, fn, value:value ?? '—', independent, rollable:!staticValue && !independent,
-      description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
-      label:staticValue ? 'Static Magnitude' : independent ? 'Health' : 'Skill Total',
-      spend:editable && (fn === 'Action' || fn === 'Reaction' || fn === 'Expertise'),
-      tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag)),
-      trackImprovement:editable && fn !== 'Flaw' && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && !state.improvement.some(m => m.skillId === entry.id && m.status === 'resolved'), portableId:entry.id,
-      marked:state.improvement.some(i => i.skillId === entry.id && i.status === 'pending'),
-      counters:state.trackers.filter(t => t.skillId === entry.id) }
+    const {entry,session} = readItem(item)
+    const card = entryCard(entry,item.id,{sheet,packs:backup.contentPacks,state,editable},session?.state.effects)
+    rollInputs.set(item.id,card.inspect)
+    return card
   })
-  const lists = ['Combat','Expertise','Independent','Flaws'].map(name => {
-    const combat = name === 'Combat', flaws = name === 'Flaws'
-    const groups = (combat ? ['Action','Reaction','Passive'] : [flaws ? 'Flaw' : name]).map(fn =>
-      ({ title:combat ? fn : '', openLabel:editable ? 'Edit '+(flaws ? 'Flaw':'Skill') : 'View details', entries:cards.filter(c => c.fn === fn) })).filter(g => g.entries.length)
-    return { name, groups, flaws, roll:combat || name === 'Expertise', searchable:name === 'Independent' || name === 'Expertise' }
-  })
-  const limit = thresholds(actor,record,state)
+  const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,cards,editable))
   const enemy = actor.type === 'enemy'
-  return {record,rollInputs,cards,budget:enemy ? enemyBudget(sheet) : characterBudget(sheet),
-    name:actor.name,portrait:sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',profile:enemy ? [sheet.enemyProfile?.tier,sheet.enemyProfile?.threat].filter(Boolean).join(' · ') : sheet.creationPackage,
-    editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build','Details'],
-    resources:[{key:'damage',name:'Damage Value',value:state.damage,thresholdName:'Defeat Threshold',threshold:limit.defeat ?? '—'},
-      ...(state.ap === null ? [] : [{key:'ap',name:'Action Points',value:state.ap,thresholdName:'Action Point Threshold',threshold:limit.ap ?? '—'}])],
-    showWealth:!enemy || play.wealth != null,wealth:play.wealth ?? 0,defeated:state.defeated,
-    effects:conditionGroups(state.effects) }
+  const budget = enemy ? enemyBudget(sheet) : characterBudget(sheet)
+  const pools = budget && [
+    {name:'Universal BP remaining',value:budget.universalRemaining},
+    ...['expertise','defend'].filter(k => budget.caps[k]).map(k => ({name:k[0].toUpperCase()+k.slice(1)+' BP remaining',value:budget.pools.remaining[k]})),
+    {name:'General BP remaining',value:budget.pools.remaining.general},{name:'Available Flaw BP',value:budget.pools.remaining.flaws},
+    ...(budget.overBudget ? [{name:'Over budget',value:budget.overBudget}] : [])]
+  const buildGroups = ['Skills','Flaws'].map(title => ({title,openLabel:editable ? 'Edit '+title.slice(0,-1) : 'View details',entries:cards.filter(c => c.flaw === (title === 'Flaws'))}))
+  return {record,rollInputs,cards,budget,pools,buildGroups,name:actor.name,portrait:sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
+    profile:enemy ? [sheet.enemyProfile?.tier,sheet.enemyProfile?.threat].filter(Boolean).join(' · ') : sheet.creationPackage,
+    editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build','Details'],...railView(actor,record,state)}
 }

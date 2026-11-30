@@ -1,3 +1,5 @@
+import { icon } from './icons.js'
+
 export function el(tag, text) {
   const node = document.createElement(tag)
   if (text !== undefined) node.textContent = text
@@ -39,4 +41,21 @@ export function choose(parent, label, entries) {
   wrapper.append(select)
   parent.append(wrapper)
   return select
+}
+
+export function sheetDialog(title) {
+  const dialog = el('dialog')
+  const theme = globalThis.game.settings.get('core','uiConfig').colorScheme.applications
+  dialog.className = 'mutts-prompt'
+  if (theme === 'dark' || (!theme && globalThis.matchMedia('(prefers-color-scheme: dark)').matches)) dialog.classList.add('theme-dark')
+  const heading = el('div')
+  heading.className = 'heading'
+  const close = button('',() => dialog.close())
+  close.innerHTML = icon('close')
+  close.title = 'Close dialog'
+  close.setAttribute('aria-label',close.title)
+  dialog.setAttribute('aria-label',title)
+  heading.append(el('h2',title),close)
+  dialog.append(heading)
+  return dialog
 }

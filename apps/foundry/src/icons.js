@@ -1,0 +1,14 @@
+const paths = {
+  combat:'M13 2 4 14h7l-1 8 10-13h-8z', expertise:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
+  independent:'M4 5h7v7H4z M13 13h7v7h-7z M7 12v5h6', flaws:'m13 2-4 8 5 3-4 9 M4 3h16v18H4z', effects:'m12 2 2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z',
+  build:'m3 19 1-5L16 2l5 5L9 19l-6 1z M13 5l5 5', details:'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h7',
+  health:'M12 21 3 12C-2 4 7 0 12 7c5-7 14-3 9 5z', stamina:'M2 13h5l3-9 4 16 3-8h5',
+  chevron:'m9 5 7 7-7 7', die:'m12 2 10 7-3 10-7 3-8-4L2 8z M2 8l10 2 10-1 M12 10v12',
+  moon:'M20 15a9 9 0 0 1-11-12A9 9 0 1 0 20 15z', sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  damage:'M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z', wealth:'M3 7c0-4 17-4 17 0s-17 4-17 0z M3 7v5c0 4 17 4 17 0V7 M3 12v5c0 4 17 4 17 0v-5',
+  bane:'m5 7 7 7 7-7 M5 13l7 7 7-7', boon:'m5 11 7-7 7 7 M5 17l7-7 7 7',
+  mark:'M6 3h12v18l-6-4-6 4z', close:'m6 6 12 12 M6 18 18 6', sliders:'M3 7h6m5 0h7 M3 17h11m5 0h2 M9 4v6m6 4v6',
+}
+export function icon(key) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[key] + '"/></svg>'
+}

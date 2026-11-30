@@ -47,7 +47,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 The approved redesign is available in the development build for Foundry v14 Build 370.
 
 - Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve an effect** on the resulting chat card opens a recipient and amount picker.
-- The header shows Health and Stamina. The resource panel adjusts Damage, AP and Wealth. At narrow widths, open **Resources and active effects** above the tab content.
+- The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
 - **Build** manages the Actor’s package, Universal Skills, budgets and embedded Items. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save build** to commit a draft.

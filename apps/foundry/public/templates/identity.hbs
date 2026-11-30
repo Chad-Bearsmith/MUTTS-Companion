@@ -1,0 +1,11 @@
+<header class="identity mutts-identity">
+  {{#if portrait}}<img class="portrait" src="{{portrait}}" alt="Portrait of {{name}}">{{/if}}
+  <div class="byline"><span class="overline">{{kind}}</span><h1>{{name}}</h1>
+    {{#if parentName}}<p><button type="button" data-owner>← {{parentName}}</button></p>{{else}}{{#if profile}}<p>{{profile}}</p>{{/if}}{{/if}}
+  </div>
+  {{#if universals.length}}<div class="universals">{{#each universals}}
+    <button type="button" class="universal" data-roll="{{id}}" title="Inspect or roll {{name}}">
+      <span class="stat-label"><i data-icon="{{id}}"></i>{{name}}</span><b class="stat-value">{{total}}</b><small>Base {{base}}{{#if change}} · {{change}}{{/if}}</small>
+    </button>{{/each}}</div>{{/if}}
+</header>
+<nav class="sheet-tabs" aria-label="Sheet sections">{{#each tabs}}<button type="button" data-page="{{this}}"><i data-icon="{{this}}"></i>{{this}}</button>{{/each}}</nav>

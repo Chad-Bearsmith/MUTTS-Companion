@@ -1,13 +1,14 @@
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { captureSheetState, restoreSheetState } from './sheet-state.js'
+import { captureSheetState, restoreSheetState, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
 import { skillBase, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { entryCard, railView, skillList } from './sheet-model.js'
+import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
-import { actorBackup, adjusted, adjustTracker, setImprovement, applyResource, conditionGroups, thresholds, conditionControls, recover } from './play.js'
+import { actorBackup, adjusted, adjustTracker, setImprovement, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
 import { button, choose, el, field } from './controls.js'
 import { tagEditor } from './tag-editor.js'
@@ -30,6 +31,16 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   draft = null
   childId = null
   dirty = false
+  expanded = new Set()
+  queries = new Map()
+  showSummary = false
+  editRoot = false
+
+  _initializeApplicationOptions(options) {
+    const item = options.document
+    const independent = item?.actor && item.type === 'skill' && item.system.portable && readItem(item).entry.function === 'Independent'
+    return super._initializeApplicationOptions(independent ? playWindow(options) : options)
+  }
 
   async _renderHTML() {
     const item = this.document
@@ -47,13 +58,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
-    let play
-    if (playable) {
-      const base = statistics(entry,backup).value
-      play = {base:base ?? '—',health:adjusted(base,health,state.effects).total ?? '—',defeated:state.defeated,
-        defeat:thresholds(item,record,state,entry).defeat ?? '—',effects:conditionGroups(state.effects),
-        resources:[{key:'damage',name:'Damage',value:state.damage},...(state.ap === null ? [] : [{key:'ap',name:'Action Points',value:state.ap}])]}
-    }
+    const children = [...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? [])]
+    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,packs:backup.contentPacks,state,editable:this.isEditable})) : []
+    const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
+    const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
+    const base = playable ? statistics(entry,backup).value : null
     function roll(skill) {
       rollDialog(item.actor,skill.universal ? 'Health' : skill.name,context => {
         const current = actorBackup(item.actor)
@@ -65,69 +74,85 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         return {base,...adjusted(base,recipient,entityPlay(current.characters[0].play,currentEntry.id).effects,context)}
       })
     }
-    const shell = el('div')
-    shell.innerHTML = await globalThis.foundry.applications.handlebars.renderTemplate('systems/mutts/templates/item.hbs',{
-      name:item.name,image:entry.entity?.art ?? item.img,kind:entry.function ?? 'Flaw',owner:item.actor?.name,tabs,play,editable:this.isEditable
+    const root = await sheetElement('item',{
+      name:item.name,portrait:playable ? entry.entity?.art : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
+      parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
+      universals:playable ? [stat('health','Health',base,adjusted(base,health,state.effects).total)] : [],
+      ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,points:entry.buildPoints ?? '—',
+      invested:entry.entity?.skills.reduce((n,s) => n+(s.buildPoints ?? 0),0),
+      groups:['Skills','Flaws'].map(title => ({title,openLabel:this.isEditable ? 'Edit '+title.slice(0,-1) : 'View details',entries:cards.filter(c => c.flaw === (title === 'Flaws'))}))
     })
-    const root = shell.firstElementChild
+    const sync = () => {
+      for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
+      if (list) syncList(root,this.expanded,this.queries.get(this.page) ?? '')
+      root.querySelector('aside')?.classList.toggle('open',this.showSummary)
+      root.querySelector('[data-summary]')?.setAttribute('aria-expanded',String(this.showSummary))
+    }
+    sync()
+    root.oninput = event => {
+      if (event.target.dataset.search) { this.queries.set(this.page,event.target.value); sync() }
+    }
     root.onclick = async event => {
       const control = event.target.closest('button')
       if (!control) return
+      const data = control.dataset
       try {
-        if (control.hasAttribute('data-health')) roll(health)
-        if (control.dataset.resource) {
-          control.disabled = true
-          await applyResource(item,control.dataset.resource,Number(control.dataset.delta))
+        if (data.page || data.jump || data.open || 'editRoot' in data) {
+          this.page = data.page ?? data.jump ?? 'Build'
+          if (data.jump) this.showSummary = false
+          this.childId = data.open ?? null
+          this.editRoot = 'editRoot' in data
+          await this.render()
         }
-        if (control.hasAttribute('data-recover')) await recover(item)
+        if ('owner' in data) await item.actor.sheet.render({force:true})
+        if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
+        if (data.expand) { if (this.expanded.has(data.expand)) this.expanded.delete(data.expand); else this.expanded.add(data.expand); sync() }
+        if (data.roll) roll(data.roll === 'health' ? health : children.find(s => s.id === data.roll))
+        if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)
+        if ('place' in data) await placeAtViewCenter(item)
+        if (data.counter) await adjustTracker(item,data.counter,Number(data.delta))
+        if (data.spend) {
+          await applyResource(state.ap === null ? item.actor : item,'ap',-1)
+          if (state.ap === null) await this.render()
+        }
+        if (data.mark) await setImprovement(item,children.find(s => s.id === data.mark),cards.find(c => c.id === data.mark).marked ? null : 'pending')
+        if (data.resource) {
+          control.disabled = true
+          const parent = 'parentAp' in data
+          await applyResource(parent ? item.actor : item,data.resource,Number(data.delta))
+          if (parent) await this.render()
+        }
+        if ('recover' in data) await recover(item)
       } catch (error) { globalThis.ui.notifications.error(error.message) }
       finally { if (control.dataset.resource) control.disabled = false }
     }
     const body = root.querySelector('[data-body]')
-    const refresh = () => this.render()
-    for (const tab of root.querySelectorAll('[data-tab]')) {
-      tab.setAttribute('aria-current',String(tab.dataset.tab === this.page ? 'page' : 'false'))
-      tab.onclick = () => { this.page = tab.dataset.tab; this.childId = null; refresh() }
-    }
-    if (this.page === 'Build') {
+    if (this.page === 'Build' && !buildOverview) {
       const controls = el('fieldset')
       controls.disabled = !this.isEditable
       body.append(controls)
       await this.builder(controls,backup)
     } else if (this.page === 'Details') {
-      body.append(el('h2',entry.name),el('p',entry.description || 'No description entered.'))
-      if (item.isOwner) body.append(button('Place token at view center',() => placeAtViewCenter(item)))
-    } else {
-      if (this.page === 'Effects') {
-        const controls = el('fieldset')
-        controls.dataset.effects = ''
-        controls.disabled = !this.isEditable
-        body.append(controls)
-        conditionControls(controls,item,entry.entity?.skills ?? [],entry)
-      }
-      else {
-        const skills = this.page === 'Flaws' ? entry.entity?.flaws : entry.entity?.skills.filter(s => (s.function === 'Expertise') === (this.page === 'Expertise'))
-        body.append(el('h2',this.page === 'Flaws' ? 'Flaws' : this.page+' Skills'))
-        if (this.page !== 'Flaws') body.append(button('Untrained Skill Roll',() => rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)))
-        for (const child of skills ?? []) {
-          const stats = statistics(child,backup)
-          const card = el('article')
-          card.className = 'mutts-card'
-          const value = stats.fixed ? stats.value : adjusted(stats.value,child,state.effects).total
-          card.append(el('b',child.name),el('small',(child.function ?? 'Flaw')+' · '+stats.label+' '+(value ?? '—')),el('p',child.description),el('p',child.tags.map(tagDisplayName).join(' · ')))
-          if (item.isOwner && child.function) {
-            const mark = state.improvement.find(m => m.skillId === child.id)
-            if (mark?.status !== 'resolved') card.append(button(mark ? 'Clear Improvement mark' : 'Mark for Improvement',() => setImprovement(item,child,mark ? null : 'pending')))
-            for (const t of state.trackers.filter(t => t.skillId === child.id)) card.append(el('span',t.name+' · '+t.count),
-              button('Spend charge',() => adjustTracker(item,t.id,-1)),button('Restore charge',() => adjustTracker(item,t.id,1)))
-            if (!stats.fixed) card.append(button(state.ap === null ? 'Spend 1 parent AP' : 'Spend 1 AP',() => applyResource(state.ap === null ? item.actor : item,'ap',-1)))
-          }
-          if (!stats.fixed) card.append(button('Roll',() => roll(child)))
-          card.append(button('Open builder',() => { this.childId = child.id; this.page = 'Build'; refresh() }))
-          body.append(card)
-        }
-        if (!skills?.length) body.append(el('p','No entries in this section.'))
-      }
+      body.append(el('h2','Independent details'))
+      const description = field(body,'Description',this.draft.description,'textarea')
+      description.disabled = !this.isEditable
+      description.oninput = () => { this.draft.description = description.value; this.dirty = true }
+      if (this.isEditable) body.append(button('Save description',async () => {
+        if (!item.isOwner) throw new Error('This Item is read-only.')
+        const latest = readItem(item).entry
+        if (latest.description !== JSON.parse(this.original).description) throw new Error('The description changed in another edit.')
+        const stored = JSON.parse(item.system.portable)
+        stored.entry.description = description.value
+        await item.update({'system.portable':JSON.stringify(stored)})
+        this.original = JSON.stringify({...JSON.parse(this.original),description:description.value})
+        this.dirty = JSON.stringify(this.draft) !== this.original
+      }))
+    } else if (this.page === 'Effects') {
+      const controls = el('fieldset')
+      controls.dataset.effects = ''
+      controls.disabled = !this.isEditable
+      body.append(el('h2','Effects'),controls)
+      conditionControls(controls,item,entry.entity?.skills ?? [],entry)
     }
     return {root,scroll:this.element?.querySelector('.mutts-pane')?.scrollTop ?? 0}
   }
