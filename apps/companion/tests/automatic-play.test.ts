@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { conditions as catalog, manifest, tagFiles } from '@mutts/data'
 import { test } from 'node:test'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { boundName, effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -11,10 +11,8 @@ import { loadConditionReference } from '@mutts/core/library/condition-reference'
 import { loadReferencePack, tagSnapshot } from '@mutts/core/library/reference'
 import { modifiedTotal } from '@mutts/core/library/skill-totals'
 
-const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../packages/data/${file}`, import.meta.url), 'utf8'))
-const manifest = read('manifest.json')
-const pack = loadReferencePack(manifest, Object.fromEntries(manifest.files.map((file: string) => [file, read(file)])))
-const conditions = loadConditionReference(read('conditions/reference.json'))
+const pack = loadReferencePack(manifest, tagFiles)
+const conditions = loadConditionReference(catalog)
 const pin = { packId: conditions.id, contentVersion: conditions.contentVersion, rulesRevision: conditions.rulesRevision }
 const key = packLockKey(pin)
 

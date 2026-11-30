@@ -18,24 +18,40 @@ Use React, strict TypeScript and Vite, with plain CSS, browser-native IndexedDB,
 
 UI components call application operations such as save build, adjust tracker and restore backup. Domain types and pure formatting, rule and validation functions are independent of the UI, IndexedDB and service worker. The persistence adapter handles transactions and revisions. Add narrowly scoped rule functions with source citations and tests as each mechanic is approved. Structural validation covers file shape, value types and references. A manual character remains labeled as manually entered even after it passes structural validation.
 
-Repository layout at Companion build `[v.40]`. The [roadmap](ROADMAP.md) describes the planned extraction of shared mechanics and data.
+Repository layout at Companion build `[v.41]`. Both shared packages expose ES modules through npm workspaces. An app bundles the shared code and official data in its own distribution.
 
 ```text
 apps/companion/
   src/app/               React screens, controls and application workflows
-  src/domain/            Character and session records, validation and calculations
-  src/library/           Pack handling, Tag costs, Skill Totals and effects
+  src/domain/            Companion library organization
+  src/library/           Catalog wiring, pack migrations and automatic-play orchestration
   src/storage/           IndexedDB persistence and restore transactions
   src/service-worker.js  App shell cache and update lifecycle
   public/                Manifest and local icons
-  config/                Build, lint and browser test configuration
+  config/                Build and browser test configuration
   tests/                 Unit tests, browser checks and backup fixtures
-data/
+  examples/              Sample custom packs
+packages/core/
+  src/domain/            Build, play, layout and exchange models and validators
+  src/library/           Costs, budgets, totals, modifiers, trackers and pack resolution
+  tests/                 Source examples and mechanics regression tests
+packages/data/
+  index.ts               Bundled catalog entry point
   manifest.json          Core catalog identity and file index
   tags/                  Tag definitions by category and context
   conditions/            Bane and Boon definitions
-  examples/              Sample custom packs
 ```
+
+Consumers import shared functions by package subpath. For example, both applications can construct the same in-memory Tag reference without filesystem or platform access.
+
+```ts
+import { manifest, tagFiles } from '@mutts/data'
+import { loadReferencePack } from '@mutts/core/library/reference'
+
+const reference = loadReferencePack(manifest, tagFiles)
+```
+
+The exchange entry points are `createBackup` and `parseBackup` in `@mutts/core/domain/backup`. Browser file size checks, UTF-8 decoding and download handling belong to the Companion. Its play adapter chooses when to synchronize sources and counters. A Foundry adapter can call the calculation functions with decisions supplied by its user.
 
 ## Character and session model
 

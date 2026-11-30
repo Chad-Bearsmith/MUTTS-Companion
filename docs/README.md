@@ -6,7 +6,7 @@ A mobile-first, offline-first companion for in-person play of MUTTS (Modular Uni
 
 ## Run locally
 
-Use Node.js 24 LTS. Run the following commands from the repository root. The root scripts forward options to the Companion workspace. To build it directly, use `npm run build --workspace mutts-companion`. The standalone site is written to `apps/companion/dist/`.
+Use Node.js 24 LTS. Run the following commands from the repository root. The dev, preview, build and browser test commands target the Companion. Root lint, typecheck and unit checks also cover the shared workspaces. To build it directly, use `npm run build --workspace mutts-companion`. The standalone site is written to `apps/companion/dist/`.
 
 ```sh
 npm ci
@@ -40,7 +40,7 @@ On the phone you plan to use at the table, open the test build once and wait for
 - [ROADMAP.md](ROADMAP.md): incremental implementation and acceptance criteria.
 - [RULES_REVIEW.md](RULES_REVIEW.md): initial questions, examples and regression-test targets; not new rules.
 - [TAG_LIBRARY.md](TAG_LIBRARY.md): proposed Tag catalog, data packs, versioning, editor and implementation requirements.
-- [packages/data/README.md](../packages/data/README.md): reserved location for curated data and contributor workflow.
+- [packages/data/README.md](../packages/data/README.md): official Tag and condition catalogs and contributor workflow.
 - [Original setup and Phase 0 brief](archive/START_HERE.md)
 
 The Companion runs independently of FoundryVTT. The [repository roadmap](ROADMAP.md) covers the planned Foundry system and shared packages.

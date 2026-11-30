@@ -1,6 +1,7 @@
+import { automaticCounters } from '@mutts/core/library/skill-trackers'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { entityPlay } from '@mutts/core/domain/play'
-import type { Effect, EntityPlay, PlayState, SkillTracker } from '@mutts/core/domain/play'
+import type { Effect, EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { skillFunctions } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
@@ -71,32 +72,6 @@ type Conditions = {
 
 function coreId(pack: ReferencePack, tag: ManualTag) {
   return findLinkedTag(pack, tag)?.id
-}
-
-// Independent Tags → Autonomous N. This identifies the separate pool; AP gained remains table-entered.
-export function hasAutonomousTag(pack: ReferencePack, skill: IndependentSkill) {
-  return skill.tags.some((tag) => coreId(pack, tag) === 'independent.autonomous-n')
-}
-
-// Restriction Tags → N Charges; Wealth & Rewards → N Uses; designer decision R13.
-export function automaticCounters(skills: readonly Skill[], trackers: readonly SkillTracker[], pack: ReferencePack) {
-  const prior = new Map(trackers.filter(({ automatic }) => automatic).map((tracker) => [tracker.id, tracker]))
-  const counters = trackers.filter(({ automatic }) => !automatic)
-  for (const skill of skills) {
-    for (const tag of skill.tags) {
-      const definition = coreId(pack, tag)
-      if (definition !== 'restriction.charges' && definition !== 'reward.uses') continue
-      const binding = tagVariableValue(tag, 'N')
-      const n = Number(binding)
-      if (!/^\+?\d+$/.test(binding) || n < 1 || n > 10) continue
-      const id = `auto:${skill.id}/${tag.id}`
-      counters.push({
-        id, name: tagDisplayName(tag), skillId: skill.id, skillName: skill.name, automatic: true, resetTo: n,
-        count: Math.min(prior.get(id)?.count ?? n, n), scope: definition === 'restriction.charges' ? 'Combat or scene' : 'Persistent',
-      })
-    }
-  }
-  return counters
 }
 
 function sourceCondition(tag: ManualTag, kind: Effect['kind'], pack: ReferencePack, catalog: Conditions) {

@@ -12,9 +12,15 @@
     "dev": "npm run dev --workspace mutts-companion --",
     "build": "npm run build --workspace mutts-companion --",
     "preview": "npm run preview --workspace mutts-companion --",
-    "lint": "npm run lint --workspace mutts-companion && eslint --config apps/companion/config/eslint.config.js packages",
+    "lint": "eslint apps/companion packages",
     "typecheck": "npm run typecheck --workspace @mutts/core && npm run typecheck --workspace mutts-companion --",
     "test": "npm test --workspace @mutts/core && npm test --workspace mutts-companion --",
     "test:browser": "npm run test:browser --workspace mutts-companion --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "typescript-eslint": "^8.0.0"
   }
 }

@@ -23,15 +23,15 @@ At the unmodified migration base, lint, typecheck and the production build passe
 
 ## Phase 2 — move the Companion to an npm workspace
 
-Companion build `[v.40]` lives in the `apps/companion/` npm workspace. The root commands delegate to that workspace and Pages publishes its `dist/` directory. The official data stays in the root `data/` directory pending Phase 3. See the [Companion development instructions](../apps/companion/AGENTS.md).
+Companion build `[v.40]` lives in the `apps/companion/` npm workspace. The root commands delegate to that workspace and Pages publishes its `dist/` directory. See the [Companion development instructions](../apps/companion/AGENTS.md).
 
 The upgrade check served the pre-move `[v.39]` and workspace `[v.40]` production artifacts at the same `/MUTTS-Companion/` path in Chromium. The new worker activated offline. The manifest identity, worker scope, bookmarked sheet URL and IndexedDB version 3 were preserved. An unsaved draft in a second tab survived the update and could be saved. A library export after reopening offline preserved the complex fixture and its embedded pack. [Public Companion site](https://chad-bearsmith.github.io/MUTTS-Companion/)
 
 ## Phase 3 — extract common data and mechanics
 
-Move official Tag and condition records to `packages/data/`. Preserve IDs, content versions, rules revisions, contexts, attribution and source-text tests. Replace the Vite-specific Tag glob with a portable manifest-indexed export. Each app bundles its own copy at build time.
+Build `[v.41]` consumes `@mutts/data` for both official catalogs. The manifest, 18 category files and condition reference retain their original contents, version pins and attribution. Static ES module imports bundle the catalogs for offline use. The catalog suite reconciles the public export with the manifest, files and rulebook. Custom pack examples live with the Companion.
 
-Extract portable models, validators, pack resolution, character exchange and proven calculations into `packages/core/` in small batches. Keep React, DOM, storage, Foundry globals, Node I/O and bundler APIs in their adapters. Separate the JSON codec from file handling. Extract calculations from UI callbacks and automatic-play orchestration only as their inputs, overrides and existing behavior are covered. Switch the Companion to each batch immediately and compare against the baseline.
+`@mutts/core` owns the platform-independent character, sheet, play and pack contracts, backup JSON codec, validators, and tested rules calculations. Its source typechecks with ECMAScript types alone. The Companion supplies the catalog and current inputs to those functions. Browser file decoding, IndexedDB, local library actions, import previews and automatic-play synchronization stay in the Companion. Shared and Companion tests run from the repository root.
 
 ## Phase 4 — Foundry installation and character exchange
 

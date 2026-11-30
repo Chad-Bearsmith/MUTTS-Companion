@@ -24,32 +24,16 @@ Schema 2 Content Packs can supply `sheetTypes` alongside `tags` and `conditions`
 
 ## 1. Repository layout and authority
 
-Keep official data separate from application code, in GitHub. Bundle it into the PWA for offline use. The repository is the canonical distribution source, not a runtime API. A proposed initial layout (filenames may be refined in Phase 0):
+Keep official data separate from application code, in GitHub. Bundle it into the PWA for offline use. The repository is the canonical distribution source, not a runtime API. Applications import the official records from `@mutts/data`.
 
 ```text
 packages/data/
-  README.md
-  manifest.json
-  tags/
-    function.json
-    trigger.json
-    opposition.json
-    effect.json
-    damage.json
-    bane.json
-    boon.json
-    unique.json
-    restriction.json
-    range.json
-    independent.json
-    expertise.json
-    flaw.json
-  conditions/
-    reference.json
-  packages/
-    character-creation.json
-apps/companion/src/   # Companion application and current mechanics
-apps/companion/tests/ # catalog, rule and migration tests
+  index.ts                Static imports and catalog exports
+  manifest.json           Ordered index of Tag category files and pack metadata
+  tags/                   Official definitions in their Skill, Flaw and Reward contexts
+  conditions/reference.json
+packages/core/src/        Shared validators, models and calculations
+apps/companion/examples/  Custom packs used by the Companion editor
 ```
 
 Include Reward Tag variants and Flaw-specific Bane Tags with explicit contexts, whether in category files or separate source-indexed files. Keep the Bane/Boon applied by a Tag distinct from its ongoing condition definition. Do not omit the Flaw Function Tag or collapse multiple context-dependent definitions just because their display names match. Creation packages with XXX remain undefined, not invented.

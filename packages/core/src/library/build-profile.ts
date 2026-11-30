@@ -1,3 +1,4 @@
+import { universalTotal } from './skill-totals.ts'
 import type { CharacterSheet, Skill } from '../domain/sheet.ts'
 
 // Character Creation Packages, Basic Enemy Build Points, and Flaw Points.
@@ -30,5 +31,39 @@ export function allocateBuildBP(sheet: CharacterSheet, caps: { expertise?: numbe
       general: caps.general - general, flaws: earned - flaws,
     },
     uncovered: invested - expertise - defend - general - flaws,
+  }
+}
+
+
+// Enemy Rules → Basic Enemy Build Points.
+const basicBudgets = {
+  Foe: { universal: 100, min: 20, max: 80, expertise: 100, general: 300, skillMax: 100, flaws: 100 },
+  Elite: { universal: 125, min: 25, max: 100, expertise: 125, general: 500, skillMax: 125, flaws: 250 },
+  Boss: { universal: 150, min: 30, max: 120, expertise: 150, general: 750, skillMax: 150, flaws: 450 },
+}
+
+// Character Creation Packages → Flexible Basic Package and Well-Rounded Basic Package.
+export function characterBudget(sheet: CharacterSheet) {
+  const flexible = sheet.creationPackage === 'Flexible Basic Package'
+  if (!flexible && sheet.creationPackage !== 'Well-Rounded Basic Package') return undefined
+  return buildBudget(sheet, { universal: 100, expertise: flexible ? 0 : 200, defend: flexible ? 0 : 100,
+    general: flexible ? 600 : 300, flaws: 200 })
+}
+
+export function enemyBudget(sheet: CharacterSheet) {
+  const profile = sheet.enemyProfile ?? { tier: 'Basic', threat: 'Foe' }
+  if (profile.tier !== 'Basic') return undefined
+  return buildBudget(sheet, { ...basicBudgets[profile.threat] })
+}
+
+type BudgetCaps = { universal: number; expertise: number; defend?: number; general: number; flaws: number }
+
+function buildBudget<Caps extends BudgetCaps>(sheet: CharacterSheet, caps: Caps) {
+  const pools = allocateBuildBP(sheet, caps)
+  const universal = (universalTotal(sheet.health) ?? 0) + (universalTotal(sheet.stamina) ?? 0)
+  return {
+    caps, pools, universal,
+    universalRemaining: Math.max(0, caps.universal - universal),
+    overBudget: pools.uncovered + Math.max(0, universal - caps.universal),
   }
 }
