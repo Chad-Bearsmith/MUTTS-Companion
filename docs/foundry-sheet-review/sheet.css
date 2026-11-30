@@ -158,3 +158,12 @@ dialog .breakdown {margin:10px 0}
 @media(max-height:530px) and (min-width:661px) {body {padding:0}.window {height:100dvh;max-height:none}.identity {padding:7px 18px}.portrait {height:48px;width:48px}h1 {font-size:30px}}
 .tag {font-size:11px}
 .group-head h3 {font-size:11px}
+
+.roll-tools {display:flex;flex-wrap:wrap;gap:6px}
+.heading:has(.roll-tools) {flex-wrap:wrap}
+.tabs {overflow-x:auto}
+.tabs button {flex-shrink:0}
+.scene-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:12px}
+.scene-grid button {min-height:44px;font-size:10px;padding:3px;border-radius:0}
+.scene-grid button[draggable=true],#token-palette {background:var(--soft);color:var(--accent);cursor:grab}
+#token-palette {padding:2px 5px;border-radius:4px}

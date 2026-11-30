@@ -40,6 +40,19 @@ sheet.skills = [
   skill('map', 'Cartography', 'Expertise', 85, 'Draw and interpret field maps.', ['expertise.limited']),
   skill('knots', 'Survey knots', 'Expertise', 60, 'Tie and inspect knots used in field surveys.', ['expertise.specific']),
 ]
+const bane = reference.tags.find(t => t.id === 'flaw-bane.amplify-fatigue')
+sheet.flaws.push({
+  id: 'overextended', name: 'Overextended', description: 'Long days in the field take their toll.',
+  flawPoints: 50, magnitude: null, tags: [], bane: {
+    id: 'overextended-bane', label: bane.label, category: bane.category, variables: [],
+    reference: { ...pin(reference.manifest), definitionId: bane.id, snapshot: tagSnapshot(bane, reference.manifest.source.attribution) },
+  },
+})
+partner.entity.skills.push(skill('relay', 'Guide the crossing', 'Action', 65, 'Lead someone across the crossing.', ['effect.move','range.same-zone']))
+const partnerFlaw = structuredClone(sheet.flaws[0])
+Object.assign(partnerFlaw, { id: 'partner-strain', name: 'Overworked', description: 'Crossing after crossing wears the partner down.' })
+partnerFlaw.bane.id = 'partner-strain-bane'
+partner.entity.flaws.push(partnerFlaw)
 const charges = sheet.skills.find(s => s.id === 'aid').tags.find(t => t.reference.definitionId === 'restriction.charges')
 charges.variables = [{ name: 'N', value: '3' }]
 charges.creditConfirmed = true
@@ -54,11 +67,11 @@ play.root.effects = [
   condition('pack', 'condition.bane.fatigue', 'Heavy pack', 2, 4),
   condition('dawn', 'condition.boon.boost-initiative', 'Early start', 3, 3),
 ]
-play.independent = [{ id: partner.id, state: { ...emptyPlay().root, ap: null, damage: 4 } }]
+play.independent = [{ id: partner.id, state: { ...emptyPlay().root, ap: null, damage: 4, effects: [condition('river','condition.bane.fatigue','River crossing',1,null)] } }]
 play.root.improvement = [{ skillId: 'traverse', name: 'Traverse', status: 'pending' }]
 export function readTotal(entry, context = 'ordinary', scope = play.root) {
   const independent = entry.function === 'Independent'
-  if (independent) scope = play.independent[0].state
+  if (independent) scope = play.independent.find(session => session.id === entry.id).state
   const base = entry.universal ? sheetUniversalTotal(sheet, entry.id) : skillBase(entry, skillCost(reference, entry), sheet)
   if (entry.function === 'Passive') return { base: base.magnitude, total: base.magnitude, modifiers: [] }
   const value = entry.universal ? base : base.total
@@ -66,10 +79,12 @@ export function readTotal(entry, context = 'ordinary', scope = play.root) {
     scope.effects, packLockKey(pin(catalog)), context) }
 }
 export const universals = ['health', 'stamina'].map(id => ({ id, universal: true, name: id[0].toUpperCase() + id.slice(1) }))
-export function limits() {
+export function limits(owner) {
+  if (owner) return effectiveThresholds(play.independent.find(s => s.id === owner.id).state, readTotal(owner))
   return effectiveThresholds(play.root, ...universals.map(entry => readTotal(entry)), sheet)
 }
-export function changeResource(key, delta) {
-  play.root[key] = Math.max(0, play.root[key] + delta)
-  play.root = applyDefeatThreshold(play.root, limits().defeat)
+export function changeResource(key, delta, owner) {
+  const state = owner ? play.independent.find(s => s.id === owner.id).state : play.root
+  if (state[key] === null) return
+  Object.assign(state, applyDefeatThreshold({ ...state, [key]: Math.max(0, state[key] + delta) }, limits(owner).defeat))
 }
