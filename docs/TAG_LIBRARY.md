@@ -48,8 +48,8 @@ data/
     reference.json
   packages/
     character-creation.json
-src/                  # application and rules engine (later)
-tests/                # catalog, rule and migration tests (later)
+apps/companion/src/   # Companion application and current mechanics
+apps/companion/tests/ # catalog, rule and migration tests
 ```
 
 Include Reward Tag variants and Flaw-specific Bane Tags with explicit contexts, whether in category files or separate source-indexed files. Keep the Bane/Boon applied by a Tag distinct from its ongoing condition definition. Do not omit the Flaw Function Tag or collapse multiple context-dependent definitions just because their display names match. Creation packages with XXX remain undefined, not invented.

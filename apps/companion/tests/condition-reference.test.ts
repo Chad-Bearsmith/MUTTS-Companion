@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { findConditions, loadConditionReference } from '../src/library/condition-reference.ts'
 
-const json = JSON.parse(readFileSync(new URL('../data/conditions/reference.json', import.meta.url), 'utf8'))
+const json = JSON.parse(readFileSync(new URL('../../../data/conditions/reference.json', import.meta.url), 'utf8'))
 const reference = loadConditionReference(json)
 
 test('the condition catalog preserves the full Banes & Boons chapter and its source revision', () => {
-  const rules = readFileSync(new URL('../docs/RULES.md', import.meta.url), 'utf8')
+  const rules = readFileSync(new URL('../../../docs/RULES.md', import.meta.url), 'utf8')
   assert.equal(reference.rulesRevision, `sha256:${createHash('sha256').update(rules).digest('hex')}`)
   const chapter = rules.split('\n# Banes & Boons\n')[1].split(/\n# /)[0]
   const plain = (text: string) => text.replaceAll('\\[', '[').replaceAll('\\]', ']')

@@ -6,7 +6,7 @@ A mobile-first, offline-first companion for in-person play of MUTTS (Modular Uni
 
 ## Run locally
 
-Use Node.js 24 LTS.
+Use Node.js 24 LTS. Run the following commands from the repository root. The root scripts forward options to the Companion workspace. To build it directly, use `npm run build --workspace mutts-companion`. The standalone site is written to `apps/companion/dist/`.
 
 ```sh
 npm ci

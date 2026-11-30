@@ -18,28 +18,23 @@ Use React, strict TypeScript and Vite, with plain CSS, browser-native IndexedDB,
 
 UI components call application operations such as save build, adjust tracker and restore backup. Domain types and pure formatting, rule and validation functions are independent of the UI, IndexedDB and service worker. The persistence adapter handles transactions and revisions. Add narrowly scoped rule functions with source citations and tests as each mechanic is approved. Structural validation covers file shape, value types and references. A manual character remains labeled as manually entered even after it passes structural validation.
 
-Proposed layout for later phases. The Phase 3 data directories are shown to establish the boundary between code and curated definitions.
+Repository layout at Companion build `[v.40]`. The [roadmap](ROADMAP.md) describes the planned extraction of shared mechanics and data.
 
 ```text
-src/
-  app/                   Navigation, screen state and application operations
-  ui/
-    characters/          Character library and backup entry points
-    play/                Table view, effect and tracker controls
-    build/               Character, Skill and Flaw editing
-    system/              Reference and pack management in Phase 3
-  domain/                Character and session types, label formatting, approved rules
-  library/               Pack types, validation and exact reference resolution
-  storage/               IndexedDB, backup envelope and structural migrations
-public/                  Manifest and local icons
-src/service-worker.ts    App shell cache and lifecycle
-data/                    Repository-controlled core source
-  README.md
-  manifest.json
-  tags/                  Category files, with explicit Flaw and Reward contexts
+apps/companion/
+  src/app/               React screens, controls and application workflows
+  src/domain/            Character and session records, validation and calculations
+  src/library/           Pack handling, Tag costs, Skill Totals and effects
+  src/storage/           IndexedDB persistence and restore transactions
+  src/service-worker.js  App shell cache and update lifecycle
+  public/                Manifest and local icons
+  config/                Build, lint and browser test configuration
+  tests/                 Unit tests, browser checks and backup fixtures
+data/
+  manifest.json          Core catalog identity and file index
+  tags/                  Tag definitions by category and context
   conditions/            Bane and Boon definitions
-  packages/              Specified creation packages only
-tests/                   Persistence, backup, domain and catalog fixtures by phase
+  examples/              Sample custom packs
 ```
 
 ## Character and session model

@@ -15,7 +15,7 @@ Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [
 
 ## Phase 1 — capture the existing Companion
 
-The fixed JSON files in [tests/fixtures/backups](../tests/fixtures/backups) are migration inputs. The original schema 1 writer at `c1c1466` produced the simple export. The schema 18 writer at `4c7122c` produced a character with an embedded custom layout pack and field value, a linked official Tag on a subordinate Skill, Independent play state, and distinct Static and temporary effects with the same condition ID. These records exercise storage semantics, independent of any ruling on using the sample character in play.
+The fixed JSON files in [Companion backup fixtures](../apps/companion/tests/fixtures/backups) are migration inputs. The original schema 1 writer at `c1c1466` produced the simple export. The schema 18 writer at `4c7122c` produced a character with an embedded custom layout pack and field value, a linked official Tag on a subordinate Skill, Independent play state, and distinct Static and temporary effects with the same condition ID. These records exercise storage semantics, independent of any ruling on using the sample character in play.
 
 Run `npm ci` on Node 24, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:browser`. The backup checks read the fixed files, and the browser suite exercises offline restore, an IndexedDB upgrade, phone-width layouts, and the Pages service-worker update with an unsaved draft. A physical-device playtest remains open. [Playtest steps](README.md#tabletop-playtest)
 
@@ -23,9 +23,9 @@ At the unmodified migration base, lint, typecheck and the production build passe
 
 ## Phase 2 — move the Companion to an npm workspace
 
-Move the working PWA to `apps/companion/` in a mechanical change. Preserve the root npm entry points, existing lockfile workflow and public Companion build labels. Adjust Vite's README and asset lookups, the browser tests' working paths and the Pages artifact directory. Put Companion-specific development instructions alongside the app and keep shared instructions in the root AGENTS.md.
+Companion build `[v.40]` lives in the `apps/companion/` npm workspace. The root commands delegate to that workspace and Pages publishes its `dist/` directory. The official data stays in the root `data/` directory pending Phase 3. See the [Companion development instructions](../apps/companion/AGENTS.md).
 
-Accept the move after upgrading a profile seeded with the pre-move build at the case-sensitive `/MUTTS-Companion/` path. Verify bookmarks, manifest identity/start URL/scope, `sw.js` scope, cache update, an open draft, saved library, packs and offline reopen. Retain the IndexedDB database `mutts-companion`, version 3 and existing stores for this move. Publish the Companion artifact to the [existing Pages site](https://chad-bearsmith.github.io/MUTTS-Companion/).
+The upgrade check served the pre-move `[v.39]` and workspace `[v.40]` production artifacts at the same `/MUTTS-Companion/` path in Chromium. The new worker activated offline. The manifest identity, worker scope, bookmarked sheet URL and IndexedDB version 3 were preserved. An unsaved draft in a second tab survived the update and could be saved. A library export after reopening offline preserved the complex fixture and its embedded pack. [Public Companion site](https://chad-bearsmith.github.io/MUTTS-Companion/)
 
 ## Phase 3 — extract common data and mechanics
 

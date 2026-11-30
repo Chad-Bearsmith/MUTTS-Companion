@@ -6,9 +6,9 @@ import type { ContentPack } from '../src/library/content-pack.ts'
 import { reviewCharacterPacks } from '../src/library/character-packs.ts'
 import { belongsToList, listPlacement } from '../src/domain/sheet-layout.ts'
 
-const example = JSON.parse(readFileSync(new URL('../data/examples/content-pack.json', import.meta.url), 'utf8'))
-const core = JSON.parse(readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'))
-const conditions = JSON.parse(readFileSync(new URL('../data/conditions/reference.json', import.meta.url), 'utf8'))
+const example = JSON.parse(readFileSync(new URL('../../../data/examples/content-pack.json', import.meta.url), 'utf8'))
+const core = JSON.parse(readFileSync(new URL('../../../data/manifest.json', import.meta.url), 'utf8'))
+const conditions = JSON.parse(readFileSync(new URL('../../../data/conditions/reference.json', import.meta.url), 'utf8'))
 const environment = {
   rulesRevision: core.rulesRevision,
   availablePacks: [core, conditions].map(({ id, contentVersion, rulesRevision }) =>
@@ -150,7 +150,7 @@ test('character picks exact dependencies and preserves version locks from linked
 })
 
 test('the downloadable schema 7 sample supports both bases and rejects extra or conflicting layout definitions', () => {
-  const file = new URL('../data/examples/sheet-layout-pack.json', import.meta.url)
+  const file = new URL('../../../data/examples/sheet-layout-pack.json', import.meta.url)
   const sample = JSON.parse(readFileSync(file, 'utf8'))
   const validated = validateContentPack(sample)
   assert.deepEqual(validated.sheetTypes?.map(({ base }) => base), ['character', 'enemy'])
@@ -193,7 +193,7 @@ test('the downloadable schema 7 sample supports both bases and rejects extra or 
 })
 
 test('the current schema accepts mixed field order and numeric formulas but rejects dangling and circular references', () => {
-  const example = JSON.parse(readFileSync(new URL('../data/examples/sheet-layout-pack.json', import.meta.url), 'utf8'))
+  const example = JSON.parse(readFileSync(new URL('../../../data/examples/sheet-layout-pack.json', import.meta.url), 'utf8'))
   const pack = validateContentPack(example)
   assert.equal(pack.schemaVersion, 7)
   const notes = example.sheetTypes[0].layout.sections.find(({ id }: { id: string }) => id === 'table-notes')

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { createBackup, parseBackup } from '../../src/domain/backup'
 
-const examplePath = new URL('../../data/examples/content-pack.json', import.meta.url)
+const examplePath = new URL('../../../../data/examples/content-pack.json', import.meta.url)
 
 async function preview(page: Page, pack: unknown) {
   await page.getByLabel('Content Pack File').setInputFiles({

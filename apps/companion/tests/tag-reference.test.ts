@@ -8,11 +8,11 @@ import { flawWarnings, skillWarnings } from '../src/library/build-warnings.ts'
 import { incompatibleTags, requiredTags } from '../src/library/core-build-rules.ts'
 import type { ManualTag, Skill } from '../src/domain/sheet.ts'
 
-const data = new URL('../data/', import.meta.url)
+const data = new URL('../../../data/', import.meta.url)
 const fileIndex = readdirSync(new URL('tags/', data)).map((name) => `tags/${name}`)
 const files = Object.fromEntries(fileIndex.map((path) => [path, JSON.parse(readFileSync(new URL(path, data), 'utf8'))]))
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', data), 'utf8'))
-const rules = readFileSync(new URL('../docs/RULES.md', import.meta.url), 'utf8')
+const rules = readFileSync(new URL('../../../docs/RULES.md', import.meta.url), 'utf8')
 const pack = loadReferencePack(manifest, files)
 const { tags } = pack
 
@@ -258,7 +258,7 @@ test('the bundled reference loader detects missing files, duplicate IDs and unsu
 })
 
 test('parameterized entries preserve published formulas, contexts, and confirmed bounds', () => {
-  const review = readFileSync(new URL('../docs/RULES_REVIEW.md', import.meta.url), 'utf8')
+  const review = readFileSync(new URL('../../../docs/RULES_REVIEW.md', import.meta.url), 'utf8')
   // docs/RULES_REVIEW.md → Designer decision log R13.
   assert.match(review, /Charges and Uses each allow integer N from 1 through 10, inclusive/)
   for (const [id, factor, context] of [['restriction.charges', 5, 'Skill'], ['reward.uses', 25, 'Reward']]) {

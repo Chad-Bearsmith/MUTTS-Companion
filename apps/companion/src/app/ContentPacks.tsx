@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import examplePackUrl from '../../data/examples/sheet-layout-pack.json?url&no-inline'
+import examplePackUrl from '../../../../data/examples/sheet-layout-pack.json?url&no-inline'
 import { ContentPackError, readContentPack, reviewPackInstallation, versionKey } from '../library/content-pack'
 import type { ContentPack } from '../library/content-pack'
 import { bundledPackEnvironment as environment } from '../library/core'
 import { referenceCost } from '../library/reference'
 import { installContentPack, listInstalledPacks, uninstallContentPack } from '../storage/content-packs'
-import layoutGuideUrl from '../../docs/SHEET_LAYOUTS.md?url&no-inline'
+import layoutGuideUrl from '../../../../docs/SHEET_LAYOUTS.md?url&no-inline'
 import { ReferenceParameters } from './ReferenceParameters'
 
 const SheetLayoutEditor = lazy(() => import('./SheetLayoutEditor').then(({ SheetLayoutEditor }) => ({ default: SheetLayoutEditor })))

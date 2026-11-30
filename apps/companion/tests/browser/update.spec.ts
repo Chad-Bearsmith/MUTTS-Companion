@@ -23,7 +23,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
   const originalHtml = files.get('index.html')?.toString() ?? ''
   const originalWorker = files.get('sw.js')?.toString() ?? ''
   const updatedRevision = 'a'.repeat(64)
-  const versionMatch = (await readFile('README.md', 'utf8')).match(/\[v\.(\d+)\]/)
+  const versionMatch = (await readFile('../../README.md', 'utf8')).match(/\[v\.(\d+)\]/)
   if (!versionMatch) throw new Error('Expected a release version in README.md.')
   const currentLabel = `Latest Version: ${versionMatch[0]}`
   const updatedLabel = `Latest Version: [v.${Number(versionMatch[1]) + 1}]`

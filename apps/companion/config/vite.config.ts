@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 
-const buildVersion = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+const buildVersion = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
   .match(/Current Build: `MUTTS Companion (\[v\.\d+\])`/)?.[1]
 if (!buildVersion) throw new Error('Set the MUTTS Companion build version in README.md.')
 

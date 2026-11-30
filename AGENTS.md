@@ -4,7 +4,7 @@
 
 This repository houses the standalone, genre-agnostic MUTTS Companion PWA and is the planned home of a separately distributable FoundryVTT game system. Follow the approved migration milestones in docs/ROADMAP.md. Keep the common rules and data models independent of React, FoundryVTT, storage, and platform APIs. Both apps use the same versioned official Tag Library. Each app owns its adapter, build, version and distribution.
 
-Automate calculations and bookkeeping. Players and GMs determine target legality, reactions, Skill eligibility, combat resolution and subsequent actions. Keep the Companion usable offline with physical dice. Keep application-specific instructions alongside each app as its workspace is introduced.
+Automate calculations and bookkeeping. Players and GMs determine target legality, reactions, Skill eligibility, combat resolution and subsequent actions. Follow applicable subordinate AGENTS.md files when working in an application workspace.
 
 Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md, docs/TAG_LIBRARY.md and data/README.md before substantial changes. docs/RULES.md is the supplied system's rules authority; the other documents describe proposed software behavior, not replacement mechanics. If a source is contradictory, incomplete, or ambiguous, document the precise section and question in docs/RULES_REVIEW.md and ask the owner before implementing the disputed mechanic. Do not silently fix rule text, invent a missing rule, or reinterpret a rule for convenience. Preserve XXX placeholders. The owner can approve changes explicitly; record them with rationale and update tests and documentation. Continue unrelated work where feasible.
 
@@ -15,10 +15,7 @@ Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md
 - Data-driven where practical: separate Tag definitions from concrete parameterized Tag instances and from rules execution. Use stable IDs, not names, for references. Distinguish similarly named Tags in different contexts. Keep custom names and variables intact.
 - Follow docs/TAG_LIBRARY.md for library architecture. Official definitions must be repository-controlled, versioned, and bundled for offline use; user edits belong to local draft/custom packs. Do not silently migrate characters, replace official definitions, or execute imported code/formulas. Preserve exact pack/version references and dependencies. Distinguish description, cost, validation, tracker and execution support.
 - The number of Skills, Tags, Flaws and active effects is variable. Independent Skills own subordinate Skills, Flaws, damage and effects; do not treat them as ordinary equipment or blindly grant separate Action Points.
-- Make only the checkbox itself clickable. Give each checkbox an accessible name and use separate, non-interactive captions.
-- Prioritize quick, legible use on phones at a real table. Core state remains visible; collapse secondary detail, show only relevant trackers. Physical dice and manual tracking must remain usable. Never require players to automate every effect.
 - Separate permanent character build data from mutable session state. Preserve distinct Static and non-Static effects and their source identities. Track Defeated explicitly rather than inferring it solely from Damage Value.
-- For the Companion, use a local-first design. No accounts, external APIs, analytics, paid services or required connection during play in the MVP. Do not imply browser storage is a guaranteed backup. Support versioned, validated import/export.
 
 ## Engineering workflow
 
@@ -28,5 +25,4 @@ Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md
 - For each automated mechanic, cite the rule section in tests or implementation notes; test source examples, boundary cases, and known exceptions. Add regression tests for every confirmed bug. Do not encode speculative behavior as a test of the official rules.
 - Validate imported data before replacing existing data. Avoid destructive migrations; test version changes and provide backup/export. No secrets in the repository.
 - Before reporting completion, run available lint, typecheck, tests and build commands; state what was actually run and what failed or was not tested. Check mobile layout and offline behavior when relevant; distinguish simulated checks from real-device checks.
-- Summarize changes, affected files, test results, unresolved decisions and next suggested task. Keep approved changes in reviewable commits on main. GitHub Pages is the approved public test deployment and builds the app from main. Obtain owner approval for any other deployment or publication.
-- Use `[v.X]` for Companion public build labels, where `X` is the iteration number.
+- Summarize changes, affected files, test results, unresolved decisions and next suggested task. Land approved work directly on main in reviewable commits. GitHub Pages is the approved public test deployment and builds the app from main. Obtain owner approval for any other deployment or publication.
