@@ -356,6 +356,7 @@ test('uninstall protects exact dependencies and saved custom sheets offline', as
   await page.getByLabel('Ally Name', { exact: true }).fill('Pinned Ally')
   await page.getByRole('button', { name: 'Create Ally', exact: true }).click()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Build', exact: true })).toBeVisible()
   await page.goto('/#/system/packs')
   const remove = page.getByRole('button', { name: 'Uninstall Example Table Pack 1.0.0', exact: true })
   const confirm = page.getByRole('button', { name: 'Confirm Uninstall', exact: true })

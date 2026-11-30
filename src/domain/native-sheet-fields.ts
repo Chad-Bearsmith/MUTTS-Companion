@@ -22,7 +22,7 @@ export const nativeSheetFields: Record<StandardSection, readonly NativeField[]> 
   identity: [field('name', 'Sheet Name', true)],
   'character:profile': [field('package', 'Character Creation Package', true), field('budget', 'Build Point Budget')],
   enemy: [field('tier', 'Enemy Tier', true), field('threat', 'Enemy Threat', true), field('budget', 'Build Point Budget')],
-  art: [field('art', 'Character Art'), field('description', 'Description')],
+  art: [field('art', 'Character Art'), field('art-divider', 'Art & Description Divider'), field('description', 'Description')],
   universal: [field('health', 'Health', true), field('stamina', 'Stamina', true)],
   trackers: [
     field('damage', 'Damage Value', true), field('defeatThreshold', 'Defeat Threshold'), field('defeated', 'Defeated', true),
@@ -32,11 +32,16 @@ export const nativeSheetFields: Record<StandardSection, readonly NativeField[]> 
   skills: [
     field('name', 'Skill Name', true), field('function', 'Function', true), field('bp', 'Build Points', true),
     field('total', 'Skill Total'), field('magnitude', 'Static Magnitude'), field('remainder', 'Remainder BP'),
-    field('description', 'Description'), field('tags', 'Skill Tags', true), field('counters', 'Skill Counters', true),
+    field('description', 'Description'), field('tags-divider', 'Skill Tags Divider'), field('tags', 'Skill Tags', true),
+    field('review-divider', 'Build Review Divider'), field('review', 'Build Review & Cost Breakdown'),
+    field('counters-divider', 'Skill Counters Divider'), field('counters', 'Skill Counters', true),
+    field('remove-divider', 'Remove Skill Divider'),
   ],
   flaws: [
     field('name', 'Flaw Name', true), field('function', 'Function'), field('points', 'Flaw Points', true),
-    field('magnitude', 'Static Magnitude'), field('description', 'Description'), field('tags', 'Flaw Tags', true),
+    field('magnitude', 'Static Magnitude'), field('description', 'Description'), field('tags-divider', 'Flaw Tags Divider'),
+    field('tags', 'Flaw Tags', true), field('review-divider', 'Build Review Divider'), field('review', 'Build Review & Cost Breakdown'),
+    field('remove-divider', 'Remove Flaw Divider'),
   ],
   banes: conditionFields,
   boons: conditionFields,

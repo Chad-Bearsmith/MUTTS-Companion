@@ -1,3 +1,4 @@
+import { summaryText } from './sheet-display'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { ListRender } from './SheetLayoutView'
@@ -63,6 +64,7 @@ export function CharacterArt({ art, description, settings, onChange, onDescripti
           {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove Art</button>}
           {error && <p className="notice" role="alert">{error}</p>}
         </>,
+        'art-divider': () => art && description && <hr className="portrait-divider" />,
         description: (label) => <label>{label ?? 'Description'}
           <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
         </label>,
@@ -91,7 +93,7 @@ export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
     <div className="sheet-fields">
       {names.sort(counters).map((tracker) => (
         <details className="sheet-item counter-editor" key={tracker.id} {...names.events(tracker)}>
-          <summary>{tracker.name || 'New Counter'}</summary>
+          <summary>{summaryText([['name', tracker.name || 'New Counter']], list?.summaryFields?.(tracker.id))}</summary>
           <div className="sheet-fields">
             {activeSkills && tracker.skillName && <p className="sheet-note">Originally recorded for {tracker.skillName}</p>}
             <NativeFields section="counters" entryId={tracker.id} mode="build" settings={list?.nativeFields} views={{

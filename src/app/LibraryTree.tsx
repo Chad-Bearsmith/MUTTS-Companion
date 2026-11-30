@@ -73,7 +73,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
 
   function startPrompt(next: Prompt) {
     setError('')
-    setMenu(null)
+    setMenu(next.node?.id ?? null)
     setName(next.action === 'rename' ? next.node?.name ?? '' : '')
     setPrompt(next)
   }
@@ -84,6 +84,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
     try {
       await onSave(before, next, expected)
       setPrompt(null)
+      setMenu(null)
       setDraft(null)
       select(null)
     } catch (failure) {
@@ -169,6 +170,28 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
     if (destination) drop(drag.id, destination)
   }
 
+  const promptTitle = prompt?.action === 'add' ? 'New Folder' : prompt?.action === 'rename' ? 'Rename Folder'
+    : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder'
+      : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
+
+  function renderPrompt() {
+    if (!prompt) return null
+    return <form ref={promptForm} tabIndex={-1} className="sheet-fields library-prompt" aria-label={promptTitle} onSubmit={confirm}>
+      <h3>{promptTitle}</h3>
+      {prompt.action === 'add' || prompt.action === 'rename' ? <label>Folder Name
+        <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+      </label> : <p>{prompt.action === 'remove' ? `Move ${prompt.node?.name} to the top level of this tab?`
+        : prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
+          : prompt.node?.kind === 'folder'
+            ? `Permanently delete ${prompt.node.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`
+            : `Permanently delete ${prompt.node?.name}?`}</p>}
+      <div className="inline-actions">
+        <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPrompt(null); setMenu(null) }}>Cancel</button>
+      </div>
+    </form>
+  }
+
   function renderRows(parent: string | null, depth = 0) {
     return childrenOf(nodes, parent).map((node) => {
       const { id, kind, name, folderId } = node
@@ -202,25 +225,23 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
             <button key={position} type="button" className="secondary-button" onClick={() => drop(selection, { anchor: id, position })}
               aria-label={`Place ${position} ${name}`}>{position === 'inside' ? 'Inside' : position === 'before' ? 'Before' : 'After'}</button>)}
         </div>}
-        {menu === id && browsing && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
-          {isFolder ? <>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'add', node })}><span>New Folder</span></button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'rename', node })}><span>Rename Folder</span></button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'keep', node })}><span>Delete Folder</span></button>
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Folder &amp; Contents</span></button>
+        {menu === id && !draft && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
+          <div className="library-menu-buttons">{isFolder ? <>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => startPrompt({ action: 'add', node })}><span>New Folder</span></button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => startPrompt({ action: 'rename', node })}><span>Rename Folder</span></button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'keep'} onClick={() => startPrompt({ action: 'keep', node })}><span>Delete Folder</span></button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Folder &amp; Contents</span></button>
           </> : <>
-            {folderId && <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
-            <button type="button" className="secondary-button" onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
-          </>}
+            {folderId && <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'remove'} onClick={() => startPrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => startPrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
+          </>}</div>
+          {prompt?.node?.id === id && renderPrompt()}
         </div>}
         {isFolder && expanded && <ul className="library-tree" aria-label={`Contents of ${name}`}>{renderRows(id, depth + 1)}</ul>}
       </li>
     })
   }
 
-  const promptTitle = prompt?.action === 'add' ? 'New Folder' : prompt?.action === 'rename' ? 'Rename Folder'
-    : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder'
-      : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
 
   return <section className="library" aria-label="Your Library" ref={headingRef} tabIndex={-1}>
     <div className="library-outline">
@@ -246,19 +267,6 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
       </>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
-    {prompt && <form ref={promptForm} tabIndex={-1} className="panel sheet-fields library-prompt" aria-label={promptTitle} onSubmit={confirm}>
-      <h3>{promptTitle}</h3>
-      {prompt.action === 'add' || prompt.action === 'rename' ? <label>Folder Name
-        <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
-      </label> : <p>{prompt.action === 'remove' ? `Move ${prompt.node?.name} to the top level of this tab?`
-        : prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
-          : prompt.node?.kind === 'folder'
-            ? `Permanently delete ${prompt.node.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`
-            : `Permanently delete ${prompt.node?.name}?`}</p>}
-      <div className="inline-actions">
-        <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
-      </div>
-    </form>}
+    {prompt && !prompt.node && renderPrompt()}
   </section>
 }

@@ -25,7 +25,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
     .getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('450')
   const build = page.getByRole('region', { name: 'Skills', exact: true })
   await expect(build.getByRole('heading', { name: 'Skills', exact: true })).toHaveCSS('text-align', 'center')
-  await expect(build).toHaveCSS('border-top-width', '0px')
+  await expect(build).toHaveCSS('border-top-width', '1px')
   expect(await build.evaluate((section) => getComputedStyle(section, '::before').borderTopWidth)).toBe('1px')
   async function newSkill(name: string, bp: string, kind = 'Action') {
     await build.getByRole('button', { name: 'Add Skill', exact: true }).click()
@@ -87,7 +87,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('checkbox', { name: 'Add Static Bane/Boon Buttons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
-  await expect(page.locator('.universal-strip')).toHaveCSS('border-top-width', '1px')
+  await expect(page.locator('.layout-section-divider:has(+ .universal-strip)')).toBeVisible()
   for (const name of ['120 Health', '450 Stamina']) {
     const heading = page.getByRole('heading', { name, exact: true })
     await expect(heading).toBeVisible()

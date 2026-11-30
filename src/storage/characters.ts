@@ -1,10 +1,10 @@
-import { belongsToList, listKindOf, listPlacement, setLayoutValue, visibleIn } from '../domain/sheet-layout'
+import { belongsToList, listKindOf, listPlacement, sectionVisibility, setLayoutValue, visibleIn } from '../domain/sheet-layout'
 import type { LayoutEntry, LayoutValue, ListKind } from '../domain/sheet-layout'
 import { normalizeCharacterName } from '../domain/character'
 import type { Character } from '../domain/character'
 import { isEnemy, sheetTypeKey, sheetTypeOptionKey } from '../domain/sheet-type'
 import type { SheetType } from '../domain/sheet-type'
-import { applyDefeatThreshold, emptyPlay } from '../domain/play'
+import { applyDefeatThreshold, emptyPlay, playPackLocks } from '../domain/play'
 import type { PlayState } from '../domain/play'
 
 import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet'
@@ -93,6 +93,16 @@ function validateInstalledSheetType(type: Extract<SheetType, object>, installed:
   if (!definition || !sameReferenceData(definition, type.definition)) throw new CharacterPackError('Choose an installed sheet type.')
 }
 
+function validateNewConditions(play: PlayState, previous: PlayState | undefined, installed: readonly ContentPack[]) {
+  const key = (pin: ReturnType<typeof playPackLocks>[number]) => packLockKey(pin) + '/' + pin.definitionId
+  const known = new Set(playPackLocks(previous).map(key))
+  const local = new Set(installed.flatMap(({ manifest, conditions }) => conditions.map(({ id }) =>
+    key({ ...manifest, definitionId: id }))))
+  if (playPackLocks(play).some((pin) => !pin.packId.startsWith('mutts.') && !known.has(key(pin)) && !local.has(key(pin)))) {
+    throw new CharacterPackError('A selected Bane or Boon is unavailable. Reopen the sheet and review its Content Packs.')
+  }
+}
+
 function reconcileThresholds(play: PlayState, sheet: CharacterSheet, installed: readonly ContentPack[]) {
   const health = modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
   const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health, undefined, sheet).defeat)
@@ -122,7 +132,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
   const normalized = normalizeCharacterName(name)
   if (!isSelectedPackList(selectedPacks)) throw new CharacterPackError('Choose one installed version per content pack.')
   const packLocks = sheetPackLocks(sheet)
-  const hasLocalPacks = selectedPacks.length > 0 || packLocks.some(({ packId }) => !packId.startsWith('mutts.'))
+  const hasLocalPacks = selectedPacks.length > 0 || [...packLocks, ...playPackLocks(draftPlay)].some(({ packId }) => !packId.startsWith('mutts.'))
   return changeCharacter(record, (saved, store, installed) => {
     if (typeof sheet.sheetType === 'object' && !sameReferenceData(sheet.sheetType, saved.sheet?.sheetType)) {
       validateInstalledSheetType(sheet.sheetType, installed)
@@ -141,6 +151,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
       independent: settings.independent.filter(({ id }) => ids.has(id)),
     }
     if (play && !isPlayState(play, sheet)) throw new CharacterPackError('Check the names and values of your counters and overrides.')
+    if (play) validateNewConditions(play, saved.play, installed)
     const computed = resolveCorePlay(play ?? emptyPlay(), sheet, installed)
     const reconciled = reconcilePlay(computed, saved.play ?? emptyPlay(), sheet, installed, isEnemy(saved.sheet?.sheetType))
     const keepPlay = play || reconciled.root.defeated || reconciled.root.effects.length || reconciled.root.trackers.length || reconciled.independent.length
@@ -194,6 +205,7 @@ export function savePlay(
       function write(installed: readonly ContentPack[]) {
         try {
           const play = change(resolveCorePlay(record.play ?? emptyPlay(), sheet, installed))
+          validateNewConditions(play, record.play, installed)
           const computed = resolveCorePlay(play, sheet, installed)
           const reconciled = reconcilePlay(computed, record.play ?? emptyPlay(), sheet, installed)
           const character = { ...record, play: resolveCorePlay(reconciled, sheet, installed),
@@ -204,10 +216,8 @@ export function savePlay(
           abort(error instanceof Error ? error : new Error('Could not update play state.'))
         }
       }
-      if (sheetPackLocks(sheet).some(({ packId }) => !packId.startsWith('mutts.'))) {
-        const packs = transaction.objectStore(contentPackStore).getAll()
-        packs.onsuccess = () => write(packs.result as ContentPack[])
-      } else write([])
+      const packs = transaction.objectStore(contentPackStore).getAll()
+      packs.onsuccess = () => write(packs.result as ContentPack[])
     }
   })
 }
@@ -239,13 +249,13 @@ export function saveCustomField(id: string, typeKey: string, field: string, valu
       const layout = type.definition.layout
       const scope = sheetTypeKey(type)
       const section = layout?.sections.find((item) => {
-        if (item.kind === 'custom' ? !visibleIn(item.visibility, 'play') : !item.showInPlay) return false
+        if (!visibleIn(sectionVisibility(item), 'play')) return false
         if (item.kind === 'standard' && (item.id === 'identity' || item.id === 'settings')) return false
         const fields = entryId && item.kind !== 'custom' ? item.entryFields : entryId ? undefined : item.fields
         return fields?.some((definition) => definition.id === field && visibleIn(definition.visibility, 'play'))
       })
       const definition = (entryId && section?.kind !== 'custom' ? section?.entryFields : section?.fields)?.find(({ id }) => id === field)
-      if (!section || !definition || definition.kind === 'calculated' || definition.kind === 'divider' ||
+      if (!section || !definition || definition.kind === 'calculated' || definition.kind === 'conditional' || definition.kind === 'divider' ||
         (definition.kind === 'checkbox' ? typeof value !== 'boolean' :
           definition.kind === 'number' ? typeof value !== 'number' && value !== '' : typeof value !== 'string') ||
         (definition.kind === 'select' && value !== '' && !definition.options.includes(String(value)))) {

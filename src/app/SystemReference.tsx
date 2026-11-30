@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '../library/reference'
 import type { ReferenceTag } from '../library/reference'
 import { ConditionReference } from './ConditionReference'
-import { ContentPacks } from './ContentPacks'
 import { ReferenceParameters } from './ReferenceParameters'
 import { alphabetical } from './alphabetical'
 import { SuggestInput, textSuggestions } from './SuggestInput'
+
+const ContentPacks = lazy(() => import('./ContentPacks').then(({ ContentPacks }) => ({ default: ContentPacks })))
 
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
@@ -23,7 +24,7 @@ export function SystemReference({ page }: { page: typeof systemPages[number]['hr
           <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/packs' ? <ContentPacks /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
+      {page === '#/system/packs' ? <Suspense fallback={<p role="status">Opening Content Packs…</p>}><ContentPacks /></Suspense> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
       <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>
     </div>
   )

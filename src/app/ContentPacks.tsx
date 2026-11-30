@@ -89,7 +89,7 @@ function PackPreview({ pack, review, canInstall, busy, onInstall, onDiscard, onE
             {busy ? 'Installing…' : 'Install Pack'}
           </button>
         )}
-        <button type="button" className="secondary-button" disabled={busy} onClick={onEdit}>Edit Sheet Layouts</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={onEdit}>Edit Pack</button>
         <button type="button" className="text-button" disabled={busy} onClick={onDiscard}>
           {alreadyInstalled ? 'Close Preview' : 'Discard Preview'}
         </button>
@@ -194,7 +194,7 @@ export function ContentPacks() {
           <a className="pack-example-link secondary-button" href={examplePackUrl} download="mutts-example-pack.json">Download Example Pack</a>
           <a className="pack-example-link secondary-button" href={layoutGuideUrl} download="MUTTS-Sheet-Layouts.md">Download Sheet Layout Guide</a>
         </div>
-        <button type="button" className="secondary-button" disabled={!!editor} onClick={() => setEditor({ id: crypto.randomUUID() })}>Create Layout Pack</button>
+        <button type="button" className="secondary-button" disabled={!!editor} onClick={() => setEditor({ id: crypto.randomUUID() })}>Create New Pack</button>
       </div>
       {busy === 'reading' && <p role="status">Reading content pack…</p>}
       {error && <p role="alert" className="notice">{error}</p>}

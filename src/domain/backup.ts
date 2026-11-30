@@ -11,7 +11,7 @@ import { ContentPackError, validateContentPack, versionKey } from '../library/co
 import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 17
+const schemaVersion = 18
 const maxBytes = 32 * 1024 * 1024
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
@@ -58,7 +58,7 @@ function decodeCharacter(value: unknown, index: number, version: number): Backup
   }
 
   const sheet = version === 1 ? emptySheet() : value.sheet
-  if (!isCharacterSheet(sheet, version >= 3, version >= 17)) {
+  if (!isCharacterSheet(sheet, version >= 3, version >= 17, version >= 18)) {
     throw new BackupError(`Character ${index + 1} contains invalid sheet data.`)
   }
   const expectedLocks = sheetPackLocks(sheet)
@@ -91,7 +91,7 @@ function validPlacement(value: Record<string, unknown>): value is Record<string,
     Number.isSafeInteger(value.order) && value.order >= 0
 }
 
-function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean): LibraryFolder[] {
+function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean, advanced: boolean): LibraryFolder[] {
   if (!Array.isArray(value)) throw new BackupError('The folder list is invalid.')
   const ids = new Set(characters.map(({ id }) => id))
   const folders: LibraryFolder[] = value.map((entry: unknown) => {
@@ -100,12 +100,12 @@ function readFolders(value: unknown, characters: BackupCharacter[], calculated: 
     if (!hasShape(entry, fields) || !isId(entry.id) || ids.has(entry.id) || typeof entry.name !== 'string' ||
       !entry.name.trim() || entry.name.length > 100 || typeof entry.tab !== 'string' || !validPlacement(entry) ||
       (entry.tab === 'character' || entry.tab === 'enemy' ? Object.hasOwn(entry, 'type') :
-        !isSheetType(entry.type, calculated) || typeof entry.type !== 'object' || sheetTypeKey(entry.type) !== entry.tab)) {
+        !isSheetType(entry.type, calculated, advanced) || typeof entry.type !== 'object' || sheetTypeKey(entry.type) !== entry.tab)) {
       throw new BackupError('The backup contains an invalid or duplicate folder.')
     }
     ids.add(entry.id)
     return { id: entry.id, name: entry.name, tab: entry.tab, folderId: entry.folderId, order: entry.order,
-      ...(typeof entry.type === 'object' && isSheetType(entry.type, calculated) && { type: entry.type }) }
+      ...(typeof entry.type === 'object' && isSheetType(entry.type, calculated, advanced) && { type: entry.type }) }
   })
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   const verified = new Set<string>()
@@ -201,7 +201,7 @@ export function parseBackup(text: string): CharacterBackup {
     })
   }
   if (value.folders === undefined && characters.some(({ placement }) => placement)) throw new BackupError('Missing library folders.')
-  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17)
+  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18)
   return { format, schemaVersion, exportedAt: value.exportedAt, characters,
     ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),

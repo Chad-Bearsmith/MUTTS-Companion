@@ -35,6 +35,62 @@ export type NumericFormula = {
   right?: NumericOperand
   round?: 'up' | 'down'
 }
+export const comparisons = { eq: 'equals', ne: 'does not equal', lt: 'less than', lte: 'at most', gt: 'greater than', gte: 'at least' } as const
+export type ComparisonOperand = NumericOperand | { kind: 'result' }
+export type Comparison = { left: ComparisonOperand; operator: keyof typeof comparisons; right: ComparisonOperand }
+export type ConditionalResult = string | number | { kind: 'numeric'; value: ComparisonOperand }
+export type ConditionalOutput = {
+  cases: { id: string; match: 'all' | 'any'; tests: Comparison[]; output: ConditionalResult }[]
+  otherwise: ConditionalResult
+  unavailable: ConditionalResult
+}
+
+export function conditionalOperands(conditional: ConditionalOutput): ComparisonOperand[] {
+  const outputs = [...conditional.cases.map(({ output }) => output), conditional.otherwise, conditional.unavailable]
+  return [
+    ...conditional.cases.flatMap(({ tests }) => tests.flatMap(({ left, right }) => [left, right])),
+    ...outputs.flatMap((output) => typeof output === 'object' ? [output.value] : []),
+  ]
+}
+
+function compare(left: number, operator: Comparison['operator'], right: number) {
+  switch (operator) {
+    case 'eq': return left === right
+    case 'ne': return left !== right
+    case 'lt': return left < right
+    case 'lte': return left <= right
+    case 'gt': return left > right
+    case 'gte': return left >= right
+  }
+}
+
+export function conditionalValue(result: number | undefined, conditional: ConditionalOutput,
+  read: (operand: NumericOperand) => Result) {
+  const operandValue = (operand: ComparisonOperand) => operand.kind === 'result' ? result : read(operand)
+  const matches = ({ left, operator, right }: Comparison) => {
+    const a = operandValue(left)
+    const b = operandValue(right)
+    return a == null || b == null ? undefined : compare(a, operator, b)
+  }
+  let output = conditional.unavailable
+  if (result !== undefined) {
+    output = conditional.otherwise
+    for (const rule of conditional.cases) {
+      const tests = rule.tests.map(matches)
+      if (rule.match === 'all' ? tests.every(Boolean) : tests.some(Boolean)) {
+        output = rule.output
+        break
+      }
+      const resolvedFalse = rule.match === 'all' && tests.includes(false)
+      if (!resolvedFalse && tests.includes(undefined)) {
+        output = conditional.unavailable
+        break
+      }
+    }
+  }
+  return typeof output === 'object' ? operandValue(output.value) ?? undefined : output
+}
+
 export type CalculationOverride = { scope: 'display' | 'rules'; formula: NumericFormula }
 type Numbers = Partial<Record<string, number | null>>
 type Result = number | null | undefined
@@ -72,7 +128,7 @@ export function entryNumberValues(section: LayoutSection, id: string | undefined
 export function numericFields(sections: readonly LayoutSection[], section: LayoutSection, withinEntry: boolean) {
   const eligible = [...sections.flatMap((item) => item.fields ?? []),
     ...(withinEntry && section.kind !== 'custom' ? section.entryFields ?? [] : [])]
-  return eligible.filter(({ kind }) => kind === 'number' || kind === 'calculated')
+  return eligible.filter(({ kind }) => kind === 'number' || kind === 'calculated' || kind === 'conditional')
 }
 
 export function formulaOperands(formula: NumericFormula) {
@@ -105,20 +161,20 @@ export function layoutCalculator(sheet: CharacterSheet, layout: SheetLayout, sec
   const sheetValues = sheetNumberValues(sheet)
   const entryIds = new Set(section.kind === 'custom' ? [] : section.entryFields?.map(({ id }) => id))
   const fields = new Map(numericFields(layout.sections, section, entryId !== undefined).map((field) => [field.id, field]))
-  const results = new Map<string, Result>()
+  const results = new Map<string, string | number | undefined>()
   const pending = new Set<string>()
 
-  function calculate(field: LayoutField): Result {
+  function calculate(field: LayoutField): string | number | undefined {
     if (results.has(field.id)) return results.get(field.id)
     if (pending.has(field.id)) return
     pending.add(field.id)
-    const result = field.kind === 'calculated' && field.formula
-      ? evaluateFormula(field.formula, read)
-      : readLayoutValue(sheet.layoutValues, scope, field, entryIds.has(field.id) ? entryId : undefined)
-    const value = typeof result === 'number' ? result : undefined
+    const result = field.formula ? evaluateFormula(field.formula, read) : undefined
+    const value = field.conditional ? conditionalValue(result, field.conditional, read) : field.formula ? result :
+      readLayoutValue(sheet.layoutValues, scope, field, entryIds.has(field.id) ? entryId : undefined)
+    const output = typeof value === 'number' || typeof value === 'string' && field.kind !== 'number' ? value : undefined
     pending.delete(field.id)
-    results.set(field.id, value)
-    return value
+    results.set(field.id, output)
+    return output
   }
 
   function read(operand: NumericOperand, original?: Result): Result {
@@ -129,7 +185,8 @@ export function layoutCalculator(sheet: CharacterSheet, layout: SheetLayout, sec
       case 'original': return original
       case 'field': {
         const field = fields.get(operand.id)
-        return field && calculate(field)
+        const value = field && calculate(field)
+        return typeof value === 'number' ? value : undefined
       }
     }
   }

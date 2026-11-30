@@ -1,4 +1,6 @@
-import { hasShape, isNamed } from '../domain/sheet-validation.ts'
+import { isConditionAutomation } from '../domain/condition-automation.ts'
+import type { ConditionAutomation } from '../domain/condition-automation.ts'
+import { hasShape, isNamed, isObject } from '../domain/sheet-validation.ts'
 import { referenceSearchTerms } from './reference.ts'
 
 export const conditionKinds = ['Bane', 'Boon'] as const
@@ -9,10 +11,13 @@ export interface ConditionDefinition {
   kind: ConditionKind
   label: string
   ruleText: string
+  automation?: ConditionAutomation
 }
 
-export function isConditionDefinition(value: unknown): value is ConditionDefinition {
-  return hasShape(value, ['id', 'kind', 'label', 'ruleText']) &&
+export function isConditionDefinition(value: unknown, automation = false): value is ConditionDefinition {
+  const keys = ['id', 'kind', 'label', 'ruleText']
+  if (automation && isObject(value) && isConditionAutomation(value.automation)) keys.push('automation')
+  return hasShape(value, keys) &&
     (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.id === 'string' && /^condition\.(bane|boon)\.[a-z][a-z0-9-]*$/.test(value.id) &&
     value.id.startsWith(`condition.${value.kind.toLowerCase()}.`) &&
@@ -28,7 +33,7 @@ export function loadConditionReference(value: unknown) {
       typeof contentVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(contentVersion) ||
       typeof rulesRevision !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(rulesRevision) ||
       !Array.isArray(rules) || !rules.length || !rules.every(isNamed) ||
-      !Array.isArray(conditions) || !conditions.every(isConditionDefinition) ||
+      !Array.isArray(conditions) || !conditions.every((condition): condition is ConditionDefinition => isConditionDefinition(condition)) ||
       !conditionKinds.every((kind) => conditions.some((condition) => condition.kind === kind))) {
     throw new Error('The condition reference file is invalid.')
   }

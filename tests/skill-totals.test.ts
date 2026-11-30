@@ -6,7 +6,7 @@ import { setLayoutValue } from '../src/domain/sheet-layout.ts'
 import type { LayoutField } from '../src/domain/sheet-layout.ts'
 import type { CalculationOverride } from '../src/domain/layout-calculation.ts'
 import { emptySheet, packLockKey } from '../src/domain/sheet.ts'
-import { effectiveThresholds, modifiedTotal } from '../src/library/skill-totals.ts'
+import { applyIncomingModifiers, effectiveThresholds, modifiedTotal } from '../src/library/skill-totals.ts'
 
 const pin = { packId: 'mutts.conditions', contentVersion: '1.0.0', rulesRevision: `sha256:${'0'.repeat(64)}` }
 const key = packLockKey(pin)
@@ -108,4 +108,40 @@ test('pack overrides distinguish display from play and retain official values fo
   assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
   sheet.layoutValues = setLayoutValue([], 'custom.table/hero', 'base', 0.1)
   assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+})
+
+test('pack modifiers honor targeting, magnitude basis, stacking and cleanup', () => {
+  const custom = {
+    packId: 'custom.table', contentVersion: '1.0.0', rulesRevision: pin.rulesRevision, definitionId: 'condition.boon.test',
+  }
+  const supported = effect('Focus', 'Boon', 2, {
+    catalog: custom, startingMagnitude: 9, target: 'skill:stamina',
+    automation: { target: 'skill', context: 'any', basis: 'starting', factor: 0.5, offset: 0, stacking: 'sum', cleanup: 'session' },
+  })
+  const effects = [supported, { ...supported, id: crypto.randomUUID() }]
+  assert.equal(modifiedTotal(40, stamina, effects, key).total, 50)
+  assert.equal(modifiedTotal(40, { id: 'health', universal: true }, effects, key).total, 40)
+  const state = { ...emptyEntityPlay(0), effects }
+  assert.equal(endScene(state, false).effects.length, 2)
+  assert.equal(endSession(state, false).effects.length, 0)
+})
+
+test('authored receipt modifiers apply once and support exact pack, definition, and Static filters', () => {
+  const packId = 'custom.table'
+  const label = 'Incoming Bane'
+  const catalog = { packId, contentVersion: '1.0.0', rulesRevision: pin.rulesRevision, definitionId: 'condition.bane.example' }
+  const incoming = effect(label, 'Bane', 10, { static: true, baseline: 10, startingMagnitude: 10, catalog })
+  const source = effect('Buffer', 'Boon', 3, {
+    catalog: { ...catalog, definitionId: 'condition.boon.buffer' },
+    automation: { target: 'all', context: 'any', basis: 'current', factor: 1, offset: 0, stacking: 'normal', cleanup: 'standard',
+      incoming: { kind: 'Bane', direction: 'decrease', entry: 'static', packId, definitionId: catalog.definitionId } },
+  })
+  assert.equal(applyIncomingModifiers({ ...incoming, catalog: { ...catalog, packId: 'other.table' } }, [source]).current, 10)
+  assert.equal(applyIncomingModifiers({ ...incoming, static: false }, [source]).current, 10)
+  const applied = applyIncomingModifiers(incoming, [source])
+  assert.equal(applied.current, 7)
+  assert.equal(applied.startingMagnitude, 7)
+  assert.equal(applied.baseline, 7)
+  assert.equal(endScene({ ...emptyEntityPlay(0), effects: [source, applied] }, false).effects[0].current, 7)
+  assert.equal(modifiedTotal(40, stamina, [source], key).total, 40)
 })

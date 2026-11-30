@@ -1,6 +1,7 @@
 import type { SheetTypeDefinition } from '../domain/sheet-type.ts'
 import type { PackLock } from '../domain/sheet.ts'
 import { hasPackIdentity, hasShape, isNamed, isObject, isPackLock, isSheetTypeDefinition } from '../domain/sheet-validation.ts'
+import type { ConditionDefinition } from './condition-reference.ts'
 import { isConditionDefinition } from './condition-reference.ts'
 import { isReferenceTag } from './reference.ts'
 
@@ -76,7 +77,7 @@ export function validateContentPack(value: unknown) {
     throw new ContentPackError('Choose a MUTTS content pack JSON file.')
   }
   const { schemaVersion } = value
-  if (schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4 && schemaVersion !== 5 && schemaVersion !== 6) throw new ContentPackError('This pack uses an unsupported schema version.')
+  if (schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4 && schemaVersion !== 5 && schemaVersion !== 6 && schemaVersion !== 7) throw new ContentPackError('This pack uses an unsupported schema version.')
   const fields = ['format', 'schemaVersion', 'manifest', 'tags', 'conditions']
   if (schemaVersion >= 2) fields.push('sheetTypes')
   if (!hasShape(value, fields)) {
@@ -85,9 +86,9 @@ export function validateContentPack(value: unknown) {
   const manifest = readManifest(value.manifest)
   // Portable schema 1 uses the existing reference-only Tag definition shape.
   const tags = readDefinitions(value.tags, 'Tag', (entry) => isReferenceTag(entry, 3))
-  const conditions = readDefinitions(value.conditions, 'Condition', isConditionDefinition)
+  const conditions = readDefinitions(value.conditions, 'Condition', (entry): entry is ConditionDefinition => isConditionDefinition(entry, schemaVersion >= 7))
   const sheetTypes = schemaVersion >= 2 ? readDefinitions(value.sheetTypes, 'Sheet type',
-    (entry): entry is SheetTypeDefinition => isSheetTypeDefinition(entry, schemaVersion >= 3, schemaVersion >= 4, schemaVersion >= 5, schemaVersion >= 6)) : undefined
+    (entry): entry is SheetTypeDefinition => isSheetTypeDefinition(entry, schemaVersion >= 3, schemaVersion >= 4, schemaVersion >= 5, schemaVersion >= 6, schemaVersion >= 7)) : undefined
   if (!tags.length && !conditions.length && !sheetTypes?.length) throw new ContentPackError('Add at least one Tag, condition, or sheet type to the pack.')
   return { format, schemaVersion, manifest, tags, conditions, ...(sheetTypes && { sheetTypes }) }
 }

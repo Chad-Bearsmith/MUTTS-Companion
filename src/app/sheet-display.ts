@@ -1,3 +1,4 @@
+import type { SummaryPosition } from '../domain/sheet-layout'
 import { tagDisplayName } from '../domain/bound-name'
 import { orderTags } from '../domain/sheet'
 import type { Flaw, ManualTag, Skill, TagCategory } from '../domain/sheet'
@@ -16,22 +17,41 @@ export function displayedTotal(base: number | null, adjusted = base) {
   return base !== null && adjusted !== null && base !== adjusted ? `${base} (${adjusted})` : String(base ?? '—')
 }
 
-export function skillLabel(skill: Skill, tags: ManualTag[], total: string, magnitude: number | null) {
+export type SummaryFields = Partial<Record<SummaryPosition, string[]>>
+type SummaryPart = 'total' | 'name' | 'function' | 'tags' | 'magnitude' | 'punctuation'
+
+export function summaryText(parts: [SummaryPart, string][], fields: SummaryFields = {}) {
+  const included = new Set<string>()
+  const result = [...(fields.start ?? [])]
+  for (const [index, [part, content]] of parts.entries()) {
+    if (!included.has(part)) result.push(...(fields[`before-${part}` as SummaryPosition] ?? []))
+    included.add(part)
+    if (content) result.push(content)
+    if (!parts.slice(index + 1).some(([later]) => later === part)) result.push(...(fields[`after-${part}` as SummaryPosition] ?? []))
+  }
+  for (const part of ['total', 'name', 'function', 'tags', 'magnitude'] as const) {
+    if (!included.has(part)) result.push(...(fields[`before-${part}`] ?? []), ...(fields[`after-${part}`] ?? []))
+  }
+  return [...result, ...(fields.end ?? [])].join(' ')
+}
+
+export function skillLabel(skill: Skill, tags: ManualTag[], total: string, magnitude: number | null, fields?: SummaryFields) {
   if (!skill.name.trim()) return 'New Skill'
-  const name = `${skill.name} [${skill.function}]`
   const named = tags.filter(({ label }) => label.trim())
+  const identity: [SummaryPart, string][] = [['name', skill.name], ['function', `[${skill.function}]`]]
   if (skill.function === 'Passive') {
     const leading = named.filter((tag) => tag.category === 'Unique' || tag.category === 'Restriction')
     const trailing = named.filter((tag) => !leading.includes(tag))
-    return [name, ...leading.map(tagLabel), '–', `Magnitude ${magnitude ?? '—'}`, ...trailing.map(tagLabel)].join(' ')
+    return summaryText([...identity, ['tags', leading.map(tagLabel).join(' ')], ['punctuation', '–'],
+      ['magnitude', `Magnitude ${magnitude ?? '—'}`], ['tags', trailing.map(tagLabel).join(' ')]], fields)
   }
-  return [total, name, ...(named.length ? ['–', ...named.map(tagLabel)] : [])].join(' ')
+  return summaryText([['total', total], ...identity, ['punctuation', named.length ? '–' : ''], ['tags', named.map(tagLabel).join(' ')]], fields)
 }
 
-export function flawLabel(flaw: Flaw, tags: ManualTag[], magnitude: number | null) {
+export function flawLabel(flaw: Flaw, tags: ManualTag[], magnitude: number | null, fields?: SummaryFields) {
   if (!flaw.name.trim()) return 'New Flaw'
-  return [
-    `${flaw.name} [Flaw]`, ...tags.filter(({ label }) => label.trim()).map(tagLabel), '–', `Magnitude ${magnitude ?? '—'}`,
-    ...(flaw.bane?.label.trim() ? [tagLabel(flaw.bane)] : []),
-  ].join(' ')
+  return summaryText([
+    ['name', flaw.name], ['function', '[Flaw]'], ['tags', tags.filter(({ label }) => label.trim()).map(tagLabel).join(' ')],
+    ['punctuation', '–'], ['magnitude', `Magnitude ${magnitude ?? '—'}`], ['tags', flaw.bane?.label.trim() ? tagLabel(flaw.bane) : ''],
+  ], fields)
 }

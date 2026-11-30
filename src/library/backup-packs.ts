@@ -1,3 +1,4 @@
+import { playPackLocks } from '../domain/play.ts'
 import type { LibraryFolder } from '../domain/library-folders.ts'
 import type { Character } from '../domain/character.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from '../domain/sheet.ts'
@@ -6,7 +7,7 @@ import { reviewCharacterPacks } from './character-packs.ts'
 import { resolvePackDependencies, sameReferenceData, versionKey } from './content-pack.ts'
 import type { ContentPack, PreviewEnvironment } from './content-pack.ts'
 
-type CharacterPacks = Pick<Character, 'selectedPacks' | 'sheet'>
+type CharacterPacks = Pick<Character, 'selectedPacks' | 'sheet' | 'play'>
 
 function backupRoots(characters: readonly CharacterPacks[], folders: readonly LibraryFolder[]) {
   return [...characters, ...folders.flatMap(({ type }) => type ? [{ sheet: { ...emptySheet(), sheetType: type } }] : [])]
@@ -27,7 +28,7 @@ function resolveBackupRoots(
   const roots = new Map(characters
     .flatMap((character) => {
       const type = character.sheet?.sheetType
-      return [...(character.selectedPacks ?? []), ...linkedPacks(character), ...(typeof type === 'object' ? [type] : [])]
+      return [...(character.selectedPacks ?? []), ...playPackLocks(character.play), ...linkedPacks(character), ...(typeof type === 'object' ? [type] : [])]
     })
     .filter(({ packId }) => !packId.startsWith('mutts.'))
     .map((lock) => [packLockKey(lock), lock]))

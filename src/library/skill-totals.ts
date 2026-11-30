@@ -86,10 +86,63 @@ export function conditionId(effect: Effect, catalogKey: string) {
 }
 
 // Skill Total Modifiers/Penalties; Banes & Boons; Passive Skills; Creating Flaws.
+function authoredAmount(effect: Effect) {
+  const automation = effect.automation
+  if (!automation) return
+  const basis = automation.basis === 'current' ? effect.current : automation.basis === 'static' ? effect.baseline ?? effect.current :
+    automation.basis === 'starting' ? effect.startingMagnitude ?? effect.current : 0
+  const amount = Math.ceil(basis * automation.factor + automation.offset)
+  if (Number.isSafeInteger(amount) && amount > 0) return amount
+}
+
+export function authoredModifier(effect: Effect, skill: ModifierSkill, context: RollContext) {
+  const automation = effect.automation
+  if (!automation || automation.incoming || (automation.context !== 'any' && automation.context !== context)) return
+  if (automation.target !== 'all' && !targets(effect, skill)) return
+  return authoredAmount(effect)
+}
+
+type ModifierGroup = { effects: Effect[]; additive: boolean; sum?: boolean }
+
+function authoredGroup(groups: Map<string, ModifierGroup>, effect: Effect, amount: number, kind = effect.kind) {
+  if (!effect.catalog || !effect.automation) return
+  const { stacking, target, incoming } = effect.automation
+  const key = `${packLockKey(effect.catalog)}/${effect.catalog.definitionId}/${incoming || target === 'all' ? '' : effect.target}`
+  const group = groups.get(key) ?? { effects: [], additive: stacking !== 'normal', sum: stacking === 'sum' }
+  group.effects.push({ ...effect, current: amount, kind })
+  groups.set(key, group)
+}
+
+// Pack-defined receipt rules modify a new entry once. Edits and cleanup keep its recorded Magnitudes.
+export function applyIncomingModifiers(effect: Effect, activeEffects: readonly Effect[]) {
+  const groups = new Map<string, ModifierGroup>()
+  for (const source of activeEffects) {
+    const incoming = source.automation?.incoming
+    if (!incoming || !isEffectActive(source) ||
+      (incoming.kind !== 'any' && incoming.kind !== effect.kind) ||
+      (incoming.entry !== 'any' && (incoming.entry === 'static') !== effect.static) ||
+      (incoming.packId && incoming.packId !== effect.catalog?.packId) ||
+      (incoming.definitionId && incoming.definitionId !== effect.catalog?.definitionId)) continue
+    const amount = authoredAmount(source)
+    if (amount) authoredGroup(groups, source, amount, incoming.direction === 'increase' ? 'Boon' : 'Bane')
+  }
+  const change = modifierLines(groups).reduce((sum, { amount }) => sum + amount, 0)
+  if (!change) return effect
+  const current = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, effect.current + change))
+  return { ...effect, current, ...(effect.static && { baseline: current }),
+    ...(effect.startingMagnitude !== undefined && { startingMagnitude: current }) }
+}
+
 export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill, catalogKey: string, context: RollContext = 'ordinary') {
-  const groups = new Map<string, { effects: Effect[]; additive: boolean }>()
+  const groups = new Map<string, ModifierGroup>()
   for (const effect of effects) {
     if (!isEffectActive(effect)) continue
+    if (effect.automation && effect.catalog && packLockKey(effect.catalog) !== catalogKey) {
+      const amount = authoredModifier(effect, skill, context)
+      if (!amount) continue
+      authoredGroup(groups, effect, amount)
+      continue
+    }
     const id = conditionId(effect, catalogKey)
     const targeted = id === 'condition.bane.hinder-x' || id === 'condition.boon.boost-x'
     const initiative = id === 'condition.bane.hinder-initiative' || id === 'condition.boon.boost-initiative'
@@ -104,12 +157,16 @@ export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill,
     groups.set(key, group)
   }
 
+  return modifierLines(groups)
+}
+
+function modifierLines(groups: Map<string, ModifierGroup>) {
   let bonus: ModifierLine | undefined
   let penalty: ModifierLine | undefined
   const additive: ModifierLine[] = []
-  for (const { effects: group, additive: stacks } of groups.values()) {
+  for (const { effects: group, additive: stacks, sum } of groups.values()) {
     const [first] = group
-    const magnitude = groupMagnitude(group)
+    const magnitude = sum ? group.reduce((total, effect) => total + effect.current, 0) : groupMagnitude(group)
     const line = { name: effectDisplayName(first), amount: first.kind === 'Bane' ? -magnitude : magnitude, additive: stacks,
       sources: group.map(({ source }) => source.trim() || 'Source unspecified') }
     if (stacks) additive.push(line)

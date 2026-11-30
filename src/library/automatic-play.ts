@@ -13,6 +13,7 @@ import { effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.t
 interface SkillTarget {
   id: string
   label: string
+  baseLabel?: string
   detail: 'Skill' | 'Function' | 'Tag'
   category?: TagCategory
   affected: string[]
@@ -39,7 +40,7 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
       const id = effectTagTarget(tag)
       const known = tags.get(id)
       if (known && !known.affected.includes(skill.name)) known.affected.push(skill.name)
-      if (!known) tags.set(id, { id, label: bareName(tagDisplayName(tag)), detail: 'Tag', category: tag.category ?? undefined, affected: [skill.name] })
+      if (!known) tags.set(id, { id, label: bareName(tagDisplayName(tag)), baseLabel: bareName(tag.label), detail: 'Tag', category: tag.category ?? undefined, affected: [skill.name] })
     }
   }
   return [...targets, ...tags.values()]

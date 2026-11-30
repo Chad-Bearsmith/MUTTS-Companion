@@ -1,3 +1,5 @@
+import { orderedLayoutFields } from '../domain/native-sheet-fields'
+import type { SummaryFields } from './sheet-display'
 import { entryNumberValues, layoutCalculator } from '../domain/layout-calculation'
 import type { CharacterSheet } from '../domain/sheet'
 import type { EntityPlay } from '../domain/play'
@@ -5,7 +7,7 @@ import { FieldOrderContext } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import { useId } from 'react'
 import type { ReactNode } from 'react'
-import { belongsToList, layoutSections, listKindOf, listPlacement, readLayoutValue, standardSections, visibleIn } from '../domain/sheet-layout'
+import { belongsToList, layoutSections, listKindOf, listPlacement, readLayoutValue, sectionVisibility, standardSections, visibleIn } from '../domain/sheet-layout'
 import type { LayoutSection, LayoutEntry, LayoutField, LayoutValue, ListKind, SheetLayout, SheetMode, StandardSection } from '../domain/sheet-layout'
 import { Check } from './Check'
 
@@ -14,11 +16,11 @@ function LayoutInput({ field, value, onChange, live, calculated }: {
   value: LayoutValue | undefined
   onChange: (value: LayoutValue) => void
   live: boolean
-  calculated?: number | null
+  calculated?: number | string
 }) {
   const id = useId()
   if (field.kind === 'divider') return <hr className="sheet-divider layout-field-divider" />
-  if (field.kind === 'calculated') return <div className="sheet-fields layout-input">
+  if (field.kind === 'calculated' || field.kind === 'conditional') return <div className="sheet-fields layout-input">
     <label htmlFor={id}>{field.label}</label>
     <output id={id}>{calculated ?? 'Unavailable'}</output>
     {field.help && <p className="sheet-note">{field.help}</p>}
@@ -60,6 +62,7 @@ export type ListRender = {
   contains: (entry: LayoutEntry) => boolean
   fields: ReactNode
   entryFields: (id: string) => ReactNode
+  summaryFields?: (id: string) => SummaryFields
 }
 
 export type SheetListRenderers = Record<ListKind, (list: ListRender) => ReactNode>
@@ -76,7 +79,7 @@ export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, s
 }) {
   function renderField(section: LayoutSection, field: LayoutField, entryId?: string) {
     if (!visibleIn(field.visibility, mode)) return null
-    const calculated = field.kind === 'calculated' && layout
+    const calculated = field.formula && layout
       ? layoutCalculator(sheet, layout, section, entryId, entryNumberValues(section, entryId, sheet, state)).calculate(field)
       : undefined
     return <LayoutInput key={field.id} field={field} value={readLayoutValue(sheet.layoutValues, scope, field, entryId)}
@@ -91,7 +94,14 @@ export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, s
     sections.splice(sections.findIndex(({ id }) => id === 'trackers'), 0, enemy)
   }
   return sections.map((section) => {
-    if (section.kind === 'custom' ? !visibleIn(section.visibility, mode) : mode === 'play' && !section.showInPlay) return null
+    if (!visibleIn(sectionVisibility(section), mode)) return null
+    if (section.kind === 'custom' && section.divider) {
+      if (!layout?.sectionDividers && section.id.startsWith('divider-before-')) {
+        const target = sections.find(({ id }) => id === section.id.slice(15))
+        if (target && !visibleIn(sectionVisibility(target), mode)) return null
+      }
+      return <hr key={section.id} className="sheet-divider layout-section-divider" />
+    }
     const title = section.kind === 'standard' ? standardSections[section.id] : section.title
     const headingId = headingPrefix + '-' + section.id
     const kind = listKindOf(section)
@@ -110,6 +120,20 @@ export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, s
         title, headingId, listKey, fields: inputs, arranged: fieldOrder !== undefined, nativeFields: section.nativeFields,
         contains: (entry) => belongsToList(layout, scope, kind, entry, listKey),
         entryFields: (id) => !fieldOrder && entryFields.map((field) => renderField(section, field, id)),
+        summaryFields: layout && entryFields.some(({ summary }) => summary) ? (id) => {
+          const calculator = layoutCalculator(sheet, layout, section, id, entryNumberValues(section, id, sheet, state))
+          const result: SummaryFields = {}
+          for (const { field } of orderedLayoutFields([], entryFields, fieldOrder)) {
+            if (!field?.summary || !visibleIn(field.summary.visibility, mode)) continue
+            const value = field.formula ? calculator.calculate(field) : readLayoutValue(sheet.layoutValues, scope, field, id)
+            if (value === undefined || value === '') continue
+            const text = typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value)
+            const position = field.summary.position
+            const atPosition = result[position] ??= []
+            atPosition.push(field.summary.label ? field.label + ' · ' + text : text)
+          }
+          return result
+        } : undefined,
       }))
     }
 
@@ -118,7 +142,7 @@ export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, s
       // An empty settings array signals ordered layout even when all built-in settings are defaults.
       const content = typeof view === 'function' ? view(section.nativeFields ?? (fieldOrder ? [] : undefined)) : view
       if (!inputs?.length || (!content && section.id !== 'art')) return arrange(section.id, sectionFields, content)
-      return <section className="sheet-fields layout-augmented" aria-label={title + ' Section'} key={section.id}>
+      return <section className="panel sheet-fields layout-augmented" aria-label={title + ' Section'} key={section.id}>
         {content || <h2>{title}</h2>}
         <div className="panel sheet-fields" role="group" aria-label={title + ' Custom Fields'}>{inputs}</div>
       </section>

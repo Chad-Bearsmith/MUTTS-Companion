@@ -1,4 +1,4 @@
-import { earnedFlawBP, spentSkillBP } from '../library/build-profile'
+import { allocateBuildBP, earnedFlawBP, spentSkillBP } from '../library/build-profile'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { CharacterSheet } from '../domain/sheet'
@@ -19,6 +19,8 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
   const health = universalTotal(sheet.health)
   const stamina = universalTotal(sheet.stamina)
   const expertise = sheet.skills.filter(({ function: kind }) => kind === 'Expertise')
+  const pools = budget && allocateBuildBP(sheet, { expertise: budget.expertise, general: budget.skills, flaws: budget.flaws })
+  const universal = (health ?? 0) + (stamina ?? 0)
   const skills = sheet.skills.filter(({ function: kind }) => kind !== 'Expertise')
   return (
     <section className="panel sheet-fields" aria-labelledby="enemy-build-title">
@@ -32,14 +34,18 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
           const threat = enemyThreats.find((threat) => threat === event.target.value)
           if (threat) onChange({ ...profile, threat })
         }}>{enemyThreats.map((threat) => <option key={threat}>{threat}</option>)}</select></label>,
-        budget: (label) => budget ? <>
+        budget: (label) => budget && pools ? <>
           {label && <h3>{label}</h3>}
           <ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
-            <li>Universal Skills · {(health ?? 0) + (stamina ?? 0)} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
+            <li>Universal Skills · {universal} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
             <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
             <li>Other Skills · {spentSkillBP(skills)} / {budget.skills} BP before Flaw BP · 10–{budget.skillMax} BP each</li>
             <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, budget.flaws)} / {budget.flaws} BP earned</li>
           </ul>
+          <p className="sheet-note">BP remaining · Universal {Math.max(0, budget.universal - universal)} · Expertise {pools.remaining.expertise} · General {pools.remaining.general} · Flaws {pools.remaining.flaws}</p>
+          {(pools.uncovered > 0 || universal > budget.universal) && <p className="sheet-note">
+            {pools.uncovered + Math.max(0, universal - budget.universal)} BP over budget
+          </p>}
         </> : <p className="sheet-note">The rulebook leaves this tier’s Build Points open. Enter your GM’s values in the sheet.</p>,
       }} defaults={(draw) => <><div className="sheet-grid">{draw('tier')}{draw('threat')}</div>{draw('budget')}</>} />
     </section>

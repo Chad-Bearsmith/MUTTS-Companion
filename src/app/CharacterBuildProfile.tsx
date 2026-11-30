@@ -1,4 +1,4 @@
-import { earnedFlawBP, isDefendSkill, spentSkillBP } from '../library/build-profile'
+import { allocateBuildBP, earnedFlawBP, isDefendSkill, spentSkillBP } from '../library/build-profile'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
 import type { CharacterSheet } from '../domain/sheet'
 import { creationPackages } from '../domain/sheet-type'
@@ -17,6 +17,7 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
   const expertise = sheet.skills.filter(({ function: kind }) => kind === 'Expertise')
   const defend = sheet.skills.filter(isDefendSkill)
   const other = sheet.skills.filter((skill) => skill.function !== 'Expertise' && !isDefendSkill(skill))
+  const pools = allocateBuildBP(sheet, { expertise: wellRounded ? 200 : 0, defend: wellRounded ? 100 : 0, general: flexible ? 600 : 300, flaws: 200 })
   const universal = (universalTotal(sheet.health) ?? 0) + (universalTotal(sheet.stamina) ?? 0)
 
   return <section className="panel sheet-fields" aria-labelledby="creation-profile-title">
@@ -45,7 +46,10 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
             <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, 200)} / 200 BP earned · For non-Universal Skills</li>
             <li>Starting Wealth · 100¤ · Available after Character Creation</li>
           </ul>
-          {wellRounded && <p className="sheet-note">Other Skills excludes Expertise &amp; Defend. Use the table to assign spending between eligible BP pools.</p>}
+          <p className="sheet-note">BP remaining · Universal {Math.max(0, 100 - universal)}{wellRounded && ` · Expertise ${pools.remaining.expertise} · Defend ${pools.remaining.defend}`} · General {pools.remaining.general} · Flaws {pools.remaining.flaws}</p>
+          {(pools.uncovered > 0 || universal > 100) && <p className="sheet-note">
+            {pools.uncovered + Math.max(0, universal - 100)} BP over budget
+          </p>}
         </>
         return selected ? <p className="sheet-note">The rulebook leaves this package’s budgets open. Use your GM’s values.</p> : null
       },

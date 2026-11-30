@@ -1,3 +1,4 @@
+import { isConditionAutomation } from './condition-automation.ts'
 import { isListPlacement } from './sheet-layout.ts'
 import { resetScopes } from './play.ts'
 import type { Effect, EntityPlay, Improvement, PlayState, SkillTracker } from './play.ts'
@@ -11,7 +12,7 @@ function isPlayEntryId(id: unknown, automatic: unknown) {
 
 function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
-    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList'])) return false
+    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
     if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
@@ -23,6 +24,9 @@ function isEffect(value: unknown): value is Effect {
     typeof value.source === 'string' && typeof value.static === 'boolean' &&
     isNumberEntry(value.baseline) && (value.static || value.baseline === null) &&
     isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean' &&
+    (value.automation === undefined || (value.catalog !== undefined && isConditionAutomation(value.automation))) &&
+    (value.startingMagnitude === undefined || (value.automation !== undefined && isNumberEntry(value.startingMagnitude) && value.startingMagnitude !== null)) &&
+    (value.ruleText === undefined || (value.catalog !== undefined && isNamed(value.ruleText))) &&
     (value.target === undefined || isNamed(value.target)) &&
     (value.variable === undefined || typeof value.variable === 'string') &&
     (value.manualModifier === undefined || typeof value.manualModifier === 'boolean') &&

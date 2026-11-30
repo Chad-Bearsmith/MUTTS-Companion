@@ -152,7 +152,7 @@ test('Content packs validates and previews files offline without changing the li
   const preview = page.getByRole('region', { name: 'Pack Preview' })
   await expect(preview.getByRole('heading', { name: 'Example Table Pack' })).toBeVisible()
   await expect(preview.getByRole('status')).toHaveText('Pack passed the preview checks.')
-  await expect(preview.getByText('1 Tag · 1 condition')).toBeVisible()
+  await expect(preview.getByText('1 Tag · 4 conditions', { exact: true })).toBeVisible()
   await preview.getByText('Example Note · Boon', { exact: true }).click()
   await expect(preview.getByText('Sample condition text for testing the preview.')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)

@@ -6,7 +6,7 @@ import { Check } from './Check'
 import { Fragment, useState } from 'react'
 import { categoryOrder } from '../domain/sheet'
 import type { CharacterSheet, IndependentSkill, Skill } from '../domain/sheet'
-import { endScene, endSession } from '../domain/play'
+import { conditionResets, endScene, endSession } from '../domain/play'
 import type { EntityPlay, PlayState } from '../domain/play'
 import { coreReference } from '../library/core'
 import { findLinkedTag } from '../library/reference'
@@ -111,9 +111,9 @@ export function PlayCleanup({ play, sheet, installed, save, revision }: {
       })
     }),
   ]
-  const expired = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, keepAfterScene }) => !fixed && !keepAfterScene).length, 0)
-  const resetting = scoped.reduce((total, { effects }) => total + effects.filter(({ static: fixed, baseline, keepAfterScene, noReset }) =>
-    fixed && baseline !== null && !keepAfterScene && !noReset).length, 0)
+  const expired = scoped.reduce((total, { effects }) => total + effects.filter((effect) => !effect.static && conditionResets(effect, prompt === 'session')).length, 0)
+  const resetting = scoped.reduce((total, { effects }) => total + effects.filter((effect) =>
+    effect.static && effect.baseline !== null && conditionResets(effect, prompt === 'session')).length, 0)
 
   function toggle(next: 'scene' | 'session') {
     setPrompt(prompt === next ? null : next)

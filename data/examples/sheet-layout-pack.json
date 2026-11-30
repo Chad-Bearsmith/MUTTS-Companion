@@ -1,11 +1,11 @@
 {
   "format": "mutts-content-pack",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "manifest": {
     "packId": "example.table",
     "displayName": "Example Table Pack",
     "kind": "custom",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.4.0",
     "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
     "source": {
       "title": "MUTTS Companion sheet layout example",
@@ -46,6 +46,58 @@
       "label": "Example Note",
       "kind": "Boon",
       "ruleText": "Sample condition text for testing the preview."
+    },
+    {
+      "id": "condition.boon.practice-focus-x",
+      "kind": "Boon",
+      "label": "Practice Focus X",
+      "ruleText": "Example pack rule. Apply Current Magnitude as an ordinary bonus to the selected Skill, Function or Tag.",
+      "automation": {
+        "target": "chosen",
+        "context": "any",
+        "basis": "current",
+        "factor": 1,
+        "offset": 0,
+        "stacking": "normal",
+        "cleanup": "standard"
+      }
+    },
+    {
+      "id": "condition.bane.practice-strain",
+      "kind": "Bane",
+      "label": "Practice Strain",
+      "ruleText": "Example pack rule. Apply half the Starting Magnitude as an additive penalty until the end of the session.",
+      "automation": {
+        "target": "all",
+        "context": "any",
+        "basis": "starting",
+        "factor": 0.5,
+        "offset": 0,
+        "stacking": "additive",
+        "cleanup": "session"
+      }
+    },
+    {
+      "id": "condition.boon.practice-buffer",
+      "label": "Practice Buffer",
+      "kind": "Boon",
+      "ruleText": "Example pack rule. While active, reduce an incoming Practice Strain by 2 once when it is added.",
+      "automation": {
+        "target": "all",
+        "context": "any",
+        "basis": "fixed",
+        "factor": 1,
+        "offset": 2,
+        "stacking": "normal",
+        "cleanup": "standard",
+        "incoming": {
+          "kind": "Bane",
+          "direction": "decrease",
+          "entry": "any",
+          "packId": "example.table",
+          "definitionId": "condition.bane.practice-strain"
+        }
+      }
     }
   ],
   "sheetTypes": [
@@ -140,6 +192,76 @@
                 "visibility": "both",
                 "help": "",
                 "options": []
+              },
+              {
+                "id": "skill-rating",
+                "label": "Practice Rating",
+                "kind": "conditional",
+                "visibility": "both",
+                "help": "Example use of ordered cases.",
+                "options": [],
+                "formula": {
+                  "operation": "value",
+                  "left": {
+                    "kind": "entry",
+                    "id": "buildPoints"
+                  }
+                },
+                "conditional": {
+                  "cases": [
+                    {
+                      "id": "practice-start",
+                      "match": "all",
+                      "tests": [
+                        {
+                          "left": {
+                            "kind": "result"
+                          },
+                          "operator": "gte",
+                          "right": {
+                            "kind": "constant",
+                            "value": 1
+                          }
+                        },
+                        {
+                          "left": {
+                            "kind": "result"
+                          },
+                          "operator": "lte",
+                          "right": {
+                            "kind": "constant",
+                            "value": 5
+                          }
+                        }
+                      ],
+                      "output": "Getting Started"
+                    },
+                    {
+                      "id": "practice-experienced",
+                      "match": "all",
+                      "tests": [
+                        {
+                          "left": {
+                            "kind": "result"
+                          },
+                          "operator": "gt",
+                          "right": {
+                            "kind": "constant",
+                            "value": 22
+                          }
+                        }
+                      ],
+                      "output": "Experienced"
+                    }
+                  ],
+                  "otherwise": "Practicing",
+                  "unavailable": ""
+                },
+                "summary": {
+                  "position": "before-name",
+                  "visibility": "play",
+                  "label": false
+                }
               }
             ],
             "nativeFields": [
@@ -223,6 +345,14 @@
             "kind": "standard",
             "id": "wealth",
             "showInPlay": false
+          },
+          {
+            "kind": "custom",
+            "id": "table-divider",
+            "title": "Table Notes Divider",
+            "visibility": "both",
+            "fields": [],
+            "divider": true
           },
           {
             "kind": "custom",

@@ -1,3 +1,10 @@
+import { packLockKey } from '../domain/sheet'
+import type { PackLock } from '../domain/sheet'
+import type { SheetType } from '../domain/sheet-type'
+import { reviewCharacterPacks } from '../library/character-packs'
+import type { ContentPack } from '../library/content-pack'
+import { summaryText } from './sheet-display'
+import type { SummaryFields } from './sheet-display'
 import { NativeFields } from './NativeFields'
 import type { FieldViews } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
@@ -7,11 +14,11 @@ import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { effectDisplayName } from '../domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '../domain/play'
-import { conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
+import { bundledPackEnvironment, conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
 import type { ConditionDefinition } from '../library/condition-reference'
 import { conditionTargetKind } from '../library/automatic-play'
 import type { skillTargets } from '../library/automatic-play'
-import { conditionId } from '../library/skill-totals'
+import { applyIncomingModifiers, conditionId } from '../library/skill-totals'
 import { Check } from './Check'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { alphabetical } from './alphabetical'
@@ -24,8 +31,37 @@ export interface SkillChoice { id: string; name: string }
 
 type Targets = ReturnType<typeof skillTargets>
 
-function conditionTargets(targets: Targets, definition?: ConditionDefinition) {
-  return conditionTargetKind(definition?.id) === 'skill'
+type ConditionChoice = { key: string; definition: ConditionDefinition; pin: PackLock; pack?: string }
+
+export function conditionChoices(installed: readonly ContentPack[], selected: readonly PackLock[], type?: SheetType): ConditionChoice[] {
+  const roots = typeof type === 'object' && !selected.some(({ packId }) => packId === type.packId) ? [...selected, type] : selected
+  const { pickerPacks } = reviewCharacterPacks(roots, [], installed, bundledPackEnvironment)
+  return [
+    ...coreConditions.conditions.filter(({ label }) => label !== 'Z').map((definition) => ({ key: definition.id, definition, pin: conditionPin })),
+    ...pickerPacks.flatMap(({ manifest, conditions }) => conditions.map((definition) => ({
+      key: packLockKey(manifest) + '/' + definition.id, definition,
+      pin: { packId: manifest.packId, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision },
+      pack: manifest.displayName + ' ' + manifest.contentVersion,
+    }))),
+  ]
+}
+
+function conditionTargets(targets: Targets, automation: Effect['automation'], coreKind: ReturnType<typeof conditionTargetKind>) {
+  if (automation?.target === 'skill') return targets.filter(({ detail }) => detail === 'Skill')
+  if (automation?.target === 'function') return targets.filter(({ detail }) => detail === 'Function')
+  if (automation?.target === 'tag' || automation?.target === 'chosen') {
+    const families = new Map<string, Targets[number]>()
+    for (const option of targets.filter(({ detail }) => detail === 'Tag')) {
+      const id = option.id.split('?')[0]
+      if (id === option.id) continue
+      const family = families.get(id)
+      const label = (option.baseLabel ?? option.label) + ' (any variables)'
+      families.set(id, { ...option, id, label: family?.label ?? label,
+        affected: [...new Set([...(family?.affected ?? []), ...option.affected])] })
+    }
+    return [...(automation.target === 'tag' ? targets.filter(({ detail }) => detail === 'Tag') : targets), ...families.values()]
+  }
+  return coreKind === 'skill'
     ? targets.filter(({ detail, id }) => detail === 'Skill' && id !== 'skill:health' && id !== 'skill:stamina') : targets
 }
 
@@ -62,7 +98,7 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode }: {
+function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged }: {
   effect: Effect
   targets: Targets
   bindings: BindingOptions
@@ -72,21 +108,26 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   entryFields?: ReactNode
   settings?: NativeFieldSetting[]
   mode: SheetMode
+  summary?: SummaryFields
+  arranged?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const { kind } = effect
   const definition = coreConditions.conditions.find(({ id }) => id === conditionId(effect, conditionCatalogKey))
   const display = effectDisplayName(effect)
-  const hasVariable = definition?.label.includes(' X') ?? false
-  const targetKind = conditionTargetKind(definition?.id)
-  const affected = targets.find(({ id }) => id === effect.target)?.affected
+  const hasVariable = (definition?.label ?? effect.name).includes(' X')
+  const coreTarget = conditionTargetKind(definition?.id)
+  const targetKind = coreTarget || (effect.automation && !effect.automation.incoming && effect.automation.target !== 'all' ? effect.automation.target : undefined)
+  const candidates = conditionTargets(targets, effect.automation, coreTarget)
+  const affected = candidates.find(({ id }) => id === effect.target)?.affected
+  const customOrder = !!settings?.length || arranged
   function targetChange(target: string) {
     update((item) => {
       const next = { ...item }
       if (target) next.target = target
       else delete next.target
-      const label = targets.find(({ id }) => id === target)?.label
-      if (targetKind) {
+      const label = candidates.find(({ id }) => id === target)?.label
+      if (targetKind && hasVariable) {
         if (label) next.variable = label
         else delete next.variable
       }
@@ -100,6 +141,9 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
         const manual = { ...item, name: effectDisplayName(item) }
         delete manual.catalog
         delete manual.variable
+        delete manual.automation
+        delete manual.startingMagnitude
+        delete manual.ruleText
         return manual
       })
     }
@@ -118,8 +162,8 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
     source: (label) => effect.automatic ? <label>{label ?? 'Source'}<input disabled value={effect.source} /></label> :
       <SavedSuggestion label={label ?? 'Source'} value={effect.source} names={sources}
         onSave={(source) => update((item) => ({ ...item, source }))} />,
-    variable: (label) => hasVariable && (effect.automatic ? <label>{label ?? 'Variable X'}<input disabled value={effect.variable ?? ''} /></label> :
-      targetKind ? <TargetField label={label ?? 'Variable X'} targets={conditionTargets(targets, definition)} value={effect.target ?? ''}
+    variable: (label) => (hasVariable || targetKind) && (effect.automatic ? <label>{label ?? 'Variable X'}<input disabled value={effect.variable ?? ''} /></label> :
+      targetKind ? <TargetField label={label ?? (hasVariable ? 'Variable X' : 'Affected Skills')} targets={candidates} value={effect.target ?? ''}
         empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={targetChange} /> :
         <SavedSuggestion label={label ?? 'Variable X'} value={effect.variable ?? ''}
           names={conditionBindingNames(definition?.id ?? '', bindings, sources)}
@@ -149,19 +193,21 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
       onChange={(current) => update((item) => ({ ...item, current }))}
       onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />,
     keep: (label) => <Check label={label ?? 'Keep Current Magnitude'} caption={label ?? 'Keep Current Magnitude'}
-      checked={effect.keepAfterScene === true || effect.noReset === true}
-      disabled={effect.noReset} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />,
+      checked={effect.keepAfterScene === true || effect.noReset === true || effect.automation?.cleanup === 'manual'}
+      disabled={effect.noReset || effect.automation?.cleanup === 'manual'} onChange={(keepAfterScene) => update((item) => ({ ...item, keepAfterScene }))} />,
   }
   const bindingNote = effect.automatic && targetKind && !effect.target && <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>
   return (
     <fieldset className="tag-fields condition-card">
       <legend className="visually-hidden">{display}</legend>
-      <div className={settings?.length ? undefined : 'condition-row'}>
-        {!settings?.length && views.active?.()}
+      <div className={customOrder ? undefined : 'condition-row'}>
+        {!customOrder && views.active?.()}
         <details className="sheet-item">
-          <summary>{display} ({effect.current}){effect.eligibility === 'inactive' && ' · Inactive'}</summary>
+          <summary>{summaryText([['name', display], ['magnitude', `(${effect.current})`]], summary)}{effect.eligibility === 'inactive' && ' · Inactive'}</summary>
           <div className="sheet-fields">
-            {definition && <p className="sheet-note">{definition.ruleText}</p>}
+            {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
+            {effect.automation && <p className="sheet-note">Pack modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
+              effect.automation.basis === 'fixed' ? 'Fixed amount' : 'Magnitude based'}</p>}
             <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
               defaults={(draw) => <>
                 {draw('name')}{draw('source')}{draw('variable')}{bindingNote}{draw('affected')}{draw('confirmation')}{draw('modifier')}
@@ -183,7 +229,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   )
 }
 
-function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, inBuild }: {
+function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, inBuild, catalog }: {
   id: string
   targets: Targets
   bindings: BindingOptions
@@ -192,36 +238,43 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   isStatic: boolean
   onAdd: (effect: Effect) => void
   inBuild: boolean
+  catalog: ConditionChoice[]
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
-  const options = coreConditions.conditions.filter((item) => item.kind === kind && item.label !== 'Z')
+  const options = catalog.filter(({ definition }) => definition.kind === kind)
   const [choice, setChoice] = useState('')
   const [name, setName] = useState('')
   const [variable, setVariable] = useState('')
   const [source, setSource] = useState('')
   const [magnitude, setMagnitude] = useState(1)
-  const definition = options.find(({ id }) => id === choice)
+  const selected = options.find(({ key }) => key === choice)
+  const definition = selected?.definition
   const parameter = definition?.label.includes(' X')
-  const targetKind = conditionTargetKind(definition?.id)
+  const automation = definition?.automation
+  const coreTarget = !selected?.pack ? conditionTargetKind(definition?.id) : undefined
+  const targetKind = coreTarget || (automation && !automation.incoming && automation.target !== 'all' ? automation.target : undefined)
+  const candidates = conditionTargets(targets, automation, coreTarget)
 
   function add(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
     const label = definition?.label ?? name.trim()
     if (!label || !choice || !Number.isSafeInteger(magnitude) || magnitude < 1) return
-    const target = targetKind ? conditionTargets(targets, definition).find(({ id }) => id === variable) : undefined
+    const target = targetKind ? candidates.find(({ id }) => id === variable) : undefined
     const binding = target?.label ?? variable.trim()
-    if (parameter && !binding) return
+    if ((parameter && !binding) || (targetKind && !target)) return
     onAdd({
       id: crypto.randomUUID(), name: label, kind, source: source.trim(), static: isStatic,
       baseline: isStatic ? magnitude : null, current: magnitude, active: true,
-      ...(definition && { catalog: { ...conditionPin, definitionId: definition.id } }),
+      ...(selected && { catalog: { ...selected.pin, definitionId: selected.definition.id } }),
+      ...(selected?.pack && definition?.ruleText && { ruleText: definition.ruleText }),
+      ...(automation && { automation, ...(automation.basis === 'starting' && { startingMagnitude: magnitude }) }),
       ...(parameter && { variable: binding }), ...(target && { target: target.id }),
     })
   }
 
   const fields = <>
       <SuggestInput label={singular} value={choice} selectOnly placeholder={`Choose ${kind}`}
-        choices={[...options.map(({ id, label }) => ({ value: id, label })), { value: 'manual', label: 'Manual entry' }]}
+        choices={[...options.map(({ key, definition, pack }) => ({ value: key, label: definition.label, detail: pack })), { value: 'manual', label: 'Manual entry' }]}
         onChange={(value) => {
           setChoice(value)
           setVariable('')
@@ -229,14 +282,14 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
       {choice === 'manual' && <label>Name
         <input required={!inBuild} value={name} onChange={(event) => setName(event.target.value)} />
       </label>}
-      {parameter && (targetKind ? <TargetField label="Variable X" targets={conditionTargets(targets, definition)} value={variable}
+      {(parameter || targetKind) && (targetKind ? <TargetField label={parameter ? 'Variable X' : 'Affected Skills'} targets={candidates} value={variable}
         empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={setVariable} /> :
         <SuggestInput label="Variable X" required={!inBuild} value={variable} onChange={setVariable}
           choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />)}
       <SuggestInput label="Source (optional)" value={source} choices={textSuggestions(sources)} onChange={setSource} />
       <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
         onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
-      <button type={inBuild ? "button" : "submit"} onClick={inBuild ? () => add() : undefined} className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || (parameter && !variable.trim())}>
+      <button type={inBuild ? "button" : "submit"} onClick={inBuild ? () => add() : undefined} className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || ((parameter || targetKind) && !variable.trim())}>
         Confirm Add {singular}
       </button>
   </>
@@ -244,7 +297,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
     <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">{fields}</form>
 }
 
-function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild, list }: {
+function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild, list, catalog }: {
   state: EntityPlay
   edit: EditEntity
   targets: Targets
@@ -255,6 +308,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   canAdd?: boolean
   inBuild: boolean
   list: ListRender
+  catalog: ConditionChoice[]
 }) {
   const singular = `${isStatic ? 'Static ' : ''}${kind}`
   const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic && list.contains(item)), effectDisplayName)
@@ -274,13 +328,17 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
       <h3>{singular}s</h3>
       {(effects.length > 0 || canAdd) && <div className="sheet-fields">
         {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources} entryFields={list.entryFields(effect.id)}
-          settings={list.nativeFields} mode={inBuild ? 'build' : 'play'} update={(change) => update(effect.id, change)} remove={() =>
+          settings={list.nativeFields} arranged={list.arranged} summary={list.summaryFields?.(effect.id)} mode={inBuild ? 'build' : 'play'} update={(change) => update(effect.id, change)} remove={() =>
             edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
           } />)}
         {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
           onClick={() => setAdding(!adding)}>Add {singular}</button>}
-        {canAdd && adding && <AddConditionPrompt id={promptId} inBuild={inBuild} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
-          edit((current) => ({ ...current, effects: [...current.effects, list.listKey ? { ...effect, layoutList: list.listKey } : effect] }))
+        {canAdd && adding && <AddConditionPrompt id={promptId} inBuild={inBuild} catalog={catalog} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
+          edit((current) => {
+            const adjusted = applyIncomingModifiers(effect, current.effects)
+            if (!adjusted.static && adjusted.current === 0) return current
+            return { ...current, effects: [...current.effects, list.listKey ? { ...adjusted, layoutList: list.listKey } : adjusted] }
+          })
           setAdding(false)
         }} />}
       </div>}
@@ -288,12 +346,12 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
   )
 }
 
-export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, kind, list, inBuild = false }: {
+export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, kind, list, inBuild = false, catalog }: {
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
-  showStaticAddButtons: boolean; kind: Effect['kind']; list: ListRender; inBuild?: boolean
+  showStaticAddButtons: boolean; kind: Effect['kind']; list: ListRender; inBuild?: boolean; catalog: ConditionChoice[]
 }) {
-  const shared = { inBuild, state, edit, targets, bindings, sources, kind, list }
-  return <section className="sheet-fields condition-sections" aria-labelledby={list.headingId}>
+  const shared = { inBuild, state, edit, targets, bindings, sources, kind, list, catalog }
+  return <section className="panel sheet-fields condition-sections" aria-labelledby={list.headingId}>
     <h2 id={list.headingId}>{list.title}</h2>
     {list.fields}
     <ConditionGroup {...shared} isStatic canAdd={showStaticAddButtons} />
@@ -301,8 +359,8 @@ export function Conditions({ state, edit, targets, bindings, sources, showStatic
   </section>
 }
 
-export function PlayCounters({ trackers, edit, entryFields, settings }: {
-  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode; settings?: NativeFieldSetting[]
+export function PlayCounters({ trackers, edit, entryFields, settings, summaryFields }: {
+  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode; settings?: NativeFieldSetting[]; summaryFields?: (id: string) => SummaryFields
 }) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
@@ -315,7 +373,7 @@ export function PlayCounters({ trackers, edit, entryFields, settings }: {
 
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
     <fieldset className="tag-fields sheet-fields" key={tracker.id}>
-      <legend>{tracker.name}</legend>
+      <legend>{summaryText([['name', tracker.name]], summaryFields?.(tracker.id))}</legend>
       <NativeFields section="counters" entryId={tracker.id} mode="play" settings={settings} views={{
         name: (label) => label && <p className="sheet-note">{label} <strong>{tracker.name}</strong></p>,
         scope: (label) => <p className="sheet-note">{label ?? 'Reset Scope'} <strong>{tracker.scope}</strong></p>,

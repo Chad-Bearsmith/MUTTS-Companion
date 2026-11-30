@@ -1,3 +1,4 @@
+import type { ConditionAutomation } from './condition-automation.ts'
 import type { PackLock } from './sheet.ts'
 
 export const resetScopes = ['Turn', 'Round', 'Combat or scene', 'Session', 'Persistent', 'Manual'] as const
@@ -23,6 +24,9 @@ export interface Effect {
   conditionConfirmed?: true
   noReset?: true
   stackable?: true
+  automation?: ConditionAutomation
+  startingMagnitude?: number
+  ruleText?: string
 }
 
 export interface SkillTracker {
@@ -101,13 +105,18 @@ export function applyDefeatThreshold(state: EntityPlay, threshold: number | null
 }
 
 // Banes & Boons and the explicit [Reset] exception (designer decision R21).
-export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
+export function conditionResets(effect: Effect, session: boolean) {
+  return !effect.keepAfterScene && !effect.noReset && effect.automation?.cleanup !== 'manual' &&
+    (effect.automation?.cleanup !== 'session' || session)
+}
+
+export function endScene(state: EntityPlay, hasReset: boolean, session = false): EntityPlay {
   return {
     ...state,
     ap: state.ap === null ? null : 0,
     ...(hasReset ? { damage: 0, defeated: false } : {}),
     effects: state.effects.flatMap((effect) => {
-      if (effect.keepAfterScene || effect.noReset) return [effect]
+      if (!conditionResets(effect, session)) return [effect]
       if (!effect.static) return []
       return [{ ...effect, current: effect.baseline ?? effect.current }]
     }),
@@ -118,7 +127,14 @@ export function endScene(state: EntityPlay, hasReset: boolean): EntityPlay {
 
 // Skill Improvement. End Session also ends the current scene, then resets session trackers.
 export function endSession(state: EntityPlay, hasReset: boolean): EntityPlay {
-  const scene = endScene(state, hasReset)
+  const scene = endScene(state, hasReset, true)
   return { ...scene, improvement: [], trackers: scene.trackers.map((tracker) => tracker.scope === 'Session'
     ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker) }
+}
+
+
+export function playPackLocks(play?: PlayState): NonNullable<Effect['catalog']>[] {
+  if (!play) return []
+  return [play.root, ...play.independent.map(({ state }) => state)].flatMap(({ effects }) =>
+    effects.flatMap(({ catalog }) => catalog ? [catalog] : []))
 }

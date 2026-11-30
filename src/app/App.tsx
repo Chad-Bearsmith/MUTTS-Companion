@@ -1,3 +1,4 @@
+import { FitSheetName } from './FitSheetName'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -255,8 +256,8 @@ export function App() {
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        {pageTitle && <h1 className={systemPage || isReference ? 'reference-page-title' : undefined}
-          ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
+        {pageTitle && <h1 className={systemPage || isReference ? 'reference-page-title' : canOpen ? 'sheet-page-title' : undefined}
+          ref={(node) => { heading.current = node }} tabIndex={-1}>{canOpen && !isReference && !systemPage ? <FitSheetName name={pageTitle} /> : pageTitle}</h1>}
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">

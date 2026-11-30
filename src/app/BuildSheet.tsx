@@ -1,3 +1,4 @@
+import type { SummaryFields } from './sheet-display'
 import { NativeFields } from './NativeFields'
 import type { FieldViews } from './NativeFields'
 import type { NativeFieldSetting } from '../domain/native-sheet-fields'
@@ -6,7 +7,7 @@ import { setLayoutValue } from '../domain/sheet-layout'
 import { SheetLayoutView } from './SheetLayoutView'
 import type { SheetListRenderers } from './SheetLayoutView'
 import type { EditEntity } from './EffectAndCounters'
-import { Conditions } from './EffectAndCounters'
+import { conditionChoices, Conditions } from './EffectAndCounters'
 import { PlayCleanup, PlayControls } from './PlayControls'
 import { isEnemy, sheetTypeKey, sheetTypeName, sheetTypeOptionKey } from '../domain/sheet-type'
 import { sheetTypeOptions } from './sheet-types'
@@ -233,7 +234,7 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
-function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields, arranged }: {
+function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields, arranged, summary }: {
   skill: Skill
   functions: readonly SkillFunction[]
   subordinate: boolean
@@ -247,6 +248,7 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
   entryFields?: ReactNode
   nativeFields?: NativeFieldSetting[]
   arranged?: boolean
+  summary?: SummaryFields
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = skillCost(coreReference, skill, installed)
@@ -294,31 +296,29 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
   const costNote = !cost.result && (values.total !== null || values.magnitude !== null) &&
     <p className="sheet-note">Showing the previously saved value while costs are unresolved.</p>
   const review = <>
-    <hr className="sheet-divider" />
     <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
     <BuildCostPreview cost={cost} tags={tags} />
     {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
       <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
         checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
   </>
+  views['tags-divider'] = views['review-divider'] = views['counters-divider'] = views['remove-divider'] =
+    () => <hr className="sheet-divider" />
+  views.review = () => review
   return (
     <details className="sheet-item" {...draftEvents}>
-      <summary>{skillLabel(skill, tags, displayedTotal(values.total), values.magnitude)}</summary>
+      <summary>{skillLabel(skill, tags, displayedTotal(values.total), values.magnitude, summary)}</summary>
       <div className="sheet-fields">
         <NativeFields section="skills" entryId={skill.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
           <div className="sheet-grid">
             {draw('name')}{draw('function')}{draw('bp')}{draw('total')}{draw('magnitude')}{draw('remainder')}{costNote}
           </div>
-          {draw('description')}
-          <hr className="sheet-divider" />
-          {draw('tags')}{review}
-          <hr className="sheet-divider" />
-          {draw('counters')}
+          {draw('description')}{draw('tags-divider')}{draw('tags')}{draw('review-divider')}{draw('review')}
+          {draw('counters-divider')}{draw('counters')}{draw('remove-divider')}
         </>} />
-        {(arranged || !!nativeFields?.length) && <>{costNote}{review}</>}
+        {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
-        <hr className="sheet-divider" />
         <button type="button" className="secondary-button" onClick={() => {
           if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
         }}>Remove Skill</button>
@@ -327,8 +327,8 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
   )
 }
 
-function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields, nativeFields }: {
-  flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]
+function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
+  flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
 }) {
   const { installed } = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw, installed)
@@ -360,20 +360,19 @@ function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields,
         )}
     </>,
   }
+  views['tags-divider'] = views['review-divider'] = views['remove-divider'] = () => <hr className="sheet-divider" />
+  views.review = () => <>
+    <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
+    <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
+  </>
   return (
     <details className="sheet-item flaw-editor" {...draftEvents}>
-      <summary>{flawLabel(flaw, tags, magnitude)}</summary>
+      <summary>{flawLabel(flaw, tags, magnitude, summary)}</summary>
       <div className="sheet-fields">
         <NativeFields section="flaws" entryId={flaw.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
           <div className="sheet-grid">{draw('name')}{draw('points')}{draw('magnitude')}</div>
-          {draw('description')}
-          <hr className="sheet-divider" />
-          {draw('tags')}
+          {draw('description')}{draw('tags-divider')}{draw('tags')}{draw('review-divider')}{draw('review')}{draw('remove-divider')}
         </>} />
-        <hr className="sheet-divider" />
-        <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
-        <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
-        <hr className="sheet-divider" />
         {entryFields}
         <button type="button" className="secondary-button" onClick={onRemove}>Remove Flaw</button>
       </div>
@@ -542,12 +541,12 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
   const playDraft = draftPlay ?? emptyPlay()
   const editRoot: EditEntity = (change) =>
     setDraftPlay((current) => editEntity(current ?? emptyPlay(), undefined, change))
-  const conditions = { state, edit: editRoot, inBuild: true, targets: skillTargets(skills), bindings,
+  const conditions = { state, catalog: conditionChoices(installed ?? [], selectedPacks, sheet.sheetType), edit: editRoot, inBuild: true, targets: skillTargets(skills), bindings,
     sources: [...skills, ...flaws].map(({ name }) => name), showStaticAddButtons: sheet.showStaticAddButtons === true }
 
   const activeSkillIds = new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])
   const lists: SheetListRenderers = {
-    skills: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, arranged }) => <section className="sheet-fields" aria-labelledby={headingId}>
+    skills: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, arranged, summaryFields }) => <section className="panel sheet-fields" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
       {fields}
       {names.sort(skills.filter(contains)).map((skill) => (
@@ -555,7 +554,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
           onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
-          entryFields={entryFields(skill.id)} nativeFields={nativeFields} arranged={arranged}
+          entryFields={entryFields(skill.id)} summary={summaryFields?.(skill.id)} nativeFields={nativeFields} arranged={arranged}
         />
       ))}
       <button type="button" className="secondary-button" onClick={() =>
@@ -564,14 +563,14 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         }])
       }>Add Skill</button>
     </section>,
-    flaws: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields }) => <section className="sheet-fields" aria-labelledby={headingId}>
+    flaws: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, summaryFields }) => <section className="panel sheet-fields" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
       {fields}
       {names.sort(flaws.filter(contains)).map((flaw) => (
         <FlawFields key={flaw.id} flaw={flaw} sheet={sheet} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
           onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
-          entryFields={entryFields(flaw.id)} nativeFields={nativeFields}
+          entryFields={entryFields(flaw.id)} summary={summaryFields?.(flaw.id)} nativeFields={nativeFields}
         />
       ))}
       <button type="button" className="secondary-button" onClick={() =>
@@ -582,7 +581,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
     </section>,
     banes: (list) => layout && <Conditions {...conditions} kind="Bane" list={list} />,
     boons: (list) => layout && <Conditions {...conditions} kind="Boon" list={list} />,
-    counters: (list) => layout && <section className="sheet-fields" aria-labelledby={list.headingId}>
+    counters: (list) => layout && <section className="panel sheet-fields" aria-labelledby={list.headingId}>
       <h2 id={list.headingId}>{list.title}</h2>
       {list.fields}
       <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} list={list} />
@@ -640,11 +639,11 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
           </section>
         ) : (
           <>
-            <section className="sheet-fields" aria-labelledby="universal-edit">
+            <section className="panel sheet-fields" aria-labelledby="universal-edit">
               <h2 id="universal-edit">Universal Skills</h2>
               <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
                 (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
-                  <fieldset className="panel sheet-fields">
+                  <fieldset className="panel sheet-fields universal-value">
                     <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
                     <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
                     <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
@@ -673,7 +672,7 @@ export function BuildSheet({ character, independentId, onSave, onMigrate, onCanc
         </section>,
         cleanup: layout && <PlayCleanup play={playDraft} sheet={sheet} installed={installed ?? []} revision={character.revision}
           save={(change) => setDraftPlay((current) => change(current ?? emptyPlay()))} />,
-        settings: (nativeFields) => <section className="sheet-fields" aria-labelledby="settings-title">
+        settings: (nativeFields) => <section className="panel sheet-fields" aria-labelledby="settings-title">
           <h2 id="settings-title">Settings</h2>
           <NativeFields section="settings" mode="build" settings={nativeFields} views={{
             type: (label) => !independent && <label>{label ?? 'Sheet Type'}

@@ -1,4 +1,4 @@
-import type { NumericFormula } from './layout-calculation.ts'
+import type { ConditionalOutput, NumericFormula } from './layout-calculation.ts'
 import type { NativeFieldSetting } from './native-sheet-fields.ts'
 
 export const standardSections = {
@@ -37,7 +37,11 @@ export type PlayControl = keyof typeof playControls
 export const visibilityChoices = ['both', 'build', 'play', 'hidden'] as const
 export type Visibility = typeof visibilityChoices[number]
 export type SheetMode = 'build' | 'play'
-export const fieldKinds = ['text', 'textarea', 'number', 'checkbox', 'select', 'calculated', 'divider'] as const
+export const fieldKinds = ['text', 'textarea', 'number', 'checkbox', 'select', 'calculated', 'conditional', 'divider'] as const
+export const summaryPositions = ['start', 'before-total', 'after-total', 'before-name', 'after-name', 'before-function',
+  'after-function', 'before-tags', 'after-tags', 'before-magnitude', 'after-magnitude', 'end'] as const
+export type SummaryPosition = typeof summaryPositions[number]
+
 export type LayoutField = {
   id: string
   label: string
@@ -46,16 +50,18 @@ export type LayoutField = {
   help: string
   options: string[]
   formula?: NumericFormula
+  conditional?: ConditionalOutput
+  summary?: { position: SummaryPosition; visibility: Visibility; label: boolean }
 }
-export type CustomSection = { kind: 'custom'; id: string; title: string; visibility: Visibility; fields: LayoutField[] }
+export type CustomSection = { kind: 'custom'; id: string; title: string; visibility: Visibility; fields: LayoutField[]; divider?: true }
 export type BuiltinSection = {
-  kind: 'standard'; id: StandardSection; showInPlay: boolean; fields?: LayoutField[]; entryFields?: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
+  kind: 'standard'; id: StandardSection; showInPlay: boolean; visibility?: Visibility; fields?: LayoutField[]; entryFields?: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
 }
 export type ListSection = {
-  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; fields: LayoutField[]; entryFields: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
+  kind: 'list'; id: string; source: ListKind; title: string; showInPlay: boolean; visibility?: Visibility; fields: LayoutField[]; entryFields: LayoutField[]; nativeFields?: NativeFieldSetting[]; fieldOrder?: string[]
 }
 export type LayoutSection = BuiltinSection | CustomSection | ListSection
-export type SheetLayout = { sections: LayoutSection[]; hiddenPlayControls: PlayControl[] }
+export type SheetLayout = { sections: LayoutSection[]; hiddenPlayControls: PlayControl[]; sectionDividers?: true }
 export type LayoutValue = string | number | boolean
 export type SavedLayoutValue = { scope: string; field: string; value: LayoutValue; entryId?: string }
 export type LayoutEntry = { id: string; layoutList?: string }
@@ -89,6 +95,18 @@ export function standardLayout(): BuiltinSection[] {
   return (Object.keys(standardSections) as StandardSection[]).map((id) => ({ kind: 'standard', id, showInPlay: true }))
 }
 
+export function sectionVisibility(section: LayoutSection): Visibility {
+  return section.visibility ?? (!section.showInPlay ? 'build' : 'both')
+}
+
+const sectionDividerTargets = ['universal', 'skills', 'flaws', 'banes', 'boons', 'counters']
+function defaultSectionDividers(sections: LayoutSection[]): LayoutSection[] {
+  return sections.flatMap((section) => section.kind === 'standard' && sectionDividerTargets.includes(section.id) && !sections.some(({ id }) => id === 'divider-before-' + section.id)
+    ? [{ kind: 'custom', id: 'divider-before-' + section.id, title: 'Divider Before ' + standardSections[section.id],
+      visibility: 'play', divider: true, fields: [] } satisfies CustomSection, section]
+    : [section])
+}
+
 export function layoutSections(layout?: SheetLayout): LayoutSection[] {
   const sections = layout?.sections ?? []
   const complete = [...sections, ...standardLayout().filter(({ id }) => !sections.some((entry) => entry.kind === 'standard' && entry.id === id))]
@@ -96,7 +114,7 @@ export function layoutSections(layout?: SheetLayout): LayoutSection[] {
     const [profile] = complete.splice(complete.findIndex(({ id }) => id === 'character:profile'), 1)
     complete.splice(complete.findIndex(({ id }) => id === 'art'), 0, profile)
   }
-  return complete
+  return layout?.sectionDividers ? complete : defaultSectionDividers(complete)
 }
 
 export function visibleIn(visibility: Visibility, mode: SheetMode) {

@@ -59,7 +59,7 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   }
   assert.throws(() => inspectContentPack('{', environment), /valid JSON/)
   assert.throws(() => inspect({ format: 'mutts-companion-backup' }), /MUTTS content pack JSON file/)
-  assert.throws(() => inspect({ ...example, schemaVersion: 7 }), /unsupported schema version/)
+  assert.throws(() => inspect({ ...example, schemaVersion: 8 }), /unsupported schema version/)
   assert.throws(() => inspect({ ...example, tags: [], conditions: [] }), /at least one Tag, condition, or sheet type/)
   assert.throws(() => inspect({ ...example, tags: [...example.tags, ...example.tags] }), /Duplicate definition ID/)
   assert.throws(() => inspect({ ...example, conditions: [...example.conditions, ...example.conditions] }), /Duplicate definition ID/)
@@ -149,7 +149,7 @@ test('character picks exact dependencies and preserves version locks from linked
   ])
 })
 
-test('the downloadable schema 6 sample supports both bases and rejects extra or conflicting layout definitions', () => {
+test('the downloadable schema 7 sample supports both bases and rejects extra or conflicting layout definitions', () => {
   const file = new URL('../data/examples/sheet-layout-pack.json', import.meta.url)
   const sample = JSON.parse(readFileSync(file, 'utf8'))
   const validated = validateContentPack(sample)
@@ -174,12 +174,14 @@ test('the downloadable schema 6 sample supports both bases and rejects extra or 
   assert.throws(() => validateContentPack(invalidNative), /invalid or unsupported fields/)
   const legacy = structuredClone(sample)
   legacy.schemaVersion = 4
+  for (const condition of legacy.conditions) delete condition.automation
   for (const { layout } of legacy.sheetTypes) {
+    layout.sections = layout.sections.filter(({ divider }: { divider?: boolean }) => !divider)
     for (const section of layout.sections) {
       delete section.nativeFields
       delete section.fieldOrder
       for (const key of ['fields', 'entryFields']) {
-        if (section[key]) section[key] = section[key].filter(({ kind }: { kind: string }) => kind !== 'calculated' && kind !== 'divider')
+        if (section[key]) section[key] = section[key].filter(({ kind }: { kind: string }) => kind !== 'calculated' && kind !== 'divider' && kind !== 'conditional')
       }
     }
   }
@@ -190,10 +192,10 @@ test('the downloadable schema 6 sample supports both bases and rejects extra or 
   assert.throws(() => validateContentPack(sample), /invalid or unsupported fields/)
 })
 
-test('schema 6 accepts mixed field order and numeric formulas but rejects dangling and circular references', () => {
+test('the current schema accepts mixed field order and numeric formulas but rejects dangling and circular references', () => {
   const example = JSON.parse(readFileSync(new URL('../data/examples/sheet-layout-pack.json', import.meta.url), 'utf8'))
   const pack = validateContentPack(example)
-  assert.equal(pack.schemaVersion, 6)
+  assert.equal(pack.schemaVersion, 7)
   const notes = example.sheetTypes[0].layout.sections.find(({ id }: { id: string }) => id === 'table-notes')
   notes.fields.find(({ id }: { id: string }) => id === 'favor-balance').formula.right.id = 'missing-field'
   assert.throws(() => validateContentPack(example), /Sheet type entry 1/)
