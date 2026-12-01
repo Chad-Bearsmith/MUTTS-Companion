@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,12 +23,19 @@ test('both cleanup actions restore missing and reduced build-granted Static sour
         await page.goto('https://review.test/')
         const button = name => page.getByRole('button', { name, exact: true })
         const source = page.locator('.source-row').filter({ hasText: 'Overextended' })
-        async function adjust(operation) {
-          const group = page.locator('details.effect-card').filter({ has: source })
-          if (!await group.evaluate(el => el.open)) await group.locator('summary').click()
-          await button('Adjust Overextended').click()
-          await page.locator('[name=operation]').selectOption(operation)
-          await button('Apply Adjustment').click()
+        async function openWithMissingSource() {
+          await button('Details').click()
+          await page.locator('summary').filter({hasText:'Character Exchange'}).click()
+          const download=page.waitForEvent('download')
+          await button('Export Character').click()
+          const backup=JSON.parse(await readFile(await (await download).path(),'utf8'))
+          const root=backup.characters[0].play.root
+          assert.ok(root.effects.some(e=>e.source==='Overextended'))
+          root.effects=root.effects.filter(e=>e.source!=='Overextended')
+          await button('Import Character').click()
+          await page.getByLabel('Companion Backup').setInputFiles({name:'missing.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))})
+          await button('Open in Preview').click()
+          await button('Effects').click()
         }
         async function cleanup(confirm) {
           if (action === 'End Session') await button('Build').click()
@@ -39,12 +46,14 @@ test('both cleanup actions restore missing and reduced build-granted Static sour
             await button('Effects').click()
           }
         }
-        await adjust('remove')
+        await openWithMissingSource()
         await cleanup(false)
         assert.equal(await source.count(), 0)
         await cleanup(true)
         assert.equal(await source.locator('.source-value').textContent(), '5')
-        await adjust('reduce')
+        const group=page.locator('.effect-card').filter({has:source})
+        if(!await group.evaluate(el=>el.open))await group.locator('summary').click()
+        await source.getByRole('button',{name:'Decrease Overextended'}).click()
         assert.equal(await source.locator('.source-value').textContent(), '4')
         await cleanup(true)
         assert.equal(await source.count(), 1)

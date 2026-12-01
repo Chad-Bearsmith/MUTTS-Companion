@@ -29,13 +29,13 @@ test('Wealth displays six digits and keeps both buttons beside longer balances',
       const layout = await field.evaluate(input => {
         const row = input.closest('.count-line')
         const label = input.parentElement.getBoundingClientRect()
-        const buttons = row.querySelector('.stepper').getBoundingClientRect()
+        const [minus, plus] = [...row.querySelectorAll('button')].map(b => b.getBoundingClientRect())
         const style = globalThis.getComputedStyle(input)
         const ctx = input.ownerDocument.createElement('canvas').getContext('2d')
         ctx.font = style.font
         return {
           fits: ctx.measureText(input.value).width <= input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-          sameRow: label.right <= buttons.left && Math.abs(label.top + label.bottom - buttons.top - buttons.bottom) < 2,
+          sameRow: minus.right <= label.left && label.right <= plus.left && Math.abs(minus.top - plus.top) < 1 && style.textAlign === 'center',
           overflow: row.scrollWidth > row.clientWidth,
         }
       })

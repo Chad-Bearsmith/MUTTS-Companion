@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.6.0 supports Companion’s built-in Character and Enemy sheets and single-character schema 18 backups. The Tag editor offers the official MUTTS library and manually authored Tags. Wealth grows within its own column, with both adjustment buttons beside it at every sheet width. Hover over the field to read a long balance in full.
+Version 0.7.0 adds inline Magnitude controls and source checkboxes to Effects. Resource and charge counters put the centered value between the minus and plus buttons. **End Scene/Combat** is accessible from every play-sheet tab beneath the character name.
 
 ## Install in Foundry
 
@@ -21,9 +21,9 @@ Create a Character or Enemy from the Actors directory. Enter Health and Stamina 
 Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. Open **Effects** to see which Static and temporary sources contribute to each Bane or Boon. Players and GMs determine eligibility, legal targets, reactions and outcomes.
 
 - To apply a Bane or Boon, choose its condition, enter a source and select Temporary or Static. Enter the Magnitude directly or choose **Final Degrees of Success** to divide by five and round up. Choose a binding for targeted Boost or Hinder. A repeat temporary application from the same source updates that source. A different source keeps its own entry.
-- **Reduce** applies the entered reduction to every active matching source on that recipient that allows ordinary reduction. Permanent Tag sources are protected. Temporary sources expire at zero. Static sources retain their baseline. **Restore baseline** is available for eligible Static sources. An Independent tracks its own effects and Damage on its Item sheet.
+- The minus beside **Effective Magnitude** reduces each eligible matching source by one. The plus increases one source and lets you choose when several qualify. Expand the condition to adjust one source or toggle its checkbox. Checking a source that requires table confirmation confirms its eligibility. Permanent Tag sources are protected from ordinary reduction. Temporary sources expire at zero. Static sources retain their baseline. An Independent tracks its own effects on its Item sheet.
 - Type a balance in **Damage Value**, **Action Points** or **Wealth** and press Enter or leave the field to save. The minus and plus buttons make one-point adjustments. A Stamina roll includes an **Apply Action Points** button and an editable Final Degrees of Success on success. A receipt records application on the Actor. Existing resource cards can still be applied from chat.
-- Choose **End Scene/Combat** on Effects to reset AP and counters, clear eligible temporary sources and restore Static baselines, including missing build-granted sources. Review the affected character and its Independents before confirming.
+- Choose **End Scene/Combat** beneath the character name to reset AP and counters, clear eligible temporary sources and restore Static baselines, including missing build-granted sources. Review the affected character and its Independents before confirming.
 - Choose **End Session** on Build after Training. It performs scene and session cleanup, rolls each eligible marked Skill against its unmodified target, applies BP, clears marks and posts the results. Tag upgrades remain a player choice.
 - For an Actor or Independent created in 0.1.0, export a Companion backup before upgrading. Open its sheet and choose **Convert Saved Conditions to Active Effects** when it appears. Conversion preserves each condition’s portable identity, source, current Magnitude and Static baseline. New imports create Active Effects directly.
 
@@ -38,7 +38,7 @@ For 0.6.0, the current Companion exported Field Team to Foundry v14 Build 370. A
 
 ## Reproduce the assisted-play checks
 
-1. Import the Field Team fixture into a disposable world. Open **Effects** on Field Team and reduce Fatigue by 6 final Degrees of Success. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
+1. Import the Field Team fixture into a disposable world. Open **Effects** on Field Team and click the minus beside Fatigue’s Effective Magnitude twice. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
 2. Roll Stamina on Field Team. Check the AP award against its Final Degrees of Success. Open the card as an observer and check ownership of the application control. Apply the award once as GM and reload. Confirm that the Actor gained the displayed AP exactly once and that the applied receipt persists.
 3. On Field Partner’s Item sheet, apply a temporary Boost of 1 twice from one named source and once from a second source. Export Field Team and restore it in a fresh Companion profile. On Field Partner, the sources should have Magnitudes 2 and 1. The Actor’s own effects should retain their values.
 
@@ -50,7 +50,7 @@ These sheets support Foundry v14 Build 370.
 
 - Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens a recipient and amount picker.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
-- Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
+- Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources and adjust or enable individual sources.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
 - **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then choose **End Session** under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open Full Editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save Build** to commit a draft.
 - Find description, portrait, session notes and character exchange under **Details**. Changes to Actor fields use **Save Changes**. **Choose Image** embeds a portrait up to 1 MiB in the character backup. **Browse Files** selects a Foundry asset path for use in the world.
