@@ -57,7 +57,17 @@ function ModifierNotes({ value }: { value: ModifiedTotal }) {
   </ul>
 }
 
-function ContextualTotal({ skill, base, state, modifiers }: { skill: ModifierSkill; base: number | null; state: EntityPlay; modifiers?: ModifiedTotal }) {
+function UniversalHeading({ name, base, value }: { name: string; base: number | null; value: ModifiedTotal }) {
+  const summaryId = useId()
+  const modifier = value.modifiers.reduce((sum, item) => sum + item.amount, 0)
+  const sign = modifier < 0 ? '−' : '+'
+  return <h3 aria-label={(value.total ?? '—') + ' ' + name} aria-describedby={summaryId}>
+    <span className="stat-name">{name}</span><strong>{value.total ?? '—'}</strong>
+    <small id={summaryId}>Base {base ?? '—'}{base !== null && ` ${sign}${Math.abs(modifier)}`}</small>
+  </h3>
+}
+
+function ContextualTotal({ skill, base, state, label = 'Modifier context' }: { skill: ModifierSkill; base: number | null; state: EntityPlay; label?: string }) {
   const [context, setContext] = useState<'ordinary' | 'other-target' | 'initiative'>('ordinary')
   const active = state.effects.filter(isEffectActive)
   const available = active.map((effect) => conditionId(effect, conditionCatalogKey))
@@ -66,12 +76,11 @@ function ContextualTotal({ skill, base, state, modifiers }: { skill: ModifierSki
   const initiative = skill.id === 'stamina' &&
     (available.some((id) => id === 'condition.bane.hinder-initiative' || id === 'condition.boon.boost-initiative') || customContext('initiative'))
   const otherTarget = (!skill.universal && available.includes('condition.bane.blind')) || customContext('other-target')
-  const hasContext = base !== null && (otherTarget || initiative)
-  if (!hasContext && !modifiers?.modifiers.length) return null
+  if (base === null || (!otherTarget && !initiative)) return null
   const selected = (context === 'other-target' && !otherTarget) || (context === 'initiative' && !initiative) ? 'ordinary' : context
   const value = modifiedTotal(base, skill, state.effects, conditionCatalogKey, selected)
-  const controls = hasContext && <div className="sheet-fields">
-    <label>Modifier context
+  return <div className="sheet-fields">
+    <label>{label}
       <select value={selected} onChange={(event) => {
         const context = event.target.value
         if (context === 'ordinary' || context === 'other-target' || context === 'initiative') setContext(context)
@@ -86,16 +95,13 @@ function ContextualTotal({ skill, base, state, modifiers }: { skill: ModifierSki
       <ModifierNotes value={value} />
     </>}
   </div>
-  if (!modifiers) return controls
-  return <details className="stat-breakdown"><summary>Modifiers</summary>
-    <ModifierNotes value={modifiers} />{controls}
-  </details>
 }
 
-function SkillDetails({ skill, tags, values, total, settings }: {
+function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
   skill: Skill
   tags: ManualTag[]
   values: ReturnType<typeof skillBase>
+  modifiers: ModifiedTotal
   total: string
   settings?: NativeFieldSetting[]
 }) {
@@ -105,9 +111,10 @@ function SkillDetails({ skill, tags, values, total, settings }: {
       bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
       magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
       remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
-      total: (label) => skill.function !== 'Passive' && <p>
-        {label ?? (skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total')} <strong>{total}</strong>
-      </p>,
+      total: (label) => skill.function !== 'Passive' && <div className="skill-total-breakdown">
+        <p>{label ?? (skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total')} <strong>{total}</strong></p>
+        <ModifierNotes value={modifiers} />
+      </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
       tags: (label) => <TagDetails tags={tags} label={label ?? 'Skill Tags'} />,
     }} defaults={(draw) => <>
@@ -237,7 +244,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                           <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
                         </summary>
                         {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
-                        <SkillDetails skill={skill} tags={tags} values={values} total={detailTotal} settings={nativeFields} />
+                        <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
                           {path && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
@@ -247,7 +254,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                         </div>
                       </details>
                     </div>
-                    <ModifierNotes value={value} />
                     {skill.function === 'Independent' && (
                       <a className="secondary-button action-link independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
                         Open {skill.name} Sheet
@@ -331,9 +337,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3 aria-label={(shownHealth.total ?? '—') + ' ' + (label ?? 'Health')}><span className="stat-name">{label ?? 'Health'}</span><strong>{shownHealth.total ?? '—'}</strong>{displayHealth !== shownHealth.total && <small>Base {displayHealth ?? '—'}</small>}</h3>
+            <UniversalHeading name={label ?? 'Health'} base={displayHealth} value={shownHealth} />
           </div>
-          <ContextualTotal skill={healthSkill} base={healthBase} state={state} modifiers={health} />
           <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
             state.trackers.filter(({ skillId }) => skillId === 'health')} edit={independent ? editParent : edit} />
         </section>,
@@ -344,9 +349,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3 aria-label={(shownStamina.total ?? '—') + ' ' + (label ?? 'Stamina')}><span className="stat-name">{label ?? 'Stamina'}</span><strong>{shownStamina.total ?? '—'}</strong>{displayStamina !== shownStamina.total && <small>Base {displayStamina ?? '—'}</small>}</h3>
+            <UniversalHeading name={label ?? 'Stamina'} base={displayStamina} value={shownStamina} />
           </div>
-          <ContextualTotal skill={staminaSkill} base={isEnemy(sheet.sheetType) && state.defeated ? null : staminaBase} state={state} modifiers={stamina} />
           <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
@@ -400,6 +404,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>
     {tab === 'Details' && identityEditor}
     {children ?? draw(visible)}
+    {tab === 'Effects' && <>
+      <ContextualTotal skill={healthSkill} base={healthBase} state={state} label="Health modifier context" />
+      {!independent && <ContextualTotal skill={staminaSkill} base={isEnemy(sheet.sheetType) && state.defeated ? null : staminaBase}
+        state={state} label="Stamina modifier context" />}
+    </>}
     {tab === 'Details' && !independent && <SessionNotes key={character.id} id={character.id} saved={play.notes} save={onChange} />}
   </section>
 }

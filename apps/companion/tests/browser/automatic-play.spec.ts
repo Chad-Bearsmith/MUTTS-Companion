@@ -81,10 +81,12 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
   const navigation = page.getByRole('navigation', { name: 'Sheet sections' })
   expect((await resources.boundingBox())!.y).toBeLessThan((await navigation.boundingBox())!.y)
-  for (const name of ['120 Health', '450 Stamina']) {
+  const universals = page.getByRole('region', { name: 'Universal Skills' })
+  await expect(universals.locator('details')).toHaveCount(0)
+  for (const [name, base] of [['120 Health', '120'], ['450 Stamina', '450']]) {
     const heading = page.getByRole('heading', { name, exact: true })
     await expect(heading).toBeVisible()
-    await expect(heading).not.toContainText('Base')
+    await expect(heading).toHaveAccessibleDescription(`Base ${base} +0`)
   }
   expect(await page.locator('.compact-play-grid').evaluateAll((grids) => grids.map((grid) => {
     const [left, right] = [...grid.children].map((element) => element.getBoundingClientRect())
@@ -103,6 +105,12 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const mark = strikeRow.getByRole('checkbox', { name: 'Mark Strike for Improvement' })
   const strikeTitle = strikeRow.locator('summary')
   expect((await mark.boundingBox())!.x).toBeLessThan((await strikeTitle.boundingBox())!.x)
+  const breakdown = strikeRow.getByText('+3 Boost Attack · Training', { exact: true })
+  await expect(breakdown).toBeHidden()
+  await strikeTitle.click()
+  await expect(breakdown).toBeVisible()
+  await strikeTitle.click()
+  await expect(breakdown).toBeHidden()
   await strikeTitle.click()
   await expect(mark).not.toBeChecked()
   await mark.click()
@@ -142,6 +150,8 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(page.getByText('+3 Boost Attack · Training', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
 
+  await page.getByLabel('Stamina modifier context').selectOption('initiative')
+  await expect(page.getByText('Adjusted total 445')).toBeVisible()
   const bane = banes.getByRole('group', { name: 'Hinder Initiative', exact: true })
   await bane.locator('summary').click()
   const current = bane.getByRole('spinbutton', { name: 'Current Magnitude' })

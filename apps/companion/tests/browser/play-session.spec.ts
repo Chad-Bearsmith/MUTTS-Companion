@@ -181,7 +181,9 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   await expect(temporaryEffect.getByLabel('Current Magnitude', { exact: true })).toHaveValue('2')
   await expect(temporaryEffect.locator('summary')).toContainText('Hinder (2)')
   await expect(page.getByText('Defeat Threshold 165', { exact: true })).toBeVisible()
-  await expect(page.getByText('−3 Fatigue · Travel · Additional', { exact: true })).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: '55 Health', exact: true })).toHaveAccessibleDescription('Base 60 −5')
+  await expect(page.getByRole('heading', { name: '26 Stamina', exact: true })).toHaveAccessibleDescription('Base 31 −5')
+  await expect(page.getByRole('region', { name: 'Universal Skills' }).getByText(/Fatigue/)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Independent', exact: true }).click()
   await page.getByLabel('25 Scout [Independent] – [Autonomous 1]', { exact: true }).click()
