@@ -1,0 +1,205 @@
+import { isEffectActive } from '@mutts/core/library/skill-totals'
+import { permanentSources } from '@mutts/core/library/automatic-play'
+import { recoveryFlag } from './turns.js'
+import { currentScope, storedState, enforceThreshold, withDamage, applyCondition } from './play.js'
+import { effectOperations, documentUpdate } from './cleanup.js'
+import { groupsOf } from './effect-panel.js'
+import { matchesBinding, portableSources } from './conditions.js'
+import { effectIdentity, ruleOf, numberTag, frozen } from './effect-rules.js'
+import { recipientAdjustments } from './incoming-degrees.js'
+import { readItem, reference } from './exchange.ts'
+import { commitReceipt } from './card-receipt.js'
+import { button, el } from './controls.js'
+
+export function entities(actor){
+  return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && JSON.parse(i.system.portable).entry?.function==='Independent')]
+}
+export function locked(doc,scope=currentScope(doc)){
+  const revision=(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial'
+  const lock=doc.getFlag('mutts','recoveryLock')
+  if(lock?.revision===revision && globalThis.game.combats.get(lock.combat)?.started)return true
+  return doc.type==='enemy' && (scope.record.play.enemyDamageLocked ||
+    (!lock && scope.state.defeated && Boolean(enemyCombat(doc))))
+}
+function enemyCombat(doc){
+  return globalThis.game.combats.find(c=>c.started && c.combatants.some(member=>member.actor?.uuid===doc.uuid))
+}
+export function enemyLock(doc,previous,next){
+  if(doc.type!=='enemy'||previous.defeated||!next.defeated)return {}
+  const combat=enemyCombat(doc)
+  return combat?{'flags.mutts.recoveryLock':{revision:doc.getFlag('mutts','cleanupRevision')??'initial',combat:combat.id}}:{}
+}
+export function turnTasks(doc,type){
+  const {state}=currentScope(doc)
+  const groups=groupsOf(state.effects).filter(g=>g.value)
+  const tasks=[]
+  for(const g of groups){
+    const kind=ruleOf(g.first)
+    const due=type==='end'?kind==='disable-x':['recurring-x','regenerate','compel-x'].includes(kind)
+    if(due)tasks.push({kind,group:effectIdentity(g.first),sources:g.sources.filter(isEffectActive).map(e=>e.id),label:g.name})
+  }
+  if(type==='start'){
+    if(state.defeated && doc.type!=='enemy' && !locked(doc))tasks.push({kind:'health',label:'Defeated Health Roll'})
+    if(doc.documentName==='Item' && numberTag(readItem(doc).entry.tags,'independent.autonomous-n') && state.ap!==null)
+      tasks.push({kind:'autonomous',label:'Refresh Autonomous AP'})
+    for(const t of state.trackers.filter(t=>t.automatic&&t.scope==='Turn'))tasks.push({kind:'free',counter:t.id,label:t.skillName+' · Refresh Free Uses'})
+  }
+  return tasks.map(t=>({...t,doc:doc.uuid}))
+}
+
+function prepare(doc,task){
+  const data=currentScope(doc),{state,record}=data,groups=groupsOf(state.effects)
+  const group=groups.find(g=>effectIdentity(g.first)===task.group && g.value && (!task.sources||g.sources.some(e=>task.sources.includes(e.id)&&isEffectActive(e))))
+  const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored),operations=[]
+  const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
+  const changes={}
+  let details,changedEffects=false
+  function reduce(predicate,n){
+    for(const e of state.effects.filter(e=>predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
+      if(protectedIds.has(e.id))continue
+      e.current=Math.max(0,e.current-n)
+      changedEffects=true
+    }
+    state.effects=state.effects.filter(e=>e.static||e.current>0||!predicate(e))
+  }
+  function inGroup(e){return effectIdentity(e)===task.group}
+  if(task.group && !group && task.incoming==null)return null
+  switch(task.kind){
+    case 'regenerate':
+    case 'recurring-x': {
+      const heal=task.kind==='regenerate'
+      if(heal && locked(doc,data))return null
+      const base=task.incoming??group.value
+      const incoming={action:heal?'heal':'damage',tagName:task.variable??group?.first.variable,label:task.label}
+      const lines=recipientAdjustments(groups,incoming,{own:true})
+      const amount=Math.max(0,base+lines.reduce((total,line)=>total+line.amount,0))
+      const next=withDamage(doc,Math.max(0,state.damage+(heal?-amount:amount)))
+      if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(next.damage))throw new Error('Damage out of range.')
+      Object.assign(changes,enemyLock(doc,state,next))
+      Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated && !(heal&&state.damage>0&&next.damage===0)})
+      details=[base+' DoS',...lines.map(l=>l.name+' '+l.amount),'Damage '+state.damage+' → '+next.damage].join(' · ')
+      break
+    }
+    case 'erase-x': {
+      if(!group)return null
+      reduce(e=>matchesBinding(e,{kind:'Boon',name:group.first.variable??''}),group.value)
+      reduce(inGroup,Number.MAX_SAFE_INTEGER)
+      details='Reduce '+(group.first.variable??'Boon')+' by '+group.value+' and clear '+group.name
+      break
+    }
+    case 'release': case 'compel-x': case 'controlled-act': case 'disable-x': case 'spend-disable': case 'fortune': case 'move': {
+      const compel=task.kind==='compel-x',forced=task.kind==='controlled-act'
+      if(compel||forced){
+        const relevant=groups.filter(g=>ruleOf(g.first)===(compel?'compel-x':'controlled-by-x')&&g.value)
+        const highest=Math.max(...relevant.map(g=>g.value))
+        details=(group.value===highest?'Highest priority · ':'Voluntary · ')+group.name+' '+group.value+
+          (compel?' · Confirm at least 1 AP already spent fulfilling this compulsion.':' · Confirm an action ordered by this controller.')
+        reduce(e=>ruleOf(e)===(compel?'compel-x':'controlled-by-x'),1)
+      }else{
+        const n=task.kind==='release'?Number.MAX_SAFE_INTEGER:task.amount??1
+        details=group.name+' '+group.value+(task.kind==='release'?' · Clear':' · Reduce by '+n)
+        reduce(e=>inGroup(e)&&(task.kind!=='release'||task.sources.includes(e.id)),n)
+      }
+      if(!changedEffects)return null
+      if(task.kind==='spend-disable'){
+        const payer=state.ap===null?doc.actor:doc
+        const balance=payer===doc?state:currentScope(payer).state
+        if(balance.ap<1 || !payer.isOwner)return null
+        if(payer===doc)target.ap=balance.ap-1
+        else{
+          const parent=JSON.parse(payer.system.portable)
+          storedState(payer,parent).ap=balance.ap-1
+          operations.push(documentUpdate(payer,{'system.portable':JSON.stringify(parent)}))
+        }
+        details+=' · Spend 1 AP'
+      }
+      break
+    }
+    case 'autonomous': {
+      const n=numberTag(readItem(doc).entry.tags,'independent.autonomous-n')
+      if(!n||state.ap===null||state.defeated)return null
+      details='Action Points '+state.ap+' → '+n
+      target.ap=n
+      break
+    }
+    case 'free': {
+      const tracker=state.trackers.find(t=>t.id===task.counter)
+      if(!tracker)return null
+      details='Free Uses '+tracker.count+' → '+tracker.resetTo
+      tracker.count=tracker.resetTo
+      target.trackers=state.trackers
+      break
+    }
+    case 'recovery': {
+      if(!Number.isSafeInteger(task.degrees) || task.degrees<0)return null
+      if(!state.defeated || locked(doc,data))return null
+      if(task.critical && task.success){
+        const amount=Math.max(0,task.degrees+recipientAdjustments(groups,{action:'heal',label:'Recovery'},{own:true}).reduce((n,l)=>n+l.amount,0))
+        const next=withDamage(doc,Math.max(0,state.damage-amount))
+        target.damage=next.damage
+        target.defeated=next.damage>=(currentScope(doc,{damage:next.damage}).limits.defeat??Infinity)
+        details='Damage '+state.damage+' → '+target.damage+' · '+(target.defeated?'Remains Defeated':'Recover from Defeated')
+      }else if(task.critical){
+        changes['flags.mutts.recoveryLock']={revision:(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial',combat:task.combat}
+        details='Remains Defeated · Recovery locked until combat ends. Remove from combat.'
+      }else details='Remains Defeated'
+      break
+    }
+    default:return null
+  }
+  if(changedEffects){
+    target.effects=[]
+    operations.push(...effectOperations(doc,portableSources(state.effects)))
+  }
+  Object.assign(changes,recoveryFlag(doc,state,target))
+  changes['system.portable']=JSON.stringify(stored)
+  return {changes,operations,details}
+}
+
+export function taskControl(task,key,validate=()=>{},after=()=>{}){
+  const section=el('section');section.className='mc-effect'
+  function render(){
+    section.replaceChildren(el('b',task.label))
+    const doc=globalThis.fromUuidSync(task.doc)
+    if(!doc?.isOwner)return
+    if(doc.getFlag('mutts','appliedCards')?.[key]){
+      section.append(el('small','Applied'))
+      if(task.kind==='recovery' && task.critical && !task.success && globalThis.game.user.isGM && locked(doc)){
+        const combat=globalThis.game.combats.get(task.combat)
+        const c=combat?.combatants.find(c=>doc.documentName==='Item'?c.token?.getFlag('mutts','independentItem')===doc.uuid:c.actor?.uuid===doc.uuid)
+        if(c)section.append(button('Remove from Combat Tracker',async()=>{
+          if(!locked(doc)||!combat.started)throw new Error('The recovery lock has expired.')
+          await c.delete();render()
+        }))
+      }
+      return
+    }
+    if(task.kind==='delayed'){
+      if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule]){section.append(el('small','Schedule Closed'));return}
+      section.append(el('small',task.application.source+' · Magnitude '+task.application.magnitude),button('Apply Delayed Condition',async()=>{
+        await applyCondition(doc,{...task.application,schedule:task.schedule},key,()=>{
+          validate()
+          if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule])throw new Error('Schedule closed.')
+        })
+        render();after()
+      }))
+      return
+    }
+    const proposal=prepare(doc,task)
+    if(!proposal){section.append(el('small','No applicable change'));return}
+    section.append(el('small',proposal.details),button('Confirm '+task.label,async()=>{
+      await commitReceipt(doc,key,task.label,()=>{
+        validate()
+        const now=prepare(doc,task)
+        if(!now || proposal.details!==now.details){render();throw new Error('Values changed. Review the updated effect.')}
+        return now
+      },doc.uuid,true)
+      await enforceThreshold(doc)
+      render();after()
+    }))
+  }
+  section.dataset.effectReview=''
+  section.addEventListener('mutts-turn-refresh',()=>{if(section.isConnected && !section.closest('[data-turn-review]'))render()})
+  render()
+  return section
+}

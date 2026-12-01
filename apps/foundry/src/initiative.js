@@ -1,3 +1,4 @@
+import { fortuneReview } from './fortune.js'
 import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
 import { gameplayBackup } from './play.js'
@@ -42,6 +43,7 @@ async function review(combat, ids) {
     const difficulty = field(fields,'Difficulty Modifier',0,'number')
     difficulty.removeAttribute('min')
     const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+    const fortunes=fortuneReview(c.actor,value,mode,section)
     const preview = el('small')
     section.append(preview)
     const refresh = () => {
@@ -51,7 +53,7 @@ async function review(combat, ids) {
     }
     difficulty.oninput = refresh
     refresh()
-    entries.push({id,mode,difficulty,initiative:c.initiative,oldRoll:c.getFlag('mutts','initiativeRoll')?.id})
+    entries.push({id,fortunes,mode,difficulty,initiative:c.initiative,oldRoll:c.getFlag('mutts','initiativeRoll')?.id})
   }
   if (!entries.length) {
     if (dialog.querySelector('section')) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
@@ -59,9 +61,9 @@ async function review(combat, ids) {
   }
   let selections = []
   dialog.append(button('Roll Initiative',() => {
-    selections = entries.map(({id,mode,difficulty,initiative,oldRoll}) => {
+    selections = entries.map(({id,fortunes,mode,difficulty,initiative,oldRoll}) => {
       if (!Number.isSafeInteger(difficulty.valueAsNumber)) throw new Error('Enter a whole-number difficulty for each combatant.')
-      return {id,mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}
+      return {id,fortune:fortunes(),mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}
     })
     dialog.close()
   }))
@@ -85,7 +87,10 @@ function order(c) {
 }
 
 function group(combat,c,gm) {
-  return combat.turns.filter(other => (gm || other.visible) && other.initiative === c.initiative && tieTotal(other) === tieTotal(c))
+  const equal=combat.turns.filter(other=>(gm||other.visible)&&other.initiative===c.initiative)
+  if(equal.length<2)return equal
+  const total=tieTotal(c)
+  return equal.filter(other=>other===c||tieTotal(other)===total)
 }
 
 function chooseOrder(combat,members) {
@@ -127,7 +132,7 @@ export function registerInitiative() {
         if (value?.total == null) continue
         const total = value.total + choice.difficulty
         if (!Number.isSafeInteger(total)) throw new Error('The adjusted Stamina total is out of range.')
-        const {roll,snapshot} = await evaluateSkillRoll({...value,total,name:'Stamina Initiative',context:'Initiative',
+        const {roll,snapshot} = await evaluateSkillRoll({...value,total,roller:c.actor.uuid,fortune:choice.fortune,name:'Stamina Initiative',context:'Initiative',
           mode:choice.mode,difficulty:choice.difficulty,stunt:0})
         await markCritical(c.actor,snapshot)
         snapshot.initiative = initiativeScore(snapshot)

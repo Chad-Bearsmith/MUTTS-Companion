@@ -1,3 +1,4 @@
+import { movement, ruleOf, effectIdentity } from './effect-rules.js'
 import { button, choose, el, field } from './controls.js'
 import { finalDegrees } from './final-degrees.ts'
 import { recipientAdjustments } from './incoming-degrees.js'
@@ -52,24 +53,27 @@ export function resolutionView(roll,scope,open){
     title.append(figure);row.append(title)
     const removal=effect.action==='remove'?choose(row,'Condition to Reduce',[]):null
     if(removal)row.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
+    const attempted=effect.action==='move'?field(row,'Combat Zones Attempted',0,'number'):null
     const sources=el('div');sources.className='mc-adjustments';row.append(sources)
     const adjustment=field(row,'Effect DoS Adjustment',0,'number');adjustment.removeAttribute('min')
     const final=el('div'),amountLine=el('div')
     final.className=amountLine.className='mc-line'
     row.append(final)
     const condition=effect.action.startsWith('condition.')||Boolean(removal)
-    const unit=removal?'Magnitude Reduction':condition?'Magnitude':effect.action==='heal'?'Damage Recovered':'Damage'
+    const unit=removal?'Magnitude Reduction':condition?'Magnitude':attempted?'Maximum Combat Zones':effect.action==='heal'?'Damage Recovered':'Damage'
     if(effect.action!=='degrees')row.append(amountLine)
     function calculate(state){
       const removed=removal && selectableGroups(effect,state.groups).find(g=>groupKey(g)===removal.value)
       const lines=recipientAdjustments(state.groups,effect,{own:roller?roller===state.doc?.uuid:null,unreducable:roll.unreducable,removed})
       const delta=lines.reduce((n,l)=>n+l.amount,adjustment.valueAsNumber)
       const result=state.readable && (!removal || removed) && finalDegrees(initial?initial.valueAsNumber:roll.degrees,opposing.valueAsNumber,delta,critical,condition)
-      return {removed,lines,result}
+      const immobile=attempted && state.groups.find(g=>g.value && ruleOf(g.first)==='immobile')
+      const move=attempted&&result?movement(result.degrees,attempted.valueAsNumber,immobile?.value??0):null
+      return {removed,lines,result,move,immobile}
     }
     let displayed
     function signature(state,calc){
-      return JSON.stringify([state.doc?.uuid,calc.result,calc.lines,calc.removed?.sources])
+      return JSON.stringify([state.doc?.uuid,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
     }
     const apply=button('Apply '+effect.label+'…',async()=>{
       const state=snapshot(),calc=calculate(state),reviewed=displayed
@@ -81,7 +85,7 @@ export function resolutionView(roll,scope,open){
         }
       }
       validate()
-      await open(effect,calc.result.amount,index,row,{uuid:state.doc.uuid,validate,removed:calc.removed,selection:removal?.value})
+      await open(effect,calc.result.amount,index,row,{uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
     })
     if(effect.action!=='degrees')row.append(apply)
     rows.push(state=>{
@@ -97,7 +101,14 @@ export function resolutionView(roll,scope,open){
       figure.textContent=(effect.action==='degrees'?result?.degrees:result?.amount)??'—'
       final.replaceChildren(el('span','Final DoS'),el('b',result?.degrees??'—'))
       amountLine.replaceChildren(el('span',unit),el('b',result?.amount??'—'))
-      apply.disabled=!state.doc?.isOwner||!result
+      if(attempted && calc.move){
+        const m=calc.move
+        amountLine.lastChild.textContent=m.max
+        figure.textContent=m.max
+        sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'))
+        apply.textContent='Confirm Movement'
+      }
+      apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
     })
     pane.append(row)
   }

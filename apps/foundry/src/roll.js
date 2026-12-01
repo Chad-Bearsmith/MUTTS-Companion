@@ -1,3 +1,4 @@
+import { fortuneReview } from './fortune.js'
 import { activeTurn, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
 import { el, button, choose, field, sheetDialog, showDialog } from './controls.js'
@@ -28,7 +29,7 @@ export function cardData(snapshot,speaker) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
-export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget) {
+export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
   const form=el('form')
   dialog.append(form)
@@ -43,6 +44,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const combat = ['Action','Reaction'].includes(inspect('ordinary').profile?.fn)
   const stunt = combat && field(form,'Skill Stunting Penalty',0,'number')
   const mode = choose(form,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+  const fortunes=fortuneReview(roller,profile??{fn:'Untrained'},mode,form)
   const detail=el('details'),summary=el('summary','Adjusted Skill Total'),figure=el('b'),rows=el('div')
   summary.className='pool'
   summary.title='Modifier Breakdown'
@@ -77,12 +79,16 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     if (stunt && (!stunt.validity.valid || !Number.isSafeInteger(stunt.valueAsNumber))) throw new Error('Enter a whole, non-negative penalty.')
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const inputs = {
-      roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      fortune:fortunes(),roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
     }
     const turn=context?.value==='turn' && offeredTurn
-    const id=turn && await stableId(awardKey(turn)+'/roll')
+    const id=recovery?await stableId(recovery.key+'/roll'):turn && await stableId(awardKey(turn)+'/roll')
+    if(recovery){
+      recovery.validate()
+      if(globalThis.game.messages.has(id))throw new Error('Health has already been rolled for this turn.')
+    }
     if(turn){
       requireTurn(turn)
       if(actor.getFlag('mutts','appliedCards')?.[awardKey(turn)] || globalThis.game.messages.has(id))throw new Error('Stamina has already been rolled for this turn.')
@@ -92,10 +98,11 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     else if(stamina)snapshot.skipAP=true
     if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor})
-    if(turn){
-      const combatant=requireTurn(turn)
-      snapshot.apTurn=turn
-      const data=await roll.toMessage({...cardData(snapshot,speaker),_id:id},{create:false,...(combatant.hidden && {messageMode:'gm'})})
+    if(turn||recovery){
+      const combatant=turn?requireTurn(turn):recovery.validate()
+      if(turn)snapshot.apTurn=turn
+      if(recovery)snapshot.healthTurn={...recovery.turn,doc:roller.uuid,key:recovery.key}
+      const data=await roll.toMessage({...cardData(snapshot,speaker),_id:id},{create:false,...(combatant?.hidden && {messageMode:'gm'})})
       const message=await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
       if(message && snapshot.critical && snapshot.improvement==='Unmarked'){
         await markCritical(markTarget,snapshot)

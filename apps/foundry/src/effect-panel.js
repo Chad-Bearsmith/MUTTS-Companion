@@ -1,10 +1,11 @@
+import { sceneRecipients } from './scene-recipients.js'
 import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { packLockKey } from '@mutts/core/domain/sheet'
+import { ruleOf, effectIdentity } from './effect-rules.js'
 import { skillTargets, permanentSources } from '@mutts/core/library/automatic-play'
 import { catalog, reference } from './exchange.ts'
-import { receipt, sameCondition } from './magnitude.ts'
+import { sameCondition } from './magnitude.ts'
 import { icon } from './icons.js'
 
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -21,8 +22,7 @@ export function groupsOf(effects) {
   }
   return groups
 }
-const pin={packId:catalog.id,contentVersion:catalog.contentVersion,rulesRevision:catalog.rulesRevision}
-export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refresh,save,onError}) {
+export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refresh,save,apply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
@@ -58,6 +58,13 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
       const groups=groupsOf(effects.filter(e=>e.kind===kind))
       return `<section class="effect-section"><div class="section-head"><h3>${kind}s</h3>${button('add','+ Apply '+kind,kind)}</div>${groups.map(g=>`<details class="effect-card" data-group="${esc(g.first.id)}" ${opened.has(g.first.id)?'open':''}><summary><span class="emblem ${kind.toLowerCase()}">${icon(kind.toLowerCase())}</span><span class="effect-name"><strong>${esc(g.name)}</strong><small>${g.sources.length} ${g.sources.length===1?'source':'sources'}</small></span>${stepper(g)}${icon('chevron')}</summary><div class="source-list">${g.sources.map(sourceRow).join('')}</div></details>`).join('')||'<p class="subtle">No '+kind+' sources.</p>'}</section>`
     }).join('')
+    for(const g of groupsOf(effects)){
+      const kind=({'disable-x':'spend-disable','controlled-by-x':'controlled-act','compel-x':'compel-x'})[ruleOf(g.first)]
+      if(!kind||!g.value)continue
+      const details=Array.from(pane.querySelectorAll('[data-group]')).find(d=>d.dataset.group===g.first.id)
+      const label=kind==='spend-disable'?'Spend 1 AP to Reduce':kind==='compel-x'?'Compulsion Fulfilled':'Forced Action'
+      details.append(assist({kind,label,group:effectIdentity(g.first)}))
+    }
     pane.querySelectorAll('[data-group]').forEach(d=>d.ontoggle=()=>{if(d.open)opened.add(d.dataset.group);else opened.delete(d.dataset.group)})
     pane.querySelectorAll('[data-enable]').forEach(box=>box.onchange=()=>act('toggle',box.dataset.enable))
     pane.querySelectorAll('[data-effect]').forEach(b=>b.onclick=event=>{event.preventDefault();act(b.dataset.effect,b.dataset.source)})
@@ -77,11 +84,12 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
     if(action==='add'){
       const defs=catalog.conditions.filter(d=>d.kind===id)
       const options=defs.map(d=>`<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('')
+      const controllers=sceneRecipients().map(r=>'<option value="'+esc(r.doc.uuid)+'">'+esc(r.label)+'</option>').join('')
       const bindings=skillTargets(owner?.entity?.skills??sheet.skills,owner)
-      modal('Apply '+id,`<form><label>Condition<select name="condition">${options}</select></label><label>Source<input name="source" required></label><label data-binding>Binding<select name="target"><option value="">Choose a Binding</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label><label data-variable>Condition Variable<input name="variable"></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label><label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label><button class="primary">Apply ${id}</button></form>`)
+      modal('Apply '+id,`<form><label>Condition<select name="condition">${options}</select></label><label>Source<input name="source" required></label><label data-binding>Binding<select name="target"><option value="">Choose a Binding</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label><label data-controller hidden>Controller<select name="controller"><option value="">Choose a Scene Token</option>${controllers}</select></label><label data-variable>Condition Variable<input name="variable"></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label><label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label><button class="primary">Apply ${id}</button></form>`)
       dialog=getDialog()
       const form=dialog.querySelector('form'), f=form.elements
-      const sync=()=>{const needs=/(boost|hinder)-x$/.test(f.condition.value);form.querySelector('[data-binding]').hidden=!needs;f.target.required=needs;f.variable.required=f.condition.value.endsWith('.z');f.variable.disabled=needs||!defs.find(d=>d.id===f.condition.value)?.label.match(/\b[XZ]\b/);form.querySelector('[data-variable]').hidden=f.variable.disabled}
+      const sync=()=>{const control=f.condition.value==='condition.bane.controlled-by-x';form.querySelector('[data-controller]').hidden=!control;f.controller.required=control;const needs=/(boost|hinder)-x$/.test(f.condition.value);form.querySelector('[data-binding]').hidden=!needs;f.target.required=needs;f.variable.required=f.condition.value.endsWith('.z');f.variable.disabled=control||needs||!defs.find(d=>d.id===f.condition.value)?.label.match(/\b[XZ]\b/);form.querySelector('[data-variable]').hidden=f.variable.disabled}
       form.oninput=()=>{f.amount.setCustomValidity('');f.variable.setCustomValidity('')}
       f.condition.onchange=sync;sync()
       form.onsubmit=ev=>{
@@ -89,16 +97,10 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
         const n=f.method.value==='Magnitude'?f.amount.valueAsNumber:Math.ceil(f.amount.valueAsNumber/5)
         if(def.id.endsWith('.z') && !f.variable.value.trim()){f.variable.setCustomValidity('Enter a condition name.');f.variable.reportValidity();return}
         if(!f.source.value.trim() || !Number.isSafeInteger(n) || n<1)return
-        let effect
-        try {effect=receipt({id:crypto.randomUUID(),catalog:{...pin,definitionId:def.id},name:def.label,kind:id,source:f.source.value.trim(),active:true,static:fixed,current:n,baseline:fixed?n:null, ...(!f.variable.disabled && f.variable.value.trim() && {variable:f.variable.value.trim()}),...(f.target.required&&{target:f.target.value,variable:f.target.selectedOptions[0].text})},effects,packLockKey(pin))} catch(error){f.amount.setCustomValidity(error.message);f.amount.reportValidity();return}
-        const previous=!fixed&&effect.current>0&&effects.find(e=>e.active&&!e.static&&e.source===effect.source&&sameCondition(e,effect))
-        if(previous){
-          const next=effect.current>previous.current?effect.current:previous.current+1
-          if(!Number.isSafeInteger(next)){f.amount.setCustomValidity('Magnitude out of range.');f.amount.reportValidity();return}
-          previous.current=next
-        }
-        else if(effect.current||fixed) effects.push(effect)
-        const group=effects.find(e=>sameCondition(e,effect));if(group)opened.add(group.id);finish()
+        saving=true
+        const args={definitionId:def.id,source:f.source.value.trim(),magnitude:n,fixed,variable:f.target.required?f.target.selectedOptions[0].text:f.variable.value.trim(),target:f.controller.required?f.controller.value:f.target.required?f.target.value:''}
+        if(f.controller.required){const row=sceneRecipients().find(r=>r.doc.uuid===args.target);if(!row){saving=false;onError(new Error('Choose a visible controller.'));return}args.variable=row.doc.name}
+        apply(args).then(()=>{dialog.close();refresh()}).catch(onError).finally(()=>{saving=false})
       };return
     }
     const e=effects.find(e=>e.id===id)

@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {tagSnapshot} from '@mutts/core/library/reference'
 import {effectDisplayName} from '@mutts/core/domain/bound-name'
 import {isEffectActive} from '@mutts/core/library/skill-totals'
-import {newActor,newItem,exportActor,readItem,reference,catalog} from '../src/exchange.ts'
+import {newActor,newItem,exportActor,actorSource,readItem,reference,catalog} from '../src/exchange.ts'
 import {sameCondition} from '../src/magnitude.ts'
 import {livePlay,conditionBinding,portableSources} from '../src/conditions.js'
 import {rollProfile} from '../src/chat-card.js'
@@ -111,4 +111,30 @@ test('R18 disallows a Flaw only when its own Health penalty invalidates the woun
   assert.equal(resolve().eligibility,'inactive')
   record.play.root.damage=40
   assert.ok(isEffectActive(resolve()))
+})
+
+test('Control, Compel, Delayed N X and Cumulative X carry their actual condition into resolution',()=>{
+  const profile=rollProfile({id:'skill',function:'Action',tags:[tag('bane.control'),tag('bane.compel'),
+    {...tag('bane.delayed-n-x',{N:2}),nestedTag:tag('bane.recurring-x',{X:'Fire'})},
+    {...tag('boon.cumulative-x'),nestedTag:tag('boon.z-boon',{Z:'Resolve'})},tag('unique.n-free',{N:2})]}, {improvement:[]})
+  assert.deepEqual(profile.effects.map(e=>e.action),['condition.bane.controlled-by-x','condition.bane.compel-x','condition.bane.recurring-x','condition.boon.z'])
+  assert.equal(profile.effects[0].controller,true)
+  assert.equal(profile.effects[2].delay,2)
+  assert.equal(profile.effects[2].variable,'Fire')
+  assert.equal(profile.effects[3].cumulative,true)
+  assert.equal(profile.effects[3].variable,'Resolve')
+  assert.match(profile.costs[0].counter,/^auto:skill\/.+$/)
+})
+
+test('N Free above ten preserves a spent counter in a portable character and on refresh',()=>{
+  const {record}=setup()
+  const skill=readItem(newItem('skill','Dash','Action')).entry
+  skill.tags=[tag('unique.n-free',{N:12})]
+  record.sheet.skills.push(skill)
+  record.play=livePlay(record,()=>({defeat:100}),()=>false)
+  const tracker=record.play.root.trackers.find(t=>t.skillId===skill.id)
+  assert.equal(tracker.resetTo,12)
+  tracker.count=5
+  const restored=exportActor(actorSource(record)).characters[0]
+  assert.equal(livePlay(restored,()=>({defeat:100}),()=>false).root.trackers[0].count,5)
 })

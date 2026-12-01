@@ -1,8 +1,10 @@
+import { conditionProposal } from './effect-rules.js'
+import { effectTagTarget } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { conditionBinding } from './conditions.js'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { catalog, reference } from './exchange.ts'
+import { reference } from './exchange.ts'
 
 export function rollProfile(entry, state) {
   const tags = entry.tags ?? []
@@ -14,20 +16,19 @@ export function rollProfile(entry, state) {
     const label = tagDisplayName(tag)
     const first=effects.length
     if (def.category === 'Damage') effects.push({label:label+' Damage',action:'damage'})
-    if (def.category === 'Opposition' || def.id === 'effect.support' || def.id==='effect.move') effects.push({label,action:'degrees'})
+    if (def.category === 'Opposition' || def.id === 'effect.support' || def.id==='effect.move') effects.push({label,action:def.id==='effect.move'?'move':'degrees'})
     if (def.id === 'effect.recover') effects.push({label:'Recovery',action:'heal'})
     if(def.id==='effect.remove' || def.id.startsWith('effect.remove-'))
       effects.push({label,action:'remove',removeKind:({'effect.remove-bane':'Bane','effect.remove-boon':'Boon'})[def.id],
         ...(def.id==='effect.remove-specific' && {binding:conditionBinding(tag)})})
-    const z=def.id==='bane.z-bane' || def.id==='boon.z-boon'
-    const variable=z?tagVariableValue(tag,'Z').trim():tagVariableValue(tag,'X')||undefined
-    const conditionId=z?def.category.toLowerCase()+'.z':def.id.replace(/-x-(function|universal-or-category|damage-bane-boon)$/, '-x')
-    const condition=catalog.conditions.find(c=>c.id==='condition.'+conditionId)
-    if (condition) effects.push({label:condition.kind+' · '+(z&&variable?variable:label),action:condition.id,...(variable && {variable})})
     for(const effect of effects.slice(first))effect.tagName=label
+    const condition=conditionProposal(tag)
+    if(condition)effects.push(condition)
     const amount=Number(tagVariableValue(tag,'N'))
     const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
       'restriction.charges':'counter','reward.uses':'counter'})[def.id]
+    if(def.id==='unique.n-free' && Number.isSafeInteger(amount)&&amount>0)
+      costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,label:'Spend 1 Free Use'})
     if(kind && entry.function!=='Independent'){
       const binding=conditionBinding(tag,'Boon')
       const counter='auto:'+entry.id+'/'+tag.id
@@ -39,8 +40,8 @@ export function rollProfile(entry, state) {
     }
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
-  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,costs,
-    unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+    unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }

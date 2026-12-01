@@ -48,7 +48,7 @@ function isTracker(value: unknown): value is SkillTracker {
   }
   if (Object.hasOwn(value, 'automatic')) {
     if (value.automatic !== true || !isId(value.skillId) || typeof value.resetTo !== 'number' || value.resetTo < 1 ||
-      value.resetTo > 10 || typeof value.count !== 'number' || value.count > value.resetTo) return false
+      (value.scope !== 'Turn' && value.resetTo > 10) || typeof value.count !== 'number' || value.count > value.resetTo) return false
     keys.push('automatic')
   }
   return hasShape(value, keys) &&

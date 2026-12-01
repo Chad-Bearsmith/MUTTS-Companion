@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.10.0 adds scene-token recipients and recipient-specific Final DoS breakdowns to chat cards.
+Version 0.11.0 adds turn reviews, on-application effects, and roll-assisted movement and recovery.
 
 ## Install in Foundry
 
@@ -58,7 +58,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 These sheets support Foundry v14 Build 370.
 
-- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens a recipient and amount picker.
+- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens the recipient and effect review.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources and adjust or enable individual sources.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
@@ -102,3 +102,16 @@ When the outgoing combatant has excess AP, the owner can review the balance, thr
 Linked tokens share one recipient. Unlinked tokens retain their own Damage and conditions, and a placed Independent resolves against its embedded Skill. The GM can also select hidden tokens. Choose the recipient to see Hidden, Reduce and Amplify in each relevant effect. The card uses the effective Magnitude of each active condition, shows the sources and applies all Final DoS adjustments before converting to Damage or Magnitude. Enter any table adjustment and confirm the final amount. A change to the recipient or its applicable conditions requires another review before applying.
 
 For Remove, choose the condition to reduce. The selected condition cannot reduce its own removal roll’s Final DoS. Review any roll-time penalties or Disadvantage from that condition separately. Unreducable ignores reductions from Banes and Boons. Fatigue-specific receipt adjustments still apply to Magnitude.
+
+### Turn Effects and Condition Applications
+
+The turn owner can resolve each entry separately and in any order. An Enemy or an offline player’s character routes to the active GM. Independents use their parent’s turn and their own Damage and conditions. Deployment skips beginning-of-turn effects. Surprise uses the granted turns. Returning to a turn preserves its receipts.
+
+- **Recurring X** offers typed Damage and **Regenerate** offers Damage reduction. Applying either from a sheet or roll creates a private confirmation using the incoming Magnitude. The next start-of-turn review uses the active group’s effective Magnitude and applicable Damage or recovery adjustments.
+- **Disable X** offers a one-point reduction at turn end and a repeatable **Spend 1 AP to Reduce** action on the Effects tab. **Compel X** shows the highest priority and lets the owner confirm a qualifying AP expenditure. **Controlled by X** offers a forced-action reduction. A linked controller’s turn, defeat or removal from the tracker offers a release. The table resolves equal priorities. Older unlinked controller names can be handled with the sheet’s source controls.
+- A **Defeated Health Roll** appears for eligible characters and Independents. Confirm its result in chat. A Critical Success can restore Stamina eligibility during the same turn. A Critical Failure locks recovery until combat ends and gives the GM a removal control for a tracked combatant. Enemies follow their own defeat rules.
+- **N Free** has a per-Skill counter. Use the roll card to spend a free use and the turn review to refresh it. **Autonomous N** offers to replace the Independent’s unspent AP with its allowance.
+- **Fortune** and **Misfortune**, including matching X variants, suggest the roll mode and show cancellation. Choose the mode, roll, and confirm a reduction for each source that actually granted the result. **Move** displays the maximum distance and accepts an attempted distance. The card calculates the zones prevented by Immobile and the remaining movement. The table moves tokens.
+- **Erase X** offers to reduce the named Boon and clear Erase. **Inactivate X** freezes the matching Boon. **Control** records the Skill user, and **Compel** accepts the compulsion on use. **Cumulative X** adds the incoming Magnitude. **Delayed N X** schedules a declared condition on the selected recipient and offers it on the caster’s due turn. Choose the encounter if the caster participates in more than one.
+
+[Condition rules](../../docs/RULES.md#banes--boons) · [Combat rules](../../docs/RULES.md#combat-rules)

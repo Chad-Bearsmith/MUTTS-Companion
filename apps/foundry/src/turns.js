@@ -3,7 +3,15 @@ import { button, choose, el, field, sheetDialog, showDialog } from './controls.j
 import { applyResource, currentScope } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
-import { stableId } from './card-receipt.js'
+import { entities, locked, taskControl, turnTasks } from './effect-actions.js'
+import { groupsOf } from './effect-panel.js'
+import { ruleOf, effectIdentity } from './effect-rules.js'
+import { skillBase } from '@mutts/core/library/skill-totals'
+import { skillCost } from '@mutts/core/library/build-cost'
+import { readItem, reference as library } from './exchange.ts'
+import { adjusted } from './play.js'
+import { rollProfile } from './chat-card.js'
+import { commitReceipt, stableId } from './card-receipt.js'
 
 function phaseAt(combat,round){
   const phases=combat.getFlag('mutts','roundPhases')??{}
@@ -34,14 +42,26 @@ function current(t){
   const combat=globalThis.game.combats.get(t.combat), c=combat?.combatants.get(t.combatant)
   if(!combat?.started || c?.actor?.uuid!==t.actor || !participates(combat,c,t.round))return null
   const latest=combat.getFlag('mutts','latestTurn')?.[c.id]??0
-  if(latest>t.round)return null
-  if(t.type==='start')return combat.round===t.round && combat.combatant?.id===c.id && !c.isDefeated && !currentScope(c.actor).state.defeated?c:null
+  const singleTurnEnd=t.type==='end' && combat.turns.length===1 && latest===t.round+1
+  if(latest>t.round && !singleTurnEnd)return null
+  if(t.type==='start')return combat.round===t.round && combat.combatant?.id===c.id?c:null
   const index=combat.turns.findIndex(other=>other.id===c.id)
   return combat.round>t.round || (combat.round===t.round && combat.turn>index)?c:null
 }
-export function requireTurn(t){
+// A confirmed MUTTS recovery can precede the GM clearing Foundry’s tracker marker.
+export function recoveryFlag(doc,before,after){
+  if(doc.documentName!=='Actor'||!before.defeated||after.defeated)return {}
+  const keys=globalThis.game.combats.filter(c=>c.started && c.combatant?.actor?.uuid===doc.uuid && participates(c,c.combatant,c.round))
+    .map(c=>awardKey(reference(c,c.combatant,c.round,'start')))
+  return {'flags.mutts.recoveredTurns':keys}
+}
+function canRollStamina(c,t){
+  return !currentScope(c.actor).state.defeated && (!c.isDefeated||c.actor.getFlag?.('mutts','recoveredTurns')?.includes(awardKey(t)))
+}
+export function requireTurn(t,allowDefeated=false){
   const c=current(t)
-  if(!c)throw new Error('This turn prompt has expired.')
+  if(!c || (!allowDefeated && t.type==='end' && (c.parent?.getFlag('mutts','latestTurn')?.[c.id]??0)>t.round))throw new Error('This turn prompt has expired.')
+  if(!allowDefeated && t.type==='start' && !canRollStamina(c,t))throw new Error('This turn prompt has expired for Stamina.')
   return c
 }
 
@@ -50,14 +70,55 @@ function balance(actor){
   return {ap:state.ap,threshold:limits.ap,excess:limits.ap==null?0:Math.max(0,state.ap-limits.ap)}
 }
 function reminder(t,dialog){
-  const card=el('article');card.className='mutts-chat'
+  const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
   const c=current(t), actor=c?.actor, start=t.type==='start'
   const key=awardKey(t)+(start?'':'_end')
-  card.append(el('small','Round '+t.round+(dialog?'':' · '+t.name)),el('h3',start?'Stamina for Action Points':'Excess Action Points'))
-  const saved=globalThis.fromUuidSync(t.actor)?.getFlag('mutts','appliedCards')?.[key]
-  if(saved || !c){card.append(el('small',saved?'Applied':'Turn Expired'));return card}
+  card.append(el('small','Round '+t.round+(dialog?'':' · '+t.name)),el('h3',start?'Start of Turn':'End of Turn'))
+  if(!c){card.append(el('small','Turn Expired'));return card}
   if(!actor.isOwner || (!globalThis.game.user.isGM && (actor.type==='enemy'||globalThis.game.user.id!==t.assignee)))return card
+  const refresh=()=>{if(card.isConnected)card.replaceWith(reminder(t,dialog))}
+  card.addEventListener('mutts-turn-refresh',refresh)
+  let displayed
+  for(const [index,task] of (t.tasks??[]).entries()){
+    const doc=globalThis.fromUuidSync(task.doc)
+    if(!doc?.isOwner)continue
+    const taskKey=awardKey(t)+'_'+t.type+'_'+index
+    if(doc!==actor && doc!==displayed)card.append(el('h4',doc.name))
+    displayed=doc
+    const validate=()=>requireTurn(t,true)
+    if(task.kind==='health'){
+      if(!currentScope(doc).state.defeated || locked(doc))continue
+      if(globalThis.game.messages.some(m=>m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)){
+        card.append(el('small','Health rolled · Review the recovery result in chat'))
+        continue
+      }
+      card.append(button('Roll '+doc.name+' Health',()=>{
+        validate()
+        dialog?.close()
+        rollDialog(actor,'Defeated Health',context=>{
+          const {record,state}=currentScope(doc)
+          if(doc===actor)return universalRoll(record.sheet,state,'health',context)
+          const entry=readItem(doc).entry
+          const base=skillBase(entry,skillCost(library,entry),record.sheet).total
+          return {base,profile:rollProfile(entry,record.play.root),...adjusted(base,{id:'health',universal:true,tags:entry.tags},state.effects,context)}
+        },false,actor,undefined,doc,{key:taskKey,turn:{combat:t.combat,actor:t.actor,combatant:t.combatant,round:t.round,type:t.type},validate:()=>{
+          const combatant=validate()
+          if(!currentScope(doc).state.defeated || locked(doc))throw new Error('Recovery is unavailable.')
+          return combatant
+        }})
+      }))
+    }else card.append(taskControl(task,taskKey,validate,refresh))
+  }
+  if(start)for(const message of globalThis.game.messages){
+    const task=message.getFlag('mutts','effectTask')
+    if(task?.turn!==awardKey(t)||!message.isContentVisible)continue
+    const doc=globalThis.fromUuidSync(task.doc)
+    if(doc?.isOwner){card.append(el('small',doc.name),taskControl(task,message.id+'_event',()=>{},refresh))}
+  }
+  const saved=actor.getFlag('mutts','appliedCards')?.[key]
+  if(saved){card.append(el('small',start?'AP Award Applied':'Excess AP Removed'));return card}
   if(start){
+    if(!canRollStamina(c,t))return card
     card.append(button('Roll Stamina for AP',async()=>{
       requireTurn(t)
       const existing=globalThis.game.messages.get(await stableId(awardKey(t)+'/roll'))
@@ -69,6 +130,7 @@ function reminder(t,dialog){
       },false,actor,t)
     }))
   }else{
+    if((c.parent?.getFlag('mutts','latestTurn')?.[c.id]??0)>t.round)return card
     const {ap,threshold,excess}=balance(actor)
     card.append(el('p',ap+' AP · Threshold '+threshold+' · '+excess+' Excess'))
     if(excess)card.append(button('Remove '+excess+' AP',async()=>{
@@ -87,10 +149,11 @@ function reminder(t,dialog){
 }
 async function send(combat,c,round,type){
   if(!participates(combat,c,round))return
-  if(type==='start'?(c.isDefeated||currentScope(c.actor).state.defeated):!balance(c.actor).excess)return
+  const tasks=entities(c.actor).flatMap(doc=>turnTasks(doc,type))
+  if(!tasks.length && (type==='start'?(c.isDefeated||currentScope(c.actor).state.defeated):!balance(c.actor).excess))return
   const owner=assignee(c.actor)
   if(!owner)return
-  const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id}
+  const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id,tasks}
   const id=await stableId(awardKey(t)+'/'+type)
   if(globalThis.game.messages.has(id))return
   const whisper=[...new Set([owner.id,...globalThis.game.users.filter(u=>u.isGM).map(u=>u.id)])]
@@ -118,13 +181,38 @@ function configure(combat){
     const n=round.valueAsNumber
     await combat.setFlag('mutts','roundPhases.'+n,{mode:mode.value,granted:boxes.filter(([,box])=>box.checked).map(([id])=>id)})
     dialog.close()
-    if(n===combat.round && combat.started)await send(combat,combat.combatant,n,'start')
+    if(n===combat.round && combat.started)await begin(combat,combat.combatant,n)
   }))
   showDialog(dialog)
 }
 
 export function registerTurns(){
   const {Hooks,game}=globalThis
+  let frame=0
+  const refresh=()=>{
+    if(frame)return
+    frame=globalThis.requestAnimationFrame(()=>{
+      frame=0
+      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+    })
+  }
+  for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
+  for(const event of ['updateActor','updateItem','updateCombatant'])Hooks.on(event,async doc=>{
+    if(!game.user.isActiveGM)return
+    const link=doc.documentName==='Combatant'&&doc.token?.getFlag('mutts','independentItem')
+    const actor=link?globalThis.fromUuidSync(link):doc.documentName==='Combatant'?doc.actor:doc
+    if(!actor?.system?.portable)return
+    const stored=JSON.parse(actor.system.portable)
+    if(!(doc.isDefeated || stored.play?.root?.defeated || stored.session?.state?.defeated))return
+    for(const combat of game.combats.filter(c=>c.started && c.combatants.some(x=>x.actor?.uuid===(actor.actor??actor).uuid)))
+      await releaseControlled(combat,actor,'defeat')
+  })
+  Hooks.on('deleteCombatant',async c=>{
+    if(game.user.isActiveGM && c.parent?.started && c.actor){
+      const doc=globalThis.fromUuidSync(c.token?.getFlag('mutts','independentItem')??c.actor.uuid)
+      if(doc)await releaseControlled(c.parent,doc,'removed')
+    }
+  })
   Hooks.on('renderCombatTracker',(tracker,element)=>{
     const combat=tracker.viewed
     if(!game.user.isGM || !combat)return
@@ -147,7 +235,7 @@ export function registerTurns(){
     if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))
       await combat.setFlag('mutts','latestTurn.'+incoming.id,round)
     if(priorRound && outgoing)await send(combat,outgoing,priorRound,'end')
-    if(incoming)await send(combat,incoming,round,'start')
+    if(incoming)await begin(combat,incoming,round)
   })
   Hooks.on('createChatMessage',message=>{
     const t=message.getFlag('mutts','turnPrompt')
@@ -167,5 +255,85 @@ export function registerTurns(){
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const t=message.getFlag('mutts','turnPrompt')
     if(t && message.isContentVisible)element.querySelector('.message-content')?.replaceChildren(reminder(t))
+  })
+}
+
+export function casterCombats(roller){
+  const source=roller && globalThis.fromUuidSync(roller)
+  if(!source)return []
+  const actor=source.actor??source
+  return globalThis.game.combats.filter(combat=>combat.started && combat.combatants.some(c=>c.actor?.uuid===actor.uuid && !c.token?.getFlag('mutts','independentItem')))
+}
+
+function combatEntities(combat){
+  const roots=new Map()
+  for(const c of combat.combatants)if(c.actor&&!c.token?.getFlag('mutts','independentItem'))roots.set(c.actor.uuid,c.actor)
+  for(const t of combat.scene?.tokens??[])if(t.actor&&!t.getFlag('mutts','independentItem'))roots.set(t.actor.uuid,t.actor)
+  return [...roots.values()].flatMap(entities)
+}
+
+async function notifyTask(doc,task,event){
+  const id=await stableId(doc.uuid+'/'+event)
+  if(globalThis.game.messages.has(id))return
+  const owner=assignee(doc.actor??doc)
+  const whisper=[...new Set([owner?.id,...globalThis.game.users.filter(u=>u.isGM).map(u=>u.id)].filter(Boolean))]
+  await globalThis.ChatMessage.create({_id:id,whisper,content:el('b',task.label).outerHTML,
+    flags:{mutts:{effectTask:{...task,doc:doc.uuid}}},speaker:globalThis.ChatMessage.getSpeaker({actor:doc.actor??doc})},{keepId:true})
+}
+
+async function releaseControlled(combat,controller,event,turn){
+  const controllers=event.startsWith('turn/') && controller.documentName==='Actor'?entities(controller):[controller]
+  const ids=new Set(controllers.map(d=>d.uuid))
+  for(const doc of combatEntities(combat)){
+    // A bound controller is recorded on the received effect. Avoid exporting unrelated sheets.
+    if(!doc.effects.some(e=>e.getFlag('mutts','condition')?.includes('condition.bane.controlled-by-x')) &&
+      !doc.system.portable.includes('condition.bane.controlled-by-x'))continue
+    const groups=groupsOf(currentScope(doc).state.effects)
+    for(const g of groups.filter(g=>g.value && ruleOf(g.first)==='controlled-by-x' && ids.has(g.first.target))){
+      const sources=g.sources.map(e=>e.id)
+      await notifyTask(doc,{kind:'release',turn,label:'Release '+g.name,group:effectIdentity(g.first),sources},
+        [combat.id,event,controller.uuid,...sources].join('/'))
+    }
+  }
+}
+
+// Count granted turns, including Surprise. Visiting the same round again cannot advance a delay twice.
+async function begin(combat,c,round){
+  if(!participates(combat,c,round))return
+  const last=combat.getFlag('mutts','effectClock')?.[c.id]??{round:0,count:0}
+  let count=last.count
+  if(last.round<round){
+    count++
+    await combat.setFlag('mutts','effectClock.'+c.id,{round,count})
+  }
+  await send(combat,c,round,'start')
+  if(last.round>=round)return
+  const turn=awardKey(reference(combat,c,round,'start'))
+  await releaseControlled(combat,c.actor,'turn/'+round,turn)
+  const targets=new Map()
+  const consider=doc=>{if(doc?.getFlag('mutts','delayedEffects'))targets.set(doc.uuid,doc)}
+  for(const actor of globalThis.game.actors){consider(actor);for(const item of actor.items)consider(item)}
+  for(const scene of globalThis.game.scenes)for(const token of scene.tokens){
+    if(token.actorLink || !(token.delta?.getFlag('mutts','delayedEffects')||token.delta?.items.some(i=>i.getFlag('mutts','delayedEffects'))))continue
+    if(!token.actor)continue
+    consider(token.actor);for(const item of token.actor.items)consider(item)
+  }
+  for(const doc of targets.values())for(const [schedule,task] of Object.entries(doc.getFlag('mutts','delayedEffects'))){
+    if(task.combat!==combat.id||task.caster!==c.id||task.due>count)continue
+    await notifyTask(doc,{kind:'delayed',turn,schedule,label:task.label,application:task.application},schedule+'/due')
+  }
+}
+
+export async function scheduleDelayed(doc,roller,turns,application,key,validate,combatId){
+  const combat=casterCombats(roller).find(c=>c.id===combatId),source=globalThis.fromUuidSync(roller)
+  const caster=combat?.combatants.find(c=>c.actor?.uuid===(source?.actor??source)?.uuid && !c.token?.getFlag('mutts','independentItem'))
+  if(!combat?.started||!caster)throw new Error('A delayed condition needs its Skill user in an active combat.')
+  if(!Number.isSafeInteger(application.magnitude)||application.magnitude<1)throw new Error('Enter a positive whole Magnitude.')
+  await commitReceipt(doc,key,'Schedule '+application.source+' · '+turns+' turn(s)',()=>{
+    validate()
+    const clock=combat.getFlag('mutts','effectClock')?.[caster.id]
+    const beforeStart=caster===combat.combatant && participates(combat,caster,combat.round) && (!clock||clock.round<combat.round)
+    const due=(clock?.count??0)+turns+Number(beforeStart)
+    return {changes:{['flags.mutts.delayedEffects.'+key]:{combat:combat.id,caster:caster.id,application,due,label:application.source}}}
   })
 }
