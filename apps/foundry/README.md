@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.13.1 restores the Independent Skill label above the sheet name. Sheet names and both names on roll cards fit on a single line each. Hover over or focus a shortened name to read it in full.
+Version 0.13.2 keeps sheet and roll names on one line when they fit comfortably. Longer names wrap in full, with the portrait anchored at the top of the header.
 
 ## Install in Foundry
 

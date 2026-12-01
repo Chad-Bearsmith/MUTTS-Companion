@@ -8,10 +8,10 @@
 .mutts-actor .mutts-pane {flex:1}
 .mutts-desk .identity h1 {--name-min-size:20px}
 :is(.mutts-desk,.mutts-chat) mutts-fit-name,
-.mutts-desk .identity [data-owner] span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mutts-desk .identity [data-owner] span {display:block;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
 .mutts-desk .identity [data-owner] {max-width:100%}
 .mutts-desk .identity [data-owner] span {padding:0}
-.mutts-chat mutts-fit-name:focus-visible {outline:2px solid currentColor}
+.mutts-desk .identity > :is(.art-button,.portrait) {align-self:flex-start;flex-shrink:0}
 .mutts-desk .disclose[aria-expanded=true]>svg {transform:rotate(90deg)}
 .mutts-desk :is(.mutts-card,.mutts-entry) {background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:6px}
 .mutts-desk .mutts-entry {display:flex;align-items:center;gap:6px;flex-wrap:wrap}

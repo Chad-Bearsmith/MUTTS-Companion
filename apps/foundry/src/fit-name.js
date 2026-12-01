@@ -7,12 +7,6 @@ export function registerFitName() {
   class FitName extends globalThis.HTMLElement {
     connectedCallback() {
       observer.observe(this)
-      this.onfocus = () => {
-        if (this.dataset.tooltipText) globalThis.game.tooltip.activate(this)
-      }
-      this.onblur = () => {
-        if (globalThis.game.tooltip.element === this) globalThis.game.tooltip.deactivate()
-      }
     }
 
     disconnectedCallback() {
@@ -28,19 +22,15 @@ export function registerFitName() {
       this.availableWidth = width
       this.preferredSize = preferred
       this.style.fontSize = ''
+      // Measure one unbroken line before letting the final size wrap naturally.
+      this.style.whiteSpace = 'nowrap'
       const range = this.ownerDocument.createRange()
       range.selectNodeContents(this)
       const naturalWidth = range.getBoundingClientRect().width
+      this.style.whiteSpace = ''
       if (naturalWidth > width) {
         const minimum = parseFloat(style.getPropertyValue('--name-min-size'))
         this.style.fontSize = Math.max(minimum, Math.floor(preferred * width / naturalWidth)) + 'px'
-      }
-      if (range.getBoundingClientRect().width > width) {
-        this.dataset.tooltipText = this.textContent
-        this.tabIndex = 0
-      } else {
-        delete this.dataset.tooltipText
-        this.removeAttribute('tabindex')
       }
     }
   }

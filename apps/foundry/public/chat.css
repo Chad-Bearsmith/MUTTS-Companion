@@ -47,7 +47,7 @@
 
 .chat-message.mutts-identified-roll > .message-header .message-sender {display:none}
 .chat-message.mutts-identified-roll > .message-header .message-metadata {margin-inline-start:auto}
-.mutts-chat .mc-roll-header {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mutts-chat .mc-roll-header {min-width:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .mutts-chat .mc-roll-header > div {min-width:0;flex:1}
 /* Keep the two identity lines distinct even in themes with chat-wide font rules. */
 .mutts-chat {--mc-roller-ink:#784b1f}
