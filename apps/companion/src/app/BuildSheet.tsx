@@ -21,13 +21,12 @@ import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
-import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
-import { BuildCounters, CharacterArt } from './BuildOptions'
+import { automaticCounters } from '@mutts/core/library/skill-trackers'
+import { BuildCounters } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
-import { normalizeCharacterName } from '@mutts/core/domain/character'
 import type { Character } from '@mutts/core/domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
@@ -74,13 +73,6 @@ function sameDraft(first: unknown, second: unknown): boolean {
   const keys = Object.keys(first)
   return keys.length === Object.keys(second).length && keys.every(key =>
     Object.hasOwn(second, key) && sameDraft(Reflect.get(first, key), Reflect.get(second, key)))
-}
-
-function withArt<T extends { art?: string }>(entry: T, art?: string): T {
-  const next = { ...entry }
-  if (art) next.art = art
-  else delete next.art
-  return next
 }
 
 function PointField({ label, value, onChange }: { label: string; value: number | null; onChange: Change<number | null> }) {
@@ -408,15 +400,13 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   onDirtyChange: Change<boolean>
 }) {
   const [base, setBase] = useState(character)
-  const [name, setName] = useState(character.name)
   const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
   const [original, setOriginal] = useState(sheet)
   const [draftPlay, setDraftPlay] = useState(character.play)
   const [saving, setSaving] = useState(false)
-  const [artLoading, setArtLoading] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
-  const dirty = name !== base.name || !sameDraft(sheet, original) || !sameDraft(draftPlay, base.play)
+  const dirty = !sameDraft(sheet, original) || !sameDraft(draftPlay, base.play)
   const independent = sheet.skills.find((skill): skill is IndependentSkill =>
     skill.function === 'Independent' && skill.id === independentId,
   )
@@ -447,7 +437,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   useEffect(() => {
     if (!entryId) return
     const entry = document.getElementById('build-skill-' + entryId) ?? document.getElementById('build-flaw-' + entryId)
-    if (entryId === 'profile') formRef.current?.querySelector<HTMLElement>('input:not([type=file]), textarea')?.focus()
     if (entry) {
       if (entry instanceof HTMLDetailsElement) entry.open = true
       entry.querySelector<HTMLElement>('.ledger-summary')?.focus({ preventScroll: true })
@@ -468,22 +457,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     if (independent) setSheet({ ...sheet, skills: updateEntry(sheet.skills, { ...independent, entity: next }) })
   }
 
-  function updateArt(art?: string) {
-    setSheet((current) => independentId ? {
-      ...current,
-      skills: current.skills.map((skill) => skill.id === independentId && skill.function === 'Independent'
-        ? { ...skill, entity: withArt(skill.entity ?? emptyIndependentBuild(), art) } : skill),
-    } : withArt(current, art))
-  }
-
-  function updateDescription(description: string) {
-    setSheet((current) => independentId ? {
-      ...current,
-      skills: current.skills.map((skill) => skill.id === independentId && skill.function === 'Independent'
-        ? { ...skill, description } : skill),
-    } : { ...current, description })
-  }
-
   function updateSkills(next: Skill[]) {
     if (!entity) {
       setSheet({ ...sheet, skills: next })
@@ -498,15 +471,15 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   }
 
   useEffect(() => {
-    onDirtyChange(dirty || artLoading)
-    if (!dirty && !artLoading) return
+    onDirtyChange(dirty)
+    if (!dirty) return
     function warn(event: BeforeUnloadEvent) { event.preventDefault() }
     window.addEventListener('beforeunload', warn)
     return () => {
       onDirtyChange(false)
       window.removeEventListener('beforeunload', warn)
     }
-  }, [dirty, artLoading, onDirtyChange])
+  }, [dirty, onDirtyChange])
 
   function reportSaveError(failure: unknown, fallback: string) {
     if (failure instanceof CharacterChangedError) {
@@ -520,15 +493,8 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   }
 
   async function save(destination?: string) {
-    if (saving || conflict || artLoading) return
+    if (saving || conflict) return
 
-    let normalized: string
-    try {
-      normalized = normalizeCharacterName(name)
-    } catch {
-      setError('Enter a character name.')
-      return
-    }
     if (!isCharacterSheet(sheet)) {
       const invalidSkill = skills.find(skill => !isCharacterSheet({ ...emptySheet(), skills: [skill] }))
       const invalidFlaw = flaws.find(flaw => !isCharacterSheet({ ...emptySheet(), flaws: [flaw] }))
@@ -547,7 +513,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     setError('')
     setSaving(true)
     try {
-      await onSave(base, normalized, sheet, draftPlay, destination)
+      await onSave(base, base.name, sheet, draftPlay, destination)
     } catch (failure) {
       reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
     } finally {
@@ -657,17 +623,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     </section>,
   }
 
-  const profileFields = <>
-    <label>{independent ? 'Independent' : sheetTypeName(sheet.sheetType)} Name
-      <input required value={independent?.name ?? name} onChange={event => {
-        const value = event.target.value
-        if (independent) setSheet({ ...sheet, skills: updateEntry(sheet.skills, { ...independent, name: value }) })
-        else setName(value)
-      }} />
-    </label>
-    <CharacterArt art={independent ? entity?.art : sheet.art} description={independent?.description ?? sheet.description}
-      onLoading={setArtLoading} onChange={updateArt} onDescriptionChange={updateDescription} />
-  </>
   const editor = (
     <TagLibrariesContext.Provider value={{ bindings, focusNewTag: id => { newEntry.current = 'build-tag-' + id } }}>
     <form ref={formRef} className="sheet-form" data-focused-entry={focusedKind || undefined} aria-busy={saving} onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (dirty) void save(); else void onCancel(false) }} onInvalid={(event) => {
@@ -678,16 +633,14 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       }
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView sections={entryId === 'profile' ? ['art', 'cleanup'] : focusedKind ? [focusedKind, 'cleanup'] :
-          ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings', 'art']} lists={lists} standard={{
+        <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
+          ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
         cleanup: (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-improvements">
           <header className="ledger-head"><h2 id="build-improvements">Improvements</h2>
             {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
           </header>
           {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
         </section>,
-        art: entryId === 'profile' ? <section className="panel sheet-fields" aria-label="Identity and art">{profileFields}</section> :
-          <details className="sheet-item"><summary>Identity &amp; Art</summary><div className="sheet-fields">{profileFields}</div></details>,
         enemy: (nativeFields) => !independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
         'character:profile': (nativeFields) => !independent && !isEnemy(sheet.sheetType) && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
@@ -752,58 +705,22 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               </option>)}
             </select>
           </label>,
-            defeat: (label) => <>
-              <PlayNumber onClear={() => updateSettings({ ...state, defeatThreshold: null })} label={label ?? 'Defeat Threshold Override'} value={state.defeatThreshold}
-                onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
-              {state.defeatThreshold !== null && <button type="button" className="secondary-button"
-                onClick={() => updateSettings({ ...state, defeatThreshold: null })}>Use Calculated Defeat Threshold</button>}
-            </>,
-            ap: (label) => !independent && <>
-                <PlayNumber onClear={() => updateSettings({ ...state, apThreshold: null })} label={label ?? 'Action Point Threshold Override'} value={state.apThreshold}
-                  onChange={(apThreshold) => updateSettings({ ...state, apThreshold })} />
-                {state.apThreshold !== null && <button type="button" className="secondary-button"
-                  onClick={() => updateSettings({ ...state, apThreshold: null })}>Use Calculated Action Point Threshold</button>}
-            </>,
-            static: (label) => <Check label={label ?? 'Allow adding Static Banes and Boons'} caption={label ?? 'Allow adding Static Banes and Boons'}
-              checked={(entity ?? sheet).showStaticAddButtons === true} onChange={(showStaticAddButtons) => {
-                if (entity) updateEntity({ ...entity, showStaticAddButtons })
-                else setSheet({ ...sheet, showStaticAddButtons })
-              }} />,
           }} defaults={(draw) => <>
             {draw('type')}
-            <details className="sheet-item">
-              <summary>Optional Overrides</summary>
-              <div className="sheet-fields">
-                {draw('defeat')}{draw('ap')}
-                {independent && entity && <>
-                <Check label="Override Autonomous AP" caption="Override Autonomous AP" checked={entity.autonomousOverride !== undefined}
-                  onChange={(checked) => {
-                    const next = { ...entity }
-                    if (checked) next.autonomousOverride = !hasAutonomousTag(coreReference, independent)
-                    else delete next.autonomousOverride
-                    updateEntity(next)
-                  }} />
-                {entity.autonomousOverride !== undefined && <Check label="Enable Autonomous AP" caption="Enable Autonomous AP"
-                  checked={entity.autonomousOverride}
-                  onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
-              </>}
-              </div>
-            </details>
-            {draw('static')}
             <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} />
           </>} />
         </section>,
         }} />
       </fieldset>
       <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small>{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
-        <button className="primary-button" disabled={saving || conflict || artLoading}>{saving ? 'Saving…' : dirty ? 'Save Sheet' : 'Done'}</button>
+        <button className="primary-button" disabled={saving || conflict}>{saving ? 'Saving…' : dirty ? 'Save Sheet' : 'Done'}</button>
         {(dirty || conflict) && <button type="button" className="secondary-button" disabled={saving} onClick={discard}>Discard Draft</button>}
       </div>
     </form>
     </TagLibrariesContext.Provider>
   )
   if (!path) return editor
-  return <div inert={saving}><PlaySheet character={{ ...base, name, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
+  return <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
     onEndScene={finish}
     onChange={async change => { setDraftPlay(current => change(current ?? emptyPlay())) }}>{editor}</PlaySheet></div>

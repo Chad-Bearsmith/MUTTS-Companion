@@ -9,7 +9,7 @@ async function makeSheet(page: Page, name: string, type = 'Character') {
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
   await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('link', { name: type === 'Enemy' ? '← Enemies' : 'Sheets', exact: true }).click()
+  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
 }
 
 async function newFolder(page: Page, name: string, parent?: string) {

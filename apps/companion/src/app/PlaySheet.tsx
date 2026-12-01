@@ -5,7 +5,7 @@ import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
 import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
-import { permanentSources, skillTargets } from '@mutts/core/library/automatic-play'
+import { skillTargets } from '@mutts/core/library/automatic-play'
 import { useEffect, useId, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
@@ -137,7 +137,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     }
   }, [path])
   const [error, setError] = useState('')
-  const [effectsView, setEffectsView] = useState('All')
   const [rosterSearch, setRosterSearch] = useState({ section: '', query: '' })
   const sheet = character.sheet ?? emptySheet()
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
@@ -190,10 +189,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
   const filter = rosterSearch.section === tab ? rosterSearch.query : ''
   const searchText = filter.trim().toLocaleLowerCase()
-  const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), onAdded: () => setEffectsView('All'), state, edit, targets, bindings, sources, catalog: conditionChoices, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
-
-  const showEffect = (effect: EntityPlay['effects'][number]) => !path || effectsView === 'All' ||
-    (effectsView === 'Active') === isEffectActive(effect)
+  const conditions = { state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(skill => !path ||
@@ -222,6 +218,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   modifiedTotal(rules.total, identity, scope.effects, conditionCatalogKey)
                 const shown = values.total === rules.total ? value.total : modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey).total
                 const total = displayedTotal(values.total, shown)
+                const detailTotal = values.total !== null && shown !== null && values.total !== shown
+                  ? `Base ${values.total} · Current ${shown}` : total
                 const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
                 const untrackedTags = tags.filter(tag => !counters.some(counter => counter.automatic && counter.id === `auto:${skill.id}/${tag.id}`))
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
@@ -239,7 +237,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                           <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
                         </summary>
                         {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
-                        <SkillDetails skill={skill} tags={tags} values={values} total={total} settings={nativeFields} />
+                        <SkillDetails skill={skill} tags={tags} values={values} total={detailTotal} settings={nativeFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
                           {path && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
@@ -306,8 +304,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         })}
       </section>
     },
-    banes: (list) => <Conditions {...conditions} kind="Bane" list={{ ...list, contains: entry => list.contains(entry) && showEffect(entry as EntityPlay['effects'][number]) }} />,
-    boons: (list) => <Conditions {...conditions} kind="Boon" list={{ ...list, contains: entry => list.contains(entry) && showEffect(entry as EntityPlay['effects'][number]) }} />,
+    banes: (list) => <Conditions {...conditions} kind="Bane" list={list} />,
+    boons: (list) => <Conditions {...conditions} kind="Boon" list={list} />,
     counters: ({ title, headingId, fields, entryFields, listKey, contains, nativeFields, summaryFields }) => {
       const trackers = orphans.filter(contains)
       if (!trackers.length && !fields && !listKey) return null
@@ -394,22 +392,21 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         {!independent && <div><dt>Wealth</dt><dd>{play.wealth ?? 0}</dd></div>}
       </dl> : draw(['universal'])}
     </header>
+    {independent && entity?.autonomousOverride !== undefined && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
     {error && <p className="notice" role="alert">{error}</p>}
     {!editingBuild && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
     <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>
-    {tab === 'Effects' && state.effects.length > 0 && <div className="mode-strip" role="group" aria-label="Show effects">
-      {['All', 'Active', 'Inactive'].map(view => <button type="button" key={view} aria-pressed={effectsView === view} onClick={() => setEffectsView(view)}>{view}</button>)}</div>}
     {tab === 'Details' && identityEditor}
     {children ?? draw(visible)}
     {tab === 'Details' && !independent && <SessionNotes key={character.id} id={character.id} saved={play.notes} save={onChange} />}
   </section>
 }
 
-export function CharacterActions({ character, identityDirty, onDuplicate, onDelete }: {
+export function CharacterActions({ character, dirty, onDuplicate, onDelete }: {
   character: Character
-  identityDirty: boolean
+  dirty: boolean
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
 }) {
@@ -424,7 +421,7 @@ export function CharacterActions({ character, identityDirty, onDuplicate, onDele
   }
 
   async function confirm() {
-    if (!prompt || busy || identityDirty) return
+    if (!prompt || busy || dirty) return
     setBusy(true)
     setError('')
     try {
@@ -438,16 +435,13 @@ export function CharacterActions({ character, identityDirty, onDuplicate, onDele
   }
 
   return (
-    <details className="panel character-backup" onToggle={event => {
-      if (!event.currentTarget.open) setPrompt(null)
-    }}>
-      <summary>Sheet Actions</summary>
-      {identityDirty && <p className="sheet-note">Save or discard the identity changes to use these actions.</p>}
+    <footer className="sheet-footer" aria-label="Sheet actions">
+      {dirty && <p className="sheet-note">Save or discard your changes to use these actions.</p>}
       <div className="character-action-row">
-        <ExportBackupButton label="Export" characterId={character.id} disabled={identityDirty} />
-        <button className="secondary-button" type="button" disabled={busy || identityDirty} aria-expanded={prompt === 'duplicate'}
+        <ExportBackupButton label="Export" characterId={character.id} disabled={dirty} />
+        <button className="secondary-button" type="button" disabled={busy || dirty} aria-expanded={prompt === 'duplicate'}
           aria-controls={prompt === 'duplicate' ? 'character-action-prompt' : undefined} onClick={() => toggle('duplicate')}>Duplicate</button>
-        <button className="secondary-button" type="button" disabled={busy || identityDirty} aria-expanded={deleting}
+        <button className="secondary-button" type="button" disabled={busy || dirty} aria-expanded={deleting}
           aria-controls={deleting ? 'character-action-prompt' : undefined} onClick={() => toggle('delete')}>Delete</button>
       </div>
       {prompt && (
@@ -455,11 +449,11 @@ export function CharacterActions({ character, identityDirty, onDuplicate, onDele
           <p>{deleting ? `Delete ${character.name} from this library? You can export a backup first.` : `Create a copy of ${character.name} in this library?`}</p>
           <div className="backup-actions">
             <button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
-            <button className="primary-button" type="button" disabled={busy || identityDirty} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>
+            <button className="primary-button" type="button" disabled={busy || dirty} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>
           </div>
         </div>
       )}
       {error && <p className="notice" role="alert">{error}</p>}
-    </details>
+    </footer>
   )
 }

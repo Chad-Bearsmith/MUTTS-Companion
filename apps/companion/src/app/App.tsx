@@ -99,13 +99,12 @@ export function App() {
   const [libraryWrite, setLibraryWrite] = useState<'create' | 'restore' | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [identityDirty, setIdentityDirty] = useState(false)
+  const [sheetDirty, setSheetDirty] = useState(false)
   const draftPending = useRef(false)
   const pendingSaves = useRef(0)
-  const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
-  const reportIdentityDirty = useCallback((dirty: boolean) => {
+  const onDirtyChange = useCallback((dirty: boolean) => {
     draftPending.current = dirty
-    setIdentityDirty(dirty)
+    setSheetDirty(dirty)
   }, [])
   const updateBlockReason = useCallback(() => {
     if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
@@ -262,29 +261,26 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <span className="brand">
+          <a className="brand" aria-label="Sheet Library" href={libraryHref(active ? active.sheet?.sheetType : libraryType)}>
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
-          </span>
+          </a>
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div>{[
-            { href: currentRoute.lookupFrom && !activeId ? hash : '#/', label: 'Sheets', icon: 'Library', active: !systemPage },
+            { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage },
             { href: '#/system', label: 'Reference', icon: 'Expertise', active: !!systemPage },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
             <SheetIcon name={item.icon} />{item.label}</a>)}<AppearanceControl /></div>
         </nav>
       </header>
       {systemPage && <main className="layout app-desk">
-        {active && currentRoute.lookupFrom && <a href={hash} className="back-link">
-          {'← Return to ' + (independent?.name ?? active.name)}
-        </a>}
         <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
         <SystemReference page={systemPage} />
       </main>}
       <main hidden={Boolean(systemPage)} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
-        {activeId && (isIndependentRoute || active?.sheet?.sheetType === 'enemy' || !canOpen) && (!editing || !canOpen) && (
+        {activeId && (isIndependentRoute || !canOpen) && (!editing || !canOpen) && (
           <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
@@ -314,7 +310,7 @@ export function App() {
               <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 identityEditor={identity && (isIndependentRoute ? independentMode : route) === 'details' && <IdentityEditor
                   identity={identity} sheetType={independent ? 'Independent' : sheetTypeName(active.sheet?.sheetType)}
-                  onDirtyChange={reportIdentityDirty} onSave={async (base, draft) => {
+                  onDirtyChange={onDirtyChange} onSave={async (base, draft) => {
                     try {
                       updateLibrary([await trackSave(() => saveIdentity(active.id, independent?.id, base, draft))])
                     } catch (failure) {
@@ -329,7 +325,6 @@ export function App() {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
               />
-              {!independent && route === 'details' && <CharacterActions key={active.id} identityDirty={identityDirty} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (
@@ -379,10 +374,8 @@ export function App() {
             </div>
           </>
         )}
+        {active && canOpen && !independent && <CharacterActions key={hash} dirty={sheetDirty} character={active} onDuplicate={duplicate} onDelete={remove} />}
       </main>
-      <footer className="site-footer">
-        <p>Characters are stored in this browser. Clearing site data can remove them.</p>
-      </footer>
     </>
   )
 }

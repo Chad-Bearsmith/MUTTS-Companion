@@ -1,5 +1,5 @@
 import { BudgetPools } from './BudgetPools'
-import { characterBudget, earnedFlawBP, isDefendSkill, spentSkillBP } from '@mutts/core/library/build-profile'
+import { characterBudget } from '@mutts/core/library/build-profile'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { creationPackages } from '@mutts/core/domain/sheet-type'
@@ -12,11 +12,6 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
   onChange: (name?: CreationPackage) => void
 }) {
   const selected = sheet.creationPackage
-  const flexible = selected === 'Flexible Basic Package'
-  const wellRounded = selected === 'Well-Rounded Basic Package'
-  const expertise = sheet.skills.filter(({ function: kind }) => kind === 'Expertise')
-  const defend = sheet.skills.filter(isDefendSkill)
-  const other = sheet.skills.filter((skill) => skill.function !== 'Expertise' && !isDefendSkill(skill))
   const budget = characterBudget(sheet)
 
   return <section className="panel sheet-fields" aria-labelledby="creation-profile-title">
@@ -33,19 +28,6 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
           {label && <h3>{label}</h3>}
           {/* Character Creation Packages → Flexible Basic Package and Well-Rounded Basic Package. */}
           <BudgetPools budget={budget} />
-          <details><summary>Budget Details</summary><ul className="reference-rules" aria-label={label ?? 'Character Creation Budget'}>
-            <li>Universal Skills · {budget.universal} / {budget.caps.universal} BP · 20–80 BP each</li>
-            {wellRounded && <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.caps.expertise} BP · 10–100 BP each</li>}
-            {wellRounded && <li>Defend Skills · {spentSkillBP(defend)} / {budget.caps.defend} BP · 10–100 BP each</li>}
-            {flexible
-              ? <li>Skills · {spentSkillBP(sheet.skills)} / {budget.caps.general} BP before Flaw BP · 10–100 BP each</li>
-              : <>
-                <li>Other Skills · {spentSkillBP(other)} / {budget.caps.general} BP general budget before Flaw BP · 10–100 BP each</li>
-                <li>Total non-Universal Skills · {spentSkillBP(sheet.skills)} BP invested</li>
-              </>}
-            <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, budget.caps.flaws)} / {budget.caps.flaws} BP earned · For non-Universal Skills</li>
-            <li>Starting Wealth · 100¤ · Available after Character Creation</li>
-          </ul></details>
           {budget.overBudget > 0 && <p className="sheet-note">
             {budget.overBudget} BP over budget
           </p>}

@@ -25,8 +25,16 @@ function editorPath(hash: string) {
   return hash.match(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build(?:\/([^/]+))?$/)
 }
 
+function sheetLocation(hash: string) {
+  return hash.replace(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build\/profile$/, '$1/details')
+}
+
 export function useCompanionRoute(draft: RefObject<boolean>) {
-  const [route, setRoute] = useState<Route>(() => ({ hash: location.hash || '#/' }))
+  const [route, setRoute] = useState<Route>(() => ({ hash: sheetLocation(location.hash || '#/') }))
+
+  useEffect(() => {
+    if (location.hash && sheetLocation(location.hash) !== location.hash) history.replaceState(history.state, '', sheetLocation(location.hash))
+  }, [])
 
   const lastField = useRef<HTMLElement | undefined>(undefined)
 
@@ -43,7 +51,8 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
 
   useEffect(() => {
     function change(event: HashChangeEvent) {
-      const hash = new URL(event.newURL).hash || '#/'
+      const requested = new URL(event.newURL).hash || '#/'
+      const hash = sheetLocation(requested)
       const from = route.lookupFrom?.hash ?? route.hash
       const lookup = isLookup(hash)
       const returning = !lookup && route.lookupFrom?.hash === hash
@@ -55,6 +64,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
         return
       }
 
+      if (hash !== requested) history.replaceState(history.state, '', hash)
       const place = { hash: from, scroll: window.scrollY }
       if (lookup) {
         setRoute({ hash, lookupFrom: route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current }), editFrom: route.editFrom })

@@ -59,7 +59,7 @@ input[type=file]::file-selector-button {background:var(--wash);border:1px solid 
 :where(.sheet-fields,.backup-workflows,.name-form) label {font-size:.87rem;font-weight:600;line-height:1.35}
 .app-desk .sheet-item,.sheet-desk .sheet-item,.sheet-item .sheet-item .sheet-item {background:var(--surface)}
 .app-desk .sheet-item>summary,.sheet-desk .sheet-item>summary {min-height:44px;align-content:center}
-.app-desk .sheet-item[open]>summary,.sheet-desk .sheet-item[open]>summary {background:var(--wash);color:var(--accent)}
+.app-desk .sheet-item[open]>summary,.sheet-desk .sheet-item[open]:not(.tag-editor)>summary:not(:has(.entry-title,.ledger-name)) {background:var(--wash);color:var(--accent)}
 button,summary,a,input[type=checkbox] {touch-action:manipulation}
 .secondary-button,.text-button,.library-menu .library-prompt button {min-height:44px}
 .app-desk :is(.primary-button,.secondary-button,.text-button),.sheet-desk :is(.primary-button,.secondary-button) {line-height:1.2}
@@ -94,13 +94,12 @@ button,summary,a,input[type=checkbox] {touch-action:manipulation}
 .session-notes textarea {margin-top:.4rem;min-height:6rem}
 .condition-group>h3 {border-bottom:1px solid var(--line);padding-bottom:.4rem}
 .condition-group .condition-card {border:1px solid var(--line);background:var(--surface);border-radius:5px}
-.condition-group form,.sheet-fields [aria-label="Copy a Tag from the library"] {background:var(--wash);border-left:3px solid var(--accent)}
+.condition-group form {background:var(--wash);border-left:3px solid var(--accent)}
 .notice,[role=alert]:not(:empty) {border-left:3px solid var(--accent);background:var(--tint);padding:.55rem .75rem}
 .decision-dialog,.session-dialog {color:var(--ink);background:var(--paper);width:min(30rem,calc(100vw - 1.25rem));border:1px solid var(--line);border-radius:8px;padding:1rem;box-shadow:0 .75rem 3rem #17111136}
 .decision-dialog::backdrop,.session-dialog::backdrop {background:#20181870}
 .decision-dialog h2,.session-dialog h2 {font:500 1.6rem var(--serif);text-decoration:none}
 .dialog-actions,.session-dialog .backup-actions {display:flex;align-items:center;justify-content:end;flex-wrap:wrap;gap:.5rem;border-top:1px solid var(--line);padding-top:.75rem}
-.site-footer {background:var(--wash);color:var(--muted)}
 @media(min-width:48rem) {
  .reference-workspace {grid-template-columns:minmax(13rem,18rem) minmax(0,1fr)}
  .catalog-filter {position:sticky;top:.5rem}
@@ -161,8 +160,6 @@ button,summary,a,input[type=checkbox] {touch-action:manipulation}
 }
 
 main[hidden] { display:none }
-.character-backup > summary { cursor:pointer; min-height:44px; align-content:center; font-weight:650 }
-.character-backup[open] > summary { margin-bottom:.5rem }
 
 .build-savebar:has([role="alert"]) { flex-wrap:wrap }
 .build-savebar > [role="alert"] { flex-basis:100%; margin:0 }
@@ -249,3 +246,11 @@ button:disabled {cursor:default;opacity:.56}
   .library-workspace:has(>.library-create):not(:has(.restore-preview))>.library-backups {grid-row:1/span 2}
   .library-workspace:has(>.library-backups[hidden]) {grid-template-columns:minmax(0,1fr)}
 }
+
+.brand {color:inherit;text-decoration:none}
+.sheet-footer {margin-top:1rem;padding-block:.75rem;border-top:1px solid var(--line)}
+.sheet-footer .sheet-note {margin-bottom:.4rem}
+.condition-form {border-block:1px solid var(--line);padding:.6rem 0}
+.condition-choice-head,.condition-values {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.condition-values>label,.condition-values>.play-number {flex:1 1 9rem}
+.condition-form .suggest-list {position:static;max-height:min(13rem,35dvh);overflow:auto;box-shadow:none}

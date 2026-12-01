@@ -19,7 +19,7 @@ async function create(page: Page, name: string) {
 }
 
 async function library(page: Page) {
-  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
+  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
 }
 
 async function download(page: Page, label: string) {
@@ -128,10 +128,9 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
-  await otherTab.getByRole('link', { name: 'Build', exact: true }).click()
-  await otherTab.getByText('Identity & Art', { exact: true }).click()
+  await otherTab.getByRole('link', { name: 'Details', exact: true }).click()
   await otherTab.getByRole('textbox', { name: 'Character Name' }).fill('Newer saved name')
-  await otherTab.getByRole('button', { name: 'Save Sheet' }).click()
+  await otherTab.getByRole('button', { name: 'Save Identity' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()

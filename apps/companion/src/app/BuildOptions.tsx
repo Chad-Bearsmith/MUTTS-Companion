@@ -1,34 +1,10 @@
-import { summaryText } from './sheet-display'
 import { NativeFields } from './NativeFields'
-import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
+import { summaryText } from './sheet-display'
 import type { ListRender } from './SheetLayoutView'
 import { PlayNumber, stepValue } from './PlayNumber'
-import { PortraitField } from './PortraitField'
 import { resetScopes } from '@mutts/core/domain/play'
 import type { EntityPlay, SkillTracker } from '@mutts/core/domain/play'
 import { useDraftNameOrder } from './alphabetical'
-
-export function CharacterArt({ art, description, settings, onChange, onDescriptionChange, onLoading }: {
-  art?: string
-  description: string
-  settings?: NativeFieldSetting[]
-  onChange: (art?: string) => void
-  onDescriptionChange: (description: string) => void
-  onLoading: (loading: boolean) => void
-}) {
-  return (
-    <section className="panel sheet-fields" aria-label="Character Art">
-      <h2>Character Art</h2>
-      <NativeFields section="art" mode="build" settings={settings} views={{
-        art: (label) => <PortraitField art={art} alt="Character art preview" label={label ?? 'Choose Character Art'} onChange={onChange} onLoading={onLoading} />,
-        'art-divider': () => art && description && <hr className="portrait-divider" />,
-        description: (label) => <label>{label ?? 'Description'}
-          <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
-        </label>,
-      }} />
-    </section>
-  )
-}
 
 export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
   state: EntityPlay

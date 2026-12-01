@@ -40,7 +40,7 @@ test('inline identity saves merge with notes, preserve case, and guard conflicti
   await identity.getByLabel('Description').fill('Carries a field guide.')
   await page.getByLabel('Session Notes').fill('At the bridge.')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await page.getByRole('link', { name: 'Return to mara of Vale' }).click()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(identity.getByLabel('Description')).toHaveValue('Carries a field guide.')
   await identity.getByRole('button', { name: 'Save Identity' }).click()
   await expect(identity.getByRole('status')).toContainText('saved')

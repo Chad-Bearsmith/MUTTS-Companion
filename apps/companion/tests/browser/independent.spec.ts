@@ -26,14 +26,17 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByRole('heading', { name: /Stamina$/ })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await page.getByText('Identity & Art', { exact: true }).click()
-  const art = page.getByRole('region', { name: 'Character Art', exact: true })
-  await art.getByLabel('Choose Character Art').setInputFiles({
+  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  const art = page.getByRole('form', { name: 'Identity', exact: true })
+  await art.getByLabel('Choose Portrait').setInputFiles({
     name: 'scout.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP47+DwHwAGQAJ/VqQvJQAAAABJRU5ErkJggg==', 'base64'),
   })
   await art.getByLabel('Description').fill('A scout who watches the road.')
   await expect(art.getByRole('img')).toBeVisible()
+  await art.getByRole('button', { name: 'Save Identity' }).click()
+  await expect(art.getByRole('status')).toBeVisible()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true }).fill('75')
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   const strike = skills.locator('details[id^="build-skill-"]').last()
@@ -83,11 +86,9 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveCount(0)
   await expect(page.getByText(/Lethargic/)).toHaveCount(0)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await page.getByText('Optional Overrides', { exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Override Autonomous AP', exact: true }).check()
-  await expect(page.getByRole('checkbox', { name: 'Enable Autonomous AP', exact: true })).toBeChecked()
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
-  await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveValue('0')
+  await expect(page.getByText('Optional Overrides')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  await expect(page.getByLabel('Parent Action Points', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: '← Keeper' }).click()
 
   const download = page.waitForEvent('download')
@@ -120,7 +121,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await restored.getByRole('link', { name: '← Keeper' }).click()
     await restored.getByRole('link', { name: 'Independent', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Sentry Sheet' }).click()
-    await expect(restored.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveValue('0')
+    await expect(restored.getByRole('spinbutton', { name: 'Parent Action Points', exact: true })).toBeVisible()
   } finally {
     await fresh.close()
   }

@@ -44,13 +44,13 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
       onChange={(damage) => edit((current) => ({ ...current, damage }))}
       onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />,
     defeatThreshold: (label) => <p className="threshold-line">{label ?? 'Defeat Threshold'} <strong
-      title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong></p>,
+      title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong>{state.defeatThreshold !== null && ' · saved override'}</p>,
     defeated: (label) => <Check label={label ?? 'Defeated'} caption={label ?? 'Defeated'} checked={state.defeated}
       disabled={damageLocked} onChange={(defeated) => edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))} />,
     ap: (label) => (!independent || autonomous) && <ActionPoints label={label ?? (independent ? 'Autonomous AP' : 'Action Points')}
       state={state} edit={edit} />,
     apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
-      title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong></p>,
+      title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
   }
   if (settings) return <section className="panel sheet-fields play-trackers" aria-label="Play trackers">
     <NativeFields section="trackers" mode={mode} settings={settings} legacyHidden={hidden} views={views} />

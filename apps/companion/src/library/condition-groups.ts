@@ -24,13 +24,3 @@ export function conditionGroups(sources: readonly Effect[]) {
     return { key, entries, magnitude, name: effectDisplayName(entries[0]) }
   })
 }
-
-// Reducing a Bane or Boon reduces each active, eligible source. Permanent sources are exempt.
-export function reduceCondition(sources: Effect[], key: string, amount: number, protectedIds: ReadonlySet<string>) {
-  if (!Number.isSafeInteger(amount) || amount < 1) return sources
-  return sources.flatMap(source => {
-    if (conditionKey(source) !== key || !isEffectActive(source) || protectedIds.has(source.id)) return [source]
-    const current = Math.max(0, source.current - amount)
-    return current || source.static ? [{ ...source, current }] : []
-  })
-}

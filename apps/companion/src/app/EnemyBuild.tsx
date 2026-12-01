@@ -1,5 +1,5 @@
 import { BudgetPools } from './BudgetPools'
-import { enemyBudget, earnedFlawBP, spentSkillBP } from '@mutts/core/library/build-profile'
+import { enemyBudget } from '@mutts/core/library/build-profile'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
@@ -9,9 +9,6 @@ import type { EnemyProfile } from '@mutts/core/domain/sheet-type'
 export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterSheet; settings?: NativeFieldSetting[]; onChange: (profile: EnemyProfile) => void }) {
   const profile = sheet.enemyProfile ?? { tier: 'Basic', threat: 'Foe' }
   const summary = enemyBudget(sheet)
-  const budget = summary?.caps
-  const expertise = sheet.skills.filter(({ function: kind }) => kind === 'Expertise')
-  const skills = sheet.skills.filter(({ function: kind }) => kind !== 'Expertise')
   return (
     <section className="panel sheet-fields" aria-labelledby="enemy-build-title">
       <h2 id="enemy-build-title">Enemy Profile</h2>
@@ -24,15 +21,9 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
           const threat = enemyThreats.find((threat) => threat === event.target.value)
           if (threat) onChange({ ...profile, threat })
         }}>{enemyThreats.map((threat) => <option key={threat}>{threat}</option>)}</select></label>,
-        budget: (label) => budget && summary ? <>
+        budget: (label) => summary ? <>
           {label && <h3>{label}</h3>}
           <BudgetPools budget={summary} />
-          <details><summary>Budget Details</summary><ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
-            <li>Universal Skills · {summary.universal} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
-            <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
-            <li>Other Skills · {spentSkillBP(skills)} / {budget.general} BP before Flaw BP · 10–{budget.skillMax} BP each</li>
-            <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, budget.flaws)} / {budget.flaws} BP earned</li>
-          </ul></details>
           {summary.overBudget > 0 && <p className="sheet-note">
             {summary.overBudget} BP over budget
           </p>}
