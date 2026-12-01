@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-To try offline access, run `npm run build` followed by `npm run preview`. Open the local preview and wait for **Ready offline** before disconnecting or reloading. Character records are stored in the current browser profile and origin.
+To try offline access, run `npm run build` followed by `npm run preview`. Open the local preview online, then disconnect and reload to verify offline access. Character records are stored in the current browser profile and origin.
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` for the project checks. To run the Chromium checks, install the test browser with `npx playwright install chromium` and run `npm run test:browser`. Set `MUTTS_CHROMIUM_PATH` to use an existing Chromium executable.
 
@@ -29,7 +29,7 @@ Backups include character sheets, saved Tag snapshots and Play state. Library ex
 
 ## Tabletop playtest
 
-On the phone you plan to use at the table, open the test build once and wait for **Ready offline**. With airplane mode on, use physical dice and record a short session with a simple character, then repeat with an Independent Skill, multiple effect sources, and a persistent Uses counter. Leave a Skill marked Pending, close and reopen the app, and confirm the mark and counters are still there. Export the library, restore it in a separate browser profile after its first load, and check both sheets. Record the phone, browser, and whether you used the Home Screen installation.
+On the phone you plan to use at the table, open the test build online once. With airplane mode on, use physical dice and record a short session with a simple character, then repeat with an Independent Skill, multiple effect sources, and a persistent Uses counter. Leave a Skill marked Pending, close and reopen the app, and confirm the mark and counters are still there. Export the library, restore it in a separate browser profile after its first load, and check both sheets. Record the phone, browser, and whether you used the Home Screen installation.
 
 ## Start here
 

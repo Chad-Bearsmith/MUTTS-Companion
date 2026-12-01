@@ -79,6 +79,5 @@ test('an Independent opens from its parent Build and returns to the same entry',
   await editChild.click()
   await page.getByLabel('Creation Flaw BP', { exact: true }).fill('55')
   await page.getByRole('button', { name: 'Save Sheet' }).click()
-  await page.getByRole('link', { name: '← Keeper', exact: true }).click()
   await expect(editChild).toBeVisible()
 })

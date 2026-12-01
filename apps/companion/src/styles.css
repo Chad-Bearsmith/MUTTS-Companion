@@ -62,7 +62,6 @@ button:disabled { cursor: wait; opacity: .75; }
 }
 
 .offline-status[data-state="ready"] { color: #305642; }
-.update-note { display: block; margin-block: .15rem .25rem; }
 .update-button { padding-inline: .6rem; }
 .layout { padding-block: clamp(2rem, 7vw, 4rem) 2rem; }
 

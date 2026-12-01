@@ -26,8 +26,8 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
   const updatedRevision = 'a'.repeat(64)
   const versionMatch = (await readFile('../../README.md', 'utf8')).match(/\[v\.(\d+)\]/)
   if (!versionMatch) throw new Error('Expected a release version in README.md.')
-  const currentLabel = `Ready offline · ${versionMatch[0]}`
-  const updatedLabel = `Ready offline · [v.${Number(versionMatch[1]) + 1}]`
+  const currentLabel = versionMatch[0]
+  const updatedLabel = `[v.${Number(versionMatch[1]) + 1}]`
   const oldBuild = [...files.keys()].find(file => file.startsWith('assets/BuildSheet-'))
   if (!oldBuild) throw new Error('Expected a lazy Build editor chunk.')
   const newBuild = 'assets/BuildSheet-updated.js'
@@ -62,7 +62,8 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Preview address is unavailable.')
     await page.goto(`http://127.0.0.1:${address.port}${base}`)
-    const status = page.locator('.offline-status').getByRole('status')
+    const status = page.locator('.offline-status')
+    await expect(status).toHaveAttribute('data-state', 'ready')
     await expect(status).toHaveText(currentLabel)
     await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
     await page.getByRole('button', { name: 'Create Character' }).click()
@@ -83,15 +84,15 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     updated = true
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update().then(() => {}))
     await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
-    await expect(status).toHaveText('Update available')
+    await expect(status).toHaveText('Update')
     await expect(page.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
 
     const waitingWorker = context.serviceWorkers().find((worker) => worker !== oldWorker)
     if (!waitingWorker) throw new Error('The updated worker was not installed.')
     const editorUpdate = editor.getByRole('button', { name: 'Update', exact: true })
-    await editorUpdate.click()
-    await expect(editor.getByRole('status').filter({ hasText: 'Save or discard your draft before updating.' })).toBeVisible()
+    await expect(editorUpdate).toBeDisabled()
+    await expect(editor.locator('.offline-status')).toHaveText('Update')
     await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
 
     await context.setOffline(true)

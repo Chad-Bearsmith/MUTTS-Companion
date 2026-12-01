@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('a rule lookup preserves an Expertise draft and repeated saves stay in the open editor', async ({ page }) => {
+test('a rule lookup preserves an Expertise draft and saving returns to the originating row', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Keeper')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -21,22 +21,13 @@ test('a rule lookup preserves an Expertise draft and repeated saves stay in the 
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(name).toHaveValue('Navigation')
   await expect(name).toBeFocused()
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
-  await expect(name).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Build', exact: true })).toHaveAttribute('aria-current', 'page')
-  const save = page.getByRole('button', { name: 'Save Sheet', exact: true })
-  await expect(save).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0)
-  await name.fill('Navigation II')
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('link', { name: 'Expertise', exact: true }).click()
-  await expect(name).toHaveValue('Navigation II')
-  await save.click()
-  await expect(save).toBeDisabled()
-  await page.getByRole('link', { name: 'Expertise', exact: true }).click()
+  await expect(name).toHaveValue('Navigation')
+  await page.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(page.getByRole('link', { name: 'Expertise', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'Edit Skill' })).toBeVisible()
-  await expect(page.locator('details[open] > summary').filter({ hasText: 'Navigation II' })).toBeFocused()
+  await expect(page.locator('details[open] > summary').filter({ hasText: 'Navigation' })).toBeFocused()
 })
 
 test('a bookmarked Build identity editor opens Details and leaves the header icon available', async ({ page }) => {

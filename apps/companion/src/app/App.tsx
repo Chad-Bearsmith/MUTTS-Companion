@@ -102,6 +102,7 @@ export function App() {
   const [sheetDirty, setSheetDirty] = useState(false)
   const draftPending = useRef(false)
   const pendingSaves = useRef(0)
+  const [writePending, setWritePending] = useState(false)
   const onDirtyChange = useCallback((dirty: boolean) => {
     draftPending.current = dirty
     setSheetDirty(dirty)
@@ -124,6 +125,7 @@ export function App() {
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isIndependentRoute = route === 'independent'
+  const entryId = isIndependentRoute ? independentEntry : independentId
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = types.get(libraryKey)
@@ -194,10 +196,12 @@ export function App() {
 
   async function trackSave<T>(operation: () => Promise<T>): Promise<T> {
     pendingSaves.current += 1
+    setWritePending(true)
     try {
       return await operation()
     } finally {
       pendingSaves.current -= 1
+      setWritePending(pendingSaves.current > 0)
     }
   }
 
@@ -223,6 +227,8 @@ export function App() {
     updateLibrary([saved])
     onDirtyChange(false)
     if (destination) navigate(destination)
+    else if (entryId) navigate(currentRoute.editFrom?.hash ?? sheetPath + '/build')
+    else if (independent && currentRoute.editFrom?.hash === parentPath) navigate(parentPath)
     return saved
   }
 
@@ -268,7 +274,7 @@ export function App() {
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
-          <OfflineStatus updateBlockReason={updateBlockReason} />
+          <OfflineStatus blocked={sheetDirty || writePending} updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div>{[
@@ -304,7 +310,7 @@ export function App() {
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
-              <BuildSheet key={sheetPath} path={sheetPath} entryId={isIndependentRoute ? independentEntry : independentId} character={active} independentId={independent?.id}
+              <BuildSheet key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 onCancel={(reload, target) => closeBuild(active, reload, target)} />
             </Suspense></BuildLoadBoundary>

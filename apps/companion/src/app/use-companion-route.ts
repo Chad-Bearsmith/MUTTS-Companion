@@ -101,6 +101,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       const entry = place.entry && document.getElementById('play-entry-' + place.entry)
       if (entry instanceof HTMLDetailsElement) {
         entry.open = true
+        window.scrollTo(0, place.scroll)
         entry.querySelector('summary')?.focus({ preventScroll: true })
         entry.scrollIntoView({ block: 'nearest' })
       } else if (place.field?.isConnected && place.field.getClientRects().length) {

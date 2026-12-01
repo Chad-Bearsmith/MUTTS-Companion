@@ -4,17 +4,9 @@ declare const __MUTTS_BUILD_VERSION__: string
 
 type Status = 'setting-up' | 'ready' | 'update' | 'unavailable'
 
-const labels: Record<Status, string> = {
-  'setting-up': 'Preparing offline access',
-  ready: `Ready offline · ${__MUTTS_BUILD_VERSION__}`,
-  update: 'Update available',
-  unavailable: 'Offline access unavailable',
-}
-
-export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => string | null }) {
+export function OfflineStatus({ blocked, updateBlockReason }: { blocked: boolean; updateBlockReason: () => string | null }) {
   const [status, setStatus] = useState<Status>('setting-up')
   const [updating, setUpdating] = useState(false)
-  const [notice, setNotice] = useState('')
   const registration = useRef<ServiceWorkerRegistration | null>(null)
   const reloadReady = useRef(false)
   const activationTimer = useRef<number | undefined>(undefined)
@@ -45,9 +37,7 @@ export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => 
           window.clearTimeout(activationTimer.current)
           activationTimer.current = undefined
           setUpdating(false)
-          const reason = updateBlockReason()
-          if (reason) setNotice(reason)
-          else window.location.reload()
+          if (!updateBlockReason()) window.location.reload()
         }
       }
       refresh()
@@ -84,17 +74,10 @@ export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => 
   }, [supported, updateBlockReason])
 
   function update() {
-    if (activationTimer.current !== undefined) return
-    const reason = updateBlockReason()
-    if (reason) {
-      setNotice(reason)
-      return
-    }
-    setNotice('')
+    if (activationTimer.current !== undefined || updateBlockReason()) return
     const waiting = registration.current?.waiting
     if (!waiting) {
       if (reloadReady.current) window.location.reload()
-      else setNotice('The update is still preparing. Try again shortly.')
       return
     }
 
@@ -102,7 +85,6 @@ export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => 
     activationTimer.current = window.setTimeout(() => {
       activationTimer.current = undefined
       setUpdating(false)
-      setNotice('The update did not finish. Try again or reopen the app.')
     }, 10_000)
     try {
       waiting.postMessage('MUTTS_UPDATE')
@@ -110,19 +92,14 @@ export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => 
       window.clearTimeout(activationTimer.current)
       activationTimer.current = undefined
       setUpdating(false)
-      setNotice('The update is unavailable. Try again or reopen the app.')
     }
   }
 
   return (
     <div className="offline-status" data-state={supported ? status : 'unavailable'}>
-      <span role="status">
-        {supported ? labels[status] : import.meta.env.PROD ? labels.unavailable : 'Development mode'}
-        {notice && <span className="update-note">{notice}</span>}
-      </span>
-      {supported && status === 'update' && <button className="secondary-button update-button" type="button" disabled={updating} onClick={update}>
-        {updating ? 'Updating…' : 'Update'}
-      </button>}
+      {status === 'update'
+        ? <button className="secondary-button update-button" type="button" disabled={blocked || updating} onClick={update}>Update</button>
+        : <span role="status">{__MUTTS_BUILD_VERSION__}</span>}
     </div>
   )
 }
