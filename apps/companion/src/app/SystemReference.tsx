@@ -26,7 +26,7 @@ export function SystemReference({ page, onImport }: { page: typeof systemPages[n
         ))}
       </nav>
       {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/help' ? <PlayReference /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
-      {page !== '#/system/tools' && <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>}
+      {page !== '#/system/tools' && <p className="sheet-note">{source.title} by {source.attribution}.<br /><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>}
     </div>
   )
 }
