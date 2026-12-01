@@ -1,4 +1,3 @@
-import { FitSheetName } from './FitSheetName'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -11,6 +10,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 import type { FormEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
+import { emptyPlay } from '@mutts/core/domain/play'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill, PackLock } from '@mutts/core/domain/sheet'
 import type { PackMigrationRequest } from '../library/pack-migration'
@@ -114,7 +116,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
   const hash = useSyncExternalStore(subscribeToLocation, locationHash)
-  const [activeId, route, independentId, independentMode] =
+  const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isReference = hash === '#/help'
   const systemPage = systemPages.find(({ href }) => href === hash)?.href
@@ -206,6 +208,13 @@ export function App() {
     navigate(sheetPath)
   }
 
+  async function finishSession(record: Character, apply: SessionChange) {
+    const { sheet, play } = apply(record.sheet ?? emptySheet(), record.play ?? emptyPlay())
+    const updated = await changeLibrary(() => saveCharacter(record, record.name, sheet, record.selectedPacks ?? [], play))
+    updateLibrary([updated])
+    return updated
+  }
+
   async function migrate(record: Character, request: PackMigrationRequest) {
     updateLibrary([await trackSave(() => migrateCharacterPack(record, request))])
     draftPending.current = false
@@ -250,14 +259,14 @@ export function App() {
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
       </header>
-      <main className="layout">
+      <main className={canOpen ? "layout sheet-desk" : "layout"}>
         {activeId && (!editing || !canOpen) && (
           <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        {pageTitle && <h1 className={systemPage || isReference ? 'reference-page-title' : canOpen ? 'sheet-page-title' : undefined}
-          ref={(node) => { heading.current = node }} tabIndex={-1}>{canOpen && !isReference && !systemPage ? <FitSheetName name={pageTitle} /> : pageTitle}</h1>}
+        {pageTitle && !canOpen && <h1 className={systemPage || isReference ? 'reference-page-title' : undefined}
+          ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
 
         {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
           <div className="panel">
@@ -272,13 +281,14 @@ export function App() {
         ) : active && canOpen ? (
           editing ? (
             <Suspense fallback={<p role="status">Opening Build…</p>}>
-              <BuildSheet key={sheetPath} character={active} independentId={independent?.id}
-                onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
+              <BuildSheet key={sheetPath} path={sheetPath} entryId={isIndependentRoute ? independentEntry : independentId} character={active} independentId={independent?.id}
+                onFinish={finishSession} onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
                 onCancel={(reload) => closeBuild(active, reload)} />
             </Suspense>
           ) : (
             <>
-              <PlaySheet key={sheetPath} character={active} independent={independent}
+              <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
+                onFinish={async apply => { await finishSession(active, apply) }}
                 onLayoutChange={async (field, value, entryId) => {
                   updateLibrary([await changeLibrary(() => saveCustomField(active.id, sheetTypeOptionKey(active.sheet?.sheetType), field, value, entryId))])
                 }}
@@ -286,11 +296,7 @@ export function App() {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
               />
-              {independent ? (
-                <section className="panel character-backup" aria-label="Independent Skill actions">
-                  <a className="secondary-button action-link" href={sheetPath + '/build'}>Build</a>
-                </section>
-              ) : <CharacterActions key={active.id} character={active} editHref={sheetPath + '/build'} onDuplicate={duplicate} onDelete={remove} />}
+              {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (

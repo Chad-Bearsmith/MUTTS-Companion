@@ -15,7 +15,7 @@ export function PlayReference() {
       </section>
       <section className="panel">
         <h2>Improvement &amp; Resets</h2>
-        <p>Mark qualifying Skills for Improvement at the table. Record the resulting build changes, then confirm End Session to clear their marks. End Session also runs scene cleanup. Both cleanup actions reset Action Points.</p>
+        <p>Mark qualifying Skills for Improvement at the table. In Build, choose End Session and enter the BP gained at the table for each marked Skill. Confirm to apply the gains and clear the marks. End Session also runs scene cleanup. Both cleanup actions reset Action Points.</p>
       </section>
       <p className="sheet-note">Quick reference for the manual Play controls.</p>
     </section>

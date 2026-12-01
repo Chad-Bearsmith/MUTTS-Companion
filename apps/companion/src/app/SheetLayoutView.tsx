@@ -67,8 +67,9 @@ export type ListRender = {
 
 export type SheetListRenderers = Record<ListKind, (list: ListRender) => ReactNode>
 
-export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, scope, onChange }: {
+export function SheetLayoutView({ layout, sections: selectedSections, mode, standard, lists, sheet, state, scope, onChange }: {
   layout?: SheetLayout
+  sections?: readonly StandardSection[]
   mode: SheetMode
   standard: Partial<Record<StandardSection, ReactNode | ((nativeFields?: NativeFieldSetting[]) => ReactNode)>>
   lists: SheetListRenderers
@@ -93,7 +94,8 @@ export function SheetLayoutView({ layout, mode, standard, lists, sheet, state, s
     const [enemy] = sections.splice(index, 1)
     sections.splice(sections.findIndex(({ id }) => id === 'trackers'), 0, enemy)
   }
-  return sections.map((section) => {
+  const ordered = selectedSections && !layout ? selectedSections.flatMap(id => sections.filter(section => section.id === id)) : sections
+  return ordered.map((section) => {
     if (!visibleIn(sectionVisibility(section), mode)) return null
     if (section.kind === 'custom' && section.divider) {
       if (!layout?.sectionDividers && section.id.startsWith('divider-before-')) {

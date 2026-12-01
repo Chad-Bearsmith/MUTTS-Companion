@@ -1,9 +1,12 @@
+import { FitSheetName } from './FitSheetName'
+import { SheetIcon } from './SheetIcon'
+import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
@@ -20,7 +23,7 @@ import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions } from '@mutts/core/domain/sheet'
 import type { IndependentSkill, ManualTag, Skill } from '@mutts/core/domain/sheet'
 import type { Character } from '@mutts/core/domain/character'
-import { isEnemy, sheetTypeKey } from '@mutts/core/domain/sheet-type'
+import { isEnemy, sheetTypeKey, sheetTypeName } from '@mutts/core/domain/sheet-type'
 import type { LayoutValue } from '@mutts/core/domain/sheet-layout'
 import { SheetLayoutView } from './SheetLayoutView'
 import type { SheetListRenderers } from './SheetLayoutView'
@@ -115,12 +118,23 @@ function SkillDetails({ skill, tags, values, total, settings, trackers }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, onLayoutChange }: {
+export function PlaySheet({ character, independent, onChange, onLayoutChange, path, screen, children, onFinish }: {
+  path?: string
+  screen?: string
+  children?: ReactNode
+  onFinish?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
   onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
   onLayoutChange?: (field: string, value: LayoutValue, entryId?: string) => Promise<void>
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (path && !window.location.hash.includes('/build/')) {
+      titleRef.current?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }
+  }, [path])
   const [error, setError] = useState('')
   const [installed, setInstalled] = useState<ContentPack[]>([])
   useEffect(() => {
@@ -173,13 +187,19 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
   const layout = !independent && typeof sheet.sheetType === 'object' ? sheet.sheetType.definition.layout : undefined
+  const custom = !!layout
+  const tabs = custom ? ['Sheet', 'Build'] : ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', 'Build', 'Details']
+  const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
   const conditions = { state, edit, targets, bindings, sources, catalog: conditionChoices(installed, character.selectedPacks ?? [], sheet.sheetType), showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
+  const sceneCleanup = !independent && <PlayCleanup actions={custom ? 'both' : 'scene'} onFinish={onFinish} play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, arranged, summaryFields }) => {
-      const listed = skills.filter(contains)
-      return <section className="panel sheet-fields" aria-labelledby={headingId}>
-        <h2 id={headingId}>{title}</h2>
+      const listed = skills.filter(contains).filter(skill => custom || !path ||
+        (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
+      return <section className={custom || !path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={headingId}>
+        <h2 id={headingId}>{!custom && path ? tab + ' Skills' : title}</h2>
+        {!custom && path && tab === 'Combat' && sceneCleanup}
         {fields}
         {!listed.length && <p className="sheet-note">Add Skills in Build.</p>}
         {skillFunctions.map((kind) => {
@@ -210,10 +230,14 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
                     <div className="skill-heading skill-heading-card">
                       <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
                       <details className="sheet-item">
-                        <summary>{skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}</summary>
+                        <summary aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>{custom ? skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id)) : <>
+                          <span className="entry-title">{skill.name}<span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
+                          <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
+                        </>}</summary>
                         <SkillDetails skill={skill} tags={tags} values={values} total={total} settings={nativeFields} trackers={trackerFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
+                          {path && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
                           {!cost.result && (values.total !== null || values.magnitude !== null) &&
                             <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                           {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
@@ -284,14 +308,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
     },
   }
 
-  return (
-    <section className="sheet-fields play-sheet" aria-label="Character sheet">
-      {error && <p className="notice" role="alert">{error}</p>}
-      <SheetLayoutView layout={layout} mode="play" scope={sheetTypeKey(sheet.sheetType)} sheet={sheet} state={state} lists={lists}
-        onChange={(field, value, entryId) => {
-          setError('')
-          void onLayoutChange?.(field.id, value, entryId).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
-        }} standard={{
+  const standard: ComponentProps<typeof SheetLayoutView>['standard'] = {
       art: (nativeFields) => (art || description || nativeFields) && <section className="panel sheet-fields" aria-label="Art and description">
         <NativeFields section="art" mode="play" settings={nativeFields} views={{
           art: (label) => art && <img className="character-art" src={art} alt={label ?? `Art for ${independent?.name ?? character.name}`} />,
@@ -304,7 +321,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
           <div className="skill-heading">
             <ImprovementMark skill={independent ?? { id: 'health', name: 'Health' }} state={independent ? play.root : state}
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />
-            <h3>{shownHealth.total ?? '—'} {label ?? 'Health'}</h3>
+            <h3 aria-label={(shownHealth.total ?? '—') + ' ' + (label ?? 'Health')}><span className="stat-name">{label ?? 'Health'}</span><strong>{shownHealth.total ?? '—'}</strong><small>Base {displayHealth ?? '—'}</small></h3>
           </div>
           <ModifierNotes value={health} />
           <ContextualTotal skill={healthSkill} base={healthBase} state={state} />
@@ -318,7 +335,7 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
         </section> : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />
-            <h3>{shownStamina.total ?? '—'} {label ?? 'Stamina'}</h3>
+            <h3 aria-label={(shownStamina.total ?? '—') + ' ' + (label ?? 'Stamina')}><span className="stat-name">{label ?? 'Stamina'}</span><strong>{shownStamina.total ?? '—'}</strong><small>Base {displayStamina ?? '—'}</small></h3>
           </div>
           <ModifierNotes value={stamina} />
           {(!isEnemy(sheet.sheetType) || !state.defeated) && <ContextualTotal skill={staminaSkill} base={staminaBase} state={state} />}
@@ -340,15 +357,39 @@ export function PlaySheet({ character, independent, onChange, onLayoutChange }: 
             onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />,
         }} />
       </section>,
-      cleanup: !independent && <PlayCleanup play={play} sheet={sheet} installed={installed} save={save} revision={character.revision} />,
-    }} />
-    </section>
-  )
+      cleanup: sceneCleanup,
+  }
+  const draw = (sections?: ComponentProps<typeof SheetLayoutView>['sections']) =>
+    <SheetLayoutView layout={layout} sections={sections} mode="play" scope={sheetTypeKey(sheet.sheetType)} sheet={sheet} state={state} lists={lists} standard={standard}
+        onChange={(field, value, entryId) => {
+          setError('')
+          void onLayoutChange?.(field.id, value, entryId).catch(() => setError('Could not save this field. Reopen the sheet and try again.'))
+        }} />
+  if (!path) return <section className="sheet-fields play-sheet" aria-label="Character sheet">{draw()}</section>
+  const visible: ComponentProps<typeof SheetLayoutView>['sections'] =
+    tab === 'Effects' ? ['cleanup', 'banes', 'boons', 'counters'] : tab === 'Details' ? ['art', 'enemy'] :
+    tab === 'Flaws' ? ['flaws'] : ['skills']
+  return <section className="sheet-fields play-sheet" aria-label="Character sheet">
+    <header className="sheet-identity">
+      {!custom && art && <img src={art} alt="" />}
+      <div><small>{independent ? 'Independent Skill' : sheetTypeName(sheet.sheetType)}</small>
+        <h1 ref={titleRef} tabIndex={-1} className={custom ? "sheet-page-title" : undefined}>{custom ? <FitSheetName name={character.name} /> : independent?.name ?? character.name}</h1>
+        {!independent && !custom && <p>{isEnemy(sheet.sheetType) ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>}
+      </div>
+      {!custom && draw(['universal'])}
+    </header>
+    {error && <p className="notice" role="alert">{error}</p>}
+    {!custom && <section className="resource-strip" aria-label="Resources"><h2>Resources</h2>{draw(['trackers', 'wealth'])}</section>}
+    <nav className="sheet-tabs" aria-label="Sheet sections">{tabs.map((label, index) =>
+      <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
+    {children ?? (custom ? draw() : draw(visible))}
+    {tab === 'Details' && !independent && <label>Session Notes<textarea key={character.id} defaultValue={play.notes} maxLength={20000}
+      onBlur={event => { const notes = event.target.value; if (notes !== play.notes) save(current => ({ ...current, notes })) }} /></label>}
+  </section>
 }
 
-export function CharacterActions({ character, editHref, onDuplicate, onDelete }: {
+export function CharacterActions({ character, onDuplicate, onDelete }: {
   character: Character
-  editHref: string
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
 }) {
@@ -379,7 +420,6 @@ export function CharacterActions({ character, editHref, onDuplicate, onDelete }:
   return (
     <section className="panel character-backup" aria-label="Character actions">
       <div className="character-action-row">
-        <a className="secondary-button action-link" href={editHref}>Build</a>
         <ExportBackupButton label="Export" characterId={character.id} />
         <button className="secondary-button" type="button" disabled={busy} aria-expanded={prompt === 'duplicate'}
           aria-controls={prompt === 'duplicate' ? 'character-action-prompt' : undefined} onClick={() => toggle('duplicate')}>Duplicate</button>

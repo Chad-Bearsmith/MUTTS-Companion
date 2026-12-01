@@ -1,22 +1,19 @@
+import { createPortal } from 'react-dom'
+import type { FormEvent } from 'react'
+import { applyAward, cleanupPlay, pendingImprovements } from '../library/session-improvement'
+import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { FieldViews } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { PlayControl, SheetMode } from '@mutts/core/domain/sheet-layout'
 import { Check } from './Check'
-import { Fragment, useState } from 'react'
-import { categoryOrder } from '@mutts/core/domain/sheet'
-import type { CharacterSheet, IndependentSkill, Skill } from '@mutts/core/domain/sheet'
-import { conditionResets, endScene, endSession } from '@mutts/core/domain/play'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { CharacterSheet } from '@mutts/core/domain/sheet'
+import { conditionResets } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
-import { coreReference } from '../library/core'
-import { findLinkedTag } from '@mutts/core/library/reference'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
-import { alphabetical } from './alphabetical'
-import { displayedTotal, orderedTags, skillLabel } from './sheet-display'
-import { skillCost } from '@mutts/core/library/build-cost'
 import type { ContentPack } from '@mutts/core/library/content-pack'
-import { sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
   return <PlayNumber label={label} value={state.ap ?? 0}
@@ -66,98 +63,79 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
     const right = actions.some(Boolean) || !!enemyNote || independent
     if (!left && !right) return null
     return <section className={`sheet-grid compact-play-grid play-trackers${left && right ? '' : ' single-tracker'}`} aria-label="Play trackers">
-      {left && <div className="panel sheet-fields">{damage.map((node, index) => <Fragment key={index}>{node}</Fragment>)}</div>}
+      {left && <div className="panel sheet-fields">{!hidden.includes('damage') && !hidden.includes('defeatThreshold') && thresholds.defeat !== null && thresholds.defeat > 0 && <progress className="meter-fill damage" aria-label="Damage toward Defeat Threshold" max={thresholds.defeat} value={state.damage} />}
+        {damage.map((node, index) => <Fragment key={index}>{node}</Fragment>)}</div>}
       {right && <div className="panel sheet-fields">
         {independent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent} />}
-        {actions[0]}{enemyNote}{actions[1]}
+        {actions[0]}{!independent && !hidden.includes('ap') && !hidden.includes('apThreshold') && thresholds.ap !== null && thresholds.ap > 0 && <progress className="meter-fill ap" aria-label="AP toward end-of-turn threshold" max={thresholds.ap} value={state.ap ?? 0} />}{enemyNote}{actions[1]}
       </div>}
     </section>
   }} />
 }
 
-export function PlayCleanup({ play, sheet, installed, save, revision }: {
+export function PlayCleanup({ play, sheet, installed, save, revision, onFinish, actions = 'both' }: {
   play: PlayState
   sheet: CharacterSheet
   installed: readonly ContentPack[]
   revision: number
-  save: (change: (play: PlayState) => PlayState, expectedRevision?: number) => void
+  save: (change: (play: PlayState) => PlayState, expectedRevision: number) => void
+  onFinish?: (change: SessionChange) => Promise<void>
+  actions?: 'scene' | 'session' | 'both'
 }) {
-  const [prompt, setPrompt] = useState<'scene' | 'session' | null>(null)
-  const scoped = [play.root, ...play.independent.map(({ state }) => state)]
-  function improvement(skill: Skill | undefined, name: string) {
-    if (!skill) return { summary: name, target: null }
-    const { total, magnitude, remainder } = skillBase(skill, skillCost(coreReference, skill, installed), sheet)
-    // Skill Improvement → Improving & Upgrading a Passive Skill.
-    const passiveTarget = magnitude !== null && remainder !== null ? magnitude * 5 + remainder : null
-    return {
-      summary: skillLabel(skill, orderedTags(skill.tags, categoryOrder[skill.function]), displayedTotal(total), magnitude),
-      target: skill.function === 'Passive' ? passiveTarget : total,
+  const [prompt, setPrompt] = useState<{ session: boolean; revision: number } | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const pending = prompt?.session ? pendingImprovements(sheet, play, installed) : []
+  const resetting = prompt ? [play.root, ...play.independent.map(({ state }) => state)].flatMap(state =>
+    state.effects.filter(effect => conditionResets(effect, prompt.session))) : []
+  const expired = resetting.filter(effect => !effect.static).length
+  const restored = resetting.filter(effect => effect.static && effect.baseline !== null).length
+  useEffect(() => { if (prompt) dialog.current?.showModal() }, [prompt])
+  function open(session: boolean) { setError(''); setPrompt({ session, revision }) }
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (busy || !prompt) return
+    if (prompt.revision !== revision) { setError('The sheet changed. Reopen the review before confirming.'); return }
+    if (!prompt.session) {
+      save(current => cleanupPlay(current, sheet, false), prompt.revision)
+      setPrompt(null)
+      return
     }
-  }
-  const pending = [
-    ...play.root.improvement.filter(({ status }) => status === 'pending').map(({ skillId, name }) => {
-      if (skillId === 'health' || skillId === 'stamina') {
-        const target = sheetUniversalTotal(sheet, skillId)
-        const name = skillId === 'health' ? 'Health' : 'Stamina'
-        return { key: skillId, name, summary: `${displayedTotal(target)} ${name} [Universal]`, target }
-      }
-      return { key: skillId, name, ...improvement(sheet.skills.find(({ id }) => id === skillId), name) }
-    }),
-    ...play.independent.flatMap(({ id, state }) => {
-      const independent = sheet.skills.find((skill): skill is IndependentSkill => skill.id === id && skill.function === 'Independent')
-      return state.improvement.filter(({ status }) => status === 'pending').map(({ skillId, name }) => {
-        const { summary, target } = improvement(independent?.entity?.skills.find(({ id }) => id === skillId), name)
-        return { key: `${id}/${skillId}`, name, summary: `${summary} (${independent?.name ?? 'Independent Skill'})`, target }
+    const data = new FormData(event.currentTarget)
+    setBusy(true)
+    try {
+      const awards = pending.map(entry => {
+        const raw = data.get(entry.key)
+        const gain = Number(raw)
+        if (raw === null || raw === '' || !Number.isSafeInteger(gain) || gain < 0) throw new Error('Enter a whole BP gain for each Skill.')
+        return { ...entry, gain }
       })
-    }),
-  ]
-  const expired = scoped.reduce((total, { effects }) => total + effects.filter((effect) => !effect.static && conditionResets(effect, prompt === 'session')).length, 0)
-  const resetting = scoped.reduce((total, { effects }) => total + effects.filter((effect) =>
-    effect.static && effect.baseline !== null && conditionResets(effect, prompt === 'session')).length, 0)
-
-  function toggle(next: 'scene' | 'session') {
-    setPrompt(prompt === next ? null : next)
+      await onFinish?.((source, current) => {
+        const result = structuredClone(source)
+        for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, installed, sheet)
+        return { sheet: result, play: cleanupPlay(current, result, true) }
+      })
+      setPrompt(null)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save the session. Try again.')
+    } finally { setBusy(false) }
   }
-
-  function confirm() {
-    if (!prompt) return
-    const endingSession = prompt === 'session'
-    const resetIds = new Set(sheet.skills.filter((skill) => skill.function === 'Independent' &&
-      skill.tags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'independent.reset')).map(({ id }) => id))
-    const clean = endingSession ? endSession : endScene
-    save((current) => {
-      const independent = current.independent.map(({ id, state }) => ({ id, state: clean(state, resetIds.has(id)) }))
-      return { ...current, root: clean(current.root, false), independent,
-        ...(current.enemyDamageLocked && { enemyDamageLocked: false }),
-        startedAt: endingSession ? null : current.startedAt }
-    }, revision)
-    setPrompt(null)
-  }
-
-  return (
-    <section className="panel sheet-fields" aria-label="Scene and session cleanup">
-      <div className="character-action-row cleanup-action-row">
-        <button type="button" className="secondary-button" aria-expanded={prompt === 'scene'}
-          aria-controls={prompt === 'scene' ? 'cleanup-prompt' : undefined} onClick={() => toggle('scene')}>End Scene/Combat</button>
-        <button type="button" className="secondary-button" aria-expanded={prompt === 'session'}
-          aria-controls={prompt === 'session' ? 'cleanup-prompt' : undefined} onClick={() => toggle('session')}>End Session</button>
-      </div>
-      {prompt && <div id="cleanup-prompt" className="sheet-fields" role="group" aria-label={prompt === 'scene' ? 'Confirm scene cleanup' : 'Confirm session cleanup'}>
-        {prompt === 'session' && <>
-          <p>Session counters reset and Improvement marks clear when you confirm.</p>
-          {pending.length > 0 && <>
-            <p>Roll these marked Skills without modifiers, then record any earned Build Points and upgrades in Build.</p>
-            <ul className="reference-rules">{alphabetical(pending, ({ name }) => name).map(({ key, summary, target }) => <li key={key}>
-              <div>{summary}</div>
-              <span className="sheet-note">Skill Total to Roll · {displayedTotal(target)}</span>
-            </li>)}</ul>
-          </>}
-        </>}
-        <p>Reset Action Points and clean up the scene for the character and its Independent Skills. Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {resetting} Static {resetting === 1 ? 'Magnitude' : 'Magnitudes'}. Scene counters reset. Independent Skills with Reset also clear Damage Value and Defeated.</p>
-        <button type="button" className="primary-button" onClick={confirm}>
-          {prompt === 'scene' ? 'Confirm End Scene/Combat' : 'Confirm End Session'}
-        </button>
-      </div>}
-    </section>
-  )
+  return <section className="sheet-cleanup" aria-label="Scene and session cleanup">
+    {actions !== 'session' && <button type="button" className="secondary-button" onClick={() => open(false)}>End Scene/Combat</button>}
+    {actions !== 'scene' && <button type="button" className="secondary-button" disabled={!onFinish} onClick={() => open(true)}>End Session</button>}
+    {prompt && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby="cleanup-title"
+      onCancel={event => { if (busy) event.preventDefault(); else setPrompt(null) }}>
+      <form onSubmit={confirm}><h2 id="cleanup-title">{prompt.session ? 'End Session' : 'End Scene/Combat'}</h2>
+        {prompt.session && <><p>{pending.length ? 'Enter the BP gained at the table for each marked Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
+          {pending.map(entry => <label className="award-row" key={entry.key}><span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
+            <span>BP gained<input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number" inputMode="numeric" /></span></label>)}</>}
+        <p>Reset Action Points and scene counters for this sheet and its Independents. Remove {expired} temporary {expired === 1 ? "condition" : "conditions"} and restore {restored} Static {restored === 1 ? "Magnitude" : "Magnitudes"}. Independents with Reset also clear Damage Value and Defeated.
+          {prompt.session ? ' Session counters reset and Improvement marks clear.' : ' Improvement marks carry forward.'}</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="backup-actions"><button className="primary-button" disabled={busy}>{prompt.session ? 'Confirm End Session' : 'Confirm End Scene/Combat'}</button>
+          <button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button></div>
+      </form></dialog>, document.body)}
+  </section>
 }
