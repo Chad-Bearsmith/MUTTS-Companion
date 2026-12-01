@@ -1,13 +1,11 @@
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { emptyEntityPlay } from '@mutts/core/domain/play'
 import { previewImport, reference } from '../../apps/foundry/src/exchange.ts'
-import { customFields, applyCustomDraft } from '../../apps/foundry/src/custom-fields.js'
 import { esc } from './effects-review.js'
 import { sheet, play } from './model.js'
 
 const now=new Date().toISOString()
 export let identity={id:'24913bfa-9ee6-4e78-97f3-84ce15ddbe5f',name:'Mara Vale',createdAt:now,updatedAt:now,rulesRevision:reference.manifest.rulesRevision}
-export let packs=[]
 const drafts=new Map()
 let originalPortrait=''
 export function initPortrait(src){originalPortrait=src;sheet.art=src}
@@ -29,19 +27,18 @@ export function portraitDialog(owner,modal,dialog,refresh){
 }
 export function detailsPage(pane,{owner,modal,dialog,refresh,loaded,portrait}) {
   const id=owner?.id??'root'
-  const fields=drafts.get(id)??{name:owner?.name??identity.name,description:(owner??sheet).description,notes:play.notes,custom:new Map()}
+  const fields=drafts.get(id)??{name:owner?.name??identity.name,description:(owner??sheet).description,notes:play.notes}
   const art=(owner?owner.entity:sheet)?.art
-  pane.innerHTML=`<div class="heading"><h2>${owner?'Independent':'Character'} Details</h2></div><form class="details-form"><section class="detail-card"><div class="section-head"><h3>Identity</h3></div><div class="identity-fields"><button type="button" class="detail-art" aria-label="Change Portrait">${art?`<img src="${esc(art)}" alt="">`:'+'}</button><label>Name<input name="entryName" required value="${esc(fields.name)}"></label></div><label>Description<textarea name="description">${esc(fields.description)}</textarea></label></section>${owner?'':`<section class="detail-card"><div class="section-head"><h3>Session Notes</h3></div><textarea aria-label="Session Notes" name="notes">${esc(fields.notes)}</textarea></section><section class="detail-card" data-extra><div class="section-head"><h3>Custom Fields</h3></div><div data-custom></div></section>`}<div class="detail-save"><small role="status">${drafts.has(id)?'Unsaved changes':''}</small><button class="primary">Save Changes</button></div></form>${owner?'':'<details class="detail-card exchange"><summary>Character Exchange</summary><div class="actions"><button data-import>Import Character</button><button data-export>Export Character</button></div></details>'}`
+  pane.innerHTML=`<div class="heading"><h2>${owner?'Independent':'Character'} Details</h2></div><form class="details-form"><section class="detail-card"><div class="section-head"><h3>Identity</h3></div><div class="identity-fields"><button type="button" class="detail-art" aria-label="Change Portrait">${art?`<img src="${esc(art)}" alt="">`:'+'}</button><label>Name<input name="entryName" required value="${esc(fields.name)}"></label></div><label>Description<textarea name="description">${esc(fields.description)}</textarea></label></section>${owner?'':`<section class="detail-card"><div class="section-head"><h3>Session Notes</h3></div><textarea aria-label="Session Notes" name="notes">${esc(fields.notes)}</textarea></section>`}<div class="detail-save"><small role="status">${drafts.has(id)?'Unsaved changes':''}</small><button class="primary">Save Changes</button></div></form>${owner?'':'<details class="detail-card exchange"><summary>Character Exchange</summary><div class="actions"><button data-import>Import Character</button><button data-export>Export Character</button></div></details>'}`
   const form=pane.querySelector('form'),f=form.elements
   pane.querySelector('.detail-art').onclick=portrait
-  if(!owner){const box=pane.querySelector('[data-custom]');customFields(box,{sheet,play},fields.custom,true);pane.querySelector('[data-extra]').hidden=!box.childElementCount}
   form.oninput=()=>{fields.name=f.entryName.value;fields.description=f.description.value;if(f.notes)fields.notes=f.notes.value;drafts.set(id,fields);form.querySelector('[role=status]').textContent='Unsaved changes'}
   form.onsubmit=e=>{e.preventDefault();if(!fields.name.trim())return;(owner??identity).name=fields.name.trim();(owner??sheet).description=fields.description
-    if(!owner){play.notes=fields.notes;for(const draft of fields.custom.values())applyCustomDraft(sheet,draft)}
+    if(!owner)play.notes=fields.notes
     drafts.delete(id);refresh();pane.querySelector('[role=status]').textContent='Saved'}
   if(owner)return
   pane.querySelector('[data-export]').onclick=()=>{
-    const backup=createBackup([{...identity,sheet,play}],packs)
+    const backup=createBackup([{...identity,sheet,play}])
     const data=JSON.stringify(backup,null,2)
     parseBackup(data)
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=identity.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
@@ -58,6 +55,6 @@ export function detailsPage(pane,{owner,modal,dialog,refresh,loaded,portrait}) {
       for(const k of Object.keys(sheet))delete sheet[k];Object.assign(sheet,next)
       for(const k of Object.keys(play))delete play[k];Object.assign(play,session)
       for(const s of sheet.skills.filter(s=>s.function==='Independent'))if(!play.independent.some(i=>i.id===s.id))play.independent.push({id:s.id,state:emptyEntityPlay(null)})
-      identity=meta;packs=plan.packs;drafts.clear();dialog.close();loaded()}
+      identity=meta;drafts.clear();dialog.close();loaded()}
   }
 }

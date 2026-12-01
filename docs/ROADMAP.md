@@ -69,3 +69,7 @@ Character, Enemy and Independent sheets share the approved Build tab layout. BP 
 ### Approved play sheet follow-up for Build 370
 
 Foundry 0.5.0 brings the Effects and Details mock-up to Character, Enemy and Independent sheets. The resource rail accepts direct entry, portraits open an image chooser, and ordinary Stamina rolls offer manual AP application. End Scene/Combat and End Session restore missing build-granted Static sources. End Session also rolls eligible marked Skills and records BP awards in chat. [Live comparison and checks](foundry-sheet-review/README.md#packaged-play-sheet-on-build-370)
+
+### Foundry 0.6.0
+
+Wealth uses the approved single-row layout. The Foundry adapter follows Companion’s built-in Character and Enemy exchange format, using the official libraries and inline custom Tags.

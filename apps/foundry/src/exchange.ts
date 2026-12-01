@@ -6,8 +6,6 @@ import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { emptyEntityPlay, emptyPlay, playPackLocks } from '@mutts/core/domain/play'
 import type { Effect, PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import { collectBackupPacks, planBackupPackRestore } from '@mutts/core/library/backup-packs'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 import { loadReferencePack } from '@mutts/core/library/reference'
 import { loadConditionReference } from '@mutts/core/library/condition-reference'
 import { manifest, tagFiles, conditions } from '@mutts/data'
@@ -32,7 +30,6 @@ interface StoredActor {
   character: Omit<BackupCharacter, 'name' | 'packLocks' | 'sheet' | 'play'>
   sheet: Omit<CharacterSheet, 'skills' | 'flaws'>
   play: Omit<PlayState, 'independent'>
-  packs: ContentPack[]
 }
 interface NativeEffect {
   name: string
@@ -100,13 +97,13 @@ export function newItem(type: ItemKind, name: string, fn: SkillFunction = 'Actio
     : { ...base, function: fn, buildPoints: null, total: null }, 0)
 }
 
-export function actorSource(record: BackupCharacter, packs: ContentPack[]): ActorSource {
+export function actorSource(record: BackupCharacter): ActorSource {
   const { name, sheet, play, packLocks: _locks, ...character } = record
   void _locks
   const { skills, flaws, ...sheetFields } = sheet
   const { independent, ...playFields } = play
   const sessions = new Map(independent.map(({ id, state }, order) => [id, { order, state }]))
-  const stored: StoredActor = { character, sheet: sheetFields, play: { ...playFields, root: { ...playFields.root, effects: [] } }, packs }
+  const stored: StoredActor = { character, sheet: sheetFields, play: { ...playFields, root: { ...playFields.root, effects: [] } } }
   return {
     effects: play.root.effects.map(effectSource), name, type: isEnemy(sheet.sheetType) ? 'enemy' : 'character', system: { portable: JSON.stringify(stored) },
     items: [...skills.map((skill, i) => itemSource(skill, i + 1, skill.function === 'Independent' ? sessions.get(skill.id) : undefined)),
@@ -119,7 +116,7 @@ export function newActor(type: ActorSource['type'], name: string) {
   const sheet = emptySheet()
   if (type === 'enemy') sheet.sheetType = 'enemy'
   return actorSource({ id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, sheet, play: emptyPlay(),
-    rulesRevision: manifest.rulesRevision, packLocks: [] }, [])
+    rulesRevision: manifest.rulesRevision, packLocks: [] })
 }
 
 export function exportActor(actor: ActorSource) {
@@ -135,8 +132,8 @@ export function exportActor(actor: ActorSource) {
   const root = { ...stored.play.root, effects: readEffects(stored.play.root.effects, actor.effects) }
   const play = { ...stored.play, root, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
   const record = { ...stored.character, revision: 1, name: actor.name, sheet, play }
-  const needed = new Set(collectBackupPacks([record], stored.packs, bundled).contentPacks.map(p => packLockKey(p.manifest)))
-  const backup = createBackup([record], stored.packs.filter(p => needed.has(packLockKey(p.manifest))))
+  delete record.selectedPacks
+  const backup = createBackup([record])
   // Re-run the portable structural checks on native edits before exporting.
   return parseBackup(JSON.stringify(backup))
 }
@@ -146,16 +143,14 @@ export function previewImport(text: string) {
   if (backup.characters.length !== 1 || backup.folders || backup.characters[0].placement)
     throw new Error('Use Export on a single Companion character or enemy sheet to import it here.')
   const [record] = backup.characters
-  const packs = backup.contentPacks ?? []
-  const plan = planBackupPackRestore([record], packs, [], bundled)
-  if (plan.issues.length) throw new Error(plan.issues.join('\n'))
+  if (typeof record.sheet.sheetType === 'object') throw new Error('Custom sheet types are not supported. Import a Character or Enemy sheet.')
+  delete record.selectedPacks
   const official = new Set(bundled.availablePacks.map(packLockKey))
-  const warnings = [...plan.unavailable.map(id => `Missing pack: ${id}`)]
+  const warnings: string[] = []
   for (const pin of [...record.packLocks, ...playPackLocks(record.play)]) {
     if (pin.packId.startsWith('mutts.') && !official.has(packLockKey(pin)))
       warnings.push(`Unavailable official revision: ${packLockKey(pin)}`)
   }
   if (record.rulesRevision && record.rulesRevision !== bundled.rulesRevision) warnings.push('The saved rules revision differs from the bundled rules.')
-  if (typeof record.sheet.sheetType === 'object') warnings.push('Custom layout and field values are preserved for export. This Actor uses the MUTTS Foundry sheet.')
-  return { actor: actorSource(record, packs), record, packs, warnings: [...new Set(warnings)] }
+  return { actor: actorSource(record), record, warnings: [...new Set(warnings)] }
 }

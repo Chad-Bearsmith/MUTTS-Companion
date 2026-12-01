@@ -8,13 +8,14 @@ import { skillBase } from '@mutts/core/library/skill-totals'
 import { actorSource, exportActor, itemSource, newActor, newItem, previewImport, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
-const file = fixture('v18-ally')
+const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
 const original = JSON.parse(file)
 
 test('native Actor and embedded Item sources preserve the complex Companion backup', () => {
   const { actor, warnings } = previewImport(file)
   assert.equal(actor.type, 'character')
-  assert.match(warnings.join(' '), /Custom layout/)
+  assert.deepEqual(warnings, [])
+  assert.equal(JSON.parse(actor.system.portable).packs, undefined)
   const stored = JSON.parse(actor.system.portable)
   assert.equal(stored.sheet.skills, undefined)
   const item = actor.items[0]
@@ -41,7 +42,6 @@ test('native edits are exported and Item removal drops its Independent state', (
   assert.equal(saved.sheet.skills[0].buildPoints, 120)
   assert.equal(saved.sheet.flaws[0].name, flaw.name)
   assert.deepEqual(saved.play.independent, original.characters[0].play.independent)
-  assert.deepEqual(saved.sheet.layoutValues, original.characters[0].sheet.layoutValues)
   actor.items.shift()
   assert.deepEqual(exportActor(actor).characters[0].play.independent, [])
 })
@@ -56,7 +56,17 @@ test('new native records have persistent portable IDs and use shared cost arithm
   skill.buildPoints = 50
   const result = skillBase(skill, skillCost(reference, skill), record.sheet)
   assert.equal(result.total, 50)
-  assert.deepEqual(exportActor(actorSource(record, [])).characters[0], record)
+  assert.deepEqual(exportActor(actorSource(record)).characters[0], record)
+})
+
+test('ordinary sheets ignore embedded definitions and selections, as in Companion', () => {
+  const legacy = JSON.parse(fixture('v18-ally'))
+  const withDefinitions = structuredClone(original)
+  withDefinitions.contentPacks = legacy.contentPacks
+  withDefinitions.characters[0].selectedPacks = legacy.characters[0].selectedPacks
+  const { actor } = previewImport(JSON.stringify(withDefinitions))
+  assert.deepEqual(exportActor(actor).characters, original.characters)
+  assert.equal(exportActor(actor).contentPacks, undefined)
 })
 
 test('schema 1 opens and unsupported imports fail before Actor creation', () => {
@@ -65,9 +75,7 @@ test('schema 1 opens and unsupported imports fail before Actor creation', () => 
   assert.throws(() => previewImport('{'), /valid JSON/)
   assert.throws(() => previewImport(JSON.stringify({ ...original, folders: [] })), /single Companion/)
   assert.throws(() => previewImport(JSON.stringify({ ...original, characters: [] })), /single Companion/)
-  const missing = previewImport(JSON.stringify({ ...original, contentPacks: [] }))
-  assert.ok(missing.warnings.some(w => w.includes('example.baseline@1.0.0')))
-  assert.deepEqual(exportActor(missing.actor).characters, original.characters)
+  assert.throws(() => previewImport(fixture('v18-ally')), /Custom sheet types/)
 })
 
 test('Build 370 Active Effects keep portable identity, ordering and independent ownership', () => {

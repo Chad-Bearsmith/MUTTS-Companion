@@ -6,10 +6,10 @@ import { improvementResult } from '../../apps/foundry/src/dice.ts'
 import { esc } from './effects-review.js'
 import { sheet, play, playWithBuildSources } from './model.js'
 
-export function cleanupReview(session,{modal,dialog,refresh,post,name,packs}) {
+export function cleanupReview(session,{modal,dialog,refresh,post,name}) {
   const scopes=sessionScopes(sheet,play), label=session?'End Session':'End Scene/Combat'
-  const plan=session?improvementPlan(sheet,play,scopes,packs):[]
-  const effects=sessionScopes(sheet,playWithBuildSources(packs)).flatMap(s=>s.state.effects).filter(e=>conditionResets(e,session))
+  const plan=session?improvementPlan(sheet,play,scopes):[]
+  const effects=sessionScopes(sheet,playWithBuildSources()).flatMap(s=>s.state.effects).filter(e=>conditionResets(e,session))
   const pending=plan.filter(r=>!r.skip)
   modal(label,`<p>Reset Action Points and scene counters for <b>${esc(name)}</b> and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.</p><div class="pool">Temporary Sources Removed<b>${effects.filter(e=>!e.static).length}</b></div><div class="pool">Static Sources Restored<b>${effects.filter(e=>e.static&&e.baseline!=null).length}</b></div>
     ${session?`<h3 class="session-heading">Skill Improvement</h3><p>Session counters reset. Each pending Skill rolls once against its unmodified total. Finish any Training before confirming.</p>${plan.map(r=>`<div class="pool"><span>${esc(r.label)}</span><b>${esc(r.skip??(r.problem?'Review BP and Tag costs in Build':'Roll against '+r.target))}</b></div>`).join('')||'<small>No Skills marked for Improvement.</small>'}`:''}
@@ -22,7 +22,7 @@ export function cleanupReview(session,{modal,dialog,refresh,post,name,packs}) {
       return {...r,die,...improvementResult(die,r.target)}
     })
     completeCleanup(play,scopes,session,results)
-    Object.assign(play,playWithBuildSources(packs))
+    Object.assign(play,playWithBuildSources())
     dialog.close();refresh()
     if(session){
       const card=document.createElement('article');card.className='mutts-chat'

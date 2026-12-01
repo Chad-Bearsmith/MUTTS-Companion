@@ -1,3 +1,4 @@
+import { sizeWealth } from './wealth-input.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 import { button, el, field, sheetDialog, showDialog } from './controls.js'
@@ -62,6 +63,10 @@ export function bindPlaySheet(app,root){
     }catch(error){globalThis.ui.notifications.error(error.message)}
   })
   for(const input of root.querySelectorAll('[data-balance]')){
+    if(input.dataset.balance==='wealth'){
+      sizeWealth(input)
+      input.addEventListener('input',()=>sizeWealth(input))
+    }
     input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}}
     input.onchange=async()=>{
       if(input.value==='')input.value='0'

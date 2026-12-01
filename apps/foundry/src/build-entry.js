@@ -6,7 +6,7 @@ import { tagSnapshot } from '@mutts/core/library/reference'
 import { button, choose, el, field, sheetDialog } from './controls.js'
 import { newItem, readItem, reference } from './exchange.ts'
 
-export function editBuildEntry({type,entry,packs,subordinate=false,save,open}) {
+export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const flaw=type==='flaw', kind=flaw?'Flaw':'Skill'
   const dialog=sheetDialog((entry?'Edit ':'Add ')+kind)
   const form=el('form')
@@ -41,7 +41,7 @@ export function editBuildEntry({type,entry,packs,subordinate=false,save,open}) {
   form.append(el('small',entry?.tags.map(tagDisplayName).join(' · ')),summary,submit)
   if(open) form.append(button('Open Full Editor',async()=>{await open();dialog.close()}))
   function estimate() {
-    const cost=(flaw?flawCost:skillCost)(reference,candidate(),packs)
+    const cost=(flaw?flawCost:skillCost)(reference,candidate())
     summary.textContent='Tag Cost '+(cost.total ?? '—')+' · '+(cost.result ?? cost.message ?? '')
   }
   form.oninput=estimate

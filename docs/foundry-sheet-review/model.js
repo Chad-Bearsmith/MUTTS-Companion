@@ -67,10 +67,10 @@ play.root.effects = [
 ]
 play.independent = [{ id: partner.id, state: { ...emptyPlay().root, ap: null, damage: 4, effects: [condition('condition.bane.fatigue','River crossing',1,null)] } }]
 play.root.improvement = [{ skillId: sheet.skills[0].id, name: 'Traverse', status: 'pending' }]
-export function playWithBuildSources(packs) {
-  return syncAutomaticPlay(play,sheet,reference,packs,catalog)
+export function playWithBuildSources() {
+  return syncAutomaticPlay(play,sheet,reference,[],catalog)
 }
-Object.assign(play,playWithBuildSources([]))
+Object.assign(play,playWithBuildSources())
 export function readTotal(entry, context = 'ordinary', scope = play.root, buildSheet = sheet) {
   const independent = entry.function === 'Independent'
   if (independent) scope = play.independent.find(session => session.id === entry.id).state

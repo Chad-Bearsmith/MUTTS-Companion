@@ -15,7 +15,7 @@ export function sessionScopes(sheet,current) {
   })]
 }
 
-export function improvementPlan(sheet,play,scopes,packs) {
+export function improvementPlan(sheet,play,scopes) {
   const planned=[]
   for(const {owner,state,skills} of scopes){
     const seen=new Set(state.improvement.filter(m=>m.status==='resolved').map(m=>m.skillId))
@@ -26,7 +26,7 @@ export function improvementPlan(sheet,play,scopes,packs) {
       const skill=universal?sheet[skillId]:skills.find(s=>s.id===skillId)
       const label=[owner?.name,skill?.name??name].filter(Boolean).join(' · ')
       if(!skill || !canImprove(skill)){planned.push({label,skip:skill?'No Improvement':'Skill removed'});continue}
-      const cost=universal?null:skillCost(reference,skill,packs)
+      const cost=universal?null:skillCost(reference,skill)
       const base=universal?{total:sheetUniversalTotal(sheet,skillId)}:skillBase(skill,cost,sheet)
       const passive=skill.function==='Passive'
       const target=passive && base.magnitude!=null && base.remainder!=null ? base.magnitude*5+base.remainder : base.total

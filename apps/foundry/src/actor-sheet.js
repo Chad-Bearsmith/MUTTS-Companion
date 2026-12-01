@@ -1,7 +1,6 @@
 import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { replaceSheet, syncList } from './sheet-state.js'
-import { customFields, applyCustomDraft } from './custom-fields.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { editBuildEntry } from './build-entry.js'
 import { itemSource, readItem } from './exchange.ts'
@@ -59,7 +58,7 @@ export function actorSheetClass(importButton,exportFile) {
         const entry=item && readItem(item).entry
         const open=item && (()=>item.sheet.openBuilder())
         if(!this.isEditable) return open?.()
-        editBuildEntry({type,entry,packs:model.packs,open,save:async next=>{
+        editBuildEntry({type,entry,open,save:async next=>{
           if(!actor.isOwner) throw new Error('This Actor is read-only.')
           const source=itemSource(next,item?.sort ?? Math.max(0,...actor.items.map(i=>i.sort))+1)
           readItem(source)
@@ -145,8 +144,6 @@ export function actorSheetClass(importButton,exportFile) {
       const notes=find('[data-notes] textarea')
       notes.setAttribute('aria-label','Session Notes')
       find('[data-notes]').replaceChildren(notes)
-      customFields(find('[data-custom]'),view.record,this.drafts,this.isEditable)
-      find('[data-custom-section]').hidden=!find('[data-custom]').childElementCount
       const status=find('[data-save] [role=status]')
       status.textContent=this.drafts.size?'Unsaved changes':''
       find('.details-form').addEventListener('input',()=>{status.textContent='Unsaved changes'})
@@ -175,7 +172,6 @@ export function actorSheetClass(importButton,exportFile) {
       const changes = {}
       const edits = [...this.drafts].filter(([path]) => !only || only === path)
       for (const [path,draft] of edits) {
-        if (draft.layout) { applyCustomDraft(latest.sheet,draft); continue }
         const current = path === 'name' ? actor.name : valueAt(latest,path)
         if (current !== draft.original) throw new Error('Another edit changed ' + path + '. Copy your draft and reopen the sheet to reconcile.')
         const value = draft.text

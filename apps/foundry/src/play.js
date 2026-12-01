@@ -34,7 +34,7 @@ function scope(record, independent) {
 
 export function thresholds(doc, record, state, independent) {
   const { sheet } = record
-  const base = independent ? skillBase(independent, skillCost(reference, independent, JSON.parse(doc.actor.system.portable).packs), sheet).total
+  const base = independent ? skillBase(independent, skillCost(reference, independent), sheet).total
     : sheetUniversalTotal(sheet, 'health')
   return effectiveThresholds(state, adjusted(base, { id: 'health', universal: true, tags: independent?.tags }, state.effects),
     independent ? undefined : adjusted(sheetUniversalTotal(sheet, 'stamina'), { id: 'stamina', universal: true }, state.effects),

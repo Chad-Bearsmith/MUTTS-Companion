@@ -4,22 +4,19 @@ import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { button, choose, el, field } from './controls.js'
 import { reference } from './exchange.ts'
 
-function library(packs) {
-  return [reference,...packs].flatMap(({manifest,tags}) => tags.map(def => ({
-    def, pin:{packId:manifest.packId ?? manifest.id,contentVersion:manifest.contentVersion,rulesRevision:manifest.rulesRevision},
-    attribution:[manifest.source.title,manifest.source.attribution,manifest.source.license].filter(Boolean).join(' · '),
-    origin:manifest.displayName ?? 'MUTTS'
-  })))
-}
+const official = reference.manifest
+const definitions = reference.tags.map(def => ({
+  def, pin:{packId:official.id,contentVersion:official.contentVersion,rulesRevision:official.rulesRevision},
+  attribution:[official.source.title,official.source.attribution,official.source.license].filter(Boolean).join(' · ')
+}))
 
 function instance({def,pin,attribution}) {
   return {id:crypto.randomUUID(),label:def.label,category:def.category,variables:def.parameters.map(p => ({name:p.name,value:''})),
     reference:{...pin,definitionId:def.id,snapshot:tagSnapshot(def,attribution)}}
 }
 
-export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
+export function tagEditor(parent,entry,refresh,bindings=[]) {
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
-  const definitions = library(packs)
   const available = definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function))
   const panel = el('div')
   parent.append(panel)
@@ -73,7 +70,7 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
         const param = definition?.parameters.find(p => p.name === variable.name)
         if (param?.kind === 'tag' && depth < 8) {
           const choices = definitions.filter(o => param.categories.includes(o.def.category))
-          const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label+' · '+o.origin])])
+          const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
           select.onchange = () => {
             if (!select.value) return
             tag.nestedTag = instance(choices[Number(select.value)])
@@ -99,10 +96,10 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
     }
     function filter() {
       select.replaceChildren()
-      for (const [index,{def,origin}] of available.entries()) {
+      for (const [index,{def}] of available.entries()) {
         if (category.value && def.category !== category.value) continue
         if (!(def.label+' '+def.category+' '+(def.summary ?? '')).toLowerCase().includes(search.value.toLowerCase())) continue
-        select.add(new Option(def.label+' · '+def.category+' · '+referenceCost(def)+' · '+origin,index))
+        select.add(new Option(def.label+' · '+def.category+' · '+referenceCost(def),index))
       }
       describe()
     }

@@ -1,6 +1,7 @@
+import { sizeWealth } from '../../apps/foundry/src/wealth-input.js'
 import { cleanupReview, canImprove } from './session-review.js'
 import { effectsPage, groupsOf } from './effects-review.js'
-import { detailsPage, initPortrait, portraitDialog, identity, packs } from './details-review.js'
+import { detailsPage, initPortrait, portraitDialog, identity } from './details-review.js'
 import { resourceReview } from './resource-review.js'
 import './play-review.css'
 import { characterBuild, markControl } from './build-review.js'
@@ -14,6 +15,7 @@ import { changeResource, limits as scopeLimits, play, readTotal as scopeTotal, s
 import { icon } from '../../apps/foundry/src/icons.js'
 const $ = selector => document.querySelector(selector)
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const wealthReview = document.body.hasAttribute('data-wealth-review')
 const tabs = ['Combat','Expertise','Independent','Flaws','Effects','Build','Details']
 const openSkills = new Set()
 const scroll = new Map()
@@ -65,8 +67,9 @@ function updateHeader() {
     const parentAP = owner && key === 'ap' && state().ap === null
     const resourceState = parentAP ? play.root : state()
     const n = key === 'wealth' ? (play.wealth??0) : resourceState[key]
-    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'combat' : key)}${escape(name)}</h3><div class="count-line"><label class="typed-resource"><input type="number" step="1" min="0" aria-label="${escape(name)}" data-balance="${key}" data-original="${n}" value="${n}">${key==='wealth'?' ¤':''}</label><div class="stepper">${[-1,1].map(d =>
-      `<button data-resource="${key}" data-owner="${parentAP ? 'parent' : 'self'}" data-delta="${d}" aria-label="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" title="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" ${(n === 0 && d < 0 || key === 'ap' && resourceState.defeated && d > 0) ? 'disabled' : ''}>${d > 0 ? '+' : '−'}</button>`).join('')}</div></div>
+    const sizing = key==='wealth' ? ' title="'+n+'" style="--wealth-digits:'+String(n).length+'"' : ''
+    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'combat' : key)}${escape(name)}</h3><div class="count-line"><label class="typed-resource"><input type="number" step="1" min="0" aria-label="${escape(name)}" data-balance="${key}" data-original="${n}" value="${n}"${sizing}>${key==='wealth'?' ¤':''}</label><div class="stepper">${[-1,1].map(d =>
+      `<button data-resource="${key}" data-owner="${parentAP ? 'parent' : 'self'}" data-delta="${d}" aria-label="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" title="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" ${(n === 0 && d < 0 || key === 'ap' && resourceState.defeated && d > 0 || key === 'wealth' && n === Number.MAX_SAFE_INTEGER && d > 0) ? 'disabled' : ''}>${d > 0 ? '+' : '−'}</button>`).join('')}</div></div>
       ${key === 'wealth' ? '' : `<div class="track" aria-hidden="true"><i style="width:${Math.min(100,n/threshold*100)}%"></i></div><small>${caption} <b>${threshold}</b></small>`}</section>`
   }
   const activeGroups=groupsOf(sources().filter(isEffectActive))
@@ -121,7 +124,7 @@ function page() {
     const expertise = active === 'Expertise'
     pane.innerHTML=title(active+' Skills',expertise?untrainedButton:'')+groups()
   }
-  if(active==='Effects')effectsPage(pane,{state:state(),owner,packs,modal,dialog,refresh:updateHeader})
+  if(active==='Effects')effectsPage(pane,{state:state(),owner,modal,dialog,refresh:updateHeader})
   if(active==='Build' && !owner){
     characterBuild(pane,{modal,dialog,refresh:updateHeader})
     return
@@ -148,14 +151,15 @@ function modal(name, content) {
   if (!dialog.open) dialog.showModal()
 }
 const messages=resourceReview({dialog,modal,refresh:refreshSheet})
-function cleanup(session){cleanupReview(session,{modal,dialog,refresh:refreshSheet,post:messages.post,name:identity.name,packs})}
+function cleanup(session){cleanupReview(session,{modal,dialog,refresh:refreshSheet,post:messages.post,name:identity.name})}
 function refreshSheet(){updateHeader();page()}
 function choosePortrait(){portraitDialog(owner,modal,dialog,refreshSheet)}
 function commitBalance(input) {
   if(input.value==='')input.value='0'
   const n=input.valueAsNumber, key=input.dataset.balance, parent=owner && key==='ap' && state().ap===null
   const current=key==='wealth'?play.wealth??0:(parent?play.root:state())[key]
-  if(!Number.isSafeInteger(n)||n<0){input.value=current;return}
+  if(!Number.isSafeInteger(n)||n<0){input.value=current;if(key==='wealth')sizeWealth(input);return}
+  if(key==='wealth')sizeWealth(input)
   if(current===n)return
   try{
     if(key==='wealth')play.wealth=n
@@ -169,6 +173,7 @@ function commitBalance(input) {
   const track=meter.querySelector('.track i')
   if(track)track.style.width=Math.min(100,Number(input.value)/threshold*100)+'%'
   meter.querySelector('[data-delta="-1"]').disabled=Number(input.value)===0
+  if(key==='wealth')meter.querySelector('[data-delta="1"]').disabled=n===Number.MAX_SAFE_INTEGER
   setTimeout(()=>{if(!dialog.open && !document.activeElement?.closest('#rail'))updateHeader()},0)
 }
 function normalize(input){
@@ -271,6 +276,13 @@ document.addEventListener('click', event => {
     case 'scene': showScene(id); break
 
   }
+})
+if (wealthReview) {
+  play.wealth = 123456
+  $('aside').classList.add('open')
+}
+$('#rail').addEventListener('input', event => {
+  if (event.target.dataset.balance === 'wealth') sizeWealth(event.target)
 })
 initPortrait($('.portrait').src)
 updateHeader()

@@ -20,8 +20,7 @@ import { placeAtViewCenter } from './independent-token.js'
 
 function statistics(entry,backup) {
   const sheet = backup?.characters[0].sheet
-  const packs = backup?.contentPacks ?? []
-  const cost = entry.function ? skillCost(reference,entry,packs) : flawCost(reference,entry,packs)
+  const cost = entry.function ? skillCost(reference,entry) : flawCost(reference,entry)
   const fixed = !entry.function || entry.function === 'Passive'
   const base = entry.function ? skillBase(entry,cost,sheet) : {}
   return { cost:cost.total, lines:cost.lines, message:cost.message, approval:cost.approvalNeeded, label:fixed ? 'Static Magnitude' : entry.function === 'Independent' ? 'Health' : 'Skill Total',
@@ -65,12 +64,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const tabs = playable ? ['Combat','Expertise','Flaws','Effects','Build','Details'] : ['Build']
     if (!tabs.includes(this.page)) this.page = tabs[0]
     const backup = item.actor ? actorBackup(item.actor) : null
-    if (backup) backup.contentPacks = JSON.parse(item.actor.system.portable).packs
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
     const children = [...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? [])]
-    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,packs:backup.contentPacks,state,editable:this.isEditable})) : []
+    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state,editable:this.isEditable})) : []
     const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
     const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
     const base = playable ? statistics(entry,backup).value : null
@@ -88,7 +86,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
     const buildView=playable && independentBuild(entry,independentHealth,
-      entryCard(entry,item.id,{sheet:record.sheet,packs:backup.contentPacks,state:record.play.root,editable:this.isEditable},state.effects),
+      entryCard(entry,item.id,{sheet:record.sheet,state:record.play.root,editable:this.isEditable},state.effects),
       cards,state,this.isEditable)
     const root = await sheetElement('item',{
       independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
@@ -102,7 +100,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       const child=entry.entity?.[key].find(s=>s.id===id)
       const open=()=>this.openBuilder(id)
       if(!this.isEditable) return open()
-      editBuildEntry({type,entry:child,packs:backup.contentPacks,subordinate:true,open:child && open,save:async next=>{
+      editBuildEntry({type,entry:child,subordinate:true,open:child && open,save:async next=>{
         if(!item.isOwner) throw new Error('This Item is read-only.')
         const stored=JSON.parse(item.system.portable)
         stored.entry.entity ??= emptyIndependentBuild()
@@ -251,7 +249,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
     }
     const bindings = skillTargets(root.entity?.skills ?? backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined)
-    tagEditor(parent.querySelector('[data-tags]'),entry,backup?.contentPacks ?? [],touched,bindings.map(b => b.label))
+    tagEditor(parent.querySelector('[data-tags]'),entry,touched,bindings.map(b => b.label))
     if (entry.function === 'Independent') {
       const sub = parent.querySelector('[data-independent-build]')
       entry.entity ??= emptyIndependentBuild()

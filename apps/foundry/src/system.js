@@ -13,13 +13,12 @@ async function importFile(file) {
   if (!file) return
   if (file.size > limit) throw new Error('Choose a character export of 32 MiB or less.')
   const preview = previewImport(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
-  const { record, packs, warnings } = preview
+  const { record, warnings } = preview
   const dialog = sheetDialog('Import Character')
   const status = el('p')
   status.setAttribute('role', 'alert')
   dialog.append(el('p', record.name), el('p',
     `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
-  for (const p of packs) dialog.append(el('p', `Embedded pack: ${p.manifest.packId} ${p.manifest.contentVersion}`))
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {
     try {

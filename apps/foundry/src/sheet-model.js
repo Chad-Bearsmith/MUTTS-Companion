@@ -8,10 +8,10 @@ import { actorBackup, adjusted, conditionGroups, thresholds } from './play.js'
 import { readItem, reference } from './exchange.ts'
 import { stat, meter } from './sheet-shell.js'
 
-export function entryCard(entry, id, { sheet, packs, state, editable }, independentEffects = []) {
+export function entryCard(entry, id, { sheet, state, editable }, independentEffects = []) {
   const fn = entry.function ?? 'Flaw'
   const flaw = fn === 'Flaw', independent = fn === 'Independent'
-  const cost = flaw ? flawCost(reference,entry,packs) : skillCost(reference,entry,packs)
+  const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
   const inspect = context => ({profile:rollProfile(entry,state),base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
@@ -74,7 +74,7 @@ export function actorView(actor, editable) {
   })
   const cards = [...actor.items].sort((a,b) => a.sort-b.sort).map(item => {
     const {entry,session} = readItem(item)
-    const card = entryCard(entry,item.id,{sheet,packs:backup.contentPacks,state,editable},session?.state.effects)
+    const card = entryCard(entry,item.id,{sheet,state,editable},session?.state.effects)
     rollInputs.set(item.id,card.inspect)
     return card
   })

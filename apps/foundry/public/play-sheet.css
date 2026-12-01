@@ -54,3 +54,22 @@
 .mutts-chat .mc-effect .source-title {display:flex;justify-content:space-between;gap:8px}
 .mutts-prompt .session-heading {margin-top:14px}
 .mutts-desk .heading:has([data-untrained]) {flex-wrap:wrap}
+
+/* The stepper owns its column. Only the value field flexes inside the balance column. */
+.mutts-desk .wealth .count-line {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max-content;
+  column-gap:8px;
+}
+.mutts-desk .wealth .typed-resource {
+  container-type:inline-size;
+  white-space:nowrap;
+}
+.mutts-desk .wealth .typed-resource input {
+  font-variant-numeric:tabular-nums;
+  font-size:clamp(16px, calc((100cqi - 32px) / var(--wealth-digits) * 1.9), 28px);
+  width:max(3.5ch, calc(var(--wealth-digits) * 1ch + 12px));
+  min-width:0;
+}
+.mutts-desk .wealth .stepper {flex-wrap:nowrap}
+.mutts-desk .wealth .large-number {grid-column:1/-1;overflow-wrap:anywhere}

@@ -44,11 +44,10 @@ function resultCard(actor,results,plan){
 export function cleanupDialog(actor,session){
   if(!actor.isOwner)throw new Error('An owner or GM must confirm cleanup.')
   const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
-  const packs=JSON.parse(actor.system.portable).packs
   const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
   const scopes=sessionScopes(record.sheet,record.play)
-  const plan=session?improvementPlan(record.sheet,record.play,scopes,packs):[]
-  const synced=syncAutomaticPlay(record.play,record.sheet,reference,packs,catalog)
+  const plan=session?improvementPlan(record.sheet,record.play,scopes):[]
+  const synced=syncAutomaticPlay(record.play,record.sheet,reference,[],catalog)
   const effects=sessionScopes(record.sheet,synced).flatMap(s=>s.state.effects).filter(e=>conditionResets(e,session))
   const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label)
   dialog.insertAdjacentHTML('beforeend',`<p>Reset Action Points and scene counters for <b>${esc(actor.name)}</b> and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.</p><div class="pool">Temporary Sources Removed<b>${effects.filter(e=>!e.static).length}</b></div><div class="pool">Static Sources Restored<b>${effects.filter(e=>e.static&&e.baseline!=null).length}</b></div>`+
@@ -60,7 +59,7 @@ export function cleanupDialog(actor,session){
     // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
     const next=globalThis.structuredClone(record)
     const nextScopes=sessionScopes(next.sheet,next.play)
-    const pending=session?improvementPlan(next.sheet,next.play,nextScopes,packs):[]
+    const pending=session?improvementPlan(next.sheet,next.play,nextScopes):[]
     const results=[],rolls=[]
     for(const row of pending.filter(r=>!r.skip)){
       const roll=await new globalThis.Roll('1d100').evaluate()
@@ -77,8 +76,8 @@ export function cleanupDialog(actor,session){
     }
     verify()
     completeCleanup(next.play,nextScopes,session,results)
-    next.play=syncAutomaticPlay(next.play,next.sheet,reference,packs,catalog)
-    const source=actorSource(next,packs)
+    next.play=syncAutomaticPlay(next.play,next.sheet,reference,[],catalog)
+    const source=actorSource(next)
     const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects))
     const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))

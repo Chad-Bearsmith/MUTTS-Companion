@@ -12,12 +12,14 @@ test('typing BP retains digit order and focus across sheet replacements',async (
     await page.route('http://sheet.test/',route=>route.fulfill({
       contentType:'text/html',body:'<main></main><template><div class="mutts-desk"><section class="mutts-pane"><label>BP<input type="number" data-build-path="sheet.health.buildPoints"></label></section></div></template>'
     }))
-    await page.route('http://sheet.test/state.js',route=>route.fulfill({
-      contentType:'text/javascript',path:fileURLToPath(new URL('../../src/sheet-state.js',import.meta.url))
-    }))
+    for (const module of ['sheet-state.js','wealth-input.js']) {
+      await page.route('http://sheet.test/'+module,route=>route.fulfill({
+        contentType:'text/javascript',path:fileURLToPath(new URL('../../src/'+module,import.meta.url))
+      }))
+    }
     await page.goto('http://sheet.test/')
     await page.evaluate(async()=>{
-      const {replaceSheet}=await import('/state.js')
+      const {replaceSheet}=await import('/sheet-state.js')
       const content=globalThis.document.querySelector('main')
       const render=value=>{
         const root=globalThis.document.querySelector('template').content.cloneNode(true).firstElementChild

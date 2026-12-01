@@ -1,3 +1,4 @@
+import { sizeWealth } from './wealth-input.js'
 // Document-backed inputs reconcile in their sheet model. These controls own only local UI state.
 export function captureSheetState(root) {
   if (!root) return
@@ -21,7 +22,10 @@ export function restoreSheetState(root,state) {
     if (state.values.has(label) && input.closest('[data-effects],[data-chat]')) input.value = state.values.get(label)
     const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] : label && label===state.label
     if (focused && !input.closest('[hidden]')) {
-      if(state.balance && input.defaultValue===state.balance.original)input.value=state.balance.draft
+      if(state.balance && input.defaultValue===state.balance.original){
+        input.value=state.balance.draft
+        if(input.dataset.balance==='wealth')sizeWealth(input)
+      }
       input.focus({preventScroll:true})
       if (state.caret[0] != null) input.setSelectionRange(...state.caret)
     }

@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.5.0 adds the redesigned Effects and Details tabs, editable resources, Stamina AP awards and end-of-session Skill Improvement on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
+Version 0.6.0 supports Companion’s built-in Character and Enemy sheets and single-character schema 18 backups. The Tag editor offers the official MUTTS library and manually authored Tags. Wealth grows within its own column, with both adjustment buttons beside it at every sheet width. Hover over the field to read a long balance in full.
 
 ## Install in Foundry
 
@@ -29,16 +29,16 @@ Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. O
 
 ## Check character exchange on Build 370
 
-1. Export one character from the Companion, or use the [complex migration fixture](../companion/tests/fixtures/backups/v18-ally.json).
-2. As GM, select **Import Companion Character** in the Actors directory or on an Actor sheet. Review pack versions and warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
-3. Open the imported Actor and its embedded Items. **Export Character** downloads a single-character backup. Restore it into a fresh Companion profile. Compare the character, custom fields, embedded packs, exact references, Independent build and live state with the original. The envelope export time changes.
+1. Export one character from the Companion, or use the [Field Team fixture](tests/fixtures/field-team.json).
+2. As GM, select **Import Companion Character** in the Actors directory or on an Actor sheet. Review the character and any official rules revision warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
+3. Open the imported Actor and its embedded Items. **Export Character** downloads a single-character backup. Restore it into a fresh Companion profile. Compare the character, official and manual Tags, Independent build and live state with the original. The envelope export time changes.
 4. Repeat after editing a Skill and adding a Flaw in Foundry. Verify that those edits appear in the Companion, then reopen the Foundry world to check persistence. Record the Foundry build used.
 
-On Build 370, Field Team from the complex fixture was exported from Companion v.41, imported into a fresh MUTTS world and restored into a fresh Companion profile. The re-export matched the input except for the export timestamp. Changing Field Partner from 75 to 120 BP raised its displayed Skill Total from 25 to 70. That edit and a new 15-point Flaw survived a second Companion restore and a Foundry server restart. Both comparisons included the embedded pack, custom layout, Independent build and play state.
+For 0.6.0, the current Companion exported Field Team to Foundry v14 Build 370. A fresh Companion profile restored the Foundry export and re-exported the same character and play data, including official and manual Tags, the Independent build and active effects. Only the export timestamp changed.
 
 ## Reproduce the assisted-play checks
 
-1. Import the complex fixture into a disposable world. Open **Effects** on Field Team and reduce Fatigue by 6 final Degrees of Success. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
+1. Import the Field Team fixture into a disposable world. Open **Effects** on Field Team and reduce Fatigue by 6 final Degrees of Success. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
 2. Roll Stamina on Field Team. Check the AP award against its Final Degrees of Success. Open the card as an observer and check ownership of the application control. Apply the award once as GM and reload. Confirm that the Actor gained the displayed AP exactly once and that the applied receipt persists.
 3. On Field Partner’s Item sheet, apply a temporary Boost of 1 twice from one named source and once from a second source. Export Field Team and restore it in a fresh Companion profile. On Field Partner, the sources should have Magnitudes 2 and 1. The Actor’s own effects should retain their values.
 
@@ -53,7 +53,7 @@ These sheets support Foundry v14 Build 370.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
 - **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then choose **End Session** under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open Full Editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save Build** to commit a draft.
-- Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save Changes**. **Choose Image** embeds a portrait up to 1 MiB in the character backup. **Browse Files** selects a Foundry asset path for use in the world.
+- Find description, portrait, session notes and character exchange under **Details**. Changes to Actor fields use **Save Changes**. **Choose Image** embeds a portrait up to 1 MiB in the character backup. **Browse Files** selects a Foundry asset path for use in the world.
 
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)
 
