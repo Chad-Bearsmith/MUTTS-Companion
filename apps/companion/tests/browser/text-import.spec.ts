@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+
+test('imports ranked text offline with a single unselected type per file', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Tools', exact: true }).click()
+  await page.getByLabel('Choose TXT files').setInputFiles([
+    { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
+    { name: 'Awakened.txt', mimeType: 'text/plain', buffer: Buffer.from('Sentinel [D Rank]\n• 70 Health') },
+  ])
+  const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
+  await expect(types).toHaveCount(2)
+  for (const type of await types.all()) await expect(type).toHaveValue('')
+  const save = page.getByRole('button', { name: 'Import 3 Sheets' })
+  await expect(save).toBeDisabled()
+  await types.first().selectOption('character')
+  await expect(save).toBeDisabled()
+  await types.last().selectOption('enemy')
+  await page.getByRole('checkbox', { name: 'Import Keeper' }).uncheck()
+  await expect(page.getByRole('button', { name: 'Import 2 Sheets' })).toBeEnabled()
+  await page.getByRole('checkbox', { name: 'Import Keeper' }).check()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await save.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Imported 3 sheets' })).toBeVisible()
+  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Scout', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Keeper', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Enemies', exact: true }).click()
+  await page.getByRole('link', { name: 'Sentinel', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '70 Health' })).toBeVisible()
+})

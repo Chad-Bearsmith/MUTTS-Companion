@@ -254,3 +254,17 @@ button:disabled {cursor:default;opacity:.56}
 .condition-choice-head,.condition-values {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
 .condition-values>label,.condition-values>.play-number {flex:1 1 9rem}
 .condition-form .suggest-list {position:static;max-height:min(13rem,35dvh);overflow:auto;box-shadow:none}
+
+.text-import {max-width:52rem}
+.text-import .ledger-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.text-import h3,.import-preview {min-width:0;overflow-wrap:anywhere}
+.import-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.5rem}
+.import-row>input {appearance:none;display:grid;place-items:center;width:44px;height:44px;margin:0;border:0;background:transparent;cursor:pointer}
+.import-row>input::before {content:'';display:grid;place-items:center;width:19px;height:19px;border:1px solid var(--muted);border-radius:3px}
+.import-row>input:checked::before {content:'✓';background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.import-picker {position:relative;justify-self:start;display:inline-flex;align-items:center}
+.import-picker input[type=file] {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.import-picker:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+.text-import .build-savebar {flex-wrap:wrap}
+.import-preview summary {min-height:44px}
+.import-preview small {display:block;color:var(--muted)}

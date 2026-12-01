@@ -286,7 +286,10 @@ export function App() {
       </header>
       {systemPage && <main className="layout app-desk">
         <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
-        <SystemReference page={systemPage} />
+        <SystemReference page={systemPage} onImport={async records => {
+          const result = await trackSave(() => restoreBackup(records.map(character => ({ character }))))
+          updateLibrary(result.records)
+        }} />
       </main>}
       <main hidden={Boolean(systemPage)} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
         {activeId && (isIndependentRoute || !canOpen) && (

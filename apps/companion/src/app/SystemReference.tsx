@@ -2,6 +2,8 @@ import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
 import { ConditionReference } from './ConditionReference'
+import { TextImport } from './TextImport'
+import type { TextImportProps } from './TextImport'
 import { PlayReference } from './PlayReference'
 import { ReferenceParameters } from './ReferenceParameters'
 import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, singleMatchId, useCatalogView, useReferenceScroll } from './ReferenceGroup'
@@ -10,9 +12,10 @@ export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
   { href: '#/system/conditions', label: 'Banes & Boons' },
   { href: '#/help', label: 'Quick Rules' },
+  { href: '#/system/tools', label: 'Tools' },
 ] as const
 
-export function SystemReference({ page }: { page: typeof systemPages[number]['href'] }) {
+export function SystemReference({ page, onImport }: { page: typeof systemPages[number]['href'] } & TextImportProps) {
   const { source } = coreReference.manifest
   useReferenceScroll(page)
   return (
@@ -22,8 +25,8 @@ export function SystemReference({ page }: { page: typeof systemPages[number]['hr
           <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/help' ? <PlayReference /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
-      <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>
+      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/help' ? <PlayReference /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
+      {page !== '#/system/tools' && <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>}
     </div>
   )
 }
