@@ -6,3 +6,4 @@ Follow the [repository instructions](../../AGENTS.md). Target Foundry VTT v14 St
 - Store character and enemy roots as Actors and their top-level Skills and Flaws as embedded Items. Keep native document IDs separate from portable IDs. Preserve Independent ownership, custom fields, readable Tag snapshots, exact pack pins and current play state through exchange.
 - Use shared core calculations and the official data package. Require an explicit user action for changes to a document. Keep table decisions with the players and GM.
 - Test the packaged system in a disposable world before claiming Foundry compatibility. Record the actual build and distinguish adapter tests from running Foundry.
+- Publish every approved Foundry build when merging it into main. Update the package, lockfile and public manifest, commit the versioned ZIP in the same push, and verify the public manifest and download.

@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.4.0 adds the approved Build interface to Character, Enemy and Independent sheets on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
+Version 0.5.0 adds the redesigned Effects and Details tabs, editable resources, Stamina AP awards and end-of-session Skill Improvement on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
 
 ## Install in Foundry
 
@@ -16,7 +16,7 @@ For a new public version, update the package and manifest versions and the manif
 
 Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws.
 
-## Assisted play in the development build
+## Assisted play
 
 Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. Open **Effects** to see which Static and temporary sources contribute to each Bane or Boon. Players and GMs determine eligibility, legal targets, reactions and outcomes.
 
@@ -46,7 +46,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 ## Phase 6 player interface
 
-The approved redesign is available in the development build for Foundry v14 Build 370.
+These sheets support Foundry v14 Build 370.
 
 - Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens a recipient and amount picker.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
