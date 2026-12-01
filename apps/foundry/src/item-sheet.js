@@ -82,7 +82,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         const recipient = skill.universal ? {...health,tags:now.tags} : now
         const state = entityPlay(current.characters[0].play,currentEntry.id)
         return {base,profile:rollProfile(now,skill.universal?current.characters[0].play.root:state),...adjusted(base,recipient,state.effects,context)}
-      },false,skill.universal?item.actor:item)
+      },false,skill.universal?item.actor:item,undefined,item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
     const buildView=playable && independentBuild(entry,independentHealth,
@@ -140,7 +140,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
         if (data.expand) { if (this.expanded.has(data.expand)) this.expanded.delete(data.expand); else this.expanded.add(data.expand); sync() }
         if (data.roll) roll(data.roll === 'health' ? health : children.find(s => s.id === data.roll))
-        if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)
+        if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
         if ('place' in data) await placeAtViewCenter(item)
         if (data.counter) await adjustTracker(item,data.counter,Number(data.delta))
         if (data.spend) {

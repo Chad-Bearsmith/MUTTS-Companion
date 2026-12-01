@@ -36,3 +36,5 @@
 .mutts-chat .mc-effect[open] button {width:100%}
 .mutts-chat .mc-change {background:var(--mc-chip);color:var(--mc-ink)}
 .mutts-chat .mc-line b {text-align:end;overflow-wrap:anywhere;min-width:0}
+.mutts-chat select {min-width:0;max-width:68%;height:27px;color:var(--mc-ink);background:var(--mc-paper);border:1px solid var(--mc-line);text-overflow:ellipsis}
+.mutts-chat .mc-adjustments:not(:empty) {border-bottom:1px solid var(--mc-line);padding-bottom:3px}

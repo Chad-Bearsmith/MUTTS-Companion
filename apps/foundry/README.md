@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.9.0 adds named conditions, Skill costs on roll cards, conditional Static sources and Action Point prompts in the Combat Tracker.
+Version 0.10.0 adds scene-token recipients and recipient-specific Final DoS breakdowns to chat cards.
 
 ## Install in Foundry
 
@@ -71,7 +71,7 @@ These sheets support Foundry v14 Build 370.
 
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
-On combat rolls, expand **Resolve Effects**, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Choose the recipient and confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
+On combat rolls, expand **Resolve Effects**, choose a visible recipient token on the current scene, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
 
 ### Initiative in the Combat Tracker
 
@@ -96,3 +96,9 @@ In the Combat Tracker, the GM chooses **Round Phase** and the round number. Sele
 The active player owner receives **Roll Stamina for AP**. An Enemy or a character without an online owner prompts the active GM. The roll card lets the recipient review the award and apply it once. During that turn the sheet offers the same **Turn Action Points** roll, alongside ordinary Stamina checks. Independents act on their parent’s turn.
 
 When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The whisper remains available after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.
+
+### Recipient adjustments
+
+Linked tokens share one recipient. Unlinked tokens retain their own Damage and conditions, and a placed Independent resolves against its embedded Skill. The GM can also select hidden tokens. Choose the recipient to see Hidden, Reduce and Amplify in each relevant effect. The card uses the effective Magnitude of each active condition, shows the sources and applies all Final DoS adjustments before converting to Damage or Magnitude. Enter any table adjustment and confirm the final amount. A change to the recipient or its applicable conditions requires another review before applying.
+
+For Remove, choose the condition to reduce. The selected condition cannot reduce its own removal roll’s Final DoS. Review any roll-time penalties or Disadvantage from that condition separately. Unreducable ignores reductions from Banes and Boons. Fatigue-specific receipt adjustments still apply to Magnitude.

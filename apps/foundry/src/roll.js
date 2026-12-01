@@ -28,7 +28,7 @@ export function cardData(snapshot,speaker) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
-export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn) {
+export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
   const form=el('form')
   dialog.append(form)
@@ -77,7 +77,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     if (stunt && (!stunt.validity.valid || !Number.isSafeInteger(stunt.valueAsNumber))) throw new Error('Enter a whole, non-negative penalty.')
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const inputs = {
-      name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
     }

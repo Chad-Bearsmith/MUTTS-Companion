@@ -1,5 +1,4 @@
-import { finalDegrees } from './final-degrees.ts'
-import { el, field, button } from './controls.js'
+import { el } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { conditionBinding } from './conditions.js'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
@@ -13,13 +12,19 @@ export function rollProfile(entry, state) {
     const def = defs[i]
     if (!def) return
     const label = tagDisplayName(tag)
+    const first=effects.length
     if (def.category === 'Damage') effects.push({label:label+' Damage',action:'damage'})
-    if (def.category === 'Opposition' || def.id === 'effect.support') effects.push({label,action:'degrees'})
+    if (def.category === 'Opposition' || def.id === 'effect.support' || def.id==='effect.move') effects.push({label,action:'degrees'})
     if (def.id === 'effect.recover') effects.push({label:'Recovery',action:'heal'})
+    if(def.id==='effect.remove' || def.id.startsWith('effect.remove-'))
+      effects.push({label,action:'remove',removeKind:({'effect.remove-bane':'Bane','effect.remove-boon':'Boon'})[def.id],
+        ...(def.id==='effect.remove-specific' && {binding:conditionBinding(tag)})})
     const z=def.id==='bane.z-bane' || def.id==='boon.z-boon'
-    const variable=z?tagVariableValue(tag,'Z').trim():undefined
-    const condition=catalog.conditions.find(c=>c.id===(z?'condition.'+def.category.toLowerCase()+'.z':'condition.'+def.id))
-    if (condition) effects.push({label:condition.kind+' · '+(variable||label),action:condition.id,...(variable && {variable})})
+    const variable=z?tagVariableValue(tag,'Z').trim():tagVariableValue(tag,'X')||undefined
+    const conditionId=z?def.category.toLowerCase()+'.z':def.id.replace(/-x-(function|universal-or-category|damage-bane-boon)$/, '-x')
+    const condition=catalog.conditions.find(c=>c.id==='condition.'+conditionId)
+    if (condition) effects.push({label:condition.kind+' · '+(z&&variable?variable:label),action:condition.id,...(variable && {variable})})
+    for(const effect of effects.slice(first))effect.tagName=label
     const amount=Number(tagVariableValue(tag,'N'))
     const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
       'restriction.charges':'counter','reward.uses':'counter'})[def.id]
@@ -35,6 +40,7 @@ export function rollProfile(entry, state) {
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,costs,
+    unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }
@@ -105,44 +111,3 @@ export function rollView(r) {
   return card
 }
 function signed(n) { return n>0?'+'+n:String(n) }
-
-export function resolutionView(r,open) {
-  const pane = fold('Resolve Effects')
-  if (!r.effects.length) {
-    pane.append(button('Choose an Effect…',()=>open()))
-    return pane
-  }
-  const opposing = field(pane,'Opposing Final DoS',0,'number')
-  const initial = r.critical ? field(pane,'Degrees After Critical Choice',r.degrees,'number') : null
-  initial?.removeAttribute('min')
-  for (const [i,effect] of r.effects.entries()) {
-    const row = fold(effect.label)
-    row.className = 'mc-effect'
-    const estimate = el('b')
-    row.firstChild.append(estimate)
-    const adjustment = field(row,'Effect DoS Adjustment',0,'number')
-    adjustment.removeAttribute('min')
-    const final = line('Final DoS','')
-    const condition = effect.action.startsWith('condition.')
-    const value = line(condition?'Magnitude':effect.action==='heal'?'Damage Recovered':'Damage','')
-    let amount
-    const apply = button('Apply '+effect.label+'…',()=>open(effect,amount,i,row))
-    function refresh() {
-      const base = initial ? initial.valueAsNumber : r.degrees
-      const critical = r.critical ? (r.degrees < 0 ? 'failure' : 'success') : null
-      const result = finalDegrees(base,opposing.valueAsNumber,adjustment.valueAsNumber,critical,condition)
-      amount = result?.amount
-      estimate.textContent = (effect.action === 'degrees' ? result?.degrees : amount) ?? '—'
-      final.lastChild.textContent = result?.degrees ?? '—'
-      value.lastChild.textContent = amount ?? '—'
-      apply.disabled = !result
-    }
-    pane.addEventListener('input',refresh)
-    refresh()
-    row.append(final)
-    if (effect.action !== 'degrees') row.append(value,apply)
-    pane.append(row)
-  }
-  pane.append(button('Resolve Another Effect…',()=>open()))
-  return pane
-}

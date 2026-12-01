@@ -1,0 +1,60 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sceneRecipients } from '../src/scene-recipients.js'
+import { recipientAdjustments } from '../src/incoming-degrees.js'
+import { catalog } from '../src/exchange.ts'
+import { groupsOf } from '../src/effect-panel.js'
+import { finalDegrees } from '../src/final-degrees.ts'
+
+test('visible scene tokens resolve to unique linked Actors, separate synthetic Actors and placed Independent Items',()=>{
+  const doc=uuid=>({uuid,visible:true})
+  const a=doc('actor'),b=doc('token1'),c=doc('token2')
+  const independent={...doc('sub'),documentName:'Item',type:'skill',system:{portable:'{"entry":{"function":"Independent"}}'}}
+  const token=(actor,name,hidden=false,visible=true,link)=>({actor,name,hidden,object:{isVisible:visible},getFlag:()=>link})
+  const board={scene:{tokens:[token(a,'Main'),token(a,'Main 2'),token(b,'Enemy'),token(c,'Enemy'),token(a,'Ally',false,true,'sub'),
+    token(doc('secret'),'Secret',true),token(doc('fog'),'Unseen',false,false),token(doc('orphan'),'Missing',false,true,'stale')]}}
+  const resolve=id=>id==='sub'?independent:null
+  const rows=sceneRecipients(board,false,resolve)
+  assert.deepEqual(rows.map(r=>r.doc.uuid),['sub','token1','token2','actor'])
+  assert.equal(new Set(rows.map(r=>r.label)).size,4)
+  assert.equal(sceneRecipients(board,true,resolve).length,6)
+  assert.deepEqual(sceneRecipients({},false,resolve),[])
+})
+
+function source(kind,id,current,variable,active=true){
+  const definitionId='condition.'+kind.toLowerCase()+'.'+id
+  return {kind,id:globalThis.crypto.randomUUID(),source:id,name:catalog.conditions.find(d=>d.id===definitionId).label,variable,active,current,static:false,
+    catalog:{packId:catalog.id,rulesRevision:catalog.rulesRevision,contentVersion:catalog.contentVersion,definitionId}}
+}
+const fire={action:'damage',tagName:'Fire',label:'Fire Damage'}
+const fatigue={action:'condition.bane.fatigue',tagName:'Fatigue',label:'Bane · Fatigue'}
+const self={own:true},other={own:false}
+function delta(groups,effect,opts){return recipientAdjustments(groups,effect,opts).reduce((n,l)=>n+l.amount,0)}
+
+test('MUTTS Final DoS use effective active Magnitudes per effect before conversion and after opposition',()=>{
+  const groups=groupsOf([source('Boon','hidden',4),source('Boon','hidden',2),source('Boon','reduce-bane',3),
+    source('Bane','amplify-bane',10,null,false),source('Boon','reduce-fatigue',2)])
+  assert.deepEqual(finalDegrees(22,2,delta(groups,fire,other),null,false),{degrees:15,amount:15})
+  assert.deepEqual(finalDegrees(22,2,delta(groups,fatigue,other),null,true),{degrees:12,amount:3})
+  assert.equal(delta(groups,fatigue,self),-3)
+  assert.equal(delta(groups,fire,{own:null}),0)
+  assert.equal(delta(groups,fatigue,{own:false,unreducable:true}),0)
+})
+
+test('Reduce X and Amplify X match the incoming Tag and category, Recover is independent, and Unreducable retains increases',()=>{
+  const groups=groupsOf([source('Bane','amplify-x',4,'Fire'),source('Boon','reduce-x',3,'Fire Damage'),
+    source('Bane','reduce-x',7,'Focus Boon'),source('Boon','amplify-x',2,'Focus'),source('Boon','amplify-recover',5)])
+  assert.equal(delta(groups,fire,other),1)
+  assert.equal(delta(groups,fire,{...other,unreducable:true}),4)
+  assert.equal(delta(groups,{action:'heal',label:'Recover'},other),5)
+  const named={action:'condition.boon.z',label:'Boon · Focus',variable:'Focus',tagName:'Focus Boon'}
+  assert.equal(delta(groups,named,other),-5)
+  assert.equal(delta(groups,{...named,action:'condition.bane.z'},other),0)
+})
+
+test('Remove matches the selected condition and ignores its own negative adjustment',()=>{
+  const groups=groupsOf([source('Boon','hidden',5),source('Boon','reduce-remove-boon',4),source('Bane','amplify-remove-x',2,'Hidden')])
+  const effect={action:'remove',label:'Remove Boon'},removed=groups[0]
+  assert.equal(delta(groups,effect,{...other,removed}),-2)
+  assert.equal(delta(groups,effect,{...other,removed,unreducable:true}),2)
+})

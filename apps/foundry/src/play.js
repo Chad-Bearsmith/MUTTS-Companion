@@ -1,16 +1,20 @@
 import { awardKey, requireTurn } from './turns.js'
-import { commitReceipt } from './card-receipt.js'
+import { finalDegrees } from './final-degrees.ts'
+import { recipientAdjustments } from './incoming-degrees.js'
+import { commitReceipt, stableId } from './card-receipt.js'
 import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
-import { effectsPage } from './effect-panel.js'
+import { effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
-import { resolutionView, resourceView, rollView } from './chat-card.js'
+import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
+import { resolutionView } from './resolution.js'
+import { resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, groupMagnitude, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
-import { skillTargets } from '@mutts/core/library/automatic-play'
+import { permanentSources, skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
 import { catalog, exportActor, readItem, reference } from './exchange.ts'
 import { button, choose, el, field, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
@@ -138,23 +142,16 @@ export async function setImprovement(doc,skill,status) {
   await doc.update({'system.portable':JSON.stringify(stored)})
 }
 
-function recipients(){
-  return [...globalThis.game.actors.filter(a=>a.visible),...(globalThis.canvas?.scene?.tokens??[])
-    .filter(t=>!t.actorLink && t.actor?.visible && (!t.hidden||globalThis.game.user.isGM)).map(t=>t.actor)]
-}
-function resolveFromRoll(name, proposal, estimate, cardKey, row) {
+function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const dialog = sheetDialog('Resolve '+name)
-  const choices = []
-  for (const actor of recipients()) {
-    choices.push([actor.uuid,actor.isToken?actor.token.name+' (Scene Token)':actor.name])
-    for (const item of actor.items) {
-      if (item.type === 'skill' && JSON.parse(item.system.portable).entry.function === 'Independent' && item.visible)
-        choices.push([item.uuid,actor.name+' / '+item.name])
-    }
-  }
-  const target = choose(dialog,'Recipient',[['','Choose a Recipient'],...choices])
+  const choices=sceneRecipients().map(r=>[r.doc.uuid,r.label])
+  const target = choose(dialog,'Recipient',[['','Choose a Scene Token'],...choices])
+  if(review?.uuid)target.value=review.uuid
+  if(proposal)target.disabled=true
+  const recipient=()=>sceneRecipients().find(r=>r.doc.uuid===target.value)?.doc
   const action = choose(dialog,'Apply',[
     ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],
+    ...(proposal?.action==='remove'?[['remove','Reduce '+review.removed.name]]:[]),
     ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
   ])
   if (proposal) { action.value = proposal.action; action.disabled = true }
@@ -165,11 +162,39 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   const binding = choose(dialog,'Condition Binding',[])
   const variable = field(dialog,'Condition Name or Variable',proposal?.variable??'')
   if(proposal?.variable)variable.readOnly=true
+  const manual=review?.roll && !proposal
+  const damageTag=manual && field(dialog,'Damage Tag','')
+  const modifier=manual && field(dialog,'Effect DoS Adjustment',0,'number')
+  const breakdown=el('small')
+  if(manual){modifier.removeAttribute('min');dialog.insertBefore(breakdown,amount.parentElement)}
+  let lastPreview
+  function manualPreview(){
+    const doc=recipient(), roll=review.roll, kind=action.value
+    if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER') || ['ap','recover'].includes(kind))return null
+    const tagName=kind==='damage'?damageTag.value:catalog.conditions.find(c=>c.id===kind)?.label
+    const effect={action:kind,tagName,label:tagName??kind,variable:variable.value}
+    const roller=roll.roller??roll.costRecipient
+    const lines=recipientAdjustments(groupsOf(currentScope(doc).state.effects),effect,{own:roller?roller===doc.uuid:null,unreducable:roll.unreducable})
+    const delta=lines.reduce((n,l)=>n+l.amount,modifier.valueAsNumber)
+    const result=finalDegrees(review.base,review.opposing,delta,roll.critical?(roll.degrees<0?'failure':'success'):null,kind.startsWith('condition.'))
+    return {lines,result}
+  }
+  function refreshManual(){
+    if(!manual)return
+    const preview=manualPreview()
+    lastPreview=JSON.stringify(preview)
+    damageTag.parentElement.hidden=action.value!=='damage'
+    modifier.parentElement.hidden=!preview
+    breakdown.textContent=preview?[...preview.lines.map(l=>l.name+' '+(l.ignored?'(Ignored)':l.amount)), 'Final DoS '+(preview.result?.degrees??'—')].join(' · '):''
+    amount.value=preview?preview.result?.amount??'':1
+  }
+  if(manual)for(const input of [modifier,damageTag,variable])input.addEventListener('input',refreshManual)
   function receiptKey() {
     if (!cardKey) return undefined
     return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
   }
-  async function update() {
+  function update() {
+    refreshManual()
     const receiptId = receiptKey()
     const type = catalog.conditions.find(c => c.id === action.value)
     const targeted = type && /(?:boost|hinder)-x$/.test(type.id)
@@ -177,16 +202,16 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
     binding.parentElement.hidden = !targeted
     variable.parentElement.hidden = !type || targeted
     amount.parentElement.hidden = action.value === 'recover'
-    if (receiptId) {
-      const recipient = target.value ? await globalThis.fromUuid(target.value) : null
-      const applied = recipient?.getFlag('mutts','appliedCards')?.[receiptId]
-      submit.disabled = Boolean(applied)
-      submit.textContent = applied ? 'Already applied to '+recipient.name : 'Apply to Recipient'
+    {
+      const doc=recipient()
+      const applied = receiptId && doc?.getFlag('mutts','appliedCards')?.[receiptId]
+      submit.disabled = !doc?.isOwner || Boolean(applied)
+      submit.textContent = applied ? 'Already applied to '+doc.name : 'Apply to Recipient'
     }
     if (!targeted) return
-    const doc = target.value && await globalThis.fromUuid(target.value)
+    const doc = recipient()
     binding.replaceChildren(new Option('Choose a Binding',''))
-    if (!doc) return
+    if (!doc?.testUserPermission(globalThis.game.user,'OBSERVER')) return
     const entry = doc.documentName === 'Item' ? readItem(doc).entry : undefined
     const skills = entry ? entry.entity?.skills ?? [] : actorBackup(doc).characters[0].sheet.skills
     for (const t of skillTargets(skills,entry)) binding.add(new Option(t.label,t.id))
@@ -194,23 +219,45 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   action.onchange = target.onchange = update
   const submit = button('Apply to Recipient',async () => {
     const receiptId = receiptKey()
-    const doc = target.value && await globalThis.fromUuid(target.value)
+    const doc = recipient()
+    function validate(){
+      if(!doc || recipient()?.uuid!==doc.uuid)throw new Error('Choose a visible token in the current scene.')
+      try {review?.validate?.()}catch(error){dialog.close();throw error}
+      if(manual && JSON.stringify(manualPreview())!==lastPreview){
+        refreshManual()
+        throw new Error('Recipient conditions changed. Review the current amount.')
+      }
+    }
+    validate()
     requireOwner(doc)
     if (receiptId && doc.getFlag('mutts','appliedCards')?.[receiptId]) throw new Error('Already applied to this recipient.')
     const n = amount.valueAsNumber
-    if (action.value === 'recover') await recover(doc,receiptId)
+    if(action.value==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate)
+    else if (action.value === 'recover') await recover(doc,receiptId)
     else if (['damage','heal','ap'].includes(action.value)) {
       if (action.value !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
-      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n,receiptId)
+      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n,receiptId,true,validate)
     } else {
       if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a Binding.')
       await applyCondition(doc,{definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',
-        target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text},receiptId)
+        target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text},receiptId,validate)
       await enforceThreshold(doc)
     }
-    if (row) row.append(el('small',(proposal ? 'Applied' : action.selectedOptions[0].text+' applied')+' to '+doc.name))
+    if (row && !cardKey)row.append(el('small','Applied to '+doc.name))
+    row?.closest('[data-scene-recipients]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
     globalThis.ui.notifications.info('Applied to '+doc.name+'.')
     dialog.close()
+  })
+  dialog.dataset.sceneRecipients=''
+  dialog.addEventListener('mutts-recipients-changed',()=>{
+    const selected=target.value
+    const visible=sceneRecipients()
+    target.replaceChildren(new Option('Choose a Scene Token',''),...visible.map(r=>new Option(r.label,r.doc.uuid)))
+    target.value=visible.some(r=>r.doc.uuid===selected)?selected:''
+    if(!target.value || !recipient()?.isOwner){
+      submit.disabled=true
+      if(!proposal)update()
+    }
   })
   update()
   dialog.append(submit,button('Cancel',() => dialog.close()))
@@ -271,6 +318,7 @@ function costSection(message,r) {
 }
 
 export function registerCards() {
+  watchSceneRecipients(Hooks)
   Hooks.on('renderChatMessageHTML', (message, element) => {
     const content = element.querySelector('.message-content')
     if (!content || message.isContentVisible === false) return
@@ -305,29 +353,32 @@ export function registerCards() {
         }
         card.append(effect)
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
-        const pane = resolutionView(r,(effect,amount,index,row) =>
-          resolveFromRoll(rolled,effect,amount,effect ? message.id+'_'+index : message.id+'_manual',row ?? pane))
-        pane.addEventListener('toggle',() => {
-          if (!pane.open) return
-          const rows = pane.querySelectorAll('.mc-effect')
-          for (const actor of recipients()) {
-            for (const doc of [actor,...actor.items.filter(item => item.visible)]) {
-              const receipts = doc.getFlag('mutts','appliedCards')
-              if (!receipts) continue
-              for (const key of Object.keys(receipts)) {
-                const prefix = message.id+'_manual_'
-                if (!key.startsWith(prefix)) continue
-                const action = key.slice(prefix.length).replaceAll('_','.')
-                const label = catalog.conditions.find(c => c.id === action)?.label ??
-                  ({heal:'Reduce Damage',recover:'Recovery',...resourceNames})[action]
-                if (label) pane.append(el('small',label+' applied to '+doc.name))
-              }
-              rows.forEach((row,i) => {
-                if (receipts[message.id+'_'+i]) row.append(el('small','Applied to '+doc.name))
-              })
+        const pane = resolutionView(r,currentScope,async(effect,amount,index,row,review)=>{
+          let key=effect ? message.id+'_'+index : message.id+'_manual'
+          if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
+          resolveFromRoll(rolled,effect,amount,key,row,review)
+        })
+        function refreshReceipts(){
+          if(!pane.open)return
+          for(const item of pane.querySelectorAll('[data-receipt]'))item.remove()
+          const rows=pane.querySelectorAll('.mc-effect')
+          for(const {doc,label} of sceneRecipients()){
+            if(!doc.testUserPermission(globalThis.game.user,'OBSERVER'))continue
+            const receipts=doc.getFlag('mutts','appliedCards')??{}
+            for(const key of Object.keys(receipts)){
+              if(!key.startsWith(message.id+'_'))continue
+              const suffix=key.slice(message.id.length+1)
+              const index=/^(\d+)(?:_|$)/.exec(suffix)?.[1]
+              if(!index && !suffix.startsWith('manual_'))continue
+              const status=el('small','Applied to '+label)
+              status.dataset.receipt=''
+              const container=rows[index]??pane
+              container.append(status)
             }
           }
-        },{once:true})
+        }
+        pane.addEventListener('toggle',refreshReceipts)
+        pane.addEventListener('mutts-recipients-changed',refreshReceipts)
         card.append(pane)
       }
       if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
@@ -387,12 +438,30 @@ export function conditionControls(parent, doc, independent) {
   if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))
 }
 
-async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target},key) {
+async function reduceCondition(doc,group,n,key,validate){
+  if(!Number.isSafeInteger(n)||n<1)throw new Error('Enter a positive whole Magnitude reduction.')
+  await commitReceipt(doc,key,'Reduce '+group.name+' by '+n,()=>{
+    validate()
+    const {state,record}=currentScope(doc)
+    const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
+    const sources=state.effects.filter(e=>sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))
+    if(!sources.length)throw new Error('There are no active, reducible sources.')
+    for(const source of sources)source.current=Math.max(0,source.current-n)
+    const effects=state.effects.filter(e=>e.static||e.current||!sources.includes(e))
+    const stored=JSON.parse(doc.system.portable)
+    storedState(doc,stored).effects=[]
+    return {changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(effects))}
+  })
+  await enforceThreshold(doc)
+}
+
+async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target},key,validate) {
   requireOwner(doc)
   const d = catalog.conditions.find(c => c.id === definitionId)
   if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
   if(d.id.endsWith('.z') && !variable)throw new Error('Enter the name of the '+d.kind+'.')
   function prepare(){
+    validate?.()
     const {state}=currentScope(doc)
     const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
     source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,

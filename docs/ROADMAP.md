@@ -85,3 +85,7 @@ GM library exchange in the Actors directory uses Companion’s existing backup f
 ### Foundry 0.9.0
 
 Roll cards carry named Z Banes and Boons and offer separate, one-use controls for Boon, Damage, AP and counter costs. Passive and Flaw sources follow the recipient’s current conditions, wound percentage and Defeated state. The Combat Tracker supports GM-selected round phases, owner-directed Stamina rolls at turn start, and confirmation of excess AP removal at turn end. [Play instructions](../apps/foundry/README.md#turn-prompts)
+
+### Foundry 0.10.0
+
+Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
