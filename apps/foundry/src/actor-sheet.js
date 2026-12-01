@@ -1,14 +1,14 @@
-import { skillFunctions } from '@mutts/core/domain/sheet'
-import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
-import { adjustTracker, applyResource, setImprovement, cardControls, conditionControls, recover } from './play.js'
-import { captureSheetState, restoreSheetState, syncList } from './sheet-state.js'
+import { actorBuild, bindBuild } from './build-tab.js'
+import { adjustTracker, applyResource, cardControls, conditionControls, recover } from './play.js'
+import { replaceSheet, syncList } from './sheet-state.js'
 import { customFields, applyCustomDraft } from './custom-fields.js'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
-import { newItem } from './exchange.ts'
+import { editBuildEntry } from './build-entry.js'
+import { itemSource, readItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
 import { rollDialog } from './roll.js'
-import { el, field, choose, button } from './controls.js'
+import { el, field, button } from './controls.js'
 
 import { independentLink, placeAtViewCenter } from './independent-token.js'
 
@@ -49,7 +49,25 @@ export function actorSheetClass(importButton,exportFile) {
       const actor = this.document
       const view = actorView(actor,this.isEditable)
       const model = JSON.parse(actor.system.portable)
+      view.buildView = actorBuild(view,this.isEditable)
       const root = await sheetElement('actor',view)
+      bindBuild(this,root,view.buildView,{edit:(type,id)=>{
+        const item=id && actor.items.get(id)
+        if(id && !item) throw new Error('This Item has been removed.')
+        const entry=item && readItem(item).entry
+        const open=item && (()=>item.sheet.openBuilder())
+        if(!this.isEditable) return open?.()
+        editBuildEntry({type,entry,packs:model.packs,open,save:async next=>{
+          if(!actor.isOwner) throw new Error('This Actor is read-only.')
+          const source=itemSource(next,item?.sort ?? Math.max(0,...actor.items.map(i=>i.sort))+1)
+          readItem(source)
+          if(!item) return actor.createEmbeddedDocuments('Item',[source])
+          if(!actor.items.has(id) || JSON.stringify(readItem(item).entry)!==JSON.stringify(entry)) throw new Error('This Item changed. Reopen the editor to reconcile.')
+          const stored=JSON.parse(item.system.portable)
+          stored.entry=JSON.parse(source.system.portable).entry
+          await item.update({name:source.name,'system.portable':JSON.stringify(stored)})
+        }})
+      }})
       const find = selector => root.querySelector(selector)
       if (this.drafts.has('sheet.art')) find('.mutts-identity img').src = this.drafts.get('sheet.art').text
       const pane = find('.mutts-pane')
@@ -87,15 +105,7 @@ export function actorSheetClass(importButton,exportFile) {
           if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
           if (data.spend) await applyResource(actor,'ap',-1)
           if (data.counter) await adjustTracker(actor,data.counter,Number(data.delta))
-          if (data.mark && this.isEditable) {
-            const skill = view.cards.find(s => s.id === data.mark)
-            await setImprovement(actor,{id:skill.portableId,name:skill.name},skill.marked ? null : 'pending')
-          }
           if ('recover' in data) await recover(actor)
-          if (data.remove && this.isEditable) {
-            const item = actor.items.get(data.remove)
-            if (item?.isOwner && await foundry.applications.api.DialogV2.confirm({window:{title:'Remove Item'},content:'<p>Remove this Item and its subordinate data?</p>'})) await item.delete()
-          }
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))
           if (data.open) await actor.items.get(data.open)?.sheet.render({force:true})
           if (data.roll) {
@@ -115,10 +125,10 @@ export function actorSheetClass(importButton,exportFile) {
         } catch (error) { globalThis.ui.notifications.error(error.message) }
         finally { if (data.resource) control.disabled = false }
       })
-      const build = find('[data-build]'), details = find('[data-details]')
-      const edit = (parent,label,path,type='text',options=null) => {
+      const details = find('[data-details]')
+      const edit = (parent,label,path,type='text') => {
         const original = path === 'name' ? actor.name : valueAt(model,path)
-        const input = options ? choose(parent,label,options.map(x => [x,x || 'No package selected'])) : field(parent,label,original,type)
+        const input = field(parent,label,original,type)
         input.value = this.drafts.get(path)?.text ?? original ?? ''
         input.disabled = !this.isEditable
         input.oninput = () => {
@@ -146,36 +156,10 @@ export function actorSheetClass(importButton,exportFile) {
           reader.readAsDataURL(file)
         }
       }
-      edit(build,'Health BP','sheet.health.buildPoints','number')
-      edit(build,'Stamina BP','sheet.stamina.buildPoints','number')
-      edit(build,'Manual Health Skill Total','sheet.health.total','number')
-      edit(build,'Manual Stamina Skill Total','sheet.stamina.total','number')
-      if (this.isEditable) for (const universal of view.universals) {
-        const mark = view.record.play.root.improvement.find(m => m.skillId === universal.id)
-        if (!mark) build.append(button('Mark '+universal.name+' for Improvement',() => setImprovement(actor,universal,'pending')))
-      }
-      if (actor.type === 'enemy') {
-        edit(build,'Enemy tier','sheet.enemyProfile.tier','text',['',...enemyTiers])
-        edit(build,'Threat','sheet.enemyProfile.threat','text',['',...enemyThreats])
-      } else edit(build,'Creation package','sheet.creationPackage','text',['',...creationPackages])
-      if (this.isEditable) {
-        for (const mark of view.record.play.root.improvement) {
-          build.append(el('p',mark.name+' · Improvement '+mark.status))
-          if (mark.status === 'pending') build.append(button('Record '+mark.name+' Improvement as resolved',() => setImprovement(actor,{id:mark.skillId,name:mark.name},'resolved')))
-        }
-      }
       if (this.isEditable) {
         find('[data-notes]').append(button('Save notes',() => this.saveDrafts('play.notes')))
         find('[data-notes] button').classList.add('primary')
-        for (const parent of [details,build]) parent.append(button('Save changes',() => this.saveDrafts()))
-        const fn = choose(build,'New Skill function',skillFunctions.map(x => [x,x]))
-        const add = async type => {
-          const source = newItem(type,type === 'flaw' ? 'New Flaw' : 'New Skill',fn.value)
-          source.sort = Math.max(0,...actor.items.map(i => i.sort))+1
-          const [item] = await actor.createEmbeddedDocuments('Item',[source])
-          await item?.sheet.render({force:true})
-        }
-        build.append(button('Add Skill',() => add('skill')),button('Add Flaw',() => add('flaw')))
+        details.append(button('Save changes',() => this.saveDrafts()))
       }
       if (actor.isOwner) details.append(button('Export Companion character',() => exportFile(actor)))
       if (CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)) details.append(importButton())
@@ -188,10 +172,7 @@ export function actorSheetClass(importButton,exportFile) {
       return { root, scroll }
     }
     _replaceHTML({root,scroll},content) {
-      const state = captureSheetState(content.querySelector('.mutts-desk'))
-      content.replaceChildren(root)
-      restoreSheetState(root,state)
-      root.querySelector('.mutts-pane').scrollTop = scroll
+      replaceSheet(content,root,scroll)
     }
     async saveDrafts(only) {
       if (!this.isEditable || !this.document.isOwner) throw new Error('This Actor is read-only.')
@@ -202,18 +183,10 @@ export function actorSheetClass(importButton,exportFile) {
         if (draft.layout) { applyCustomDraft(latest.sheet,draft); continue }
         const current = path === 'name' ? actor.name : valueAt(latest,path)
         if (current !== draft.original) throw new Error('Another edit changed ' + path + '. Copy your draft and reopen the sheet to reconcile.')
-        let value = draft.text
-        if (draft.type === 'number') {
-          value = value === '' ? null : Number(value)
-          if (value !== null && (!Number.isSafeInteger(value) || value < 0)) throw new Error('Enter non-negative whole Build Points.')
-        }
+        const value = draft.text
         if (path === 'name') {
           if (!value.trim()) throw new Error('Enter an Actor name.')
           changes.name = value.trim()
-        } else if (path === 'sheet.creationPackage' && !value) delete latest.sheet.creationPackage
-        else if (path.startsWith('sheet.enemyProfile.')) {
-          latest.sheet.enemyProfile ??= {tier:'Basic',threat:'Foe'}
-          writeAt(latest,path,value || (path.endsWith('tier') ? 'Basic' : 'Foe'))
         } else writeAt(latest,path,value)
       }
       if (!edits.length) return

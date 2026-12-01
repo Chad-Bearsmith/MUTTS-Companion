@@ -1,0 +1,134 @@
+import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
+import { setImprovement } from './play.js'
+
+function pool(name,spent,cap) {
+  return {name,spent,cap,max:Math.max(1,cap),left:Math.max(0,cap-spent),caption:'left',meter:true}
+}
+function selector(label,path,choices,current) {
+  return {label,path,options:choices.map(value=>({value,text:value || 'No package selected',selected:value===(current ?? '')}))}
+}
+function overview(heading,editable,cards,state,skills,pools,extra) {
+  const flawCount=cards.filter(c=>c.flaw).length
+  return {heading,editable,cards,skills,pools,flawCount,skillCount:cards.length-flawCount,
+    pending:state.improvement.filter(m=>m.status==='pending'),...extra}
+}
+export function actorBuild(view,editable) {
+  const {sheet,play}=view.record
+  const selectors=view.kind==='Enemy' ? [
+    selector('Enemy tier','sheet.enemyProfile.tier',enemyTiers,sheet.enemyProfile?.tier ?? 'Basic'),
+    selector('Threat','sheet.enemyProfile.threat',enemyThreats,sheet.enemyProfile?.threat ?? 'Foe'),
+  ] : [selector('Creation Package','sheet.creationPackage',['',...creationPackages],sheet.creationPackage)]
+  const b=view.budget
+  const pools=b ? [pool('Universal',b.universal,b.caps.universal),...['expertise','defend','general','flaws'].filter(k=>b.caps[k]).map(k=>
+    pool(k==='flaws'?'Earned Flaw':k[0].toUpperCase()+k.slice(1),b.pools.spent[k],b.pools.spent[k]+b.pools.remaining[k]))] : []
+  const skills=view.universals.map(stat=>{
+    const mark=play.root.improvement.find(m=>m.skillId===stat.id)
+    return {...stat,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
+      trackImprovement:editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
+  })
+  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{selectors,over:b?.overBudget})
+}
+
+export function independentBuild(entry,health,parentCard,cards,state,editable) {
+  const invested=entry.entity?.skills.reduce((n,s)=>n+(s.buildPoints ?? 0),0) ?? 0
+  return overview('Independent Build',editable,cards,state,[{...parentCard,...health,id:entry.id,markName:entry.name,icon:'health',
+    path:'entry.buildPoints',bp:entry.buildPoints}],[
+    {name:'Subordinate Skills',left:invested,caption:'BP invested'},
+    {name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
+  ],{independent:true,pending:[...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')]})
+}
+
+// Keep rapid edits in order and patch only the chosen path on the latest portable record.
+const writes=new WeakMap()
+function enqueue(doc,run) {
+  const job=(writes.get(doc) ?? Promise.resolve()).catch(()=>{}).then(run)
+  writes.set(doc,job)
+  return job
+}
+
+export function bindBuild(app,root,view,{edit,markOwner}) {
+  const doc=app.document
+  const build=root.querySelector('.build-study')
+  const state=app.buildState ??= {list:'Skills',search:''}
+  if (build) {
+    const pending=app.buildInputs ??= new Map()
+    const expected=new Map()
+    for(const control of build.querySelectorAll('[data-build-path]')) {
+      const path=control.dataset.buildPath
+      if(pending.has(path)) control.value=pending.get(path) ?? ''
+      expected.set(path,control.value)
+    }
+    const search=build.querySelector('[data-build-search]')
+    const sync=()=>{
+      for (const b of build.querySelectorAll('[data-ledger]')) b.setAttribute('aria-pressed',String(b.dataset.ledger===state.list))
+      const addButton=build.querySelector('[data-build-add]')
+      if(addButton) addButton.textContent='+ Add '+state.list.slice(0,-1)
+      search.value=state.search
+      search.setAttribute('aria-label','Search '+state.list)
+      search.placeholder='Search '+state.list.toLowerCase()
+      let count=0
+      for(const row of build.querySelectorAll('[data-kind]')) {
+        row.hidden=row.dataset.kind!==state.list || !row.dataset.text.toLowerCase().includes(state.search.toLowerCase())
+        if(!row.hidden) count++
+      }
+      const empty=build.querySelector('[data-build-empty]')
+      empty.hidden=Boolean(count)
+      empty.textContent='No matching entries.'
+    }
+    sync()
+    search.oninput=()=>{state.search=search.value;sync()}
+    build.addEventListener('click',async e=>{
+      const b=e.target.closest('button')
+      if(b?.dataset.ledger){state.list=b.dataset.ledger;state.search='';sync()}
+      if(b?.dataset.buildEdit || b?.hasAttribute('data-build-add') && app.isEditable) {
+        b.disabled=true
+        try {await edit(state.list==='Skills'?'skill':'flaw',b.dataset.buildEdit)} catch(error){globalThis.ui.notifications.error(error.message)}
+        finally {b.disabled=false}
+      }
+    })
+    build.addEventListener('input',e=>{
+      const input=e.target,path=input.dataset.buildPath
+      if(!path || !app.isEditable) return
+      const numeric=input.type==='number'
+      const value=numeric ? input.value===''?null:input.valueAsNumber : input.value
+      const status=build.querySelector('[data-build-status]')
+      const invalid=numeric && (!input.validity.valid || value!==null && !Number.isSafeInteger(value))
+      input.setAttribute('aria-invalid',String(invalid))
+      if(invalid){
+        status.textContent='Enter whole, non-negative values';return
+      }
+      const previous=expected.get(path)
+      expected.set(path,input.value)
+      pending.set(path,value)
+      enqueue(doc,async()=>{
+        if(!doc.isOwner) throw new Error('An owner or GM must edit this build.')
+        const stored=JSON.parse(doc.system.portable)
+        if(path.startsWith('sheet.enemyProfile.')) stored.sheet.enemyProfile ??= {tier:'Basic',threat:'Foe'}
+        const parts=path.split('.'),leaf=parts.pop()
+        const parent=parts.reduce((o,key)=>o[key],stored)
+        if(String(parent[leaf] ?? '')!==previous && String(parent[leaf] ?? '')!==String(value ?? '')) throw new Error('This field changed. Review its current value before editing again.')
+        if(path==='sheet.creationPackage' && !value) delete parent[leaf]
+        else parent[leaf]=value
+        if(stored.character) stored.character.updatedAt=new Date().toISOString()
+        await doc.update({'system.portable':JSON.stringify(stored)})
+      }).catch(error=>{globalThis.ui.notifications.error(error.message);app.render()})
+        .finally(()=>{if(pending.get(path)===value) pending.delete(path)})
+    })
+  }
+  async function mark(id,status,resolving) {
+    const c=[...view.skills,...view.cards].find(s=>s.id===id)
+    const pending=resolving && view.pending.find(m=>m.skillId===id)
+    if(!doc.isOwner || !app.isEditable || !(pending || c?.trackImprovement)) return
+    const target=markOwner?.(id) ?? doc
+    await enqueue(target,()=>setImprovement(target,pending ? {id,name:pending.name} : {id:c.portableId ?? id,name:c.markName ?? c.name},status))
+    if(target!==doc) await app.render()
+  }
+  root.addEventListener('change',e=>{
+    if(!e.target.dataset.improve) return
+    mark(e.target.dataset.improve,e.target.checked?'pending':null,false).catch(error=>globalThis.ui.notifications.error(error.message))
+  })
+  root.addEventListener('click',e=>{
+    const id=e.target.closest('[data-resolve]')?.dataset.resolve
+    if(id) mark(id,'resolved',true).catch(error=>globalThis.ui.notifications.error(error.message))
+  })
+}

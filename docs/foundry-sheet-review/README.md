@@ -105,3 +105,11 @@ MUTTS rules and official catalog text by Chad Bearsmith, adapted for digital use
 ## Chat card review on Build 370
 
 The disposable world used fixed D100 inputs for repeatable visual comparisons. Cartography covered ordinary and Critical successes and failures. Take cover used Disadvantage. Signal flare used Advantage, two Fatigue sources, Boost, Hinder, Difficulty and a manually entered Skill Stunting penalty. Its Fire Damage, Blind, Boost and Recovery effects each had independent DoS adjustments and an explicit application step. The recipient check included repeat application after reopening the card. Chat captures covered both themes at a 292 px message width and a narrower 242 px message. [Narrow Critical roll](chat-narrow.png) · [Multi-effect resolution](chat-resolution.png)
+
+## Build tab review in 0.4.0
+
+The Character Build prototype and Foundry share the Build stylesheet. To open the editable design separately, run `node docs/foundry-sheet-review/export.mjs build-review.html --build-review` from the repository root.
+
+The packaged system was installed in a disposable Foundry v14 Build 370 world. Mara Vale’s sheet was compared to the approved HTML at 1100, 980 and 520 px, including both application themes. The Enemy sheet uses the same sections with tier and threat selectors. The Independent sheet shows Health, invested subordinate BP and its creation Flaw allowance. [Character comparison](build-character.webp) · [Enemy sheet](build-enemy.webp) · [Independent sheet](build-independent.webp)
+
+The live checks covered immediate BP edits, over-budget feedback, marking and resolving Improvements, updating an Enemy’s threat, filtering Flaws, cancelling an addition, editing an existing Flaw and creating a subordinate Skill. A browser regression test checks that typing digits while the sheet updates preserves their order and the focused field. Run `node --test apps/foundry/tests/browser/build-focus.mjs` with Playwright Chromium installed or set `MUTTS_CHROMIUM_PATH` to its executable.

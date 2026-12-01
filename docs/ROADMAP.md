@@ -58,3 +58,7 @@ Foundry’s native Combat Tracker handles individual and bulk Stamina Initiative
 The approved HTML design and live sheet interiors share typography, icons, resource cards and responsive styles. Wealth uses the same one-point controls as Damage Value and Action Points.
 
 The disposable review world covers a simple Actor, a crowded Skill list, multiple condition sources, an Independent and an Enemy. Browser captures cover 520 px and 980 px sheet widths in both Foundry application themes. A live export of the complex Field Team fixture matched the original character, content packs, Independent play data and custom fields. [Design, architecture and review evidence](foundry-sheet-review/README.md)
+
+### Build tab refinement in 0.4.0
+
+Character, Enemy and Independent sheets share the approved Build tab layout. BP pools, Universal Skills, searchable Skills and Flaws, and pending Improvements appear together. Universal BP edits save immediately. Enemy tiers and threats use the existing Enemy budget rules. Independents use their own Health and subordinate entries.

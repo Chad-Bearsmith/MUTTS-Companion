@@ -4,12 +4,7 @@
     {{> mutts-rail}}
     <main class="mutts-pane">{{#each lists}}{{> mutts-list}}{{/each}}
       <section data-panel="Effects"><div class="heading"><h2>Effects</h2></div><div data-effects></div></section>
-      <section data-panel="Build"><div class="heading"><h2>{{kind}} build</h2></div>
-        {{#if budget}}<div class="box"><h3>{{profile}}</h3>{{#each pools}}<div class="pool">{{name}} <b>{{value}}</b></div>{{/each}}</div>{{/if}}
-        {{#each buildGroups}}<div class="group"><div class="group-head"><h3>{{title}}</h3><span class="count">{{entries.length}}</span></div>{{#each entries}}
-          <div class="box source-title"><div><b>{{name}}</b><small>{{fn}} · {{points}} {{unit}}</small></div><div><button type="button" data-open="{{id}}">{{../openLabel}}</button>{{#if ../../editable}} <button type="button" data-remove="{{id}}">Remove</button>{{/if}}</div></div>{{/each}}</div>{{/each}}
-        <details><summary>Build settings and Improvements</summary><div data-build></div></details>
-      </section>
+      <section data-panel="Build">{{> mutts-build buildView}}</section>
       <section data-panel="Details"><div class="heading"><h2>{{kind}} details</h2></div>
         <div class="box"><h3>Description</h3><p>{{record.sheet.description}}</p><div data-notes></div></div>
         <details><summary>Character settings and exchange</summary><div data-details></div></details>

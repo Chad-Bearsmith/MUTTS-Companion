@@ -69,10 +69,10 @@ play.root.effects = [
 ]
 play.independent = [{ id: partner.id, state: { ...emptyPlay().root, ap: null, damage: 4, effects: [condition('river','condition.bane.fatigue','River crossing',1,null)] } }]
 play.root.improvement = [{ skillId: 'traverse', name: 'Traverse', status: 'pending' }]
-export function readTotal(entry, context = 'ordinary', scope = play.root) {
+export function readTotal(entry, context = 'ordinary', scope = play.root, buildSheet = sheet) {
   const independent = entry.function === 'Independent'
   if (independent) scope = play.independent.find(session => session.id === entry.id).state
-  const base = entry.universal ? sheetUniversalTotal(sheet, entry.id) : skillBase(entry, skillCost(reference, entry), sheet)
+  const base = entry.universal ? sheetUniversalTotal(buildSheet, entry.id) : skillBase(entry, skillCost(reference, entry), sheet)
   if (entry.function === 'Passive') return { base: base.magnitude, total: base.magnitude, modifiers: [] }
   const value = entry.universal ? base : base.total
   return { base: value, ...modifiedTotal(value, independent ? { ...entry, id: 'health', universal: true } : entry,

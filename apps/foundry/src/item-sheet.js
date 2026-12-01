@@ -1,15 +1,17 @@
+import { independentBuild, bindBuild } from './build-tab.js'
+import { editBuildEntry } from './build-entry.js'
 import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { captureSheetState, restoreSheetState, syncList } from './sheet-state.js'
+import { replaceSheet, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
 import { skillBase, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { entryCard, railView, skillList } from './sheet-model.js'
 import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
-import { actorBackup, adjusted, adjustTracker, setImprovement, applyResource, conditionControls, recover } from './play.js'
+import { actorBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
 import { button, choose, el, field } from './controls.js'
 import { tagEditor } from './tag-editor.js'
@@ -36,6 +38,13 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   queries = new Map()
   showSummary = false
   editRoot = false
+
+  openBuilder(childId=null) {
+    this.page='Build'
+    this.childId=childId
+    this.editRoot=!childId
+    return this.render({force:true})
+  }
 
   _initializeApplicationOptions(options) {
     const item = options.document
@@ -76,14 +85,35 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         return {base,profile:rollProfile(skill.universal ? {id:health.id} : now,state),...adjusted(base,recipient,state.effects,context)}
       })
     }
+    const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
+    const buildView=playable && independentBuild(entry,independentHealth,
+      entryCard(entry,item.id,{sheet:record.sheet,packs:backup.contentPacks,state:record.play.root,editable:this.isEditable},state.effects),
+      cards,state,this.isEditable)
     const root = await sheetElement('item',{
       name:item.name,portrait:playable ? entry.entity?.art : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
-      universals:playable ? [stat('health','Health',base,adjusted(base,health,state.effects).total)] : [],
-      ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,points:entry.buildPoints ?? '—',
-      invested:entry.entity?.skills.reduce((n,s) => n+(s.buildPoints ?? 0),0),
-      groups:['Skills','Flaws'].map(title => ({title,openLabel:this.isEditable ? 'Edit '+title.slice(0,-1) : 'View details',entries:cards.filter(c => c.flaw === (title === 'Flaws'))}))
+      universals:playable ? [independentHealth] : [],
+      ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
+    if(playable) bindBuild(this,root,buildView,{markOwner:id=>id===entry.id ? item.actor : item,edit:(type,id)=>{
+      const key=type==='skill'?'skills':'flaws'
+      const child=entry.entity?.[key].find(s=>s.id===id)
+      const open=()=>this.openBuilder(id)
+      if(!this.isEditable) return open()
+      editBuildEntry({type,entry:child,packs:backup.contentPacks,subordinate:true,open:child && open,save:async next=>{
+        if(!item.isOwner) throw new Error('This Item is read-only.')
+        const stored=JSON.parse(item.system.portable)
+        stored.entry.entity ??= emptyIndependentBuild()
+        const list=stored.entry.entity[key]
+        const index=list.findIndex(s=>s.id===next.id)
+        if(child && (index<0 || JSON.stringify(list[index])!==JSON.stringify(child))) throw new Error('This entry changed. Reopen the editor to reconcile.')
+        if(child) list[index]=next
+        else list.push(next)
+        const portable=JSON.stringify(stored)
+        readItem({type:item.type,name:item.name,sort:item.sort,system:{portable}})
+        await item.update({'system.portable':portable})
+      }})
+    }})
     const sync = () => {
       for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
       if (list) syncList(root,this.expanded,this.queries.get(this.page) ?? '')
@@ -117,7 +147,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           await applyResource(state.ap === null ? item.actor : item,'ap',-1)
           if (state.ap === null) await this.render()
         }
-        if (data.mark) await setImprovement(item,children.find(s => s.id === data.mark),cards.find(c => c.id === data.mark).marked ? null : 'pending')
         if (data.resource) {
           control.disabled = true
           const parent = 'parentAp' in data
@@ -237,6 +266,9 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         rebuild()
       }))
     }
+    if (entry === root && this.document.actor && this.isEditable) parent.append(button('Remove Item',async()=>{
+      if (await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Remove Item'},content:'<p>Remove this Item and its subordinate data?</p>'})) await this.document.delete()
+    }))
     show()
     const save = parent.querySelector('[data-save]')
     save.replaceWith(button('Save build',async () => {
@@ -262,9 +294,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   }
 
   _replaceHTML({root,scroll},content) {
-    const state = captureSheetState(content.querySelector('.mutts-desk'))
-    content.replaceChildren(root)
-    restoreSheetState(root,state)
-    root.querySelector('.mutts-pane').scrollTop = scroll
+    replaceSheet(content,root,scroll)
   }
 }

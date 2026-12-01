@@ -1,3 +1,4 @@
+import { characterBuild, markControl } from './build-review.js'
 import './sheet.css'
 import { reference } from '../../apps/foundry/src/exchange.ts'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -35,7 +36,7 @@ function openSheet(next) {
   $('.chrome-title').textContent = owner ? 'Independent Skill sheet' : 'Actor sheet'
   $('.byline h1').textContent = name
   $('.byline .overline').textContent = owner ? 'Independent Skill' : 'Character'
-  $('.byline p').innerHTML = owner ? btn('← Mara Vale','parent') : 'Field surveyor · Flexible Basic Package'
+  $('.byline p').innerHTML = owner ? btn('← Mara Vale','parent') : 'Field surveyor · '+sheet.creationPackage
   $('.portrait').hidden = Boolean(owner)
   updateHeader()
   navigate(saved?.active ?? 'Combat',false)
@@ -52,7 +53,7 @@ $('#theme').onclick = () => theme(!document.documentElement.classList.contains('
 function updateHeader() {
   $('#universals').innerHTML = (owner ? [owner] : universals).map(s => {
     const { base, total } = readTotal(s)
-    return `<button class="universal" data-action="roll" data-id="${s.id}" title="Inspect or roll ${s.name}"><span class="stat-label">${owner ? icon('health') : icon(s.id)}${owner ? 'Health' : s.name}</span><b class="stat-value">${total}</b><small>Base ${base} · ${signed(total-base)}</small></button>`
+    return `<button class="universal" data-action="roll" data-id="${s.id}" title="Inspect or roll ${escape(s.name)}"><span class="stat-label">${owner ? icon('health') : icon(s.id)}${owner ? 'Health' : s.name}</span><b class="stat-value">${total}</b><small>Base ${base} · ${signed(total-base)}</small></button>`
   }).join('')
   const thresholds = limits()
   function meter(key, name, threshold, caption) {
@@ -86,17 +87,17 @@ function group(title, contents, count) {
 }
 function card(s) {
   const expanded = openSkills.has(s.id), passive = s.function === 'Passive', child = Boolean(s.entity)
-  const vals = readTotal(s), marked = state().improvement.some(i => i.skillId === s.id)
+  const vals = readTotal(s)
   const tracker = state().trackers.find(t => t.skillId === s.id)
   const counter = tracker ? `<div class="actions"><b>${tracker.count} / ${tracker.resetTo} charges</b>${btn('Spend charge','spend',s.id)}${btn('Restore charge','refill',s.id)}</div>` : ''
   const tags = s.tags.map(t => `<span class="tag">${t.category === 'Range' ? 'Range ' : ''}${tagDisplayName(t)}</span>`).join('')
-  return `<article class="skill ${expanded ? 'expanded' : ''}"><div class="row">
-    <button class="disclose" data-action="expand" data-id="${s.id}" aria-expanded="${expanded}">${icon('chevron')}<span><span class="skill-name">${s.name}${marked ? '<span aria-label="Improvement pending" title="Improvement pending">' + icon('mark') + '</span>' : ''}</span><span class="tags">${tags || '<small>Subordinate sheet</small>'}</span></span></button>
+  return `<article class="skill ${expanded ? 'expanded' : ''}"><div class="row">${markControl(s,state())}
+    <button class="disclose" data-action="expand" data-id="${s.id}" aria-expanded="${expanded}">${icon('chevron')}<span><span class="skill-name">${escape(s.name)}</span><span class="tags">${tags || '<small>Subordinate sheet</small>'}</span></span></button>
     <span class="total"><strong>${vals.total ?? '—'}</strong><small>${passive ? 'Static Mag.' : child ? 'Health' : 'Skill Total'}</small></span>
     ${passive ? btn('Inspect','expand',s.id,'minor') : child ? btn('Open','child',s.id,'minor') + btn('Scene','scene',s.id,'minor') : btn(icon('die') + 'Roll','roll',s.id,'roll')}</div>
-    ${expanded ? `<div class="skill-info"><p>${s.description}</p>${passive ? 'Static Magnitude ' + vals.total : notes(vals)}${counter}<div class="actions">${btn('Edit Skill','edit',s.id)}${btn(marked ? 'Clear Improvement' : 'Mark Improvement','mark',s.id)}</div></div>` : ''}</article>`
+    ${expanded ? `<div class="skill-info"><p>${escape(s.description)}</p>${passive ? 'Static Magnitude ' + vals.total : notes(vals)}${counter}<div class="actions">${btn('Edit Skill','edit',s.id)}</div></div>` : ''}</article>`
 }
-function title(name, right='') { return `<div class="heading"><h2>${name}</h2>${right}</div>` }
+function title(name, right='') { return `<div class="heading"><h2>${escape(name)}</h2>${right}</div>` }
 function groups() {
   if (active === 'Combat') return ['Action','Reaction','Passive'].map(fn => {
     const items = build().skills.filter(s => s.function === fn)
@@ -129,10 +130,14 @@ function page() {
     return group(kind + 's', `<p class="subtle">${effects[0].name} · Effective Magnitude <b>${Math.abs(modifier?.amount ?? 0)}</b></p>` + effects.map(e =>
       `<div class="box"><div class="source-title"><h3>${e.source}</h3><strong>${e.current}</strong></div><small>${e.static ? 'Static baseline ' + e.baseline : 'Temporary'} · ${e.active ? 'Enabled' : 'Disabled'}</small><div class="actions">${btn(e.active ? 'Disable source' : 'Enable source','toggle',e.id)}${e.static && e.current !== e.baseline ? btn('Restore baseline','restore',e.id) : ''}</div></div>`).join(''), effects.length)
   }).join('')
+  if (active === 'Build' && !owner && document.body.hasAttribute('data-build-review')) {
+    characterBuild(pane,{modal,dialog,refresh:()=>{ updateHeader(); $('.byline p').textContent='Field surveyor · '+sheet.creationPackage }})
+    return
+  }
   if (active === 'Build') {
     const budget = owner ? null : characterBudget(sheet)
-    pane.innerHTML = title(owner ? 'Independent build' : 'Character build') + (owner ? `<div class="box source-title"><div><b>${owner.name} · ${owner.buildPoints} BP</b><small>${build().skills.reduce((sum,skill) => sum + (skill.buildPoints ?? 0),0)} BP invested in subordinate Skills</small></div>${btn('Edit Independent','edit',owner.id)}</div>` : `<div class="box"><h3>${sheet.creationPackage}</h3><div class="pool">Universal BP remaining <b>${budget.universalRemaining}</b></div><div class="pool">General BP remaining <b>${budget.pools.remaining.general}</b></div><div class="pool">Available Flaw BP <b>${budget.pools.remaining.flaws}</b></div></div>`) +
-      group('Skills',build().skills.map(s => `<div class="box source-title"><div><b>${s.name}</b><small>${s.function} · ${s.buildPoints} BP</small></div>${btn('Edit Skill','edit',s.id)}</div>`).join(''),build().skills.length) + group('Flaws',build().flaws.map(f => `<div class="box source-title"><b>${escape(f.name)}</b>${btn('Edit Flaw','edit-flaw',f.id)}</div>`).join(''),build().flaws.length)
+    pane.innerHTML = title(owner ? 'Independent build' : 'Character build') + (owner ? `<div class="box source-title"><div><b>${escape(owner.name)} · ${owner.buildPoints} BP</b><small>${build().skills.reduce((sum,skill) => sum + (skill.buildPoints ?? 0),0)} BP invested in subordinate Skills</small></div>${btn('Edit Independent','edit',owner.id)}</div>` : `<div class="box"><h3>${sheet.creationPackage}</h3><div class="pool">Universal BP remaining <b>${budget.universalRemaining}</b></div><div class="pool">General BP remaining <b>${budget.pools.remaining.general}</b></div><div class="pool">Available Flaw BP <b>${budget.pools.remaining.flaws}</b></div></div>`) +
+      group('Skills',build().skills.map(s => `<div class="box source-title">${markControl(s,state())}<div><b>${escape(s.name)}</b><small>${s.function} · ${s.buildPoints} BP</small></div>${btn('Edit Skill','edit',s.id)}</div>`).join(''),build().skills.length) + group('Flaws',build().flaws.map(f => `<div class="box source-title"><b>${escape(f.name)}</b>${btn('Edit Flaw','edit-flaw',f.id)}</div>`).join(''),build().flaws.length)
   }
   if (active === 'Details' && owner) pane.innerHTML = title('Independent details') + `<label>Description<textarea id="description">${escape(descriptionDraft)}</textarea></label>${btn('Save description','save-description')}`
   if (active === 'Details' && !owner) pane.innerHTML = title('Character details') + `<div class="box"><h3>Description</h3><p>${sheet.description}</p><label>Session notes<textarea id="notes">${escape(notesDraft)}</textarea></label>${btn('Save notes','save-notes','','primary')}<p class="status" role="status"></p></div>`
@@ -148,7 +153,7 @@ function navigate(tab, remember = true) {
 }
 const dialog = $('#dialog')
 function modal(name, content) {
-  dialog.innerHTML = `<div class="heading"><h2 id="dialog-title">${name}</h2><button data-action="close" aria-label="Close dialog" title="Close dialog">${icon('close')}</button></div>${content}`
+  dialog.innerHTML = `<div class="heading"><h2 id="dialog-title">${escape(name)}</h2><button data-action="close" aria-label="Close dialog" title="Close dialog">${icon('close')}</button></div>${content}`
   if (!dialog.open) dialog.showModal()
 }
 function roll(s) {
@@ -226,6 +231,15 @@ document.addEventListener('input', event => {
   }
   if (event.target.id === 'notes') { notesDraft = event.target.value; $('.status').textContent = 'Unsaved changes' }
 })
+document.addEventListener('change', event => {
+  const id = event.target.dataset.improve
+  if (!id) return
+  const skill = entryById(id)
+  const scope = state()
+  if (!skill || scope.improvement.some(m => m.skillId === id && m.status === 'resolved')) return
+  scope.improvement = scope.improvement.filter(m => m.skillId !== id)
+  if (event.target.checked) scope.improvement.push({skillId:id,name:skill.name,status:'pending'})
+},true)
 document.addEventListener('click', event => {
   const b = event.target.closest('button')
   if (!b) return
@@ -248,10 +262,6 @@ document.addEventListener('click', event => {
     case 'expand':
       if (openSkills.has(id)) openSkills.delete(id); else openSkills.add(id)
       page(); document.querySelector(`[data-action="expand"][data-id="${id}"]`)?.focus(); break
-    case 'mark':
-      if (state().improvement.some(i => i.skillId === id)) state().improvement = state().improvement.filter(i => i.skillId !== id)
-      else state().improvement.push({skillId:id,name:s.name,status:'pending'})
-      page(); break
     case 'spend':
     case 'refill': {
       const tracker = state().trackers.find(t => t.skillId === id)
@@ -277,17 +287,17 @@ document.addEventListener('click', event => {
     case 'scene': showScene(id); break
     case 'save-description': owner.description = descriptionDraft; page(); break
     case 'prepare':
-      modal('Resource change', `<form id="change-form"><label>Recipient<select required><option value="">Choose an Actor</option><option>${owner?.name ?? 'Mara Vale'}</option></select></label><label>Resource<select name="resource"><option value="damage">Damage Value</option>${state().ap === null ? '' : '<option value="ap">Action Points</option>'}</select></label><label>Signed change<input required name="amount" type="number" step="1" value="1" min="-9999" max="9999"></label><button class="primary">Apply to preview</button></form>`)
+      modal('Resource change', `<form id="change-form"><label>Recipient<select required><option value="">Choose an Actor</option><option>${escape(owner?.name ?? 'Mara Vale')}</option></select></label><label>Resource<select name="resource"><option value="damage">Damage Value</option>${state().ap === null ? '' : '<option value="ap">Action Points</option>'}</select></label><label>Signed change<input required name="amount" type="number" step="1" value="1" min="-9999" max="9999"></label><button class="primary">Apply to preview</button></form>`)
       $('#change-form').onsubmit = e => {
         e.preventDefault()
         const form = e.target.elements, key = form.resource.value, delta = form.amount.valueAsNumber
         if (key === 'ap' && state().defeated && delta > 0) { modal('Action Points','<p>AP is unavailable while Defeated.</p>'); return }
-        changeResource(key,delta,owner); updateHeader(); modal('Change applied',`<p>${owner?.name ?? 'Mara Vale'} · ${key === 'ap' ? 'Action Points' : 'Damage Value'} ${signed(delta)}. Current value <b>${state()[key]}</b>.</p>`)
+        changeResource(key,delta,owner); updateHeader(); modal('Change applied',`<p>${escape(owner?.name ?? 'Mara Vale')} · ${key === 'ap' ? 'Action Points' : 'Damage Value'} ${signed(delta)}. Current value <b>${state()[key]}</b>.</p>`)
       }; break
   }
 })
 updateHeader()
-navigate('Combat')
+navigate(document.body.hasAttribute('data-build-review') ? 'Build' : 'Combat')
 
 // The sample Scene stores only placement and the owning Item's identity.
 const tokens = new Map()

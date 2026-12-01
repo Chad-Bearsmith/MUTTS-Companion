@@ -25,7 +25,7 @@ export function meter(key, name, value, thresholdName, threshold, options = {}) 
 
 export async function sheetElement(name, view) {
   const api = globalThis.foundry.applications.handlebars
-  partials ??= api.loadTemplates(Object.fromEntries(['identity','rail','list'].map(key =>
+  partials ??= api.loadTemplates(Object.fromEntries(['identity','rail','list','build','improvement'].map(key =>
     ['mutts-'+key,directory+key+'.hbs']))).catch(error => { partials = null; throw error })
   await partials
   const holder = document.createElement('div')

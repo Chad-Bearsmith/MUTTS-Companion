@@ -20,7 +20,7 @@ export function entryCard(entry, id, { sheet, packs, state, editable }, independ
   const breakdown = fixed ? cost.result ?? cost.message :
     ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')
   const mark = state.improvement.find(m => m.skillId === entry.id)
-  return {id, name:entry.name, fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
+  return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
@@ -81,13 +81,7 @@ export function actorView(actor, editable) {
   const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,cards,editable))
   const enemy = actor.type === 'enemy'
   const budget = enemy ? enemyBudget(sheet) : characterBudget(sheet)
-  const pools = budget && [
-    {name:'Universal BP remaining',value:budget.universalRemaining},
-    ...['expertise','defend'].filter(k => budget.caps[k]).map(k => ({name:k[0].toUpperCase()+k.slice(1)+' BP remaining',value:budget.pools.remaining[k]})),
-    {name:'General BP remaining',value:budget.pools.remaining.general},{name:'Available Flaw BP',value:budget.pools.remaining.flaws},
-    ...(budget.overBudget ? [{name:'Over budget',value:budget.overBudget}] : [])]
-  const buildGroups = ['Skills','Flaws'].map(title => ({title,openLabel:editable ? 'Edit '+title.slice(0,-1) : 'View details',entries:cards.filter(c => c.flaw === (title === 'Flaws'))}))
-  return {record,rollInputs,cards,budget,pools,buildGroups,name:actor.name,portrait:sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
+  return {record,rollInputs,cards,budget,name:actor.name,portrait:sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
     profile:enemy ? [sheet.enemyProfile?.tier,sheet.enemyProfile?.threat].filter(Boolean).join(' · ') : sheet.creationPackage,
     editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build','Details'],...railView(actor,record,state)}
 }

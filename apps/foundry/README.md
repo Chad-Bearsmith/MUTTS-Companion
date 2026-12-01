@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.3.0 adds redesigned Actor and Item sheets, Independent tokens, assisted chat cards and native Combat Tracker initiative on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
+Version 0.4.0 adds the approved Build interface to Character, Enemy and Independent sheets on Foundry VTT v14 Stable 12 (Build 370). Characters and enemies can move between Foundry and the Companion using single-character backups.
 
 ## Install in Foundry
 
@@ -12,9 +12,9 @@ To build locally, use Node 24 and the `zip` command. Run `npm ci` at the reposit
 
 For a new public version, update the package and manifest versions and the manifest’s versioned download URL. Build the system and commit its ZIP under `apps/foundry/releases/` with the updated manifest. Keep previously published ZIPs available at their original URLs.
 
-## Characters and Items in version 0.3.0
+## Characters and Items
 
-Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Advanced fields accept the portable JSON shape for custom Tags, a Flaw’s Bane and an Independent’s subordinate build.
+Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws.
 
 ## Use assisted play
 
@@ -50,7 +50,7 @@ The approved redesign is available in the development build for Foundry v14 Buil
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
-- **Build** manages the Actor’s package, Universal Skills, budgets and embedded Items. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save build** to commit a draft.
+- **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then record the resolution under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open full editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save build** to commit a draft.
 - Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save changes**.
 
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)

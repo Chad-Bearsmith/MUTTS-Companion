@@ -8,7 +8,9 @@ export function captureSheetState(root) {
   const opened = [...root.querySelectorAll('details[open]')].map(d => d.querySelector('summary')?.textContent)
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
-  return {values,opened,label,railScroll:root.querySelector('aside')?.scrollTop,caret:label ? [active.selectionStart,active.selectionEnd] : null}
+  const key=root.contains(active) && ['data-build-path','data-build-search','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
+  const focus=key && [key,active.getAttribute(key)]
+  return {values,opened,label,focus,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
 }
 
 export function restoreSheetState(root,state) {
@@ -16,7 +18,8 @@ export function restoreSheetState(root,state) {
   for (const input of root.querySelectorAll('input,textarea,select')) {
     const label = input.labels?.[0]?.firstChild.textContent
     if (state.values.has(label) && input.closest('[data-effects],[data-chat]')) input.value = state.values.get(label)
-    if (label && label === state.label && !input.closest('[hidden]')) {
+    const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] : label && label===state.label
+    if (focused && !input.closest('[hidden]')) {
       input.focus({preventScroll:true})
       if (state.caret[0] != null) input.setSelectionRange(...state.caret)
     }
@@ -24,6 +27,26 @@ export function restoreSheetState(root,state) {
   const rail = root.querySelector('aside')
   if (rail && state.railScroll != null) rail.scrollTop = state.railScroll
   for (const details of root.querySelectorAll('details')) details.open = state.opened.includes(details.querySelector('summary')?.textContent)
+}
+
+export function replaceSheet(content,root,scroll) {
+  const previous=content.querySelector('.mutts-desk')
+  const state=captureSheetState(previous)
+  const active=content.ownerDocument.activeElement
+  const path=active?.dataset.buildPath
+  const next=path && root.querySelector('[data-build-path="'+globalThis.CSS.escape(path)+'"]')
+  if(previous?.contains(active) && next && next.parentElement.moveBefore) {
+    // Number inputs do not expose a caret API. Keep their native editing session
+    // alive as the surrounding budget, totals and header update.
+    content.append(root)
+    next.parentElement.moveBefore(active,next)
+    if(active.value!==next.value && active.validity.valid) active.value=next.value
+    active.disabled=next.disabled
+    next.remove()
+    previous.remove()
+  } else content.replaceChildren(root)
+  restoreSheetState(root,state)
+  root.querySelector('.mutts-pane').scrollTop=scroll
 }
 
 export function syncList(panel, expanded, term) {

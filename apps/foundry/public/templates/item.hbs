@@ -4,12 +4,7 @@
     {{#if playable}}{{> mutts-rail}}{{/if}}
     <main class="mutts-pane">
       {{#if list}}{{> mutts-list list}}{{/if}}
-      {{#if buildOverview}}
-        <div class="heading"><h2>Independent build</h2></div>
-        <div class="box source-title"><div><b>{{name}} · {{points}} BP</b><small>{{invested}} BP invested in subordinate Skills</small></div><button type="button" data-edit-root>Edit Independent</button></div>
-        {{#each groups}}<div class="group"><div class="group-head"><h3>{{title}}</h3><span class="count">{{entries.length}}</span></div>
-          {{#each entries}}<div class="box source-title"><div><b>{{name}}</b><small>{{fn}} · {{points}} {{unit}}</small></div><button type="button" data-open="{{id}}">{{../openLabel}}</button></div>{{/each}}</div>{{/each}}
-      {{/if}}
+      {{#if buildOverview}}{{> mutts-build buildView}}{{/if}}
       <section data-body></section>
     </main>
   </div>

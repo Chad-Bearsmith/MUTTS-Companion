@@ -1,0 +1,47 @@
+:where(.mutts-desk) {
+.build-study section {margin-bottom:16px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--card)}
+.build-study .build-budget {background:var(--panel);border-top:3px solid var(--accent)}
+.build-study .build-cap,.build-switch,.build-entry {display:flex;align-items:center;gap:8px}
+.build-study .build-cap {justify-content:space-between;margin-bottom:10px}
+.build-study .build-cap h3 {font:600 17px Georgia,serif;margin:0}
+.build-study .build-cap select {width:auto;max-width:65%}
+.build-pools {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
+.build-pools>div+div {border-left:1px solid var(--line);padding-left:12px}
+.budget-figure {color:var(--muted);font-size:12px}
+.budget-figure strong {font:28px Georgia,serif;color:var(--ink)}
+.build-pools progress {display:block;width:100%;height:4px;accent-color:var(--accent);margin:4px 0}
+.build-universal {display:grid;grid-template-columns:minmax(92px,1fr) minmax(72px,.72fr) minmax(94px,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:7px 0}
+.build-universal>b,.build-universal label {display:flex;align-items:center;gap:6px;margin:0}
+.build-universal input {width:58px}
+.build-stat {font-size:11px;color:var(--muted)}
+.build-stat strong {font:600 19px Georgia,serif;color:var(--ink)}
+.build-stat small,.entry-name small {display:block}
+.build-entry {border-bottom:1px solid var(--line);padding:6px 0}
+.build-entry:not([hidden]):not(:has(~ .build-entry:not([hidden]))) {border:0}
+.build-entry>b:first-child,.build-entry .entry-name {margin-right:auto}
+.build-entry .entry-name {display:block;text-align:left;border:0;background:transparent;padding:2px}
+.build-study .marked,.build-switch [aria-pressed=true] {background:var(--soft);color:var(--accent);opacity:1}
+.build-study :is(button,select,input) {font-size:12px}
+@container(max-width:650px){.build-study section{padding:9px}.build-universal{grid-template-columns:1fr auto;gap:4px}.build-stat{grid-row:auto}.build-study .build-cap{flex-wrap:wrap}.build-pools{gap:6px}.build-entry{gap:4px}}
+}
+.mutts-desk .build-universal label {display:flex;gap:7px;margin:0}
+.mutts-desk .build-universal input {width:60px}
+.mutts-desk .build-study .build-budget {padding:10px 14px}
+.mutts-desk .build-study .build-cap {margin-bottom:6px}
+.mutts-desk .build-study .build-cap h3 {font:600 17px/1.25 Georgia,serif}
+.mutts-desk .build-study .budget-figure strong {font:600 26px/1.15 Georgia,serif}
+.mutts-desk .build-stat strong {font:600 21px/1.1 Georgia,serif}
+@container(max-width:650px){.mutts-desk .build-universal{grid-template-columns:repeat(2,minmax(0,1fr))}.mutts-desk .build-universal .build-mark{justify-self:start;white-space:normal}}
+.mutts-desk .improvement-check {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;flex-direction:column;gap:2px;margin:0;min-width:30px;min-height:32px;cursor:pointer}
+.mutts-desk .improvement-check input[type=checkbox] {appearance:auto;accent-color:var(--accent);width:18px;height:18px;padding:0;margin:0;cursor:pointer}
+.mutts-desk .improvement-check input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.mutts-desk .improvement-check small {font-size:10px;line-height:1.2}
+.mutts-desk .build-universal {grid-template-columns:48px minmax(85px,1fr) minmax(84px,.8fr) minmax(87px,.8fr)}
+.mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check {width:48px;justify-self:start}
+@container(max-width:650px){.mutts-desk .build-universal{grid-template-columns:42px 1fr auto}.mutts-desk .build-universal .build-stat{grid-column:2/-1}.mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check{width:42px}}
+.mutts-desk .improvement-check input[type=checkbox]::before,
+.mutts-desk .improvement-check input[type=checkbox]::after {content:none}
+.mutts-desk .build-study input {box-shadow:none}
+.mutts-desk .build-cap select[data-build-path="sheet.creationPackage"] {width:226px}
+
+.mutts-desk .build-study input::placeholder {color:revert;opacity:1}
