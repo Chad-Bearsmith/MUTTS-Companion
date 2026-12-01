@@ -9,8 +9,6 @@ const topics = [
 
 export function PlayReference() {
   return <section className="quick-rules" aria-label="Quick Rules">
-    <a href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing"
-      target="_blank" rel="noreferrer">MUTTS - Modular Universal Tag-based Tabletop System</a>
     {topics.map(({ title, icon, text }) => <article key={title} className="reading-pane">
       <h2><SheetIcon name={icon} />{title}</h2><p>{text}</p>
     </article>)}
