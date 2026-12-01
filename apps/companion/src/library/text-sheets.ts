@@ -39,8 +39,10 @@ function parseBlock(header: string, lines: string[], start: number): TextSheet {
   }
   const heading = rankedHeader.exec(header)
   const sheet = emptySheet()
-  if (heading) sheet.description = header
-  const result: TextSheet = { id: crypto.randomUUID(), name: (heading?.[3] ?? heading?.[1] ?? header).trim(), sheet, notes: [] }
+  const personalName = heading?.[3]
+  const name = personalName ? personalName.trim() + ' [' + heading[2] + ']' : header
+  if (personalName) sheet.description = header
+  const result: TextSheet = { id: crypto.randomUUID(), name, sheet, notes: [] }
   const printed: PrintedTotal[] = []
   const extra: string[] = []
   const preserve = (line: string, n: number) => {
@@ -72,7 +74,8 @@ function parseBlock(header: string, lines: string[], start: number): TextSheet {
     const amount = fixed ? magnitude?.[1] : title[1]
     if (amount === undefined || !Number.isSafeInteger(Number(amount))) { preserve(line, n); continue }
     const rank = labels.find(([, label]) => /\sRank$/i.test(label))
-    const entry = { id: crypto.randomUUID(), name: title[3].trim(), description: rank?.[1] ?? '', tags: [] as ManualTag[] }
+    const name = rank ? title[3].trim() + ' ' + rank[0] : title[3].trim()
+    const entry = { id: crypto.randomUUID(), name, description: '', tags: [] as ManualTag[] }
     // Preserve any unexpected prose outside the recognized fields.
     const remainder = text.slice(prefix.length).replace(brackets, '').replace(/\bMagnitude\s+\d+\b/i, '').replace(/[\s–—-]/g, '')
     if (remainder) preserve(line, n)
