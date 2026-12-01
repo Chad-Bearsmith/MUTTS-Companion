@@ -1,3 +1,4 @@
+import {tagLabel,tagChips} from './skill-tags.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { editBuildEntry } from './build-entry.js'
@@ -89,7 +90,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       entryCard(entry,item.id,{sheet:record.sheet,state:record.play.root,editable:this.isEditable},state.effects),
       cards,state,this.isEditable)
     const root = await sheetElement('item',{
-      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
+      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,functionTag:playable && entry.function,tags:entry.tags.map(tagLabel),
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
       universals:playable ? [independentHealth] : [],
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
@@ -206,13 +207,14 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const fixed = statistics(entry,backup).fixed
     const manualKey = fixed ? 'magnitude' : 'total'
     parent.innerHTML = await globalThis.foundry.applications.handlebars.renderTemplate('systems/mutts/templates/builder.hbs',{
-      entry,kind:entry.function ?? 'Flaw',heading:entry === root ? 'Build' : entry.name,subordinate:entry !== root,
+      entry,heading:entry === root ? 'Build' : entry.name,subordinate:entry !== root,
       functions:entry.function && skillFunctions.filter(fn => entry === root || fn !== 'Independent'),
       pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,points:entry[pointsKey],
       manualLabel:fixed ? 'Manual Static Magnitude' : 'Manual Skill Total',manualKey,manual:entry[manualKey]
     })
     const summary = parent.querySelector('.mutts-build-summary')
     const show = () => {
+      parent.querySelector('[data-tag-preview]').replaceChildren(tagChips(entry.function ?? 'Flaw',entry.tags.map(tagLabel)))
       const {cost,label,value,lines,message,approval} = statistics(entry,backup)
       summary.textContent = 'Tag Cost '+(cost ?? '—')+' · '+label+' '+(value ?? '—')+(this.dirty ? ' · Unsaved changes' : '')
       const breakdown = parent.querySelector('[data-cost]')
@@ -265,7 +267,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       allowance.oninput = () => { entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber; touched() }
       for (const list of ['skills','flaws']) for (const child of entry.entity[list]) {
         const line = el('div')
-        line.append(button(child.name,() => { this.childId = child.id; this.render() }),button('Remove From Draft',() => {
+        line.append(button(child.name,() => { this.childId = child.id; this.render() }),tagChips(child.function ?? 'Flaw',child.tags.map(tagLabel)),button('Remove From Draft',() => {
           entry.entity[list] = entry.entity[list].filter(s => s !== child); rebuild()
         }))
         sub.append(line)

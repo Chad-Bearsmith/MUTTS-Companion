@@ -1,3 +1,4 @@
+import {tagLabel} from './skill-tags.js'
 import { rollProfile } from './chat-card.js'
 import { characterBudget, enemyBudget } from '@mutts/core/library/build-profile'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
@@ -20,13 +21,13 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
   const breakdown = fixed ? cost.result ?? cost.message :
     ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')
   const mark = state.improvement.find(m => m.skillId === entry.id)
-  return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
+  return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
     spend:editable && !fixed && !independent && !result?.profile?.costs?.some(c=>c.kind==='ap') ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
     tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag =>
-      (flaw && tag.category ? tag.category+' · ' : tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag)),
+      flaw && tag.category ? tag.category+' · '+tagDisplayName(tag) : tagLabel(tag)),
     trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending', counters:state.trackers.filter(t => t.skillId === entry.id) }
 }

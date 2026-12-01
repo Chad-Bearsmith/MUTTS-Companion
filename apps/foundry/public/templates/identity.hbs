@@ -1,6 +1,6 @@
 <header class="identity mutts-identity">
   {{#if canEditArt}}<button type="button" class="art-button" data-art aria-label="Change Portrait" title="Change Portrait">{{#if portrait}}<img class="portrait" src="{{portrait}}" alt=""><span class="initials"></span>{{else}}<span class="initials">{{initial}}</span>{{/if}}<span aria-hidden="true" class="art-pencil">✎</span></button>{{else}}{{#if portrait}}<img class="portrait" src="{{portrait}}" alt="Portrait of {{name}}">{{/if}}{{/if}}
-  <div class="byline"><span class="overline">{{kind}}</span><h1>{{name}}</h1>
+  <div class="byline">{{#if kind}}<span class="overline">{{kind}}</span>{{/if}}<h1>{{name}}</h1>{{#if functionTag}}{{> mutts-tags}}{{/if}}
     {{#if parentName}}<p><button type="button" data-owner>← {{parentName}}</button></p>{{else}}{{#if profile}}<p>{{profile}}</p>{{/if}}{{/if}}
     {{#if canEditArt}}<button class="scene-control" type="button" data-action="end-scene">End Scene/Combat</button>{{/if}}
   </div>

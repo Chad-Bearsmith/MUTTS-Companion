@@ -1,3 +1,4 @@
+import {tagLabel,tagChips} from './skill-tags.js'
 // The ledger edits common fields. Its full editor handles Tags, bindings and nested builds.
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -12,7 +13,7 @@ export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const form=el('form')
   const name=field(form,'Name',entry?.name)
   name.required=true
-  const fn=!entry && !flaw && choose(form,'Function',skillFunctions.filter(k=>!subordinate || k!=='Independent').map(k=>[k,k]))
+  const fn=!entry && !flaw && choose(form,'Function Tag',skillFunctions.filter(k=>!subordinate || k!=='Independent').map(k=>[k,k]))
   const pointsKey=flaw?'flawPoints':'buildPoints'
   const points=field(form,flaw?'Flaw Points':'Build Points',entry ? entry[pointsKey] : 0,'number')
   const description=field(form,'Description',entry?.description,'textarea')
@@ -38,10 +39,13 @@ export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const summary=el('p')
   const submit=el('button','Save '+kind)
   submit.className='primary'
-  form.append(el('small',entry?.tags.map(tagDisplayName).join(' · ')),summary,submit)
+  const preview=el('div')
+  form.append(preview,summary,submit)
   if(open) form.append(button('Open Full Editor',async()=>{await open();dialog.close()}))
   function estimate() {
-    const cost=(flaw?flawCost:skillCost)(reference,candidate())
+    const next=candidate()
+    preview.replaceChildren(tagChips(next.function ?? 'Flaw',next.tags.map(tagLabel)))
+    const cost=(flaw?flawCost:skillCost)(reference,next)
     summary.textContent='Tag Cost '+(cost.total ?? '—')+' · '+(cost.result ?? cost.message ?? '')
   }
   form.oninput=estimate

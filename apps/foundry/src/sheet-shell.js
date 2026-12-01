@@ -31,7 +31,7 @@ export async function sheetElement(name, view) {
     view.initial=[...view.name][0]
   }
   const api = globalThis.foundry.applications.handlebars
-  partials ??= api.loadTemplates(Object.fromEntries(['identity','rail','list','build','improvement','details'].map(key =>
+  partials ??= api.loadTemplates(Object.fromEntries(['identity','tags','rail','list','build','improvement','details'].map(key =>
     ['mutts-'+key,directory+key+'.hbs']))).catch(error => { partials = null; throw error })
   await partials
   const holder = document.createElement('div')

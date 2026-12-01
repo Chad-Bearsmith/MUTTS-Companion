@@ -8,13 +8,13 @@
     {{#if title}}<div class="group-head"><h3>{{title}}</h3><span class="count">{{entries.length}}</span></div>{{/if}}
     {{#each entries}}
     {{#if flaw}}<article class="box" data-filter="{{filter}}"><div class="source-title"><h3>{{name}}</h3><b>Static Magnitude {{value}}</b></div><p>{{description}}</p>
-      <div class="tags">{{#each tags}}<span class="tag">{{this}}</span>{{/each}}</div><small>{{points}} Flaw Points · Tag Cost {{cost}}</small>
+      {{> mutts-tags}}<small>{{points}} Flaw Points · Tag Cost {{cost}}</small>
       <div class="actions"><button type="button" data-open="{{id}}">{{../openLabel}}</button></div></article>
     {{else}}
     <article class="skill" data-filter="{{filter}}" {{#if independent}}draggable="true" data-independent="{{id}}"{{/if}}>
       <div class="row">{{> mutts-improvement}}
         <button type="button" class="disclose" data-expand="{{id}}" aria-expanded="false"><i data-icon="chevron"></i><span><span class="skill-name">{{name}}</span>
-        <span class="tags">{{#each tags}}<span class="tag">{{this}}</span>{{else}}{{#if independent}}<small>Subordinate Sheet</small>{{/if}}{{/each}}</span></span></button>
+        {{> mutts-tags}}</span></button>
         <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
         {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open="{{id}}">Open</button><button type="button" class="minor" data-place="{{id}}" title="Place Token at View Center">Scene</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
       </div>

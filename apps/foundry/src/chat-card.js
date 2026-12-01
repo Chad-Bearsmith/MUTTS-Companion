@@ -1,3 +1,4 @@
+import {tagChips,tagLabel} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
 import { effectTagTarget } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
@@ -40,7 +41,7 @@ export function rollProfile(entry, state) {
     }
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
-  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tagLabel),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
     innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
@@ -83,13 +84,23 @@ export function resourceView(label,name,delta) {
   card.append(change,line('Recipient',name))
   return card
 }
-export function rollView(r) {
-  const card = frame(r.fn+' Roll',r.name)
-  if (r.tags.length) {
-    const tags = block('div','mc-tags')
-    for (const tag of r.tags) tags.append(el('span',tag))
-    card.append(tags)
+export function rollView(r,identity=r.identity) {
+  const card=block('article','mutts-chat')
+  const header=block('header','mc-roll-header')
+  const names=el('div')
+  if(identity?.name)names.append(block('h3','mc-roller',identity.name))
+  names.append(block('div','mc-skill-name',r.name))
+  header.append(names)
+  if(identity?.portrait){
+    const image=block('img','mc-portrait')
+    image.alt=''
+    image.addEventListener('error',()=>image.remove(),{once:true})
+    image.src=identity.portrait
+    header.append(image)
   }
+  card.append(header)
+  const tags=tagChips(r.fn,r.tags??[])
+  if(tags.childElementCount){tags.classList.add('mc-tags');card.append(tags)}
   const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))
   const status = el('div')

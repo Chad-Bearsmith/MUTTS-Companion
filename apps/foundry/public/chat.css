@@ -44,3 +44,16 @@
 .mutts-chat .mc-payment label {grid-column:1/-1;display:flex;align-items:center;gap:.5rem}
 .mutts-chat .mc-payment select {flex:1;min-width:0}
 .mutts-chat .mc-payment button {grid-column:1/-1}
+
+.chat-message.mutts-identified-roll > .message-header .message-sender {display:none}
+.chat-message.mutts-identified-roll > .message-header .message-metadata {margin-inline-start:auto}
+.mutts-chat .mc-roll-header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mutts-chat .mc-roll-header > div {min-width:0}
+.mutts-chat .mc-roller {margin:0 0 3px;padding:0;border:0;font:700 21px/1.1 Georgia,serif;color:#784b1f}
+.theme-dark .mutts-chat .mc-roller {color:#f5ca92}
+.mutts-chat .mc-skill-name {font:600 15px/1.2 system-ui,sans-serif}
+.mutts-chat .mc-portrait {display:block;flex:none;width:46px;height:46px;object-fit:cover;border:1px solid var(--mc-line);border-radius:5px}
+.mutts-tag-row {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+:is(.mutts-chat,.mutts-desk,.mutts-prompt) .mutts-tag-row .tag {display:inline-block;padding:2px 6px;border-radius:4px;background:var(--mc-chip,var(--panel));font:550 11px/1.45 system-ui,sans-serif;color:inherit}
+:is(.mutts-chat,.mutts-desk,.mutts-prompt) .mutts-tag-row .mutts-function-tag {background:#efdfbf;color:#603e11;font-weight:700}
+:is(.theme-dark,.dark) :is(.mutts-chat,.mutts-desk,.mutts-prompt) .mutts-tag-row .mutts-function-tag,.mutts-prompt.theme-dark .mutts-tag-row .mutts-function-tag {background:#483c2c;color:#f4d7a6}

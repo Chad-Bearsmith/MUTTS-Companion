@@ -45,3 +45,4 @@
 .mutts-desk .build-cap select[data-build-path="sheet.creationPackage"] {width:226px}
 
 .mutts-desk .build-study input::placeholder {color:revert;opacity:1}
+.build-entry .entry-name .mutts-tag-row {display:flex;margin-top:2px}

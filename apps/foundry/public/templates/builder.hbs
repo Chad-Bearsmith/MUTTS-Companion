@@ -1,4 +1,4 @@
-<header class="mutts-builder-heading"><div><small>{{kind}}</small><h2>{{heading}}</h2></div><button type="button" data-save>Save Build</button></header>
+<header class="mutts-builder-heading"><div><h2>{{heading}}</h2></div><button type="button" data-save>Save Build</button></header>
 <p class="mutts-build-summary" aria-live="polite"></p>
 <details><summary>Cost Breakdown</summary><div data-cost></div></details>
 <label data-approval hidden><input type="checkbox">GM-Approved Negative Tag Cost</label>
@@ -10,5 +10,6 @@
   <label>{{manualLabel}}<input type="number" min="0" step="1" data-key="{{manualKey}}" value="{{manual}}"></label>
   <label class="mutts-full">Description<textarea data-key="description">{{entry.description}}</textarea></label>
 </div>
+<div data-tag-preview></div>
 <div data-independent-build></div>
 <div data-tags></div>

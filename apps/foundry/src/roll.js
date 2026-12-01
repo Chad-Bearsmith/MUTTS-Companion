@@ -1,3 +1,4 @@
+import {snapshotIdentity} from './roll-identity.js'
 import { preparePayment } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
@@ -26,7 +27,8 @@ export async function markCritical(document,snapshot) {
   }
 }
 
-export function cardData(snapshot,speaker) {
+export function cardData(snapshot,speaker,roller) {
+  snapshot.identity=snapshotIdentity(roller,speaker.alias)
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
@@ -99,12 +101,12 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     else if(stamina)snapshot.skipAP=true
     await preparePayment(snapshot,(!turn && !recovery && !untrained)?casterCombats(roller.uuid):[])
     if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
-    const speaker=globalThis.ChatMessage.getSpeaker({actor})
+    const speaker=globalThis.ChatMessage.getSpeaker({actor,...(roller.documentName==='Item' && {alias:roller.name})})
     if(turn||recovery){
       const combatant=turn?requireTurn(turn):recovery.validate()
       if(turn)snapshot.apTurn=turn
       if(recovery)snapshot.healthTurn={...recovery.turn,doc:roller.uuid,key:recovery.key}
-      const data=await roll.toMessage({...cardData(snapshot,speaker),_id:id},{create:false,...(combatant?.hidden && {messageMode:'gm'})})
+      const data=await roll.toMessage({...cardData(snapshot,speaker,roller),_id:id},{create:false,...(combatant?.hidden && {messageMode:'gm'})})
       const message=await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
       if(message && snapshot.critical && snapshot.improvement==='Unmarked'){
         await markCritical(markTarget,snapshot)
@@ -112,7 +114,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       }
     }else{
       if(!untrained)await markCritical(markTarget,snapshot)
-      await roll.toMessage(cardData(snapshot,speaker))
+      await roll.toMessage(cardData(snapshot,speaker,roller))
     }
     dialog.close()
   })

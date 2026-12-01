@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.13.0
+
+Roll cards identify Actors and Independents by name and portrait. Shared Function Tag styling connects the roll to its Skill on sheets and in editors.
+
 ### Foundry 0.12.1
 
 Companion character and library imports use embedded portraits for native Actor and prototype token art. Library updates preserve local artwork overrides.

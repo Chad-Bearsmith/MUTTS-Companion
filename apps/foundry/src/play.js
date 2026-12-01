@@ -1,3 +1,4 @@
+import {visibleIdentity} from './roll-identity.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
@@ -346,7 +347,9 @@ export function registerCards() {
     const rolled = message.getFlag('mutts','rolledSkill')
     const r = message.getFlag('mutts','rollCard')
     if (r && typeof rolled === 'string') {
-      const card = rollView(r)
+      const identity=visibleIdentity(r,message)
+      const card = rollView(r,identity)
+      if(identity.name)element.classList.add('mutts-identified-roll')
       if(r.payment)card.append(paymentView(message,r))
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))

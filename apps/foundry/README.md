@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.12.1 uses imported Companion portraits for native Actor and token artwork.
+Version 0.13.0 identifies the roller on Skill cards and displays Function Tags alongside other Tags throughout the Foundry sheets.
 
 ## Install in Foundry
 
@@ -70,6 +70,8 @@ These sheets support Foundry v14 Build 370.
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)
 
 ### Roll cards in chat
+
+Roll cards show the roller’s name above the Skill and their portrait when available. A subordinate Skill roll names its Independent. The message keeps its Foundry speaker link, timestamp and visibility. Function Tags appear first in the Tag row on cards, sheets and editors.
 
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
