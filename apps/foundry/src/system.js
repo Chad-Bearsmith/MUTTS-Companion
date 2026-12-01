@@ -1,3 +1,4 @@
+import { registerFitName } from './fit-name.js'
 import { newArtwork } from './import-art.js'
 import { registerTurns } from './turns.js'
 import { registerInitiative } from './initiative.js'
@@ -54,6 +55,7 @@ class PortableModel extends foundry.abstract.TypeDataModel {
 }
 
 Hooks.once('init', () => {
+  registerFitName()
   registerInitiative()
   registerTurns()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {

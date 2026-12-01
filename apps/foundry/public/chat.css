@@ -47,11 +47,14 @@
 
 .chat-message.mutts-identified-roll > .message-header .message-sender {display:none}
 .chat-message.mutts-identified-roll > .message-header .message-metadata {margin-inline-start:auto}
-.mutts-chat .mc-roll-header {display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mutts-chat .mc-roll-header > div {min-width:0}
-.mutts-chat .mc-roller {margin:0 0 3px;padding:0;border:0;font:700 21px/1.1 Georgia,serif;color:#784b1f}
-.theme-dark .mutts-chat .mc-roller {color:#f5ca92}
-.mutts-chat .mc-skill-name {font:600 15px/1.2 system-ui,sans-serif}
+.mutts-chat .mc-roll-header {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mutts-chat .mc-roll-header > div {min-width:0;flex:1}
+/* Keep the two identity lines distinct even in themes with chat-wide font rules. */
+.mutts-chat {--mc-roller-ink:#784b1f}
+.theme-dark .mutts-chat {--mc-roller-ink:#f5ca92}
+.mutts-chat .mc-roll-header .mc-roller {--name-min-size:18px;margin:0 0 3px;padding:0;border:0;font:700 23px/1.08 Georgia,"Times New Roman",serif !important;color:var(--mc-roller-ink) !important}
+.mutts-chat .mc-roll-header .mc-skill-name {--name-min-size:14px;font:600 16px/1.2 system-ui,sans-serif !important;color:var(--mc-ink) !important}
+.mutts-chat .mc-roll-header mutts-fit-name {font-family:inherit !important;color:inherit !important}
 .mutts-chat .mc-portrait {display:block;flex:none;width:46px;height:46px;object-fit:cover;border:1px solid var(--mc-line);border-radius:5px}
 .mutts-tag-row {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
 :is(.mutts-chat,.mutts-desk,.mutts-prompt) .mutts-tag-row .tag {display:inline-block;padding:2px 6px;border-radius:4px;background:var(--mc-chip,var(--panel));font:550 11px/1.45 system-ui,sans-serif;color:inherit}

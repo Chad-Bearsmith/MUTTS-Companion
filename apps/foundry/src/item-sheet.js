@@ -90,7 +90,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       entryCard(entry,item.id,{sheet:record.sheet,state:record.play.root,editable:this.isEditable},state.effects),
       cards,state,this.isEditable)
     const root = await sheetElement('item',{
-      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,functionTag:playable && entry.function,tags:entry.tags.map(tagLabel),
+      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : null,
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
       universals:playable ? [independentHealth] : [],
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView

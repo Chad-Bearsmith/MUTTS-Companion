@@ -84,12 +84,17 @@ export function resourceView(label,name,delta) {
   card.append(change,line('Recipient',name))
   return card
 }
+function rollName(tag, cls, name) {
+  const heading = block(tag, cls)
+  heading.append(el('mutts-fit-name', name))
+  return heading
+}
 export function rollView(r,identity=r.identity) {
   const card=block('article','mutts-chat')
   const header=block('header','mc-roll-header')
   const names=el('div')
-  if(identity?.name)names.append(block('h3','mc-roller',identity.name))
-  names.append(block('div','mc-skill-name',r.name))
+  if(identity?.name) names.append(rollName('h3','mc-roller',identity.name))
+  names.append(rollName('div','mc-skill-name',r.name))
   header.append(names)
   if(identity?.portrait){
     const image=block('img','mc-portrait')

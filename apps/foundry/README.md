@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.13.0 identifies the roller on Skill cards and displays Function Tags alongside other Tags throughout the Foundry sheets.
+Version 0.13.1 restores the Independent Skill label above the sheet name. Sheet names and both names on roll cards fit on a single line each. Hover over or focus a shortened name to read it in full.
 
 ## Install in Foundry
 
