@@ -70,7 +70,6 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await page.reload()
   await expect(page.getByRole('button', { name: 'Decrease Damage Value', exact: true })).toBeDisabled()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
-  await page.getByText('Session Actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Decrease Damage Value', exact: true }).click()

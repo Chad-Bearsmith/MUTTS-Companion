@@ -324,7 +324,7 @@ export function App() {
                       }
                       throw failure
                     }
-                  }} />} onFinish={async apply => { await finishSession(active, apply) }}
+                  }} />}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}

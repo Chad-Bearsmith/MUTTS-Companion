@@ -3,6 +3,7 @@ import { confirmAction } from './confirm-action'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
 import { pendingImprovements } from '../library/session-improvement'
 import { PlaySheet } from './PlaySheet'
+import { CleanupButton } from './PlayControls'
 import type { SessionChange } from '../library/session-improvement'
 import type { SummaryFields } from './sheet-display'
 import { NativeFields } from './NativeFields'
@@ -401,7 +402,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   independentId?: string
   path?: string
   entryId?: string
-  onFinish?: (base: Character, change: SessionChange) => Promise<Character>
+  onFinish: (base: Character, change: SessionChange) => Promise<Character>
   onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<void>
   onCancel: (reload: boolean, destination?: string) => Promise<void>
   onDirtyChange: Change<boolean>
@@ -568,7 +569,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
 
   const playDraft = draftPlay ?? emptyPlay()
   async function finish(apply: SessionChange) {
-    if (!onFinish || saving) return
+    if (saving) return
     setSaving(true)
     try {
       const next = apply(sheet, playDraft)
@@ -584,9 +585,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     } finally { setSaving(false) }
   }
   const marks = pendingImprovements(sheet, playDraft).filter(mark => !independent || mark.owner === independent.id)
-  const improvements = <div className="panel sheet-fields" id="build-improvements" tabIndex={-1}><h2>Improvements</h2>
-    {marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>)}
-  </div>
   const matches = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase())
   const visibleSkills = skills.filter(skill => names.editingId === skill.id || (matches(skill.name) && (!functionFilter || skill.function === functionFilter)))
   const visibleFlaws = flaws.filter(flaw => names.editingId === flaw.id || matches(flaw.name))
@@ -680,7 +678,16 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       }
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView sections={entryId === 'profile' ? [] : focusedKind ? [focusedKind] : ['character:profile', 'enemy', 'universal', ledger, 'settings']} lists={lists} standard={{
+        <SheetLayoutView sections={entryId === 'profile' ? ['art', 'cleanup'] : focusedKind ? [focusedKind, 'cleanup'] :
+          ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings', 'art']} lists={lists} standard={{
+        cleanup: (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-improvements">
+          <header className="ledger-head"><h2 id="build-improvements">Improvements</h2>
+            {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
+          </header>
+          {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
+        </section>,
+        art: entryId === 'profile' ? <section className="panel sheet-fields" aria-label="Identity and art">{profileFields}</section> :
+          <details className="sheet-item"><summary>Identity &amp; Art</summary><div className="sheet-fields">{profileFields}</div></details>,
         enemy: (nativeFields) => !independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
         'character:profile': (nativeFields) => !independent && !isEnemy(sheet.sheetType) && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
@@ -787,9 +794,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           </>} />
         </section>,
         }} />
-        {entryId === 'profile' ? <section className="panel sheet-fields" aria-label="Identity and art">{profileFields}</section> :
-          !focusedKind && <details className="sheet-item"><summary>Identity &amp; Art</summary><div className="sheet-fields">{profileFields}</div></details>}
-        {!focusedKind && entryId !== 'profile' && marks.length > 0 && improvements}
       </fieldset>
       <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small>{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
         <button className="primary-button" disabled={saving || conflict || artLoading}>{saving ? 'Saving…' : dirty ? 'Save Sheet' : 'Done'}</button>
@@ -801,6 +805,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   if (!path) return editor
   return <div inert={saving}><PlaySheet character={{ ...base, name, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
-    onFinish={onFinish && finish}
+    onEndScene={finish}
     onChange={async change => { setDraftPlay(current => change(current ?? emptyPlay())) }}>{editor}</PlaySheet></div>
 }

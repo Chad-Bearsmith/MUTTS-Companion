@@ -16,6 +16,10 @@
 .sheet-identity>div>small,.stat-name {font:700 .72rem/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .sheet-identity h1 {font:500 clamp(1.95rem,4vw,3rem)/1.12 Georgia,serif;overflow-wrap:anywhere;margin:.1rem 0}
 .sheet-identity p {margin:0;color:var(--muted)}
+.sheet-identity .secondary-button {margin-top:.3rem;padding:.3rem .65rem;font-size:.83rem;max-width:100%}
+@media (hover:hover) and (pointer:fine) {
+  .sheet-identity .secondary-button {min-height:32px}
+}
 .sheet-identity .universal-strip {align-self:stretch;align-items:start;max-width:50%;gap:.5rem}
 .sheet-identity .universal-value {text-align:start}
 .sheet-identity .universal-value h3 {display:grid;gap:.1rem;text-align:start}
@@ -170,32 +174,10 @@
 .sheet-tabs a[aria-current=page] {background:var(--tint);color:var(--accent);border-color:var(--accent)}
 .sheet-tabs .sheet-icon {width:16px;height:16px;flex:none}
 .sheet-section-head {
-  position:relative;display:flex;align-items:center;justify-content:space-between;gap:.55rem;
-  min-height:3.35rem;border-bottom:1px solid var(--line);margin:0 0 .2rem;padding:.3rem 0 .45rem
+  display:flex;align-items:center;min-height:2.8rem;border-bottom:1px solid var(--line);margin:0 0 .2rem;padding:.3rem 0 .45rem
 }
 .sheet-desk .sheet-section-head h2 {font:500 clamp(1.52rem,3.4vw,2.05rem)/1.12 var(--serif)}
-.sheet-cleanup {display:block;flex:none}
-.sheet-cleanup>details>summary {
-  list-style:none;display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.45rem .7rem;
-  cursor:pointer;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--accent);font:650 .84rem/1.2 system-ui
-}
-:is(.sheet-cleanup,.ledger-entry,.standard-skills) summary::-webkit-details-marker {display:none}
-.sheet-cleanup summary .sheet-icon:last-child {width:13px;height:13px}
-.sheet-cleanup details[open]>summary {background:var(--tint);border-color:var(--accent)}
-.sheet-cleanup details[open]>summary .sheet-icon:last-child {transform:rotate(180deg)}
-.session-choices {
-  position:absolute;right:0;top:calc(100% - .2rem);z-index:3;display:grid;gap:0;width:min(20rem,100%);
-  border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;background:var(--surface);padding:.28rem;
-  box-shadow:0 .6rem 1.6rem #19121b29
-}
-.session-choices button {width:100%;display:grid;grid-template-columns:1.4rem 1fr;gap:.55rem;align-items:start;
-  border:0;border-radius:4px;background:transparent;color:var(--ink);padding:.65rem;text-align:start;min-height:44px}
-.session-choices button+button {border-top:1px solid var(--line)}
-.session-choices button:is(:hover,:focus-visible) {background:var(--wash)}
-.session-choices .sheet-icon {margin-top:.2rem;color:var(--accent)}
-.session-choices b,.session-choices small {display:block}
-.session-choices b {font:650 .96rem/1.3 system-ui}
-.session-choices small {font:.81rem/1.38 system-ui;color:var(--muted);margin-top:.2rem}
+:is(.ledger-entry,.standard-skills) summary::-webkit-details-marker {display:none}
 .sheet-desk .standard-skills {padding:.15rem 0 .65rem}
 .sheet-group>h3 .group-count {font-size:.65rem}
 .entry-title,.ledger-name {overflow-wrap:anywhere;min-width:0}
@@ -216,8 +198,7 @@
   .sheet-tabs a {grid-column:span 3;flex-direction:column;gap:3px;font-size:.74rem;padding:4px 0;min-height:44px;line-height:1.1}
   .sheet-tabs a:nth-child(n+5),.sheet-tabs[data-independent] a {grid-column:span 4}
   .sheet-tabs .sheet-icon {display:block;width:15px;height:15px}
-  .sheet-section-head {min-height:3.2rem;padding:.15rem 0 .35rem}
-  .sheet-cleanup>details>summary {font-size:.75rem;gap:.28rem;padding:.35rem .45rem}
+  .sheet-section-head {padding:.15rem 0 .35rem}
 }
 @media(orientation:landscape) and (max-height:35rem) and (min-width:37rem) {
   .sheet-tabs {display:flex}

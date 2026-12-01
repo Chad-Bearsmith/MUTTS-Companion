@@ -16,7 +16,7 @@ import { authoredModifier, conditionId, effectiveThresholds, isEffectActive, mod
 import type { ModifiedTotal, ModifierSkill } from '@mutts/core/library/skill-totals'
 import { conditionChoices, Conditions, ImprovementMark, PlayCounters } from './EffectAndCounters'
 import type { EditEntity } from './EffectAndCounters'
-import { PlayCleanup, PlayControls } from './PlayControls'
+import { CleanupButton, PlayControls } from './PlayControls'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions } from '@mutts/core/domain/sheet'
 import type { IndependentSkill, ManualTag, Skill } from '@mutts/core/domain/sheet'
@@ -117,13 +117,13 @@ function SkillDetails({ skill, tags, values, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onFinish }: {
+export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onEndScene }: {
   path?: string
   screen?: string
   children?: ReactNode
   identityEditor?: ReactNode
   heading?: string
-  onFinish?: (change: SessionChange) => Promise<void>
+  onEndScene?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
   onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
@@ -192,7 +192,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const searchText = filter.trim().toLocaleLowerCase()
   const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), onAdded: () => setEffectsView('All'), state, edit, targets, bindings, sources, catalog: conditionChoices, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
-  const cleanup = !independent && <PlayCleanup key={tab} applyScene={editingBuild ? onFinish : undefined} onFinish={onFinish} play={play} sheet={sheet} save={onChange} revision={character.revision} />
   const showEffect = (effect: EntityPlay['effects'][number]) => !path || effectsView === 'All' ||
     (effectsView === 'Active') === isEffectActive(effect)
   const lists: SheetListRenderers = {
@@ -380,7 +379,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       {art && <img src={art} alt="" />}
       <div><small>{independent ? 'Independent Skill' : sheetTypeName(sheet.sheetType)}</small>
         <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
-        {!independent && <p>{isEnemy(sheet.sheetType) ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>}
+        {!independent && <>
+          <p>{isEnemy(sheet.sheetType) ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>
+          <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
+            onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />
+        </>}
       </div>
       {editingBuild ? <dl className="build-resource-snapshot" aria-label="Resources">
         <div><dt>Health</dt><dd>{shownHealth.total ?? '—'}</dd></div>
@@ -395,7 +398,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     {!editingBuild && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
-    <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2>{cleanup}</header>
+    <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>
     {tab === 'Effects' && state.effects.length > 0 && <div className="mode-strip" role="group" aria-label="Show effects">
       {['All', 'Active', 'Inactive'].map(view => <button type="button" key={view} aria-pressed={effectsView === view} onClick={() => setEffectsView(view)}>{view}</button>)}</div>}
     {tab === 'Details' && identityEditor}
