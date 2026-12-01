@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.12.0 adds combat-start round scheduling and Action Point payment on Skill roll cards.
+Version 0.12.1 uses imported Companion portraits for native Actor and token artwork.
 
 ## Install in Foundry
 
@@ -25,6 +25,8 @@ Choose **Export Companion Library** in the Actors directory to download a file f
 Character and Enemy trees retain their portable IDs and order. A native folder that contains both types is represented in both Companion tabs. An empty world folder without a Companion type defaults to Characters. Foundry displays a new root branch when the incoming hierarchy exceeds its native folder depth. The export reconnects the branch to its original parent. The existing single-sheet exchange remains available on Actor sheets.
 
 The Build 370 release check round-tripped a Companion v.52 library with a Character, an Enemy and six folders. The re-export matched every field except the export timestamp. A repeat import created no duplicates. An explicit update retained the native Actor, Item and Active Effect IDs.
+
+Companion portraits supply the Actor image and prototype token texture on both character and library imports. The original image keeps its dimensions and transparency. Updating a matching Actor through **Import Companion Library** refreshes each image that still matches its last import. A customized Actor image or token texture stays in place. The prototype supplies artwork for future token placements.
 
 ## Assisted play
 

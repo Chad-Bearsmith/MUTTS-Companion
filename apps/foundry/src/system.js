@@ -1,3 +1,4 @@
+import { newArtwork } from './import-art.js'
 import { registerTurns } from './turns.js'
 import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
@@ -23,7 +24,7 @@ async function importFile(text) {
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {
     try {
-      const created = await CONFIG.Actor.documentClass.create(preview.actor)
+      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...await newArtwork(record.sheet.art)})
       if (!created) throw new Error('Actor creation was cancelled.')
       dialog.close()
       await created.sheet.render({ force: true })

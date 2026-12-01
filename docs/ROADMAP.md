@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.12.1
+
+Companion character and library imports use embedded portraits for native Actor and prototype token art. Library updates preserve local artwork overrides.
+
 ### Foundry 0.12.0
 
 Combat setup records Deployment, optional Surprise participants and the first Normal round. Skill roll cards support player-confirmed AP payment, free uses and Independent pools.

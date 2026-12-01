@@ -10,9 +10,10 @@ function portraitDialog(app){
   const read=stored=>item?stored.entry.entity?.art:stored.sheet.art
   const initial=read(JSON.parse(doc.system.portable)),initialImg=doc.img
   let art=initial,path=initialImg===doc.constructor.DEFAULT_ICON?null:initialImg
+  const nativePortrait=!item && doc.getFlag('mutts','importedPortrait')!==undefined
   const dialog=sheetDialog('Change Portrait'), stage=el('div')
   stage.className='portrait-stage'
-  const preview=()=>{stage.replaceChildren();if(art||path){const image=el('img');image.src=art||path;image.alt='Selected portrait';stage.append(image)}else stage.textContent='No portrait selected'}
+  const preview=()=>{stage.replaceChildren();const src=nativePortrait?path:art||path;if(src){const image=el('img');image.src=src;image.alt='Selected portrait';stage.append(image)}else stage.textContent='No portrait selected'}
   dialog.append(stage);preview()
   const upload=field(dialog,'Choose Image','','file')
   dialog.append(el('small','PNG, JPEG, WebP or GIF · Up to 1 MiB'))

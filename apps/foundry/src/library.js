@@ -1,3 +1,4 @@
+import { newArtwork, updatedArtwork } from './import-art.js'
 // World-level exchange. Portable UUIDs identify Companion records; Foundry IDs own links and permissions.
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { actorRecord, previewLibrary, readEffects, readItem } from './exchange.ts'
@@ -150,6 +151,13 @@ export async function libraryImport(text,fileName) {
   const warnings=new Set(library.sheets.flatMap(p=>p.warnings))
   for(const message of warnings)dialog.append(el('p',message))
   footer(dialog,'Import Library',async()=>{
+    // Resolve any image files before rechecking the directory and assembling the atomic update.
+    const selected=rows.filter(row=>row.box.checked)
+    for(const row of selected){
+      const existing=globalThis.game.actors.get(row.nativeId)
+      const {actor,record}=row.preview
+      row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,record.sheet.art) : await newArtwork(record.sheet.art)
+    }
     const current=await directory(),ops=[]
     // Build the hierarchy parent-first. Keep the logical parent across Foundry's native depth limit.
     const pending=new Map(folders),locations=new Map()
@@ -179,17 +187,17 @@ export async function libraryImport(text,fileName) {
     for(const [id,row] of folders)if(!row.existing||row.box.checked)parents.set(id,row.f.folderId)
     for(const id of folders.keys())trail(id,key=>parents.get(key),()=>'')
 
-    for(const {preview,index,found,original,box,nativeId} of rows){
-      if(!box.checked)continue
+    for(const {preview,index,found,original,nativeId,artwork} of selected){
       const {record,actor}=preview,currentMatches=matches(current,record.id)
       const now=currentMatches[0]?.doc
       if(currentMatches.length!==found.length || now?.id!==found[0] || snapshot(now)!==original)stale()
       const destination={folder:locations.get(record.placement?.folderId)?.id??null,sort:record.placement?.order??0,
         'flags.mutts.library':{fileName,index,unplaced:!record.placement}}
-      if(now)ops.push(...replaceActor(now,actor,destination))
+      if(now)ops.push(...replaceActor(now,actor,{...destination,...artwork}))
       else{
         if(globalThis.game.actors.has(nativeId))stale()
-        const data={...actor,_id:nativeId,folder:destination.folder,sort:destination.sort,flags:{mutts:{library:destination['flags.mutts.library']}}}
+        const data={...actor,...artwork,_id:nativeId,folder:destination.folder,sort:destination.sort,
+          flags:{mutts:{...artwork.flags?.mutts,library:destination['flags.mutts.library']}}}
         ops.push({action:'create',documentName:'Actor',keepId:true,data:[data]})
       }
     }
