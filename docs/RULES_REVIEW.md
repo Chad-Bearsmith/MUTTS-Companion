@@ -104,3 +104,5 @@ Check all fixtures directly against RULES.md before turning them into executable
 - Test nested Tag references, including [On X] with an unspecified nested N where the rules permit it, and cost calculations that depend on context (additional Damage Tags, Trigger cost cap, Skill Stunting, activation/summon variants).
 - Test official and custom pack collisions, missing dependencies, malformed/cyclic nested references, unsupported formulas, duplicate IDs, and round-trip preservation of custom named Banes/Boons. These are software validation tests, not new game rules.
 - Test that changing a core Tag cost in a new pack version does not change existing characters until explicit migration; migration must preview changes and preserve an exportable pre-migration state.
+
+**Foundry round numbering.** The owner approved skipping the empty Surprise Round when starting combat without surprise. In that case Round 2 is the first Normal round. When surprise is declared, use the printed schedule and grant turns to the combatants selected by the GM. [Combat Rounds](RULES.md#rounds)

@@ -1,3 +1,4 @@
+import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
 import { awardKey, requireTurn, scheduleDelayed, casterCombats, recoveryFlag } from './turns.js'
@@ -346,6 +347,7 @@ export function registerCards() {
     const r = message.getFlag('mutts','rollCard')
     if (r && typeof rolled === 'string') {
       const card = rollView(r)
+      if(r.payment)card.append(paymentView(message,r))
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }

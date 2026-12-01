@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.11.0 adds turn reviews, on-application effects, and roll-assisted movement and recovery.
+Version 0.12.0 adds combat-start round scheduling and Action Point payment on Skill roll cards.
 
 ## Install in Foundry
 
@@ -85,17 +85,23 @@ The Build 370 implementation extends Foundry’s Combat and Combatant documents.
 
 A **Z Bane** or **Z Boon** uses the name entered in its Tag. **Resolve Effects** carries that name and the calculated Magnitude to the selected recipient. A Bane and Boon can share a name and still have separate sources and Magnitudes.
 
-Open **Resolve Skill Costs** on the roll card. **Use N X** spends the specified Boon after the Skill resolves, including eligible Permanent sources. **Draining N** applies the printed Damage to the Skill user. **Exhausting N** spends the printed AP cost. **Charges** and **Uses** spend one use of the corresponding counter. Each button records its own receipt. An Independent with a shared AP pool pays Exhausting from its parent.
+Open **Resolve Skill Costs** on the roll card. **Use N X** spends the specified Boon after the Skill resolves, including eligible Permanent sources. **Draining N** applies the printed Damage to the Skill user. **Charges** and **Uses** spend one use of the corresponding counter. Each button records its own receipt.
 
 The Effects tab checks named conditions, Wounded, Defeated, and inclusive Over/Under percentages for Passive Skills and Flaws. Expand a source to see the condition. A circular dependency, ambiguous name, or situation requiring table judgment shows **Confirm at Table**. The source checkbox controls confirmation. A Flaw whose Health penalty would invalidate its own wound threshold is marked incompatible under R18. Reducing a Static source preserves its baseline.
 
 ### Turn prompts
 
-In the Combat Tracker, the GM chooses **Round Phase** and the round number. Select **Deployment**, **Surprise** with the combatants granted a turn, or **Normal**. Normal carries forward until the GM chooses another phase. Configure a round before advancing to it, or set the current round to prompt the active combatant.
+Choose **Start Combat** in the tracker. Round 1 is Deployment. Answer **No** to begin Normal rounds in Round 2. Answer **Yes** and select the combatants granted a Surprise turn to begin Normal rounds in Round 3. The tracker remembers the schedule when reloading or rewinding. A combatant without a Surprise turn can still react.
 
 The active player owner receives **Roll Stamina for AP**. An Enemy or a character without an online owner prompts the active GM. The roll card lets the recipient review the award and apply it once. During that turn the sheet offers the same **Turn Action Points** roll, alongside ordinary Stamina checks. Independents act on their parent’s turn.
 
 When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The whisper remains available after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.
+
+### Paying for a Skill
+
+In a started encounter, Action, Reaction and Expertise roll cards show **Action Point Cost**. Review the AP balance or select a free use, then choose **Confirm Payment**. A failed roll still costs AP. Choose **Already Paid** for a cost handled on the sheet. Exhausting gives the total cost. Innate Reactions are free. No Effort is available when choosing a generic Critical Success benefit. At the end of Deployment, the player can declare the once-per-Skill benefit for an eligible target. Each roll is settled once across all its effects and recipients.
+
+Independent Skills use their parent's pool. Autonomous allows either pool and Self-Directed uses the Independent's own pool. Turn Stamina and recovery rolls keep their separate awards.
 
 ### Recipient adjustments
 

@@ -28,7 +28,7 @@ export function rollProfile(entry, state) {
     const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
       'restriction.charges':'counter','reward.uses':'counter'})[def.id]
     if(def.id==='unique.n-free' && Number.isSafeInteger(amount)&&amount>0)
-      costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,label:'Spend 1 Free Use'})
+      costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,freeUse:true,label:'Spend 1 Free Use'})
     if(kind && entry.function!=='Independent'){
       const binding=conditionBinding(tag,'Boon')
       const counter='auto:'+entry.id+'/'+tag.id
@@ -41,6 +41,7 @@ export function rollProfile(entry, state) {
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+    innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}

@@ -1,3 +1,4 @@
+import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
 import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
@@ -116,6 +117,8 @@ function chooseOrder(combat,members) {
 export function registerInitiative() {
   const {CONFIG,Hooks,game,foundry} = globalThis
   class MuttsCombat extends CONFIG.Combat.documentClass {
+    startCombat(){return startWithSchedule(this,()=>super.startCombat())}
+
     _sortCombatants(a,b) {
       if (a.initiative == null || a.initiative !== b.initiative) return super._sortCombatants(a,b)
       return (tieTotal(b) ?? -Infinity)-(tieTotal(a) ?? -Infinity) || order(a)-order(b) || 0

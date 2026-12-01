@@ -38,3 +38,9 @@
 .mutts-chat .mc-line b {text-align:end;overflow-wrap:anywhere;min-width:0}
 .mutts-chat select {min-width:0;max-width:68%;height:27px;color:var(--mc-ink);background:var(--mc-paper);border:1px solid var(--mc-line);text-overflow:ellipsis}
 .mutts-chat .mc-adjustments:not(:empty) {border-bottom:1px solid var(--mc-line);padding-bottom:3px}
+
+.mutts-chat .mc-payment {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem .5rem;padding:.55rem 0;border-top:1px solid var(--color-border-light-2,currentColor)}
+.mutts-chat .mc-payment > span {font-variant-numeric:tabular-nums;text-align:right}
+.mutts-chat .mc-payment label {grid-column:1/-1;display:flex;align-items:center;gap:.5rem}
+.mutts-chat .mc-payment select {flex:1;min-width:0}
+.mutts-chat .mc-payment button {grid-column:1/-1}

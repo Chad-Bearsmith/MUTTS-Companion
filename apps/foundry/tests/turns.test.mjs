@@ -39,3 +39,19 @@ test('Combat Rules · Deployment, granted Surprise turns, normal rounds, and sta
   scout.token={getFlag:()=> 'Item.independent'}
   assert.equal(activeTurn(character),undefined)
 })
+
+test('A sole Surprise actor can review end effects when they open the Normal round',t=>{
+  const actor={uuid:'Actor.scout'},scout={id:'scout',actor},guard={id:'guard',actor:{uuid:'Actor.guard'}}
+  const phases={2:{mode:'surprise',granted:['scout']},3:{mode:'normal'}}
+  const combat={id:'fight',started:true,round:3,turn:0,turns:[scout,guard],combatant:scout,
+    combatants:new Map([['scout',scout],['guard',guard]]),getFlag:(_,key)=>key==='roundPhases'?phases:{scout:3}}
+  scout.parent=combat
+  const original=globalThis.game
+  t.after(()=>{if(original===undefined)delete globalThis.game;else globalThis.game=original})
+  globalThis.game={combats:new Map([['fight',combat]])}
+  const end={type:'end',round:2,combat:'fight',combatant:'scout',actor:actor.uuid}
+  assert.equal(requireTurn(end,true),scout)
+  assert.throws(()=>requireTurn(end),/expired/)
+  phases[2].granted.push('guard')
+  assert.throws(()=>requireTurn(end,true),/expired/)
+})

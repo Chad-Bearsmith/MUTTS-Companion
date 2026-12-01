@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.12.0
+
+Combat setup records Deployment, optional Surprise participants and the first Normal round. Skill roll cards support player-confirmed AP payment, free uses and Independent pools.
+
 ### Foundry 0.11.0
 
 Owner-confirmed turn reviews cover timed Banes and Boons, Defeated Health, Free Uses and Autonomous AP. Roll cards support Fortune, Misfortune, movement against Immobile, Control, Compel, cumulative applications and delayed conditions. [Play instructions](../apps/foundry/README.md#turn-effects-and-condition-applications)

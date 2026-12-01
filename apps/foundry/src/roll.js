@@ -1,5 +1,6 @@
+import { preparePayment } from './payment.js'
 import { fortuneReview } from './fortune.js'
-import { activeTurn, awardKey, requireTurn } from './turns.js'
+import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
 import { el, button, choose, field, sheetDialog, showDialog } from './controls.js'
 
@@ -96,6 +97,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
     else if(stamina)snapshot.skipAP=true
+    await preparePayment(snapshot,(!turn && !recovery && !untrained)?casterCombats(roller.uuid):[])
     if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor})
     if(turn||recovery){

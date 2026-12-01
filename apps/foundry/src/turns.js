@@ -1,5 +1,6 @@
+import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
-import { button, choose, el, field, sheetDialog, showDialog } from './controls.js'
+import { button, el, sheetDialog } from './controls.js'
 import { applyResource, currentScope } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
@@ -13,16 +14,10 @@ import { adjusted } from './play.js'
 import { rollProfile } from './chat-card.js'
 import { commitReceipt, stableId } from './card-receipt.js'
 
-function phaseAt(combat,round){
-  const phases=combat.getFlag('mutts','roundPhases')??{}
-  if(phases[round])return phases[round]
-  const prior=Object.keys(phases).map(Number).filter(n=>n<round).sort((a,b)=>b-a)[0]
-  return phases[prior]?.mode==='normal'?phases[prior]:{mode:'unset'}
-}
 function participates(combat,c,round){
   if(!c?.actor || c.token?.getFlag('mutts','independentItem'))return false
   const phase=phaseAt(combat,round)
-  return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted.includes(c.id))
+  return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted?.includes(c.id))
 }
 function assignee(actor){
   const {game}=globalThis
@@ -42,10 +37,13 @@ function current(t){
   const combat=globalThis.game.combats.get(t.combat), c=combat?.combatants.get(t.combatant)
   if(!combat?.started || c?.actor?.uuid!==t.actor || !participates(combat,c,t.round))return null
   const latest=combat.getFlag('mutts','latestTurn')?.[c.id]??0
-  const singleTurnEnd=t.type==='end' && combat.turns.length===1 && latest===t.round+1
-  if(latest>t.round && !singleTurnEnd)return null
-  if(t.type==='start')return combat.round===t.round && combat.combatant?.id===c.id?c:null
   const index=combat.turns.findIndex(other=>other.id===c.id)
+  // The last granted Surprise turn can run directly into the same actor's first Normal turn.
+  const uninterruptedEnd=t.type==='end' && combat.round===t.round+1 && latest===combat.round && combat.combatant?.id===c.id &&
+    !combat.turns.some((other,i)=>i!==index && !(combat.settings?.skipDefeated && other.isDefeated) &&
+      participates(combat,other,i>index?t.round:combat.round))
+  if(latest>t.round && !uninterruptedEnd)return null
+  if(t.type==='start')return combat.round===t.round && combat.combatant?.id===c.id?c:null
   return combat.round>t.round || (combat.round===t.round && combat.turn>index)?c:null
 }
 // A confirmed MUTTS recovery can precede the GM clearing Foundry’s tracker marker.
@@ -160,32 +158,6 @@ async function send(combat,c,round,type){
   await globalThis.ChatMessage.create({_id:id,whisper,content:reminder(t).outerHTML,flags:{mutts:{turnPrompt:t}}},{keepId:true})
 }
 
-function configure(combat){
-  const dialog=sheetDialog('Round Phase')
-  const round=field(dialog,'Round',Math.max(1,combat.round),'number')
-  round.min='1'
-  const mode=choose(dialog,'Phase',[['deployment','Deployment'],['surprise','Surprise'],['normal','Normal']])
-  const list=el('fieldset'),legend=el('legend','Combatants Granted a Surprise Turn')
-  list.className='turn-roster';list.append(legend)
-  const boxes=combat.turns.map(c=>[c.id,field(list,c.name,false,'checkbox')])
-  const sync=()=>{
-    const phase=phaseAt(combat,round.valueAsNumber)
-    mode.value=phase.mode==='unset'?'deployment':phase.mode
-    for(const [id,box] of boxes)box.checked=phase.granted?.includes(id)??false
-    list.hidden=mode.value!=='surprise'
-  }
-  mode.onchange=()=>{list.hidden=mode.value!=='surprise'}
-  round.onchange=sync;sync()
-  dialog.append(list,el('p','Set Deployment and Surprise for their rounds. Normal continues into later rounds until changed.'),button('Save Phase',async()=>{
-    if(!round.reportValidity())return
-    const n=round.valueAsNumber
-    await combat.setFlag('mutts','roundPhases.'+n,{mode:mode.value,granted:boxes.filter(([,box])=>box.checked).map(([id])=>id)})
-    dialog.close()
-    if(n===combat.round && combat.started)await begin(combat,combat.combatant,n)
-  }))
-  showDialog(dialog)
-}
-
 export function registerTurns(){
   const {Hooks,game}=globalThis
   let frame=0
@@ -193,7 +165,7 @@ export function registerTurns(){
     if(frame)return
     frame=globalThis.requestAnimationFrame(()=>{
       frame=0
-      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review],[data-payment-review]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
     })
   }
   for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
@@ -213,23 +185,23 @@ export function registerTurns(){
       if(doc)await releaseControlled(c.parent,doc,'removed')
     }
   })
+  for(const event of ['combatRound','combatTurn'])Hooks.on(event,navigateSurprise)
   Hooks.on('renderCombatTracker',(tracker,element)=>{
-    const combat=tracker.viewed
-    if(!game.user.isGM || !combat)return
-    const phase=phaseAt(combat,Math.max(1,combat.round)).mode
-    const control=button('Round Phase · '+(phase==='unset'?'Choose':phase[0].toUpperCase()+phase.slice(1)),()=>configure(combat))
-    control.dataset.muttsPhase=''
     const header=element.querySelector('.combat-tracker-header')
-    const old=header?.querySelector('[data-mutts-phase]')
-    if(old)old.replaceWith(control)
-    else header?.append(control)
+    header?.querySelector('[data-mutts-phase]')?.remove()
+    const combat=tracker.viewed
+    if(!header || !combat?.started)return
+    const phase=phaseAt(combat,combat.round).mode
+    const label=el('small',phase[0].toUpperCase()+phase.slice(1)+' Round')
+    label.dataset.muttsPhase=''
+    header.append(label)
   })
   Hooks.on('combatTurnChange',async(combat,previous,next)=>{
     for(const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')){
       const prompt=game.messages.get(dialog.dataset.prompt)?.getFlag('mutts','turnPrompt')
       if(prompt && !current(prompt))dialog.close()
     }
-    if(!game.user.isActiveGM || !combat.started || !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn)))return
+    if(!game.user.isActiveGM || !combat.started || !previous || !next || !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn)))return
     const outgoing=combat.combatants.get(previous.combatantId),incoming=combat.combatants.get(next.combatantId)
     const round=next.round, priorRound=previous.round
     if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))

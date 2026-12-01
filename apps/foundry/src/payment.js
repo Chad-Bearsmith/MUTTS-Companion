@@ -1,0 +1,124 @@
+// Combat Rules → Action Points, Independent Tags, and Basics & Dice Rules → Criticals.
+import {button, choose, el} from './controls.js'
+import {commitReceipt, stableId} from './card-receipt.js'
+import {documentUpdate} from './cleanup.js'
+import {currentScope, storedState} from './play.js'
+import {readItem, reference} from './exchange.ts'
+import {findLinkedTag} from '@mutts/core/library/reference'
+import {phaseAt} from './combat-phases.js'
+
+export async function preparePayment(roll,combats){
+  const costs=roll.costs??[]
+  const ap=costs.find(c=>c.kind==='ap')
+  const free=costs.find(c=>c.freeUse)
+  roll.costs=costs.filter(c=>c.kind!=='ap' && !c.freeUse)
+  if(!combats.length || !['Action','Reaction','Expertise'].includes(roll.fn))return
+  const payment={amount:ap?.manual?null:ap?.amount??1}
+  if(free)payment.counter=free.counter
+  if(roll.fn==='Reaction' && roll.innate)payment.innate=true
+  if(roll.fn==='Action' && roll.deployment){
+    payment.deployments=[]
+    for(const combat of combats.filter(c=>phaseAt(c,c.round).mode==='deployment')){
+      payment.deployments.push({combat:combat.id,claim:await stableId([combat.id,roll.roller,roll.skillId].join('/'))})
+    }
+  }
+  roll.payment=payment
+}
+
+function pools(user){
+  if(user.documentName!=='Item')return [user]
+  const tags=readItem(user).entry.tags.map(t=>findLinkedTag(reference,t)?.id)
+  if(tags.includes('independent.self-directed'))return [user]
+  if(tags.includes('independent.autonomous-n'))return [user,user.actor]
+  return [user.actor]
+}
+
+function paymentChoices(user,roll){
+  const p=roll.payment,root=user.actor??user
+  const options=[]
+  if(Number.isSafeInteger(p.amount) && p.amount>0){
+    for(const doc of pools(user)){
+      const ap=currentScope(doc).state.ap
+      options.push({id:'ap/'+doc.uuid,label:doc.name+' · '+(ap??0)+' AP',receipt:'Spent '+p.amount+' AP · '+doc.name,
+        doc,disabled:ap==null || ap<p.amount})
+    }
+  }
+  if(p.counter){
+    const left=currentScope(user).state.trackers.find(t=>t.id===p.counter)?.count??0
+    options.push({id:'free',label:'Free Use · '+left+' Remaining',receipt:'Spent 1 Free Use',disabled:left<1})
+  }
+  for(const {combat,claim} of p.deployments??[]){
+    const encounter=globalThis.game.combats.get(combat)
+    if(!encounter?.started || phaseAt(encounter,encounter.round).mode!=='deployment' || root.getFlag('mutts','deploymentUses')?.[claim])continue
+    options.push({id:'deploy/'+claim,claim,label:'Deployment · End of Round'+(p.deployments.length>1?' · '+encounter.name:''),
+      receipt:'Used Deployment · 0 AP'})
+  }
+  if(roll.critical && roll.degrees>=0)options.push({id:'critical',label:'No Effort · Critical Success',receipt:'No Effort · 0 AP'})
+  options.push({id:'paid',label:'Already Paid',receipt:'Already Paid'})
+  return options
+}
+
+async function settle(user,roll,key,choice){
+  const root=user.actor??user
+  await commitReceipt(root,key,choice.receipt,()=>{
+    if(!user.isOwner)throw new Error('Only an owner or GM can settle this cost.')
+    const live=paymentChoices(user,roll).find(c=>c.id===choice.id)
+    if(!live || live.disabled)throw new Error('This payment is unavailable. Review the current balance.')
+    const changes={},operations=[]
+    if(live.claim)changes['flags.mutts.deploymentUses.'+live.claim]=true
+    if(live.doc || live.id==='free'){
+      const doc=live.doc??user
+      if(!doc.isOwner)throw new Error('You need ownership of the selected AP pool.')
+      const stored=JSON.parse(doc.system.portable),state=storedState(doc,stored)
+      if(live.doc)state.ap=currentScope(doc).state.ap-roll.payment.amount
+      else{
+        state.trackers=currentScope(doc).state.trackers
+        state.trackers.find(t=>t.id===roll.payment.counter).count--
+      }
+      const update={'system.portable':JSON.stringify(stored)}
+      if(doc===root)Object.assign(changes,update)
+      else operations.push(documentUpdate(doc,update))
+    }
+    return {changes,operations,value:live.receipt}
+  },root.uuid,true)
+}
+
+export function paymentView(message,roll){
+  const area=el('section')
+  area.className='mc-payment'
+  const user=globalThis.fromUuidSync(roll.roller),root=user?.actor??user
+  const key=message.id+'_payment'
+  area.dataset.paymentReview=''
+  let preferred,previous
+  function refresh(){
+    const settled=root?.getFlag('mutts','appliedCards')?.[key]
+    const choices=roll.payment.innate || settled || !user?.isOwner || !root?.isOwner?[]:paymentChoices(user,roll)
+    const signature=JSON.stringify([settled,choices.map(c=>[c.id,c.label,c.disabled])])
+    if(signature===previous)return
+    previous=signature
+    area.replaceChildren(el('strong','Action Point Cost'))
+    if(roll.payment.innate || settled){
+      area.append(el('span',settled||'Innate Reaction · 0 AP'))
+      return
+    }
+    area.append(el('span',roll.payment.amount==null?'Review Exhausting Cost':roll.payment.amount+' AP'))
+    if(!choices.length)return
+    const select=choose(area,'Payment',[['','Choose Payment'],...choices.map(c=>[c.id,c.label])])
+    select.options[0].disabled=true
+    for(const [i,c] of choices.entries())select.options[i+1].disabled=!!c.disabled
+    const defaultPool=choices.find(c=>c.doc && !c.disabled)
+    select.value=preferred===undefined?(defaultPool?.id??''):(choices.find(c=>c.id===preferred && !c.disabled)?.id??'')
+    const confirm=button('Confirm Payment',async()=>{
+      const choice=choices.find(c=>c.id===select.value)
+      if(!choice || choice.disabled)return
+      await settle(user,roll,key,choice)
+      refresh()
+    })
+    confirm.disabled=!select.value
+    select.onchange=()=>{preferred=select.value;confirm.disabled=!preferred}
+    area.append(confirm)
+  }
+  area.addEventListener('mutts-turn-refresh',refresh)
+  refresh()
+  return area
+}
