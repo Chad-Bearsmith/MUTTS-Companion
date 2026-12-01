@@ -1,3 +1,4 @@
+import { openSheetActions } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
@@ -10,15 +11,16 @@ async function create(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
   await createButton.click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 }
 
 async function library(page: Page) {
-  await page.getByRole('link', { name: '← Characters', exact: true }).click()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
 }
 
 async function download(page: Page, label: string) {
+  if (label === 'Export') await openSheetActions(page)
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: label, exact: true }).click()
   return parseBackup(await readFile(await (await pending).path(), 'utf8'))
@@ -64,7 +66,7 @@ test('exports an individual character and restores the full library offline into
     expect(await restore.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await expect(restore.getByRole('link', { name: 'Élan' })).toHaveCount(0)
     await restore.getByRole('button', { name: 'Restore Backup', exact: true }).click()
-    await expect(restore.getByRole('status').filter({ hasText: 'Restored 2 characters.' })).toBeVisible()
+    await expect(restore.getByRole('status').filter({ hasText: 'Restored 2 sheets.' })).toBeVisible()
     await restore.reload()
     const roundTrip = await download(restore, 'Export Library')
     expect(roundTrip.characters).toEqual(full.characters)
@@ -80,19 +82,24 @@ test('ID collisions default to a copy and replacement can preserve the previous 
   backup.characters[0].name = 'Imported name'
   await library(page)
   await select(page, backup)
-  await expect(page.getByText(/Will import as a copy/)).toBeVisible()
+  const copyName = page.getByLabel('Restored copy name')
+  await expect(copyName).toHaveValue('Imported name (restored copy)')
+  await copyName.fill('')
+  await expect(page.getByRole('button', { name: 'Restore Backup', exact: true })).toBeDisabled()
+  await copyName.fill('Imported copy from Saturday')
   await page.getByRole('button', { name: 'Restore Backup', exact: true }).click()
-  await expect(page.getByText('Restored 1 character.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Restored 1 sheet.', { exact: true })).toBeVisible()
   const copy = await download(page, 'Export Library')
   expect(copy.characters).toHaveLength(2)
-  expect(copy.characters.find(({ name }) => name === 'Imported name')?.id).not.toBe(backup.characters[0].id)
+  expect(copy.characters.find(({ name }) => name === 'Imported copy from Saturday')?.id).not.toBe(backup.characters[0].id)
 
   await select(page, backup)
   const before = await download(page, 'Export Saved Version of Saved name')
   expect(before.characters[0].name).toBe('Saved name')
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()
-  await expect(page.getByRole('link', { name: 'Imported name', exact: true })).toHaveCount(2)
+  await expect(page.getByRole('link', { name: 'Imported name', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Imported copy from Saturday', exact: true })).toHaveCount(1)
   expect((await download(page, 'Export Library')).characters).toHaveLength(2)
 })
 
@@ -119,6 +126,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
   await otherTab.getByRole('link', { name: 'Build', exact: true }).click()
+  await otherTab.getByText('Identity & art', { exact: true }).click()
   await otherTab.getByRole('textbox', { name: 'Character Name' }).fill('Newer saved name')
   await otherTab.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
@@ -174,5 +182,5 @@ test('an older backup restores its sheets offline without installing its bundled
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByText('Content Packs', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons'])
+  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons', 'Quick rules'])
 })

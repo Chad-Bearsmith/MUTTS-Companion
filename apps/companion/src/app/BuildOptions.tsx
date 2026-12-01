@@ -108,10 +108,10 @@ export function BuildCounters({ state, skill, activeSkills, onChange, list }: {
                   {resetScopes.map((scope) => <option key={scope}>{scope}</option>)}
                 </select>
               </label>,
-              reset: (label) => <PlayNumber live label={label ?? 'Reset Value'} value={tracker.resetTo ?? 0}
+              reset: (label) => <PlayNumber label={label ?? 'Reset Value'} value={tracker.resetTo ?? 0}
                 onChange={(resetTo) => update({ ...tracker, resetTo })}
                 onStep={(delta) => update({ ...tracker, resetTo: stepValue(tracker.resetTo ?? 0, delta) })} />,
-              count: (label) => list && <PlayNumber live label={label ?? 'Count'} value={tracker.count}
+              count: (label) => list && <PlayNumber label={label ?? 'Count'} value={tracker.count}
                 onChange={(count) => update({ ...tracker, count })}
                 onStep={(delta) => update({ ...tracker, count: stepValue(tracker.count, delta) })} />,
             }} defaults={(draw) => <>{draw('name')}{draw('scope')}{draw('reset')}</>} />

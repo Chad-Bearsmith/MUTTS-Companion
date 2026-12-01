@@ -1,65 +1,41 @@
-import { ReferenceGroup } from './ReferenceGroup'
-import { useState } from 'react'
 import { conditionKinds, findConditions } from '@mutts/core/library/condition-reference'
-import type { ConditionKind } from '@mutts/core/library/condition-reference'
+import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
 import { coreConditions } from '../library/core'
-import { alphabetical } from './alphabetical'
-import { SuggestInput, textSuggestions } from './SuggestInput'
+import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, singleMatchId, useCatalogView } from './ReferenceGroup'
 
 export function ConditionReference() {
-  const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<ConditionKind | ''>('')
+  const view = useCatalogView('conditions')
+  const kind = conditionKinds.find(item => item === view.filters.kind) ?? ''
   const { conditions, contentVersion, rules } = coreConditions
-  const results = alphabetical(findConditions(conditions, query, kind), ({ label }) => label)
+  const results = rankedMatches(findConditions(conditions, view.query, kind), view.query)
 
-  return (
-    <section className="sheet-fields reference-desk" aria-labelledby="condition-reference-title">
-      <div className="section-title">
-        <h2 id="condition-reference-title">Banes &amp; Boons</h2>
-        <span>Reference {contentVersion}</span>
-      </div>
-      <div className="reference-workspace"><aside className="panel sheet-fields catalog-filter">
-        <SuggestInput label="Search Banes & Boons" value={query} onChange={setQuery}
-          choices={textSuggestions(findConditions(conditions, '', kind).map(({ label }) => label))} />
-        <label>Condition Type
-          <select value={kind} onChange={(event) =>
-            setKind(conditionKinds.find((item) => item === event.target.value) ?? '')
-          }>
-            <option value="">All conditions</option>
-            {conditionKinds.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </label>
-      {Boolean(query || kind) && <button type="button" className="text-button" onClick={() => { setQuery(''); setKind('') }}>Clear filters</button>}
-      </aside><div className="reference-results">
-      <details className="sheet-item">
-        <summary>Bane &amp; Boon Rules</summary>
-        <div className="sheet-fields">
-          <ul className="reference-rules">
-            {rules.map((rule) => <li key={rule}>{rule}</li>)}
-          </ul>
-          <p className="sheet-note">Source section · Banes &amp; Boons</p>
-        </div>
-      </details>
-      <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'condition found' : 'conditions found'}</p>
-      {conditionKinds.map((groupKind) => {
-        const entries = results.filter((condition) => condition.kind === groupKind)
+  function renderCondition(condition: ConditionDefinition) {
+    return <ReferenceEntry key={condition.id} id={condition.id} view={view} summary={condition.label + ' · ' + condition.kind}>
+      <p>{condition.ruleText}</p>
+      <p className="sheet-note">Source section · {condition.kind === 'Bane' ? 'Banes' : 'Boons'}</p>
+    </ReferenceEntry>
+  }
+
+  return <section className="reference-workspace" aria-label="Banes & Boons">
+    <ReferenceFilters label="Search Banes & Boons" view={view} chosen={kind ? [kind] : []} submitId={singleMatchId(results, view.query)}>
+      <label>Condition Type<select value={kind} onChange={event => view.filterChange('kind', event.target.value)}>
+        <option value="">All conditions</option>
+        {conditionKinds.map(item => <option key={item}>{item}</option>)}
+      </select></label>
+    </ReferenceFilters>
+    <div className="reference-results">
+      <div className="catalog-count"><span role="status">{results.length} {results.length === 1 ? 'condition found' : 'conditions found'}</span>
+        <small>Reference {contentVersion}</small></div>
+      {!view.query.trim() && <ReferenceEntry id="condition-rules" view={view} summary="Bane & Boon Rules">
+        <ul className="reference-rules">{rules.map(rule => <li key={rule}>{rule}</li>)}</ul>
+        <p className="sheet-note">Source section · Banes &amp; Boons</p>
+      </ReferenceEntry>}
+      {view.query.trim() ? results.map(renderCondition) : conditionKinds.map(group => {
+        const entries = results.filter(condition => condition.kind === group)
         if (!entries.length) return null
-        const heading = groupKind === 'Bane' ? 'Banes' : 'Boons'
-        return (
-          <ReferenceGroup title={heading} key={groupKind} count={entries.length} filtered={Boolean(query || kind)}>
-            {entries.map((condition) => (
-              <details className="sheet-item" key={condition.id}>
-                <summary>{condition.label} · {condition.kind}</summary>
-                <div className="sheet-fields">
-                  <p>{condition.ruleText}</p>
-                  <p className="sheet-note">Source section · {heading}</p>
-                </div>
-              </details>
-            ))}
-          </ReferenceGroup>
-        )
+        return <ReferenceGroup key={group} title={group === 'Bane' ? 'Banes' : 'Boons'} count={entries.length} filtered={Boolean(kind)}
+          expanded={!!view.expanded[group]} toggle={() => view.expand(group, !view.expanded[group])}>{entries.map(renderCondition)}</ReferenceGroup>
       })}
-      </div></div>
-    </section>
-  )
+    </div>
+  </section>
 }

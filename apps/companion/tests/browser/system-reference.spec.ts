@@ -1,3 +1,4 @@
+import { openSheetActions } from './sheet-actions'
 import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
@@ -33,12 +34,13 @@ test('System searches and filters the versioned Tag reference offline at phone w
   ])
   const rangeTags = library.getByRole('region', { name: 'Range Tags', exact: true })
   await expect(rangeTags).toHaveCSS('border-top-width', '1px')
+  await page.getByText('Filters', { exact: true }).click()
   const category = page.getByRole('combobox', { name: 'Category', exact: true })
   await category.selectOption('Range')
   await expect(page.getByText('8 Tags found', { exact: true })).toBeVisible()
   await expect(library.getByRole('heading', { level: 3 })).toHaveText(['Range Tags'])
   await expect(rangeTags.locator('details.sheet-item').filter({ visible: true })).toHaveCount(8)
-  const search = page.getByRole('combobox', { name: 'Search Tags' })
+  const search = page.getByRole('searchbox', { name: 'Search Tags' })
   await search.fill('[Self Only]')
   await expect(page.getByText('1 Tag found', { exact: true })).toBeVisible()
   await page.getByText('[Self Only] · −20 BP', { exact: true }).click()
@@ -62,12 +64,17 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await category.selectOption('Effect')
   await expect(page.getByText('9 Tags found', { exact: true })).toBeVisible()
   await search.fill('Remove X')
-  await page.getByRole('option', { name: 'Remove X', exact: true }).click()
-  await page.getByText('[Remove X] · 5 BP', { exact: true }).click()
+  await search.press('Enter')
+  await expect(page.locator('.reference-results > details').first().locator('summary').first()).toBeFocused()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-  await page.getByRole('link', { name: 'Rules & help', exact: true }).click()
-  await expectSingleLineTitle('Rules & help')
+  await page.getByRole('link', { name: 'Quick rules', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Damage & Defeat', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Improvement & Resets', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(search).toHaveValue('Remove X')
+  await expect(category).toHaveValue('Effect')
+  await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
 })
 
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
@@ -81,7 +88,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(conditionsLink).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: 'Banes & Boons', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Banes & Boons', exact: true })).toBeVisible()
   await expect(page.getByText('43 conditions found', { exact: true })).toBeVisible()
   const banes = page.getByRole('region', { name: 'Banes', exact: true })
   const boons = page.getByRole('region', { name: 'Boons', exact: true })
@@ -92,17 +99,18 @@ test('System opens the Banes and Boons reference by route and searches it offlin
 
   await page.getByText('Bane & Boon Rules', { exact: true }).click()
   await expect(page.getByText(/all Static Magnitudes are reset/)).toBeVisible()
-  const search = page.getByRole('combobox', { name: 'Search Banes & Boons' })
+  const search = page.getByRole('searchbox', { name: 'Search Banes & Boons' })
   await search.fill('amplify x')
-  await expect(page.getByRole('option', { name: 'Amplify X', exact: true })).toBeVisible()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
   await search.fill('[amplify x]')
-  const bane = banes.getByText('Amplify X · Bane', { exact: true })
-  const boon = boons.getByText('Amplify X · Boon', { exact: true })
+  const bane = page.getByText('Amplify X · Bane', { exact: true })
+  const boon = page.getByText('Amplify X · Boon', { exact: true })
   await expect(bane).toBeVisible()
   await expect(boon).toBeVisible()
+  await page.getByText('Filters', { exact: true }).click()
   const kind = page.getByRole('combobox', { name: 'Condition Type' })
   await kind.selectOption('Boon')
-  await expect(banes).toHaveCount(0)
+  await expect(bane).toHaveCount(0)
   await boon.click()
   await expect(page.getByText(/Increase the Final Degrees of Success of \(X specified Boon Tag\)/)).toBeVisible()
   await expect(page.getByText('Source section · Boons', { exact: true }).filter({ visible: true })).toBeVisible()
@@ -113,6 +121,9 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await expect(page.getByText('1 condition found', { exact: true })).toBeVisible()
   await page.getByText('Compel X · Bane', { exact: true }).click()
   await expect(page.getByText(/spending at least 1 Action Point to do so/)).toBeVisible()
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(search).toHaveValue('compulsion')
+  await expect(kind).toHaveValue('')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
   await referenceNav.getByRole('link', { name: 'Tag Library', exact: true }).click()
@@ -131,9 +142,8 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-    const label = await chooseLibraryTag(skills, id)
+    await chooseLibraryTag(skills, id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-    await skills.locator('.tag-editor > summary').and(skills.getByText(label, { exact: true })).click()
   }
 
   const review = skills.locator('.build-warnings')
@@ -173,12 +183,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await skills.getByLabel('Build Points', { exact: true }).fill('75')
   await skills.getByLabel('Description', { exact: true }).fill('A test of a limited Skill.')
   const addButtons = skills.getByRole('button', { name: /^Add (Custom )?Tag$/ })
-  await expect(addButtons).toHaveText(['Add Tag', 'Add Custom Tag'])
-  expect(await addButtons.evaluateAll(([library, custom]) => {
-    const left = library.getBoundingClientRect()
-    const right = custom.getBoundingClientRect()
-    return left.right < right.left && left.top === right.top
-  })).toBe(true)
+  await expect(addButtons).toHaveText(['Add Tag'])
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   const category = skills.getByRole('combobox', { name: 'Tag Category', exact: true })
   const selection = libraryTagInput(skills)
@@ -206,7 +211,6 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await chooseLibraryTag(skills, 'restriction.charges')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await copy.click()
-  await skills.locator('.tag-editor').last().locator(':scope > summary').click()
   const pin = skills.getByText('Linked Tag', { exact: true })
   await expect(pin).toBeVisible()
   expect((await pin.boundingBox())!.y).toBeGreaterThan((await skills.getByLabel('Cost', { exact: true }).boundingBox())!.y)
@@ -246,6 +250,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(tags.getByText(/can only be used N time/)).toBeVisible()
 
   const download = page.waitForEvent('download')
+  await openSheetActions(page)
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   const file = await readFile(await (await download).path())
   const saved = parseBackup(file.toString())
@@ -277,10 +282,10 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await expect(savedCharges).toHaveValue('11')
     await expect(savedCharges).toHaveAttribute('aria-invalid', 'true')
     await expect(savedCharges.getByRole('option', { name: 'Saved value: 11' })).toHaveCount(1)
-    const edit = restore.getByRole('button', { name: 'Edit Tag', exact: true })
+    const edit = restore.getByRole('button', { name: 'Unlink Tag', exact: true })
     await edit.click()
     const decision = restore.getByRole('dialog')
-    await expect(decision).toContainText('unlink it from the Tag Library')
+    await expect(decision).toContainText('Make this a custom Tag')
     await decision.getByRole('button', { name: 'Cancel' }).click()
     await expect(restoredPin).toBeVisible()
     await expect(savedCharges).toHaveValue('11')
@@ -295,6 +300,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await restore.getByRole('button', { name: 'Save Sheet' }).click()
     await expect(restore.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
     const manualDownload = restore.waitForEvent('download')
+    await openSheetActions(restore)
     await restore.getByRole('button', { name: 'Export', exact: true }).click()
     const manual = parseBackup(await readFile(await (await manualDownload).path(), 'utf8')).characters[0]
     expect(manual.packLocks).toEqual([])
@@ -317,9 +323,8 @@ test('Uses offers its confirmed range while other linked variables keep guided t
 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
-    const label = await chooseLibraryTag(skills, id)
+    await chooseLibraryTag(skills, id)
     await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-    await skills.locator('.tag-editor > summary').and(skills.getByText(label, { exact: true })).click()
   }
 
   await addTag('reward.uses')
@@ -365,7 +370,6 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skills, 'restriction.x-activation')
   await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-  await skills.getByText('X Activation', { exact: true }).click()
   const binding = skills.getByRole('combobox', { name: 'Variable X', exact: true })
   await binding.fill('Exhausting 2')
   await expect(skills.getByLabel('Variable N', { exact: true })).toHaveCount(0)

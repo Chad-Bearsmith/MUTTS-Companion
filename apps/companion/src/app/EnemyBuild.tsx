@@ -1,3 +1,4 @@
+import { BudgetPools } from './BudgetPools'
 import { enemyBudget, earnedFlawBP, spentSkillBP } from '@mutts/core/library/build-profile'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
@@ -25,13 +26,13 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
         }}>{enemyThreats.map((threat) => <option key={threat}>{threat}</option>)}</select></label>,
         budget: (label) => budget && summary ? <>
           {label && <h3>{label}</h3>}
-          <ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
+          <BudgetPools budget={summary} />
+          <details><summary>Budget details</summary><ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
             <li>Universal Skills · {summary.universal} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
             <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
             <li>Other Skills · {spentSkillBP(skills)} / {budget.general} BP before Flaw BP · 10–{budget.skillMax} BP each</li>
             <li>Extra BP from Flaws · {earnedFlawBP(sheet.flaws, budget.flaws)} / {budget.flaws} BP earned</li>
-          </ul>
-          <p className="sheet-note">BP remaining · Universal {summary.universalRemaining} · Expertise {summary.pools.remaining.expertise} · General {summary.pools.remaining.general} · Flaws {summary.pools.remaining.flaws}</p>
+          </ul></details>
           {summary.overBudget > 0 && <p className="sheet-note">
             {summary.overBudget} BP over budget
           </p>}

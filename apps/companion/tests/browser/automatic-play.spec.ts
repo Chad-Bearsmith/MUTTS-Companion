@@ -4,9 +4,8 @@ import type { Locator } from '@playwright/test'
 
 async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
-  const label = await chooseLibraryTag(skill, id)
+  await chooseLibraryTag(skill, id)
   await skill.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-  await skill.locator('.tag-editor > summary').and(skill.getByText(label, { exact: true })).click()
 }
 
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
@@ -63,16 +62,10 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
-  for (const kind of ['Flaw', 'Bane']) {
-    const add = await flaws.getByRole('button', { name: `Add ${kind} Tag`, exact: true }).boundingBox()
-    const custom = await flaws.getByRole('button', { name: `Add Custom ${kind} Tag`, exact: true }).boundingBox()
-    expect(add!.y).toBe(custom!.y)
-    expect(add!.x + add!.width).toBeLessThan(custom!.x)
-  }
+  await expect(flaws.getByRole('button', { name: /^Add Custom/ })).toHaveCount(0)
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await chooseLibraryTag(flaws, 'flaw-bane.hinder-initiative')
   await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
-  await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   const newFlaw = flaws.locator(':scope > details').last()
   await newFlaw.getByLabel('Flaw Name', { exact: true }).pressSequentially('A Manual Flaw')
@@ -81,8 +74,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(flaws.locator(':scope > details > summary')).toHaveText([
     'A Manual Flaw [Flaw] – Magnitude —', 'Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]',
   ])
-  await page.getByText('Optional Overrides', { exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Add Static Bane/Boon Buttons', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Allow adding Static Banes and Boons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
@@ -91,14 +83,13 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   for (const name of ['120 Health', '450 Stamina']) {
     const heading = page.getByRole('heading', { name, exact: true })
     await expect(heading).toBeVisible()
-    await expect(heading).toContainText('Base')
+    await expect(heading).not.toContainText('Base')
   }
   expect(await page.locator('.compact-play-grid').evaluateAll((grids) => grids.map((grid) => {
     const [left, right] = [...grid.children].map((element) => element.getBoundingClientRect())
     return left.top === right.top && left.right < right.left
   }))).toEqual([true, true])
-  expect(await page.locator('.character-action-row').evaluateAll((rows) => rows.map((row) =>
-    new Set([...row.querySelectorAll('.secondary-button')].map((button) => button.getBoundingClientRect().top)).size))).toEqual([1])
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   expect(await page.locator('.threshold-line').evaluateAll((lines) => lines.every((line) => line.scrollWidth <= line.clientWidth))).toBe(true)
   expect(await page.locator('input[type="checkbox"]').evaluateAll((boxes) =>
     boxes.every((box) => (box as HTMLInputElement).labels?.length === 0))).toBe(true)
@@ -124,6 +115,8 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(charges.getByRole('button', { name: 'Increase Count' })).toBeDisabled()
   await charges.getByRole('button', { name: 'Decrease Count' }).click()
   await uses.getByRole('button', { name: 'Decrease Count' }).click()
+  await expect(strikeTitle).toContainText('2/3')
+  await expect(lungeRow.locator('summary')).toContainText('1/2')
 
   const banes = page.getByRole('region', { name: 'Banes', exact: true })
   const boons = page.getByRole('region', { name: 'Boons', exact: true })
@@ -131,12 +124,10 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(flaws.locator('summary').first()).toContainText('A Manual Flaw')
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
   expect((await boons.boundingBox())!.y).toBeGreaterThan((await banes.boundingBox())!.y)
-  await expect(banes.getByRole('heading', { name: 'Static Banes', exact: true })).toBeVisible()
-  await expect(boons.getByRole('heading', { name: 'Static Boons', exact: true })).toBeVisible()
   const boon = boons.getByRole('group', { name: 'Boost Attack', exact: true })
   const active = boon.getByRole('checkbox', { name: 'Active · Boost Attack', exact: true })
   await expect(active).toBeChecked()
-  await expect(boon.locator('summary')).toHaveText('Boost Attack (3)')
+  await expect(boon.locator('summary')).toContainText('Training · Static · Active')
   await boon.locator('summary').click()
   await expect(active).toBeChecked()
   await expect(boon.getByRole('textbox', { name: 'Source' })).toBeDisabled()
@@ -184,29 +175,20 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   expect(edit!.y).toBe(remove!.y)
   expect(edit!.x + edit!.width).toBeLessThan(remove!.x)
 
-  for (const kind of ['Boon', 'Static Boon']) {
-    const add = boons.getByRole('button', { name: `Add ${kind}`, exact: true })
-    const prompt = boons.getByRole('form', { name: `Add ${kind}`, exact: true })
-    await add.click()
-    await prompt.getByRole('combobox', { name: kind, exact: true }).fill('manual')
-    await prompt.getByRole('option', { name: 'Manual entry', exact: true }).click()
-    await prompt.getByRole('textbox', { name: 'Name', exact: true }).fill('Cancelled Boon')
-    await add.click()
-    await expect(add).toHaveAttribute('aria-expanded', 'false')
-    await expect(prompt).toHaveCount(0)
-    await expect(boons.getByRole('group', { name: 'Cancelled Boon', exact: true })).toHaveCount(0)
-    await add.click()
-    await expect(prompt.getByRole('combobox', { name: kind, exact: true })).toHaveValue('')
-    await add.click()
-  }
-
-  await boons.getByRole('button', { name: 'Add Static Boon', exact: true }).click()
-  const staticPrompt = boons.getByRole('form', { name: 'Add Static Boon', exact: true })
-  await staticPrompt.getByRole('combobox', { name: 'Static Boon', exact: true }).fill('manual')
+  const add = boons.getByRole('button', { name: 'Add Boon', exact: true })
+  const staticPrompt = boons.getByRole('form', { name: 'Add Boon', exact: true })
+  await add.click()
+  await staticPrompt.getByRole('combobox', { name: 'Duration' }).selectOption('Static')
+  await staticPrompt.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(staticPrompt).toHaveCount(0)
+  await add.click()
+  await expect(staticPrompt.getByRole('combobox', { name: 'Duration' })).toHaveValue('Temporary')
+  await staticPrompt.getByRole('combobox', { name: 'Duration' }).selectOption('Static')
+  await staticPrompt.getByRole('combobox', { name: 'Boon', exact: true }).fill('manual')
   await staticPrompt.getByRole('option', { name: 'Manual entry', exact: true }).click()
   await staticPrompt.getByRole('textbox', { name: 'Name', exact: true }).fill('A Custom Boon')
-  await staticPrompt.getByRole('button', { name: 'Confirm Add Static Boon', exact: true }).click()
-  await expect(boons.locator('.condition-card summary')).toHaveText(['A Custom Boon (1)', 'Boost Attack (3)'])
+  await staticPrompt.getByRole('button', { name: 'Confirm Add Boon', exact: true }).click()
+  await expect(boons.locator('.condition-card summary')).toContainText(['A Custom Boon (1)', 'Boost Attack (3)'])
 
   await boons.getByRole('button', { name: 'Add Boon', exact: true }).click()
   const boostPrompt = boons.getByRole('form', { name: 'Add Boon', exact: true })
@@ -230,6 +212,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('button', { name: 'Increase Action Points', exact: true }).click()
   const ap = page.getByRole('spinbutton', { name: 'Action Points', exact: true })
   await expect(ap).toHaveValue('1')
+  await page.getByText('Session actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm End Scene/Combat', exact: true }).click()
   await expect(charges.getByRole('spinbutton', { name: 'Count' })).toHaveValue('3')
@@ -244,6 +227,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await passiveMark.click()
   await expect(passiveMark).toBeChecked()
   await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await page.getByText('Session actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Session', exact: true }).click()
   const improvement = page.getByRole('dialog', { name: 'End Session', exact: true })
   await expect(improvement.getByLabel('BP gained for Training')).toBeVisible()

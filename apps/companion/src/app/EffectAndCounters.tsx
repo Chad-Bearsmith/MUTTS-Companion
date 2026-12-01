@@ -1,3 +1,4 @@
+import { conditionGroups, reduceCondition } from '../library/condition-groups'
 import { confirmAction } from './confirm-action'
 import type { PackLock } from '@mutts/core/domain/sheet'
 import { summaryText } from './sheet-display'
@@ -15,7 +16,7 @@ import { conditionCatalogKey, conditionPin, coreConditions } from '../library/co
 import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
 import { conditionTargetKind } from '@mutts/core/library/automatic-play'
 import type { skillTargets } from '@mutts/core/library/automatic-play'
-import { applyIncomingModifiers, conditionId } from '@mutts/core/library/skill-totals'
+import { applyIncomingModifiers, conditionId, isEffectActive } from '@mutts/core/library/skill-totals'
 import { Check } from './Check'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { alphabetical } from './alphabetical'
@@ -84,7 +85,7 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged }: {
+function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
   effect: Effect
   targets: Targets
   bindings: BindingOptions
@@ -95,6 +96,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   settings?: NativeFieldSetting[]
   mode: SheetMode
   summary?: SummaryFields
+  grouped?: boolean
   arranged?: boolean
 }) {
   const [editing, setEditing] = useState(false)
@@ -189,7 +191,9 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
       <div className={customOrder ? undefined : 'condition-row'}>
         {!customOrder && views.active?.()}
         <details className="sheet-item">
-          <summary>{summaryText([['name', display], ['magnitude', `(${effect.current})`]], summary)}{effect.eligibility === 'inactive' && ' · Inactive'}</summary>
+          <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
+            <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
+          </summary>
           <div className="sheet-fields">
             {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
             {effect.automation && <p className="sheet-note">Modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
@@ -206,7 +210,9 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
             {entryFields}
             {!effect.automatic && <div className="inline-actions">
               <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : `Edit ${kind}`}</button>
-              <button className="secondary-button" type="button" onClick={remove}>Remove {kind}</button>
+              <button className="secondary-button" type="button" onClick={async () => {
+                if (await confirmAction('Remove ' + kind, `Remove ${display}${effect.source ? ' from ' + effect.source : ''}?`)) remove()
+              }}>Remove {kind}</button>
             </div>}
           </div>
         </details>
@@ -215,19 +221,20 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   )
 }
 
-function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, onCancel, inBuild, catalog }: {
+function AddConditionPrompt({ id, targets, bindings, sources, kind, allowStatic, onAdd, onCancel, inBuild, catalog }: {
   id: string
   targets: Targets
   bindings: BindingOptions
   sources: readonly string[]
   kind: Effect['kind']
-  isStatic: boolean
+  allowStatic: boolean
   onAdd: (effect: Effect) => void
   onCancel: () => void
   inBuild: boolean
   catalog: ConditionChoice[]
 }) {
-  const singular = `${isStatic ? 'Static ' : ''}${kind}`
+  const [isStatic, setStatic] = useState(false)
+  const singular = kind
   const options = catalog.filter(({ definition }) => definition.kind === kind)
   const [choice, setChoice] = useState('')
   const [name, setName] = useState('')
@@ -259,6 +266,8 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   }
 
   const fields = <>
+      {allowStatic && <label>Duration<select value={isStatic ? 'Static' : 'Temporary'} onChange={event => setStatic(event.target.value === 'Static')}>
+        <option>Temporary</option><option>Static</option></select></label>}
       <SuggestInput label={singular} value={choice} selectOnly placeholder={`Choose ${kind}`}
         choices={[...options.map(({ key, definition }) => ({ value: key, label: definition.label })), { value: 'manual', label: 'Manual entry' }]}
         onChange={(value) => {
@@ -273,7 +282,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
         <SuggestInput label="Variable X" required={!inBuild} value={variable} onChange={setVariable}
           choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />)}
       <SuggestInput label="Source (optional)" value={source} choices={textSuggestions(sources)} onChange={setSource} />
-      <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
+      <PlayNumber label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
         onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
       <div className="inline-actions"><button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
       <button type={inBuild ? "button" : "submit"} onClick={inBuild ? () => add() : undefined} className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || ((parameter || targetKind) && !variable.trim())}>
@@ -284,65 +293,72 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
     <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">{fields}</form>
 }
 
-function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStatic, canAdd = true, inBuild, list, catalog }: {
-  state: EntityPlay
-  edit: EditEntity
-  targets: Targets
-  bindings: BindingOptions
-  sources: readonly string[]
-  kind: Effect['kind']
-  isStatic: boolean
-  canAdd?: boolean
-  inBuild: boolean
-  list: ListRender
-  catalog: ConditionChoice[]
+function ReduceCondition({ entries, protectedIds, apply }: {
+  entries: Effect[]
+  protectedIds: ReadonlySet<string>
+  apply: (amount: number) => void
 }) {
-  const singular = `${isStatic ? 'Static ' : ''}${kind}`
-  const effects = alphabetical(state.effects.filter((item) => item.kind === kind && item.static === isStatic && list.contains(item)), effectDisplayName)
+  const [amount, setAmount] = useState('1')
+  const eligible = entries.filter(effect => isEffectActive(effect) && !protectedIds.has(effect.id))
+  if (!eligible.length) return null
+  const magnitude = Number(amount)
+  const valid = Number.isSafeInteger(magnitude) && magnitude > 0
+  return <details className="effect-reduction"><summary>Reduce matching sources</summary>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (!valid) return
+      event.currentTarget.closest('details')!.open = false
+      apply(magnitude)
+      setAmount('1')
+    }}>
+      <label>Reduce each source by<input type="number" min="1" step="1" inputMode="numeric" required value={amount}
+        onChange={event => setAmount(event.target.value)} /></label>
+      <ul>{eligible.map(effect => <li key={effect.id}>{effect.source || 'Unspecified source'} · {effect.current}
+        {valid && ' → ' + Math.max(0, effect.current - magnitude)}{valid && magnitude >= effect.current && !effect.static && ' (removed)'}</li>)}</ul>
+      <button className="secondary-button" disabled={!valid}>Apply reduction</button>
+    </form>
+  </details>
+}
+
+export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, kind, list, catalog, protectedIds, onAdded }: {
+  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
+  showStaticAddButtons: boolean; kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]
+  protectedIds: ReadonlySet<string>; onAdded: () => void
+}) {
   const [adding, setAdding] = useState(false)
   const promptId = useId()
-
+  const groups = alphabetical(conditionGroups(state.effects.filter(effect => effect.kind === kind)), group => group.name)
   function update(id: string, change: (effect: Effect) => Effect) {
-    edit((current) => ({ ...current, effects: current.effects.flatMap((effect) => {
+    edit(current => ({ ...current, effects: current.effects.flatMap(effect => {
       if (effect.id !== id) return [effect]
       const next = change(effect)
       return next.static || next.current > 0 ? [next] : []
     }) }))
   }
-
-  return (
-    <section className="sheet-group condition-group">
-      <h3>{singular}s</h3>
-      {(effects.length > 0 || canAdd) && <div className="sheet-fields">
-        {effects.map((effect) => <ConditionCard key={effect.id} effect={effect} targets={targets} bindings={bindings} sources={sources} entryFields={list.entryFields(effect.id)}
-          settings={list.nativeFields} arranged={list.arranged} summary={list.summaryFields?.(effect.id)} mode={inBuild ? 'build' : 'play'} update={(change) => update(effect.id, change)} remove={() =>
-            edit((current) => ({ ...current, effects: current.effects.filter(({ id }) => id !== effect.id) }))
-          } />)}
-        {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
-          onClick={() => setAdding(!adding)}>Add {singular}</button>}
-        {canAdd && adding && <AddConditionPrompt onCancel={() => setAdding(false)} id={promptId} inBuild={inBuild} catalog={catalog} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
-          edit((current) => {
-            const adjusted = applyIncomingModifiers(effect, current.effects)
-            if (!adjusted.static && adjusted.current === 0) return current
-            return { ...current, effects: [...current.effects, list.listKey ? { ...adjusted, layoutList: list.listKey } : adjusted] }
-          })
-          setAdding(false)
-        }} />}
-      </div>}
-    </section>
-  )
-}
-
-export function Conditions({ state, edit, targets, bindings, sources, showStaticAddButtons, kind, list, inBuild = false, catalog }: {
-  state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
-  showStaticAddButtons: boolean; kind: Effect['kind']; list: ListRender; inBuild?: boolean; catalog: ConditionChoice[]
-}) {
-  const shared = { inBuild, state, edit, targets, bindings, sources, kind, list, catalog }
+  const groupsShown = groups.filter(group => group.entries.some(list.contains))
   return <section className="panel sheet-fields condition-sections" aria-labelledby={list.headingId}>
-    <h2 id={list.headingId}>{list.title}</h2>
-    {list.fields}
-    <ConditionGroup {...shared} isStatic canAdd={showStaticAddButtons} />
-    <ConditionGroup {...shared} isStatic={false} />
+    <header className="condition-head"><h2 id={list.headingId}>{list.title}</h2>
+      <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
+        onClick={() => setAdding(!adding)}>Add {kind}</button></header>
+    {adding && <AddConditionPrompt onCancel={() => setAdding(false)} id={promptId} inBuild={false} catalog={catalog} targets={targets}
+      bindings={bindings} sources={sources} kind={kind} allowStatic={showStaticAddButtons} onAdd={effect => {
+        edit(current => {
+          const adjusted = applyIncomingModifiers(effect, current.effects)
+          return !adjusted.static && adjusted.current === 0 ? current : { ...current, effects: [...current.effects, adjusted] }
+        })
+        setAdding(false)
+        onAdded()
+      }} />}
+    {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
+    {groupsShown.map(group => <div className="effect-group" key={group.key}>
+      {group.entries.length > 1 && <header className="effect-group-head"><strong>{group.name}</strong>
+        <span>{group.entries.length} sources · {group.entries[0].catalog ? 'Effective Magnitude' : 'Combined Magnitude'} <b>{group.magnitude}</b></span></header>}
+      {group.entries.filter(list.contains).map(effect => <ConditionCard key={effect.id} grouped={group.entries.length > 1} effect={effect}
+        targets={targets} bindings={bindings} sources={sources} mode="play"
+        update={change => update(effect.id, change)} remove={() => edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))} />)}
+      {group.entries.length > 1 && group.entries.some(effect => list.contains(effect) && isEffectActive(effect)) && <ReduceCondition entries={group.entries} protectedIds={protectedIds} apply={amount =>
+        edit(current => ({ ...current, effects: reduceCondition(current.effects, group.key, amount, protectedIds) }))} />}
+    </div>)}
   </section>
 }
 

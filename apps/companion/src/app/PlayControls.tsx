@@ -15,9 +15,10 @@ import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
-  return <PlayNumber label={label} value={state.ap ?? 0}
+  return <><PlayNumber label={label} disabled={state.defeated} value={state.ap ?? 0}
     onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
+    {state.defeated && <p className="sheet-note">{label === 'Parent Action Points' ? 'Parent is Defeated' : 'Defeated'} · AP locked at 0</p>}</>
 }
 
 export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
@@ -76,7 +77,7 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
   play: PlayState
   sheet: CharacterSheet
   revision: number
-  save: (change: (play: PlayState) => PlayState, expectedRevision: number) => void
+  save: (change: (play: PlayState) => PlayState, expectedRevision: number) => Promise<void>
   onFinish?: (change: SessionChange) => Promise<void>
   actions?: 'scene' | 'session' | 'both'
 }) {
@@ -90,20 +91,28 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
   const expired = resetting.filter(effect => !effect.static).length
   const restored = resetting.filter(effect => effect.static && effect.baseline !== null).length
   useEffect(() => { if (prompt) dialog.current?.showModal() }, [prompt])
-  function open(session: boolean) { setError(''); setPrompt({ session, revision }) }
+  const menu = useRef<HTMLDetailsElement>(null)
+  function open(session: boolean) {
+    if (menu.current) {
+      menu.current.open = false
+      menu.current.querySelector('summary')?.focus()
+    }
+    setError('')
+    setPrompt({ session, revision })
+  }
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     event.stopPropagation()
     if (busy || !prompt) return
     if (prompt.revision !== revision) { setError('The sheet changed. Reopen the review before confirming.'); return }
-    if (!prompt.session) {
-      save(current => cleanupPlay(current, sheet, false), prompt.revision)
-      setPrompt(null)
-      return
-    }
     const data = new FormData(event.currentTarget)
     setBusy(true)
     try {
+      if (!prompt.session) {
+        await save(current => cleanupPlay(current, sheet, false), prompt.revision)
+        setPrompt(null)
+        return
+      }
       const awards = pending.map(entry => {
         const raw = data.get(entry.key)
         const gain = Number(raw)
@@ -117,12 +126,21 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
       })
       setPrompt(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not save the session. Try again.')
+      setError(reason instanceof Error ? reason.message : 'Could not save these changes. Try again.')
     } finally { setBusy(false) }
   }
-  return <section className="sheet-cleanup" aria-label="Scene and session cleanup">
+  return <div className="sheet-cleanup"><details ref={menu}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open) {
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }
+    }} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+    }}><summary>Session actions</summary><div className="session-choices">
     {actions !== 'session' && <button type="button" className="secondary-button" onClick={() => open(false)}>End Scene/Combat</button>}
     {actions !== 'scene' && <button type="button" className="secondary-button" disabled={!onFinish} onClick={() => open(true)}>End Session</button>}
+    </div></details>
     {prompt && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby="cleanup-title"
       onCancel={event => { if (busy) event.preventDefault(); else setPrompt(null) }}>
       <form onSubmit={confirm}><h2 id="cleanup-title">{prompt.session ? 'End Session' : 'End Scene/Combat'}</h2>
@@ -135,5 +153,5 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
           <button className="primary-button" disabled={busy}>{prompt.session ? 'Confirm End Session' : 'Confirm End Scene/Combat'}</button></div>
       </form></dialog>, document.body)}
-  </section>
+  </div>
 }

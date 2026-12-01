@@ -1,11 +1,13 @@
 import type { LibraryFolder } from '../domain/library-folders'
 import { Check } from './Check'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { sheetTypeName } from '@mutts/core/domain/sheet-type'
 import { BackupError } from '@mutts/core/domain/backup'
 import { backupFile, readBackup } from '../storage/backup-file'
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
-import { readBackupLibrary, restoreBackup } from '../storage/backup-library'
+import { readBackupLibrary } from '../storage/backup-library'
+import type { restoreBackup } from '../storage/backup-library'
 import type { RestoreEntry } from '../storage/backup-library'
 import { CharacterChangedError } from '../storage/characters'
 
@@ -24,7 +26,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof BackupError ? error.message : fallback
 }
 
-export function ExportBackupButton({ label, characterId }: {
+export function ExportBackupButton({ label, characterId, disabled = false }: {
+  disabled?: boolean
   label: string
   characterId?: string
 }) {
@@ -52,7 +55,7 @@ export function ExportBackupButton({ label, characterId }: {
 
   return (
     <div>
-      <button className="secondary-button" type="button" disabled={busy} onClick={exportBackup}>
+      <button className="secondary-button" type="button" disabled={busy || disabled} onClick={exportBackup}>
         {busy ? 'Preparing backup…' : label}
       </button>
       {error && <p role="alert" className="notice">{error}</p>}
@@ -68,18 +71,35 @@ interface Preview {
 async function previewBackup(backup: CharacterBackup): Promise<Preview> {
   const { characters } = await readBackupLibrary()
   const current = new Map(characters.map((character) => [character.id, character]))
-  return {
-    backup,
-    entries: backup.characters.map((character) => ({ character, existing: current.get(character.id) })),
-  }
+  const names = new Set([...characters, ...backup.characters].map(({ name }) => name.toLocaleLowerCase()))
+  const entries = backup.characters.map((character): RestoreEntry => {
+    const existing = current.get(character.id)
+    if (!existing) return { character }
+    let suffix = 1
+    let copyName = `${character.name} (restored copy)`
+    while (names.has(copyName.toLocaleLowerCase())) copyName = `${character.name} (restored copy ${++suffix})`
+    names.add(copyName.toLocaleLowerCase())
+    return { character, existing, copyName }
+  })
+  entries.sort((a, b) => Number(!!b.existing) - Number(!!a.existing))
+  return { backup, entries }
 }
 
-export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<typeof restoreBackup>>) => void }) {
+export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup; hasRecords: boolean }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const replacements = preview?.entries.filter(({ replace }) => replace).length ?? 0
+
+  const copies = preview?.entries.filter(entry => entry.existing && !entry.replace).length ?? 0
+  const needsName = preview?.entries.some(entry => entry.existing && !entry.replace && !entry.copyName?.trim())
+  const previewHeading = useRef<HTMLHeadingElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const previewFile = preview?.backup
+  useEffect(() => {
+    if (previewFile) previewHeading.current?.focus()
+  }, [previewFile])
 
   async function selectFile(file: File) {
     setBusy('reading')
@@ -115,16 +135,15 @@ export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<
     }
   }
 
-  async function restore() {
-    if (!preview || busy) return
+  async function applyRestore() {
+    if (!preview || busy || needsName) return
     setBusy('restoring')
     setError('')
     try {
-      const result = await restoreBackup(preview.entries, preview.backup.folders)
-      const { records, folders } = result
-      onRestore(result)
+      const { records, folders } = await restore(preview.entries, preview.backup.folders)
       setPreview(null)
-      setMessage(`Restored ${records.length} ${records.length === 1 ? 'character' : 'characters'}.${preview.backup.folders?.length ? ` Library now has ${folders.length} folders.` : ''}`)
+      requestAnimationFrame(() => fileInput.current?.focus())
+      setMessage(`Restored ${records.length} ${records.length === 1 ? 'sheet' : 'sheets'}.${preview.backup.folders?.length ? ` Library now has ${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}.` : ''}`)
     } catch (failure) {
       if (failure instanceof CharacterChangedError) {
         try {
@@ -146,11 +165,11 @@ export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<
     <section className="panel backups" aria-labelledby="backups-title">
       <h2 id="backups-title">Backups</h2>
       <div className="backup-workflows"><section><h3>Export</h3><p>Save sheets and folders in one file.</p>
-        <ExportBackupButton label="Export Library" /></section><section><h3>Restore</h3>
+        <ExportBackupButton label="Export Library" disabled={!hasRecords} /></section><section><h3>Restore</h3>
 
       <label htmlFor="backup-file">Restore from a JSON Backup</label>
       <input
-        id="backup-file"
+        id="backup-file" ref={fileInput}
         type="file"
         accept=".json,application/json"
         disabled={busy !== null}
@@ -167,21 +186,28 @@ export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<
 
       {preview && (
         <section className="restore-preview" aria-labelledby="restore-title">
-          <h3 id="restore-title" tabIndex={-1} autoFocus className="section-heading">Restore Preview</h3>
+          <h3 id="restore-title" tabIndex={-1} ref={previewHeading} className="section-heading">Restore Preview</h3>
           <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
-          {!!preview.backup.folders?.length && <p>{preview.backup.folders.length} library folders in this backup.</p>}
+          <p>{preview.entries.length - copies - replacements} to add · {copies} to copy · {replacements} to replace</p>
+          {!!preview.backup.folders?.length && <p>{preview.backup.folders.length} library {preview.backup.folders.length === 1 ? 'folder' : 'folders'} in this backup.</p>}
           {preview.entries.length > 0 ? (
             <ul>
-              {preview.entries.map(({ character, existing, replace }) => (
+              {preview.entries.map(({ character, existing, replace, copyName }) => (
                 <li key={character.id}>
                   <strong>{character.name}</strong>
-                  <p>{character.sheet.skills.length} Skills · {character.sheet.flaws.length} Flaws</p>
+                  <p>{sheetTypeName(character.sheet.sheetType)} · {character.sheet.skills.length} {character.sheet.skills.length === 1 ? 'Skill' : 'Skills'} · {character.sheet.flaws.length} {character.sheet.flaws.length === 1 ? 'Flaw' : 'Flaws'}</p>
                   {existing ? (
                     <>
-                      <p>Matches saved character <b>{existing.name}</b>. {replace ? 'Will replace saved character.' : 'Will import as a copy.'}</p>
-                      <Check label={`Replace saved character ${existing.name}`} caption={`Replace saved character ${existing.name}`}
+                      <p>Matches <b>{existing.name}</b> · Saved {new Date(existing.updatedAt).toLocaleString()}.</p>
+                      <Check label={`Replace saved ${sheetTypeName(existing.sheet?.sheetType).toLowerCase()} ${existing.name}`} caption={`Replace saved ${sheetTypeName(existing.sheet?.sheetType).toLowerCase()} ${existing.name}`}
                         checked={replace ?? false} disabled={busy !== null}
                         onChange={(checked) => setReplacement(character.id, checked)} />
+                      {!replace && <label>Restored copy name<input value={copyName ?? character.name} required
+                        disabled={busy !== null} onChange={event => {
+                          const name = event.target.value
+                          setPreview(current => current && { ...current, entries: current.entries.map(entry =>
+                            entry.character.id === character.id ? { ...entry, copyName: name } : entry) })
+                        }} /></label>}
                       <button
                         type="button"
                         className="secondary-button"
@@ -190,20 +216,20 @@ export function Backups({ onRestore }: { onRestore: (result: Awaited<ReturnType<
                         aria-label={`Export Saved Version of ${existing.name}`}
                       >Export Saved Version</button>
                     </>
-                  ) : <p>Will add as a new character.</p>}
+                  ) : <p>New sheet</p>}
                 </li>
               ))}
             </ul>
-          ) : <p>This backup contains no characters.</p>}
+          ) : <p>This backup contains no sheets.</p>}
           {replacements > 0 && (
             <p className="notice">
-              {replacements} saved {replacements === 1 ? 'character will' : 'characters will'} be replaced.
+              {replacements} saved {replacements === 1 ? 'sheet will' : 'sheets will'} be replaced.
               Export the saved versions above to keep a copy.
             </p>
           )}
           <div className="backup-actions">
             {(preview.entries.length > 0 || !!preview.backup.folders?.length) && (
-              <button type="button" className="primary-button" disabled={busy !== null} onClick={restore}>
+              <button type="button" className="primary-button" disabled={busy !== null || needsName} onClick={applyRestore}>
                 {busy === 'restoring' ? 'Restoring…' : replacements ? 'Restore & Replace Selected' : 'Restore Backup'}
               </button>
             )}

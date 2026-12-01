@@ -4,7 +4,7 @@ import type { LibraryFolder } from '../domain/library-folders'
 import { sheetTypeName, sheetTypePlural } from '@mutts/core/domain/sheet-type'
 import type { SheetType } from '@mutts/core/domain/sheet-type'
 import { libraryHref, sheetTypes as types } from './sheet-types'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
@@ -16,17 +16,15 @@ import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
 import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
+import { restoreBackup } from '../storage/backup-library'
 import { CharacterActions, PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
-import { PlayReference } from './PlayReference'
+import { BuildLoadBoundary } from './BuildLoadBoundary'
+import { useCompanionRoute } from './use-companion-route'
 import { OfflineStatus } from './OfflineStatus'
 
 const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
 const characterRoute = '#/character/'
-
-function locationHash() {
-  return window.location.hash
-}
 
 function navigate(hash: string) {
   window.location.hash = hash
@@ -88,6 +86,8 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
   const [folders, setFolders] = useState<LibraryFolder[]>([])
+  const [organizing, setOrganizing] = useState(false)
+  const [libraryWrite, setLibraryWrite] = useState<'create' | 'restore' | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const draftPending = useRef(false)
@@ -98,22 +98,18 @@ export function App() {
     if (draftPending.current) return 'Save or discard your draft before updating.'
     return null
   }, [])
-  const subscribeToLocation = useCallback((listener: () => void) => {
-    function onHashChange(event: HashChangeEvent) {
-      if (draftPending.current && !window.confirm('Discard unsaved changes?')) {
-        window.history.replaceState(window.history.state, '', event.oldURL)
-        return
-      }
-      listener()
+  useEffect(() => {
+    function protectWrite(event: BeforeUnloadEvent) {
+      if (pendingSaves.current) event.preventDefault()
     }
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    window.addEventListener('beforeunload', protectWrite)
+    return () => window.removeEventListener('beforeunload', protectWrite)
   }, [])
-  const hash = useSyncExternalStore(subscribeToLocation, locationHash)
+  const currentRoute = useCompanionRoute(draftPending)
+  const systemPage = systemPages.find(({ href }) => href === currentRoute.hash)?.href
+  const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
-  const isReference = hash === '#/help'
-  const systemPage = systemPages.find(({ href }) => href === hash)?.href
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
@@ -128,8 +124,7 @@ export function App() {
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLElement>(null)
   const ready = characters !== null || loadError
-  const pageTitle = systemPage ? 'Reference' : isReference ? 'Rules & help'
-    : activeId ? independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? 'Character')
+  const pageTitle = activeId ? independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? 'Character')
       : loadError ? 'Library Unavailable' : null
 
   useEffect(() => {
@@ -142,8 +137,18 @@ export function App() {
   }, [loadAttempt])
 
   useEffect(() => {
-    if (ready) heading.current?.focus()
-  }, [activeId, independentId, isReference, systemPage, editing, ready])
+    if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
+    else if (ready) heading.current?.focus()
+  }, [activeId, independentId, systemPage, editing, ready])
+
+  useEffect(() => {
+    const tabName = isIndependentRoute ? independentMode : route
+    const section = tabName ? tabName.charAt(0).toUpperCase() + tabName.slice(1) : 'Combat'
+    const name = independent?.name ?? active?.name
+    const title = systemPage ? systemPages.find(page => page.href === systemPage)?.label
+      : name ? section + ' · ' + name : 'Sheet library'
+    document.title = title + ' · MUTTS Companion'
+  }, [systemPage, route, isIndependentRoute, independentMode, independent, active])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -156,11 +161,17 @@ export function App() {
   }
 
   async function add(name: string) {
-    const record = await trackSave(() => createCharacter(name, libraryType))
-    updateLibrary([record])
-    navigate(characterRoute + record.id + '/build')
-    // Browsers may decline this request. Local saves still work.
-    void navigator.storage?.persist?.().catch(() => {})
+    if (organizing || libraryWrite) return
+    setLibraryWrite('create')
+    try {
+      const record = await trackSave(() => createCharacter(name, libraryType))
+      updateLibrary([record])
+      navigate(characterRoute + record.id + '/build')
+      // Browsers may decline this request. Local saves still work.
+      void navigator.storage?.persist?.().catch(() => {})
+    } finally {
+      setLibraryWrite(null)
+    }
   }
 
   async function trackSave<T>(operation: () => Promise<T>): Promise<T> {
@@ -189,10 +200,10 @@ export function App() {
     }
   }
 
-  async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState) {
+  async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) {
     updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, play))])
     draftPending.current = false
-    navigate(sheetPath)
+    navigate(destination ?? currentRoute.editFrom?.hash ?? sheetPath)
   }
 
   async function finishSession(record: Character, apply: SessionChange) {
@@ -202,8 +213,8 @@ export function App() {
     return updated
   }
 
-  async function closeBuild(record: Character, reload: boolean) {
-    let destination = sheetPath
+  async function closeBuild(record: Character, reload: boolean, target?: string) {
+    let destination = target ?? currentRoute.editFrom?.hash ?? sheetPath
     if (reload) {
       const records = await listCharacters()
       setCharacters(records)
@@ -233,31 +244,37 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a href="#/" className="brand">
+          <span className="brand">
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
-          </a>
+          </span>
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div>{[
-            { href: '#/', label: 'Sheets', icon: 'Library', active: !isReference && !systemPage },
+            { href: currentRoute.lookupFrom && !activeId ? hash : '#/', label: 'Sheets', icon: 'Library', active: !systemPage },
             { href: '#/system', label: 'Reference', icon: 'Expertise', active: !!systemPage },
-            { href: '#/help', label: 'Rules & help', icon: 'Help', active: isReference },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
-      <main className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
-        {activeId && (!editing || !canOpen) && (
+      {systemPage && <main className="layout app-desk">
+        {active && currentRoute.lookupFrom && <a href={hash} className="back-link">
+          {'← Return to ' + (independent?.name ?? active.name)}
+        </a>}
+        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
+        <SystemReference page={systemPage} />
+      </main>}
+      <main hidden={Boolean(systemPage)} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
+        {activeId && (isIndependentRoute || active?.sheet?.sheetType === 'enemy' || !canOpen) && (!editing || !canOpen) && (
           <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
-        {pageTitle && !canOpen && <h1 className={systemPage || isReference ? 'reference-page-title' : undefined}
+        {pageTitle && !canOpen && <h1
           ref={(node) => { heading.current = node }} tabIndex={-1}>{pageTitle}</h1>}
 
-        {systemPage ? <SystemReference page={systemPage} /> : isReference ? <PlayReference /> : loadError ? (
+        {loadError ? (
           <div className="panel">
             <p role="alert">Could not open local storage on this device.</p>
             <button className="primary-button" onClick={() => {
@@ -269,11 +286,11 @@ export function App() {
           <p role="status">Opening character library…</p>
         ) : active && canOpen ? (
           editing ? (
-            <Suspense fallback={<p role="status">Opening Build…</p>}>
+            <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
               <BuildSheet key={sheetPath} path={sheetPath} entryId={isIndependentRoute ? independentEntry : independentId} character={active} independentId={independent?.id}
                 onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
-                onCancel={(reload) => closeBuild(active, reload)} />
-            </Suspense>
+                onCancel={(reload, target) => closeBuild(active, reload, target)} />
+            </Suspense></BuildLoadBoundary>
           ) : (
             <>
               <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
@@ -282,7 +299,7 @@ export function App() {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
               />
-              {!independent && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
+              {!independent && route === 'details' && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (
@@ -291,37 +308,40 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
-            <header className="page-heading"><h1>Sheet library</h1>
-              {characters.length > 0 && <button type="button" className="primary-button new-sheet-shortcut"
-                onClick={() => document.getElementById('character-name')?.focus()}>New {libraryName}</button>}
-            </header>
+            <header className="page-heading"><h1 tabIndex={-1} ref={node => { heading.current = node }}>Sheet library</h1></header>
             <nav className="system-nav library-tabs" aria-label="Sheet libraries">
               {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
                 aria-current={libraryKey === key ? 'page' : undefined}>{sheetTypePlural(type)}</a>)}
             </nav>
-            <div className="library-workspace"><LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} headingRef={heading}
-              onDirtyChange={onDirtyChange} onSave={async (before, after, revisions) => {
-                const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
-                setFolders(result.folders)
-                setCharacters(result.sheets)
-              }} />
-            <div className="library-tools"><section className="panel library-create" aria-labelledby="create-title">
-              <h2 id="create-title">New {libraryName}</h2>
-              <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
-            </section>
-            <Backups onRestore={({ records, folders }) => {
-              updateLibrary(records)
-              setFolders(folders)
-            }} /></div></div>
+            <div className="library-workspace">
+              <section className="library-create" aria-label={`New ${libraryName}`} hidden={organizing} inert={libraryWrite === 'restore'}>
+                <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
+              </section>
+              <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders}
+                onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
+                onSave={async (before, after, revisions) => {
+                  const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
+                  setFolders(result.folders)
+                  setCharacters(result.sheets)
+                }} />
+              <div className="library-backups" hidden={organizing} inert={libraryWrite === 'create'}>
+                <Backups hasRecords={characters.length > 0 || folders.length > 0} restore={async (entries, incomingFolders) => {
+                  setLibraryWrite('restore')
+                  try {
+                    const result = await trackSave(() => restoreBackup(entries, incomingFolders))
+                    updateLibrary(result.records)
+                    setFolders(result.folders)
+                    return result
+                  } finally {
+                    setLibraryWrite(null)
+                  }
+                }} />
+              </div>
+            </div>
           </>
         )}
       </main>
       <footer className="site-footer">
-        <nav className="footer-links" aria-label="Reference">
-          <a className="footer-rulebook" href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing">
-            MUTTS - Modular Universal Tag-based Tabletop System
-          </a>
-        </nav>
         <p>Characters are stored in this browser. Clearing site data can remove them.</p>
       </footer>
     </>

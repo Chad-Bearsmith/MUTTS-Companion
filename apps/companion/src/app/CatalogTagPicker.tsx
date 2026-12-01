@@ -1,4 +1,5 @@
-import { useId, useState } from 'react'
+import { TagLibrariesContext } from './TagLibraries'
+import { useContext, useId, useState } from 'react'
 import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
@@ -20,9 +21,10 @@ export function CatalogTagPicker({
   buttonLabel?: string
   customButtonLabel?: string
   onCopy: (tag: ManualTag) => void
-  onAddCustom: () => void
+  onAddCustom: () => string
 }) {
   const section = useId()
+  const { focusNewTag } = useContext(TagLibrariesContext)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagCategory | ''>('')
@@ -35,8 +37,10 @@ export function CatalogTagPicker({
 
   function copy() {
     if (!selected || selected.category === 'Function') return
+    const id = crypto.randomUUID()
+    focusNewTag?.(id)
     onCopy({
-      id: crypto.randomUUID(),
+      id,
       label: selected.label,
       category: selected.category,
       variables: selected.parameters.map(({ name }) => ({ name, value: '' })),
@@ -58,7 +62,6 @@ export function CatalogTagPicker({
         <button type="button" className="secondary-button" aria-controls={section} aria-expanded={open}
           onClick={() => setOpen((visible) => !visible)}
         >{buttonLabel}</button>
-        <button type="button" className="secondary-button" onClick={onAddCustom}>{customButtonLabel}</button>
       </div>
       {open && (
         <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library"><h4>Choose a library Tag</h4>
@@ -77,7 +80,7 @@ export function CatalogTagPicker({
               setQuery(tag.label)
               setSelection(optionId)
             }} />
-          <label>Tag Category
+          {availableCategories.length > 1 && <label>Tag Category
             <select value={activeCategory} onChange={(event) => {
               setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
               setSelection('')
@@ -85,9 +88,17 @@ export function CatalogTagPicker({
               <option value="">All categories</option>
               {availableCategories.map((item) => <option key={item}>{item}</option>)}
             </select>
-          </label>
+          </label>}
           {selected && <p>{selected.ruleText ?? selected.summary}</p>}
           <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
+          <button type="button" className="secondary-button" onClick={() => {
+            const id = onAddCustom()
+            focusNewTag?.(id)
+            setOpen(false)
+            setSelection('')
+            setCategory('')
+            setQuery('')
+          }}>{customButtonLabel}</button>
           <p className="sheet-note">The Tag stays linked to this library version. Fill in the variables to complete its name.</p>
         </section>
       )}

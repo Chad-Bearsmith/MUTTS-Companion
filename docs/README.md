@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-To try offline access, run `npm run build` followed by `npm run preview`. Open the local preview and wait for **Latest Version** before disconnecting or reloading. Character records are stored in the current browser profile and origin.
+To try offline access, run `npm run build` followed by `npm run preview`. Open the local preview and wait for **Ready offline** before disconnecting or reloading. Character records are stored in the current browser profile and origin.
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` for the project checks. To run the Chromium checks, install the test browser with `npx playwright install chromium` and run `npm run test:browser`. Set `MUTTS_CHROMIUM_PATH` to use an existing Chromium executable.
 
@@ -23,13 +23,13 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 ## Backup and restore
 
-Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
+Use **Export** in **Details → Sheet actions** or **Export Library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
 Backups include character sheets, saved Tag snapshots and Play state. Library exports also include folders and sheet placement. The exporter writes schema 18. The reader accepts schemas 1–18 for standard Character and Enemy sheets. Restore skips older standalone pack definitions and selections. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
 
 ## Tabletop playtest
 
-On the phone you plan to use at the table, open the test build once and wait for **Latest Version**. With airplane mode on, use physical dice and record a short session with a simple character, then repeat with an Independent Skill, multiple effect sources, and a persistent Uses counter. Leave a Skill marked Pending, close and reopen the app, and confirm the mark and counters are still there. Export the library, restore it in a separate browser profile after its first load, and check both sheets. Record the phone, browser, and whether you used the Home Screen installation.
+On the phone you plan to use at the table, open the test build once and wait for **Ready offline**. With airplane mode on, use physical dice and record a short session with a simple character, then repeat with an Independent Skill, multiple effect sources, and a persistent Uses counter. Leave a Skill marked Pending, close and reopen the app, and confirm the mark and counters are still there. Export the library, restore it in a separate browser profile after its first load, and check both sheets. Record the phone, browser, and whether you used the Home Screen installation.
 
 ## Start here
 

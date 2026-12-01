@@ -1,3 +1,4 @@
+import { openSheetActions } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
@@ -25,6 +26,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(page.getByRole('heading', { name: /Stamina$/ })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await page.getByText('Identity & art', { exact: true }).click()
   const art = page.getByRole('region', { name: 'Character Art', exact: true })
   await art.getByLabel('Choose Character Art').setInputFiles({
     name: 'scout.png', mimeType: 'image/png',
@@ -39,9 +41,8 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await strike.getByLabel('Build Points', { exact: true }).fill('80')
   await expect(strike.getByLabel('Function').locator('option', { hasText: 'Independent' })).toHaveCount(0)
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
+    await strike.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await strike.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
-    const summaries = strike.locator('.tag-editor > summary')
-    await summaries.and(strike.getByText('New Tag', { exact: true })).click()
     const tagByName = (name: string) => strike.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText(name, { exact: true })) })
     await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
     const tag = tagByName(label)
@@ -59,8 +60,8 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
   await flaws.getByLabel('Flaw Name').fill('Lethargic')
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('75')
+  await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
-  await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByLabel('Name', { exact: true }).fill('Amplify Fatigue')
   await flaws.getByLabel('Cost', { exact: true }).fill('25')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -90,6 +91,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.getByRole('link', { name: '← Keeper' }).click()
 
   const download = page.waitForEvent('download')
+  await openSheetActions(page)
   await page.getByRole('button', { name: 'Export' }).click()
   const buffer = await readFile(await (await download).path())
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })

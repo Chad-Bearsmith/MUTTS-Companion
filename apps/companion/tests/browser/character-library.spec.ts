@@ -1,3 +1,4 @@
+import { openSheetActions } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -10,6 +11,7 @@ async function create(page: Page, name: string) {
 }
 
 async function rename(page: Page, name: string) {
+  if (!await page.getByRole('textbox', { name: 'Character Name', exact: true }).isVisible()) await page.getByText('Identity & art', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
   await page.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -22,6 +24,7 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await create(page, 'Rowan')
   await expect(page.getByRole('heading', { name: 'Rowan', exact: true })).toBeVisible()
   const profile = page.getByRole('region', { name: 'Build Profile', exact: true })
+  await page.getByText('Identity & art', { exact: true }).click()
   const characterName = page.getByRole('textbox', { name: 'Character Name', exact: true })
   const characterArt = page.getByRole('region', { name: 'Character Art', exact: true })
   expect((await profile.boundingBox())!.y).toBeLessThan((await characterName.boundingBox())!.y)
@@ -44,9 +47,9 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
     await card.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
     await card.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill(points)
     if (kind === 'Reaction') {
+      await card.getByRole('button', { name: 'Add Tag', exact: true }).click()
       await card.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
       const tag = card.locator('.tag-editor')
-      await tag.locator('summary').click()
       await tag.getByLabel('Name', { exact: true }).fill('Defend')
       await tag.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Opposition')
       await tag.getByLabel('Cost', { exact: true }).fill('20')
@@ -65,10 +68,10 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await expect(profile.getByText(/Extra BP from Flaws · 200 \/ 200 BP earned/)).toBeVisible()
   await rename(page, 'Rowan Vale')
   const rowanUrl = page.url()
-  await page.getByRole('link', { name: 'Characters', exact: false }).click()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await create(page, 'Aster')
   await rename(page, 'Aster Reed')
-  await page.getByRole('link', { name: 'Characters', exact: false }).click()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
 
   await context.setOffline(true)
   const response = await page.reload()
@@ -95,12 +98,14 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
   await expect(staleTab.getByRole('heading', { name: 'Rowan', exact: true })).toBeVisible()
 
   await rename(page, 'Rowan Vale')
+  await staleTab.getByText('Identity & art', { exact: true }).click()
   await staleTab.getByRole('textbox', { name: 'Character Name' }).fill('Rowan Moss')
   await staleTab.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(staleTab.getByRole('alert')).toContainText('changed in another tab')
   await expect(staleTab.getByRole('textbox', { name: 'Character Name' })).toHaveValue('Rowan Moss')
   await expect(staleTab.getByRole('button', { name: 'Save Sheet' })).toBeDisabled()
   await staleTab.getByRole('button', { name: 'Discard Draft' }).click()
+  await staleTab.getByRole('dialog', { name: 'Discard Draft' }).getByRole('button', { name: 'Discard Draft' }).click()
   await expect(staleTab.getByRole('heading', { name: 'Rowan Vale', exact: true })).toBeVisible()
   await staleTab.getByRole('link', { name: 'Build', exact: true }).click()
   await rename(staleTab, 'Rowan Moss')
@@ -123,9 +128,8 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await skills.getByLabel('Skill Name').fill('Strike')
   await skills.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('90')
   for (const [label, category, cost] of [['0', 'Range', '-10'], ['Fire', 'Damage', '8'], ['Attack', 'Effect', '5'], ['Homebrew', '', '1']]) {
+    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await skills.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
-    const summaries = skills.locator('.tag-editor > summary')
-    await summaries.and(skills.getByText('New Tag', { exact: true })).click()
     const tagByName = (name: string) => skills.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText(name, { exact: true })) })
     await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
     const tag = tagByName(label)
@@ -142,8 +146,8 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await passive.getByLabel('Skill Name').fill('Tireless')
   await passive.getByLabel('Function').selectOption('Passive')
   await passive.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('63')
+  await passive.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await passive.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
-  await passive.locator('.tag-editor').last().locator(':scope > summary').click()
   await passive.getByLabel('Name', { exact: true }).fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
   await passive.getByLabel('Cost').fill('0')
@@ -153,8 +157,8 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
   await flaws.getByLabel('Flaw Name').fill('Slow to Act')
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('55')
+  await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
-  await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByLabel('Name', { exact: true }).fill('Hinder Initiative')
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
@@ -185,6 +189,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await page.getByLabel('76 (77) Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
   await expect(page.getByText('Skill Total 76 (77)', { exact: true })).toBeVisible()
 
+  await openSheetActions(page)
   const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true })
   const confirmDuplicate = page.getByRole('button', { name: 'Confirm Duplication', exact: true })
   await duplicate.click()
@@ -196,6 +201,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await confirmDuplicate.click()
   await expect(page.getByRole('heading', { name: 'Ilex (copy)' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '150 Health', exact: true })).toBeVisible()
+  await openSheetActions(page)
   const remove = page.getByRole('button', { name: 'Delete', exact: true })
   const confirmDeletion = page.getByRole('button', { name: 'Confirm Deletion', exact: true })
   await remove.click()
@@ -249,10 +255,12 @@ test('deletion in another tab preserves the unsaved Build draft until discarded'
   await page.goto('/')
   await create(page, 'Ilex')
   const playUrl = page.url().replace(/\/build$/, '')
+  await page.getByText('Identity & art', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Unsaved name')
 
   const otherTab = await context.newPage()
   await otherTab.goto(playUrl)
+  await openSheetActions(otherTab)
   await otherTab.getByRole('button', { name: 'Delete' }).click()
   await otherTab.getByRole('button', { name: 'Confirm Deletion' }).click()
   await expect(otherTab.getByRole('region', { name: 'Your Library' })).toBeVisible()
@@ -261,6 +269,7 @@ test('deletion in another tab preserves the unsaved Build draft until discarded'
   await expect(page.getByRole('alert')).toContainText('Your draft is still visible')
   await expect(page.getByRole('textbox', { name: 'Character Name' })).toHaveValue('Unsaved name')
   await page.getByRole('button', { name: 'Discard Draft' }).click()
+  await page.getByRole('dialog', { name: 'Discard Draft' }).getByRole('button', { name: 'Discard Draft' }).click()
   await expect(page.getByRole('region', { name: 'Your Library' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ilex', exact: true })).toHaveCount(0)
 })

@@ -14,6 +14,7 @@ export function alphabetical<T>(entries: readonly T[], name: (entry: T) => strin
 export function useDraftOrder<T extends { id: string }>() {
   const [editing, setEditing] = useState<T | null>(null)
   return {
+    editingId: editing?.id,
     sortKey: (item: T) => editing?.id === item.id ? editing : item,
     events: (item: T) => ({
       onFocus: ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
@@ -32,5 +33,6 @@ export function useDraftNameOrder() {
     sort: <T extends { id: string; name: string }>(items: readonly T[]) =>
       alphabetical(items, (item) => drafts.sortKey(item).name),
     events: drafts.events,
+    editingId: drafts.editingId,
   }
 }

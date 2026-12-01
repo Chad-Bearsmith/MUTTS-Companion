@@ -1,3 +1,4 @@
+import { openSheetActions } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
@@ -16,14 +17,11 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await expect(page.getByRole('heading', { name: tab, exact: true })).toHaveCount(0)
     const library = await page.getByRole('region', { name: 'Your Library' }).boundingBox()
     const create = await page.getByRole('region', { name: `New ${type}` }).boundingBox()
-    expect(library!.y + library!.height).toBeLessThan(create!.y)
+    expect(create!.y + create!.height).toBeLessThanOrEqual(library!.y)
   }
   const mainNav = page.getByRole('navigation', { name: 'Companion' })
-  const footer = page.getByRole('navigation', { name: 'Reference' })
-  await expect(mainNav.getByRole('link', { name: 'Rules & help', exact: true })).toHaveAttribute('href', '#/help')
+  await expect(mainNav.getByRole('link')).toHaveCount(2)
   await expect(mainNav.getByRole('link', { name: 'Reference', exact: true })).toHaveAttribute('href', '#/system')
-  await expect(footer.getByRole('link', { name: 'MUTTS - Modular Universal Tag-based Tabletop System', exact: true }))
-    .toHaveAttribute('href', 'https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
     const footerLayout = await page.getByRole('contentinfo').evaluate((footer) => {
@@ -39,6 +37,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')
   await page.getByRole('button', { name: 'Create Enemy', exact: true }).click()
   await page.getByLabel('Enemy Threat').selectOption('Elite')
+  await page.getByText('Budget details', { exact: true }).click()
   await expect(page.getByText(/Universal Skills · 0 \/ 125 BP/)).toBeVisible()
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
@@ -66,9 +65,12 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await page.getByRole('checkbox', { name: 'Defeated', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Decrease Damage Value', exact: true })).toBeDisabled()
   await expect(page.getByRole('checkbox', { name: 'Defeated', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Increase Action Points', exact: true })).toBeDisabled()
+  await expect(page.getByRole('spinbutton', { name: 'Action Points', exact: true })).toBeDisabled()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Decrease Damage Value', exact: true })).toBeDisabled()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  await page.getByText('Session actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Decrease Damage Value', exact: true }).click()
@@ -79,6 +81,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(defeated).not.toBeChecked()
 
   const file = page.waitForEvent('download')
+  await openSheetActions(page)
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   const backup = await readFile(await (await file).path())
   const fresh = await browser.newContext()
@@ -98,7 +101,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await restored.getByLabel('Sheet Type').selectOption({ label: 'Character' })
     await restored.getByRole('button', { name: 'Save Sheet', exact: true }).click()
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveValue('15')
-    await restored.getByRole('link', { name: '← Characters', exact: true }).click()
+    await restored.getByRole('link', { name: 'Sheets', exact: true }).click()
     await expect(restored.getByRole('link', { name: 'Watcher', exact: true })).toBeVisible()
   } finally {
     await fresh.close()

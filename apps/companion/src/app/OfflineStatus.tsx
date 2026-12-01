@@ -6,8 +6,8 @@ type Status = 'setting-up' | 'ready' | 'update' | 'unavailable'
 
 const labels: Record<Status, string> = {
   'setting-up': 'Preparing offline access',
-  ready: `Latest Version: ${__MUTTS_BUILD_VERSION__}`,
-  update: '',
+  ready: `Ready offline · ${__MUTTS_BUILD_VERSION__}`,
+  update: 'Update available',
   unavailable: 'Offline access unavailable',
 }
 
@@ -65,6 +65,7 @@ export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => 
       .then((result) => {
         if (disposed) return
         registration.current = result
+        workers.controller?.postMessage('MUTTS_CLIENT_READY')
         result.addEventListener('updatefound', watchInstall)
         watchInstall()
       })

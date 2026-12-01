@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { systemPages } from './SystemReference'
+
+interface Place {
+  hash: string
+  scroll: number
+  entry?: string
+  field?: HTMLElement
+  parent?: Place
+}
+
+interface Route {
+  hash: string
+  lookupFrom?: Place
+  editFrom?: Place
+  restore?: Place
+}
+
+function isLookup(hash: string) {
+  return systemPages.some(page => page.href === hash)
+}
+
+function editorPath(hash: string) {
+  return hash.match(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build(?:\/([^/]+))?$/)
+}
+
+export function useCompanionRoute(draft: RefObject<boolean>) {
+  const [route, setRoute] = useState<Route>(() => ({ hash: location.hash || '#/' }))
+
+  const lastField = useRef<HTMLElement | undefined>(undefined)
+
+  useEffect(() => {
+    function rememberField(event: FocusEvent) {
+      const field = event.target
+      if (field instanceof HTMLElement && field.matches('main.sheet-desk input, main.sheet-desk textarea, main.sheet-desk select')) {
+        lastField.current = field
+      }
+    }
+    document.addEventListener('focusin', rememberField)
+    return () => document.removeEventListener('focusin', rememberField)
+  }, [])
+
+  useEffect(() => {
+    function change(event: HashChangeEvent) {
+      const hash = new URL(event.newURL).hash || '#/'
+      const from = route.lookupFrom?.hash ?? route.hash
+      const lookup = isLookup(hash)
+      const returning = !lookup && route.lookupFrom?.hash === hash
+      if (!lookup && !returning && draft.current && !window.confirm('Discard unsaved changes?')) {
+        history.replaceState(history.state, '', event.oldURL)
+        return
+      }
+
+      const place = { hash: from, scroll: window.scrollY }
+      if (lookup) {
+        setRoute({ hash, lookupFrom: route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current }), editFrom: route.editFrom })
+        return
+      }
+      if (returning) {
+        setRoute({ hash, editFrom: route.editFrom, restore: route.lookupFrom })
+        return
+      }
+      const editor = editorPath(hash)
+      const wasEditing = editorPath(from)
+      const sameSheet = editor && (from === editor[1] || from.startsWith(editor[1] + '/'))
+      let editFrom: Place | undefined
+      if (editor && wasEditing && editor[1].startsWith(wasEditing[1] + '/independent/')) {
+        const childId = editor[1].slice(editor[1].lastIndexOf('/') + 1)
+        editFrom = { ...place, hash: wasEditing[1] + '/build/' + childId, parent: route.editFrom }
+      } else if (editor && !wasEditing && sameSheet) {
+        editFrom = { ...place, entry: editor[2] }
+      } else if (editor && wasEditing?.[1] === editor[1]) {
+        editFrom = route.editFrom
+      } else if (editor && hash === route.editFrom?.hash) {
+        editFrom = route.editFrom.parent
+      }
+      lastField.current = undefined
+      setRoute({ hash, editFrom, restore: route.editFrom?.hash === hash ? route.editFrom : undefined })
+    }
+
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [draft, route])
+
+  useEffect(() => {
+    const place = route.restore
+    if (!place) return
+    const frame = requestAnimationFrame(() => {
+      const entry = place.entry && document.getElementById('play-entry-' + place.entry)
+      if (entry instanceof HTMLDetailsElement) {
+        entry.open = true
+        entry.querySelector('summary')?.focus({ preventScroll: true })
+        entry.scrollIntoView({ block: 'nearest' })
+      } else if (place.field?.isConnected && place.field.getClientRects().length) {
+        window.scrollTo(0, place.scroll)
+        place.field.focus({ preventScroll: true })
+        place.field.scrollIntoView({ block: 'nearest' })
+      } else if (!editorPath(route.hash)?.[2]) {
+        document.querySelector<HTMLElement>('main:not([hidden]) h1')?.focus({ preventScroll: true })
+        window.scrollTo(0, place.scroll)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [route])
+
+  return route
+}

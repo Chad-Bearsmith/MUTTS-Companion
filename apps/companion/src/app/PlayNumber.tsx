@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 
-export function PlayNumber({ label, value, onChange, onStep, disabled, live = false, min = 0, max = Number.MAX_SAFE_INTEGER }: {
+export function PlayNumber({ label, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: {
   disabled?: boolean
-  live?: boolean
+  onClear?: () => void
   min?: number
   max?: number
   label: string
@@ -12,12 +12,18 @@ export function PlayNumber({ label, value, onChange, onStep, disabled, live = fa
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
+  const [invalid, setInvalid] = useState(false)
+  function step(delta: number) {
+    setDraft(null)
+    setInvalid(false)
+    onStep?.(delta)
+  }
   return (
     <div className="play-number">
       <label className="number-heading" htmlFor={id}>{label}</label>
       <div className={onStep ? 'play-stepper' : undefined}>
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}
-          aria-label={`Decrease ${label}`} onClick={() => onStep(-1)}>−</button>}
+          aria-label={`Decrease ${label}`} onClick={() => step(-1)}>−</button>}
         <input
           id={id}
           type="number"
@@ -26,12 +32,17 @@ export function PlayNumber({ label, value, onChange, onStep, disabled, live = fa
           max={max}
           disabled={disabled}
           step={1}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? id + '-error' : undefined}
           value={draft ?? value ?? ''}
           onChange={(event) => {
             const input = event.currentTarget
             setDraft(input.value)
-            const next = input.value === '' ? 0 : input.valueAsNumber
-            if (live && input.validity.valid && next !== value) onChange(next)
+            setInvalid(!input.validity.valid)
+            if (!input.validity.valid) return
+            if (input.value !== '') onChange(input.valueAsNumber)
+            else if (onClear) onClear()
+            else onChange(0)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
@@ -41,15 +52,15 @@ export function PlayNumber({ label, value, onChange, onStep, disabled, live = fa
           }}
           onBlur={(event) => {
             const input = event.currentTarget
+            if (!input.validity.valid) return
             setDraft(null)
-            if (!input.validity.valid || (draft === null && value === null)) return
-            const next = input.value === '' ? 0 : input.valueAsNumber
-            if (next !== value) onChange(next)
           }}
         />
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) >= max}
-          aria-label={`Increase ${label}`} onClick={() => onStep(1)}>+</button>}
+          aria-label={`Increase ${label}`} onClick={() => step(1)}>+</button>}
       </div>
+      {invalid && <small id={id + '-error'} role="alert">Enter a whole number {max < Number.MAX_SAFE_INTEGER
+        ? 'from ' + min + ' to ' + max : min >= 0 ? 'of ' + min + ' or more' : 'within the supported range'}.</small>}
     </div>
   )
 }

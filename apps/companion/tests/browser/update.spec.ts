@@ -12,6 +12,7 @@ const contentTypes: Record<string, string> = {
 }
 
 test('Update refreshes the requesting tab offline and protects Build drafts on the Pages subpath', async ({ page, context }) => {
+  test.slow()
   const output = resolve('dist')
   const files = new Map<string, Buffer>()
   for (const directory of ['', 'assets']) {
@@ -25,14 +26,17 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
   const updatedRevision = 'a'.repeat(64)
   const versionMatch = (await readFile('../../README.md', 'utf8')).match(/\[v\.(\d+)\]/)
   if (!versionMatch) throw new Error('Expected a release version in README.md.')
-  const currentLabel = `Latest Version: ${versionMatch[0]}`
-  const updatedLabel = `Latest Version: [v.${Number(versionMatch[1]) + 1}]`
+  const currentLabel = `Ready offline · ${versionMatch[0]}`
+  const updatedLabel = `Ready offline · [v.${Number(versionMatch[1]) + 1}]`
+  const oldBuild = [...files.keys()].find(file => file.startsWith('assets/BuildSheet-'))
+  if (!oldBuild) throw new Error('Expected a lazy Build editor chunk.')
+  const newBuild = 'assets/BuildSheet-updated.js'
   let updated = false
 
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
     const file = pathname === base ? 'index.html' : pathname.slice(base.length)
-    const body = pathname.startsWith(base) ? files.get(file) : undefined
+    const body = pathname.startsWith(base) && !(updated && file === oldBuild) ? files.get(updated && file === newBuild ? oldBuild : file) : undefined
     if (!body) {
       response.writeHead(404).end()
       return
@@ -40,11 +44,11 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     response.setHeader('Content-Type', contentTypes[extname(file)] ?? 'application/octet-stream')
     response.setHeader('Cache-Control', 'no-store')
     if (updated && file === 'index.html') {
-      response.end(originalHtml.replace('<title>MUTTS Companion</title>', '<title>MUTTS test update</title>'))
+      response.end(originalHtml.replace('<html ', '<html data-test-shell="updated" '))
     } else if (updated && file === 'sw.js') {
-      response.end(originalWorker.replace(/[a-f0-9]{64}/, updatedRevision))
+      response.end(originalWorker.replace(/[a-f0-9]{64}/, updatedRevision).replaceAll(oldBuild, newBuild))
     } else if (updated && file.endsWith('.js')) {
-      response.end(body.toString().replace(currentLabel, updatedLabel))
+      response.end(body.toString().replace(currentLabel, updatedLabel).replaceAll(oldBuild.slice(7), newBuild.slice(7)))
     } else {
       response.end(body)
     }
@@ -62,21 +66,25 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     await expect(status).toHaveText(currentLabel)
     await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
     await page.getByRole('button', { name: 'Create Character' }).click()
-    await page.getByRole('button', { name: 'Save Sheet' }).click()
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
     await page.getByRole('button', { name: 'Increase Damage Value' }).click()
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     const savedUrl = page.url()
+    const oldPlayTab = await context.newPage()
+    await oldPlayTab.goto(savedUrl)
+    await expect(oldPlayTab.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     const editor = await context.newPage()
     await editor.goto(savedUrl)
     await editor.getByRole('link', { name: 'Build', exact: true }).click()
-    await editor.getByRole('textbox', { name: 'Character Name', exact: true }).fill('Ilex draft')
+    const healthPoints = editor.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })
+    await healthPoints.fill('18')
 
     const oldWorker = context.serviceWorkers()[0]
     updated = true
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update().then(() => {}))
     await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
-    await expect(status).toBeEmpty()
-    await expect(page).toHaveTitle('MUTTS Companion')
+    await expect(status).toHaveText('Update available')
+    await expect(page.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
 
     const waitingWorker = context.serviceWorkers().find((worker) => worker !== oldWorker)
@@ -84,30 +92,36 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     const editorUpdate = editor.getByRole('button', { name: 'Update', exact: true })
     await editorUpdate.click()
     await expect(editor.getByRole('status').filter({ hasText: 'Save or discard your draft before updating.' })).toBeVisible()
-    await expect(editor).toHaveTitle('MUTTS Companion')
+    await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
 
     await context.setOffline(true)
     await page.getByRole('button', { name: 'Update', exact: true }).click()
-    await expect(page).toHaveTitle('MUTTS test update')
+    await expect(page.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(status).toHaveText(updatedLabel)
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
-    await expect(editor).toHaveTitle('MUTTS Companion')
-    await expect(editor.getByRole('textbox', { name: 'Character Name', exact: true })).toHaveValue('Ilex draft')
+    await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
+    await expect(healthPoints).toHaveValue('18')
+    const oldChunk = oldPlayTab.waitForResponse(response => response.url().endsWith(oldBuild))
+    await oldPlayTab.getByRole('link', { name: 'Build', exact: true }).click()
+    expect((await oldChunk).fromServiceWorker()).toBe(true)
+    await expect(oldPlayTab.getByRole('button', { name: 'Done', exact: true })).toBeVisible()
+    await oldPlayTab.close()
+
+    await editor.getByRole('button', { name: 'Save Sheet' }).click()
+    await expect(editor.getByRole('heading', { name: 'Ilex', exact: true })).toBeVisible()
+    await editorUpdate.click()
+    await expect(editor.locator('html')).toHaveAttribute('data-test-shell', 'updated')
+    await expect(editor.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
+    const reopened = await context.newPage()
+    expect((await reopened.goto(savedUrl))?.fromServiceWorker()).toBe(true)
+    await expect(reopened.locator('html')).toHaveAttribute('data-test-shell', 'updated')
+    await expect(reopened.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect.poll(() => waitingWorker.evaluate(async (revision) => {
       const cachesForApp = (await caches.keys()).filter((name) => name.startsWith('mutts-shell:'))
       return cachesForApp.length === 1 && cachesForApp[0].endsWith(revision)
     }, updatedRevision)).toBe(true)
 
-    await editor.getByRole('button', { name: 'Save Sheet' }).click()
-    await expect(editor.getByRole('heading', { name: 'Ilex draft', exact: true })).toBeVisible()
-    await editorUpdate.click()
-    await expect(editor).toHaveTitle('MUTTS test update')
-    await expect(editor.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
-    const reopened = await context.newPage()
-    expect((await reopened.goto(savedUrl))?.fromServiceWorker()).toBe(true)
-    await expect(reopened).toHaveTitle('MUTTS test update')
-    await expect(reopened.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
   } finally {
     await new Promise<void>((resolveClose) => {
       server.close(() => resolveClose())

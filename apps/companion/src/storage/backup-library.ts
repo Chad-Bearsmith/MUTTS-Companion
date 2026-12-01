@@ -26,6 +26,7 @@ export interface RestoreEntry {
   character: BackupCharacter
   existing?: Character
   replace?: boolean
+  copyName?: string
 }
 
 function mergeFolders(current: LibraryFolder[], incoming: readonly LibraryFolder[], sheetIds: ReadonlySet<string>) {
@@ -69,7 +70,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
         for (const folder of [...savedFolders, ...additions]) reserved.add(folder.id)
         const restored: Character[] = []
         const store = transaction.objectStore(characterStore)
-        for (const { character, existing, replace } of entries) {
+        for (const { character, existing, replace, copyName } of entries) {
           const { placement, ...rest } = character
           const nextPlacement = placement ? { ...placement, folderId: placement.folderId ? remap.get(placement.folderId) ?? placement.folderId : null } :
             replace && sheetTypeKey(existing?.sheet?.sheetType) === sheetTypeKey(character.sheet.sheetType) ? existing?.placement : undefined
@@ -84,7 +85,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
               do { id = crypto.randomUUID() } while (reserved.has(id))
               reserved.add(id)
             }
-            const record = { ...saved, id, revision: 1 }
+            const record = { ...saved, id, name: existing ? copyName?.trim() || saved.name : saved.name, revision: 1 }
             store.add(record)
             restored.push(record)
           }
