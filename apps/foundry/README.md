@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.8.0 adds whole-library exchange with MUTTS Companion from Foundry’s Actors directory.
+Version 0.9.0 adds named conditions, Skill costs on roll cards, conditional Static sources and Action Point prompts in the Combat Tracker.
 
 ## Install in Foundry
 
@@ -80,3 +80,19 @@ Use the native individual roll, **Roll All** or **Roll NPCs**. One review dialog
 Initiative is the signed difference between the adjusted Stamina Skill Total and the effective D100 result, doubled on a Critical. The tracker sorts descending, then compares the adjusted Stamina totals used for the rolls. A manually entered score without a saved roll uses the current initiative-context Stamina total for that comparison. If both values tie, the GM can click **Tied** and assign turn positions while keeping the scores equal. The native Initiative field remains editable. The chat card records the initial degrees and signed tracker score.
 
 The Build 370 implementation extends Foundry’s Combat and Combatant documents. The native tracker determines which combatants are eligible for its individual and bulk controls. [Foundry v14 Combat API](https://foundryvtt.com/api/v14/classes/foundry.documents.Combat.html) · [MUTTS Initiative](../../docs/RULES.md#initiative)
+
+### Named conditions and Skill costs
+
+A **Z Bane** or **Z Boon** uses the name entered in its Tag. **Resolve Effects** carries that name and the calculated Magnitude to the selected recipient. A Bane and Boon can share a name and still have separate sources and Magnitudes.
+
+Open **Resolve Skill Costs** on the roll card. **Use N X** spends the specified Boon after the Skill resolves, including eligible Permanent sources. **Draining N** applies the printed Damage to the Skill user. **Exhausting N** spends the printed AP cost. **Charges** and **Uses** spend one use of the corresponding counter. Each button records its own receipt. An Independent with a shared AP pool pays Exhausting from its parent.
+
+The Effects tab checks named conditions, Wounded, Defeated, and inclusive Over/Under percentages for Passive Skills and Flaws. Expand a source to see the condition. A circular dependency, ambiguous name, or situation requiring table judgment shows **Confirm at Table**. The source checkbox controls confirmation. A Flaw whose Health penalty would invalidate its own wound threshold is marked incompatible under R18. Reducing a Static source preserves its baseline.
+
+### Turn prompts
+
+In the Combat Tracker, the GM chooses **Round Phase** and the round number. Select **Deployment**, **Surprise** with the combatants granted a turn, or **Normal**. Normal carries forward until the GM chooses another phase. Configure a round before advancing to it, or set the current round to prompt the active combatant.
+
+The active player owner receives **Roll Stamina for AP**. An Enemy or a character without an online owner prompts the active GM. The roll card lets the recipient review the award and apply it once. During that turn the sheet offers the same **Turn Action Points** roll, alongside ordinary Stamina checks. Independents act on their parent’s turn.
+
+When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The whisper remains available after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.

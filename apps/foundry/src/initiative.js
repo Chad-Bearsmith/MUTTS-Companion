@@ -1,12 +1,12 @@
 import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
-import { actorBackup } from './play.js'
+import { gameplayBackup } from './play.js'
 import { cardData, evaluateSkillRoll, markCritical } from './roll.js'
 import { el, field, choose, button, sheetDialog } from './controls.js'
 
 function stamina(c) {
   if (!c.actor || c.token?.getFlag('mutts','independentItem')) return null
-  const {sheet,play} = actorBackup(c.actor).characters[0]
+  const {sheet,play} = gameplayBackup(c.actor).characters[0]
   const {base,total,modifiers,profile} = universalRoll(sheet,play.root,'stamina','initiative')
   return {base,total,modifiers,...profile}
 }

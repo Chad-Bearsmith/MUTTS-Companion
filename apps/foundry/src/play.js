@@ -1,3 +1,6 @@
+import { awardKey, requireTurn } from './turns.js'
+import { commitReceipt } from './card-receipt.js'
+import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { effectsPage } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
@@ -9,7 +12,7 @@ import { effectiveThresholds, groupMagnitude, isEffectActive, modifiedTotal, she
 import { skillCost } from '@mutts/core/library/build-cost'
 import { skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
-import { catalog, effectSource, exportActor, readEffects, readItem, reference } from './exchange.ts'
+import { catalog, exportActor, readItem, reference } from './exchange.ts'
 import { button, choose, el, field, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
 
 const { Hooks } = globalThis
@@ -21,6 +24,15 @@ export function adjusted(base, skill, effects, context = 'ordinary') {
 
 export function actorBackup(actor) {
   return exportActor({ name: actor.name, type: actor.type, system: actor.system, items: [...actor.items], effects: actor.effects })
+}
+
+export function gameplayBackup(actor, amend) {
+  const backup=actorBackup(actor)
+  const record=backup.characters[0]
+  amend?.(record)
+  record.play=livePlay(record,(state,item)=>thresholds(actor,record,state,item),
+    (source,item)=>adjusted(100,{id:'health',universal:true,tags:item?.tags},[{...source,eligibility:undefined}]).modifiers.length>0)
+  return backup
 }
 
 function requireOwner(doc) {
@@ -41,12 +53,21 @@ export function thresholds(doc, record, state, independent) {
     independent ? undefined : sheet)
 }
 
-function currentScope(doc) {
+export function currentScope(doc, change) {
   const item = doc.documentName === 'Item'
-  const record = actorBackup(item ? doc.actor : doc).characters[0]
   const independent = item ? readItem(doc).entry : undefined
+  const record = gameplayBackup(item ? doc.actor : doc,change && (raw=>{
+    if(independent && !raw.play.independent.some(s=>s.id===independent.id))
+      raw.play.independent.push({id:independent.id,state:emptyEntityPlay(null)})
+    Object.assign(scope(raw,independent),change)
+  })).characters[0]
   const state = scope(record, independent)
   return { record, state, limits: thresholds(doc, record, state, independent) }
+}
+
+function withDamage(doc,damage){
+  const {state,limits}=currentScope(doc,{damage})
+  return applyDefeatThreshold(state,limits.defeat)
 }
 
 function storedState(doc, stored) {
@@ -60,22 +81,26 @@ function storedState(doc, stored) {
 
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
-export async function applyResource(doc, resource, delta, cardId, receiptValue=true) {
+export async function applyResource(doc, resource, delta, cardId, receiptValue=true, validate) {
   requireOwner(doc)
   if (!Object.hasOwn(resourceNames, resource) || !Number.isSafeInteger(delta) || !delta) throw new Error('Choose a non-zero whole number.')
   if (cardId && doc.getFlag('mutts', 'appliedCards')?.[cardId]) throw new Error('This card was already applied.')
-  const { state, record, limits } = currentScope(doc)
-  if (state[resource] === null || (resource === 'ap' && state.defeated && delta > 0)) throw new Error('AP is unavailable for this recipient.')
-  if (doc.type === 'enemy' && resource === 'damage' && delta < 0 && record.play.enemyDamageLocked) throw new Error('Damage Recovery is locked.')
-  const next = Math.max(0, state[resource] + delta)
-  if (!Number.isSafeInteger(next)) throw new Error('Amount out of range.')
-  const result = applyDefeatThreshold({ ...state, [resource]: next }, limits.defeat)
-  const stored = JSON.parse(doc.system.portable)
-  const target = storedState(doc, stored)
-  Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
-  const update = { 'system.portable': JSON.stringify(stored) }
-  if (cardId) update[`flags.mutts.appliedCards.${cardId}`] = receiptValue
-  await doc.update(update)
+  function prepare() {
+    validate?.()
+    const { state, record, limits } = currentScope(doc)
+    if (state[resource] === null || (resource === 'ap' && state.defeated && delta > 0)) throw new Error('AP is unavailable for this recipient.')
+    if (doc.type === 'enemy' && resource === 'damage' && delta < 0 && record.play.enemyDamageLocked) throw new Error('Damage Recovery is locked.')
+    const next = Math.max(0, state[resource] + delta)
+    if (!Number.isSafeInteger(next)) throw new Error('Amount out of range.')
+    const result = resource==='damage' ? withDamage(doc,next) : applyDefeatThreshold({ ...state, ap:next }, limits.defeat)
+    const stored = JSON.parse(doc.system.portable)
+    const target = storedState(doc, stored)
+    Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
+    const update = { 'system.portable': JSON.stringify(stored) }
+    return {changes:update,value:receiptValue}
+  }
+  if(cardId)await commitReceipt(doc,cardId,resourceNames[resource]+' '+(delta>0?'+':'')+delta,prepare)
+  else await doc.update(prepare().changes)
 }
 
 export function conditionGroups(effects) {
@@ -94,7 +119,9 @@ export function conditionGroups(effects) {
 export async function adjustTracker(doc,id,delta) {
   requireOwner(doc)
   const stored = JSON.parse(doc.system.portable)
-  const tracker = storedState(doc,stored).trackers.find(t => t.id === id)
+  const state = storedState(doc,stored)
+  state.trackers=currentScope(doc).state.trackers
+  const tracker = state.trackers.find(t => t.id === id)
   if (!tracker) throw new Error('This counter is no longer available.')
   tracker.count = Math.min(tracker.automatic ? tracker.resetTo ?? Infinity : Infinity,Math.max(0,tracker.count + delta))
   if (!Number.isSafeInteger(tracker.count)) throw new Error('Counter out of range.')
@@ -111,11 +138,15 @@ export async function setImprovement(doc,skill,status) {
   await doc.update({'system.portable':JSON.stringify(stored)})
 }
 
+function recipients(){
+  return [...globalThis.game.actors.filter(a=>a.visible),...(globalThis.canvas?.scene?.tokens??[])
+    .filter(t=>!t.actorLink && t.actor?.visible && (!t.hidden||globalThis.game.user.isGM)).map(t=>t.actor)]
+}
 function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   const dialog = sheetDialog('Resolve '+name)
   const choices = []
-  for (const actor of globalThis.game.actors.filter(a => a.visible)) {
-    choices.push([actor.uuid,actor.name])
+  for (const actor of recipients()) {
+    choices.push([actor.uuid,actor.isToken?actor.token.name+' (Scene Token)':actor.name])
     for (const item of actor.items) {
       if (item.type === 'skill' && JSON.parse(item.system.portable).entry.function === 'Independent' && item.visible)
         choices.push([item.uuid,actor.name+' / '+item.name])
@@ -132,7 +163,8 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   const source = field(dialog,'Effect Source',name)
   const duration = choose(dialog,'Duration',[['temporary','Temporary'],['static','Static']])
   const binding = choose(dialog,'Condition Binding',[])
-  const variable = field(dialog,'Condition Variable','')
+  const variable = field(dialog,'Condition Name or Variable',proposal?.variable??'')
+  if(proposal?.variable)variable.readOnly=true
   function receiptKey() {
     if (!cardKey) return undefined
     return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
@@ -173,8 +205,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
     } else {
       if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a Binding.')
       await applyCondition(doc,{definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',
-        target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text})
-      if (receiptId) await doc.setFlag('mutts','appliedCards.'+receiptId,true)
+        target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text},receiptId)
       await enforceThreshold(doc)
     }
     if (row) row.append(el('small',(proposal ? 'Applied' : action.selectedOptions[0].text+' applied')+' to '+doc.name))
@@ -186,6 +217,57 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
   document.body.append(dialog)
   dialog.onclose = () => dialog.remove()
   dialog.showModal()
+}
+
+function costSection(message,r) {
+  const pane=el('details')
+  pane.append(el('summary','Resolve Skill Costs'),el('small','Apply each cost once to the Skill user. Spend a Boon after the Skill resolves.'))
+  const user=globalThis.fromUuidSync(r.costRecipient)
+  for(const [index,cost] of r.costs.entries()){
+    const doc=user?.documentName==='Item' && cost.kind==='ap' && currentScope(user).state.ap===null ? user.actor : user
+    const key=message.id+'_cost_'+index
+    const row=el('div');row.className='mc-effect'
+    row.append(el('small',doc?.visible?doc.name:'Skill user'))
+    const applied=[user,user?.actor].some(owner=>owner?.getFlag('mutts','appliedCards')?.[key])
+    if(applied || !doc?.isOwner || cost.manual)row.append(el('strong',cost.label+(applied?' · Applied':cost.manual?' · Review Binding':'')))
+    else {
+      const use=button(cost.label,async()=>{
+        await commitReceipt(doc,key,cost.label,()=>{
+          if(cost.kind==='ap' && user.documentName==='Item' && (currentScope(user).state.ap===null)!==(doc===user.actor))
+            throw new Error('The AP pool changed. Reopen this card to review the recipient.')
+          const {state}=currentScope(doc)
+          const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored)
+          let operations=[]
+          if(cost.kind==='boon'){
+            const sources=state.effects.filter(e=>matchesBinding(e,cost.binding)&&isEffectActive(e))
+            const [group,...others]=conditionGroups(sources)
+            if(!group || others.length || group.current<cost.amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
+            for(const source of sources)source.current=Math.max(0,source.current-cost.amount)
+            operations=effectOperations(doc,portableSources(state.effects.filter(e=>!sources.includes(e)||e.static||e.current)))
+            target.effects=[]
+          }else if(cost.kind==='damage'){
+            const damage=state.damage+cost.amount
+            if(!Number.isSafeInteger(damage))throw new Error('Damage out of range.')
+            const next=withDamage(doc,damage)
+            Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated})
+          }else if(cost.kind==='ap'){
+            if(state.ap===null || state.ap<cost.amount)throw new Error('Insufficient Action Points.')
+            target.ap=state.ap-cost.amount
+          }else if(cost.kind==='counter'){
+            const tracker=state.trackers.find(t=>t.id===cost.counter)
+            if(!tracker?.count)throw new Error('No uses remaining.')
+            tracker.count--
+            target.trackers=state.trackers
+          }else throw new Error('Unknown cost.')
+          return {changes:{'system.portable':JSON.stringify(stored)},operations}
+        },user.uuid)
+        use.replaceWith(el('strong',cost.label+' · Applied'))
+      })
+      row.append(use)
+    }
+    pane.append(row)
+  }
+  return pane
 }
 
 export function registerCards() {
@@ -203,7 +285,7 @@ export function registerCards() {
         const amount=el('strong');heading.append(el('b','Action Points'),amount);effect.append(heading)
         if(actor?.visible)effect.append(el('small',actor.name))
         const success=r.degrees>=0, degrees=success?field(effect,'Final Degrees of Success',r.degrees,'number'):null
-        const key=message.id+'_stamina',saved=actor?.getFlag('mutts','appliedCards')?.[key]
+        const key=r.apTurn?awardKey(r.apTurn):message.id+'_stamina',saved=actor?.getFlag('mutts','appliedCards')?.[key]
         if(degrees && saved?.degrees!=null)degrees.value=saved.degrees
         const gain=()=>staminaActionPoints(success,r.critical,Number(degrees?.value??0))
         const update=()=>{amount.textContent='+'+gain()+' AP'}
@@ -212,7 +294,7 @@ export function registerCards() {
         if(actor?.isOwner && !saved){
           const apply=button('Apply Action Points',async()=>{
             if(degrees&&!degrees.reportValidity())return
-            await applyResource(actor,'ap',gain(),key,{degrees:degrees?Number(degrees.value):null,gain:gain()})
+            await applyResource(actor,'ap',gain(),key,{degrees:degrees?Number(degrees.value):null,gain:gain()},()=>{if(r.apTurn)requireTurn(r.apTurn)})
             if(degrees)degrees.disabled=true
             apply.replaceWith(el('small','Applied to '+actor.name))
           })
@@ -222,13 +304,13 @@ export function registerCards() {
           if(saved)effect.append(el('small','Applied to '+actor.name))
         }
         card.append(effect)
-      }else if (r.initiative === undefined && (r.fn !== 'Expertise' || r.effects.length)) {
+      }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
         const pane = resolutionView(r,(effect,amount,index,row) =>
           resolveFromRoll(rolled,effect,amount,effect ? message.id+'_'+index : message.id+'_manual',row ?? pane))
         pane.addEventListener('toggle',() => {
           if (!pane.open) return
           const rows = pane.querySelectorAll('.mc-effect')
-          for (const actor of globalThis.game.actors.filter(a => a.visible)) {
+          for (const actor of recipients()) {
             for (const doc of [actor,...actor.items.filter(item => item.visible)]) {
               const receipts = doc.getFlag('mutts','appliedCards')
               if (!receipts) continue
@@ -248,6 +330,7 @@ export function registerCards() {
         },{once:true})
         card.append(pane)
       }
+      if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
       normalizeNumbers(card)
       content.replaceChildren(card)
     } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))
@@ -278,10 +361,6 @@ async function enforceThreshold(doc) {
   await doc.update({ 'system.portable': JSON.stringify(stored) })
 }
 
-function nextEffectOrder(doc) {
-  return 1 + Math.max(-1, ...doc.effects.map(e => e.flags.mutts?.order ?? -1))
-}
-
 export function conditionControls(parent, doc, independent) {
   const {record,state}=currentScope(doc)
   const original=JSON.stringify(state.effects)
@@ -290,7 +369,7 @@ export function conditionControls(parent, doc, independent) {
   async function save(effects){
     requireOwner(doc)
     if(original!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
-    const operations=effectOperations(doc,effects)
+    const operations=effectOperations(doc,portableSources(effects))
     if(legacy.length){
       const stored=JSON.parse(doc.system.portable)
       storedState(doc,stored).effects=[]
@@ -308,26 +387,28 @@ export function conditionControls(parent, doc, independent) {
   if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))
 }
 
-async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target}) {
+async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target},key) {
   requireOwner(doc)
   const d = catalog.conditions.find(c => c.id === definitionId)
   if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
-  const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
+  if(d.id.endsWith('.z') && !variable)throw new Error('Enter the name of the '+d.kind+'.')
+  function prepare(){
+    const {state}=currentScope(doc)
+    const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
     source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
     catalog: { ...pin, definitionId: d.id }, ...(variable && {variable}), ...(target && {target}) },
-    currentScope(doc).state.effects, catalogKey)
-  if (!fixed && value.current > 0) {
-    for (const native of doc.effects) {
-      const [old] = readEffects([], [native])
-      if (!old || old.static || !old.active || old.source !== value.source || !sameCondition(old, value)) continue
-      // Banes & Boons: replace a lower temporary Magnitude, otherwise add one.
-      const current = value.current > old.current ? value.current : old.current + 1
-      if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
-      await native.update({ 'flags.mutts.condition': JSON.stringify({ ...old, current }) })
-      return
-    }
+    state.effects, catalogKey)
+    const previous=!fixed && value.current>0 && state.effects.find(e=>!e.static && e.active && e.source===value.source && sameCondition(e,value))
+    if(previous){
+      const next=value.current>previous.current?value.current:previous.current+1
+      if(!Number.isSafeInteger(next))throw new Error('Magnitude out of range.')
+      previous.current=next
+    }else if(value.current || fixed)state.effects.push(value)
+    const stored=JSON.parse(doc.system.portable)
+    storedState(doc,stored).effects=[]
+    return {changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(state.effects))}
   }
-  if (value.current || fixed) await doc.createEmbeddedDocuments('ActiveEffect', [effectSource(value, nextEffectOrder(doc))])
+  await commitReceipt(doc,key??crypto.randomUUID(),d.kind+' · '+(variable && d.id.endsWith('.z')?variable:d.label),prepare)
 }
 
 export async function recover(doc,receiptId) {

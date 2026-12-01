@@ -22,5 +22,6 @@ export function tagDisplayName(tag: ManualTag): string {
 }
 
 export function effectDisplayName(effect: Effect) {
+  if (effect.catalog?.definitionId === 'condition.' + effect.kind.toLowerCase() + '.z' && effect.variable?.trim()) return bareName(effect.variable)
   return boundName(effect.name, [{ name: 'X', value: effect.variable ?? '' }])
 }

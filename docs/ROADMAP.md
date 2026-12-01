@@ -81,3 +81,7 @@ The Effects tab supports one-point changes per condition or per source, with an 
 ### Foundry 0.8.0
 
 GM library exchange in the Actors directory uses Companion’s existing backup format. Imports preview folder and Actor creation and explicit updates. Exports support individual selection and preserve the separate Character and Enemy folder trees, including empty folders and sibling order.
+
+### Foundry 0.9.0
+
+Roll cards carry named Z Banes and Boons and offer separate, one-use controls for Boon, Damage, AP and counter costs. Passive and Flaw sources follow the recipient’s current conditions, wound percentage and Defeated state. The Combat Tracker supports GM-selected round phases, owner-directed Stamina rolls at turn start, and confirmation of excess AP removal at turn end. [Play instructions](../apps/foundry/README.md#turn-prompts)

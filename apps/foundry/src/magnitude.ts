@@ -1,10 +1,16 @@
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import type { Effect } from '@mutts/core/domain/play'
 import { isEffectActive, conditionId, applyIncomingModifiers } from '@mutts/core/library/skill-totals'
 
 // Passive Skills and Flaw Rules: a reduction affects every matching source.
 export function sameCondition(a: Effect, b: Effect) {
-  if (a.kind !== b.kind || a.target !== b.target || (!a.target && a.variable !== b.variable)) return false
+  if (a.kind !== b.kind) return false
+  const named = (e: Effect) => !e.catalog || (e.catalog.packId === 'mutts.conditions' && e.catalog.definitionId === 'condition.' + e.kind.toLowerCase() + '.z')
+  if (a.catalog && b.catalog && packLockKey(a.catalog) !== packLockKey(b.catalog)) return false
+  if (named(a) && named(b) && (a.catalog || b.catalog || (a.automatic && b.automatic)) && !a.target && !b.target)
+    return effectDisplayName(a).trim().toLowerCase() === effectDisplayName(b).trim().toLowerCase()
+  if (a.target !== b.target || (!a.target && a.variable !== b.variable)) return false
   if (!a.catalog || !b.catalog) return !a.catalog && !b.catalog && a.name === b.name
   return packLockKey(a.catalog) === packLockKey(b.catalog) && a.catalog.definitionId === b.catalog.definitionId
 }

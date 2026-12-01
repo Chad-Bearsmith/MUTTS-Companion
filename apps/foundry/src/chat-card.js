@@ -1,13 +1,14 @@
 import { finalDegrees } from './final-degrees.ts'
 import { el, field, button } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
-import { findLinkedTag } from '@mutts/core/library/reference'
+import { conditionBinding } from './conditions.js'
+import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { catalog, reference } from './exchange.ts'
 
 export function rollProfile(entry, state) {
   const tags = entry.tags ?? []
   const defs = tags.map(tag => findLinkedTag(reference,tag))
-  const effects = []
+  const effects = [], costs=[]
   tags.forEach((tag,i) => {
     const def = defs[i]
     if (!def) return
@@ -15,11 +16,25 @@ export function rollProfile(entry, state) {
     if (def.category === 'Damage') effects.push({label:label+' Damage',action:'damage'})
     if (def.category === 'Opposition' || def.id === 'effect.support') effects.push({label,action:'degrees'})
     if (def.id === 'effect.recover') effects.push({label:'Recovery',action:'heal'})
-    const condition = catalog.conditions.find(c => c.id === 'condition.'+def.id)
-    if (condition) effects.push({label:condition.kind+' · '+label,action:condition.id})
+    const z=def.id==='bane.z-bane' || def.id==='boon.z-boon'
+    const variable=z?tagVariableValue(tag,'Z').trim():undefined
+    const condition=catalog.conditions.find(c=>c.id===(z?'condition.'+def.category.toLowerCase()+'.z':'condition.'+def.id))
+    if (condition) effects.push({label:condition.kind+' · '+(variable||label),action:condition.id,...(variable && {variable})})
+    const amount=Number(tagVariableValue(tag,'N'))
+    const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
+      'restriction.charges':'counter','reward.uses':'counter'})[def.id]
+    if(kind && entry.function!=='Independent'){
+      const binding=conditionBinding(tag,'Boon')
+      const counter='auto:'+entry.id+'/'+tag.id
+      const valid=Number.isSafeInteger(amount)&&amount>0
+      const text=kind==='counter'?'Spend 1 '+(def.id==='reward.uses'?'Use':'Charge'):kind==='boon'?'Spend '+amount+' '+binding.name:
+        kind==='damage'?'Take '+amount+' Damage':'Spend '+amount+' AP'
+      costs.push({kind,amount:kind==='counter'?1:amount,counter,binding,label:valid?text:label,
+        manual:!valid || (kind==='boon' && (!binding.name || binding.kind!=='Boon'))})
+    }
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
-  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,costs,
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }

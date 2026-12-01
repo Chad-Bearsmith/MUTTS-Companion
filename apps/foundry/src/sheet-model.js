@@ -4,7 +4,7 @@ import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { skillBase, sheetFlawMagnitude, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag } from '@mutts/core/library/reference'
-import { actorBackup, adjusted, conditionGroups, thresholds } from './play.js'
+import { gameplayBackup, adjusted, conditionGroups, thresholds } from './play.js'
 import { readItem, reference } from './exchange.ts'
 import { stat, meter } from './sheet-shell.js'
 
@@ -24,7 +24,7 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
-    spend:editable && !fixed && !independent ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
+    spend:editable && !fixed && !independent && !result?.profile?.costs?.some(c=>c.kind==='ap') ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
     tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag =>
       (flaw && tag.category ? tag.category+' · ' : tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag)),
     trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
@@ -61,7 +61,7 @@ export function universalRoll(sheet,state,id,context) {
 }
 
 export function actorView(actor, editable) {
-  const backup = actorBackup(actor)
+  const backup = gameplayBackup(actor)
   const record = backup.characters[0]
   const { sheet,play } = record
   const state = play.root
@@ -73,8 +73,8 @@ export function actorView(actor, editable) {
     return stat(id,id === 'health' ? 'Health' : 'Stamina',base,total)
   })
   const cards = [...actor.items].sort((a,b) => a.sort-b.sort).map(item => {
-    const {entry,session} = readItem(item)
-    const card = entryCard(entry,item.id,{sheet,state,editable},session?.state.effects)
+    const {entry} = readItem(item)
+    const card = entryCard(entry,item.id,{sheet,state,editable},play.independent.find(s=>s.id===entry.id)?.state.effects)
     rollInputs.set(item.id,card.inspect)
     return card
   })

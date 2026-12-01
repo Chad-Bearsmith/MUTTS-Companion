@@ -83,7 +83,10 @@
 .mutts-desk .scene-control {font-size:12px}
 .mutts-desk .scene-control {margin-top:5px;padding:3px 8px;height:auto}
 .mutts-prompt .library-list {display:grid;gap:3px;min-width:0;margin:8px 0;padding:6px 9px;max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
-.mutts-prompt .library-list label {display:flex;gap:8px;align-items:center;margin:0;padding:3px 0;overflow-wrap:anywhere}
-.mutts-prompt .library-list input {width:16px;height:16px;flex:none;margin:0}
-.mutts-prompt .library-list input[type=checkbox] {appearance:auto;accent-color:var(--accent);transform:none}
-.mutts-prompt .library-list input[type=checkbox]::before,.mutts-prompt .library-list input[type=checkbox]::after {content:none}
+.mutts-prompt :is(.library-list,.turn-roster) label {display:flex;gap:8px;align-items:center;margin:0;padding:3px 0;overflow-wrap:anywhere}
+.mutts-prompt :is(.library-list,.turn-roster) input {width:16px;height:16px;flex:none;margin:0}
+.mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox] {appearance:auto;accent-color:var(--accent);transform:none}
+.mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox]::before,.mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox]::after {content:none}
+
+.mutts-turn-prompts {position:fixed;z-index:100000;top:12px;right:12px;display:grid;gap:8px;max-height:85vh;overflow:auto;pointer-events:auto}
+.mutts-turn-prompts dialog[open] {position:relative;inset:auto;width:min(310px,88vw);margin:0;pointer-events:auto}

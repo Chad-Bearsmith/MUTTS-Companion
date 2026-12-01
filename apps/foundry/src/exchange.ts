@@ -1,3 +1,4 @@
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { emptySheet, packLockKey, skillFunctions } from '@mutts/core/domain/sheet'
@@ -39,7 +40,7 @@ interface NativeEffect {
 
 // Each native effect owns one portable source. Unrelated Foundry effects are ignored.
 export function effectSource(effect: Effect, order = 0) {
-  return { name: effect.name, disabled: !effect.active, transfer: false,
+  return { name: effect.catalog?.definitionId.endsWith('.z') ? effectDisplayName(effect) : effect.name, disabled: !effect.active, transfer: false,
     flags: { mutts: { order, condition: JSON.stringify(effect) } } }
 }
 
@@ -47,7 +48,13 @@ export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> 
   const result = [...legacy]
   for (const document of [...documents].sort((a, b) => (a.flags.mutts?.order ?? 0) - (b.flags.mutts?.order ?? 0))) {
     const data = document.flags.mutts?.condition
-    if (typeof data === 'string') result.push({ ...JSON.parse(data), name: document.name, active: !document.disabled })
+    if (typeof data === 'string') {
+      const source: Effect = JSON.parse(data)
+      if (source.catalog?.definitionId.endsWith('.z')) {
+        if (document.name !== source.name && document.name !== effectDisplayName(source)) source.variable = document.name
+      } else source.name = document.name
+      result.push({ ...source, active: !document.disabled })
+    }
   }
   return result
 }

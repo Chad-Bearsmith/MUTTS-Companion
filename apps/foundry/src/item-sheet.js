@@ -12,7 +12,7 @@ import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { entryCard, railView, skillList } from './sheet-model.js'
 import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
-import { actorBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
+import { gameplayBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
 import { button, choose, el, field } from './controls.js'
 import { tagEditor } from './tag-editor.js'
@@ -63,7 +63,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const playable = independent && item.actor
     const tabs = playable ? ['Combat','Expertise','Flaws','Effects','Build','Details'] : ['Build']
     if (!tabs.includes(this.page)) this.page = tabs[0]
-    const backup = item.actor ? actorBackup(item.actor) : null
+    const backup = item.actor ? gameplayBackup(item.actor) : null
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
@@ -74,7 +74,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const base = playable ? statistics(entry,backup).value : null
     function roll(skill) {
       rollDialog(item.actor,skill.universal ? 'Health' : skill.name,context => {
-        const current = actorBackup(item.actor)
+        const current = gameplayBackup(item.actor)
         const currentEntry = readItem(item).entry
         const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id)
         if (!now) throw new Error('This Skill has changed.')

@@ -1,3 +1,4 @@
+import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { packLockKey } from '@mutts/core/domain/sheet'
@@ -42,7 +43,7 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
     return `<div class="source-row"><input class="source-enabled" type="checkbox" data-enable="${id}" aria-label="Enable ${name}" title="${hint}" ${enabled?'checked':''}>
-      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+e.baseline:'Temporary'} · ${isEffectActive(e)?'Active':'Inactive'}</small></div>
+      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+e.baseline:'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small></div>
       <span class="stepper effect-stepper">${step('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${step('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
       </div>`
   }
@@ -80,12 +81,13 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
       modal('Apply '+id,`<form><label>Condition<select name="condition">${options}</select></label><label>Source<input name="source" required></label><label data-binding>Binding<select name="target"><option value="">Choose a Binding</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label><label data-variable>Condition Variable<input name="variable"></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label><label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label><button class="primary">Apply ${id}</button></form>`)
       dialog=getDialog()
       const form=dialog.querySelector('form'), f=form.elements
-      const sync=()=>{const needs=/(boost|hinder)-x$/.test(f.condition.value);form.querySelector('[data-binding]').hidden=!needs;f.target.required=needs;f.variable.disabled=needs||!defs.find(d=>d.id===f.condition.value)?.label.match(/\b[XZ]\b/);form.querySelector('[data-variable]').hidden=f.variable.disabled}
-      form.oninput=()=>f.amount.setCustomValidity('')
+      const sync=()=>{const needs=/(boost|hinder)-x$/.test(f.condition.value);form.querySelector('[data-binding]').hidden=!needs;f.target.required=needs;f.variable.required=f.condition.value.endsWith('.z');f.variable.disabled=needs||!defs.find(d=>d.id===f.condition.value)?.label.match(/\b[XZ]\b/);form.querySelector('[data-variable]').hidden=f.variable.disabled}
+      form.oninput=()=>{f.amount.setCustomValidity('');f.variable.setCustomValidity('')}
       f.condition.onchange=sync;sync()
       form.onsubmit=ev=>{
         ev.preventDefault();const def=defs.find(d=>d.id===f.condition.value),fixed=f.duration.value==='Static'
         const n=f.method.value==='Magnitude'?f.amount.valueAsNumber:Math.ceil(f.amount.valueAsNumber/5)
+        if(def.id.endsWith('.z') && !f.variable.value.trim()){f.variable.setCustomValidity('Enter a condition name.');f.variable.reportValidity();return}
         if(!f.source.value.trim() || !Number.isSafeInteger(n) || n<1)return
         let effect
         try {effect=receipt({id:crypto.randomUUID(),catalog:{...pin,definitionId:def.id},name:def.label,kind:id,source:f.source.value.trim(),active:true,static:fixed,current:n,baseline:fixed?n:null, ...(!f.variable.disabled && f.variable.value.trim() && {variable:f.variable.value.trim()}),...(f.target.required&&{target:f.target.value,variable:f.target.selectedOptions[0].text})},effects,packLockKey(pin))} catch(error){f.amount.setCustomValidity(error.message);f.amount.reportValidity();return}

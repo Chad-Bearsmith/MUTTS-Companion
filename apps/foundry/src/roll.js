@@ -1,3 +1,5 @@
+import { activeTurn, awardKey, requireTurn } from './turns.js'
+import { stableId } from './card-receipt.js'
 import { el, button, choose, field, sheetDialog, showDialog } from './controls.js'
 
 import { setImprovement } from './play.js'
@@ -26,11 +28,16 @@ export function cardData(snapshot,speaker) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
-export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor) {
+export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
   const form=el('form')
   dialog.append(form)
-  const context = !untrained && choose(form,'Context',[['ordinary','Ordinary'],['other-target','Targeting Others']])
+  const profile=untrained?null:inspect('ordinary').profile
+  const stamina=profile?.fn==='Universal' && profile.skillId==='stamina'
+  const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
+  const options=[['ordinary','Ordinary'],['other-target','Targeting Others']]
+  if(offeredTurn)options.unshift(['turn','Turn Action Points'])
+  const context=!untrained && choose(form,'Context',options)
   const difficulty = field(form,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
   const combat = ['Action','Reaction'].includes(inspect('ordinary').profile?.fn)
@@ -41,7 +48,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   summary.title='Modifier Breakdown'
   summary.append(figure);detail.append(summary,rows)
   function values() {
-    const value = inspect(context?.value ?? 'ordinary')
+    const value = inspect(context?.value==='other-target'?'other-target':'ordinary')
     const delta = Number(difficulty.value) - Number(stunt?.value || 0)
     return {...value,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
@@ -74,10 +81,30 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
     }
+    const turn=context?.value==='turn' && offeredTurn
+    const id=turn && await stableId(awardKey(turn)+'/roll')
+    if(turn){
+      requireTurn(turn)
+      if(actor.getFlag('mutts','appliedCards')?.[awardKey(turn)] || globalThis.game.messages.has(id))throw new Error('Stamina has already been rolled for this turn.')
+    }
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
-    if(!untrained && snapshot.fn==='Universal' && snapshot.skillId==='stamina')snapshot.apRecipient=actor.uuid
-    if(!untrained)await markCritical(markTarget,snapshot)
-    await roll.toMessage(cardData(snapshot,globalThis.ChatMessage.getSpeaker({actor})))
+    if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
+    else if(stamina)snapshot.skipAP=true
+    if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
+    const speaker=globalThis.ChatMessage.getSpeaker({actor})
+    if(turn){
+      const combatant=requireTurn(turn)
+      snapshot.apTurn=turn
+      const data=await roll.toMessage({...cardData(snapshot,speaker),_id:id},{create:false,...(combatant.hidden && {messageMode:'gm'})})
+      const message=await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
+      if(message && snapshot.critical && snapshot.improvement==='Unmarked'){
+        await markCritical(markTarget,snapshot)
+        await message.update({'flags.mutts.rollCard.improvement':snapshot.improvement,content:rollView(snapshot).outerHTML})
+      }
+    }else{
+      if(!untrained)await markCritical(markTarget,snapshot)
+      await roll.toMessage(cardData(snapshot,speaker))
+    }
     dialog.close()
   })
   submit.className = 'primary'
