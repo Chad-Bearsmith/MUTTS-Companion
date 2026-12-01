@@ -1,8 +1,10 @@
+import { SheetIcon } from './SheetIcon'
 import { TagLibrariesContext } from './TagLibraries'
-import { useContext, useId, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
+import { rankedMatches } from './ReferenceGroup'
 import { SuggestInput } from './SuggestInput'
 
 const { manifest } = coreReference
@@ -29,11 +31,27 @@ export function CatalogTagPicker({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagCategory | ''>('')
   const [selection, setSelection] = useState('')
+  const trigger = useRef<HTMLButtonElement>(null)
+  const picker = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (open) {
+      const first = matchMedia('(pointer: coarse)').matches ? 'h4' : 'input'
+      picker.current?.querySelector<HTMLElement>(first)?.focus()
+    }
+  }, [open])
+
   const eligible = coreTags.filter((tag) => canUseTagDefinition(tag, categories, functionTag))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
-  const candidates = findTags(eligible, query, activeCategory, '')
+  const candidates = rankedMatches(findTags(eligible, query, activeCategory, ''), query)
+  if (!query.trim() && !activeCategory) {
+    const order: readonly string[] = categories
+    candidates.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
+  }
   const selected = candidates.find(({ optionId }) => optionId === selection)
+
+  const preview = useRef<HTMLElement>(null)
+  useEffect(() => { if (selection) preview.current?.focus() }, [selection])
 
   function copy() {
     if (!selected || selected.category === 'Function') return
@@ -50,58 +68,66 @@ export function CatalogTagPicker({
         snapshot: tagSnapshot(selected, selected.attribution),
       },
     })
+    close()
+  }
+
+  function close() {
     setOpen(false)
     setQuery('')
     setCategory('')
     setSelection('')
   }
 
-  return (
-    <div className="sheet-fields">
-      <div className="tag-add-actions">
-        <button type="button" className="secondary-button" aria-controls={section} aria-expanded={open}
-          onClick={() => setOpen((visible) => !visible)}
-        >{buttonLabel}</button>
+  return <div className="tag-picker">
+    {!open && <button type="button" ref={trigger} className="secondary-button icon-button" aria-expanded={false}
+      onClick={() => setOpen(true)}><SheetIcon name="Plus" />{buttonLabel}</button>}
+    {open && <section ref={picker} id={section} className="catalog-chooser" aria-label="Copy a Tag from the library"
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          close()
+          requestAnimationFrame(() => trigger.current?.focus())
+        }
+      }}>
+      <header><h4 tabIndex={-1}><SheetIcon name="Tag" />{buttonLabel}</h4>
+        <button type="button" className="secondary-button close-picker" aria-label="Close Tag chooser"
+          onClick={() => { close(); requestAnimationFrame(() => trigger.current?.focus()) }}>×</button></header>
+      <div className="picker-custom">
+        <button type="button" className="secondary-button" onClick={() => {
+          const id = onAddCustom()
+          focusNewTag?.(id)
+          close()
+        }}>{customButtonLabel}</button>
       </div>
-      {open && (
-        <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library"><h4>Choose a library Tag</h4>
-          <SuggestInput label="Search Library Tags" value={query} preFiltered noResults="No matching Tags"
-            choices={candidates.map((tag) => ({
-              value: tag.optionId, label: tag.label,
-              detail: [tag.category, referenceCost(tag), tag.contexts.includes('Reward') ? 'Reward' : ''].filter(Boolean).join(' · '),
-            }))}
-            onChange={(value) => {
-              setQuery(value)
-              setSelection('')
-            }}
-            onPick={(optionId) => {
-              const tag = candidates.find((candidate) => candidate.optionId === optionId)
-              if (!tag) return
-              setQuery(tag.label)
-              setSelection(optionId)
-            }} />
-          {availableCategories.length > 1 && <label>Tag Category
-            <select value={activeCategory} onChange={(event) => {
-              setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
-              setSelection('')
-            }}>
-              <option value="">All categories</option>
-              {availableCategories.map((item) => <option key={item}>{item}</option>)}
-            </select>
-          </label>}
-          {selected && <p>{selected.ruleText ?? selected.summary}</p>}
-          <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
-          <button type="button" className="secondary-button" onClick={() => {
-            const id = onAddCustom()
-            focusNewTag?.(id)
-            setOpen(false)
+      <div className="catalog-inputs">
+        {availableCategories.length > 1 && <label>Tag Category
+          <select value={activeCategory} onChange={event => {
+            setCategory(availableCategories.find(item => item === event.target.value) ?? '')
             setSelection('')
-            setCategory('')
-            setQuery('')
-          }}>{customButtonLabel}</button>
-          <p className="sheet-note">The Tag stays linked to this library version. Fill in the variables to complete its name.</p>
-        </section>
-      )}
-    </div>
-  )
+          }}>
+            <option value="">All categories</option>
+            {availableCategories.map(item => <option key={item}>{item}</option>)}
+          </select>
+        </label>}
+        <SuggestInput label="Search Library Tags" value={query} preFiltered browse={!selected} noResults="No matching Tags"
+          placeholder="Search by name or rule"
+          choices={candidates.map(tag => ({ value: tag.optionId, label: tag.label, price: referenceCost(tag),
+            detail: tag.category + (tag.contexts.includes('Reward') ? ' · Reward' : '') }))}
+          onChange={value => { setQuery(value); setSelection('') }}
+          onPick={optionId => {
+            const tag = candidates.find(candidate => candidate.optionId === optionId)
+            if (tag) { setQuery(tag.label); setSelection(optionId) }
+          }} />
+      </div>
+      {selected && <article ref={preview} className="tag-preview" tabIndex={-1} aria-label={selected.label + ' rule and cost'}>
+        <header><strong>{selected.label}</strong><b>{referenceCost(selected)}</b></header>
+        <p>{selected.ruleText ?? selected.summary}</p>
+        {!!selected.parameters.length && <small>Variables to complete · {selected.parameters.map(parameter => parameter.name).join(', ')}</small>}
+      </article>}
+      <div className="picker-actions">
+        <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
+      </div>
+    </section>}
+  </div>
 }

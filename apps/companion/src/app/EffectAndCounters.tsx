@@ -195,17 +195,17 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
             <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
           </summary>
           <div className="sheet-fields">
+            <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
+              defaults={(draw) => <>
+                <div className="sheet-grid play-grid effect-amounts">
+                  {draw('current')}{draw('baseline')}
+                </div>
+                {draw('keep')}{draw('name')}{draw('source')}{draw('variable')}{bindingNote}
+                {draw('affected')}{draw('confirmation')}{draw('modifier')}
+              </>} />
             {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
             {effect.automation && <p className="sheet-note">Modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
               effect.automation.basis === 'fixed' ? 'Fixed amount' : 'Magnitude based'}</p>}
-            <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
-              defaults={(draw) => <>
-                {draw('name')}{draw('source')}{draw('variable')}{bindingNote}{draw('affected')}{draw('confirmation')}{draw('modifier')}
-                <div className="sheet-grid play-grid">
-                  {draw('baseline')}
-                  <div className="sheet-fields">{draw('current')}{draw('keep')}</div>
-                </div>
-              </>} />
             {!!settings?.length && bindingNote}
             {entryFields}
             {!effect.automatic && <div className="inline-actions">
@@ -336,7 +336,7 @@ export function Conditions({ state, edit, targets, bindings, sources, showStatic
     }) }))
   }
   const groupsShown = groups.filter(group => group.entries.some(list.contains))
-  return <section className="panel sheet-fields condition-sections" aria-labelledby={list.headingId}>
+  return <section className="panel sheet-fields condition-sections" data-kind={kind} aria-labelledby={list.headingId}>
     <header className="condition-head"><h2 id={list.headingId}>{list.title}</h2>
       <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
         onClick={() => setAdding(!adding)}>Add {kind}</button></header>

@@ -15,7 +15,7 @@ test('a rule lookup preserves an Expertise draft and saving reopens its original
   const name = page.getByLabel('Skill Name', { exact: true })
   await name.fill('Navigation')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await page.getByRole('link', { name: 'Quick rules', exact: true }).click()
+  await page.getByRole('link', { name: 'Quick Rules', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Action Points' })).toBeVisible()
   await page.getByRole('link', { name: 'Return to Keeper' }).click()
   await expect(name).toHaveValue('Navigation')

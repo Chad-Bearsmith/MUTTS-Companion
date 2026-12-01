@@ -1,3 +1,4 @@
+import { SheetIcon } from './SheetIcon'
 import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
 import { applyAward, cleanupPlay, pendingImprovements } from '../library/session-improvement'
@@ -73,13 +74,13 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
   }} />
 }
 
-export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = 'both' }: {
+export function PlayCleanup({ play, sheet, save, revision, onFinish, applyScene }: {
   play: PlayState
   sheet: CharacterSheet
   revision: number
   save: (change: (play: PlayState) => PlayState, expectedRevision: number) => Promise<void>
   onFinish?: (change: SessionChange) => Promise<void>
-  actions?: 'scene' | 'session' | 'both'
+  applyScene?: (change: SessionChange) => Promise<void>
 }) {
   const [prompt, setPrompt] = useState<{ session: boolean; revision: number } | null>(null)
   const [error, setError] = useState('')
@@ -92,6 +93,13 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
   const restored = resetting.filter(effect => effect.static && effect.baseline !== null).length
   useEffect(() => { if (prompt) dialog.current?.showModal() }, [prompt])
   const menu = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      if (menu.current?.open && event.target instanceof Node && !menu.current.contains(event.target)) menu.current.open = false
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
   function open(session: boolean) {
     if (menu.current) {
       menu.current.open = false
@@ -109,7 +117,8 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
     setBusy(true)
     try {
       if (!prompt.session) {
-        await save(current => cleanupPlay(current, sheet, false), prompt.revision)
+        if (applyScene) await applyScene((source, current) => ({ sheet: source, play: cleanupPlay(current, source, false) }))
+        else await save(current => cleanupPlay(current, sheet, false), prompt.revision)
         setPrompt(null)
         return
       }
@@ -137,18 +146,25 @@ export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = '
       }
     }} onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-    }}><summary>Session actions</summary><div className="session-choices">
-    {actions !== 'session' && <button type="button" className="secondary-button" onClick={() => open(false)}>End Scene/Combat</button>}
-    {actions !== 'scene' && <button type="button" className="secondary-button" disabled={!onFinish} onClick={() => open(true)}>End Session</button>}
+    }}><summary><SheetIcon name="Session" /><span>Session Actions</span><SheetIcon name="Chevron" /></summary>
+    <div className="session-choices">
+      <button type="button" aria-label="End Scene/Combat" onClick={() => open(false)}>
+        <SheetIcon name="Scene" /><span><b>End Scene/Combat</b><small>Reset scene resources. Keep Improvement marks.</small></span></button>
+      <button type="button" aria-label="End Session" disabled={!onFinish} onClick={() => open(true)}>
+        <SheetIcon name="Session" /><span><b>End Session</b><small>Enter earned BP and reset session trackers.</small></span></button>
     </div></details>
     {prompt && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby="cleanup-title"
       onCancel={event => { if (busy) event.preventDefault(); else setPrompt(null) }}>
-      <form onSubmit={confirm}><h2 id="cleanup-title">{prompt.session ? 'End Session' : 'End Scene/Combat'}</h2>
+      <form onSubmit={confirm}><h2 id="cleanup-title"><SheetIcon name={prompt.session ? 'Session' : 'Scene'} />{prompt.session ? 'End Session' : 'End Scene/Combat'}</h2>
         {prompt.session && <><p>{pending.length ? 'Enter the BP gained at the table for each marked Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
           {pending.map(entry => <label className="award-row" key={entry.key}><span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
             <span>BP gained<input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number" inputMode="numeric" /></span></label>)}</>}
-        <p>Reset Action Points and scene counters for this sheet and its Independents. Remove {expired} temporary {expired === 1 ? "condition" : "conditions"} and restore {restored} Static {restored === 1 ? "Magnitude" : "Magnitudes"}. Independents with Reset also clear Damage Value and Defeated.
-          {prompt.session ? ' Session counters reset and Improvement marks clear.' : ' Improvement marks carry forward.'}</p>
+        <ul className="cleanup-summary">
+          <li>Reset Action Points and {prompt.session ? 'scene and session counters' : 'scene counters'} for this sheet and its Independents.</li>
+          <li>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {restored} Static {restored === 1 ? 'Magnitude' : 'Magnitudes'}.</li>
+          {sheet.skills.some(skill => skill.function === 'Independent') && <li>Independents with Reset also clear Damage Value and Defeated.</li>}
+          <li>{prompt.session ? 'Clear Improvement marks after applying the gains.' : 'Keep Improvement marks for End Session.'}</li>
+        </ul>
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
           <button className="primary-button" disabled={busy}>{prompt.session ? 'Confirm End Session' : 'Confirm End Scene/Combat'}</button></div>

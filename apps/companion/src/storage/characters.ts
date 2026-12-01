@@ -5,7 +5,7 @@ import type { SheetType } from '@mutts/core/domain/sheet-type'
 import { applyDefeatThreshold, emptyPlay } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
 
-import { emptySheet, sheetPackLocks } from '@mutts/core/domain/sheet'
+import { emptyIndependentBuild, emptySheet, sheetPackLocks } from '@mutts/core/domain/sheet'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { isPlayState } from '@mutts/core/domain/play-validation'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
@@ -39,15 +39,16 @@ export async function createCharacter(input: string, sheetType?: SheetType): Pro
 }
 
 function changeCharacter<T>(
-  record: Character,
+  record: Pick<Character, 'id'> & { revision?: number },
   change: (current: Character, store: IDBObjectStore) => T,
 ): Promise<T> {
   return transact(characterStore, 'readwrite', (store, done, abort) => {
     const request = store.get(record.id)
     request.onsuccess = () => {
       const saved: Character | undefined = request.result
-      if (!saved || saved.revision !== record.revision) {
-        abort(new CharacterChangedError('This character changed in another tab. Reopen it to review the latest version.'))
+      if (!saved || (record.revision !== undefined && saved.revision !== record.revision)) {
+        abort(new CharacterChangedError(saved ? 'This character changed in another tab. Reopen it to review the latest version.'
+          : 'This character was removed in another tab. You can copy your draft before leaving.'))
         return
       }
       try {
@@ -107,6 +108,54 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
     if (sheetTypeKey(saved.sheet?.sheetType) !== sheetTypeKey(sheet.sheetType)) delete character.placement
     store.put(character)
     return character
+  })
+}
+
+export interface SheetIdentity {
+  name: string
+  description: string
+  art?: string
+}
+
+export function sheetIdentity(record: Character, owner?: string): SheetIdentity | undefined {
+  const sheet = record.sheet ?? emptySheet()
+  if (!owner) return { name: record.name, description: sheet.description, art: sheet.art }
+  const skill = sheet.skills.find(skill => skill.id === owner)
+  if (skill?.function === 'Independent') return { name: skill.name, description: skill.description, art: skill.entity?.art }
+}
+
+// Merge only identity fields edited here. Notes, play state, and other sheet edits can save independently.
+export function saveIdentity(id: string, owner: string | undefined, original: SheetIdentity, draft: SheetIdentity) {
+  return changeCharacter({ id }, (record, store) => {
+    const saved = sheetIdentity(record, owner)
+    if (!saved) throw new CharacterChangedError('This Independent Skill has been removed from the sheet.')
+    const next = { ...saved }
+    for (const key of ['name', 'description', 'art'] as const) {
+      if (original[key] === draft[key]) continue
+      if (saved[key] !== original[key] && saved[key] !== draft[key]) {
+        throw new CharacterChangedError('The identity changed in another tab. Your draft is still here. Discard it to load the saved identity.')
+      }
+      if (key === 'name') next.name = normalizeCharacterName(draft.name)
+      else if (key === 'description') next.description = draft.description
+      else next.art = draft.art
+    }
+    function setArt<T extends { art?: string }>(source: T): T {
+      const updated = { ...source }
+      if (next.art) updated.art = next.art
+      else delete updated.art
+      return updated
+    }
+    const sheet = record.sheet ?? emptySheet()
+    const updatedSheet = owner ? { ...sheet, skills: sheet.skills.map(skill => {
+      if (skill.id !== owner || skill.function !== 'Independent') return skill
+      const updated = { ...skill, name: next.name, description: next.description }
+      if (skill.entity || next.art) updated.entity = setArt(skill.entity ?? emptyIndependentBuild())
+      return updated
+    }) } : setArt({ ...sheet, description: next.description })
+    const updated = { ...record, name: owner ? record.name : next.name, sheet: updatedSheet,
+      revision: record.revision + 1, updatedAt: new Date().toISOString() }
+    store.put(updated)
+    return updated
   })
 }
 

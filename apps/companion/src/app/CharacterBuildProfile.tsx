@@ -33,7 +33,7 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
           {label && <h3>{label}</h3>}
           {/* Character Creation Packages → Flexible Basic Package and Well-Rounded Basic Package. */}
           <BudgetPools budget={budget} />
-          <details><summary>Budget details</summary><ul className="reference-rules" aria-label={label ?? 'Character Creation Budget'}>
+          <details><summary>Budget Details</summary><ul className="reference-rules" aria-label={label ?? 'Character Creation Budget'}>
             <li>Universal Skills · {budget.universal} / {budget.caps.universal} BP · 20–80 BP each</li>
             {wellRounded && <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.caps.expertise} BP · 10–100 BP each</li>}
             {wellRounded && <li>Defend Skills · {spentSkillBP(defend)} / {budget.caps.defend} BP · 10–100 BP each</li>}

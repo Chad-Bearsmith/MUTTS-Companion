@@ -2,14 +2,14 @@ import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { alphabetical } from './alphabetical'
 
-export type Suggestion = { value: string; label: string; detail?: string }
+export type Suggestion = { value: string; label: string; detail?: string; price?: string }
 
 export function textSuggestions(values: readonly string[]): Suggestion[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].map((value) => ({ value, label: value }))
 }
 
 export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, preFiltered = false, noResults,
-  filterValue, placeholder, required, describedBy, invalid }: {
+  browse = false, filterValue, placeholder, required, describedBy, invalid }: {
   label: string
   value: string
   choices: readonly Suggestion[]
@@ -18,6 +18,7 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   onBlur?: () => void
   selectOnly?: boolean
   preFiltered?: boolean
+  browse?: boolean
   noResults?: string
   filterValue?: string
   placeholder?: string
@@ -32,8 +33,9 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   const selected = selectOnly && value ? choices.find((choice) => choice.value === value) : undefined
   const text = selectOnly ? query ?? selected?.label ?? '' : value
   const search = (selectOnly ? query ?? '' : filterValue ?? value).trim().toLocaleLowerCase()
-  const matches = open ? alphabetical(preFiltered ? choices : choices.filter(({ label, detail }) =>
-    `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search)), ({ label }) => label) : []
+  const matches = !open && !browse ? [] : preFiltered ? choices : alphabetical(
+    choices.filter(({ label, detail }) => `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search)), choice => choice.label,
+  )
   const expanded = matches.length > 0
   const combobox = selectOnly || preFiltered || choices.length > 0
 
@@ -104,11 +106,11 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
           {matches.map((option, index) => (
             <li id={`${id}-option-${index}`} key={option.value} data-value={option.value} role="option" aria-selected={active === index}
               onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
-              {option.label}{option.detail && <small>{option.detail}</small>}
+              {option.label}{option.detail && <small>{option.detail}</small>}{option.price && <b className="option-price">{option.price}</b>}
             </li>
           ))}
         </ul>}
-        {open && !expanded && noResults && <p className="sheet-note" role="status">{noResults}</p>}
+        {(open || browse) && !expanded && noResults && <p className="sheet-note" role="status">{noResults}</p>}
       </div>
     </div>
   )

@@ -33,7 +33,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
     await skill.getByLabel('Skill Name', { exact: true }).fill(name)
     await skill.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
     await skill.getByLabel('Build Points', { exact: true }).fill(bp)
-    return build.locator('details[id^="build-skill-"]').filter({ has: page.locator('summary').filter({ hasText: `${name} [${kind}]` }) })
+    return build.locator('details[id^="build-skill-"]').filter({ has: page.getByText(name, { exact: true }).and(page.locator('summary .ledger-name b')) })
   }
   const strike = await newSkill('Strike', '50')
   await addTag(strike, 'effect.attack')
@@ -50,14 +50,15 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(passive.getByRole('option', { name: 'Attack', exact: true })).toBeVisible()
   await buildX.press('ArrowDown')
   await buildX.press('Enter')
-  await expect(passive.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Boost Attack')
-  await expect(passive.getByRole('textbox', { name: 'Name', exact: true })).toBeDisabled()
+  await expect(passive.locator('.tag-editor > summary')).toHaveText('Boost Attack')
+  await expect(passive.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
 
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
-  await expect(build.locator('details[id^="build-skill-"] > summary')).toHaveText([
-    /Lunge \[Action\].*\[Attack\].*\[2 Uses\]/, /Strike \[Action\].*\[Attack\].*\[3 Charges\]/,
-    'Training [Passive] – Magnitude 3 [Boost Attack]',
-  ])
+  const rows = build.locator('details[id^="build-skill-"] > summary')
+  await expect(rows.locator('.ledger-name b')).toHaveText(['Lunge', 'Strike', 'Training'])
+  await expect(rows.nth(0)).toHaveAccessibleName(/Lunge \[Action\].*\[Attack\].*\[2 Uses\]/)
+  await expect(rows.nth(1)).toHaveAccessibleName(/Strike \[Action\].*\[Attack\].*\[3 Charges\]/)
+  await expect(rows.nth(2)).toHaveAccessibleName('Training [Passive] – Magnitude 3 [Boost Attack]')
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
@@ -70,10 +71,11 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   const newFlaw = flaws.locator(':scope > details').last()
   await newFlaw.getByLabel('Flaw Name', { exact: true }).pressSequentially('A Manual Flaw')
   await expect(newFlaw.getByLabel('Flaw Name', { exact: true })).toHaveValue('A Manual Flaw')
-  await flaws.getByRole('heading', { name: 'Flaws', exact: true }).click()
-  await expect(flaws.locator(':scope > details > summary')).toHaveText([
-    'A Manual Flaw [Flaw] – Magnitude —', 'Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]',
-  ])
+  await flaws.getByRole('button', { name: /^Flaws ·/ }).click()
+  const flawSummaries = flaws.locator(':scope > details > summary')
+  await expect(flawSummaries.locator('.ledger-name b')).toHaveText(['A Manual Flaw', 'Sluggish'])
+  await expect(flawSummaries.nth(0)).toHaveAccessibleName('A Manual Flaw [Flaw] – Magnitude —')
+  await expect(flawSummaries.nth(1)).toHaveAccessibleName('Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]')
   await page.getByRole('checkbox', { name: 'Allow adding Static Banes and Boons', exact: true }).check()
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
@@ -154,7 +156,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await bane.getByRole('button', { name: 'Increase Current Magnitude' }).click()
   await expect(current).toHaveValue('6')
   await page.getByRole('link', { name: 'Flaws', exact: true }).click()
-  await flaws.getByText(/Sluggish \[Flaw\] – Magnitude 5/).click()
+  await flaws.getByLabel(/Sluggish \[Flaw\] – Magnitude 5/).click()
   await expect(flaws.getByRole('list', { name: 'Flaw Tags' })).toContainText('This Flaw applies Hinder Initiative')
 
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
@@ -212,7 +214,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('button', { name: 'Increase Action Points', exact: true }).click()
   const ap = page.getByRole('spinbutton', { name: 'Action Points', exact: true })
   await expect(ap).toHaveValue('1')
-  await page.getByText('Session actions', { exact: true }).click()
+  await page.getByText('Session Actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Scene/Combat', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm End Scene/Combat', exact: true }).click()
   await expect(charges.getByRole('spinbutton', { name: 'Count' })).toHaveValue('3')
@@ -227,7 +229,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await passiveMark.click()
   await expect(passiveMark).toBeChecked()
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await page.getByText('Session actions', { exact: true }).click()
+  await page.getByText('Session Actions', { exact: true }).click()
   await page.getByRole('button', { name: 'End Session', exact: true }).click()
   const improvement = page.getByRole('dialog', { name: 'End Session', exact: true })
   await expect(improvement.getByLabel('BP gained for Training')).toBeVisible()

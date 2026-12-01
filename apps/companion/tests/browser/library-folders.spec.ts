@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
 async function makeSheet(page: Page, name: string, type = 'Character') {
+  await page.getByRole('heading', { name: 'Sheet Library' }).waitFor()
+  const newSheet = page.getByRole('button', { name: `New ${type}`, exact: true })
+  if (await newSheet.isVisible()) await newSheet.click()
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
   await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()

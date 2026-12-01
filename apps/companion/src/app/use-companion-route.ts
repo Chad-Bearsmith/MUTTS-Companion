@@ -47,7 +47,10 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       const from = route.lookupFrom?.hash ?? route.hash
       const lookup = isLookup(hash)
       const returning = !lookup && route.lookupFrom?.hash === hash
-      if (!lookup && !returning && draft.current && !window.confirm('Discard unsaved changes?')) {
+      const editor = editorPath(hash)
+      const wasEditing = editorPath(from)
+      const withinBuild = editor && wasEditing && editor[1] === wasEditing[1]
+      if (!lookup && !returning && !withinBuild && draft.current && !window.confirm('Discard unsaved changes?')) {
         history.replaceState(history.state, '', event.oldURL)
         return
       }
@@ -61,8 +64,6 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
         setRoute({ hash, editFrom: route.editFrom, restore: route.lookupFrom })
         return
       }
-      const editor = editorPath(hash)
-      const wasEditing = editorPath(from)
       const sameSheet = editor && (from === editor[1] || from.startsWith(editor[1] + '/'))
       let editFrom: Place | undefined
       if (editor && wasEditing && editor[1].startsWith(wasEditing[1] + '/independent/')) {

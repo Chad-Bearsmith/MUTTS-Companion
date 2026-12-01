@@ -3,10 +3,9 @@ import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ListRender } from './SheetLayoutView'
 import { PlayNumber, stepValue } from './PlayNumber'
-import { useState } from 'react'
+import { PortraitField } from './PortraitField'
 import { resetScopes } from '@mutts/core/domain/play'
 import type { EntityPlay, SkillTracker } from '@mutts/core/domain/play'
-import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 import { useDraftNameOrder } from './alphabetical'
 
 export function CharacterArt({ art, description, settings, onChange, onDescriptionChange, onLoading }: {
@@ -17,53 +16,11 @@ export function CharacterArt({ art, description, settings, onChange, onDescripti
   onDescriptionChange: (description: string) => void
   onLoading: (loading: boolean) => void
 }) {
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  async function select(input: HTMLInputElement) {
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
-    setError('')
-    if (file.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-      setError('Choose a PNG, JPEG, WebP, or GIF file of 1 MiB or less.')
-      return
-    }
-    const reader = new FileReader()
-    setLoading(true)
-    onLoading(true)
-    try {
-      const result = await new Promise((resolve, reject) => {
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = reject
-        reader.readAsDataURL(file)
-      })
-      if (!isCharacterArt(result)) throw new Error('Invalid image')
-      const image = new Image()
-      image.src = result
-      await image.decode()
-      onChange(result)
-    } catch {
-      setError('Could not read the character art.')
-    } finally {
-      setLoading(false)
-      onLoading(false)
-    }
-  }
-
   return (
     <section className="panel sheet-fields" aria-label="Character Art">
       <h2>Character Art</h2>
       <NativeFields section="art" mode="build" settings={settings} views={{
-        art: (label) => <>
-          {art && <img className="character-art" src={art} alt="Character art preview" />}
-          <label>{label ?? 'Choose Character Art'}
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
-              onChange={(event) => void select(event.currentTarget)} />
-          </label>
-          {art && <button className="secondary-button" type="button" onClick={() => onChange()}>Remove Art</button>}
-          {error && <p className="notice" role="alert">{error}</p>}
-        </>,
+        art: (label) => <PortraitField art={art} alt="Character art preview" label={label ?? 'Choose Character Art'} onChange={onChange} onLoading={onLoading} />,
         'art-divider': () => art && description && <hr className="portrait-divider" />,
         description: (label) => <label>{label ?? 'Description'}
           <textarea value={description} onChange={(event) => onDescriptionChange(event.target.value)} />

@@ -1,6 +1,14 @@
 // Sheet navigation uses the same symbols as the MUTTS Foundry sheets.
 const paths: Record<string, string> = {
   Library: 'M3 5h4v15H3z M9 3h4v17H9z M15 6l4-1 3 14-4 1z',
+  Appearance: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7',
+  Session: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2',
+  Scene: 'M3 7h18v13H3z M3 7l2-4h16l-2 4 M9 3 7 7 M15 3l-2 4',
+  Tag: 'M3 3h8l10 10-8 8L3 11z M7 6v2',
+  Search: 'M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
+  Plus: 'M12 4v16 M4 12h16',
+  Chevron: 'm7 10 5 5 5-5',
+  Portrait: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 6 0 0 1 16 0v2z',
   Help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 4 M12 17v1',
   Folder: 'M3 6h6l2 2h10v12H3z',
   Combat: 'M13 2 4 14h7l-1 8 10-13h-8z',

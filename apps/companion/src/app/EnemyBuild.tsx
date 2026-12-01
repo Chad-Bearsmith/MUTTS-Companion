@@ -27,7 +27,7 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
         budget: (label) => budget && summary ? <>
           {label && <h3>{label}</h3>}
           <BudgetPools budget={summary} />
-          <details><summary>Budget details</summary><ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
+          <details><summary>Budget Details</summary><ul className="reference-rules" aria-label={label ?? 'Basic Enemy Build Points'}>
             <li>Universal Skills · {summary.universal} / {budget.universal} BP · {budget.min}–{budget.max} BP each</li>
             <li>Expertise Skills · {spentSkillBP(expertise)} / {budget.expertise} BP · 10–{budget.skillMax} BP each</li>
             <li>Other Skills · {spentSkillBP(skills)} / {budget.general} BP before Flaw BP · 10–{budget.skillMax} BP each</li>

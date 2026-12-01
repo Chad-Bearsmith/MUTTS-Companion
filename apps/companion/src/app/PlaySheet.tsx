@@ -6,7 +6,7 @@ import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
 import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { permanentSources, skillTargets } from '@mutts/core/library/automatic-play'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
@@ -117,15 +117,18 @@ function SkillDetails({ skill, tags, values, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, path, screen, children, onFinish }: {
+export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onFinish }: {
   path?: string
   screen?: string
   children?: ReactNode
+  identityEditor?: ReactNode
+  heading?: string
   onFinish?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
   onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
 }) {
+  const sectionId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (path && !window.location.hash.includes('/build/')) {
@@ -182,11 +185,14 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', 'Build', 'Details']
   const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
   const editingBuild = tab === 'Build'
+  const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
+  const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
+    : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
   const filter = rosterSearch.section === tab ? rosterSearch.query : ''
   const searchText = filter.trim().toLocaleLowerCase()
   const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), onAdded: () => setEffectsView('All'), state, edit, targets, bindings, sources, catalog: conditionChoices, showStaticAddButtons: (entity ?? sheet).showStaticAddButtons === true }
 
-  const cleanup = !independent && <PlayCleanup key={tab} actions={editingBuild ? 'session' : 'both'} onFinish={onFinish} play={play} sheet={sheet} save={onChange} revision={character.revision} />
+  const cleanup = !independent && <PlayCleanup key={tab} applyScene={editingBuild ? onFinish : undefined} onFinish={onFinish} play={play} sheet={sheet} save={onChange} revision={character.revision} />
   const showEffect = (effect: EntityPlay['effects'][number]) => !path || effectsView === 'All' ||
     (effectsView === 'Active') === isEffectActive(effect)
   const lists: SheetListRenderers = {
@@ -195,8 +201,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
       const searchable = roster.length >= 8
       const listed = searchable && searchText ? roster.filter(skill => [skill.name, skill.description, ...skill.tags.map(tagLabel)].some(text => text.toLocaleLowerCase().includes(searchText))) : roster
-      return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={headingId}>
-        <h2 id={headingId}>{path ? tab + ' Skills' : title}</h2>
+      return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={path ? sectionId : headingId}>
+        {!path && <h2 id={headingId}>{title}</h2>}
         {searchable && <label>Find a Skill<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
         {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Skills.' : 'Add Skills in Build.'}</p>}
@@ -205,7 +211,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           if (!group.length) return null
           return (
             <section className="sheet-group" key={kind}>
-              {(!path || tab !== kind) && <h3>{kind} Skills</h3>}
+              {(!path || tab !== kind) && <h3 aria-label={kind + ' Skills'}>{kind} Skills <small className="group-count">{group.length}</small></h3>}
               {alphabetical(group, ({ name }) => name).map((skill) => {
                 const tags = orderedTags(skill.tags, categoryOrder[kind])
                 const cost = skillCost(coreReference, skill)
@@ -262,8 +268,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       const roster = flaws.filter(contains)
       const searchable = roster.length >= 8
       const listed = searchable && searchText ? roster.filter(flaw => [flaw.name, flaw.description, ...flaw.tags.map(tagLabel), flaw.bane && tagLabel(flaw.bane)].some(text => text?.toLocaleLowerCase().includes(searchText))) : roster
-      return <section className="panel sheet-fields" aria-labelledby={headingId}>
-        <h2 id={headingId}>{title}</h2>
+      return <section className="sheet-fields standard-skills" aria-labelledby={path ? sectionId : headingId}>
+        {!path && <h2 id={headingId}>{title}</h2>}
         {searchable && <label>Find a Flaw<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
         {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Flaws.' : 'Add Flaws in Build.'}</p>}
@@ -273,7 +279,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
           return (
             <details className="sheet-item" key={flaw.id} id={'play-entry-' + flaw.id}>
-              <summary>{flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}</summary>
+              <summary className="ledger-summary" aria-label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
+                <span className="ledger-name"><b>{flaw.name}</b><span className="tag-chips">{[...tags, ...(flaw.bane ? [flaw.bane] : [])].map(tag =>
+                  <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
+                <span className="entry-stat">{magnitude ?? '—'}<small>Static Mag.</small></span>
+              </summary>
               <div className="sheet-fields">
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
                   function: (label) => <p>{label ?? 'Function'} <strong>Flaw</strong></p>,
@@ -363,7 +373,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const draw = (sections: ComponentProps<typeof SheetLayoutView>['sections']) =>
     <SheetLayoutView sections={sections} lists={lists} standard={standard} />
   const visible: ComponentProps<typeof SheetLayoutView>['sections'] =
-    tab === 'Effects' ? ['banes', 'boons', 'counters'] : tab === 'Details' ? ['art', 'enemy'] :
+    tab === 'Effects' ? ['banes', 'boons', 'counters'] : tab === 'Details' ? (identityEditor ? ['enemy'] : ['art', 'enemy']) :
     tab === 'Flaws' ? ['flaws'] : ['skills']
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">
@@ -383,19 +393,20 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     </header>
     {error && <p className="notice" role="alert">{error}</p>}
     {!editingBuild && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
-    <nav className="sheet-tabs" aria-label="Sheet sections">{tabs.map((label, index) =>
-      <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}{cleanup}</nav>
+    <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
+      <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
+    <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2>{cleanup}</header>
     {tab === 'Effects' && state.effects.length > 0 && <div className="mode-strip" role="group" aria-label="Show effects">
       {['All', 'Active', 'Inactive'].map(view => <button type="button" key={view} aria-pressed={effectsView === view} onClick={() => setEffectsView(view)}>{view}</button>)}</div>}
-    {tab === 'Details' && <header className="collection-head"><h2>Details</h2>
-      <a className="secondary-button" href={path + '/build/profile'}>Edit details</a></header>}
+    {tab === 'Details' && identityEditor}
     {children ?? draw(visible)}
     {tab === 'Details' && !independent && <SessionNotes key={character.id} id={character.id} saved={play.notes} save={onChange} />}
   </section>
 }
 
-export function CharacterActions({ character, onDuplicate, onDelete }: {
+export function CharacterActions({ character, identityDirty, onDuplicate, onDelete }: {
   character: Character
+  identityDirty: boolean
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
 }) {
@@ -410,7 +421,7 @@ export function CharacterActions({ character, onDuplicate, onDelete }: {
   }
 
   async function confirm() {
-    if (!prompt || busy) return
+    if (!prompt || busy || identityDirty) return
     setBusy(true)
     setError('')
     try {
@@ -427,12 +438,13 @@ export function CharacterActions({ character, onDuplicate, onDelete }: {
     <details className="panel character-backup" onToggle={event => {
       if (!event.currentTarget.open) setPrompt(null)
     }}>
-      <summary>Sheet actions</summary>
+      <summary>Sheet Actions</summary>
+      {identityDirty && <p className="sheet-note">Save or discard the identity changes to use these actions.</p>}
       <div className="character-action-row">
-        <ExportBackupButton label="Export" characterId={character.id} />
-        <button className="secondary-button" type="button" disabled={busy} aria-expanded={prompt === 'duplicate'}
+        <ExportBackupButton label="Export" characterId={character.id} disabled={identityDirty} />
+        <button className="secondary-button" type="button" disabled={busy || identityDirty} aria-expanded={prompt === 'duplicate'}
           aria-controls={prompt === 'duplicate' ? 'character-action-prompt' : undefined} onClick={() => toggle('duplicate')}>Duplicate</button>
-        <button className="secondary-button" type="button" disabled={busy} aria-expanded={deleting}
+        <button className="secondary-button" type="button" disabled={busy || identityDirty} aria-expanded={deleting}
           aria-controls={deleting ? 'character-action-prompt' : undefined} onClick={() => toggle('delete')}>Delete</button>
       </div>
       {prompt && (
@@ -440,7 +452,7 @@ export function CharacterActions({ character, onDuplicate, onDelete }: {
           <p>{deleting ? `Delete ${character.name} from this library? You can export a backup first.` : `Create a copy of ${character.name} in this library?`}</p>
           <div className="backup-actions">
             <button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
-            <button className="primary-button" type="button" disabled={busy} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>
+            <button className="primary-button" type="button" disabled={busy || identityDirty} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>
           </div>
         </div>
       )}

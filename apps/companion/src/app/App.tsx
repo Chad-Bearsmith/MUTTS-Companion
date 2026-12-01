@@ -1,7 +1,9 @@
+import { IdentityEditor } from './IdentityEditor'
+import { AppearanceControl } from './AppearanceControl'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
-import { sheetTypeName, sheetTypePlural } from '@mutts/core/domain/sheet-type'
+import { sheetTypeName, sheetTypePlural, sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { SheetType } from '@mutts/core/domain/sheet-type'
 import { libraryHref, sheetTypes as types } from './sheet-types'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
@@ -13,7 +15,7 @@ import { emptySheet } from '@mutts/core/domain/sheet'
 import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, saveIdentity, savePlay, sheetIdentity } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
@@ -30,9 +32,12 @@ function navigate(hash: string) {
   window.location.hash = hash
 }
 
-function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: string) => Promise<void> }) {
+function NewCharacterForm({ type, onSave, onCancel }: { type?: SheetType; onCancel?: () => void; onSave: (name: string) => Promise<void> }) {
   const [name, setName] = useState('')
   const label = sheetTypeName(type)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const opened = Boolean(onCancel)
+  useEffect(() => { if (opened) nameInput.current?.focus() }, [opened])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -61,10 +66,11 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
 
   return (
     <form onSubmit={submit} aria-busy={saving} className="name-form">
+      <h2>{opened ? `New ${label}` : `Create Your First ${label}`}</h2>
       <label htmlFor="character-name">{label} Name</label>
       <div className="name-fields">
         <input
-          id="character-name"
+          id="character-name" ref={nameInput}
           name="character-name"
           value={name}
           onChange={(event) => {
@@ -78,6 +84,7 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
         />
         <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : `Create ${label}`}</button>
       </div>
+      {onCancel && <button className="text-button" type="button" disabled={saving} onClick={onCancel}>Cancel</button>}
       {error && <p id="name-error" role="alert" className="notice">{error}</p>}
     </form>
   )
@@ -86,13 +93,20 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
   const [folders, setFolders] = useState<LibraryFolder[]>([])
+  const [creating, setCreating] = useState<string | null>(null)
+  const newButton = useRef<HTMLButtonElement>(null)
   const [organizing, setOrganizing] = useState(false)
   const [libraryWrite, setLibraryWrite] = useState<'create' | 'restore' | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [identityDirty, setIdentityDirty] = useState(false)
   const draftPending = useRef(false)
   const pendingSaves = useRef(0)
   const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
+  const reportIdentityDirty = useCallback((dirty: boolean) => {
+    draftPending.current = dirty
+    setIdentityDirty(dirty)
+  }, [])
   const updateBlockReason = useCallback(() => {
     if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
     if (draftPending.current) return 'Save or discard your draft before updating.'
@@ -115,12 +129,15 @@ export function App() {
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = types.get(libraryKey)
   const libraryName = sheetTypeName(libraryType)
+  const localSheets = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).length ?? 0
+  const showCreate = !localSheets || creating === libraryKey
   const active = characters?.find((character) => character.id === activeId)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === independentId && skill.function === 'Independent',
   ) : undefined
   const characterPath = characterRoute + activeId
   const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
+  const identity = active && sheetIdentity(active, independent?.id)
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLElement>(null)
   const ready = characters !== null || loadError
@@ -146,7 +163,7 @@ export function App() {
     const section = tabName ? tabName.charAt(0).toUpperCase() + tabName.slice(1) : 'Combat'
     const name = independent?.name ?? active?.name
     const title = systemPage ? systemPages.find(page => page.href === systemPage)?.label
-      : name ? section + ' · ' + name : 'Sheet library'
+      : name ? section + ' · ' + name : 'Sheet Library'
     document.title = title + ' · MUTTS Companion'
   }, [systemPage, route, isIndependentRoute, independentMode, independent, active])
 
@@ -166,6 +183,7 @@ export function App() {
     try {
       const record = await trackSave(() => createCharacter(name, libraryType))
       updateLibrary([record])
+      setCreating(null)
       navigate(characterRoute + record.id + '/build')
       // Browsers may decline this request. Local saves still work.
       void navigator.storage?.persist?.().catch(() => {})
@@ -255,7 +273,7 @@ export function App() {
             { href: currentRoute.lookupFrom && !activeId ? hash : '#/', label: 'Sheets', icon: 'Library', active: !systemPage },
             { href: '#/system', label: 'Reference', icon: 'Expertise', active: !!systemPage },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
-            <SheetIcon name={item.icon} />{item.label}</a>)}</div>
+            <SheetIcon name={item.icon} />{item.label}</a>)}<AppearanceControl /></div>
         </nav>
       </header>
       {systemPage && <main className="layout app-desk">
@@ -294,12 +312,24 @@ export function App() {
           ) : (
             <>
               <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
-                onFinish={async apply => { await finishSession(active, apply) }}
+                identityEditor={identity && (isIndependentRoute ? independentMode : route) === 'details' && <IdentityEditor
+                  identity={identity} sheetType={independent ? 'Independent' : sheetTypeName(active.sheet?.sheetType)}
+                  onDirtyChange={reportIdentityDirty} onSave={async (base, draft) => {
+                    try {
+                      updateLibrary([await trackSave(() => saveIdentity(active.id, independent?.id, base, draft))])
+                    } catch (failure) {
+                      if (failure instanceof CharacterChangedError) {
+                        const latest = (await listCharacters()).find(record => record.id === active.id)
+                        if (latest && sheetIdentity(latest, independent?.id)) updateLibrary([latest])
+                      }
+                      throw failure
+                    }
+                  }} />} onFinish={async apply => { await finishSession(active, apply) }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
               />
-              {!independent && route === 'details' && <CharacterActions key={active.id} character={active} onDuplicate={duplicate} onDelete={remove} />}
+              {!independent && route === 'details' && <CharacterActions key={active.id} identityDirty={identityDirty} character={active} onDuplicate={duplicate} onDelete={remove} />}
             </>
           )
         ) : activeId ? (
@@ -308,15 +338,24 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
-            <header className="page-heading"><h1 tabIndex={-1} ref={node => { heading.current = node }}>Sheet library</h1></header>
+            <header className="page-heading library-heading">
+              <h1 tabIndex={-1} ref={node => { heading.current = node }}>Sheet Library</h1>
+              {localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
+                aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
+                onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
+            </header>
             <nav className="system-nav library-tabs" aria-label="Sheet libraries">
               {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
-                aria-current={libraryKey === key ? 'page' : undefined}>{sheetTypePlural(type)}</a>)}
+                onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={libraryKey === key ? 'page' : undefined}>
+                {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
             </nav>
             <div className="library-workspace">
-              <section className="library-create" aria-label={`New ${libraryName}`} hidden={organizing} inert={libraryWrite === 'restore'}>
-                <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
-              </section>
+              {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
+                <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} onCancel={localSheets ? () => {
+                  setCreating(null)
+                  newButton.current?.focus()
+                } : undefined} />
+              </section>}
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {

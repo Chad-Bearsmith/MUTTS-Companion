@@ -6,6 +6,9 @@ import { parseBackup } from '@mutts/core/domain/backup'
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 
 async function create(page: Page, name: string) {
+  await page.getByRole('heading', { name: 'Sheet Library' }).waitFor()
+  const newSheet = page.getByRole('button', { name: 'New Character', exact: true })
+  if (await newSheet.isVisible()) await newSheet.click()
   const createButton = page.getByRole('button', { name: 'Create Character' })
   await expect(createButton).toBeVisible()
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
@@ -126,7 +129,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
   await otherTab.getByRole('link', { name: 'Build', exact: true }).click()
-  await otherTab.getByText('Identity & art', { exact: true }).click()
+  await otherTab.getByText('Identity & Art', { exact: true }).click()
   await otherTab.getByRole('textbox', { name: 'Character Name' }).fill('Newer saved name')
   await otherTab.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
@@ -182,5 +185,5 @@ test('an older backup restores its sheets offline without installing its bundled
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByText('Content Packs', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons', 'Quick rules'])
+  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons', 'Quick Rules'])
 })

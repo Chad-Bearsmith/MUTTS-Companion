@@ -9,7 +9,7 @@ import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, single
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
   { href: '#/system/conditions', label: 'Banes & Boons' },
-  { href: '#/help', label: 'Quick rules' },
+  { href: '#/help', label: 'Quick Rules' },
 ] as const
 
 export function SystemReference({ page }: { page: typeof systemPages[number]['href'] }) {

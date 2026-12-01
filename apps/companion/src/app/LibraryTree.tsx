@@ -50,6 +50,10 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
   const query = draft ? '' : search.trim().toLocaleLowerCase()
   const matching = nodes.filter(node => node.kind === 'sheet' && node.name.toLocaleLowerCase().includes(query))
   const sheetById = new Map(sheets.map(sheet => [sheet.id, sheet]))
+  const folderSizes = new Map<string, number>()
+  for (const node of nodes) {
+    if (node.folderId) folderSizes.set(node.folderId, (folderSizes.get(node.folderId) ?? 0) + 1)
+  }
   const nodeById = new Map(nodes.map(node => [node.id, node]))
   const excludedDestinations = selection ? new Set([selection, ...descendants(nodes, selection).map(node => node.id)]) : null
   const revisions = () => new Map(sheets.map(({ id, revision }) => [id, revision]))
@@ -268,13 +272,14 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
             onPointerCancel={(event) => stopPointer(event, true)}
             onClick={(event) => { if (event.detail === 0) selectNode(id) }}
           >⠿</button>}
-          {isFolder ? <button type="button" className="library-item" aria-expanded={expanded} onClick={() =>
+          {isFolder ? <button type="button" className="library-item folder-record" aria-label={name} aria-description={`${folderSizes.get(id) ?? 0} items`} aria-expanded={expanded} onClick={() =>
             setOpen((ids) => expanded ? ids.filter((id) => id !== node.id) : [...ids, node.id])
-          }><SheetIcon name="Folder" /> {name}<span aria-hidden="true"> {expanded ? '▾' : '▸'}</span></button> : draft
+          }><span className="folder-icon"><SheetIcon name="Folder" /></span><b>{name}</b>
+            <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
             : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={`#/character/${id}`}>
-              {sheet?.sheet?.art ? <img src={sheet.sheet.art} alt="" /> : <span className="record-icon"><SheetIcon name="Details" /></span>}
-              <span><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
+              {sheet?.sheet?.art ? <img src={sheet.sheet.art} alt="" /> : <span className="record-icon" aria-hidden="true">{name.trim().split(/\s+/u).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase()}</span>}
+              <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
                 {skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</small></span>
             </a>}
           {browsing && <button type="button" className="secondary-button library-kebab" aria-label={`Actions for ${name}`}
@@ -314,7 +319,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
   }
 
   return <section className="library" aria-label="Your Library" inert={locked}>
-    <header className="collection-head"><h2>{draft ? 'Organize sheets' : 'Saved sheets'}</h2>
+    <header className="collection-head"><h2>{draft ? 'Organize Sheets' : 'Saved Sheets'}</h2>
     <div className="inline-actions library-toolbar">
       {draft ? <>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
@@ -329,7 +334,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
       </>}
     </div>
     </header>
-    {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search">Find a sheet<input type="search" value={search}
+    {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
       onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}
     <div className="library-outline">
       {draft && <>
@@ -339,7 +344,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
         <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
       </>}
       {query && !matching.length ? <p className="empty-state">No matching sheets.</p> : nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
-        <p className="empty-state">Create a sheet to add it to this library.</p>}
+        <p className="empty-state">No saved sheets yet.</p>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
     {prompt && !prompt.node && renderPrompt()}

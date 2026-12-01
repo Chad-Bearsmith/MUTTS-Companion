@@ -1,8 +1,13 @@
 /* Shared paper and ink used by the reference desk, library, and editors. */
 :root {
-  --canvas:#e9e6df; --surface:#fffefa; --wash:#f6f2e9; --tint:#f1e2df; --leaf:#e4ede6;
-  --serif:Georgia,'Liberation Serif',serif;
-  background:var(--canvas);
+  color-scheme:light; --canvas:#e6e3dc; --surface:#fffefa; --wash:#f6f2e9; --tint:#f1e2df; --leaf:#e1eae2;
+  --green:#335849; --metal:#806742; --masthead:#50292f; --on-accent:#fffaf5;
+  --serif:Georgia,'Liberation Serif',serif; color:var(--ink); background:var(--canvas);
+}
+:root[data-theme=dark] {
+  color-scheme:dark; --canvas:#1e2020; --paper:#2b2a29; --surface:#343230; --wash:#302f2d;
+  --ink:#f4efe6; --muted:#c4bbb0; --line:#56524c; --accent:#f0b1b3; --accent-dark:#ffcbcd;
+  --tint:#4b3437; --green:#acd2b7; --leaf:#30433a; --metal:#d5bb8d; --masthead:#33262a; --on-accent:#2b2021;
 }
 [hidden] {display:none!important}
 .app-nav {background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line)}
@@ -84,7 +89,6 @@ button,summary,a,input[type=checkbox] {touch-action:manipulation}
 .sheet-desk .sheet-edit>.panel {margin-top:.8rem}
 .sheet-edit>section+section::before {display:none}
 .build-ledger-tools {grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));align-items:end}
-.build-ledger-tools>div {grid-column:1/-1}
 .sheet-desk .build-entry>.sheet-item[open] {background:var(--surface)}
 .sheet-desk .session-notes,.sheet-desk .condition-card[open] {padding:.75rem;background:var(--wash);border:1px solid var(--line);border-radius:6px}
 .session-notes textarea {margin-top:.4rem;min-height:6rem}
@@ -111,12 +115,7 @@ button,summary,a,input[type=checkbox] {touch-action:manipulation}
  .sheet-desk .build-savebar small {flex:1;min-width:3rem}
  .collection-head .secondary-button {font-size:.8rem;padding-inline:.55rem}
 }
-@media(prefers-color-scheme:dark) {
- :root {color-scheme:dark;--canvas:#202121;--paper:#2b2a29;--ink:#f4efe6;--muted:#c4bbb0;--line:#56524c;--accent:#f0b1b3;--accent-dark:#f0b1b3;--surface:#343230;--wash:#302f2d;--tint:#4b3437;--leaf:#30433a;color:var(--ink)}
- .primary-button {color:#221c1d;background:var(--accent)}
- .secondary-button:hover,.suggest-list li:hover,.suggest-list [aria-selected=true] {background:var(--tint)}
- .sheet-item .sheet-item,.sheet-item .linked-tag {background:var(--wash)}
-}
+
 .library[tabindex="-1"]:focus,.app-desk h1[tabindex="-1"]:focus,.sheet-desk h1[tabindex="-1"]:focus {outline:0}
 
 .page-heading {display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
@@ -167,13 +166,86 @@ main[hidden] { display:none }
 
 .build-savebar:has([role="alert"]) { flex-wrap:wrap }
 .build-savebar > [role="alert"] { flex-basis:100%; margin:0 }
-@media(min-width:60rem){
- .library-workspace {grid-template-columns:minmax(0,1.5fr) minmax(21rem,1fr);grid-template-rows:auto 1fr}
- .library-workspace>.library {grid-column:1;grid-row:1 / span 2}
- .library-workspace>.library-create,.library-backups {grid-column:2}
- .library-workspace>.library-create {grid-row:1;padding:.8rem;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
- .library-workspace .library-backups .backup-workflows {grid-template-columns:1fr}
- .library-workspace:has(.restore-preview),.library-workspace:has(.library-create[hidden]) {grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
- .library-workspace:has(.restore-preview)>*,.library-workspace:has(.library-create[hidden])>* {grid-column:1;grid-row:auto}
- .library-workspace:has(.restore-preview) .backup-workflows {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:60rem) {
+  .library-workspace {grid-template-columns:minmax(0,1.9fr) minmax(18rem,1fr)}
+  .library-workspace>.library-create {grid-column:1/-1}
+  .library-workspace>.library {grid-column:1}
+  .library-workspace>.library-backups {grid-column:2}
+  .library-workspace:has(.restore-preview) {grid-template-columns:minmax(0,1fr)}
+  .library-workspace:has(.restore-preview)>* {grid-column:1}
+  .library-workspace:not(:has(.restore-preview)) .backup-workflows {grid-template-columns:1fr}
+}
+
+/* Global navigation and the two library collections. */
+.app-nav>div {align-items:center;justify-content:start}
+.appearance-control {margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;position:relative;color:var(--muted);font-size:.8rem;font-weight:650}
+.appearance-control select {min-height:44px;cursor:pointer;font:inherit;color:var(--ink);background:transparent;border:0;padding:.3rem 0}
+.appearance-control select option {color:var(--ink);background:var(--surface)}
+.appearance-control .sheet-icon {color:var(--metal)}
+.icon-button {display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
+.app-desk,.sheet-desk {border-inline:1px solid var(--line);box-shadow:0 4px 22px #1812090c}
+.site-header {background:var(--masthead)}
+.primary-button {color:var(--on-accent)}
+.primary-button:hover {color:var(--on-accent)}
+:where(.secondary-button,.text-button):hover {color:var(--accent);border-color:var(--accent)}
+button:disabled {cursor:default;opacity:.56}
+.library-heading {align-items:center;gap:.7rem;padding-bottom:.85rem}
+.app-desk .library-heading h1 {margin:0}
+.library-heading h1,.sheet-identity h1,.sheet-section-head h2 {letter-spacing:-.035em}
+.library-heading .primary-button {white-space:nowrap}
+.app-desk .library-tabs {background:transparent;border-top:0;padding:0;gap:.3rem}
+.app-desk .library-tabs a {display:flex;align-items:center;gap:.55rem;min-height:54px;padding-inline:.9rem}
+.app-desk .library-tabs [aria-current=page] {background:var(--tint);border-radius:5px 5px 0 0}
+.tab-count,.group-count,.editor-section h4 small {
+  display:inline-grid;place-items:center;min-width:1.4em;padding:0 .28em;border:1px solid var(--line);
+  border-radius:4px;font:600 .72rem/1.5 system-ui;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--muted);background:var(--surface)
+}
+.library-workspace .library-create {padding:clamp(.8rem,2vw,1.25rem);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:7px;background:var(--wash)}
+.library-create .name-form>h2 {margin-bottom:.7rem}
+.library-create .name-form>.text-button {margin-top:.3rem}
+.library .collection-head {min-height:44px}
+.library .collection-head h2 {font-size:1.55rem}
+.library-toolbar .secondary-button {background:var(--surface)}
+.library .collection-search {position:relative;margin:.55rem 0 .75rem}
+.collection-search>.sheet-icon {position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.collection-search input {padding-inline-start:2.3rem;background:var(--surface)}
+.library .library-outline {padding:0;border-radius:7px}
+.library-tree .library-row {padding-inline-end:.25rem}
+.library-tree .library-node:first-child>.library-row {border-radius:6px 6px 0 0}
+.library-tree .library-node:last-child>.library-row {border-radius:0 0 6px 6px}
+.library-tree .library-tree {margin-inline-start:.5rem;border-inline-start:2px solid var(--line)}
+.library-row .sheet-record,.library-row .folder-record {padding:.55rem clamp(.5rem,1.7vw,1rem)}
+.sheet-record img,.sheet-record .record-icon,.folder-icon {width:2.75rem;height:3rem;flex:none;border:1px solid var(--line);border-radius:5px;object-fit:cover}
+.sheet-record .record-icon {background:var(--tint);color:var(--accent);font:italic 650 1.12rem var(--serif)}
+.folder-record .folder-icon {display:grid;place-items:center;background:var(--paper);color:var(--metal);height:2.2rem}
+.folder-icon svg {width:1.35rem;height:1.35rem}
+.sheet-record .record-name {min-width:0}
+.sheet-record b {font:600 1.18rem/1.25 var(--serif)}
+.sheet-record small {color:var(--muted);font-size:.8rem}
+.folder-record b {font-size:.94rem;min-width:0}
+.folder-record>small {margin-left:auto;font-size:.77rem;color:var(--muted)}
+.folder-record>.sheet-icon {width:14px;transform:rotate(-90deg);color:var(--metal)}
+.folder-record[aria-expanded=true]>.sheet-icon {transform:none}
+.library-backups .backups {background:var(--wash);border-radius:6px}
+.library-backups .backups h2 {font-size:1.32rem}
+.library-menu,.library-prompt {background:var(--wash)}
+.reading-pane h2 svg,.group-bar button::before {color:var(--accent)}
+.catalog-count {padding:.25rem .2rem .5rem;border-bottom:1px solid var(--line)}
+.catalog-filter {border-top:3px solid var(--metal)!important}
+@media(max-width:38rem) {
+  .app-desk {padding-top:.9rem}
+  .app-nav a {padding-inline:.6rem}
+  .library-toolbar .secondary-button {padding-inline:.6rem}
+  .library-heading .primary-button {padding-inline:.65rem;font-size:.84rem}
+  .library-backups .backup-workflows {gap:.5rem}
+}
+@media(max-width:22rem) {
+  .appearance-control>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .app-desk .library-heading h1 {font-size:1.8rem}
+}
+
+@media(min-width:60rem) {
+  .library-workspace:has(>.library-create):not(:has(.restore-preview))>.library-create {grid-column:1}
+  .library-workspace:has(>.library-create):not(:has(.restore-preview))>.library-backups {grid-row:1/span 2}
+  .library-workspace:has(>.library-backups[hidden]) {grid-template-columns:minmax(0,1fr)}
 }

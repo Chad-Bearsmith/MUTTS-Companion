@@ -5,6 +5,9 @@ import './styles.css'
 import './app/sheet.css'
 import './app/workspace.css'
 
+import { applyAppearance, readAppearance } from './app/appearance'
+
+applyAppearance(readAppearance())
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing app root.')
 
