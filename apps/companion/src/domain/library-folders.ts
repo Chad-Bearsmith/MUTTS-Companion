@@ -31,6 +31,21 @@ export function childrenOf(nodes: readonly LibraryNode[], folderId: string | nul
   return nodes.filter((node) => node.folderId === folderId).sort((a, b) => a.order - b.order)
 }
 
+const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
+export function sortLibraryNodes(nodes: readonly LibraryNode[]) {
+  const siblings = new Map<string | null, LibraryNode[]>()
+  for (const node of nodes) {
+    const group = siblings.get(node.folderId)
+    if (group) group.push(node)
+    else siblings.set(node.folderId, [node])
+  }
+  return Array.from(siblings.values()).flatMap(group => group.sort((a, b) =>
+    Number(a.kind === 'sheet') - Number(b.kind === 'sheet') ||
+    byName.compare(a.name.trim(), b.name.trim()) || a.order - b.order
+  ).map((node, order) => node.order === order ? node : { ...node, order }))
+}
+
 export function descendants(nodes: readonly LibraryNode[], folderId: string) {
   const result: LibraryNode[] = []
   const pending = [folderId]

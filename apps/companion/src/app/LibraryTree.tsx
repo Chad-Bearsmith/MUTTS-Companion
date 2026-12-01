@@ -2,7 +2,7 @@ import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, PointerEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
-import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder } from '../domain/library-folders'
+import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder, sortLibraryNodes } from '../domain/library-folders'
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
 
 type Target = { anchor: string | null; position: DropPosition }
@@ -322,6 +322,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
     <header className="collection-head"><h2>{draft ? 'Organize Sheets' : 'Saved Sheets'}</h2>
     <div className="inline-actions library-toolbar">
       {draft ? <>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })}>Sort A–Z</button>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { finishOrganizing(); setError('') }}>Cancel</button>
       </> : <>
@@ -334,6 +335,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
       </>}
     </div>
     </header>
+    {prompt && !prompt.node && renderPrompt()}
     {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
       onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}
     <div className="library-outline">
@@ -347,6 +349,5 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
         <p className="empty-state">No saved sheets yet.</p>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
-    {prompt && !prompt.node && renderPrompt()}
   </section>
 }

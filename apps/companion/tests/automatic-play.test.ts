@@ -9,7 +9,10 @@ import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
 import { permanentSources, syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 import { loadConditionReference } from '@mutts/core/library/condition-reference'
 import { loadReferencePack, tagSnapshot } from '@mutts/core/library/reference'
-import { modifiedTotal } from '@mutts/core/library/skill-totals'
+import { parseTextSheets } from '../src/library/text-sheets.ts'
+import { resolveCorePlay } from '../src/library/core.ts'
+import type { Effect } from '@mutts/core/domain/play'
+import { isEffectActive, modifiedTotal } from '@mutts/core/library/skill-totals'
 
 const pack = loadReferencePack(manifest, tagFiles)
 const conditions = loadConditionReference(catalog)
@@ -104,4 +107,78 @@ test('Permanent protects only the Static source supplied by that Passive or Flaw
   sheet.skills.push(independent)
   assert.deepEqual([...permanentSources(sheet, pack)], [`auto:ward/${boon.id}`])
   assert.deepEqual([...permanentSources(sheet, pack, independent)], [`auto:ward/${boon.id}`, `auto:hindrance/${bane.id}`])
+})
+
+// Restriction Tags, Flaw Tags and Defeat Threshold (including ruling R18).
+test('the imported Minotaur checks its wound boundary and propagates Rampage to every dependent source', () => {
+  const { sheet } = parseTextSheets(`Minotaur [D Rank]
+• 90 Health
+• Blind Rage [E Rank] [Flaw] [If Rampage] – Magnitude 20 [Amplify Blind]
+• Blood-Fueled Rampage [D Rank] [Passive] [Over 50% Wounded] – Magnitude 30 [Boost Attack] [Rampage Boon]
+• Steady [D Rank] [Passive] [Under 50% Wounded] – Magnitude 5 [Calm Boon]`).sheets[0]
+  const initial = emptyPlay()
+  initial.root.damage = 134
+  const names = (play: typeof initial) => play.root.effects.filter(isEffectActive).map(effectDisplayName).sort()
+  const below = resolveCorePlay(initial, sheet)
+  assert.deepEqual(names(below), ['Calm'])
+  below.root.damage = 135
+  const exact = resolveCorePlay(below, sheet)
+  assert.deepEqual(names(exact), ['Amplify Blind', 'Boost Attack', 'Calm', 'Rampage'])
+  const rampage = exact.root.effects.find(effect => effect.name === 'Rampage')!
+  rampage.current = 8
+  exact.root.damage = 136
+  assert.deepEqual(names(resolveCorePlay(exact, sheet)), ['Amplify Blind', 'Boost Attack', 'Rampage'])
+  exact.root.damage = 134
+  const reduced = resolveCorePlay(exact, sheet)
+  assert.deepEqual(names(reduced), ['Calm'])
+  reduced.root.defeatThreshold = 260
+  const restored = resolveCorePlay(reduced, sheet)
+  assert.deepEqual(names(restored), ['Amplify Blind', 'Boost Attack', 'Rampage'])
+  assert.equal(restored.root.effects.find(effect => effect.id === rampage.id)?.current, 8)
+  assert.deepEqual(resolveCorePlay(restored, sheet), restored)
+})
+
+test('Muddy requires any active Mud source on its own entity and respects individual Boon toggles', () => {
+  const { sheet } = parseTextSheets(`Nathan [F Rank]
+• 30 Health
+• Muddy [F Rank] [Passive] [If Mud] – Magnitude 10 [Hidden] [Reduce Remove Mud]`).sheets[0]
+  const familiar = { id: crypto.randomUUID(), name: 'Ally', function: 'Independent', description: '',
+    total: 30, buildPoints: null, tags: [], entity: emptyIndependentBuild() } satisfies Skill
+  sheet.skills[0].tags.push(tag('unique.shared'))
+  sheet.skills.push(familiar)
+  const play = emptyPlay()
+  const mud: Effect = { id: crypto.randomUUID(), kind: 'Bane', name: 'Mud', active: true, static: false, baseline: null, source: '', current: 3 }
+  play.root.effects.push(mud, { ...mud, id: crypto.randomUUID(), active: false })
+  const active = resolveCorePlay(play, sheet)
+  const granted = (state: typeof play.root) => state.effects.filter(effect => effect.automatic && isEffectActive(effect))
+  assert.equal(granted(active.root).length, 2)
+  assert.equal(granted(entityPlay(active, familiar.id)).length, 0)
+  active.root.effects.find(effect => effect.automatic)!.active = false
+  assert.equal(granted(resolveCorePlay(active, sheet).root).length, 1)
+  active.root.effects[0].current = 0
+  assert.equal(granted(resolveCorePlay(active, sheet).root).length, 0)
+  active.root.effects[1].active = true
+  assert.equal(granted(resolveCorePlay(active, sheet).root).length, 1)
+})
+
+test('an unavailable threshold can be confirmed once and a threshold-changing Flaw cannot oscillate', () => {
+  const { sheet } = parseTextSheets(`Test [F Rank]
+• Ward [F Rank] [Passive] [Over 50% Wounded] – Magnitude 1 [Hidden] [Calm Boon]`).sheets[0]
+  const play = resolveCorePlay(emptyPlay(), sheet)
+  assert.deepEqual(play.root.effects.map(effect => effect.eligibility), ['table', 'table'])
+  play.root.effects[0].conditionConfirmed = true
+  assert.equal(resolveCorePlay(play, sheet).root.effects.filter(isEffectActive).length, 2)
+  sheet.health.total = 30
+  assert.equal(resolveCorePlay(play, sheet).root.effects.filter(isEffectActive).length, 0)
+
+  const circular = parseTextSheets(`Wanderer [F Rank]
+• 30 Health
+• Frail [F Rank] [Flaw] [Under 50% Wounded] – Magnitude 10 [Hinder Health]
+• Clear [F Rank] [Flaw] [If Not Hinder Health] – Magnitude 3 [Blind]`).sheets[0].sheet
+  const hurt = emptyPlay()
+  hurt.root.damage = 40
+  const resolved = resolveCorePlay(hurt, circular)
+  assert.equal(resolved.root.effects[0].eligibility, 'inactive')
+  assert.equal(isEffectActive(resolved.root.effects[1]), true)
+  assert.deepEqual(resolveCorePlay(resolved, circular), resolved)
 })

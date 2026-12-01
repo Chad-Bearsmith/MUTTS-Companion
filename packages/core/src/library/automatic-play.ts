@@ -135,7 +135,8 @@ export function permanentSources(sheet: CharacterSheet, pack: ReferencePack, ind
 }
 
 // Passive Skills, Flaw Rules, Shared, Inherited, No Reset and R15.
-export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: ReferencePack, installed: readonly ContentPack[], catalog: Conditions): PlayState {
+export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: ReferencePack, installed: readonly ContentPack[], catalog: Conditions,
+  resolveConditions?: (state: EntityPlay, owners: readonly (Skill | Flaw)[], previous: ReadonlyMap<string, Effect>, independent?: IndependentSkill) => EntityPlay): PlayState {
   const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
   const hasTag = (owner: Skill | Flaw, id: string) => owner.tags.some((tag) => coreId(pack, tag) === id)
   const shared = sheet.skills.filter((skill) => skill.function === 'Passive' &&
@@ -173,7 +174,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const old = previous.get(id)
       const { name, definition, variable } = sourceCondition(tag, kind, pack, catalog)
       const ids = new Set(owner.tags.flatMap((tag) => coreId(pack, tag) ?? []))
-      const eligibility = staticEligibility(state, ids)
+      const eligibility = resolveConditions ? undefined : staticEligibility(state, ids)
       const target = variable && conditionTargetKind(definition?.id)
         ? resolveSkillTarget(variable, targets, coreId(pack, tag)) : undefined
       const staysSpent = old?.noReset && old.current === 0
@@ -189,7 +190,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         ...(kind === 'Boon' && (ids.has('unique.stackable') || coreId(pack, tag) === 'boon.cumulative-x') && { stackable: true }),
       })
     }
-    return { ...state, effects, trackers: automaticCounters(skills, state.trackers, pack) }
+    const next = { ...state, effects, trackers: automaticCounters(skills, state.trackers, pack) }
+    return resolveConditions ? resolveConditions(next, [...passiveSkills.filter(skill => skill.function === 'Passive'), ...appliedFlaws], previous, owner) : next
   }
 
   const independent = sheet.skills.flatMap((owner) => {

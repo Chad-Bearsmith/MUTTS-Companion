@@ -33,3 +33,40 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.reload()
   await expect(page.getByRole('heading', { name: '70 Health' })).toBeVisible()
 })
+
+test('a ranked Passive and its dependent Flaw follow Damage on a reopened offline sheet', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Tools', exact: true }).click()
+  await page.getByLabel('Choose TXT files').setInputFiles({
+    name: 'Minotaur.txt', mimeType: 'text/plain', buffer: Buffer.from(`Minotaur [D Rank]
+• 90 Health
+• Blood-Fueled Rampage [D Rank] [Passive] [Over 50% Wounded] – Magnitude 30 [Boost Attack] [Rampage Boon]
+• Blind Rage [E Rank] [Flaw] [If Rampage] – Magnitude 20 [Amplify Blind]`),
+  })
+  await page.getByRole('combobox', { name: 'Sheet Type', exact: true }).selectOption('enemy')
+  await page.getByRole('button', { name: 'Import 1 Sheet', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: /Imported 1 sheet/i })).toBeVisible()
+  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: 'Enemies', exact: true }).click()
+  await page.getByRole('link', { name: 'Minotaur [D Rank]', exact: true }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  const row = page.locator('summary').filter({ hasText: 'Blood-Fueled Rampage' })
+  await expect(row).toContainText('Inactive · Damage ≥ 50% of 270')
+  const damage = page.getByRole('spinbutton', { name: 'Damage Value', exact: true })
+  await damage.fill('135')
+  await damage.press('Enter')
+  await expect(row).toContainText('Active · Damage ≥ 50% of 270')
+  await page.reload()
+  await expect(row).toContainText('Active ·')
+  await page.getByRole('link', { name: 'Flaws', exact: true }).click()
+  const flaw = page.locator('summary').filter({ hasText: 'Blind Rage' })
+  await expect(flaw).toContainText('Active · Requires Rampage')
+  await damage.fill('134')
+  await damage.press('Enter')
+  await expect(flaw).toContainText('Inactive · Requires Rampage')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})

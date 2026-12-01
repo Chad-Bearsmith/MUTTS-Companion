@@ -148,7 +148,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const sheet = character.sheet ?? emptySheet()
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
-  const play = resolveCorePlay(character.play ?? emptyPlay(), sheet)
+  const conditionSummaries = new Map<string, string>()
+  const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
   const independentCost = independent && skillCost(coreReference, independent)
   const healthBase = independent && independentCost
@@ -227,6 +228,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                 const total = displayedTotal(values.total, shown)
                 const detailTotal = values.total !== null && shown !== null && values.total !== shown
                   ? `Base ${values.total} · Current ${shown}` : total
+                const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
                 const untrackedTags = tags.filter(tag => !counters.some(counter => counter.automatic && counter.id === `auto:${skill.id}/${tag.id}`))
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
@@ -239,8 +241,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                     <div className="skill-heading skill-heading-card">
                       <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
                       <details className="sheet-item" id={'play-entry-' + skill.id}>
-                        <summary aria-describedby={counters.length ? counters.map(counter => 'counter-chip-' + counter.id).join(' ') : undefined} aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>
-                          <span className="entry-title">{skill.name}<span className="tag-chips">{untrackedTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}{counters.map(counter => <small className="counter-chip" key={counter.id} id={'counter-chip-' + counter.id}>{(counter.automatic ? counter.name.replace(/^\d+ /, '') : counter.name)} · {counter.count}{counter.automatic && counter.resetTo !== undefined ? '/' + counter.resetTo : ''}</small>)}</span></span>
+                        <summary aria-describedby={[...(condition ? ['condition-' + skill.id] : []), ...counters.map(counter => 'counter-chip-' + counter.id)].join(' ') || undefined} aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>
+                          <span className="entry-title">{skill.name}{condition && <small className="passive-condition" id={'condition-' + skill.id}>{condition}</small>}<span className="tag-chips">{untrackedTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}{counters.map(counter => <small className="counter-chip" key={counter.id} id={'counter-chip-' + counter.id}>{(counter.automatic ? counter.name.replace(/^\d+ /, '') : counter.name)} · {counter.count}{counter.automatic && counter.resetTo !== undefined ? '/' + counter.resetTo : ''}</small>)}</span></span>
                           <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
                         </summary>
                         {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
@@ -279,11 +281,12 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         {alphabetical(listed, ({ name }) => name).map((flaw) => {
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw)
+          const condition = conditionSummaries.get(flaw.id)
           const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
           return (
             <details className="sheet-item" key={flaw.id} id={'play-entry-' + flaw.id}>
-              <summary className="ledger-summary" aria-label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
-                <span className="ledger-name"><b>{flaw.name}</b><span className="tag-chips">{[...tags, ...(flaw.bane ? [flaw.bane] : [])].map(tag =>
+              <summary className="ledger-summary" aria-describedby={condition ? 'condition-' + flaw.id : undefined} aria-label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
+                <span className="ledger-name"><b>{flaw.name}</b>{condition && <small className="passive-condition" id={'condition-' + flaw.id}>{condition}</small>}<span className="tag-chips">{[...tags, ...(flaw.bane ? [flaw.bane] : [])].map(tag =>
                   <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
                 <span className="entry-stat">{magnitude ?? '—'}<small>Static Mag.</small></span>
               </summary>

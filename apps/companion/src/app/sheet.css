@@ -348,3 +348,5 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
   .resource-strip .play-stepper>button:first-child {grid-column:1;grid-row:1}
   .resource-strip .play-stepper>button:last-child {grid-column:3;grid-row:1}
 }
+
+.passive-condition {display:block;color:var(--muted);font-size:.78rem;font-weight:normal;margin-block:.15rem}

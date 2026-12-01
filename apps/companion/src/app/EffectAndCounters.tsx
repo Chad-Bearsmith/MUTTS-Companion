@@ -314,11 +314,22 @@ export function Conditions({ state, edit, targets, bindings, sources, kind, list
   }
   const groups = alphabetical(conditionGroups(state.effects.filter(effect => effect.kind === kind)), group => group.name)
   function update(id: string, change: (effect: Effect) => Effect) {
-    edit(current => ({ ...current, effects: current.effects.flatMap(effect => {
-      if (effect.id !== id) return [effect]
-      const next = change(effect)
-      return next.static || next.current > 0 ? [next] : []
-    }) }))
+    edit(current => {
+      const source = current.effects.find(effect => effect.id === id)
+      if (!source) return current
+      const next = change(source)
+      // Unknown prerequisites are confirmed once for every effect of the same owner.
+      const ownerPrefix = source.automatic && source.conditionConfirmed !== next.conditionConfirmed
+        ? id.slice(0, id.indexOf('/') + 1) : undefined
+      return { ...current, effects: current.effects.flatMap(effect => {
+        if (effect.id === id) return next.static || next.current > 0 ? [next] : []
+        if (!ownerPrefix || !effect.automatic || !effect.id.startsWith(ownerPrefix) || effect.eligibility !== 'table') return [effect]
+        const sibling = { ...effect }
+        if (next.conditionConfirmed) sibling.conditionConfirmed = true
+        else delete sibling.conditionConfirmed
+        return [sibling]
+      }) }
+    })
   }
   const groupsShown = groups.filter(group => group.entries.some(list.contains))
   return <section className="panel sheet-fields condition-sections" data-kind={kind} aria-labelledby={list.headingId}>

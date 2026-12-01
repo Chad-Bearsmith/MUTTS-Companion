@@ -102,7 +102,7 @@ export async function saveCharacter(record: Character, name: string, sheet: Char
     const computed = resolveCorePlay(play ?? emptyPlay(), sheet)
     const reconciled = reconcilePlay(computed, saved.play ?? emptyPlay(), sheet, isEnemy(saved.sheet?.sheetType))
     const keepPlay = play || reconciled.root.defeated || reconciled.root.effects.length || reconciled.root.trackers.length || reconciled.independent.length
-    const character = { ...saved, name: normalized, sheet, play: keepPlay ? reconciled : undefined, packLocks,
+    const character = { ...saved, name: normalized, sheet, play: keepPlay ? resolveCorePlay(reconciled, sheet) : undefined, packLocks,
       revision: saved.revision + 1, updatedAt: new Date().toISOString() }
     delete character.selectedPacks
     if (sheetTypeKey(saved.sheet?.sheetType) !== sheetTypeKey(sheet.sheetType)) delete character.placement

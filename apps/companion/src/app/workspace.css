@@ -226,6 +226,8 @@ button:disabled {cursor:default;opacity:.56}
 .library-backups .backups {background:var(--wash);border-radius:6px}
 .library-backups .backups h2 {font-size:1.32rem}
 .library-menu,.library-prompt {background:var(--wash)}
+.library>.library-prompt {padding:.65rem;border:1px solid var(--line);border-radius:7px}
+.library .library-prompt button {min-height:44px}
 .reading-pane h2 svg,.group-bar button::before {color:var(--accent)}
 .catalog-count {padding:.25rem .2rem .5rem;border-bottom:1px solid var(--line)}
 .catalog-filter {border-top:3px solid var(--metal)!important}
