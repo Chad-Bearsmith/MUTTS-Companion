@@ -6,7 +6,7 @@ test('focused Play edits persist offline and concurrent notes can be recovered',
   await context.setOffline(true)
   await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
   await page.getByRole('button', { name: 'Create Character' }).click()
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   const damage = page.getByRole('spinbutton', { name: 'Damage Value', exact: true })
   await damage.fill('24')
   await page.reload()

@@ -136,6 +136,7 @@ export function App() {
   ) : undefined
   const characterPath = characterRoute + activeId
   const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
+  const parentPath = editing && independent ? characterPath + '/build/' + independent.id : characterPath
   const identity = active && sheetIdentity(active, independent?.id)
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLElement>(null)
@@ -218,9 +219,11 @@ export function App() {
   }
 
   async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) {
-    updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, play))])
-    draftPending.current = false
-    navigate(destination ?? currentRoute.editFrom?.hash ?? sheetPath)
+    const saved = await trackSave(() => saveCharacter(record, name, sheet, play))
+    updateLibrary([saved])
+    onDirtyChange(false)
+    if (destination) navigate(destination)
+    return saved
   }
 
   async function finishSession(record: Character, apply: SessionChange) {
@@ -280,8 +283,8 @@ export function App() {
         <SystemReference page={systemPage} />
       </main>}
       <main hidden={Boolean(systemPage)} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
-        {activeId && (isIndependentRoute || !canOpen) && (!editing || !canOpen) && (
-          <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
+        {activeId && (isIndependentRoute || !canOpen) && (
+          <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}

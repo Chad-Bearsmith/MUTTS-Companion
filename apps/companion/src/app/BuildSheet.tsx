@@ -395,7 +395,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   path?: string
   entryId?: string
   onFinish: (base: Character, change: SessionChange) => Promise<Character>
-  onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<void>
+  onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<Character>
   onCancel: (reload: boolean, destination?: string) => Promise<void>
   onDirtyChange: Change<boolean>
 }) {
@@ -513,7 +513,12 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     setError('')
     setSaving(true)
     try {
-      await onSave(base, base.name, sheet, draftPlay, destination)
+      const saved = await onSave(base, base.name, sheet, draftPlay, destination)
+      const savedSheet = saved.sheet ?? emptySheet()
+      setBase(saved)
+      setOriginal(savedSheet)
+      setSheet(savedSheet)
+      setDraftPlay(saved.play)
     } catch (failure) {
       reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
     } finally {
@@ -625,7 +630,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
 
   const editor = (
     <TagLibrariesContext.Provider value={{ bindings, focusNewTag: id => { newEntry.current = 'build-tag-' + id } }}>
-    <form ref={formRef} className="sheet-form" data-focused-entry={focusedKind || undefined} aria-busy={saving} onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (dirty) void save(); else void onCancel(false) }} onInvalid={(event) => {
+    <form ref={formRef} className="sheet-form" data-focused-entry={focusedKind || undefined} aria-busy={saving} onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (dirty) void save() }} onInvalid={(event) => {
       let details = (event.target as HTMLElement).closest('details')
       while (details) {
         details.open = true
@@ -712,8 +717,8 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
         </section>,
         }} />
       </fieldset>
-      <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small>{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
-        <button className="primary-button" disabled={saving || conflict}>{saving ? 'Saving…' : dirty ? 'Save Sheet' : 'Done'}</button>
+      <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small role="status">{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
+        <button className="primary-button" disabled={!dirty || saving || conflict}>{saving ? 'Saving…' : 'Save Sheet'}</button>
         {(dirty || conflict) && <button type="button" className="secondary-button" disabled={saving} onClick={discard}>Discard Draft</button>}
       </div>
     </form>

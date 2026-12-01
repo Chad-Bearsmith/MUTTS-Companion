@@ -77,6 +77,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(flawSummaries.nth(0)).toHaveAccessibleName('A Manual Flaw [Flaw] – Magnitude —')
   await expect(flawSummaries.nth(1)).toHaveAccessibleName('Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]')
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
   const navigation = page.getByRole('navigation', { name: 'Sheet sections' })

@@ -14,7 +14,7 @@ async function create(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
   await createButton.click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 }
 
@@ -50,6 +50,7 @@ test('exports an individual character and restores the full library offline into
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('80')
   await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   const single = await download(page, 'Export')
   expect(single.characters.map(({ name }) => name)).toEqual(['Élan'])

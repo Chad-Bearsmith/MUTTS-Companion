@@ -29,7 +29,6 @@ test('inline identity saves merge with notes, preserve case, and guard conflicti
   await page.goto('/')
   await page.getByLabel('Character Name').fill('mara of Vale')
   await page.getByRole('button', { name: 'Create Character' }).click()
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('link', { name: 'Details', exact: true }).click()
   const identity = page.getByRole('form', { name: 'Identity' })
   await expect(page.getByRole('link', { name: 'Edit Details' })).toHaveCount(0)

@@ -158,6 +158,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
   await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await context.setOffline(true)
   await page.reload()
@@ -243,6 +244,7 @@ test('the database upgrade keeps an earlier character editable', async ({ page }
   await expect(health).toHaveValue('')
   await health.fill('60')
   await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('heading', { name: '60 Health', exact: true })).toBeVisible()
 })
 

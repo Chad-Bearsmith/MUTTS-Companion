@@ -8,7 +8,6 @@ async function makeSheet(page: Page, name: string, type = 'Character') {
   if (await newSheet.isVisible()) await newSheet.click()
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
   await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
 }
 
