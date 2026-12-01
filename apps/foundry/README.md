@@ -16,28 +16,30 @@ For a new public version, update the package and manifest versions and the manif
 
 Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws.
 
-## Use assisted play
+## Assisted play in the development build
 
-Open **Assisted play** on an Actor or an embedded Independent Skill. Choose a Skill and roll context to see its base total, adjusted total and the sources of supported modifiers. Use **Refresh Static Tag sources** after editing Tags to update the effects granted by that build. The table determines eligibility, legal targets, reactions and combat outcomes.
+Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. Open **Effects** to see which Static and temporary sources contribute to each Bane or Boon. Players and GMs determine eligibility, legal targets, reactions and outcomes.
 
 - To apply a Bane or Boon, choose its condition, enter a source and select Temporary or Static. Enter the Magnitude directly or choose **Final Degrees of Success** to divide by five and round up. Choose a binding for targeted Boost or Hinder. A repeat temporary application from the same source updates that source. A different source keeps its own entry.
 - **Reduce** applies the entered reduction to every active matching source on that recipient that allows ordinary reduction. Permanent Tag sources are protected. Temporary sources expire at zero. Static sources retain their baseline. **Restore baseline** is available for eligible Static sources. An Independent tracks its own effects and Damage on its Item sheet.
-- Use **Damage** and **Action Points** buttons for one-point adjustments. To request a change through chat, select the recipient, resource and signed amount on an Actor sheet, then click **Post resource card**. A recipient owner or GM can apply it. The recipient records the applied card so a second click or page reload cannot apply it again.
-- For an Actor or Independent created in 0.1.0, export a Companion backup before upgrading. Open its sheet and choose **Convert saved conditions to Active Effects** when it appears. Conversion preserves each condition’s portable identity, source, current Magnitude and Static baseline. New imports create Active Effects directly.
+- Type a balance in **Damage Value**, **Action Points** or **Wealth** and press Enter or leave the field to save. The minus and plus buttons make one-point adjustments. A Stamina roll includes an **Apply Action Points** button and an editable Final Degrees of Success on success. A receipt records application on the Actor. Existing resource cards can still be applied from chat.
+- Choose **End Scene/Combat** on Effects to reset AP and counters, clear eligible temporary sources and restore Static baselines, including missing build-granted sources. Review the affected character and its Independents before confirming.
+- Choose **End Session** on Build after Training. It performs scene and session cleanup, rolls each eligible marked Skill against its unmodified target, applies BP, clears marks and posts the results. Tag upgrades remain a player choice.
+- For an Actor or Independent created in 0.1.0, export a Companion backup before upgrading. Open its sheet and choose **Convert Saved Conditions to Active Effects** when it appears. Conversion preserves each condition’s portable identity, source, current Magnitude and Static baseline. New imports create Active Effects directly.
 
 ## Check character exchange on Build 370
 
 1. Export one character from the Companion, or use the [complex migration fixture](../companion/tests/fixtures/backups/v18-ally.json).
-2. As GM, select **Import Companion character** in the Actors directory or on an Actor sheet. Review pack versions and warnings. **Create new Actor** creates a separate Actor on each import. Existing Actors are preserved.
-3. Open the imported Actor and its embedded Items. **Export Companion character** downloads a single-character backup. Restore it into a fresh Companion profile. Compare the character, custom fields, embedded packs, exact references, Independent build and live state with the original. The envelope export time changes.
+2. As GM, select **Import Companion Character** in the Actors directory or on an Actor sheet. Review pack versions and warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
+3. Open the imported Actor and its embedded Items. **Export Character** downloads a single-character backup. Restore it into a fresh Companion profile. Compare the character, custom fields, embedded packs, exact references, Independent build and live state with the original. The envelope export time changes.
 4. Repeat after editing a Skill and adding a Flaw in Foundry. Verify that those edits appear in the Companion, then reopen the Foundry world to check persistence. Record the Foundry build used.
 
 On Build 370, Field Team from the complex fixture was exported from Companion v.41, imported into a fresh MUTTS world and restored into a fresh Companion profile. The re-export matched the input except for the export timestamp. Changing Field Partner from 75 to 120 BP raised its displayed Skill Total from 25 to 70. That edit and a new 15-point Flaw survived a second Companion restore and a Foundry server restart. Both comparisons included the embedded pack, custom layout, Independent build and play state.
 
 ## Reproduce the assisted-play checks
 
-1. Import the complex fixture into a disposable world. Open **Assisted play** on Field Team and reduce Fatigue by 6 final Degrees of Success. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
-2. Post a card granting Field Team 1 AP. Open chat as a player without ownership and check that the message is visible and has no Apply button. As the GM, click **Apply resource change** twice and reload. AP should move from 3 to 4 and the card should read **Applied**.
+1. Import the complex fixture into a disposable world. Open **Effects** on Field Team and reduce Fatigue by 6 final Degrees of Success. The Static source should reach 0 with its baseline of 4 intact. The temporary source should fall to 1.
+2. Roll Stamina on Field Team. Check the AP award against its Final Degrees of Success. Open the card as an observer and check ownership of the application control. Apply the award once as GM and reload. Confirm that the Actor gained the displayed AP exactly once and that the applied receipt persists.
 3. On Field Partner’s Item sheet, apply a temporary Boost of 1 twice from one named source and once from a second source. Export Field Team and restore it in a fresh Companion profile. On Field Partner, the sources should have Magnitudes 2 and 1. The Actor’s own effects should retain their values.
 
 See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and open rules questions.
@@ -46,20 +48,20 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 The approved redesign is available in the development build for Foundry v14 Build 370.
 
-- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve an effect** on the resulting chat card opens a recipient and amount picker.
-- The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
+- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens a recipient and amount picker.
+- The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources, increase or remove an instance, or restore an eligible Static baseline.
-- **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
-- **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then record the resolution under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open full editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save build** to commit a draft.
-- Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save changes**.
+- **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
+- **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then choose **End Session** under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open Full Editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save Build** to commit a draft.
+- Find description, portrait, session notes, custom fields and character exchange under **Details**. Changes to Actor fields use **Save Changes**. **Choose Image** embeds a portrait up to 1 MiB in the character backup. **Browse Files** selects a Foundry asset path for use in the world.
 
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)
 
 ### Roll cards in chat
 
-New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
+New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
-On combat rolls, expand **Resolve effects**, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Choose the recipient and confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
+On combat rolls, expand **Resolve Effects**, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Choose the recipient and confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
 
 ### Initiative in the Combat Tracker
 

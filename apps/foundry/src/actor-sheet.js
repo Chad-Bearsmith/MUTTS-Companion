@@ -1,8 +1,8 @@
 import { actorBuild, bindBuild } from './build-tab.js'
-import { adjustTracker, applyResource, cardControls, conditionControls, recover } from './play.js'
+import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { replaceSheet, syncList } from './sheet-state.js'
 import { customFields, applyCustomDraft } from './custom-fields.js'
-import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
+import { bindPlaySheet } from './play-sheet.js'
 import { editBuildEntry } from './build-entry.js'
 import { itemSource, readItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
@@ -50,7 +50,9 @@ export function actorSheetClass(importButton,exportFile) {
       const view = actorView(actor,this.isEditable)
       const model = JSON.parse(actor.system.portable)
       view.buildView = actorBuild(view,this.isEditable)
+      view.canEditArt=this.isEditable
       const root = await sheetElement('actor',view)
+      bindPlaySheet(this,root)
       bindBuild(this,root,view.buildView,{edit:(type,id)=>{
         const item=id && actor.items.get(id)
         if(id && !item) throw new Error('This Item has been removed.')
@@ -69,7 +71,6 @@ export function actorSheetClass(importButton,exportFile) {
         }})
       }})
       const find = selector => root.querySelector(selector)
-      if (this.drafts.has('sheet.art')) find('.mutts-identity img').src = this.drafts.get('sheet.art').text
       const pane = find('.mutts-pane')
       const scroll = this.element?.querySelector('.mutts-pane')?.scrollTop ?? 0
       const sync = () => {
@@ -125,7 +126,7 @@ export function actorSheetClass(importButton,exportFile) {
         } catch (error) { globalThis.ui.notifications.error(error.message) }
         finally { if (data.resource) control.disabled = false }
       })
-      const details = find('[data-details]')
+      const exchange = find('[data-exchange]')
       const edit = (parent,label,path,type='text') => {
         const original = path === 'name' ? actor.name : valueAt(model,path)
         const input = field(parent,label,original,type)
@@ -136,38 +137,32 @@ export function actorSheetClass(importButton,exportFile) {
           this.drafts.set(path,{text:input.value,original:draft ? draft.original : original,type})
         }
       }
-      edit(details,'Name','name')
-      edit(details,'Description','sheet.description','textarea')
-      edit(find('[data-notes]'),'Session notes','play.notes','textarea')
-      customFields(details,view.record,this.drafts,this.isEditable)
-      if (this.isEditable) {
-        const portrait = field(details,'Portrait image','','file')
-        portrait.accept = 'image/png,image/jpeg,image/webp,image/gif'
-        portrait.onchange = async () => {
-          const file = portrait.files[0]
-          if (!file) return
-          if (file.size > 1049900) return globalThis.ui.notifications.error('Choose a portrait smaller than 1 MiB.')
-          const reader = new globalThis.FileReader()
-          reader.onload = () => {
-            if (!isCharacterArt(reader.result)) return globalThis.ui.notifications.error('Choose a PNG, JPEG, WebP or GIF image.')
-            this.drafts.set('sheet.art',{text:reader.result,original:model.sheet.art,type:'art'})
-            find('.mutts-identity img').src = reader.result
-          }
-          reader.readAsDataURL(file)
-        }
-      }
-      if (this.isEditable) {
-        find('[data-notes]').append(button('Save notes',() => this.saveDrafts('play.notes')))
-        find('[data-notes] button').classList.add('primary')
-        details.append(button('Save changes',() => this.saveDrafts()))
-      }
-      if (actor.isOwner) details.append(button('Export Companion character',() => exportFile(actor)))
-      if (CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)) details.append(importButton())
+      edit(find('[data-name]'),'Name','name')
+      const nameSlot=find('[data-name]')
+      nameSlot.replaceWith(nameSlot.firstElementChild)
+      edit(find('[data-description]'),'Description','sheet.description','textarea')
+      edit(find('[data-notes]'),'Session Notes','play.notes','textarea')
+      const notes=find('[data-notes] textarea')
+      notes.setAttribute('aria-label','Session Notes')
+      find('[data-notes]').replaceChildren(notes)
+      customFields(find('[data-custom]'),view.record,this.drafts,this.isEditable)
+      find('[data-custom-section]').hidden=!find('[data-custom]').childElementCount
+      const status=find('[data-save] [role=status]')
+      status.textContent=this.drafts.size?'Unsaved changes':''
+      find('.details-form').addEventListener('input',()=>{status.textContent='Unsaved changes'})
+      if(this.isEditable)find('[data-save]').append(button('Save Changes',async()=>{
+        await this.saveDrafts()
+        await this.render()
+        this.element.querySelector('[data-save] [role=status]').textContent=this.drafts.size?'Unsaved changes':'Saved'
+      }))
+      find('[data-save] button')?.classList.add('primary')
+      if(actor.isOwner)exchange.append(button('Export Character',()=>exportFile(actor)))
+      if(CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)){const load=importButton();load.textContent='Import Character';exchange.append(load)}
+      exchange.parentElement.hidden=!exchange.childElementCount
       const effects = el('fieldset')
       effects.disabled = !this.isEditable
-      conditionControls(effects,actor,view.record.sheet.skills)
+      conditionControls(effects,actor)
       find('[data-effects]').append(effects)
-      cardControls(find('[data-chat]'))
       sync()
       return { root, scroll }
     }

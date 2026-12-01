@@ -5,12 +5,13 @@ export function captureSheetState(root) {
   for (const input of root.querySelectorAll('[data-effects] input,[data-effects] select,[data-chat] input,[data-chat] select')) {
     values.set(input.labels?.[0]?.firstChild.textContent,input.value)
   }
-  const opened = [...root.querySelectorAll('details[open]')].map(d => d.querySelector('summary')?.textContent)
+  const opened = [...root.querySelectorAll('details[open]')].map(d => d.dataset.group ?? d.querySelector('summary')?.textContent)
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
-  const key=root.contains(active) && ['data-build-path','data-build-search','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
+  const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
   const focus=key && [key,active.getAttribute(key)]
-  return {values,opened,label,focus,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
+  const balance=active?.hasAttribute('data-balance') ? {original:active.defaultValue,draft:active.value} : null
+  return {values,opened,label,focus,balance,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
 }
 
 export function restoreSheetState(root,state) {
@@ -20,13 +21,14 @@ export function restoreSheetState(root,state) {
     if (state.values.has(label) && input.closest('[data-effects],[data-chat]')) input.value = state.values.get(label)
     const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] : label && label===state.label
     if (focused && !input.closest('[hidden]')) {
+      if(state.balance && input.defaultValue===state.balance.original)input.value=state.balance.draft
       input.focus({preventScroll:true})
       if (state.caret[0] != null) input.setSelectionRange(...state.caret)
     }
   }
   const rail = root.querySelector('aside')
   if (rail && state.railScroll != null) rail.scrollTop = state.railScroll
-  for (const details of root.querySelectorAll('details')) details.open = state.opened.includes(details.querySelector('summary')?.textContent)
+  for (const details of root.querySelectorAll('details')) details.open = state.opened.includes(details.dataset.group ?? details.querySelector('summary')?.textContent)
 }
 
 export function replaceSheet(content,root,scroll) {

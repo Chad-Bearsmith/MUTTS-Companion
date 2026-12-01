@@ -24,7 +24,7 @@ export function entryCard(entry, id, { sheet, packs, state, editable }, independ
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
-    spend:editable && !fixed && !independent ? (state.ap === null ? 'Spend 1 parent AP' : 'Spend 1 AP') : null,
+    spend:editable && !fixed && !independent ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
     tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag =>
       (flaw && tag.category ? tag.category+' · ' : tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag)),
     trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
@@ -34,10 +34,10 @@ export function entryCard(entry, id, { sheet, packs, state, editable }, independ
 export function skillList(name,cards,editable) {
   const combat = name === 'Combat', flaws = name === 'Flaws'
   const groups = (combat ? ['Action','Reaction','Passive'] : [flaws ? 'Flaw' : name]).map(fn => ({
-    title:combat ? fn : '', openLabel:editable ? 'Edit '+(flaws ? 'Flaw' : 'Skill') : 'View details',
+    title:combat ? fn : '', openLabel:editable ? 'Edit '+(flaws ? 'Flaw' : 'Skill') : 'View Details',
     entries:cards.filter(card => card.fn === fn)
   })).filter(g => g.entries.length)
-  return {name,groups,combat,flaws,roll:combat || name === 'Expertise',searchable:name === 'Independent' || name === 'Expertise'}
+  return {name,groups,combat,flaws,roll:combat || name === 'Expertise'}
 }
 
 export function railView(doc,record,state,entry) {

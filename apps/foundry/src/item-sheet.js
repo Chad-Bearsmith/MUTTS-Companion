@@ -1,3 +1,4 @@
+import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { editBuildEntry } from './build-entry.js'
 import { rollProfile } from './chat-card.js'
@@ -82,19 +83,20 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         const base = statistics(now,current).value
         const recipient = skill.universal ? {...health,tags:now.tags} : now
         const state = entityPlay(current.characters[0].play,currentEntry.id)
-        return {base,profile:rollProfile(skill.universal ? {id:health.id} : now,state),...adjusted(base,recipient,state.effects,context)}
-      })
+        return {base,profile:rollProfile(now,skill.universal?current.characters[0].play.root:state),...adjusted(base,recipient,state.effects,context)}
+      },false,skill.universal?item.actor:item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
     const buildView=playable && independentBuild(entry,independentHealth,
       entryCard(entry,item.id,{sheet:record.sheet,packs:backup.contentPacks,state:record.play.root,editable:this.isEditable},state.effects),
       cards,state,this.isEditable)
     const root = await sheetElement('item',{
-      name:item.name,portrait:playable ? entry.entity?.art : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
+      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : entry.function ?? 'Flaw',
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
       universals:playable ? [independentHealth] : [],
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
+    if(playable) bindPlaySheet(this,root)
     if(playable) bindBuild(this,root,buildView,{markOwner:id=>id===entry.id ? item.actor : item,edit:(type,id)=>{
       const key=type==='skill'?'skills':'flaws'
       const child=entry.entity?.[key].find(s=>s.id===id)
@@ -164,26 +166,37 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       body.append(controls)
       await this.builder(controls,backup)
     } else if (this.page === 'Details') {
-      body.append(el('h2','Independent details'))
-      const description = field(body,'Description',this.draft.description,'textarea')
-      description.disabled = !this.isEditable
-      description.oninput = () => { this.draft.description = description.value; this.dirty = true }
-      if (this.isEditable) body.append(button('Save description',async () => {
-        if (!item.isOwner) throw new Error('This Item is read-only.')
-        const latest = readItem(item).entry
-        if (latest.description !== JSON.parse(this.original).description) throw new Error('The description changed in another edit.')
-        const stored = JSON.parse(item.system.portable)
-        stored.entry.description = description.value
-        await item.update({'system.portable':JSON.stringify(stored)})
-        this.original = JSON.stringify({...JSON.parse(this.original),description:description.value})
-        this.dirty = JSON.stringify(this.draft) !== this.original
-      }))
+      const name=field(body.querySelector('[data-name]'),'Name',this.draft.name)
+      name.parentElement.parentElement.replaceWith(name.parentElement)
+      const description=field(body.querySelector('[data-description]'),'Description',this.draft.description,'textarea')
+      name.disabled=description.disabled=!this.isEditable
+      const actions=body.querySelector('[data-save]'),status=actions.querySelector('[role=status]')
+      status.textContent=this.dirty?'Unsaved changes':''
+      const edited=()=>{this.dirty=true;status.textContent='Unsaved changes'}
+      name.oninput=()=>{this.draft.name=name.value;edited()}
+      description.oninput=()=>{this.draft.description=description.value;edited()}
+      if(this.isEditable){
+        const save=button('Save Changes',async()=>{
+          const baseline=JSON.parse(this.original),latest=readItem(item).entry
+          if(!item.isOwner||latest.name!==baseline.name||latest.description!==baseline.description)throw new Error('The Independent changed. Review your edits before saving.')
+          const stored=JSON.parse(item.system.portable)
+          if(!name.value.trim())throw new Error('Enter a name.')
+          stored.entry.description=description.value
+          await item.update({name:name.value.trim(),'system.portable':JSON.stringify(stored)})
+          this.original=JSON.stringify({...baseline,name:name.value.trim(),description:description.value})
+          this.draft.name=name.value.trim()
+          this.dirty=JSON.stringify(this.draft)!==this.original
+          await this.render()
+          const saved=this.element.querySelector('[data-save] [role=status]');if(saved)saved.textContent='Saved'
+        })
+        save.className='primary';actions.append(save)
+      }
     } else if (this.page === 'Effects') {
       const controls = el('fieldset')
       controls.dataset.effects = ''
       controls.disabled = !this.isEditable
-      body.append(el('h2','Effects'),controls)
-      conditionControls(controls,item,entry.entity?.skills ?? [],entry)
+      body.append(controls)
+      conditionControls(controls,item,entry)
     }
     return {root,scroll:this.element?.querySelector('.mutts-pane')?.scrollTop ?? 0}
   }
@@ -203,7 +216,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const summary = parent.querySelector('.mutts-build-summary')
     const show = () => {
       const {cost,label,value,lines,message,approval} = statistics(entry,backup)
-      summary.textContent = 'Tag cost '+(cost ?? '—')+' · '+label+' '+(value ?? '—')+(this.dirty ? ' · Unsaved changes' : '')
+      summary.textContent = 'Tag Cost '+(cost ?? '—')+' · '+label+' '+(value ?? '—')+(this.dirty ? ' · Unsaved changes' : '')
       const breakdown = parent.querySelector('[data-cost]')
       breakdown.replaceChildren()
       for (const line of lines) breakdown.append(el('p',line.label+' · '+(line.amount ?? '—')+(line.note ? ' · '+line.note : '')))
@@ -243,23 +256,23 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       const sub = parent.querySelector('[data-independent-build]')
       entry.entity ??= emptyIndependentBuild()
       sub.append(el('h3','Subordinate Skills and Flaws'))
-      const autonomous = choose(sub,'Autonomous AP',[['auto','Use the Autonomous Tag'],['yes','Enable separate AP'],['no','Use parent AP']])
+      const autonomous = choose(sub,'Autonomous AP',[['auto','Use the Autonomous Tag'],['yes','Enable Separate AP'],['no','Use Parent AP']])
       autonomous.value = entry.entity.autonomousOverride === undefined ? 'auto' : entry.entity.autonomousOverride ? 'yes' : 'no'
       autonomous.onchange = () => {
         if (autonomous.value === 'auto') delete entry.entity.autonomousOverride
         else entry.entity.autonomousOverride = autonomous.value === 'yes'
         touched()
       }
-      const allowance = field(sub,'Flaw allowance',entry.entity.flawAllowance,'number')
+      const allowance = field(sub,'Flaw Allowance',entry.entity.flawAllowance,'number')
       allowance.oninput = () => { entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber; touched() }
       for (const list of ['skills','flaws']) for (const child of entry.entity[list]) {
         const line = el('div')
-        line.append(button(child.name,() => { this.childId = child.id; this.render() }),button('Remove from draft',() => {
+        line.append(button(child.name,() => { this.childId = child.id; this.render() }),button('Remove From Draft',() => {
           entry.entity[list] = entry.entity[list].filter(s => s !== child); rebuild()
         }))
         sub.append(line)
       }
-      for (const type of ['skill','flaw']) sub.append(button('Add subordinate '+type,() => {
+      for (const type of ['skill','flaw']) sub.append(button('Add Subordinate '+(type==='skill'?'Skill':'Flaw'),() => {
         const child = readItem(newItem(type,'New '+type)).entry
         entry.entity[type === 'skill' ? 'skills' : 'flaws'].push(child)
         this.childId = child.id
@@ -271,7 +284,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }))
     show()
     const save = parent.querySelector('[data-save]')
-    save.replaceWith(button('Save build',async () => {
+    save.replaceWith(button('Save Build',async () => {
       if (!this.document.isOwner) throw new Error('This Item is read-only.')
       if (JSON.stringify(readItem(this.document).entry) !== this.original) throw new Error('Another user changed this build. Copy your edits before reloading.')
       const source = itemSource(root,this.document.sort)

@@ -19,7 +19,7 @@ export function rollProfile(entry, state) {
     if (condition) effects.push({label:condition.kind+' · '+label,action:condition.id})
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
-  return {fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tag => tagDisplayName(tag)),effects,
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }
@@ -51,8 +51,8 @@ function frame(kind,title) {
   return card
 }
 export function resourceView(label,name,delta) {
-  const title = label === 'Damage' && delta < 0 ? 'Damage recovery' : label
-  const card = frame('Resource adjustment',title)
+  const title = label === 'Damage' && delta < 0 ? 'Damage Recovery' : label
+  const card = frame('Resource Adjustment',title)
   const change = block('div','mc-outcome mc-change')
   const caption = el('div')
   caption.append(el('strong',delta > 0 ? 'Increase' : 'Decrease'),el('small',label))
@@ -61,7 +61,7 @@ export function resourceView(label,name,delta) {
   return card
 }
 export function rollView(r) {
-  const card = frame(r.fn+' roll',r.name)
+  const card = frame(r.fn+' Roll',r.name)
   if (r.tags.length) {
     const tags = block('div','mc-tags')
     for (const tag of r.tags) tags.append(el('span',tag))
@@ -70,46 +70,46 @@ export function rollView(r) {
   const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))
   const status = el('div')
-  status.append(el('strong',(r.critical?'Critical ':'')+result),el('small',r.initiative !== undefined ? 'Initiative' : 'Initial degrees of '+result.toLowerCase()))
+  status.append(el('strong',(r.critical?'Critical ':'')+result),el('small',r.initiative !== undefined ? 'Initiative' : 'Initial Degrees of '+result))
   panel.append(status,el('b',r.initiative ?? Math.abs(r.degrees)))
   card.append(panel)
   const metrics = block('div','mc-metrics')
-  metrics.append(metric('Adjusted Skill Total',r.total),metric('D100 result',r.used))
+  metrics.append(metric('Adjusted Skill Total',r.total),metric('D100 Result',r.used))
   card.append(metrics)
   if (r.initiative !== undefined) card.append(line('Degrees of '+result,r.degrees,r.critical ? 'Critical · doubled for Initiative' : undefined))
   if (r.mode !== 'ordinary') card.append(line(r.mode === 'advantage'?'Advantage':'Disadvantage',r.die+' ⇄ '+r.reverse,'Original and reversed D100'))
-  const detail = fold('Modifier breakdown')
+  const detail = fold('Modifier Breakdown')
   detail.append(line('Base Skill Total',r.base))
   for (const mod of r.modifiers) detail.append(line(mod.name,signed(mod.amount),mod.sources.join(', ')))
-  if (r.floor) detail.append(line('Universal minimum',signed(r.floor)))
+  if (r.floor) detail.append(line('Universal Minimum',signed(r.floor)))
   detail.append(line('Difficulty',signed(r.difficulty),r.context))
   if (r.stunt) detail.append(line('Skill Stunting',signed(r.stunt)))
   detail.append(line('Adjusted Skill Total',r.total))
   card.append(detail)
-  if (r.improvement) card.append(block('small','mc-mark','Improvement at roll · '+r.improvement))
+  if (r.improvement) card.append(block('small','mc-mark','Improvement at Roll · '+r.improvement))
   return card
 }
 function signed(n) { return n>0?'+'+n:String(n) }
 
 export function resolutionView(r,open) {
-  const pane = fold('Resolve effects')
+  const pane = fold('Resolve Effects')
   if (!r.effects.length) {
-    pane.append(button('Choose an effect…',()=>open()))
+    pane.append(button('Choose an Effect…',()=>open()))
     return pane
   }
   const opposing = field(pane,'Opposing Final DoS',0,'number')
-  const initial = r.critical ? field(pane,'Degrees after Critical choice',r.degrees,'number') : null
+  const initial = r.critical ? field(pane,'Degrees After Critical Choice',r.degrees,'number') : null
   initial?.removeAttribute('min')
   for (const [i,effect] of r.effects.entries()) {
     const row = fold(effect.label)
     row.className = 'mc-effect'
     const estimate = el('b')
     row.firstChild.append(estimate)
-    const adjustment = field(row,'Effect DoS adjustment',0,'number')
+    const adjustment = field(row,'Effect DoS Adjustment',0,'number')
     adjustment.removeAttribute('min')
     const final = line('Final DoS','')
     const condition = effect.action.startsWith('condition.')
-    const value = line(condition?'Magnitude':effect.action==='heal'?'Damage recovered':'Damage','')
+    const value = line(condition?'Magnitude':effect.action==='heal'?'Damage Recovered':'Damage','')
     let amount
     const apply = button('Apply '+effect.label+'…',()=>open(effect,amount,i,row))
     function refresh() {
@@ -128,6 +128,6 @@ export function resolutionView(r,open) {
     if (effect.action !== 'degrees') row.append(value,apply)
     pane.append(row)
   }
-  pane.append(button('Resolve another effect…',()=>open()))
+  pane.append(button('Resolve Another Effect…',()=>open()))
   return pane
 }

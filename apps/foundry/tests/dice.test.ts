@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { initiativeScore, resolveRoll } from '../src/dice.ts'
+import { improvementResult, initiativeScore, resolveRoll, staminaActionPoints } from '../src/dice.ts'
 
 // Basics & Dice Rules → Degrees of Success/Failure, Advantage & Disadvantage, Criticals.
 test('ordinary rolls keep the die, including a successful tie and totals above 100', () => {
@@ -25,4 +25,18 @@ test('Initiative preserves signed degrees and doubles Critical successes and fai
   assert.equal(initiativeScore(resolveRoll(99, 40, 'ordinary')), -118)
   assert.equal(initiativeScore(resolveRoll(33, 33, 'ordinary')), 0)
   assert.throws(() => initiativeScore(resolveRoll(11, Number.MAX_SAFE_INTEGER, 'ordinary')))
+})
+
+test('Skill Improvement awards 2, 3, 4 or 5 BP against the unmodified target', () => {
+  assert.deepEqual(improvementResult(50,50), { bp:2, outcome:'Success' })
+  assert.deepEqual(improvementResult(44,50), { bp:3, outcome:'Critical Success' })
+  assert.deepEqual(improvementResult(51,50), { bp:4, outcome:'Failure' })
+  assert.deepEqual(improvementResult(100,50), { bp:5, outcome:'Critical Failure' })
+})
+
+test('Stamina uses Final Degrees of Success for AP and gives two AP on either failure', () => {
+  assert.deepEqual([0,1,25,26].map(n => staminaActionPoints(true,false,n)), [2,3,3,4])
+  assert.equal(staminaActionPoints(true,true,25), 4)
+  assert.equal(staminaActionPoints(false,false,-10), 2)
+  assert.equal(staminaActionPoints(false,true,-40), 2)
 })

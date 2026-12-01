@@ -1,0 +1,56 @@
+.mutts-desk .art-button {position:relative;padding:0;border:0;background:var(--panel);flex:none;border-radius:7px}
+:where(.mutts-desk,.mutts-prompt) .art-button .portrait {display:block}
+.mutts-desk .art-button .initials:not(:empty){display:grid;place-items:center;width:70px;height:74px;font:36px Georgia,serif}
+:where(.mutts-desk,.mutts-prompt) .art-pencil {position:absolute;bottom:3px;right:3px;display:grid;place-items:center;width:21px;height:21px;background:var(--paper);color:var(--accent);border:1px solid var(--line);border-radius:50%;font-size:15px}
+.mutts-desk .typed-resource {display:flex;align-items:center;gap:3px;margin:0;min-width:0;font:500 25px/1.2 var(--serif)}
+.mutts-desk .typed-resource input {width:4.1ch;min-width:50px;max-width:100%;font:500 28px/1.15 var(--serif);padding:1px 3px;border-color:transparent;border-bottom-color:var(--line);border-radius:3px;background:transparent;appearance:textfield}
+:where(.mutts-desk,.mutts-prompt) .typed-resource input::-webkit-inner-spin-button {appearance:none}
+.mutts-desk .typed-resource input:is(:focus,:hover) {border-color:var(--metal);background:var(--paper)}
+.mutts-desk .section-head, :where(.mutts-desk,.mutts-prompt) .adjust-caption, :where(.mutts-desk,.mutts-prompt) .source-row, :where(.mutts-desk,.mutts-prompt) .effect-card summary, :where(.mutts-desk,.mutts-prompt) .detail-save {display:flex;align-items:center;gap:10px}
+.mutts-desk .section-head {justify-content:space-between;margin-bottom:8px}
+.mutts-desk .section-head h3 {font:600 18px/1.3 var(--serif)}
+.mutts-desk .section-head button {font-size:12px}
+:where(.mutts-desk,.mutts-prompt) .effect-section {margin-bottom:22px}
+:where(.mutts-desk,.mutts-prompt) .effect-card, :where(.mutts-desk,.mutts-prompt) .detail-card {background:var(--card);border:1px solid var(--line);border-radius:8px}
+:where(.mutts-desk,.mutts-prompt) .effect-card+.effect-card {margin-top:6px}
+:where(.mutts-desk,.mutts-prompt) .effect-card summary {list-style:none;padding:9px 12px;cursor:pointer}
+:where(.mutts-desk,.mutts-prompt) .effect-card summary::-webkit-details-marker {display:none}
+:where(.mutts-desk,.mutts-prompt) .effect-card summary>svg {width:13px;color:var(--muted)}
+:where(.mutts-desk,.mutts-prompt) .effect-card[open] summary>svg {transform:rotate(90deg)}
+:where(.mutts-desk,.mutts-prompt) .effect-name {flex:1}
+:where(.mutts-desk,.mutts-prompt) .effect-name strong, :where(.mutts-desk,.mutts-prompt) .effect-name small, :where(.mutts-desk,.mutts-prompt) .source-row small, :where(.mutts-desk,.mutts-prompt) .adjust-caption small {display:block}
+:where(.mutts-desk,.mutts-prompt) .effect-card .emblem.boon {background:var(--leaf);color:var(--green)}
+:where(.mutts-desk,.mutts-prompt) .source-list {padding:0 12px;background:var(--panel);border-radius:0 0 8px 8px}
+:where(.mutts-desk,.mutts-prompt) .source-row {padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+:where(.mutts-desk,.mutts-prompt) .source-row>div:first-child {flex:1}
+:where(.mutts-desk,.mutts-prompt) .source-row small {font-size:var(--small)}
+:where(.mutts-desk,.mutts-prompt) .source-value {font:600 19px var(--serif)}
+.mutts-desk .icon-btn {width:28px;height:28px;padding:4px}
+:where(.mutts-desk,.mutts-prompt) .detail-card {margin-bottom:10px;padding:12px 14px}
+:where(.mutts-desk,.mutts-prompt) .detail-card label {margin:12px 0}
+:where(.mutts-desk,.mutts-prompt) .detail-card textarea {display:block;min-height:70px}
+:where(.mutts-desk,.mutts-prompt) .identity-fields {display:flex;gap:12px;align-items:center}
+:where(.mutts-desk,.mutts-prompt) .identity-fields label {flex:1}
+.mutts-desk .detail-art {width:48px;height:50px;overflow:hidden;padding:0}
+:where(.mutts-desk,.mutts-prompt) .detail-art img {width:100%;height:100%;object-fit:cover}
+:where(.mutts-desk,.mutts-prompt) .detail-save {justify-content:flex-end;margin:6px 0 14px}
+:where(.mutts-desk,.mutts-prompt) .exchange summary {cursor:pointer;font-weight:650}
+:where(.mutts-desk,.mutts-prompt) .portrait-stage {background:var(--panel);text-align:center;padding:10px;border-radius:6px}
+:where(.mutts-desk,.mutts-prompt) .portrait-stage img {height:125px;max-width:100%;object-fit:contain}
+:where(.mutts-desk,.mutts-prompt) .adjust-caption {justify-content:space-between;flex-wrap:wrap}
+.mutts-prompt .mutts-chat {background:var(--card);border:1px solid var(--line);padding:12px;border-radius:8px;margin:8px 0}
+.dark .mutts-prompt .mutts-chat {--mc-ink:#f4efe6;--mc-muted:#c4bbb0;--mc-line:#514e49;--mc-surface:#343230;color:var(--ink)}
+.mutts-chat .ap-effect {margin-top:8px;border-top:1px solid var(--mc-line);padding-top:8px}
+.mutts-chat .ap-effect .source-title {display:flex;justify-content:space-between}
+.mutts-prompt .ap-effect label {display:flex;align-items:center;justify-content:space-between}
+.mutts-chat .ap-effect input {max-width:6em}
+@container(max-width:660px){.mutts-desk .effect-card summary{padding:8px;gap:6px}.mutts-desk .section-head{flex-wrap:wrap}.mutts-desk .effect-card .emblem{width:27px;height:27px}.mutts-desk .detail-card{padding:10px}}
+.mutts-desk .rail .meter {padding:9px 12px}
+.mutts-desk .rail .conditions {padding-top:12px}
+.mutts-desk .details-form :is(input,textarea,select) {font-size:14px;font-weight:400;line-height:1.42}
+.mutts-desk :is(.typed-resource,.details-form) :is(input,textarea) {box-shadow:none}
+.mutts-desk .sheet-tabs button:focus:not(:focus-visible) {outline:none}
+.mutts-chat .ap-effect {display:grid;gap:5px}
+.mutts-chat .mc-effect .source-title {display:flex;justify-content:space-between;gap:8px}
+.mutts-prompt .session-heading {margin-top:14px}
+.mutts-desk .heading:has([data-untrained]) {flex-wrap:wrap}

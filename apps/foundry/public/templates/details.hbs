@@ -1,0 +1,6 @@
+<div class="heading"><h2>{{detailTitle}} Details</h2></div>
+        <div class="details-form"><section class="detail-card"><div class="section-head"><h3>Identity</h3></div><div class="identity-fields">
+          {{#if editable}}<button type="button" class="detail-art" data-art aria-label="Change Portrait">{{#if portrait}}<img src="{{portrait}}" alt="">{{else}}+{{/if}}</button>{{/if}}<div data-name></div></div><div data-description></div></section>
+          {{#unless independentDetails}}<section class="detail-card"><div class="section-head"><h3>Session Notes</h3></div><div data-notes></div></section>
+          <section class="detail-card" data-custom-section><div class="section-head"><h3>Custom Fields</h3></div><div data-custom></div></section>
+          {{/unless}}<div class="detail-save" data-save><small role="status"></small></div></div>{{#unless independentDetails}}<details class="detail-card exchange"><summary>Character Exchange</summary><div class="actions" data-exchange></div></details>{{/unless}}

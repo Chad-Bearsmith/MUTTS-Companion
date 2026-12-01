@@ -62,3 +62,8 @@ The disposable review world covers a simple Actor, a crowded Skill list, multipl
 ### Build tab refinement in 0.4.0
 
 Character, Enemy and Independent sheets share the approved Build tab layout. BP pools, Universal Skills, searchable Skills and Flaws, and pending Improvements appear together. Universal BP edits save immediately. Enemy tiers and threats use the existing Enemy budget rules. Independents use their own Health and subordinate entries.
+
+
+### Approved play sheet follow-up for Build 370
+
+The development package brings the Effects and Details mock-up to Character, Enemy and Independent sheets. The resource rail accepts direct entry, portraits open an image chooser, and ordinary Stamina rolls offer manual AP application. End Scene/Combat and End Session restore missing build-granted Static sources. End Session also rolls eligible marked Skills and records BP awards in chat. The public system version remains 0.4.0 pending release review. [Live comparison and checks](foundry-sheet-review/README.md#packaged-play-sheet-on-build-370)

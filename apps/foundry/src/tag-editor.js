@@ -33,24 +33,24 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
       if (tag.reference) {
         article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
         if (tag.creditConfirmed || definition?.contexts.includes('Reward') || definition?.category === 'Restriction' || definition?.id === 'range.self-only') {
-          const credit = choose(article,'Cost credit',[['no','Unconfirmed'],['yes','Confirmed']])
+          const credit = choose(article,'Cost Credit',[['no','Unconfirmed'],['yes','Confirmed']])
           credit.value = tag.creditConfirmed ? 'yes' : 'no'
           credit.onchange = () => { tag.creditConfirmed = credit.value === 'yes'; refresh() }
         }
       } else {
-        const label = field(article,'Custom Tag name',tag.label)
+        const label = field(article,'Custom Tag Name',tag.label)
         label.oninput = () => { tag.label = label.value; refresh() }
         const category = choose(article,'Category',(entry.function ? tagCategories : [tag.category]).filter(Boolean).map(c => [c,c]))
         category.value = tag.category
         category.onchange = () => { tag.category = category.value; refresh() }
-        const cost = field(article,'Manual cost',tag.cost,'number')
+        const cost = field(article,'Manual Cost',tag.cost,'number')
         cost.removeAttribute('min')
         cost.oninput = () => { tag.cost = cost.value === '' ? null : cost.valueAsNumber; refresh() }
       }
 
       if (!tag.reference) {
-        const addName = field(article,'New variable name','')
-        article.append(button('Add variable',() => {
+        const addName = field(article,'New Variable Name','')
+        article.append(button('Add Variable',() => {
           const name = addName.value.trim()
           if (!name || tag.variables.some(v => v.name === name)) throw new Error('Enter a distinct variable name.')
           tag.variables.push({name,value:''})
@@ -73,7 +73,7 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
         const param = definition?.parameters.find(p => p.name === variable.name)
         if (param?.kind === 'tag' && depth < 8) {
           const choices = definitions.filter(o => param.categories.includes(o.def.category))
-          const select = choose(article,'Bind library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label+' · '+o.origin])])
+          const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label+' · '+o.origin])])
           select.onchange = () => {
             if (!select.value) return
             tag.nestedTag = instance(choices[Number(select.value)])
@@ -89,7 +89,7 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
     if (entry.bane) row(entry.bane,() => { entry.bane = null })
     for (const tag of entry.tags) row(tag,() => { entry.tags = entry.tags.filter(t => t !== tag) })
     const search = field(panel,'Search Tags','','search')
-    const category = choose(panel,'Filter by category',[['','All categories'], ...categories.map(c => [c,c])])
+    const category = choose(panel,'Filter by Category',[['','All Categories'], ...categories.map(c => [c,c])])
     const select = choose(panel,'Library Tag',[])
     const description = el('p')
     panel.append(description)
@@ -115,10 +115,10 @@ export function tagEditor(parent,entry,packs,refresh,bindings=[]) {
       rebuild()
       refresh()
     }
-    panel.append(button('Add selected Tag',() => {
+    panel.append(button('Add Selected Tag',() => {
       if (select.value === '') return
       add(instance(available[Number(select.value)]))
-    }),button('Add custom Tag',() => add({id:crypto.randomUUID(),label:'Custom Tag',category:category.value || categories[0],cost:null,variables:[]})))
+    }),button('Add Custom Tag',() => add({id:crypto.randomUUID(),label:'Custom Tag',category:category.value || categories[0],cost:null,variables:[]})))
   }
   rebuild()
 }

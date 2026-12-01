@@ -3,11 +3,9 @@
   <div class="spread">
     {{> mutts-rail}}
     <main class="mutts-pane">{{#each lists}}{{> mutts-list}}{{/each}}
-      <section data-panel="Effects"><div class="heading"><h2>Effects</h2></div><div data-effects></div></section>
+      <section data-panel="Effects"><div data-effects></div></section>
       <section data-panel="Build">{{> mutts-build buildView}}</section>
-      <section data-panel="Details"><div class="heading"><h2>{{kind}} details</h2></div>
-        <div class="box"><h3>Description</h3><p>{{record.sheet.description}}</p><div data-notes></div></div>
-        <details><summary>Character settings and exchange</summary><div data-details></div></details>
+      <section data-panel="Details">{{> mutts-details detailTitle=kind}}
       </section>
     </main>
   </div>

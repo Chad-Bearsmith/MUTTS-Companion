@@ -1,6 +1,6 @@
 import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
-import { el, button } from './controls.js'
+import { el, button, sheetDialog, showDialog } from './controls.js'
 import { actorBackup, registerCards } from './play.js'
 import { newActor, newItem, previewImport, readItem } from './exchange.ts'
 import { MuttsItemSheet } from './item-sheet.js'
@@ -9,38 +9,39 @@ import { registerIndependentDrops } from './independent-token.js'
 const { foundry, Hooks, CONFIG } = globalThis
 const limit = 32 * 1024 * 1024
 
-async function importFile(file, owner) {
+async function importFile(file) {
   if (!file) return
   if (file.size > limit) throw new Error('Choose a character export of 32 MiB or less.')
   const preview = previewImport(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
   const { record, packs, warnings } = preview
-  const dialog = el('dialog')
-  const title = el('h2', 'Import a new Actor')
+  const dialog = sheetDialog('Import Character')
   const status = el('p')
   status.setAttribute('role', 'alert')
-  dialog.append(title, el('p', record.name), el('p',
+  dialog.append(el('p', record.name), el('p',
     `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
   for (const p of packs) dialog.append(el('p', `Embedded pack: ${p.manifest.packId} ${p.manifest.contentVersion}`))
   for (const warning of warnings) dialog.append(el('p', warning))
-  dialog.append(status, button('Create new Actor', async () => {
+  const create = button('Create New Actor', async () => {
     try {
       const created = await CONFIG.Actor.documentClass.create(preview.actor)
       if (!created) throw new Error('Actor creation was cancelled.')
       dialog.close()
       await created.sheet.render({ force: true })
     } catch (error) { status.textContent = error.message }
-  }), button('Cancel', () => dialog.close()))
-  dialog.addEventListener('close', () => dialog.remove(), { once: true })
-  owner.body.append(dialog)
-  dialog.showModal()
+  })
+  create.className='primary'
+  const actions=el('div');actions.className='actions'
+  actions.append(button('Cancel',()=>dialog.close()),create)
+  dialog.append(status,actions)
+  showDialog(dialog)
 }
 
 function importButton() {
-  return button('Import Companion character', () => {
+  return button('Import Companion Character', () => {
     const picker = el('input')
     picker.type = 'file'
     picker.accept = '.json,application/json'
-    picker.addEventListener('change', () => importFile(picker.files[0], document).catch(e => globalThis.ui.notifications.error(e.message)), { once: true })
+    picker.addEventListener('change', () => importFile(picker.files[0]).catch(e => globalThis.ui.notifications.error(e.message)), { once: true })
     picker.click()
   })
 }

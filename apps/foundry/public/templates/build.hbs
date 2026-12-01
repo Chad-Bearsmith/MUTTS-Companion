@@ -1,6 +1,6 @@
 <div class="build-study">
   <div class="heading"><h2>{{heading}}</h2></div>
-  <section class="build-budget"><div class="build-cap"><h3>BP budget</h3>
+  <section class="build-budget"><div class="build-cap"><h3>BP Budget</h3>
     {{#each selectors}}<select aria-label="{{label}}" data-build-path="{{path}}" {{#unless ../editable}}disabled{{/unless}}>{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{text}}</option>{{/each}}</select>{{/each}}
     {{#if independent}}<button type="button" data-edit-root>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}</div>
     <div class="build-pools">{{#each pools}}<div><small>{{name}}</small><div class="budget-figure"><strong>{{left}}</strong> {{caption}}</div>{{#if meter}}<progress max="{{max}}" value="{{spent}}"></progress><small>{{spent}} / {{cap}} BP used</small>{{/if}}</div>{{else}}<small>No calculated budget for this selection.</small>{{/each}}</div>
@@ -12,5 +12,5 @@
   <section><div class="build-cap"><div class="build-switch"><button type="button" data-ledger="Skills">Skills <small>{{skillCount}}</small></button><button type="button" data-ledger="Flaws">Flaws <small>{{flawCount}}</small></button></div>{{#if editable}}<button type="button" data-build-add></button>{{/if}}</div>
     <input type="search" data-build-search><div>{{#each cards}}<div class="build-entry" data-kind="{{#if flaw}}Flaws{{else}}Skills{{/if}}" data-text="{{filter}} {{subtitle}}">{{#unless flaw}}{{> mutts-improvement}}{{/unless}}<button type="button" data-build-edit="{{id}}" class="entry-name"><b>{{name}}</b><small>{{subtitle}}</small></button><b>{{points}} {{unit}}</b><button type="button" data-build-edit="{{id}}" aria-label="Edit {{name}}"><i data-icon="build"></i></button></div>{{/each}}<p class="subtle" data-build-empty></p></div>
   </section>
-  <section><div class="build-cap"><h3>Improvements</h3><small>{{pending.length}} pending</small></div>{{#each pending}}<div class="build-entry"><b>{{name}}</b>{{#if ../editable}}<button type="button" data-resolve="{{skillId}}">Record as resolved</button>{{/if}}</div>{{else}}<small>No pending marks.</small>{{/each}}</section>
+  <section><div class="build-cap"><h3>Improvements</h3>{{#if editable}}<button type="button" data-end-session>End Session</button>{{/if}}</div>{{#each pending}}<div class="build-entry"><b>{{name}}</b><small>Pending</small></div>{{else}}<small>No pending marks.</small>{{/each}}</section>
 </div>

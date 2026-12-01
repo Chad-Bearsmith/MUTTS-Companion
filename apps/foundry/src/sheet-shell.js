@@ -1,3 +1,4 @@
+import { normalizeNumbers } from './controls.js'
 import { icon } from './icons.js'
 
 const directory = 'systems/mutts/templates/'
@@ -24,8 +25,13 @@ export function meter(key, name, value, thresholdName, threshold, options = {}) 
 }
 
 export async function sheetElement(name, view) {
+  if(view.canEditArt || view.playable || name==='actor') {
+    const defaultIcon=(name==='actor'?globalThis.CONFIG.Actor:globalThis.CONFIG.Item).documentClass.DEFAULT_ICON
+    if(view.portrait===defaultIcon)view.portrait=null
+    view.initial=[...view.name][0]
+  }
   const api = globalThis.foundry.applications.handlebars
-  partials ??= api.loadTemplates(Object.fromEntries(['identity','rail','list','build','improvement'].map(key =>
+  partials ??= api.loadTemplates(Object.fromEntries(['identity','rail','list','build','improvement','details'].map(key =>
     ['mutts-'+key,directory+key+'.hbs']))).catch(error => { partials = null; throw error })
   await partials
   const holder = document.createElement('div')
@@ -33,5 +39,6 @@ export async function sheetElement(name, view) {
   for (const node of holder.querySelectorAll('[data-icon]')) {
     node.outerHTML = icon(node.dataset.icon.toLowerCase())
   }
+  normalizeNumbers(holder.firstElementChild)
   return holder.firstElementChild
 }

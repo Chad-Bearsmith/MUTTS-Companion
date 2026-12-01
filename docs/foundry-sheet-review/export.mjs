@@ -17,7 +17,7 @@ const css = output.find(file => file.fileName.endsWith('.css')).source
 const portrait = await readFile(new URL('./mara.webp', import.meta.url))
 const template = await readFile(new URL('./index.html', import.meta.url), 'utf8')
 const html = template
-  .replace('<body>',process.argv.includes('--build-review') ? '<body data-build-review>' : '<body>')
+  .replace('<body>',process.argv.includes('--build-review') ? '<body data-build-review>' : process.argv.includes('--play-review') ? '<body data-play-review>' : '<body>')
   .replace('</head>', () => '<style>' + css + '</style>\n</head>')
   .replace('./mara.webp', 'data:image/webp;base64,' + portrait.toString('base64'))
   .replace('<script type="module" src="./sheet.js"></script>',

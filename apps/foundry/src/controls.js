@@ -52,10 +52,30 @@ export function sheetDialog(title) {
   heading.className = 'heading'
   const close = button('',() => dialog.close())
   close.innerHTML = icon('close')
-  close.title = 'Close dialog'
+  close.title = 'Close Dialog'
   close.setAttribute('aria-label',close.title)
   dialog.setAttribute('aria-label',title)
   heading.append(el('h2',title),close)
   dialog.append(heading)
+  normalizeNumbers(dialog)
   return dialog
+}
+
+export function showDialog(dialog){
+  document.body.append(dialog)
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+  dialog.showModal()
+  return dialog
+}
+
+export function normalizeNumbers(root){
+  function normalize(input){
+    if(input?.matches('input[type=number]') && input.value==='' && !input.validity.badInput){
+      input.value='0'
+      input.dispatchEvent(new globalThis.Event('input',{bubbles:true}))
+      input.dispatchEvent(new globalThis.Event('change',{bubbles:true}))
+    }
+  }
+  root.addEventListener('focusout',e=>normalize(e.target),true)
+  root.addEventListener('keydown',e=>{if(e.key==='Enter')normalize(e.target)},true)
 }

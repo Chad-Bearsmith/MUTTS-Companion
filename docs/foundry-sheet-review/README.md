@@ -12,7 +12,7 @@ Open the supplied standalone HTML file offline, or run `npm ci` followed by `npx
 
 1. Compare Health 56 to its base of 60. Open **Effects** to see how Long march (3) and Heavy pack (2, Static baseline 4) produce effective Fatigue 4. Disable Long march and check Health, Stamina, thresholds and Skill Totals again.
 2. Expand **First aid**, spend a charge and change AP separately. Roll **Stamina** and inspect the modifier sources. In Foundry, the Combat Tracker handles Initiative. **Preview roll card** uses a fixed d100 result of 33 so reviewers can reproduce the Critical. Choose a recipient and a signed change to try manual application.
-3. Search Expertise for “map”. Open Field partner from the **Independent** tab and try its six tabs. Choose **Place as Token**, drag the name onto the sample scene or click a square, then open the token. Moving a token changes only its position. All placements of the same Independent reopen its current sheet. Edit a Skill’s BP and review its cost and updated total. Type a session note, switch tabs, and return to the draft.
+3. Open Cartography on Expertise. Open Field partner from the **Independent** tab and try its six tabs. Choose **Place as Token**, drag the name onto the sample scene or click a square, then open the token. Moving a token changes only its position. All placements of the same Independent reopen its current sheet. Edit a Skill’s BP and review its cost and updated total. Type a session note, switch tabs, and return to the draft.
 4. Open **Flaws** to view Overextended, its Bane Tag and its calculated Static Magnitude. Choose **Untrained Skill Roll** in Combat or Expertise to roll a fresh d100 against 25 with the selected difficulty and roll mode. This action has no Tags or Improvement mark.
 5. Toggle the theme or narrow the window. On a narrow sheet the resource summary opens on demand. The character identity and navigation remain visible while the selected tab scrolls.
 
@@ -57,7 +57,7 @@ Dock the portrait, identity and Universal totals above the tab strip. Keep the r
 |---|---|
 | Persistent header | Portrait and name, Health and Stamina with base and signed adjustments, Damage Value and Defeat Threshold, AP and AP Threshold, explicit Defeated/recovery, Wealth where present, and effective Bane/Boon summaries. Universal totals open roll context. Resource changes use labelled steppers. |
 | Combat | Action, Reaction and Passive groups. Each row shows name, formatted Tags, adjusted total or Static Magnitude, Improvement status and a direct action. Expand for sources, trackers, relevant activation, edit and mark controls. |
-| Independent | Search Independent Skills by name or description. Expand a card, open its sheet, or place a token from its scene controls. |
+| Independent | Expand a card, open its sheet, or place a token from its scene controls. |
 | Expertise | Search by name and description, with direct roll, expandable text, base, individual modifiers and source names. Preserve the query as players move between tabs. |
 | Flaws | View descriptions, Flaw Points, formatted Tags and Static Magnitudes. Open the editor from each Flaw. |
 | Effects | Separate Banes and Boons. Group equivalent conditions with their bindings and exact pack versions. Show effective Magnitude, then each source’s current Magnitude, Static baseline, activation, and table-confirmed eligibility. Offer application, increase, reduction, removal and eligible restoration. An ordinary reduction previews all affected sources and protects Permanent sources. Label a manual change to one instance separately. Preserve legacy conversion and explicit Static refresh. |
@@ -113,3 +113,24 @@ The Character Build prototype and Foundry share the Build stylesheet. To open th
 The packaged system was installed in a disposable Foundry v14 Build 370 world. Mara Vale’s sheet was compared to the approved HTML at 1100, 980 and 520 px, including both application themes. The Enemy sheet uses the same sections with tier and threat selectors. The Independent sheet shows Health, invested subordinate BP and its creation Flaw allowance. [Character comparison](build-character.webp) · [Enemy sheet](build-enemy.webp) · [Independent sheet](build-independent.webp)
 
 The live checks covered immediate BP edits, over-budget feedback, marking and resolving Improvements, updating an Enemy’s threat, filtering Flaws, cancelling an addition, editing an existing Flaw and creating a subordinate Skill. A browser regression test checks that typing digits while the sheet updates preserves their order and the focused field. Run `node --test apps/foundry/tests/browser/build-focus.mjs` with Playwright Chromium installed or set `MUTTS_CHROMIUM_PATH` to its executable.
+
+## Play Sheet Review
+
+Build a self-contained interactive HTML file with `node docs/foundry-sheet-review/export.mjs play-review.html --play-review`. It opens on Effects. The portrait, resource balances, source adjustments, Stamina roll, Details and character exchange operate on the preview character. Reloading resets the sample.
+
+Use title case for interface titles, headings, field labels, button text, menu choices and named controls. Capitalize the first and last words. Lowercase internal articles, short conjunctions and short prepositions, as in **Place as Token** and **Final Degrees of Success**. Use sentence case for descriptions, instructions and status sentences. Preserve official MUTTS terms and acronyms, and display player-entered names and notes as written.
+
+**End Scene/Combat** on Effects uses the Companion’s cleanup for the character and its Independents. **End Session** in Build also resets session counters and rolls each pending eligible Skill against its unmodified Improvement target. Success, Critical Success, Failure and Critical Failure grant 2, 3, 4 and 5 BP respectively. The chat card records each die, target, outcome and BP change. Passive Skills use BP invested in Static Magnitude including excess BP. Players handle Training before confirming and choose any optional Tag upgrades. [Skill Improvement](../RULES.md#skill-improvement)
+
+Both cleanup actions rebuild missing automatic Static sources from the current Flaws and Passive Skills after applying cleanup. In the sample, removing **Overextended** from the Effects tab and confirming either action brings back one **Amplify Fatigue** source at its Static baseline of 5.
+
+
+### Packaged play sheet on Build 370
+
+The visual comparison imports the approved preview character with its portrait, BP, effects and Independent into a disposable Foundry world. The comparisons show the approved HTML on the left and the live sheet interior on the right. The header, navigation, resource fields, source rows, Details fields and save controls were measured at 1100 px in light mode and 520 px in dark mode. The existing Independent Build ledger and native Foundry window controls are retained.
+
+[Character Effects, light](play-effects.webp) · [Character Details, dark](play-details.webp) · [Independent Details, light](play-independent.webp)
+
+The runtime checks removed Overextended’s Static Amplify Fatigue and restored it through each cleanup action. They also exercised portrait upload, direct resource entry, clearing a numeric field, applying a Stamina AP card, and session Improvement rolls and chat. Ending a session on an unlinked token changed its embedded Skill BP and left the base Actor intact.
+
+A live import and export of the complex Field Team backup preserved its character and embedded packs exactly. Two competing confirmations of the same session produced one Improvement award and one chat card.

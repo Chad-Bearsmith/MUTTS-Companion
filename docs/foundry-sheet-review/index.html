@@ -8,9 +8,9 @@
 </head>
 <body>
   <main class="window mutts-desk" aria-label="Mara Vale character sheet">
-    <header class="chrome"><strong class="wordmark">MUTTS</strong><span class="chrome-title">Actor sheet</span><button id="theme"></button></header>
+    <header class="chrome"><strong class="wordmark">MUTTS</strong><span class="chrome-title">Actor sheet</span><button data-action="chat">Chat</button><button id="theme"></button></header>
     <header class="identity">
-      <img class="portrait" src="./mara.webp" alt="Portrait of Mara Vale">
+      <button class="art-button" data-action="portrait" aria-label="Change Portrait" title="Change Portrait"><img class="portrait" src="./mara.webp" alt=""><span class="initials"></span><span class="art-pencil" aria-hidden="true">✎</span></button>
       <div class="byline"><span class="overline">Character</span><h1>Mara Vale</h1><p>Field surveyor <span>·</span> Flexible Basic Package</p></div>
       <div id="universals" class="universals"></div>
     </header>

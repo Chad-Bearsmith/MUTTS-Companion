@@ -1,7 +1,7 @@
 import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
 import { actorBackup } from './play.js'
-import { cardData, evaluateSkillRoll } from './roll.js'
+import { cardData, evaluateSkillRoll, markCritical } from './roll.js'
 import { el, field, choose, button, sheetDialog } from './controls.js'
 
 function stamina(c) {
@@ -41,7 +41,7 @@ async function review(combat, ids) {
     section.append(fields)
     const difficulty = field(fields,'Difficulty Modifier',0,'number')
     difficulty.removeAttribute('min')
-    const mode = choose(fields,'Roll mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+    const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
     const preview = el('small')
     section.append(preview)
     const refresh = () => {
@@ -89,11 +89,11 @@ function group(combat,c,gm) {
 }
 
 function chooseOrder(combat,members) {
-  const dialog = sheetDialog('Set tied turn order')
+  const dialog = sheetDialog('Set Tied Turn Order')
   const fields = members.map((c,i) => field(dialog,c.name,i+1,'number'))
   const signature = tieSignature(members)
   const original = members.map(c=>[c.id,c.initiative,tieTotal(c)])
-  dialog.append(button('Save order',async () => {
+  dialog.append(button('Save Order',async () => {
     if (!globalThis.game.user.isGM) throw new Error('Only a GM can set the tie order.')
     const tied = group(combat,members[0],true)
     const current = tied.map(c=>[c.id,c.initiative,tieTotal(c)])
@@ -129,6 +129,7 @@ export function registerInitiative() {
         if (!Number.isSafeInteger(total)) throw new Error('The adjusted Stamina total is out of range.')
         const {roll,snapshot} = await evaluateSkillRoll({...value,total,name:'Stamina Initiative',context:'Initiative',
           mode:choice.mode,difficulty:choice.difficulty,stunt:0})
+        await markCritical(c.actor,snapshot)
         snapshot.initiative = initiativeScore(snapshot)
         updates.push({_id:c.id,initiative:snapshot.initiative,'flags.mutts.initiativeRoll':{total,id:crypto.randomUUID()},'flags.mutts.-=tieOrder':null})
         const speaker = CONFIG.ChatMessage.documentClass.getSpeaker({actor:c.actor,token:c.token,alias:c.name})

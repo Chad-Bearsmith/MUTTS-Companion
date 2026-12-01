@@ -115,20 +115,17 @@ export function bindBuild(app,root,view,{edit,markOwner}) {
         .finally(()=>{if(pending.get(path)===value) pending.delete(path)})
     })
   }
-  async function mark(id,status,resolving) {
+  async function mark(id,status){
     const c=[...view.skills,...view.cards].find(s=>s.id===id)
-    const pending=resolving && view.pending.find(m=>m.skillId===id)
-    if(!doc.isOwner || !app.isEditable || !(pending || c?.trackImprovement)) return
-    const target=markOwner?.(id) ?? doc
-    await enqueue(target,()=>setImprovement(target,pending ? {id,name:pending.name} : {id:c.portableId ?? id,name:c.markName ?? c.name},status))
-    if(target!==doc) await app.render()
+    if(!doc.isOwner || !app.isEditable || !c?.trackImprovement)return
+    if(status && c.fn==='Passive' && !await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Confirm Training'},content:'<p>Mark this Passive Skill after its Training Cost has been paid for this session.</p>'})){
+      await app.render();return
+    }
+    const target=markOwner?.(id)??doc
+    await enqueue(target,()=>setImprovement(target,{id:c.portableId??id,name:c.markName??c.name},status))
+    if(target!==doc)await app.render()
   }
   root.addEventListener('change',e=>{
-    if(!e.target.dataset.improve) return
-    mark(e.target.dataset.improve,e.target.checked?'pending':null,false).catch(error=>globalThis.ui.notifications.error(error.message))
-  })
-  root.addEventListener('click',e=>{
-    const id=e.target.closest('[data-resolve]')?.dataset.resolve
-    if(id) mark(id,'resolved',true).catch(error=>globalThis.ui.notifications.error(error.message))
+    if(e.target.dataset.improve)mark(e.target.dataset.improve,e.target.checked?'pending':null).catch(error=>globalThis.ui.notifications.error(error.message))
   })
 }

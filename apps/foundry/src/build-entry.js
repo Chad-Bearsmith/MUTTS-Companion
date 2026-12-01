@@ -39,10 +39,10 @@ export function editBuildEntry({type,entry,packs,subordinate=false,save,open}) {
   const submit=el('button','Save '+kind)
   submit.className='primary'
   form.append(el('small',entry?.tags.map(tagDisplayName).join(' · ')),summary,submit)
-  if(open) form.append(button('Open full editor',async()=>{await open();dialog.close()}))
+  if(open) form.append(button('Open Full Editor',async()=>{await open();dialog.close()}))
   function estimate() {
     const cost=(flaw?flawCost:skillCost)(reference,candidate(),packs)
-    summary.textContent='Tag cost '+(cost.total ?? '—')+' · '+(cost.result ?? cost.message ?? '')
+    summary.textContent='Tag Cost '+(cost.total ?? '—')+' · '+(cost.result ?? cost.message ?? '')
   }
   form.oninput=estimate
   form.onsubmit=async event=>{

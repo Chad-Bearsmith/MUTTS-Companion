@@ -5,7 +5,7 @@
     <main class="mutts-pane">
       {{#if list}}{{> mutts-list list}}{{/if}}
       {{#if buildOverview}}{{> mutts-build buildView}}{{/if}}
-      <section data-body></section>
+      <section data-body>{{#if independentDetails}}{{> mutts-details detailTitle="Independent"}}{{/if}}</section>
     </main>
   </div>
 </div>

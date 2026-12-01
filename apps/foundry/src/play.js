@@ -1,15 +1,18 @@
+import { staminaActionPoints } from './dice.ts'
+import { effectsPage } from './effect-panel.js'
+import { effectOperations, documentUpdate } from './cleanup.js'
 import { resolutionView, resourceView, rollView } from './chat-card.js'
-import { applyDefeatThreshold, conditionResets, emptyEntityPlay } from '@mutts/core/domain/play'
+import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, groupMagnitude, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
-import { permanentSources, skillTargets, syncAutomaticPlay } from '@mutts/core/library/automatic-play'
+import { skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
 import { catalog, effectSource, exportActor, readEffects, readItem, reference } from './exchange.ts'
-import { button, choose, el, field, numberValue, sheetDialog } from './controls.js'
+import { button, choose, el, field, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
 
-const { Hooks, CONFIG } = globalThis
+const { Hooks } = globalThis
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
 const catalogKey = packLockKey(pin)
 export function adjusted(base, skill, effects, context = 'ordinary') {
@@ -57,13 +60,13 @@ function storedState(doc, stored) {
 
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
-export async function applyResource(doc, resource, delta, cardId) {
+export async function applyResource(doc, resource, delta, cardId, receiptValue=true) {
   requireOwner(doc)
   if (!Object.hasOwn(resourceNames, resource) || !Number.isSafeInteger(delta) || !delta) throw new Error('Choose a non-zero whole number.')
   if (cardId && doc.getFlag('mutts', 'appliedCards')?.[cardId]) throw new Error('This card was already applied.')
   const { state, record, limits } = currentScope(doc)
   if (state[resource] === null || (resource === 'ap' && state.defeated && delta > 0)) throw new Error('AP is unavailable for this recipient.')
-  if (doc.type === 'enemy' && resource === 'damage' && delta < 0 && record.play.enemyDamageLocked) throw new Error('Damage recovery is locked.')
+  if (doc.type === 'enemy' && resource === 'damage' && delta < 0 && record.play.enemyDamageLocked) throw new Error('Damage Recovery is locked.')
   const next = Math.max(0, state[resource] + delta)
   if (!Number.isSafeInteger(next)) throw new Error('Amount out of range.')
   const result = applyDefeatThreshold({ ...state, [resource]: next }, limits.defeat)
@@ -71,7 +74,7 @@ export async function applyResource(doc, resource, delta, cardId) {
   const target = storedState(doc, stored)
   Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
   const update = { 'system.portable': JSON.stringify(stored) }
-  if (cardId) update[`flags.mutts.appliedCards.${cardId}`] = true
+  if (cardId) update[`flags.mutts.appliedCards.${cardId}`] = receiptValue
   await doc.update(update)
 }
 
@@ -102,25 +105,10 @@ export async function setImprovement(doc,skill,status) {
   requireOwner(doc)
   const stored = JSON.parse(doc.system.portable)
   const state = storedState(doc,stored)
+  if(status==='pending' && state.improvement.some(m=>m.skillId===skill.id))return
   state.improvement = state.improvement.filter(m => m.skillId !== skill.id)
   if (status) state.improvement.push({skillId:skill.id,name:skill.name,status})
   await doc.update({'system.portable':JSON.stringify(stored)})
-}
-
-export function cardControls(parent) {
-  const recipients = globalThis.game.actors.filter(a => a.visible)
-  const recipient = choose(parent, 'Card recipient', [['', 'Choose an Actor'], ...recipients.map(a => [a.id, a.name])])
-  const resource = choose(parent, 'Resource', Object.entries(resourceNames))
-  const amount = field(parent, 'Signed change', 1, 'number')
-  amount.removeAttribute('min')
-  parent.append(button('Post resource card', async () => {
-    const actor = globalThis.game.actors.get(recipient.value)
-    const delta = Number(amount.value)
-    if (!actor?.visible || !delta || !Number.isSafeInteger(delta)) throw new Error('Choose a recipient and a non-zero whole number.')
-    const label = resourceView(resourceNames[resource.value],actor.name,delta)
-    await CONFIG.ChatMessage.documentClass.create({ content: label.outerHTML,
-      flags: { mutts: { resourceCard: { actorId: actor.id, resource: resource.value, delta } } } })
-  }))
 }
 
 function resolveFromRoll(name, proposal, estimate, cardKey, row) {
@@ -133,18 +121,18 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
         choices.push([item.uuid,actor.name+' / '+item.name])
     }
   }
-  const target = choose(dialog,'Recipient',[['','Choose a recipient'],...choices])
+  const target = choose(dialog,'Recipient',[['','Choose a Recipient'],...choices])
   const action = choose(dialog,'Apply',[
-    ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record recovery'],
+    ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],
     ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
   ])
   if (proposal) { action.value = proposal.action; action.disabled = true }
-  const amount = field(dialog,proposal ? 'Amount to apply (editable)' : 'Amount',estimate ?? 1,'number')
+  const amount = field(dialog,proposal ? 'Amount to Apply (editable)' : 'Amount',estimate ?? 1,'number')
   amount.removeAttribute('min')
-  const source = field(dialog,'Effect source',name)
+  const source = field(dialog,'Effect Source',name)
   const duration = choose(dialog,'Duration',[['temporary','Temporary'],['static','Static']])
-  const binding = choose(dialog,'Condition binding',[])
-  const variable = field(dialog,'Condition variable','')
+  const binding = choose(dialog,'Condition Binding',[])
+  const variable = field(dialog,'Condition Variable','')
   function receiptKey() {
     if (!cardKey) return undefined
     return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
@@ -161,18 +149,18 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
       const recipient = target.value ? await globalThis.fromUuid(target.value) : null
       const applied = recipient?.getFlag('mutts','appliedCards')?.[receiptId]
       submit.disabled = Boolean(applied)
-      submit.textContent = applied ? 'Already applied to '+recipient.name : 'Apply to recipient'
+      submit.textContent = applied ? 'Already applied to '+recipient.name : 'Apply to Recipient'
     }
     if (!targeted) return
     const doc = target.value && await globalThis.fromUuid(target.value)
-    binding.replaceChildren(new Option('Choose a binding',''))
+    binding.replaceChildren(new Option('Choose a Binding',''))
     if (!doc) return
     const entry = doc.documentName === 'Item' ? readItem(doc).entry : undefined
     const skills = entry ? entry.entity?.skills ?? [] : actorBackup(doc).characters[0].sheet.skills
     for (const t of skillTargets(skills,entry)) binding.add(new Option(t.label,t.id))
   }
   action.onchange = target.onchange = update
-  const submit = button('Apply to recipient',async () => {
+  const submit = button('Apply to Recipient',async () => {
     const receiptId = receiptKey()
     const doc = target.value && await globalThis.fromUuid(target.value)
     requireOwner(doc)
@@ -183,7 +171,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row) {
       if (action.value !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
       await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n,receiptId)
     } else {
-      if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a binding.')
+      if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a Binding.')
       await applyCondition(doc,{definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',
         target:binding.parentElement.hidden ? '' : binding.value,variable:binding.parentElement.hidden ? variable.value.trim() : binding.selectedOptions[0].text})
       if (receiptId) await doc.setFlag('mutts','appliedCards.'+receiptId,true)
@@ -208,7 +196,33 @@ export function registerCards() {
     const r = message.getFlag('mutts','rollCard')
     if (r && typeof rolled === 'string') {
       const card = rollView(r)
-      if (r.initiative === undefined && (r.fn !== 'Expertise' || r.effects.length)) {
+      if(r.apRecipient && r.initiative===undefined){
+        const actor=globalThis.fromUuidSync(r.apRecipient)
+        const effect=el('section');effect.className='ap-effect'
+        const heading=el('div');heading.className='source-title'
+        const amount=el('strong');heading.append(el('b','Action Points'),amount);effect.append(heading)
+        if(actor?.visible)effect.append(el('small',actor.name))
+        const success=r.degrees>=0, degrees=success?field(effect,'Final Degrees of Success',r.degrees,'number'):null
+        const key=message.id+'_stamina',saved=actor?.getFlag('mutts','appliedCards')?.[key]
+        if(degrees && saved?.degrees!=null)degrees.value=saved.degrees
+        const gain=()=>staminaActionPoints(success,r.critical,Number(degrees?.value??0))
+        const update=()=>{amount.textContent='+'+gain()+' AP'}
+        update();effect.oninput=update
+        if(!success&&r.critical)effect.append(el('p','Disadvantage on your next Skill Roll.'))
+        if(actor?.isOwner && !saved){
+          const apply=button('Apply Action Points',async()=>{
+            if(degrees&&!degrees.reportValidity())return
+            await applyResource(actor,'ap',gain(),key,{degrees:degrees?Number(degrees.value):null,gain:gain()})
+            if(degrees)degrees.disabled=true
+            apply.replaceWith(el('small','Applied to '+actor.name))
+          })
+          apply.className='primary';effect.append(apply)
+        }else{
+          if(degrees)degrees.disabled=true
+          if(saved)effect.append(el('small','Applied to '+actor.name))
+        }
+        card.append(effect)
+      }else if (r.initiative === undefined && (r.fn !== 'Expertise' || r.effects.length)) {
         const pane = resolutionView(r,(effect,amount,index,row) =>
           resolveFromRoll(rolled,effect,amount,effect ? message.id+'_'+index : message.id+'_manual',row ?? pane))
         pane.addEventListener('toggle',() => {
@@ -234,8 +248,9 @@ export function registerCards() {
         },{once:true})
         card.append(pane)
       }
+      normalizeNumbers(card)
       content.replaceChildren(card)
-    } else if (typeof rolled === 'string') content.append(button('Resolve an effect',() => resolveFromRoll(rolled)))
+    } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))
     const data = message.getFlag('mutts','resourceCard')
     if (!data || !Object.hasOwn(resourceNames,data.resource) || !Number.isSafeInteger(data.delta)) return
     const actor = globalThis.game.actors.get(data.actorId)
@@ -254,13 +269,6 @@ export function registerCards() {
   })
 }
 
-function amountFrom(input, mode) {
-  const n = numberValue(input)
-  if (!Number.isSafeInteger(n) || n < 1) throw new Error('Enter a positive whole number.')
-  // Magnitude & Final Degrees of Success; R02 Always Round Up.
-  return mode.value === 'degrees' ? Math.ceil(n / 5) : n
-}
-
 async function enforceThreshold(doc) {
   const { state, limits } = currentScope(doc)
   const result = applyDefeatThreshold(state, limits.defeat)
@@ -274,145 +282,30 @@ function nextEffectOrder(doc) {
   return 1 + Math.max(-1, ...doc.effects.map(e => e.flags.mutts?.order ?? -1))
 }
 
-export function conditionControls(parent, doc, skills, independent) {
-  const change = (label, action) => button(label, async () => {
+export function conditionControls(parent, doc, independent) {
+  const {record,state}=currentScope(doc)
+  const original=JSON.stringify(state.effects)
+  const initial=JSON.parse(doc.system.portable)
+  const legacy=storedState(doc,initial).effects
+  async function save(effects){
     requireOwner(doc)
-    await action()
+    if(original!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
+    const operations=effectOperations(doc,effects)
+    if(legacy.length){
+      const stored=JSON.parse(doc.system.portable)
+      storedState(doc,stored).effects=[]
+      operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(stored)}))
+    }
+    if(operations.length)await globalThis.foundry.documents.modifyBatch(operations)
     await enforceThreshold(doc)
+  }
+  let dialog
+  effectsPage(parent,{sheet:record.sheet,state,owner:independent,opened:new Set([state.effects[0]?.id]),
+    modal:(label,html)=>{dialog=sheetDialog(label);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
+    getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
+    save
   })
-
-  const stored = JSON.parse(doc.system.portable)
-  const legacy = storedState(doc, stored).effects
-  if (legacy.length) {
-    parent.append(el('p', legacy.map(e => `${e.name} (${e.current})`).join(', ')), change('Convert saved conditions to Active Effects', async () => {
-      const latest = JSON.parse(doc.system.portable)
-      const old = storedState(doc, latest)
-      const sources = old.effects.map(effectSource)
-      if (!sources.length) return
-      old.effects = []
-      await doc.update({ 'system.portable': JSON.stringify(latest), effects: [...doc.effects.map(e => e.toObject()), ...sources] })
-    }))
-    return
-  }
-  const settings = el('details')
-  settings.append(el('summary','Magnitude and Static source controls'))
-  const mode = choose(settings, 'Magnitude input', [['magnitude', 'Entered Magnitude'], ['degrees', 'Final Degrees of Success ÷ 5 (round up)']])
-  const amount = field(settings, 'Amount to apply or reduce', 1, 'number')
-  settings.append(change('Refresh Static Tag sources', async () => {
-    const { record } = currentScope(doc)
-    const owner = doc.actor ?? doc
-    const synced = syncAutomaticPlay(record.play, record.sheet, reference, JSON.parse(owner.system.portable).packs, catalog)
-    const updated = scope({ ...record, play: synced }, independent).effects.filter(e => e.automatic)
-    const byId = new Map(updated.map(e => [e.id, e]))
-    const remove = [], updates = []
-    for (const native of doc.effects) {
-      const [old] = readEffects([], [native])
-      if (!old?.automatic) continue
-      const replacement = byId.get(old.id)
-      if (!replacement) remove.push(native.id)
-      else {
-        updates.push({ _id: native.id, ...effectSource(replacement, native.flags.mutts.order) })
-        byId.delete(old.id)
-      }
-    }
-    if (updates.length) await doc.updateEmbeddedDocuments('ActiveEffect', updates)
-    if (remove.length) await doc.deleteEmbeddedDocuments('ActiveEffect', remove)
-    if (byId.size) await doc.createEmbeddedDocuments('ActiveEffect', [...byId.values()].map((effect, index) => effectSource(effect, nextEffectOrder(doc) + index)))
-  }))
-  const sections = new Map()
-  for (const kind of ['Bane','Boon']) {
-    const section = el('section')
-    section.className = 'group'
-    const sources = readEffects([],doc.effects).filter(e => e.kind === kind)
-    const heading = el('div')
-    heading.className = 'group-head'
-    const count = el('span',sources.length)
-    count.className = 'count'
-    heading.append(el('h3',kind+'s'),count)
-    section.append(heading)
-    for (const group of conditionGroups(sources)) {
-      const summary = el('p',group.name+' · Effective Magnitude ')
-      summary.className = 'subtle'
-      summary.append(el('b',group.current))
-      section.append(summary)
-    }
-    if (!sources.length) section.append(el('small','No sources'))
-    parent.append(section)
-    sections.set(kind,section)
-  }
-  for (const effect of doc.effects) {
-    const [data] = readEffects([], [effect])
-    if (!data) continue
-    const line = el('div')
-    line.className = 'box'
-    const heading = el('div')
-    heading.className = 'source-title'
-    heading.append(el('h3',data.source || effectDisplayName(data)),el('strong',data.current))
-    const caption = [data.static ? 'Static baseline '+(data.baseline ?? '—') : 'Temporary',effect.disabled ? 'Disabled' : isEffectActive(data) ? 'Enabled' : 'Inactive']
-    line.append(heading,el('small',caption.join(' · ')))
-    line.title = effectDisplayName(data)
-    const actions = el('div')
-    actions.className = 'actions'
-    const more = el('details')
-    more.append(el('summary','Adjust '+effectDisplayName(data)))
-    more.append(change('Reduce matching sources', async () => {
-      const reduction = amountFrom(amount, mode)
-      const protectedIds = permanentSources(currentScope(doc).record.sheet, reference, independent)
-      const updates = [], remove = []
-      for (const native of doc.effects) {
-        const [latest] = readEffects([], [native])
-        if (!latest || !isEffectActive(latest) || !sameCondition(latest, data)) continue
-        if (latest.automatic && latest.static && protectedIds.has(latest.id)) continue
-        const current = Math.max(0, latest.current - reduction)
-        if (!latest.static && !current) remove.push(native.id)
-        else updates.push({ _id: native.id, 'flags.mutts.condition': JSON.stringify({ ...latest, current }) })
-      }
-      if (updates.length) await doc.updateEmbeddedDocuments('ActiveEffect', updates)
-      if (remove.length) await doc.deleteEmbeddedDocuments('ActiveEffect', remove)
-    }))
-    actions.append(change(effect.disabled ? 'Enable source' : 'Disable source', async () => {
-      await effect.update({ disabled: !effect.disabled })
-    }))
-    if (data.eligibility === 'table') actions.append(change(data.conditionConfirmed ? 'Withdraw eligibility' : 'Confirm eligibility', async () => {
-      const [latest] = readEffects([], [effect])
-      if (latest.conditionConfirmed) delete latest.conditionConfirmed
-      else latest.conditionConfirmed = true
-      await effect.update({ 'flags.mutts.condition': JSON.stringify(latest) })
-    }))
-    if (data.active && data.static && data.baseline !== null && data.current !== data.baseline && conditionResets(data, false)) actions.append(change('Restore baseline', async () => {
-      const [latest] = readEffects([], [effect])
-      await effect.update({ 'flags.mutts.condition': JSON.stringify({ ...latest, current: latest.baseline }) })
-    }))
-    more.append(change('Increase source',async () => {
-      const [latest] = readEffects([], [effect])
-      const current = latest.current + amountFrom(amount,mode)
-      if (!Number.isSafeInteger(current)) throw new Error('Magnitude out of range.')
-      await effect.update({'flags.mutts.condition':JSON.stringify({...latest,current})})
-    }),change('Remove source',async () => {
-      if (await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Remove condition source'},content:'<p>Remove this instance from the recipient?</p>'})) await effect.delete()
-    }))
-    actions.append(more)
-    line.append(actions)
-    sections.get(data.kind).append(line)
-  }
-  const form = el('details')
-  form.append(el('summary','Apply a Bane or Boon'))
-  parent.append(settings,form)
-  const definition = choose(form, 'Condition', catalog.conditions.map(d => [d.id, d.kind + ' · ' + d.label]))
-  const target = choose(form, 'Binding for targeted conditions', [['', 'Choose when applicable'], ...skillTargets(skills, independent).map(t => [t.id, t.label])])
-  const variable = field(form, 'Condition variable (if applicable)', '')
-  const type = choose(form, 'Duration', [['temporary', 'Temporary'], ['static', 'Static']])
-  const source = field(form, 'Condition source', '')
-  form.append(change('Apply condition', async () => {
-    const d = catalog.conditions.find(d => d.id === definition.value)
-    if (!source.value.trim()) throw new Error('Enter the source for this application.')
-    const magnitude = amountFrom(amount, mode)
-    const fixed = type.value === 'static'
-    const targeted = /(?:boost|hinder)-x$/.test(d.id)
-    if (targeted && !target.value) throw new Error('Choose the affected Skill, Function or Tag.')
-    await applyCondition(doc,{definitionId:d.id,source:source.value.trim(),magnitude,fixed,
-      variable:targeted ? target.selectedOptions[0].text : variable.value.trim(),target:targeted ? target.value : ''})
-  }))
+  if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))
 }
 
 async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target}) {
