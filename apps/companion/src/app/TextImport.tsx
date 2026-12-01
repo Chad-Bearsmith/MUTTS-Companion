@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
+import { skillCost, flawCost } from '@mutts/core/library/build-cost'
+import { skillBase, sheetFlawMagnitude, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { coreReference } from '../library/core'
 import { parseTextSheets, textSheetRecord } from '../library/text-sheets'
 import type { TextSheet } from '../library/text-sheets'
 
@@ -23,11 +26,15 @@ function SheetPreview({ draft }: { draft: TextSheet }) {
     <summary><strong>{draft.name}</strong><small>{sheet.skills.length} Skills · {sheet.flaws.length} Flaws{draft.notes.length > 0 && ' · Review'}</small></summary>
     <div className="sheet-fields">
       {draft.notes.length > 0 && <ul className="notice">{draft.notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
-      <p>Health {sheet.health.total ?? '—'} · Stamina {sheet.stamina.total ?? '—'}</p>
+      <p>Health {sheetUniversalTotal(sheet, 'health') ?? '—'} · Stamina {sheetUniversalTotal(sheet, 'stamina') ?? '—'}</p>
       {[...sheet.skills, ...sheet.flaws].map(entry => {
         const category = 'function' in entry ? entry.function : 'Flaw'
         const tags = 'bane' in entry && entry.bane ? [...entry.tags, entry.bane] : entry.tags
-        return <div key={entry.id}><strong>{entry.name}</strong> · {category} · {'total' in entry ? entry.total : 'Magnitude ' + entry.magnitude}
+        const points = 'function' in entry ? entry.buildPoints : entry.flawPoints
+        const base = 'function' in entry ? skillBase(entry, skillCost(coreReference, entry), sheet) : undefined
+        const value = 'function' in entry ? base?.total ?? ('Magnitude ' + base?.magnitude) :
+          'Magnitude ' + sheetFlawMagnitude(entry, flawCost(coreReference, entry), sheet)
+        return <div key={entry.id}><strong>{entry.name}</strong> · {category} · {value}{points !== null && ' · ' + points + ('function' in entry ? ' BP' : ' FP')}
           <small>{[entry.description, ...tags.map(t => '[' + tagDisplayName(t) + ']')].filter(Boolean).join(' ')}</small></div>
       })}
       {sheet.description && <p className="sheet-description">{sheet.description}</p>}
@@ -46,6 +53,11 @@ export function TextImport({ onImport }: TextImportProps) {
   const count = files.reduce((n, file) => n + selected(file).length, 0)
   const missingType = files.some(file => !file.type && selected(file).length > 0)
 
+  const usesCredits = files.some(file => selected(file).some(({ sheet }) => sheet.skills.some(skill =>
+    skill.tags.some(tag => tag.creditConfirmed))))
+  const hasPassives = files.some(file => selected(file).some(({ sheet }) => sheet.skills.some(skill =>
+    skill.function === 'Passive' && skill.buildPoints !== null)))
+
   async function read(filesToRead: File[]) {
     if (!filesToRead.length || lock.current) return
     lock.current = true
@@ -58,7 +70,7 @@ export function TextImport({ onImport }: TextImportProps) {
         try {
           const { sheets, preamble } = parseTextSheets(await file.text())
           const messages = preamble.length ? ['Outside a sheet: ' + preamble.join('\n')] : []
-          const usable = sheets.filter(({ sheet }) => sheet.health.total !== null || sheet.stamina.total !== null || sheet.skills.length || sheet.flaws.length)
+          const usable = sheets.filter(({ sheet }) => sheetUniversalTotal(sheet, 'health') !== null || sheetUniversalTotal(sheet, 'stamina') !== null || sheet.skills.length || sheet.flaws.length)
           for (const draft of sheets) {
             if (!usable.includes(draft)) messages.push(draft.name + ' has no recognized stats or entries. ' + draft.notes.join(' '))
           }
@@ -117,6 +129,8 @@ export function TextImport({ onImport }: TextImportProps) {
         </div>)}</>}
     </section>)}
     {files.some(f => f.sheets.length > 0) && <div className="backup-actions build-savebar">
+      {hasPassives && <small>Passive BP uses the minimum investment for the printed Magnitude, with zero unprinted remainder.</small>}
+      {usesCredits && <small>Importing confirms the listed Tag credits used to calculate BP, including any overlapping Restrictions.</small>}
       {missingType && <small>Choose a Sheet Type for each selected file.</small>}
       <button type="button" className="primary-button"
       disabled={busy || !count || missingType} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}

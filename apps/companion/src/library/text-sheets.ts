@@ -8,6 +8,7 @@ import { canUseTagDefinition } from '@mutts/core/library/reference'
 import { modifiedTotal } from '@mutts/core/library/skill-totals'
 import type { ModifierSkill } from '@mutts/core/library/skill-totals'
 import { conditionCatalogKey, resolveCorePlay } from './core.ts'
+import { deriveTextInvestments } from './text-investment.ts'
 import { matchTextTag, namedCondition } from './text-tags.ts'
 import type { ConditionNames } from './text-tags.ts'
 
@@ -116,6 +117,7 @@ function parseBlock(header: string, lines: string[], start: number): TextSheet {
       if (!fixed && title[2]) printed.push({ name: entry.name, base: Number(amount), adjusted: Number(title[2]), identity: skill })
     }
   }
+  result.notes.push(...deriveTextInvestments(sheet))
   const play = resolveCorePlay(emptyPlay(), sheet)
   for (const { name, base, adjusted, identity } of printed) {
     const current = modifiedTotal(base, identity, play.root.effects, conditionCatalogKey).total

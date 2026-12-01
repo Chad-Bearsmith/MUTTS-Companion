@@ -10,6 +10,7 @@ interface CostLine {
   label: string
   amount: number | null
   note?: string
+  needsCreditApproval?: true
 }
 
 export interface CostBreakdown {
@@ -156,9 +157,9 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
   }
   if (amount === null) return { ...line, amount: null, note: usesNestedCost(definition.id)
     ? 'Choose and complete the nested Tag to calculate X Cost' : 'Manual cost calculation' }
-  if (isReward && !tag.creditConfirmed) return { ...line, amount, note: 'Reward or GM approval required' }
+  if (isReward && !tag.creditConfirmed) return { ...line, amount, needsCreditApproval: true as const, note: 'Reward or GM approval required' }
   // Skill Tags → Restriction Tags and Rules Review R04.
-  if (definition.category === 'Restriction' && !tag.creditConfirmed) return { ...line, amount, note: 'Confirm the credit at the table' }
+  if (definition.category === 'Restriction' && !tag.creditConfirmed) return { ...line, amount, needsCreditApproval: true as const, note: 'Confirm the credit at the table' }
   return { ...line, amount }
 }
 
@@ -185,7 +186,7 @@ export function skillCost(pack: ReferencePack, skill: Skill, installed: readonly
   const pricedTags = skill.tags.map((tag) => {
     const line = tagLine(pack, tag, skill.function, installed)
     if (checkSelfOnly && tag.reference?.definitionId === 'range.self-only' && !line.note && !tag.creditConfirmed) {
-      return { category: tag.category, line: { ...line, note: 'Review overlap with Self-Active' } }
+      return { category: tag.category, line: { ...line, needsCreditApproval: true as const, note: 'Review overlap with Self-Active' } }
     }
     return { category: tag.category, line }
   })

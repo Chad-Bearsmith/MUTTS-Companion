@@ -32,6 +32,8 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.getByRole('link', { name: 'Sentinel [D Rank]', exact: true }).click()
   await page.reload()
   await expect(page.getByRole('heading', { name: '70 Health' })).toBeVisible()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points', { exact: true })).toHaveValue('70')
 })
 
 test('a ranked Passive and its dependent Flaw follow Damage on a reopened offline sheet', async ({ page, context }) => {

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { skillCost, flawCost } from '@mutts/core/library/build-cost'
+import { coreReference } from '../src/library/core.ts'
 import { parseTextSheets, textSheetRecord } from '../src/library/text-sheets.ts'
 
 test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bindings', () => {
@@ -13,19 +15,23 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
   assert.deepEqual(preamble, [])
   assert.deepEqual(sheets.map(s => s.name), ['Robin [E Rank]', 'Scout [F Rank]'])
   const draft = sheets[0]
-  assert.deepEqual(draft.notes, [])
+  assert.equal(draft.notes.length, 1)
+  assert.match(draft.notes[0], /Exposed.*Flaw Point/)
   for (const type of ['enemy', 'character'] as const) {
     const { sheet, play } = textSheetRecord(draft, type)
     assert.equal(sheet.sheetType, type === 'enemy' ? 'enemy' : undefined)
     assert.equal(sheet.description, 'Surveyor [E Rank] – Robin')
-    assert.deepEqual(sheet.stamina, { buildPoints: null, total: 50 })
+    assert.deepEqual(sheet.stamina, { buildPoints: 50, total: null })
     const [action, passive] = sheet.skills
     assert.equal(action.function, 'Action')
     assert.equal(action.name, 'Trail Sign [E Rank]')
     assert.equal(action.description, '')
     assert.equal(passive.name, 'Illuminate [E Rank]')
-    assert.equal(action.total, 70)
-    assert.equal(action.buildPoints, null)
+    assert.equal(action.total, null)
+    assert.equal(action.buildPoints, 70)
+    assert.equal(skillCost(coreReference, action).skillTotal, 70)
+    assert.equal(passive.buildPoints, 75)
+    assert.equal(skillCost(coreReference, passive).staticMagnitude, 10)
     assert.deepEqual(action.tags.map(t => t.reference?.definitionId), ['effect.attack', 'range.same-zone', 'boon.cumulative-x', 'restriction.charges'])
     assert.equal(action.tags[2].nestedTag?.reference?.definitionId, 'boon.z-boon')
     assert.deepEqual(passive.tags[1].variables, [{ name: 'Z', value: 'Beacon' }])
@@ -43,7 +49,8 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
 test('unmatched lines, unclassified Tags and printed discrepancies survive review and import', () => {
   const { sheets } = parseTextSheets('Watcher [F Rank]\n• 40(47) Health\n• 35 Listen [Reaction] – [Bespoke Timing]\nField note about the encounter.')
   const draft = sheets[0]
-  assert.equal(draft.notes.length, 3)
+  assert.equal(draft.notes.length, 4)
+  assert.match(draft.notes.join(" "), /Review Tag costs.*Bespoke Timing/)
   assert.match(draft.sheet.description, /Field note about the encounter/)
   assert.match(draft.sheet.description, /40\(47\).*calculates 40/)
   assert.equal(draft.sheet.skills[0].tags[0].label, 'Bespoke Timing')
@@ -58,4 +65,26 @@ test('an unrecognized named condition binds Z in its condition slot or by its de
   ].join('\n'))
   assert.deepEqual(draft.sheet.skills.map(skill => skill.tags[0].reference?.definitionId), Array(3).fill('boon.z-boon'))
   assert.deepEqual(draft.sheet.flaws[0].bane?.variables, [{ name: 'Z', value: 'Cold Echo' }])
+})
+
+
+test('TXT reconstructs the printed base, tracks actual expenditure, and keeps unresolved entries playable', () => {
+  const { sheets: [{ sheet, notes }] } = parseTextSheets([
+    'Scout [F Rank]', '• 90(105) Health',
+    '• 70(85) Strike [Action] – [Attack] [Bludgeoning] [0]',
+    '• 75 Scout [Expertise] – [Limited]',
+    '• Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]',
+    '• 20 Unpriced [Action] – [Unknown]',
+  ].join('\n'))
+  assert.equal(sheet.health.buildPoints, 90)
+  const [strike, expertise, unresolved] = sheet.skills
+  assert.equal(strike.buildPoints, 100)
+  assert.equal(expertise.buildPoints, 100)
+  strike.buildPoints! += 5
+  assert.equal(skillCost(coreReference, strike).skillTotal, 75)
+  assert.equal(unresolved.buildPoints, null)
+  assert.equal(unresolved.function === 'Action' && unresolved.total, 20)
+  assert.ok(notes.some(note => note.includes('Unknown')))
+  assert.ok(sheet.flaws[0].flawPoints !== null)
+  assert.equal(flawCost(coreReference, sheet.flaws[0]).staticMagnitude, 5)
 })
