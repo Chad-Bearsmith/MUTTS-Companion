@@ -82,3 +82,8 @@
 .mutts-desk .source-enabled {flex:none;width:17px;height:17px;margin:0;accent-color:var(--accent);cursor:pointer}
 .mutts-desk .scene-control {font-size:12px}
 .mutts-desk .scene-control {margin-top:5px;padding:3px 8px;height:auto}
+.mutts-prompt .library-list {display:grid;gap:3px;min-width:0;margin:8px 0;padding:6px 9px;max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.mutts-prompt .library-list label {display:flex;gap:8px;align-items:center;margin:0;padding:3px 0;overflow-wrap:anywhere}
+.mutts-prompt .library-list input {width:16px;height:16px;flex:none;margin:0}
+.mutts-prompt .library-list input[type=checkbox] {appearance:auto;accent-color:var(--accent);transform:none}
+.mutts-prompt .library-list input[type=checkbox]::before,.mutts-prompt .library-list input[type=checkbox]::after {content:none}

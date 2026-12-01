@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Version 0.7.0 adds inline Magnitude controls and source checkboxes to Effects. Resource and charge counters put the centered value between the minus and plus buttons. **End Scene/Combat** is accessible from every play-sheet tab beneath the character name.
+Version 0.8.0 adds whole-library exchange with MUTTS Companion from Foundry’s Actors directory.
 
 ## Install in Foundry
 
@@ -15,6 +15,16 @@ For a new public version, update the package and manifest versions and the manif
 ## Characters and Items
 
 Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws.
+
+## Exchange a Companion library
+
+In Companion, choose **Export Library**. In the Foundry Actors directory, a GM can choose **Import Companion Library** and review the sheets and folders before confirming. The importer matches portable IDs. New folders are created, including empty ones. New sheets are selected by default. Existing matches are skipped unless the GM selects an update. A sheet update replaces its portable build and play data in place, preserving the Actor and matching embedded document IDs. Multiple Actors with the same portable ID or a different Actor type are identified and skipped.
+
+Choose **Export Companion Library** in the Actors directory to download a file for Companion’s **Restore Backup**. Choose an imported filename, **All World Sheets and Folders**, or **Choose Individually**, then review the checkboxes. The filename filter selects documents created or updated from that file. Selected sheets include their parent folders. Select an empty folder to include it as well. Companion’s 32 MiB file limit applies in both directions.
+
+Character and Enemy trees retain their portable IDs and order. A native folder that contains both types is represented in both Companion tabs. An empty world folder without a Companion type defaults to Characters. Foundry displays a new root branch when the incoming hierarchy exceeds its native folder depth. The export reconnects the branch to its original parent. The existing single-sheet exchange remains available on Actor sheets.
+
+The Build 370 release check round-tripped a Companion v.52 library with a Character, an Enemy and six folders. The re-export matched every field except the export timestamp. A repeat import created no duplicates. An explicit update retained the native Actor, Item and Active Effect IDs.
 
 ## Assisted play
 

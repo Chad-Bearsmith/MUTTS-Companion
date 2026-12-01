@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { parseBackup } from '@mutts/core/domain/backup'
+import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { skillBase } from '@mutts/core/library/skill-totals'
-import { actorSource, exportActor, itemSource, newActor, newItem, previewImport, readItem, reference } from '../src/exchange.ts'
+import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
 const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
@@ -103,4 +103,27 @@ test('Phase 4 conditions export intact before conversion', () => {
   actor.system.portable = JSON.stringify(stored)
   delete actor.effects
   assert.deepEqual(exportActor(actor).characters, original.characters)
+})
+
+test('library exchange preserves nested empty folders, sheet placement, and separate Character and Enemy trees', () => {
+  const character = structuredClone(original.characters[0])
+  const enemy = structuredClone(character)
+  enemy.id = crypto.randomUUID()
+  enemy.sheet.sheetType = 'enemy'
+  const folders = [
+    { id: crypto.randomUUID(), tab: 'enemy', name: 'Reserve', folderId: null, order: 2 },
+    { id: crypto.randomUUID(), tab: 'character', name: 'Reserve', folderId: null, order: 4 },
+  ]
+  const nested = { ...folders[1], id: crypto.randomUUID(), name: 'Empty', folderId: folders[1].id, order: 7 }
+  character.placement = { folderId: folders[1].id, order: 1 }
+  enemy.placement = { folderId: folders[0].id, order: 3 }
+  const input = { ...original, characters: [enemy, character], folders: [nested, ...folders] }
+  const preview = previewLibrary(JSON.stringify(input))
+  const output = createBackup(preview.sheets.map(s => actorRecord(s.actor)), undefined, preview.folders)
+  assert.deepEqual(output.characters, input.characters)
+  assert.deepEqual(output.folders, input.folders)
+  assert.equal(exportActor(preview.sheets[0].actor).characters[0].placement, undefined)
+  assert.deepEqual(previewLibrary(JSON.stringify({ ...input, characters: [] })).folders, input.folders)
+  assert.throws(() => previewLibrary(JSON.stringify({ ...input, folders: [nested] })), /parent|folder/i)
+  assert.throws(() => previewLibrary(JSON.stringify({ ...input, characters: [enemy, enemy] })), /duplicate/i)
 })

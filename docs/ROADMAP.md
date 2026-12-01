@@ -77,3 +77,7 @@ Wealth uses the approved single-row layout. The Foundry adapter follows Companio
 ### Foundry 0.7.0
 
 The Effects tab supports one-point changes per condition or per source, with an enable checkbox for each source. Resource, charge and Magnitude counters place the value between minus and plus. The character header provides access to **End Scene/Combat** across play tabs.
+
+### Foundry 0.8.0
+
+GM library exchange in the Actors directory uses Companion’s existing backup format. Imports preview folder and Actor creation and explicit updates. Exports support individual selection and preserve the separate Character and Enemy folder trees, including empty folders and sibling order.

@@ -119,7 +119,7 @@ export function newActor(type: ActorSource['type'], name: string) {
     rulesRevision: manifest.rulesRevision, packLocks: [] })
 }
 
-export function exportActor(actor: ActorSource) {
+export function actorRecord(actor: ActorSource) {
   const stored: StoredActor = JSON.parse(actor.system.portable)
   const sheet: CharacterSheet = { ...stored.sheet, skills: [], flaws: [] }
   const independent: { id: string; order: number; state: EntityState }[] = []
@@ -133,7 +133,11 @@ export function exportActor(actor: ActorSource) {
   const play = { ...stored.play, root, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
   const record = { ...stored.character, revision: 1, name: actor.name, sheet, play }
   delete record.selectedPacks
-  const backup = createBackup([record])
+  return record
+}
+
+export function exportActor(actor: ActorSource) {
+  const backup = createBackup([actorRecord(actor)])
   // Re-run the portable structural checks on native edits before exporting.
   return parseBackup(JSON.stringify(backup))
 }
@@ -142,7 +146,16 @@ export function previewImport(text: string) {
   const backup = parseBackup(text)
   if (backup.characters.length !== 1 || backup.folders || backup.characters[0].placement)
     throw new Error('Use Export on a single Companion character or enemy sheet to import it here.')
-  const [record] = backup.characters
+  return previewRecord(backup.characters[0])
+}
+
+export function previewLibrary(text: string) {
+  const backup = parseBackup(text)
+  if (backup.folders?.some(folder => folder.type)) throw new Error('Custom sheet types are not supported.')
+  return { sheets: backup.characters.map(previewRecord), folders: backup.folders ?? [] }
+}
+
+function previewRecord(record: BackupCharacter) {
   if (typeof record.sheet.sheetType === 'object') throw new Error('Custom sheet types are not supported. Import a Character or Enemy sheet.')
   delete record.selectedPacks
   const official = new Set(bundled.availablePacks.map(packLockKey))

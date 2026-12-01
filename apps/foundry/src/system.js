@@ -6,13 +6,13 @@ import { newActor, newItem, previewImport, readItem } from './exchange.ts'
 import { MuttsItemSheet } from './item-sheet.js'
 import { registerIndependentDrops } from './independent-token.js'
 
-const { foundry, Hooks, CONFIG } = globalThis
-const limit = 32 * 1024 * 1024
+import { libraryImport, libraryExport } from './library.js'
+import { fileButton, downloadBackup } from './exchange-file.js'
 
-async function importFile(file) {
-  if (!file) return
-  if (file.size > limit) throw new Error('Choose a character export of 32 MiB or less.')
-  const preview = previewImport(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
+const { foundry, Hooks, CONFIG } = globalThis
+
+async function importFile(text) {
+  const preview = previewImport(text)
   const { record, warnings } = preview
   const dialog = sheetDialog('Import Character')
   const status = el('p')
@@ -36,24 +36,11 @@ async function importFile(file) {
 }
 
 function importButton() {
-  return button('Import Companion Character', () => {
-    const picker = el('input')
-    picker.type = 'file'
-    picker.accept = '.json,application/json'
-    picker.addEventListener('change', () => importFile(picker.files[0]).catch(e => globalThis.ui.notifications.error(e.message)), { once: true })
-    picker.click()
-  })
+  return fileButton('Import Companion Character', importFile)
 }
 
 function exportFile(actor) {
-  const backup = actorBackup(actor)
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
-  if (blob.size > limit) throw new Error('This export exceeds the Companion file limit of 32 MiB.')
-  const link = el('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `${actor.name.replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'character'}.json`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  downloadBackup(actorBackup(actor),actor.name)
 }
 
 const MuttsActorSheet = actorSheetClass(importButton, exportFile)
@@ -89,6 +76,7 @@ Hooks.on('renderActorDirectory', (_app, element) => {
   control.dataset.muttsImport = ''
   const parent = element.querySelector('.directory-header') ?? element
   parent.append(control)
+  if(globalThis.game.user.isGM)parent.append(fileButton('Import Companion Library',libraryImport),button('Export Companion Library',libraryExport))
 })
 
 registerCards()
