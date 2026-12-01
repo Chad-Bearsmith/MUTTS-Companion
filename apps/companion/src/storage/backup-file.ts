@@ -2,7 +2,6 @@ import { BackupError, createBackup, parseBackup } from '@mutts/core/domain/backu
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import type { LibraryFolder } from '@mutts/core/domain/library-folders'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 
 const maxBytes = 32 * 1024 * 1024
 
@@ -15,15 +14,23 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
   } catch {
     throw new BackupError('This backup file must use UTF-8 text.')
   }
-  return parseBackup(text)
+  const backup = parseBackup(text)
+  if (backup.characters.some(c => typeof c.sheet.sheetType === 'object') ||
+    backup.folders?.some(folder => folder.type)) throw new BackupError('This backup includes custom sheet types, which Companion does not support.')
+  // Restore the sheet snapshots. Older exports may also carry standalone definitions.
+  delete backup.contentPacks
+  for (const character of backup.characters) delete character.selectedPacks
+  return backup
 }
 
-export function backupFile(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[]): Blob {
-  const blob = new Blob([JSON.stringify(createBackup(characters, contentPacks, folders))], { type: 'application/json' })
+export function backupFile(characters: readonly Character[], folders?: LibraryFolder[]): Blob {
+  const backup = createBackup(characters, undefined, folders)
+  for (const character of backup.characters) delete character.selectedPacks
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
   if (blob.size > maxBytes) {
     throw new BackupError(characters.length > 1
       ? 'This backup exceeds 32 MiB. Export smaller backups from individual character pages.'
-      : 'This character and its packs exceed the 32 MiB backup limit.')
+      : 'This character exceeds the 32 MiB backup limit.')
   }
   return blob
 }

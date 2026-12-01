@@ -1,8 +1,5 @@
-import { packLockKey } from '@mutts/core/domain/sheet'
+import { confirmAction } from './confirm-action'
 import type { PackLock } from '@mutts/core/domain/sheet'
-import type { SheetType } from '@mutts/core/domain/sheet-type'
-import { reviewCharacterPacks } from '@mutts/core/library/character-packs'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 import { summaryText } from './sheet-display'
 import type { SummaryFields } from './sheet-display'
 import { NativeFields } from './NativeFields'
@@ -14,7 +11,7 @@ import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '@mutts/core/domain/play'
-import { bundledPackEnvironment, conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
+import { conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
 import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
 import { conditionTargetKind } from '@mutts/core/library/automatic-play'
 import type { skillTargets } from '@mutts/core/library/automatic-play'
@@ -31,20 +28,9 @@ export interface SkillChoice { id: string; name: string }
 
 type Targets = ReturnType<typeof skillTargets>
 
-type ConditionChoice = { key: string; definition: ConditionDefinition; pin: PackLock; pack?: string }
-
-export function conditionChoices(installed: readonly ContentPack[], selected: readonly PackLock[], type?: SheetType): ConditionChoice[] {
-  const roots = typeof type === 'object' && !selected.some(({ packId }) => packId === type.packId) ? [...selected, type] : selected
-  const { pickerPacks } = reviewCharacterPacks(roots, [], installed, bundledPackEnvironment)
-  return [
-    ...coreConditions.conditions.filter(({ label }) => label !== 'Z').map((definition) => ({ key: definition.id, definition, pin: conditionPin })),
-    ...pickerPacks.flatMap(({ manifest, conditions }) => conditions.map((definition) => ({
-      key: packLockKey(manifest) + '/' + definition.id, definition,
-      pin: { packId: manifest.packId, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision },
-      pack: manifest.displayName + ' ' + manifest.contentVersion,
-    }))),
-  ]
-}
+type ConditionChoice = { key: string; definition: ConditionDefinition; pin: PackLock }
+export const conditionChoices: ConditionChoice[] = coreConditions.conditions.filter(({ label }) => label !== 'Z')
+  .map(definition => ({ key: definition.id, definition, pin: conditionPin }))
 
 function conditionTargets(targets: Targets, automation: Effect['automation'], coreKind: ReturnType<typeof conditionTargetKind>) {
   if (automation?.target === 'skill') return targets.filter(({ detail }) => detail === 'Skill')
@@ -134,9 +120,9 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
       return next
     })
   }
-  function edit() {
+  async function edit() {
     if (effect.catalog) {
-      if (!window.confirm('Unlink this entry from the condition library to edit it manually?')) return
+      if (!await confirmAction('Unlink condition', 'Unlink this entry from the condition library to edit it manually?')) return
       update((item) => {
         const manual = { ...item, name: effectDisplayName(item) }
         delete manual.catalog
@@ -206,7 +192,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
           <summary>{summaryText([['name', display], ['magnitude', `(${effect.current})`]], summary)}{effect.eligibility === 'inactive' && ' · Inactive'}</summary>
           <div className="sheet-fields">
             {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
-            {effect.automation && <p className="sheet-note">Pack modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
+            {effect.automation && <p className="sheet-note">Modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
               effect.automation.basis === 'fixed' ? 'Fixed amount' : 'Magnitude based'}</p>}
             <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
               defaults={(draw) => <>
@@ -229,7 +215,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   )
 }
 
-function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, inBuild, catalog }: {
+function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, onAdd, onCancel, inBuild, catalog }: {
   id: string
   targets: Targets
   bindings: BindingOptions
@@ -237,6 +223,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   kind: Effect['kind']
   isStatic: boolean
   onAdd: (effect: Effect) => void
+  onCancel: () => void
   inBuild: boolean
   catalog: ConditionChoice[]
 }) {
@@ -251,7 +238,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
   const definition = selected?.definition
   const parameter = definition?.label.includes(' X')
   const automation = definition?.automation
-  const coreTarget = !selected?.pack ? conditionTargetKind(definition?.id) : undefined
+  const coreTarget = conditionTargetKind(definition?.id)
   const targetKind = coreTarget || (automation && !automation.incoming && automation.target !== 'all' ? automation.target : undefined)
   const candidates = conditionTargets(targets, automation, coreTarget)
 
@@ -266,7 +253,6 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
       id: crypto.randomUUID(), name: label, kind, source: source.trim(), static: isStatic,
       baseline: isStatic ? magnitude : null, current: magnitude, active: true,
       ...(selected && { catalog: { ...selected.pin, definitionId: selected.definition.id } }),
-      ...(selected?.pack && definition?.ruleText && { ruleText: definition.ruleText }),
       ...(automation && { automation, ...(automation.basis === 'starting' && { startingMagnitude: magnitude }) }),
       ...(parameter && { variable: binding }), ...(target && { target: target.id }),
     })
@@ -274,7 +260,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
 
   const fields = <>
       <SuggestInput label={singular} value={choice} selectOnly placeholder={`Choose ${kind}`}
-        choices={[...options.map(({ key, definition, pack }) => ({ value: key, label: definition.label, detail: pack })), { value: 'manual', label: 'Manual entry' }]}
+        choices={[...options.map(({ key, definition }) => ({ value: key, label: definition.label })), { value: 'manual', label: 'Manual entry' }]}
         onChange={(value) => {
           setChoice(value)
           setVariable('')
@@ -289,9 +275,10 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, isStatic, on
       <SuggestInput label="Source (optional)" value={source} choices={textSuggestions(sources)} onChange={setSource} />
       <PlayNumber live label="Starting Magnitude" value={magnitude} onChange={setMagnitude}
         onStep={(delta) => setMagnitude((value) => stepValue(value, delta))} />
+      <div className="inline-actions"><button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
       <button type={inBuild ? "button" : "submit"} onClick={inBuild ? () => add() : undefined} className="primary-button" disabled={!choice || (choice === 'manual' && !name.trim()) || magnitude < 1 || ((parameter || targetKind) && !variable.trim())}>
         Confirm Add {singular}
-      </button>
+      </button></div>
   </>
   return inBuild ? <div id={id} role="group" aria-label={`Add ${singular}`} className="panel sheet-fields">{fields}</div> :
     <form id={id} aria-label={`Add ${singular}`} onSubmit={add} className="panel sheet-fields">{fields}</form>
@@ -333,7 +320,7 @@ function ConditionGroup({ state, edit, targets, bindings, sources, kind, isStati
           } />)}
         {canAdd && <button type="button" className="secondary-button" aria-expanded={adding} aria-controls={adding ? promptId : undefined}
           onClick={() => setAdding(!adding)}>Add {singular}</button>}
-        {canAdd && adding && <AddConditionPrompt id={promptId} inBuild={inBuild} catalog={catalog} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
+        {canAdd && adding && <AddConditionPrompt onCancel={() => setAdding(false)} id={promptId} inBuild={inBuild} catalog={catalog} targets={targets} bindings={bindings} sources={sources} kind={kind} isStatic={isStatic} onAdd={(effect) => {
           edit((current) => {
             const adjusted = applyIncomingModifiers(effect, current.effects)
             if (!adjusted.static && adjusted.current === 0) return current

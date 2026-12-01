@@ -18,19 +18,18 @@ Use React, strict TypeScript and Vite, with plain CSS, browser-native IndexedDB,
 
 UI components call application operations such as save build, adjust tracker and restore backup. Domain types and pure formatting, rule and validation functions are independent of the UI, IndexedDB and service worker. The persistence adapter handles transactions and revisions. Add narrowly scoped rule functions with source citations and tests as each mechanic is approved. Structural validation covers file shape, value types and references. A manual character remains labeled as manually entered even after it passes structural validation.
 
-Repository layout at Companion build `[v.41]`. Both shared packages expose ES modules through npm workspaces. An app bundles the shared code and official data in its own distribution.
+Repository layout at Companion build `[v.43]`. Both shared packages expose ES modules through npm workspaces. An app bundles the shared code and official data in its own distribution.
 
 ```text
 apps/companion/
   src/app/               React screens, controls and application workflows
   src/domain/            Companion library organization
-  src/library/           Catalog wiring, pack migrations and automatic-play orchestration
+  src/library/           Official catalog wiring and automatic-play orchestration
   src/storage/           IndexedDB persistence and restore transactions
   src/service-worker.js  App shell cache and update lifecycle
   public/                Manifest and local icons
   config/                Build and browser test configuration
   tests/                 Unit tests, browser checks and backup fixtures
-  examples/              Sample custom packs
 packages/core/
   src/domain/            Build, play, layout and exchange models and validators
   src/library/           Costs, budgets, totals, modifiers, trackers and pack resolution
@@ -74,16 +73,16 @@ Where the app can calculate a base display directly, derive it from the stored b
 1. **Character library → Play.** Show recent characters and a short identifying summary. Provide Create and Import, with duplicate, export, rename and delete under character actions. Create opens Build for name and Universal Skills. An existing character opens directly in Play.
 2. **Play → Skill detail or Independent sheet.** Keep Health, Stamina, Damage Value and Threshold, AP and Threshold, and Defeated visible in the summary. Put large AP and damage controls within thumb reach, including tap-to-enter a value. Group collapsible Skill cards by Function, with search and relevant counters only. Provide Effects and Improvement one tap from the summary, with Flaws, optional Wealth and notes close by. An Independent sheet shows its own Health, damage, effects, Skills and Flaws, plus a labeled view of parent AP and its Autonomous pool when relevant. Back returns to the previous scroll position and open group.
 3. **Play → Build → Play.** Build edits names, descriptions, BP, totals, Passive remainder, Flaw Points, ordered Tags and Independent builds. A manual progression edit can update the BP and recorded total or Magnitude and resolve the pending Improvement mark together. Save or discard the draft before leaving. Play handles quick state changes with immediate local persistence.
-4. **Character library → System.** A secondary menu leads to read-only reference and pack tools as those capabilities arrive. For the MVP, provide the bundled rules reference from Help and backup/restore from the character library. Phase 3 adds offline search, context filters, parameter and capability descriptions, pack installation and per-character selection. Phase 5 adds local draft/clone editing and export for owner review. Official definitions remain repository-controlled and read-only in the app. [Tag Library](TAG_LIBRARY.md#6-system-mode-and-authoring-workflow)
+4. **Reference.** Players can search the bundled Tag and condition catalogs offline. Build supports manual Tags, and Effects accepts manual Banes and Boons. [Tag Library](TAG_LIBRARY.md)
 
 Use Play and Build controls inside the character view, with System outside the primary play path. Verify readable contrast, text labels for state, keyboard and screen-reader operation, and no horizontal scrolling at narrow phone widths. Real-device playtests should include both a short sheet and one with many Tags and Independent Skills. [Specification](SPECIFICATION.md#nonfunctional-requirements)
 
 ## Offline storage and backup
 
 - **App assets.** Cache the versioned app shell, fonts/icons if used, rules reference and available official pack files after a successful first online load. Show offline readiness after the complete cache is available. Use a versioned build and keep the active version usable while its successor caches. Prompt for reload at a safe point after pending edits save. Failed downloads leave the prior version usable. Deep links must work from the cached shell. Installation is optional and follows browser support.
-- **Player records.** Use IndexedDB stores for builds, play state, installed immutable pack versions and app metadata. Store opening/UX preferences separately from character rules. Acknowledge saves after transaction completion, and report failures with the draft still available to retry. Use a record revision checked in the write transaction so a second tab cannot silently overwrite a newer edit. Request persistent storage when supported. Explain that clearing site data, browser eviction, origin changes or device loss can remove the local copy.
-- **Backup envelope.** Export versioned UTF-8 JSON for one character or the full library. Include the format identifier, export schema version, exported-at timestamp, each build and its play state, and exact rules/pack references and transitive pack payloads when used. Include custom definitions, nested bindings, pending Improvement and current values. Use a consistent read transaction so build and play state match. The downloaded file supplies the portable backup.
-- **Restore.** Validate size, supported format/schema, shape, references, pack dependencies and identity conflicts before writing. Preview characters, packs and collisions. Default to importing a copy for an existing character ID and remap any references to its identity. Replacement requires an explicit selection and a chance to export the prior record. Commit referenced packs, builds and play state together, or leave the library as it was. Reject duplicate IDs inside a file and incompatible pack collisions. Keep source labels for external entities when restoring a single character. Older supported formats migrate on a staged copy; an unsupported future export produces a clear error.
+- **Player records.** Use IndexedDB stores for characters, their play state, and folders. Store opening/UX preferences separately from character rules. Acknowledge saves after transaction completion, and report failures with the draft still available to retry. Use a record revision checked in the write transaction so a second tab cannot silently overwrite a newer edit. Request persistent storage when supported. Explain that clearing site data, browser eviction, origin changes or device loss can remove the local copy.
+- **Backup envelope.** Export versioned UTF-8 JSON for one character or the full library. Include the format identifier, export schema version, exported-at timestamp, each build and its play state, and the rules revision and linked Tag snapshots. Include custom definitions, nested bindings, pending Improvement and current values. Use a consistent read transaction so build and play state match. The downloaded file supplies the portable backup.
+- **Restore.** Validate size, supported format/schema, shape, references and identity conflicts before writing. Preview characters, folders and collisions. Default to importing a copy for an existing character ID and remap any references to its identity. Replacement requires an explicit selection and a chance to export the prior record. Commit folders, builds and play state together, or leave the library as it was. Reject duplicate IDs inside a file. Keep source labels for external entities when restoring a single character. Older supported formats migrate on a staged copy; an unsupported future export produces a clear error.
 - **Storage upgrades.** Storage and export schema versions are separate from content versions. Prefer additive migrations and validate transformations before committing. Keep a recoverable pre-migration copy for any rewrite and support export before applying a destructive format upgrade. Failures abort the transaction and surface a recovery path. A client that cannot read a newer storage format should stop writing. Exercise an interrupted update and storage failure as well as the normal airplane-mode path.
 
 ## Rules and library representation
@@ -185,12 +184,9 @@ A configured Tag instance and a tracker can be linked by ID while keeping their 
 }
 ```
 
-## Pack versions and migration
+## Bundled reference versions
 
-1. **Publish immutable versions.** Use semver-shaped content versions and exact dependency pins in MVP-era schemas. Track app release, IndexedDB schema, export schema, pack schema, pack content version and rules revision independently. Assign an immutable rules revision ID to the exact reviewed rules text. Repository-controlled core releases are bundled with future app builds. Phase 1 reserves the reference fields and supports manual records with an empty pack lock list.
-2. **Resolve by identity offline.** Resolve only the locked pack versions and their exact dependency closure. Allow several versions to coexist for different characters. Within one character, require a single version per pack ID across the closure. Reject missing dependencies, cycles, incompatible rules revisions and competing versions with a message naming the affected reference. Campaign and custom packs are explicit additions with their own namespaces. Core edits and replacement require a separate approved workflow.
-3. **Retain referenced versions.** Keep installed snapshots while characters pin them, even after app upgrades. Embed the resolved packs in portable backups. Treat same-ID/version content as idempotent only if its normalized payload matches. Reject conflicting content. Give the app its expected core versions and payload digests from repository releases so an embedded snapshot claiming official provenance can be checked offline. Unknown official payloads require a compatible app with trusted release metadata. Imported text is rendered as text. [Tag Library](TAG_LIBRARY.md#4-core-and-extension-packs)
-4. **Migrate characters explicitly.** Install a new version alongside the old. Preview the candidate lock and dependency closure, changed or dropped definitions, unresolved nested references, any known cost/total changes and affected trackers/effects. Ask for mappings and user/GM decisions where consequences are unclear. Preserve a portable pre-migration backup. After confirmation, save the new locks, references and any agreed edits in one transaction, keeping stable instance IDs and preserving notes, manual overrides and current state. A failure leaves the old build and session usable. Test preview, cancellation, failure, offline restore and unchanged results for characters still pinned to the old version. [Tag Library](TAG_LIBRARY.md#5-versioning-offline-storage-and-migration)
+Companion releases include a reviewed, versioned offline catalog. A copied library Tag stores its definition identity and a readable snapshot in the sheet. Older standard sheets and their session state can be restored without installing auxiliary files. A player can unlink an unavailable definition and price its saved Tag manually.
 
 ## Manual coverage and decisions before automation
 
@@ -222,7 +218,7 @@ For each task, run the available lint, typecheck, tests and production build. Te
 1. Approve the manual MVP boundary, mobile mode flow and use of labeled base and manually entered effective thresholds.
 2. Approve React, strict TypeScript, Vite, native IndexedDB and a small service worker, with one-device storage and portable JSON backups.
 3. Approve the character/build and play-state split, subordinate ownership and the proposed progression and tracker fields.
-4. Approve definition IDs, typed parameters, separate capability statuses, exact pack pins and dependencies, retained version snapshots, import-as-copy and explicit migration. Confirm the extension policy for campaign/custom namespaces and the policy for official core replacements.
+4. Approve definition IDs, typed parameters, separate capability statuses, exact catalog pins, retained snapshots and import-as-copy.
 5. Use the recorded designer decisions for later automation. Resolve remaining questions before implementing the affected mechanics. [Rules review](RULES_REVIEW.md#designer-decision-log) Review catalog scope, optional dice and licensing/publication separately when those milestones are proposed.
 
 **First implementation task recommended:** Task 1, the PWA shell and versioned local character library. Its acceptance check proves that two local characters can be created and reopened offline before the sheet and tracker work starts.

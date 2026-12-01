@@ -1,9 +1,7 @@
-import { useContext, useId, useState } from 'react'
-import { packLockKey } from '@mutts/core/domain/sheet'
+import { useId, useState } from 'react'
 import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
-import { TagLibrariesContext } from './TagLibraries'
 import { SuggestInput } from './SuggestInput'
 
 const { manifest } = coreReference
@@ -12,7 +10,6 @@ const coreTags = coreReference.tags.map((tag) => ({
   optionId: tag.id,
   pin: { packId: manifest.id, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision },
   attribution: `${manifest.source.title} by ${manifest.source.attribution} · ${manifest.source.license} · Formatting adapted`,
-  packLabel: '',
 }))
 
 export function CatalogTagPicker({
@@ -30,19 +27,7 @@ export function CatalogTagPicker({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagCategory | ''>('')
   const [selection, setSelection] = useState('')
-  const libraries = useContext(TagLibrariesContext)
-  const localTags = libraries.selected.flatMap(({ manifest, tags }) => {
-    const { packId, contentVersion, rulesRevision, displayName, source } = manifest
-    const pin = { packId, contentVersion, rulesRevision }
-    return tags.map((tag) => ({
-      ...tag,
-      optionId: `${packLockKey(pin)}/${tag.id}`,
-      pin,
-      attribution: `${source.title} by ${source.attribution} · ${source.license}`,
-      packLabel: `${displayName} ${contentVersion}`,
-    }))
-  })
-  const eligible = [...coreTags, ...localTags].filter((tag) => canUseTagDefinition(tag, categories, functionTag))
+  const eligible = coreTags.filter((tag) => canUseTagDefinition(tag, categories, functionTag))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
   const candidates = findTags(eligible, query, activeCategory, '')
@@ -76,20 +61,11 @@ export function CatalogTagPicker({
         <button type="button" className="secondary-button" onClick={onAddCustom}>{customButtonLabel}</button>
       </div>
       {open && (
-        <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library">
-          <label>Tag Category
-            <select value={activeCategory} onChange={(event) => {
-              setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
-              setSelection('')
-            }}>
-              <option value="">All categories</option>
-              {availableCategories.map((item) => <option key={item}>{item}</option>)}
-            </select>
-          </label>
+        <section id={section} className="panel sheet-fields" aria-label="Copy a Tag from the library"><h4>Choose a library Tag</h4>
           <SuggestInput label="Search Library Tags" value={query} preFiltered noResults="No matching Tags"
             choices={candidates.map((tag) => ({
               value: tag.optionId, label: tag.label,
-              detail: [tag.category, referenceCost(tag), tag.contexts.includes('Reward') ? 'Reward' : '', tag.packLabel].filter(Boolean).join(' · '),
+              detail: [tag.category, referenceCost(tag), tag.contexts.includes('Reward') ? 'Reward' : ''].filter(Boolean).join(' · '),
             }))}
             onChange={(value) => {
               setQuery(value)
@@ -101,6 +77,15 @@ export function CatalogTagPicker({
               setQuery(tag.label)
               setSelection(optionId)
             }} />
+          <label>Tag Category
+            <select value={activeCategory} onChange={(event) => {
+              setCategory(availableCategories.find((item) => item === event.target.value) ?? '')
+              setSelection('')
+            }}>
+              <option value="">All categories</option>
+              {availableCategories.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
           {selected && <p>{selected.ruleText ?? selected.summary}</p>}
           <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
           <p className="sheet-note">The Tag stays linked to this library version. Fill in the variables to complete its name.</p>

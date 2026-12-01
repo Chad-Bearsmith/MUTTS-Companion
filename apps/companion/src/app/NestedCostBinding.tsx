@@ -28,28 +28,19 @@ export function NestedCostBinding({ parameter, value, nested, onChange, suggesti
   onChange: (value: string, tag?: ManualTag) => void
   depth?: number
 }) {
-  const { bindings, installed, selected } = useContext(TagLibrariesContext)
+  const { bindings } = useContext(TagLibrariesContext)
   const helpId = useId()
   const { manifest } = coreReference
   const corePin = { packId: manifest.id, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision }
   const sourceName = (source: { title: string; attribution?: string }) => `${source.title} by ${source.attribution ?? 'the author'}`
-  const sources = [
-    { pin: corePin, tags: coreReference.tags, name: manifest.name, attribution: sourceName(manifest.source), available: true },
-    ...installed.map(({ manifest: { packId, contentVersion, rulesRevision, displayName, source }, tags }) => {
-      const pin = { packId, contentVersion, rulesRevision }
-      return { pin, tags, name: displayName, attribution: sourceName(source),
-        available: selected.some(({ manifest }) => packLockKey(manifest) === packLockKey(pin)) }
-    }),
-  ]
-  const options = sources.flatMap(({ pin, tags, name, attribution, available }) => tags.flatMap((definition) => {
+  const options = coreReference.tags.flatMap(definition => {
+    const pin = corePin
     const key = `${packLockKey(pin)}/${definition.id}`
-    const saved = nested?.reference && packLockKey(nested.reference) === packLockKey(pin) && nested.reference.definitionId === definition.id
     if (definition.category === 'Function' || !parameter.categories.includes(definition.category) ||
-      !definition.contexts.some((context) => context !== 'Flaw') || definition.cost.kind === 'inherent' || definition.cost.unit !== 'BP' ||
-      (!available && !saved)) return []
-    return [{ definition, pin, attribution, value: key, label: definition.label,
-      detail: `${definition.category} · ${referenceCost(definition)} · ${name} ${pin.contentVersion}` }]
-  }))
+      !definition.contexts.some((context) => context !== 'Flaw') || definition.cost.kind === 'inherent' || definition.cost.unit !== 'BP') return []
+    return [{ definition, pin, attribution: sourceName(manifest.source), value: key, label: definition.label,
+      detail: `${definition.category} · ${referenceCost(definition)} · ${manifest.name} ${pin.contentVersion}` }]
+  })
   const selectedKey = nested?.reference ? `${packLockKey(nested.reference)}/${nested.reference.definitionId}` : ''
   const definition = options.find(({ value }) => value === selectedKey)?.definition
   const shownValue = nested ? tagDisplayName(nested) : value

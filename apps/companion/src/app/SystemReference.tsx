@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { ReferenceGroup } from './ReferenceGroup'
+import { useState } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
@@ -7,12 +8,9 @@ import { ReferenceParameters } from './ReferenceParameters'
 import { alphabetical } from './alphabetical'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 
-const ContentPacks = lazy(() => import('./ContentPacks').then(({ ContentPacks }) => ({ default: ContentPacks })))
-
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
   { href: '#/system/conditions', label: 'Banes & Boons' },
-  { href: '#/system/packs', label: 'Content Packs' },
 ] as const
 
 export function SystemReference({ page }: { page: typeof systemPages[number]['href'] }) {
@@ -24,7 +22,7 @@ export function SystemReference({ page }: { page: typeof systemPages[number]['hr
           <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/packs' ? <Suspense fallback={<p role="status">Opening Content Packs…</p>}><ContentPacks /></Suspense> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
+      {page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
       <p className="sheet-note">Rule text from {source.title} by {source.attribution}, with formatting adapted for this reference. <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{source.license}</a></p>
     </div>
   )
@@ -38,14 +36,13 @@ function TagLibrary() {
   const results = alphabetical(findTags(tags, query, category, context), ({ label }) => label)
 
   return (
-    <section className="sheet-fields system-reference" aria-labelledby="tag-library-title">
+    <section className="sheet-fields reference-desk" aria-labelledby="tag-library-title">
       <div className="section-title">
         <h2 id="tag-library-title">Tag Library</h2>
         <span>{manifest.name} {manifest.contentVersion}</span>
       </div>
-      <p>Browse Skill, Flaw, and Reward Tags. Build previews supported costs and flags selected requirements and conflicts.</p>
 
-      <div className="panel sheet-fields">
+      <div className="reference-workspace"><aside className="panel sheet-fields catalog-filter">
         <SuggestInput label="Search Tags" value={query} onChange={setQuery}
           choices={textSuggestions(findTags(tags, '', category, context).map(({ label }) => label))} />
         <div className="sheet-grid">
@@ -70,16 +67,15 @@ function TagLibrary() {
             </select>
           </label>
         </div>
-      </div>
+      {Boolean(query || category || context) && <button type="button" className="text-button" onClick={() => { setQuery(''); setCategory(''); setContext('') }}>Clear filters</button>}
+      </aside><div className="reference-results">
 
       <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'Tag found' : 'Tags found'}</p>
       {referenceCategories.map((groupCategory) => {
         const entries = results.filter((tag) => tag.category === groupCategory)
         if (!entries.length) return null
-        const headingId = `tag-category-${groupCategory.toLowerCase()}`
         return (
-          <section className="sheet-fields reference-group" key={groupCategory} aria-labelledby={headingId}>
-            <h3 className="section-heading" id={headingId}>{groupCategory} Tags</h3>
+          <ReferenceGroup title={groupCategory + ' Tags'} key={groupCategory} count={entries.length} filtered={Boolean(query || category || context)}>
             {entries.map((tag) => (
               <details className="sheet-item" key={tag.id}>
                 <summary>[{tag.label}] · {referenceCost(tag)}</summary>
@@ -98,9 +94,10 @@ function TagLibrary() {
                 </div>
               </details>
             ))}
-          </section>
+          </ReferenceGroup>
         )
       })}
+      </div></div>
     </section>
   )
 }

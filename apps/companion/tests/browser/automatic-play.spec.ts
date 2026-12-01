@@ -29,8 +29,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   expect(await build.evaluate((section) => getComputedStyle(section, '::before').borderTopWidth)).toBe('1px')
   async function newSkill(name: string, bp: string, kind = 'Action') {
     await build.getByRole('button', { name: 'Add Skill', exact: true }).click()
-    await expect(build.locator('details[id^="build-skill-"]').last()).not.toHaveAttribute('open')
-    await build.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
+    await expect(build.getByRole('textbox', { name: 'Skill Name', exact: true }).filter({ visible: true }).last()).toBeFocused()
     const skill = build.locator('details[id^="build-skill-"]').last()
     await skill.getByLabel('Skill Name', { exact: true }).fill(name)
     await skill.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
@@ -62,7 +61,6 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   ])
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
-  await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('30')
   for (const kind of ['Flaw', 'Bane']) {
@@ -77,7 +75,6 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await flaws.locator('.tag-editor').last().locator(':scope > summary').click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   const newFlaw = flaws.locator(':scope > details').last()
-  await newFlaw.locator(':scope > summary').click()
   await newFlaw.getByLabel('Flaw Name', { exact: true }).pressSequentially('A Manual Flaw')
   await expect(newFlaw.getByLabel('Flaw Name', { exact: true })).toHaveValue('A Manual Flaw')
   await flaws.getByRole('heading', { name: 'Flaws', exact: true }).click()
@@ -250,6 +247,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('button', { name: 'End Session', exact: true }).click()
   const improvement = page.getByRole('dialog', { name: 'End Session', exact: true })
   await expect(improvement.getByLabel('BP gained for Training')).toBeVisible()
+  expect(await improvement.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
   await expect(improvement.getByText('Unmodified target 17')).toBeVisible()
   await improvement.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()

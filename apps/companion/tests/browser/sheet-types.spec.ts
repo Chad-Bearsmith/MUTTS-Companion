@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
-test('Enemy rules and versioned Content Pack sheet types survive offline play, conversion, and backup', async ({ page, context, browser }) => {
+test('Enemy rules survive offline play, backup and conversion to a Character', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
   await context.setOffline(true)
@@ -18,29 +18,20 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
     const create = await page.getByRole('region', { name: `New ${type}` }).boundingBox()
     expect(library!.y + library!.height).toBeLessThan(create!.y)
   }
+  const mainNav = page.getByRole('navigation', { name: 'Companion' })
   const footer = page.getByRole('navigation', { name: 'Reference' })
-  await expect(footer.getByRole('link', { name: 'Companion: Rules & Help', exact: true })).toHaveAttribute('href', '#/help')
-  await expect(footer.getByRole('link', { name: 'Companion: Library & Content', exact: true })).toHaveAttribute('href', '#/system')
+  await expect(mainNav.getByRole('link', { name: 'Rules & help', exact: true })).toHaveAttribute('href', '#/help')
+  await expect(mainNav.getByRole('link', { name: 'Reference', exact: true })).toHaveAttribute('href', '#/system')
   await expect(footer.getByRole('link', { name: 'MUTTS - Modular Universal Tag-based Tabletop System', exact: true }))
     .toHaveAttribute('href', 'https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
     const footerLayout = await page.getByRole('contentinfo').evaluate((footer) => {
-      const [help, content, rulebook] = [...footer.querySelectorAll('a')].map((link) => link.getBoundingClientRect())
-      const notice = footer.querySelector('p')!.getBoundingClientRect()
       return {
-        firstRowAligned: help.top === content.top,
-        rulebookGap: rulebook.top - Math.max(help.bottom, content.bottom),
-        noticeGap: notice.top - rulebook.bottom,
         footerFits: footer.scrollWidth === footer.clientWidth,
         pageWidth: document.documentElement.scrollWidth,
       }
     })
-    expect(footerLayout.firstRowAligned).toBe(true)
-    expect(footerLayout.rulebookGap).toBeGreaterThanOrEqual(0)
-    expect(footerLayout.rulebookGap).toBeLessThan(8)
-    expect(footerLayout.noticeGap).toBeGreaterThanOrEqual(0)
-    expect(footerLayout.noticeGap).toBeLessThan(8)
     expect(footerLayout.footerFits).toBe(true)
     expect(footerLayout.pageWidth).toBe(width)
   }
@@ -52,7 +43,6 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
-  await flaws.getByText('New Flaw', { exact: true }).click()
   await flaws.getByLabel('Flaw Name').fill('Clumsy')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('275')
   await expect(page.getByText('Extra BP from Flaws · 250 / 250 BP earned', { exact: true })).toBeVisible()
@@ -88,33 +78,6 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
   await defeated.click()
   await expect(defeated).not.toBeChecked()
 
-  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
-  await page.getByRole('link', { name: 'Content Packs', exact: true }).click()
-  const example = JSON.parse(await readFile(new URL('../../examples/content-pack.json', import.meta.url), 'utf8'))
-  const definition = { id: 'ally', name: 'Ally', plural: 'Allies', base: 'enemy' }
-  const pack = { ...example, schemaVersion: 2, tags: [], conditions: [], sheetTypes: [definition] }
-  await page.getByLabel('Content Pack File').setInputFiles({ name: 'allies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
-  await expect(page.getByText('Allies · Enemy rules', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Install Pack', exact: true }).click()
-  await expect(page.getByText('Installed Example Table Pack 1.0.0.', { exact: true })).toBeVisible()
-
-  await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
-  await libraries.getByRole('link', { name: 'Allies', exact: true }).click()
-  await page.getByLabel('Ally Name').fill('Helper')
-  await page.getByRole('button', { name: 'Create Ally', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Enemy Profile', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
-  await page.getByRole('link', { name: '← Allies', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Helper', exact: true })).toBeVisible()
-
-  await libraries.getByRole('link', { name: 'Enemies', exact: true }).click()
-  await page.getByRole('link', { name: 'Watcher', exact: true }).click()
-  await page.getByRole('link', { name: 'Build', exact: true }).click()
-  const settings = page.getByRole('region', { name: 'Settings', exact: true })
-  await expect(settings.locator('details > summary')).toHaveText(['Content Packs', 'Optional Overrides'])
-  await settings.getByLabel('Sheet Type').selectOption({ label: 'Ally · example.table 1.0.0' })
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
-  await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('15')
   const file = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   const backup = await readFile(await (await file).path())
@@ -126,7 +89,7 @@ test('Enemy rules and versioned Content Pack sheet types survive offline play, c
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({ name: 'watcher.json', mimeType: 'application/json', buffer: backup })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
-    await restored.getByRole('link', { name: 'Allies', exact: true }).click()
+    await restored.getByRole('link', { name: 'Enemies', exact: true }).click()
     await restored.getByRole('link', { name: 'Watcher', exact: true }).click()
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveValue('15')
     await restored.getByRole('link', { name: 'Details', exact: true }).click()

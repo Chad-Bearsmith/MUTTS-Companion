@@ -1,31 +1,25 @@
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder } from '../domain/library-folders'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
-import { BackupError } from '@mutts/core/domain/backup'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
-import { planBackupPackRestore } from '@mutts/core/library/backup-packs'
-import type { ContentPack } from '@mutts/core/library/content-pack'
-import { bundledPackEnvironment } from '../library/core'
 import { CharacterChangedError } from './characters'
-import { characterStore, contentPackStore, folderStore, transactStores } from './database'
+import { characterStore, folderStore, transactStores } from './database'
 
 interface BackupLibrary {
   characters: Character[]
-  installed: ContentPack[]
   folders: LibraryFolder[]
 }
 
 function readLibrary(transaction: IDBTransaction, ready: (library: BackupLibrary) => void) {
   const characters = transaction.objectStore(characterStore).getAll()
-  const packs = transaction.objectStore(contentPackStore).getAll()
   const folders = transaction.objectStore(folderStore).getAll()
   // Requests in an IndexedDB transaction finish in submission order.
-  folders.onsuccess = () => ready({ characters: characters.result, installed: packs.result, folders: folders.result })
+  folders.onsuccess = () => ready({ characters: characters.result, folders: folders.result })
 }
 
 export function readBackupLibrary(): Promise<BackupLibrary> {
-  return transactStores([characterStore, contentPackStore, folderStore], 'readonly', readLibrary)
+  return transactStores([characterStore, folderStore], 'readonly', readLibrary)
 }
 
 export interface RestoreEntry {
@@ -54,12 +48,12 @@ function mergeFolders(current: LibraryFolder[], incoming: readonly LibraryFolder
   return { additions, remap }
 }
 
-export function restoreBackup(entries: readonly RestoreEntry[], contentPacks: readonly ContentPack[], folders: readonly LibraryFolder[] = []):
+export function restoreBackup(entries: readonly RestoreEntry[], folders: readonly LibraryFolder[] = []):
   Promise<{ records: Character[]; folders: LibraryFolder[] }> {
-  return transactStores([characterStore, contentPackStore, folderStore], 'readwrite', (transaction, done, abort) => {
-    readLibrary(transaction, ({ characters, installed, folders: savedFolders }) => {
+  return transactStores([characterStore, folderStore], 'readwrite', (transaction, done, abort) => {
+    readLibrary(transaction, ({ characters, folders: savedFolders }) => {
       const current = new Map(characters.map((character) => [character.id, character]))
-      // Compare the entire preview and pack library before scheduling any writes.
+      // Compare the entire preview before scheduling any writes.
       for (const entry of entries) {
         if (current.get(entry.character.id)?.revision !== entry.existing?.revision) {
           abort(new CharacterChangedError('The library changed after preview. Review the updated matches and try again.'))
@@ -67,14 +61,6 @@ export function restoreBackup(entries: readonly RestoreEntry[], contentPacks: re
         }
       }
       try {
-        const plan = planBackupPackRestore(entries.map(({ character }) => character), contentPacks, installed, bundledPackEnvironment, folders)
-        if (plan.issues.length) {
-          abort(new BackupError(plan.issues[0]))
-          return
-        }
-        const packStore = transaction.objectStore(contentPackStore)
-        for (const pack of plan.packsToInstall) packStore.add(pack)
-
         // Keep incoming IDs reserved while allocating IDs for copies.
         const reserved = new Set([...current.keys(), ...entries.map(({ character }) => character.id)])
         const { additions, remap } = mergeFolders(savedFolders, folders, reserved)

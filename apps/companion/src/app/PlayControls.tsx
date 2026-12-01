@@ -13,7 +13,6 @@ import { conditionResets } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
   return <PlayNumber label={label} value={state.ap ?? 0}
@@ -73,10 +72,9 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
   }} />
 }
 
-export function PlayCleanup({ play, sheet, installed, save, revision, onFinish, actions = 'both' }: {
+export function PlayCleanup({ play, sheet, save, revision, onFinish, actions = 'both' }: {
   play: PlayState
   sheet: CharacterSheet
-  installed: readonly ContentPack[]
   revision: number
   save: (change: (play: PlayState) => PlayState, expectedRevision: number) => void
   onFinish?: (change: SessionChange) => Promise<void>
@@ -86,7 +84,7 @@ export function PlayCleanup({ play, sheet, installed, save, revision, onFinish, 
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
-  const pending = prompt?.session ? pendingImprovements(sheet, play, installed) : []
+  const pending = prompt?.session ? pendingImprovements(sheet, play) : []
   const resetting = prompt ? [play.root, ...play.independent.map(({ state }) => state)].flatMap(state =>
     state.effects.filter(effect => conditionResets(effect, prompt.session))) : []
   const expired = resetting.filter(effect => !effect.static).length
@@ -114,7 +112,7 @@ export function PlayCleanup({ play, sheet, installed, save, revision, onFinish, 
       })
       await onFinish?.((source, current) => {
         const result = structuredClone(source)
-        for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, installed, sheet)
+        for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, sheet)
         return { sheet: result, play: cleanupPlay(current, result, true) }
       })
       setPrompt(null)
@@ -134,8 +132,8 @@ export function PlayCleanup({ play, sheet, installed, save, revision, onFinish, 
         <p>Reset Action Points and scene counters for this sheet and its Independents. Remove {expired} temporary {expired === 1 ? "condition" : "conditions"} and restore {restored} Static {restored === 1 ? "Magnitude" : "Magnitudes"}. Independents with Reset also clear Damage Value and Defeated.
           {prompt.session ? ' Session counters reset and Improvement marks clear.' : ' Improvement marks carry forward.'}</p>
         {error && <p role="alert">{error}</p>}
-        <div className="backup-actions"><button className="primary-button" disabled={busy}>{prompt.session ? 'Confirm End Session' : 'Confirm End Scene/Combat'}</button>
-          <button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button></div>
+        <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
+          <button className="primary-button" disabled={busy}>{prompt.session ? 'Confirm End Session' : 'Confirm End Scene/Combat'}</button></div>
       </form></dialog>, document.body)}
   </section>
 }

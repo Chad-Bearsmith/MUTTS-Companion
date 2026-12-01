@@ -32,17 +32,16 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await newFolder(page, 'Empty')
   const library = page.getByRole('region', { name: 'Your Library' })
   const outline = library.locator('.library-outline')
-  await expect(library).toHaveCSS('border-top-width', '1px')
   await expect(outline).toHaveCSS('border-top-width', '1px')
   const outlineBox = (await outline.boundingBox())!
   for (const name of ['New Folder', 'Organize']) {
-    expect((await library.getByRole('button', { name, exact: true }).boundingBox())!.y).toBeGreaterThan(outlineBox.y + outlineBox.height)
+    expect((await library.getByRole('button', { name, exact: true }).boundingBox())!.y).toBeLessThan(outlineBox.y)
   }
   async function assertPromptToggle(button: Locator, title: string) {
     const prompt = library.getByRole('form', { name: title, exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-expanded', 'true')
-    await expect(prompt.getByRole('button')).toHaveText([`Confirm ${title}`])
+    await expect(prompt.getByRole('button')).toHaveText(['Cancel', `Confirm ${title}`])
     await button.click()
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     await expect(prompt).toHaveCount(0)
@@ -88,7 +87,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
     ]))
     return [...backgrounds.values()]
   })
-  expect(new Set(rowColors).size).toBe(3)
+  expect(new Set(rowColors).size).toBe(2)
   await library.getByRole('button', { name: 'Organize' }).click()
 
   // A finger drag places a sheet inside a folder at portrait width.

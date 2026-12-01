@@ -10,7 +10,6 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   for (const [name, total] of [['Scout', '75'], ['Sentry', '84']]) {
     await skills.getByRole('button', { name: 'Add Skill' }).click()
-    await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
     const skill = skills.locator('details[id^="build-skill-"]').last()
     await skill.getByLabel('Skill Name').fill(name)
     await skill.getByLabel('Function').selectOption('Independent')
@@ -35,7 +34,6 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(art.getByRole('img')).toBeVisible()
   await page.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true }).fill('75')
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   const strike = skills.locator('details[id^="build-skill-"]').last()
   await strike.getByLabel('Skill Name').fill('IndependentCounterattack')
   await strike.getByLabel('Build Points', { exact: true }).fill('80')
@@ -51,7 +49,6 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await tag.getByLabel('Cost').fill('0')
   }
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   const passive = skills.locator('details[id^="build-skill-"]').last()
   await passive.getByLabel('Skill Name').fill('Steady footing')
   await passive.getByLabel('Function').selectOption('Passive')
@@ -60,7 +57,6 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
-  await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw Name').fill('Lethargic')
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('75')
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()

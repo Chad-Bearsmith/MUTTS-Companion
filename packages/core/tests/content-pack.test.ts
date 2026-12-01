@@ -2,14 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inspectContentPack, reviewPackInstallation, validateContentPack } from '@mutts/core/library/content-pack'
-import { readContentPack } from '../src/storage/content-pack-file.ts'
 import type { ContentPack } from '@mutts/core/library/content-pack'
 import { reviewCharacterPacks } from '@mutts/core/library/character-packs'
 import { belongsToList, listPlacement } from '@mutts/core/domain/sheet-layout'
 
-const example = JSON.parse(readFileSync(new URL('../examples/content-pack.json', import.meta.url), 'utf8'))
-const core = JSON.parse(readFileSync(new URL('../../../packages/data/manifest.json', import.meta.url), 'utf8'))
-const conditions = JSON.parse(readFileSync(new URL('../../../packages/data/conditions/reference.json', import.meta.url), 'utf8'))
+const example = JSON.parse(readFileSync(new URL('./fixtures/content-pack.json', import.meta.url), 'utf8'))
+const core = JSON.parse(readFileSync(new URL('../../data/manifest.json', import.meta.url), 'utf8'))
+const conditions = JSON.parse(readFileSync(new URL('../../data/conditions/reference.json', import.meta.url), 'utf8'))
 const environment = {
   rulesRevision: core.rulesRevision,
   availablePacks: [core, conditions].map(({ id, contentVersion, rulesRevision }) =>
@@ -18,7 +17,7 @@ const environment = {
 }
 
 test('the legacy sample passes preview and keeps Tags and conditions distinct', async () => {
-  const pack = await readContentPack(new Blob([JSON.stringify(example)]))
+  const pack = validateContentPack(example)
   assert.deepEqual(reviewPackInstallation(pack, [], environment).issues, [])
   assert.deepEqual(pack, example)
   assert.equal(pack.tags[0].label, pack.conditions[0].label)
@@ -84,11 +83,6 @@ test('pack validation rejects malformed files, duplicate definitions and depende
   assert.deepEqual(pack.tags[0].cost, cost)
 })
 
-test('the pack reader rejects oversized and malformed UTF-8 files', async () => {
-  await assert.rejects(readContentPack(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)])), /5 MiB/)
-  await assert.rejects(readContentPack(new Blob([new Uint8Array([0xc3, 0x28])])), /UTF-8/)
-})
-
 const installedExample = inspectContentPack(JSON.stringify(example), environment).pack
 
 test('installation compares normalized payloads at the exact pack ID and version', () => {
@@ -150,8 +144,8 @@ test('character picks exact dependencies and preserves version locks from linked
   ])
 })
 
-test('the downloadable schema 7 sample supports both bases and rejects extra or conflicting layout definitions', () => {
-  const file = new URL('../examples/sheet-layout-pack.json', import.meta.url)
+test('the schema 7 fixture supports both bases and rejects extra or conflicting layout definitions', () => {
+  const file = new URL('./fixtures/sheet-layout-pack.json', import.meta.url)
   const sample = JSON.parse(readFileSync(file, 'utf8'))
   const validated = validateContentPack(sample)
   assert.deepEqual(validated.sheetTypes?.map(({ base }) => base), ['character', 'enemy'])
@@ -194,7 +188,7 @@ test('the downloadable schema 7 sample supports both bases and rejects extra or 
 })
 
 test('the current schema accepts mixed field order and numeric formulas but rejects dangling and circular references', () => {
-  const example = JSON.parse(readFileSync(new URL('../examples/sheet-layout-pack.json', import.meta.url), 'utf8'))
+  const example = JSON.parse(readFileSync(new URL('./fixtures/sheet-layout-pack.json', import.meta.url), 'utf8'))
   const pack = validateContentPack(example)
   assert.equal(pack.schemaVersion, 7)
   const notes = example.sheetTypes[0].layout.sections.find(({ id }: { id: string }) => id === 'table-notes')

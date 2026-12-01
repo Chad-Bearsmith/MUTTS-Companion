@@ -39,7 +39,6 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   for (const [name, kind, points] of [['Survey', 'Expertise', '70'], ['Guard', 'Reaction', '45'], ['Strike', 'Action', '60']]) {
     await skills.getByRole('button', { name: 'Add Skill', exact: true }).click()
-    await skills.getByText('New Skill', { exact: true }).click()
     const card = skills.locator('details[id^="build-skill-"][open]')
     await card.getByLabel('Skill Name', { exact: true }).fill(name)
     await card.getByRole('combobox', { name: 'Function', exact: true }).selectOption(kind)
@@ -57,7 +56,6 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
-  await flaws.getByText('New Flaw', { exact: true }).click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Clumsy')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('225')
   await expect(profile.getByText(/Expertise Skills · 70 \/ 200 BP/)).toBeVisible()
@@ -122,7 +120,6 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('30')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill Name').fill('Strike')
   await skills.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('90')
   for (const [label, category, cost] of [['0', 'Range', '-10'], ['Fire', 'Damage', '8'], ['Attack', 'Effect', '5'], ['Homebrew', '', '1']]) {
@@ -141,7 +138,6 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await skills.getByLabel('Variable Value').fill('Cipher')
 
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   const passive = skills.locator('details[id^="build-skill-"]').last()
   await passive.getByLabel('Skill Name').fill('Tireless')
   await passive.getByLabel('Function').selectOption('Passive')
@@ -155,7 +151,6 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
-  await flaws.locator(':scope > details').last().locator(':scope > summary').click()
   await flaws.getByLabel('Flaw Name').fill('Slow to Act')
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('55')
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
@@ -215,7 +210,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await expect(page.getByRole('link', { name: 'Ilex (copy)' })).toHaveCount(0)
 })
 
-test('the pack database upgrade keeps an earlier character editable', async ({ page }) => {
+test('the database upgrade keeps an earlier character editable', async ({ page }) => {
   await page.route('**/legacy-storage', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Legacy storage</title>' }))
   await page.goto('/legacy-storage')
   await page.evaluate(() => new Promise<void>((resolve, reject) => {

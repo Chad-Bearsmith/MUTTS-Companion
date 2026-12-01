@@ -6,9 +6,9 @@ Status: draft for owner review. All UI and architecture choices here are proposa
 
 - Build calculates Skill Totals and Passive Magnitudes from BP and Tag costs. Flaw Static Magnitudes use the Flaw Points left after Tag costs. A previous recorded Magnitude is shown separately when the cost needs review. Linked prices are locked until the Tag is unlinked. Use **Optional Overrides** in **Settings** for threshold overrides, general counters, and **Add Static Bane/Boon Buttons**. The Static add buttons are hidden by default and can be enabled separately for each sheet. Configure Skill counters within each Skill. Manual counters open for editing from a collapsed row. Main and Independent sheets have their own Character Art and description in Build. Art is stored on the device and included in JSON backups.
 - Play shows adjusted totals before the Health and Stamina names. It uses those totals to calculate Defeat Threshold and Action Point Threshold unless overridden. Clearing a number saves zero. Use the calculated-threshold button in Build to remove an override. The Defeated checkbox is separate from its caption. Skills, Flaws, Banes, Boons, and counters display alphabetically within their groups. Banes and Boons show current Magnitudes in their titles. Build and Play use the same rules-ordered Skill and Flaw summaries. Play shows a modified Skill Total in parentheses after the base total when it differs. Wealth sits beneath the main sheet’s Damage Value and Action Points. See [Tag Library](TAG_LIBRARY.md).
-- Mark Improvement directly on a Skill. **End Scene/Combat** previews temporary condition removal, Static resets, scene counters, and linked Independent Reset. Select exceptions on the individual condition. **End Session** in Build shows the unmodified target for each marked Skill, including the BP spent on Passive Magnitude plus remainder BP. Players resolve rolls at the table and enter each gain, including zero. Subordinate Skills identify their owner. Confirming saves the gains, resets Action Points for the character and its Independents, and clears session counters and Improvement marks. Cancel leaves the sheet as it was. End Scene/Combat is available on Combat and Effects. Custom sheets use the cleanup section in their authored layout. [Skill Improvement](RULES.md#skill-improvement) · [Banes & Boons](RULES.md#banes--boons)
+- Mark Improvement directly on a Skill. **End Scene/Combat** previews temporary condition removal, Static resets, scene counters, and linked Independent Reset. Select exceptions on the individual condition. **End Session** in Build shows the unmodified target for each marked Skill, including the BP spent on Passive Magnitude plus remainder BP. Players resolve rolls at the table and enter each gain, including zero. Subordinate Skills identify their owner. Confirming saves the gains, resets Action Points for the character and its Independents, and clears session counters and Improvement marks. Cancel leaves the sheet as it was. End Scene/Combat is available on Combat and Effects. [Skill Improvement](RULES.md#skill-improvement) · [Banes & Boons](RULES.md#banes--boons)
 
-- The library has Characters, Enemies, and installed Content Pack sheet types. Change a sheet’s type in **Build → Settings**. Enemy sheets show tier and threat, published Basic budgets, R27 pool balances, and the damage lock until combat ends after defeat. Higher-tier budgets remain manual. Custom types select Character or Enemy rules and retain their exact pack identity in backups. [Enemy Rules](RULES.md#enemy-rules)
+- New sheets use Character or Enemy rules. Change a sheet’s type in **Build → Settings**. Enemy sheets show tier and threat, published Basic budgets, R27 pool balances, and the damage lock until combat ends after defeat. Higher-tier budgets remain manual. [Enemy Rules](RULES.md#enemy-rules)
 
 ## Goal
 
@@ -22,13 +22,13 @@ MVP: one device, multiple local characters, flexible character editing, quick se
 
 ### Navigation
 
-Organize the app into Play Mode (default for an open character), Build Mode (editing and guided construction), and System Mode (reference, library/data-pack management and later authoring). These are product concepts, not necessarily three persistent navigation tabs; validate the mobile layout in Phase 0. System management must never be required for routine play.
+Organize the app into Play Mode (default for an open character), Build Mode (editing and guided construction), and the offline rules reference. These are product concepts, not necessarily three persistent navigation tabs; validate the mobile layout in Phase 0. System management must never be required for routine play.
 
 ### Character library
 
 Create, open, rename, duplicate, delete, export and import characters. Duplicate and Delete each open a confirmation prompt. Pressing the same button again cancels the prompt. Show enough summary to distinguish characters. Provide visible backup controls and clear errors for invalid files. Avoid destructive automatic replacement.
 
-Each library tab has nested folders. **Organize** stages drag or placement changes until **Done**. **Cancel** discards the arrangement. Folder removal can move children up a level or delete the whole subtree after confirmation. Removing a sheet from a folder puts it at the tab's top level. Library export and restore include folders and their order. Custom type layouts use a [visual editor and versioned Content Packs](SHEET_LAYOUTS.md).
+Each library tab has nested folders. **Organize** stages drag or placement changes until **Done**. **Cancel** discards the arrangement. Folder removal can move children up a level or delete the whole subtree after confirmation. Removing a sheet from a folder puts it at the tab's top level. Library export and restore include folders and their order.
 
 ### Play view (default)
 
@@ -44,9 +44,9 @@ Independent Skills: open a subordinate view for their Skills, Flaws, Damage Valu
 
 Add, edit, duplicate and remove Skills/Flaws without fixed slots. Choose a Function Tag; add variable-length typed Tags (or explicitly custom entries); preserve Tag variables and notes; enter BP or Flaw Points and relevant totals/magnitudes. Show the canonical label and allow a player-authored plain-language description. Provide a manual mode first; never present a manually entered total as validated. A later builder calculates cost, flags incompatible Tags, shows GM-approval exceptions and explains each adjustment. Character creation package budgets are a later aid, not a hardcoded limit on all characters.
 
-### System Mode — Tag library and data packs
+### Offline reference
 
-Read-only searchable catalog of Tags, Bane/Boon effects and creation packages, with exact rule text, parameters, cost information and automation support status. Official core data is maintained in GitHub and bundled offline. Allow user-created packs to be installed locally, selected for characters, and exported with their dependencies. Later provide a library editor with draft/clone, validation, preview, import/export and version comparison. It must not directly change the bundled core or require GitHub credentials. Official updates are reviewed and committed to the repository by the owner. Refer to TAG_LIBRARY.md for details, version locking and migration requirements.
+Read-only searchable catalog of Tags, Bane/Boon effects and creation packages, with exact rule text, parameters, cost information and automation support status. Official core data is maintained in GitHub and bundled offline. Players can add custom Tags and manual Banes or Boons directly on a sheet. Official catalog updates ship with the app.
 
 ### Reference and progression
 
@@ -60,7 +60,7 @@ Searchable Tag/effect descriptions, optional rule reference links, Improvement c
 - Tag definition: stable key, category and context, canonical name/template, variable schema, cost description, rule text/reference, compatibility/requirements metadata where confirmed. A Tag instance references a definition and binds parameters such as X, Y, Z, N; custom or unresolved entries preserve literal text. Referenced Tags may themselves have variables; do not force all parameters into simple strings or invent constraints. Use deterministic typed calculation functions for complex costs, not eval.
 - Entity session state: Damage Value, Defeated, AP where applicable, current effects, session-specific Improvement flags and trackers. A tracker identifies the owning Skill and reset scope; persistent uses must not reset with charges. Preserve manual changes across reload.
 - Effect instance: ID, Bane/Boon kind, name or definition and bound variables, source, static/non-static, baseline/current Magnitude as applicable, active state. Do not collapse multiple static sources into one stored value; derived effective magnitude uses the appropriate rules when implemented.
-- Export envelope: schema version, exact rules and pack versions plus required definition snapshots or embedded packs, export timestamp and character records including referenced custom content and state. Validate and migrate explicitly; unknown versions should fail safely without data loss.
+- Export envelope: schema version, rules revision and linked definition snapshots, export timestamp and character records including referenced custom content and state. Validate and migrate explicitly; unknown versions should fail safely without data loss.
 
 ## Tag-driven interface (later automation)
 
@@ -80,4 +80,4 @@ React + TypeScript + Vite; IndexedDB (possibly through Dexie or idb); PWA manife
 
 ## Design decisions pending owner approval
 
-Confirm proposed stack, manual-first MVP boundary, exact home-screen layout, campaign-specific extension policy, library schema and supported extension mechanisms, pack dependency/version policy, optional dice workflow and publishing/license strategy. Rules ambiguities are separate in RULES_REVIEW.md. No assumption here changes the underlying game.
+Confirm proposed stack, manual-first MVP boundary, exact home-screen layout, catalog schema and publishing/license strategy. Rules ambiguities are separate in RULES_REVIEW.md. No assumption here changes the underlying game.

@@ -56,10 +56,10 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   })), /invalid sheet data/)
 })
 
-test('version 6 backups preserve exact selected versions even without installed pack files', async () => {
+test('version 6 sheets restore without selections for removed content packs', async () => {
   const selected = { packId: 'example.table', contentVersion: '1.0.0', rulesRevision: `sha256:${'a'.repeat(64)}` }
   const backup = createBackup([{ ...character, selectedPacks: [selected] }])
-  assert.deepEqual((await readBackup(new Blob([JSON.stringify({ ...backup, schemaVersion: 6 })]))).characters[0].selectedPacks, [selected])
+  assert.equal((await readBackup(new Blob([JSON.stringify({ ...backup, schemaVersion: 6 })]))).characters[0].selectedPacks, undefined)
   assert.throws(() => parseBackup(JSON.stringify({ ...backup, schemaVersion: 5 })), /unsupported fields/)
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup, characters: [{
@@ -190,11 +190,7 @@ test('the original schema 1 export retains its metadata and gains empty build an
   ])
 })
 
-test('the v.39 character export retains the complete sheet, play state and embedded pack on re-export', async () => {
+test('Companion rejects a backup that defines a custom sheet type', async () => {
   const file = await readFile(new URL('./fixtures/backups/v18-ally.json', import.meta.url), 'utf8')
-  const original = JSON.parse(file)
-  const restored = await readBackup(new Blob([file]))
-  const characters = restored.characters.map(character => ({ ...character, revision: 1 }))
-  const exported = JSON.parse(await backupFile(characters, restored.contentPacks).text())
-  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, original)
+  await assert.rejects(readBackup(new Blob([file])), /custom sheet types/)
 })

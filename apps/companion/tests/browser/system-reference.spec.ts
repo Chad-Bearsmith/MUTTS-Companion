@@ -7,7 +7,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
-  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
   async function expectSingleLineTitle(name: string) {
     const title = page.getByRole('heading', { name, level: 1, exact: true })
     await expect(title).toBeVisible()
@@ -18,7 +18,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
     })
     expect(textFits).toBe(true)
   }
-  await expectSingleLineTitle('Companion: Library & Content')
+  await expectSingleLineTitle('Reference')
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -26,7 +26,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await expect(page.getByText(/Rule text from MUTTS.* by Chad Bearsmith/)).toBeVisible()
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
   const library = page.getByRole('region', { name: 'Tag Library', exact: true })
-  await expect(library.getByRole('heading', { level: 3 })).toHaveText([
+  expect(await library.getByRole('heading', { level: 3 }).evaluateAll(items => items.map(item => item.firstChild?.firstChild?.textContent ?? item.textContent))).toEqual([
     'Function Tags', 'Trigger Tags', 'Opposition Tags', 'Effect Tags', 'Damage Tags',
     'Bane Tags', 'Boon Tags', 'Unique Tags', 'Restriction Tags', 'Range Tags',
     'Independent Tags', 'Expertise Tags', 'Flaw Tags',
@@ -37,7 +37,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await category.selectOption('Range')
   await expect(page.getByText('8 Tags found', { exact: true })).toBeVisible()
   await expect(library.getByRole('heading', { level: 3 })).toHaveText(['Range Tags'])
-  await expect(rangeTags.locator(':scope > details')).toHaveCount(8)
+  await expect(rangeTags.locator('details.sheet-item').filter({ visible: true })).toHaveCount(8)
   const search = page.getByRole('combobox', { name: 'Search Tags' })
   await search.fill('[Self Only]')
   await expect(page.getByText('1 Tag found', { exact: true })).toBeVisible()
@@ -66,14 +66,14 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.getByText('[Remove X] · 5 BP', { exact: true }).click()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-  await page.getByRole('link', { name: 'Companion: Rules & Help', exact: true }).click()
-  await expectSingleLineTitle('Companion: Rules & Help')
+  await page.getByRole('link', { name: 'Rules & help', exact: true }).click()
+  await expectSingleLineTitle('Rules & help')
 })
 
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
-  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
   const referenceNav = page.getByRole('navigation', { name: 'System reference' })
   const conditionsLink = referenceNav.getByRole('link', { name: 'Banes & Boons', exact: true })
   await conditionsLink.click()
@@ -87,7 +87,8 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   const boons = page.getByRole('region', { name: 'Boons', exact: true })
   await expect(banes).toHaveCSS('border-top-width', '1px')
   await expect(boons).toHaveCSS('border-top-width', '1px')
-  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Banes', 'Boons'])
+  await expect(banes.getByRole('button', { name: 'Banes', exact: true })).toBeVisible()
+  await expect(boons.getByRole('button', { name: 'Boons', exact: true })).toBeVisible()
 
   await page.getByText('Bane & Boon Rules', { exact: true }).click()
   await expect(page.getByText(/all Static Magnitudes are reset/)).toBeVisible()
@@ -118,66 +119,6 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
 })
 
-test('Content packs validates and previews files offline without changing the library', async ({ page, context }) => {
-  await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
-  await context.setOffline(true)
-  await page.getByRole('textbox', { name: 'Character Name' }).fill('Existing hero')
-  await page.getByRole('button', { name: 'Create Character' }).click()
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
-  await page.getByRole('link', { name: '← Characters', exact: true }).click()
-
-  async function exportLibrary() {
-    const pending = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export Library', exact: true }).click()
-    return parseBackup(await readFile(await (await pending).path(), 'utf8')).characters
-  }
-
-  const original = await exportLibrary()
-  expect(original.map(({ name }) => name)).toEqual(['Existing hero'])
-  await page.getByRole('link', { name: 'Companion: Library & Content', exact: true }).click()
-  const system = page.getByRole('navigation', { name: 'System reference' })
-  await system.getByRole('link', { name: 'Content Packs', exact: true }).click()
-  await expect(page).toHaveURL(/#\/system\/packs$/)
-  expect((await page.reload())?.fromServiceWorker()).toBe(true)
-  const download = page.waitForEvent('download')
-  await page.getByRole('link', { name: 'Download Example Pack', exact: true }).click()
-  const sample = await readFile(await (await download).path())
-  const picker = page.getByLabel('Content Pack File')
-  async function previewFile(buffer: Buffer) {
-    await picker.setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer })
-  }
-
-  await previewFile(sample)
-  const preview = page.getByRole('region', { name: 'Pack Preview' })
-  await expect(preview.getByRole('heading', { name: 'Example Table Pack' })).toBeVisible()
-  await expect(preview.getByRole('status')).toHaveText('Pack passed the preview checks.')
-  await expect(preview.getByText('1 Tag · 4 conditions', { exact: true })).toBeVisible()
-  await preview.getByText('Example Note · Boon', { exact: true }).click()
-  await expect(preview.getByText('Sample condition text for testing the preview.')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await preview.getByRole('button', { name: 'Discard Preview' }).click()
-  await expect(preview).toHaveCount(0)
-
-  const incompatible = JSON.parse(sample.toString())
-  incompatible.manifest.dependencies[0].contentVersion = '0.9.0'
-  incompatible.tags[0].ruleText = '<b>Literal text</b>'
-  await previewFile(Buffer.from(JSON.stringify(incompatible)))
-  await expect(preview.getByRole('alert')).toContainText('Dependency unavailable: mutts.core 0.9.0.')
-  await preview.getByText('Example Note · Unique Tag', { exact: true }).click()
-  await expect(preview.getByText('<b>Literal text</b>', { exact: true })).toBeVisible()
-  await expect(preview.locator('b')).toHaveCount(0)
-  await previewFile(Buffer.from('{'))
-  await expect(page.getByRole('alert')).toContainText('valid JSON')
-  await expect(preview).toHaveCount(0)
-
-  await system.getByRole('link', { name: 'Tag Library', exact: true }).click()
-  await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
-  await expect(page.getByText('[Example Note]', { exact: false })).toHaveCount(0)
-  await page.getByRole('link', { name: 'MUTTS Companion', exact: true }).click()
-  expect(await exportLibrary()).toEqual(original)
-})
-
 test('Build Review updates offline and a warning still allows saving', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
@@ -186,7 +127,6 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   await page.getByRole('button', { name: 'Create Character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill Name').fill('Fire Strike')
 
   async function addTag(id: string) {
@@ -229,7 +169,6 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await page.getByRole('button', { name: 'Create Character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill Name').fill('Test Skill')
   await skills.getByLabel('Build Points', { exact: true }).fill('75')
   await skills.getByLabel('Description', { exact: true }).fill('A test of a limited Skill.')
@@ -339,18 +278,15 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await expect(savedCharges).toHaveAttribute('aria-invalid', 'true')
     await expect(savedCharges.getByRole('option', { name: 'Saved value: 11' })).toHaveCount(1)
     const edit = restore.getByRole('button', { name: 'Edit Tag', exact: true })
-    const cancelled = restore.waitForEvent('dialog').then(async (dialog) => {
-      const message = dialog.message()
-      await dialog.dismiss()
-      return message
-    })
     await edit.click()
-    expect(await cancelled).toContain('unlink it from the Tag Library')
+    const decision = restore.getByRole('dialog')
+    await expect(decision).toContainText('unlink it from the Tag Library')
+    await decision.getByRole('button', { name: 'Cancel' }).click()
     await expect(restoredPin).toBeVisible()
     await expect(savedCharges).toHaveValue('11')
     await expect(restore.getByRole('button', { name: 'Add Variable' })).toHaveCount(0)
-    restore.once('dialog', (dialog) => dialog.accept())
     await edit.click()
+    await decision.getByRole('button', { name: 'Unlink Tag' }).click()
     await expect(restore.getByRole('button', { name: 'Add Variable' })).toBeVisible()
     await expect(restoredPin).toHaveCount(0)
     await expect(restore.getByLabel('Variable Value')).toHaveValue('11')
@@ -377,7 +313,6 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await page.getByRole('button', { name: 'Create Character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill' }).click()
-  await skills.locator('details[id^="build-skill-"]').last().locator(':scope > summary').click()
   await skills.getByLabel('Skill Name').fill('Variable Skill')
 
   async function addTag(id: string) {
@@ -425,7 +360,6 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await page.getByRole('button', { name: 'Create Character' }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await skills.getByRole('button', { name: 'Add Skill', exact: true }).click()
-  await skills.getByText('New Skill', { exact: true }).click()
   await skills.getByLabel('Skill Name').fill('Ward')
   await skills.getByLabel('Function').selectOption('Passive')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()

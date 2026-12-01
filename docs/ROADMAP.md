@@ -2,6 +2,8 @@
 
 The Companion remains an independently usable, offline-first PWA. The planned FoundryVTT game system shares the MUTTS rules code and official catalog with the Companion. The owner approved the package boundaries and the Phase 1 baseline at Companion build `[v.39]` (commit `4c7122c`). Each subsequent milestone is reviewed separately. Companion fixes, playtests and feature releases can continue between migration changes.
 
+Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
+
 ## Companion progress at the migration baseline
 
 | Area | Implemented | Remaining work |

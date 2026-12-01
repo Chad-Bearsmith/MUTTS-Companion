@@ -3,22 +3,20 @@ import type { Effect } from '@mutts/core/domain/play'
 import type { ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
 import { skillFunctions } from '@mutts/core/domain/sheet'
 import { coreConditions, coreReference } from '../library/core'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 import type { ReferenceParameter, ReferenceTag } from '@mutts/core/library/reference'
 
 export interface BindingOptions {
   skills: readonly Skill[]
   tags: readonly ManualTag[]
   effects: readonly Effect[]
-  packs?: readonly ContentPack[]
   hasStamina: boolean
 }
 
 export const emptyBindingOptions: BindingOptions = { skills: [], tags: [], effects: [], hasStamina: true }
 
-function tagNames(categories: readonly string[], { tags, packs = [], effects }: BindingOptions) {
+function tagNames(categories: readonly string[], { tags, effects }: BindingOptions) {
   return [
-    ...[...coreReference.tags, ...packs.flatMap((pack) => pack.tags)]
+    ...coreReference.tags
       .filter(({ category, label }) => categories.includes(category) && label !== 'Z').map(({ label }) => label),
     ...tags.filter(({ category }) => category && categories.includes(category)).map((tag) => bareName(tagDisplayName(tag))),
     ...effects.filter(({ kind }) => categories.includes(kind)).map(effectDisplayName),

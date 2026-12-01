@@ -1,3 +1,4 @@
+import { confirmAction } from './confirm-action'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
 import { pendingImprovements } from '../library/session-improvement'
 import { PlaySheet } from './PlaySheet'
@@ -7,43 +8,36 @@ import { NativeFields } from './NativeFields'
 import type { FieldViews } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import { CharacterBuildProfile } from './CharacterBuildProfile'
-import { setLayoutValue } from '@mutts/core/domain/sheet-layout'
 import { SheetLayoutView } from './SheetLayoutView'
 import type { SheetListRenderers } from './SheetLayoutView'
-import type { EditEntity } from './EffectAndCounters'
-import { conditionChoices, Conditions, ImprovementMark } from './EffectAndCounters'
-import { PlayCleanup, PlayControls } from './PlayControls'
-import { isEnemy, sheetTypeKey, sheetTypeName, sheetTypeOptionKey } from '@mutts/core/domain/sheet-type'
-import { sheetTypeOptions } from './sheet-types'
+import { ImprovementMark } from './EffectAndCounters'
+import { PlayCleanup } from './PlayControls'
+import { isEnemy, sheetTypeName, sheetTypeOptionKey } from '@mutts/core/domain/sheet-type'
+import { sheetTypes } from './sheet-types'
 import { EnemyBuild } from './EnemyBuild'
 import { Check } from './Check'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
-import { effectiveThresholds, modifiedTotal, sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
+import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
 import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
-import { skillTargets } from '@mutts/core/library/automatic-play'
 import { BuildCounters, CharacterArt } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
-import { Fragment, useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
 import type { Character } from '@mutts/core/domain/character'
-import { categoryOrder, emptyIndependentBuild, emptySheet, packLockKey, sheetPackLocks, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
-import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, PackLock, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
+import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
+import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { skillCost, flawCost, editableTagCost, usesNestedCost } from '@mutts/core/library/build-cost'
 import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
-import { CharacterPackError, reviewCharacterPacks } from '@mutts/core/library/character-packs'
-import type { ContentPack } from '@mutts/core/library/content-pack'
-import type { PackMigrationRequest } from '../library/pack-migration'
-import { bundledPackEnvironment, conditionCatalogKey, coreReference } from '../library/core'
+import { coreReference } from '../library/core'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { CatalogTagPicker } from './CatalogTagPicker'
-import { CharacterPackSelection } from './CharacterPackSelection'
 import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
 import { NestedCostBinding, withNestedBinding } from './NestedCostBinding'
@@ -51,8 +45,7 @@ import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel } from './sheet-display'
-import { CharacterChangedError } from '../storage/characters'
-import { listInstalledPacks } from '../storage/content-packs'
+import { SheetValidationError, CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
 type DraftEvents = Pick<ComponentProps<'details'>, 'onFocus' | 'onBlur'>
@@ -93,12 +86,10 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   draftEvents?: DraftEvents
 }) {
   const { reference } = tag
-  const { installed, bindings } = useContext(TagLibrariesContext)
-  const localPack = reference && installed.find(({ manifest }) => packLockKey(manifest) === packLockKey(reference))
-  const localTag = localPack && localPack.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
-  const definition = localTag || findLinkedTag(coreReference, tag)
+  const { bindings } = useContext(TagLibrariesContext)
+  const definition = findLinkedTag(coreReference, tag)
   const parameters = definition?.parameters ?? []
-  const cost = editableTagCost(coreReference, tag, installed)
+  const cost = editableTagCost(coreReference, tag)
   const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Approved Cost'
   const confirmCredit = definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
     definition.id === 'range.self-only')
@@ -189,8 +180,8 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
         )}
         <div className="backup-actions">
           {reference ? (
-            <button type="button" className="secondary-button" onClick={() => {
-              if (!window.confirm('Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, cost, and variables will be kept.')) return
+            <button type="button" className="secondary-button" onClick={async () => {
+              if (!await confirmAction('Unlink Tag', 'Edit this Tag? Saving the sheet will unlink it from the Tag Library. Its label, category, cost, and variables will be kept.')) return
               const { id, label, category, variables } = tag
               onChange({ id, label, category, variables: tag.nestedTag
                 ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
@@ -234,9 +225,9 @@ function TagList({ tags, categories, functionTag, flaw = false, onChange }: {
 
 function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   const entity = skill.function === 'Independent' ? skill.entity : undefined
-  if (hasPlayState) return window.confirm(`Remove ${skill.name}’s subordinate build and play data? Saving applies this removal.`)
+  if (hasPlayState) return confirmAction('Remove subordinate build', `Remove ${skill.name}’s subordinate build and play data? Saving applies this removal.`)
   if (!entity || (!entity.skills.length && !entity.flaws.length && entity.flawAllowance === null)) return true
-  return window.confirm(`Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
+  return confirmAction('Remove subordinate build', `Remove the subordinate build for ${skill.name}? Saving will remove its Skills and Flaws from the character.`)
 }
 
 function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields, arranged, summary }: {
@@ -255,8 +246,7 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
   arranged?: boolean
   summary?: SummaryFields
 }) {
-  const { installed } = useContext(TagLibrariesContext)
-  const cost = skillCost(coreReference, skill, installed)
+  const cost = skillCost(coreReference, skill)
   const values = skillBase(skill, cost, sheet, 'display')
   const tags = orderedTags(skill.tags, categoryOrder[skill.function])
   const counters = automaticCounters([skill], [], coreReference)
@@ -267,9 +257,9 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
       <input required value={skill.name} onChange={(event) => onChange({ ...skill, name: event.target.value })} />
     </label>,
     function: (label) => <label>{label ?? 'Function'}
-      <select value={skill.function} onChange={(event) => {
+      <select value={skill.function} onChange={async (event) => {
         const kind = functions.find((item) => item === event.target.value)
-        if (kind && kind !== skill.function && confirmRemoveIndependentBuild(skill, hasPlayState)) onChange(selectFunction(skill, kind))
+        if (kind && kind !== skill.function && await confirmRemoveIndependentBuild(skill, hasPlayState)) onChange(selectFunction(skill, kind))
       }}>
         {functions.map((kind) => <option key={kind}>{kind}</option>)}
       </select>
@@ -324,8 +314,8 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
         {skill.function === 'Independent' && <p className="sheet-note">Save this sheet, then open this Skill’s sheet in Play to edit its Skills and Flaws.</p>}
-        <button type="button" className="secondary-button" onClick={() => {
-          if (confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
+        <button type="button" className="secondary-button" onClick={async () => {
+          if (await confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
         }}>Remove Skill</button>
       </div>
     </details>
@@ -335,8 +325,7 @@ function SkillFields({ skill, sheet, functions, subordinate, hasPlayState, onCha
 function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
   flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
 }) {
-  const { installed } = useContext(TagLibrariesContext)
-  const cost = flawCost(coreReference, flaw, installed)
+  const cost = flawCost(coreReference, flaw)
   const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
   const tags = orderedTags(flaw.tags, ['Flaw'])
   const views: FieldViews = {
@@ -371,7 +360,7 @@ function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields,
     <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
   </>
   return (
-    <details className="sheet-item flaw-editor" {...draftEvents}>
+    <details id={"build-flaw-" + flaw.id} className="sheet-item flaw-editor" {...draftEvents}>
       <summary>{flawLabel(flaw, tags, magnitude, summary)}</summary>
       <div className="sheet-fields">
         <NativeFields section="flaws" entryId={flaw.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
@@ -385,14 +374,13 @@ function FlawFields({ flaw, sheet, onChange, onRemove, draftEvents, entryFields,
   )
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onMigrate, onCancel, onDirtyChange }: {
+export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onCancel, onDirtyChange }: {
   character: Character
   independentId?: string
   path?: string
   entryId?: string
   onFinish?: (base: Character, change: SessionChange) => Promise<Character>
-  onSave: (base: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], play?: PlayState) => Promise<void>
-  onMigrate: (base: Character, request: PackMigrationRequest) => Promise<void>
+  onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState) => Promise<void>
   onCancel: (reload: boolean) => Promise<void>
   onDirtyChange: Change<boolean>
 }) {
@@ -401,37 +389,43 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
   const [original, setOriginal] = useState(sheet)
   const [draftPlay, setDraftPlay] = useState(character.play)
-  const [originalPacks] = useState(() => character.selectedPacks ?? [])
-  const [selectedPacks, setSelectedPacks] = useState(originalPacks)
-  const [installed, setInstalled] = useState<ContentPack[] | null>(null)
-  const [packsFailed, setPacksFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [artLoading, setArtLoading] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
-  const dirty = name !== base.name || sheet !== original || selectedPacks !== originalPacks || draftPlay !== base.play
-  const reviewedPacks = installed && reviewCharacterPacks(selectedPacks, sheetPackLocks(sheet), installed, bundledPackEnvironment)
+  const dirty = name !== base.name || sheet !== original || draftPlay !== base.play
   const independent = sheet.skills.find((skill): skill is IndependentSkill =>
     skill.function === 'Independent' && skill.id === independentId,
   )
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
-  const sheetTypes = sheetTypeOptions(installed ?? [], sheet.sheetType)
   const functions = entity ? skillFunctions.filter((kind) => kind !== 'Independent') : skillFunctions
   const names = useDraftNameOrder()
   const [search, setSearch] = useState('')
-  const [ledger, setLedger] = useState<'skills' | 'flaws'>('skills')
+  const newEntry = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!newEntry.current) return
+    const entry = document.getElementById(newEntry.current)
+    newEntry.current = null
+    if (entry instanceof HTMLDetailsElement) {
+      entry.open = true
+      entry.querySelector<HTMLInputElement>('input[required]')?.focus({ preventScroll: true })
+      entry.scrollIntoView({ block: 'start' })
+    }
+  }, [skills, flaws])
+  const [functionFilter, setFunctionFilter] = useState('')
+  const [ledger, setLedger] = useState<'skills' | 'flaws'>(() => flaws.some(flaw => flaw.id === entryId) ? 'flaws' : 'skills')
   useEffect(() => {
     if (!entryId) return
-    const entry = document.getElementById('build-skill-' + entryId)
+    const entry = document.getElementById('build-skill-' + entryId) ?? document.getElementById('build-flaw-' + entryId)
+    if (entryId === 'profile') document.getElementById('build-identity')?.focus()
     if (entry instanceof HTMLDetailsElement) { entry.open = true; entry.querySelector('summary')?.focus(); entry.scrollIntoView({ block: 'center' }) }
-  }, [entryId, installed])
+  }, [entryId])
 
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
-  const selected = reviewedPacks?.pickerPacks ?? []
   const bindings = {
     skills, tags: [...skills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
-    effects: state.effects, packs: selected, hasStamina: !independent,
+    effects: state.effects, hasStamina: !independent,
   }
   function updateSettings(state: EntityPlay) {
     setDraftPlay((current) => editEntity(current ?? emptyPlay(), independent?.id, () => state))
@@ -471,15 +465,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   }
 
   useEffect(() => {
-    let active = true
-    listInstalledPacks().then(
-      (packs) => { if (active) setInstalled(packs) },
-      () => { if (active) setPacksFailed(true) },
-    )
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
     onDirtyChange(dirty || artLoading)
     if (!dirty && !artLoading) return
     function warn(event: BeforeUnloadEvent) { event.preventDefault() }
@@ -494,7 +479,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     if (failure instanceof CharacterChangedError) {
       setConflict(true)
       setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
-    } else if (failure instanceof CharacterPackError) {
+    } else if (failure instanceof SheetValidationError) {
       setError(failure.message)
     } else {
       setError(fallback)
@@ -520,22 +505,9 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     setError('')
     setSaving(true)
     try {
-      await onSave(base, normalized, sheet, selectedPacks, draftPlay)
+      await onSave(base, normalized, sheet, draftPlay)
     } catch (failure) {
       reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function applyMigration(request: PackMigrationRequest) {
-    if (dirty || saving || conflict || artLoading) return
-    setError('')
-    setSaving(true)
-    try {
-      await onMigrate(base, request)
-    } catch (failure) {
-      reportSaveError(failure, 'Could not apply the migration. Try again.')
     } finally {
       setSaving(false)
     }
@@ -552,14 +524,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     }
   }
 
-  const layout = !independent && typeof sheet.sheetType === 'object' ? sheet.sheetType.definition.layout : undefined
-  const BuildEntry = layout ? Fragment : "div"
   const playDraft = draftPlay ?? emptyPlay()
-  const editRoot: EditEntity = (change) =>
-    setDraftPlay((current) => editEntity(current ?? emptyPlay(), undefined, change))
-  const conditions = { state, catalog: conditionChoices(installed ?? [], selectedPacks, sheet.sheetType), edit: editRoot, inBuild: true, targets: skillTargets(skills), bindings,
-    sources: [...skills, ...flaws].map(({ name }) => name), showStaticAddButtons: sheet.showStaticAddButtons === true }
-
   async function finish(apply: SessionChange) {
     if (!onFinish || saving) return
     setSaving(true)
@@ -576,45 +541,57 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       throw failure
     } finally { setSaving(false) }
   }
-  const marks = pendingImprovements(sheet, playDraft, installed ?? []).filter(mark => !independent || mark.owner === independent.id)
-  const improvements = <div className="panel sheet-fields"><h2>Improvements</h2>
+  const marks = pendingImprovements(sheet, playDraft).filter(mark => !independent || mark.owner === independent.id)
+  const improvements = <div className="panel sheet-fields" id="build-improvements" tabIndex={-1}><h2>Improvements</h2>
     {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
-    {!independent && <PlayCleanup actions="session" installed={installed ?? []} sheet={sheet} play={playDraft} revision={base.revision}
+    {!independent && <PlayCleanup actions="session" sheet={sheet} play={playDraft} revision={base.revision}
       onFinish={onFinish && finish} save={change => setDraftPlay(current => change(current ?? emptyPlay()))} />}
   </div>
   const searchList = <div className="build-ledger-tools"><div>{(['skills', 'flaws'] as const).map(kind =>
     <button type="button" key={kind} className="secondary-button" aria-pressed={ledger === kind} onClick={() => { setLedger(kind); setSearch('') }}>
       {kind === 'skills' ? 'Skills' : 'Flaws'} · {kind === 'skills' ? skills.length : flaws.length}</button>)}</div>
+    {ledger === 'skills' && skills.length > 1 && <label>Skill function<select value={functionFilter} onChange={event => setFunctionFilter(event.target.value)}>
+      <option value="">All functions</option>{functions.map(kind => <option key={kind}>{kind}</option>)}</select></label>}
     <label>Search {ledger === 'skills' ? 'Skills' : 'Flaws'}<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label></div>
-  const matches = (name: string) => !!layout || name.toLowerCase().includes(search.trim().toLowerCase())
+  const matches = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase())
   const activeSkillIds = new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, arranged, summaryFields }) => <section className="panel sheet-fields" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
-      {!layout && searchList}
+      <div id="build-entries" tabIndex={-1}>{searchList}</div>
       {fields}
-      {names.sort(skills.filter(contains).filter(s => matches(s.name))).map((skill) => (
-        <BuildEntry key={skill.id} {...(!layout && { className: 'build-entry' })}>
-          {!layout && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
-            blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
+      <button type="button" className="secondary-button" onClick={() => {
+        setSearch(''); setFunctionFilter('')
+        const id = crypto.randomUUID()
+        newEntry.current = 'build-skill-' + id
+        updateSkills([...skills, {
+          id, ...(listKey && { layoutList: listKey }), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
+        }])
+      }}>Add Skill</button>
+      {names.sort(skills.filter(contains).filter(s => matches(s.name) && (!functionFilter || s.function === functionFilter))).map((skill) => (
+        <div key={skill.id} className="build-entry">
+          <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
+            blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />
         <SkillFields skill={skill} sheet={sheet} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
           onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
           entryFields={entryFields(skill.id)} summary={summaryFields?.(skill.id)} nativeFields={nativeFields} arranged={arranged}
-        /></BuildEntry>
+        /></div>
       ))}
-      <button type="button" className="secondary-button" onClick={() => {
-        setSearch('')
-        updateSkills([...skills, {
-          id: crypto.randomUUID(), ...(listKey && { layoutList: listKey }), name: '', description: '', function: 'Action', total: null, buildPoints: null, tags: [],
-        }])
-      }}>Add Skill</button>
     </section>,
     flaws: ({ title, headingId, listKey, fields, entryFields, contains, nativeFields, summaryFields }) => <section className="panel sheet-fields" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
-      {!layout && searchList}
+      <div id="build-entries" tabIndex={-1}>{searchList}</div>
       {fields}
+      <button type="button" className="secondary-button" onClick={() => {
+        setSearch('')
+        const id = crypto.randomUUID()
+        newEntry.current = 'build-flaw-' + id
+        updateFlaws([...flaws, {
+          id, ...(listKey && { layoutList: listKey }), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
+        }])
+      }}>Add Flaw</button>
       {names.sort(flaws.filter(contains).filter(f => matches(f.name))).map((flaw) => (
         <FlawFields key={flaw.id} flaw={flaw} sheet={sheet} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
@@ -622,24 +599,11 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           entryFields={entryFields(flaw.id)} summary={summaryFields?.(flaw.id)} nativeFields={nativeFields}
         />
       ))}
-      <button type="button" className="secondary-button" onClick={() => {
-        setSearch('')
-        updateFlaws([...flaws, {
-          id: crypto.randomUUID(), ...(listKey && { layoutList: listKey }), name: '', description: '', flawPoints: null, magnitude: null, tags: [], bane: null,
-        }])
-      }}>Add Flaw</button>
-    </section>,
-    banes: (list) => layout && <Conditions {...conditions} kind="Bane" list={list} />,
-    boons: (list) => layout && <Conditions {...conditions} kind="Boon" list={list} />,
-    counters: (list) => layout && <section className="panel sheet-fields" aria-labelledby={list.headingId}>
-      <h2 id={list.headingId}>{list.title}</h2>
-      {list.fields}
-      <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} list={list} />
     </section>,
   }
 
   const editor = (
-    <TagLibrariesContext.Provider value={{ installed: installed ?? [], selected, bindings }}>
+    <TagLibrariesContext.Provider value={{ bindings }}>
     <form className="sheet-form" aria-busy={saving} onSubmit={save} onInvalid={(event) => {
       let details = (event.target as HTMLElement).closest('details')
       while (details) {
@@ -647,12 +611,18 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
         details = details.parentElement?.closest('details') ?? null
       }
     }}>
+      {path && <nav className="build-shortcuts" aria-label="Build tools">
+        {[[ledger === 'skills' ? 'Skill ledger' : 'Flaw ledger', 'build-entries'], ['Improvements', 'build-improvements'], ['Settings', 'settings-title'],
+          ...(!independent ? [['Identity', 'build-identity']] : [])].map(([label, id]) =>
+          <button key={id} type="button" onClick={() => {
+            const destination = document.getElementById(id)
+            destination?.focus({ preventScroll: true })
+            destination?.scrollIntoView({ block: 'start' })
+          }}>{label}</button>)}
+      </nav>}
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView layout={layout} sections={layout ? undefined : ['character:profile', 'enemy', 'universal', ledger, 'identity', 'art', 'settings']} mode="build" scope={sheetTypeKey(sheet.sheetType)} sheet={sheet} state={state} lists={lists}
-          onChange={(field, value, entryId) => setSheet((current) => ({
-            ...current, layoutValues: setLayoutValue(current.layoutValues, sheetTypeKey(current.sheetType), field.id, value, entryId),
-          }))} standard={{
-        identity: (nativeFields) => !independent && <section className="panel sheet-fields" aria-label="Character details">
+        <SheetLayoutView sections={['character:profile', 'enemy', 'universal', ledger, 'identity', 'art', 'settings']} lists={lists} standard={{
+        identity: (nativeFields) => !independent && <section className="panel sheet-fields" id="build-identity" tabIndex={-1} aria-label="Character details">
           <NativeFields section="identity" mode="build" settings={nativeFields} views={{
             name: (label) => <label>{label ?? `${sheetTypeName(sheet.sheetType)} Name`}
               <input required value={name} onChange={(event) => setName(event.target.value)} />
@@ -674,7 +644,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
             <div className="panel sheet-fields">
               <h3>Health</h3>
-              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent, installed ?? []), sheet, 'display').total ?? '—'}</strong></p>
+              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
               <p className="sheet-note">Health comes from the parent Build.</p>
             </div>
             <div className="panel sheet-fields">
@@ -708,22 +678,8 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
             </section>
           </>
         ),
-        trackers: (nativeFields) => layout && <PlayControls mode="build" settings={nativeFields} state={state} play={playDraft} enemy={isEnemy(sheet.sheetType)}
-          thresholds={effectiveThresholds(state,
-            modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, state.effects, conditionCatalogKey),
-            modifiedTotal(sheetUniversalTotal(sheet, 'stamina'), { id: 'stamina', universal: true }, state.effects, conditionCatalogKey), sheet, 'display')}
-          independent={false} autonomous={false} edit={editRoot} editParent={editRoot} />,
-        wealth: (nativeFields) => layout && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
-          <NativeFields section="wealth" mode="build" settings={nativeFields} views={{
-            wealth: (label) => <PlayNumber label={label ?? 'Wealth'} value={playDraft.wealth ?? 0}
-            onChange={(wealth) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth }))}
-            onStep={(delta) => setDraftPlay((current) => ({ ...(current ?? emptyPlay()), wealth: stepValue(current?.wealth ?? 0, delta) }))} />,
-          }} />
-        </section>,
-        cleanup: layout && <PlayCleanup onFinish={onFinish && finish} play={playDraft} sheet={sheet} installed={installed ?? []} revision={character.revision}
-          save={(change) => setDraftPlay((current) => change(current ?? emptyPlay()))} />,
         settings: (nativeFields) => <section className="panel sheet-fields" aria-labelledby="settings-title">
-          <h2 id="settings-title">Settings</h2>
+          <h2 id="settings-title" tabIndex={-1}>Settings</h2>
           <NativeFields section="settings" mode="build" settings={nativeFields} views={{
             type: (label) => !independent && <label>{label ?? 'Sheet Type'}
             <select value={sheetTypeOptionKey(sheet.sheetType)} onChange={(event) => {
@@ -735,13 +691,10 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               setSheet(next)
             }}>
               {[...sheetTypes].map(([key, type]) => <option key={key} value={key}>
-                {sheetTypeName(type)}{typeof type === 'object' ? ` · ${type.packId} ${type.contentVersion}` : ''}
+                {sheetTypeName(type)}
               </option>)}
             </select>
           </label>,
-            packs: (label) => !independent && <CharacterPackSelection title={label} selected={selectedPacks} installed={installed} loadFailed={packsFailed}
-              issues={reviewedPacks?.issues ?? []} onChange={setSelectedPacks} sheet={sheet} play={base.play}
-              migration={{ characterId: base.id, revision: base.revision, canApply: !dirty && !conflict && !artLoading, onApply: applyMigration }} />,
             defeat: (label) => <>
               <PlayNumber live label={label ?? 'Defeat Threshold Override'} value={state.defeatThreshold}
                 onChange={(defeatThreshold) => updateSettings({ ...state, defeatThreshold })} />
@@ -760,7 +713,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
                 else setSheet({ ...sheet, showStaticAddButtons })
               }} />,
           }} defaults={(draw) => <>
-            {draw('type')}{draw('packs')}
+            {draw('type')}
             <details className="sheet-item">
               <summary>Optional Overrides</summary>
               <div className="sheet-fields">
@@ -778,16 +731,16 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
                   onChange={(autonomousOverride) => updateEntity({ ...entity, autonomousOverride })} />}
               </>}
                 {draw('static')}
-                {!layout && <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} />}
+                <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} />
               </div>
             </details>
           </>} />
         </section>,
         }} />
-        {!layout && improvements}
+        {improvements}
       </fieldset>
       {error && <p role="alert" className="notice">{error}</p>}
-      <div className="backup-actions">
+      <div className="backup-actions build-savebar"><small>{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
         <button className="primary-button" disabled={saving || conflict || artLoading}>{saving ? 'Saving…' : 'Save Sheet'}</button>
         <button type="button" className="secondary-button" disabled={saving} onClick={discard}>
           {dirty || conflict ? 'Discard Draft' : 'Cancel'}

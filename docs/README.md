@@ -25,7 +25,7 @@ The deployment workflow builds the app from `main`, runs the project checks, and
 
 Use **Export character** on a character page or **Export library** under **Backups**, then keep the JSON file outside browser storage. Choose a backup file in **Backups** to preview what will be restored. Matching character IDs import as copies by default. To replace a saved character, select it explicitly and use **Export saved version** if you want a separate copy first.
 
-Backups include character sheets, Play state, pack selections, and the available local packs those characters use. The current exporter writes backup schema 18. The reader accepts schemas 1–18. Embedded packs and their exact dependencies have been supported since schema 7. Single-character exports carry the sheet and its Play state. Library exports can also include folders and sheet placement. Restore previews any embedded packs and adds those packs and the characters together. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
+Backups include character sheets, saved Tag snapshots and Play state. Library exports also include folders and sheet placement. The exporter writes schema 18. The reader accepts schemas 1–18 for standard Character and Enemy sheets. Restore skips older standalone pack definitions and selections. Files over 32 MiB are rejected. For a larger library, export individual characters. Export and restore work offline.
 
 ## Tabletop playtest
 
@@ -39,7 +39,7 @@ On the phone you plan to use at the table, open the test build once and wait for
 - [ARCHITECTURE.md](ARCHITECTURE.md): approved manual-first architecture and implementation sequence.
 - [ROADMAP.md](ROADMAP.md): incremental implementation and acceptance criteria.
 - [RULES_REVIEW.md](RULES_REVIEW.md): initial questions, examples and regression-test targets; not new rules.
-- [TAG_LIBRARY.md](TAG_LIBRARY.md): proposed Tag catalog, data packs, versioning, editor and implementation requirements.
+- [TAG_LIBRARY.md](TAG_LIBRARY.md): Tag reference, versioning and manual customization.
 - [packages/data/README.md](../packages/data/README.md): official Tag and condition catalogs and contributor workflow.
 - [Original setup and Phase 0 brief](archive/START_HERE.md)
 

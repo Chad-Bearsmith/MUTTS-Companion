@@ -130,15 +130,49 @@ test('invalid files and stale previews leave the whole library intact', async ({
   expect(result.characters.map(({ name }) => name)).toEqual(['Newer saved name'])
 })
 
-test('the v.39 Ally backup restores offline with its custom layout, pack and Independent state', async ({ page, context }) => {
+test('a backup with unsupported sheet types leaves the library intact', async ({ page, context }) => {
   const file = await readFile('tests/fixtures/backups/v18-ally.json', 'utf8')
-  const original = JSON.parse(file)
   await readyOffline(page, context, '/')
   await select(page, file)
+  await expect(page.getByRole('alert')).toContainText('custom sheet types')
+  await expect(page.getByRole('button', { name: 'Restore Backup', exact: true })).toHaveCount(0)
+})
+
+test('an older backup restores its sheets offline without installing its bundled definitions', async ({ page, context }) => {
+  await readyOffline(page, context, '/')
+  await create(page, 'Scout')
+  const original = await download(page, 'Export')
+  await library(page)
+  const pack = JSON.parse(await readFile('../../packages/core/tests/fixtures/content-pack.json', 'utf8'))
+  const { packId, contentVersion, rulesRevision } = pack.manifest
+  const pin = { packId, contentVersion, rulesRevision }
+  const record = structuredClone(original.characters[0])
+  record.id = '46ae4173-cb8b-46df-9b5d-f985fa8c5f72'
+  record.name = 'Earlier sheet'
+  record.selectedPacks = [pin]
+  record.packLocks = [pin]
+  record.sheet.skills.push({
+    id: '43596654-dae7-4cb3-937e-c06525f447ce', name: 'Fieldcraft', description: '', function: 'Expertise',
+    total: 40, buildPoints: 40, tags: [{
+      id: '204b6e33-b03f-4505-95a3-364f4514ca7b', label: 'Field notes', category: 'Unique', variables: [],
+      reference: { ...pin, definitionId: pack.tags[0].id, snapshot: {
+        label: pack.tags[0].label, description: 'A saved rule.', section: 'Notes', printedCost: '0 BP', attribution: 'Table',
+      } },
+    }],
+  })
+  await select(page, { ...original, contentPacks: [pack], characters: [record] })
   await page.getByRole('button', { name: 'Restore Backup', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Restored 1 character.' })).toBeVisible()
-  await page.reload()
-  const restored = await download(page, 'Export Library')
-  expect(restored.characters).toEqual(original.characters)
-  expect(restored.contentPacks).toEqual(original.contentPacks)
+  await page.getByRole('link', { name: record.name, exact: true }).click()
+  await page.getByRole('link', { name: 'Expertise', exact: true }).click()
+  await page.locator('.skill-card summary').click()
+  await expect(page.getByText('A saved rule.', { exact: true })).toBeVisible()
+  const exported = await download(page, 'Export')
+  expect(exported.characters[0].sheet).toEqual(record.sheet)
+  expect(exported.characters[0].selectedPacks).toBeUndefined()
+  expect(exported.contentPacks).toBeUndefined()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(page.getByText('Content Packs', { exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons'])
 })

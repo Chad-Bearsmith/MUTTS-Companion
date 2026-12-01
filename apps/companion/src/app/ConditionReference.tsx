@@ -1,3 +1,4 @@
+import { ReferenceGroup } from './ReferenceGroup'
 import { useState } from 'react'
 import { conditionKinds, findConditions } from '@mutts/core/library/condition-reference'
 import type { ConditionKind } from '@mutts/core/library/condition-reference'
@@ -12,21 +13,12 @@ export function ConditionReference() {
   const results = alphabetical(findConditions(conditions, query, kind), ({ label }) => label)
 
   return (
-    <section className="sheet-fields" aria-labelledby="condition-reference-title">
+    <section className="sheet-fields reference-desk" aria-labelledby="condition-reference-title">
       <div className="section-title">
         <h2 id="condition-reference-title">Banes &amp; Boons</h2>
         <span>Reference {contentVersion}</span>
       </div>
-      <details className="sheet-item">
-        <summary>Bane &amp; Boon Rules</summary>
-        <div className="sheet-fields">
-          <ul className="reference-rules">
-            {rules.map((rule) => <li key={rule}>{rule}</li>)}
-          </ul>
-          <p className="sheet-note">Source section · Banes &amp; Boons</p>
-        </div>
-      </details>
-      <div className="panel sheet-fields">
+      <div className="reference-workspace"><aside className="panel sheet-fields catalog-filter">
         <SuggestInput label="Search Banes & Boons" value={query} onChange={setQuery}
           choices={textSuggestions(findConditions(conditions, '', kind).map(({ label }) => label))} />
         <label>Condition Type
@@ -37,16 +29,24 @@ export function ConditionReference() {
             {conditionKinds.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
-      </div>
+      {Boolean(query || kind) && <button type="button" className="text-button" onClick={() => { setQuery(''); setKind('') }}>Clear filters</button>}
+      </aside><div className="reference-results">
+      <details className="sheet-item">
+        <summary>Bane &amp; Boon Rules</summary>
+        <div className="sheet-fields">
+          <ul className="reference-rules">
+            {rules.map((rule) => <li key={rule}>{rule}</li>)}
+          </ul>
+          <p className="sheet-note">Source section · Banes &amp; Boons</p>
+        </div>
+      </details>
       <p className="sheet-note" role="status">{results.length} {results.length === 1 ? 'condition found' : 'conditions found'}</p>
       {conditionKinds.map((groupKind) => {
         const entries = results.filter((condition) => condition.kind === groupKind)
         if (!entries.length) return null
         const heading = groupKind === 'Bane' ? 'Banes' : 'Boons'
-        const headingId = `reference-${heading.toLowerCase()}`
         return (
-          <section className="sheet-fields reference-group" key={groupKind} aria-labelledby={headingId}>
-            <h3 className="section-heading" id={headingId}>{heading}</h3>
+          <ReferenceGroup title={heading} key={groupKind} count={entries.length} filtered={Boolean(query || kind)}>
             {entries.map((condition) => (
               <details className="sheet-item" key={condition.id}>
                 <summary>{condition.label} · {condition.kind}</summary>
@@ -56,9 +56,10 @@ export function ConditionReference() {
                 </div>
               </details>
             ))}
-          </section>
+          </ReferenceGroup>
         )
       })}
+      </div></div>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, PointerEvent, Ref } from 'react'
 import type { Character } from '@mutts/core/domain/character'
@@ -24,6 +25,7 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
   const openKey = 'mutts-library-expanded/' + tab
   const [open, setOpen] = useState<string[]>(() => {
     try {
@@ -37,6 +39,9 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
   const gesture = useRef<{ id: string; x: number; y: number; moved: boolean; clientX: number; clientY: number; frame?: number } | null>(null)
   const current = libraryNodes(folders, sheets, tab)
   const nodes = draft?.nodes ?? current
+  const query = draft ? '' : search.trim().toLocaleLowerCase()
+  const matching = nodes.filter(node => node.kind === 'sheet' && node.name.toLocaleLowerCase().includes(query))
+  const sheetById = new Map(sheets.map(sheet => [sheet.id, sheet]))
   const revisions = () => new Map(sheets.map(({ id, revision }) => [id, revision]))
   const browsing = !draft && !busy
   const dirty = !!draft && draft.nodes !== draft.before
@@ -190,16 +195,18 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
             ? `Permanently delete ${prompt.node.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`
             : `Permanently delete ${prompt.node?.name}?`}</p>}
       <div className="inline-actions">
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
         <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
       </div>
     </form>
   }
 
   function renderRows(parent: string | null, depth = 0) {
-    return childrenOf(nodes, parent).map((node) => {
+    return (query ? matching : childrenOf(nodes, parent)).map((node) => {
       const { id, kind, name, folderId } = node
       const isFolder = kind === 'folder'
       const expanded = open.includes(id)
+      const sheet = sheetById.get(id)
       const active = target?.anchor === id ? target.position : undefined
       return <li key={id} className="library-node">
         <div className="library-row" data-library-drop={id} data-kind={kind} data-nested={depth > 0 || undefined} data-target={active}
@@ -217,9 +224,13 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
           >⠿</button>}
           {isFolder ? <button type="button" className="library-item" aria-expanded={expanded} onClick={() =>
             setOpen((ids) => expanded ? ids.filter((id) => id !== node.id) : [...ids, node.id])
-          }><span aria-hidden="true">{expanded ? '▾' : '▸'} </span>{name}</button> : draft
+          }><SheetIcon name="Folder" /> {name}<span aria-hidden="true"> {expanded ? '▾' : '▸'}</span></button> : draft
             ? <span className="library-item">{name}</span>
-            : <a className="library-item" href={`#/character/${id}`}>{name}</a>}
+            : <a className="library-item sheet-record" aria-label={name} href={`#/character/${id}`}>
+              {sheet?.sheet?.art ? <img src={sheet.sheet.art} alt="" /> : <span className="record-icon"><SheetIcon name="Details" /></span>}
+              <span><b>{name}</b><small>{query && folderId && nodes.find(node => node.id === folderId)?.name + ' · '}
+                {sheet?.sheet?.skills.length ?? 0} Skills · {sheet?.sheet?.flaws.length ?? 0} Flaws</small></span>
+            </a>}
           {browsing && <button type="button" className="secondary-button library-kebab" aria-label={`Actions for ${name}`}
             aria-expanded={menu === id} onClick={() => { setPrompt(null); setMenu(menu === id ? null : id) }}>⋮</button>}
         </div>
@@ -245,18 +256,8 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
     })
   }
 
-
   return <section className="library" aria-label="Your Library" ref={headingRef} tabIndex={-1}>
-    <div className="library-outline">
-      {draft && <>
-        <p className="sheet-note">Drag a handle or select it to see placement buttons.</p>
-        <button type="button" className="secondary-button library-root-drop" data-library-drop="" data-target={target?.anchor === null ? 'inside' : undefined}
-          onClick={() => { if (selection) drop(selection, { anchor: null, position: 'inside' }) }}>Place at Top Level</button>
-        <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
-      </>}
-      {nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
-        <p className="empty-state">Create a sheet to add it to this library.</p>}
-    </div>
+    <header className="collection-head"><h2>{draft ? 'Organize sheets' : 'Saved sheets'}</h2>
     <div className="inline-actions library-toolbar">
       {draft ? <>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
@@ -265,10 +266,23 @@ export function LibraryTree({ tab, sheets, folders, headingRef, onSave, onDirtyC
         <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
           onClick={() => togglePrompt({ action: 'add' })}>New Folder</button>
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
-          setMenu(null); setPrompt(null); setError('')
+          setMenu(null); setPrompt(null); setError(''); setSearch('')
           setDraft({ before: current, nodes: current, revisions: revisions() })
         }}>Organize</button>
       </>}
+    </div>
+    </header>
+    {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search">Find a sheet<input type="search" value={search}
+      onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}
+    <div className="library-outline">
+      {draft && <>
+        <p className="sheet-note">Drag a handle or select it to see placement buttons.</p>
+        <button type="button" className="secondary-button library-root-drop" data-library-drop="" data-target={target?.anchor === null ? 'inside' : undefined}
+          onClick={() => { if (selection) drop(selection, { anchor: null, position: 'inside' }) }}>Place at Top Level</button>
+        <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
+      </>}
+      {query && !matching.length ? <p className="empty-state">No matching sheets.</p> : nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
+        <p className="empty-state">Create a sheet to add it to this library.</p>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
     {prompt && !prompt.node && renderPrompt()}

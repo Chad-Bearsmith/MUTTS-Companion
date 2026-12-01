@@ -2,7 +2,6 @@ import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { endScene, endSession } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
-import type { ContentPack } from '@mutts/core/library/content-pack'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
@@ -20,8 +19,8 @@ export function cleanupPlay(play: PlayState, sheet: CharacterSheet, endingSessio
 }
 
 // Skill Improvement, including the Passive Skill's invested Magnitude BP and remainder.
-function skillValues(skill: Skill, sheet: CharacterSheet, packs: readonly ContentPack[]) {
-  const cost = skillCost(coreReference, skill, packs)
+function skillValues(skill: Skill, sheet: CharacterSheet) {
+  const cost = skillCost(coreReference, skill)
   const base = skillBase(skill, cost, sheet)
   const target = skill.function === 'Passive' && base.magnitude !== null && base.remainder !== null
     ? base.magnitude * 5 + base.remainder : base.total
@@ -29,7 +28,7 @@ function skillValues(skill: Skill, sheet: CharacterSheet, packs: readonly Conten
     manual: cost.total === null }
 }
 
-export function pendingImprovements(sheet: CharacterSheet, play: PlayState, packs: readonly ContentPack[]) {
+export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
   const entries = [{ owner: '', state: play.root }, ...play.independent.map(({ id, state }) => ({ owner: id, state }))]
   return entries.flatMap(({ owner, state }) => {
     const parent = sheet.skills.find(skill => skill.id === owner)
@@ -39,7 +38,7 @@ export function pendingImprovements(sheet: CharacterSheet, play: PlayState, pack
       const skill = skills.find(s => s.id === skillId)
       if (!universal && (!skill || skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement')))) return []
       const name = universal ? universal === 'health' ? 'Health' : 'Stamina' : skill!.name
-      const target = universal ? sheetUniversalTotal(sheet, universal) : skillValues(skill!, sheet, packs).target
+      const target = universal ? sheetUniversalTotal(sheet, universal) : skillValues(skill!, sheet).target
       return [{ key: JSON.stringify([owner, skillId]), owner, skillId, label: parent ? parent.name + ' · ' + name : name, target }]
     })
   })
@@ -51,7 +50,7 @@ function awardSkill(sheet: CharacterSheet, owner: string, id: string) {
   return { list, skill: list?.find(skill => skill.id === id) }
 }
 
-export function applyAward(sheet: CharacterSheet, owner: string, id: string, gain: number, packs: readonly ContentPack[], draft = sheet) {
+export function applyAward(sheet: CharacterSheet, owner: string, id: string, gain: number, draft = sheet) {
   if (!Number.isSafeInteger(gain) || gain < 0) throw new Error('Enter a nonnegative whole BP gain.')
   if (gain === 0) return
   function add(before: number) {
@@ -71,7 +70,7 @@ export function applyAward(sheet: CharacterSheet, owner: string, id: string, gai
     saved.list.push(skill)
     if (!isCharacterSheet(sheet)) throw new Error('Complete the new marked Skill before applying its BP.')
   }
-  const { before, manual } = skillValues(skill, sheet, packs)
+  const { before, manual } = skillValues(skill, sheet)
   // Legacy manual sheets may have a saved total but no reconstructible investment.
   const legacy = manual && before === null && (skill.function === 'Passive' ? skill.magnitude !== null : skill.total !== null)
   if (!legacy) skill.buildPoints = add(before ?? 0)

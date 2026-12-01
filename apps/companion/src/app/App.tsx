@@ -1,11 +1,9 @@
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
-import { sheetTypeName, sheetTypeOptionKey, sheetTypePlural } from '@mutts/core/domain/sheet-type'
+import { sheetTypeName, sheetTypePlural } from '@mutts/core/domain/sheet-type'
 import type { SheetType } from '@mutts/core/domain/sheet-type'
-import type { ContentPack } from '@mutts/core/library/content-pack'
-import { listInstalledPacks } from '../storage/content-packs'
-import { libraryHref, librarySheetTypes, sheetTypeOptions } from './sheet-types'
+import { libraryHref, sheetTypes as types } from './sheet-types'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
@@ -14,9 +12,9 @@ import { emptyPlay } from '@mutts/core/domain/play'
 import { emptySheet } from '@mutts/core/domain/sheet'
 import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
-import type { CharacterSheet, IndependentSkill, PackLock } from '@mutts/core/domain/sheet'
-import type { PackMigrationRequest } from '../library/pack-migration'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, migrateCharacterPack, saveCharacter, saveCustomField, savePlay } from '../storage/characters'
+import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, savePlay } from '../storage/characters'
+import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { CharacterActions, PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
@@ -25,8 +23,6 @@ import { OfflineStatus } from './OfflineStatus'
 
 const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
 const characterRoute = '#/character/'
-const helpTitle = 'Companion: Rules & Help'
-const systemTitle = 'Companion: Library & Content'
 
 function locationHash() {
   return window.location.hash
@@ -92,8 +88,6 @@ function NewCharacterForm({ type, onSave }: { type?: SheetType; onSave: (name: s
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
   const [folders, setFolders] = useState<LibraryFolder[]>([])
-  const [packs, setPacks] = useState<ContentPack[]>([])
-  const [packRefresh, setPackRefresh] = useState(0)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const draftPending = useRef(false)
@@ -101,7 +95,7 @@ export function App() {
   const onDirtyChange = useCallback((dirty: boolean) => { draftPending.current = dirty }, [])
   const updateBlockReason = useCallback(() => {
     if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
-    if (draftPending.current) return 'Save or discard your Build or Organize changes before updating.'
+    if (draftPending.current) return 'Save or discard your draft before updating.'
     return null
   }, [])
   const subscribeToLocation = useCallback((listener: () => void) => {
@@ -122,7 +116,6 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === hash)?.href
   const isIndependentRoute = route === 'independent'
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
-  const types = librarySheetTypes(packs, characters ?? [], folders)
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = types.get(libraryKey)
   const libraryName = sheetTypeName(libraryType)
@@ -135,7 +128,7 @@ export function App() {
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLElement>(null)
   const ready = characters !== null || loadError
-  const pageTitle = systemPage ? systemTitle : isReference ? helpTitle
+  const pageTitle = systemPage ? 'Reference' : isReference ? 'Rules & help'
     : activeId ? independent?.name ?? (isIndependentRoute ? 'Independent Skill' : active?.name ?? 'Character')
       : loadError ? 'Library Unavailable' : null
 
@@ -147,12 +140,6 @@ export function App() {
     )
     return () => { disposed = true }
   }, [loadAttempt])
-
-  useEffect(() => {
-    let active = true
-    listInstalledPacks().then((records) => { if (active) setPacks(records) }, () => {})
-    return () => { active = false }
-  }, [hash, packRefresh])
 
   useEffect(() => {
     if (ready) heading.current?.focus()
@@ -202,23 +189,17 @@ export function App() {
     }
   }
 
-  async function save(record: Character, name: string, sheet: CharacterSheet, selectedPacks: PackLock[], play?: PlayState) {
-    updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, selectedPacks, play))])
+  async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState) {
+    updateLibrary([await trackSave(() => saveCharacter(record, name, sheet, play))])
     draftPending.current = false
     navigate(sheetPath)
   }
 
   async function finishSession(record: Character, apply: SessionChange) {
     const { sheet, play } = apply(record.sheet ?? emptySheet(), record.play ?? emptyPlay())
-    const updated = await changeLibrary(() => saveCharacter(record, record.name, sheet, record.selectedPacks ?? [], play))
+    const updated = await changeLibrary(() => saveCharacter(record, record.name, sheet, play))
     updateLibrary([updated])
     return updated
-  }
-
-  async function migrate(record: Character, request: PackMigrationRequest) {
-    updateLibrary([await trackSave(() => migrateCharacterPack(record, request))])
-    draftPending.current = false
-    navigate(sheetPath)
   }
 
   async function closeBuild(record: Character, reload: boolean) {
@@ -252,14 +233,22 @@ export function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a href={editing && canOpen ? undefined : "#/"} className="brand">
+          <a href="#/" className="brand">
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
+        <nav className="app-nav" aria-label="Companion">
+          <div>{[
+            { href: '#/', label: 'Sheets', icon: 'Library', active: !isReference && !systemPage },
+            { href: '#/system', label: 'Reference', icon: 'Expertise', active: !!systemPage },
+            { href: '#/help', label: 'Rules & help', icon: 'Help', active: isReference },
+          ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
+            <SheetIcon name={item.icon} />{item.label}</a>)}</div>
+        </nav>
       </header>
-      <main className={canOpen ? "layout sheet-desk" : "layout"}>
+      <main className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
         {activeId && (!editing || !canOpen) && (
           <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
@@ -282,16 +271,13 @@ export function App() {
           editing ? (
             <Suspense fallback={<p role="status">Opening Build…</p>}>
               <BuildSheet key={sheetPath} path={sheetPath} entryId={isIndependentRoute ? independentEntry : independentId} character={active} independentId={independent?.id}
-                onFinish={finishSession} onSave={save} onMigrate={migrate} onDirtyChange={onDirtyChange}
+                onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 onCancel={(reload) => closeBuild(active, reload)} />
             </Suspense>
           ) : (
             <>
               <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 onFinish={async apply => { await finishSession(active, apply) }}
-                onLayoutChange={async (field, value, entryId) => {
-                  updateLibrary([await changeLibrary(() => saveCustomField(active.id, sheetTypeOptionKey(active.sheet?.sheetType), field, value, entryId))])
-                }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
                 }}
@@ -305,34 +291,33 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
+            <header className="page-heading"><h1>Sheet library</h1>
+              {characters.length > 0 && <button type="button" className="primary-button new-sheet-shortcut"
+                onClick={() => document.getElementById('character-name')?.focus()}>New {libraryName}</button>}
+            </header>
             <nav className="system-nav library-tabs" aria-label="Sheet libraries">
               {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
                 aria-current={libraryKey === key ? 'page' : undefined}>{sheetTypePlural(type)}</a>)}
             </nav>
-            <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} headingRef={heading}
+            <div className="library-workspace"><LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders} headingRef={heading}
               onDirtyChange={onDirtyChange} onSave={async (before, after, revisions) => {
-                const result = await changeLibrary(() => saveOrganization(libraryKey, libraryType, before, after, revisions))
+                const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
                 setFolders(result.folders)
                 setCharacters(result.sheets)
               }} />
-            <section className="panel library-create" aria-labelledby="create-title">
+            <div className="library-tools"><section className="panel library-create" aria-labelledby="create-title">
               <h2 id="create-title">New {libraryName}</h2>
-              {sheetTypeOptions(packs).has(sheetTypeOptionKey(libraryType))
-                ? <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
-                : <p className="sheet-note">Install this sheet type’s Content Pack to create another sheet.</p>}
+              <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} />
             </section>
             <Backups onRestore={({ records, folders }) => {
               updateLibrary(records)
               setFolders(folders)
-              setPackRefresh((current) => current + 1)
-            }} />
+            }} /></div></div>
           </>
         )}
       </main>
       <footer className="site-footer">
         <nav className="footer-links" aria-label="Reference">
-          <a href="#/help">{helpTitle}</a>
-          <a href="#/system">{systemTitle}</a>
           <a className="footer-rulebook" href="https://docs.google.com/document/d/1-6kdlDALGNzKrOguzxKeVZMQhvBGUXS4QPWreO-lFTw/edit?usp=sharing">
             MUTTS - Modular Universal Tag-based Tabletop System
           </a>
