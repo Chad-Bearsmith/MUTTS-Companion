@@ -136,6 +136,7 @@ export async function adjustTracker(doc,id,delta) {
 
 export async function setImprovement(doc,skill,status) {
   requireOwner(doc)
+  if((doc.actor ?? doc).type==='enemy')return
   const stored = JSON.parse(doc.system.portable)
   const state = storedState(doc,stored)
   if(status==='pending' && state.improvement.some(m=>m.skillId===skill.id))return

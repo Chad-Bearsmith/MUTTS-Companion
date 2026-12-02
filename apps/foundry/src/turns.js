@@ -140,7 +140,7 @@ function reminder(t,dialog){
           if(doc===actor)return universalRoll(record.sheet,state,'health',context)
           const entry=readItem(doc).entry
           const base=skillBase(entry,skillCost(library,entry),record.sheet).total
-          return {base,profile:rollProfile(entry,record.play.root),...adjusted(base,{id:'health',universal:true,tags:entry.tags},state.effects,context)}
+          return {base,profile:rollProfile(entry,record.play.root,record.sheet.sheetType),...adjusted(base,{id:'health',universal:true,tags:entry.tags},state.effects,context)}
         },false,actor,undefined,doc,{key:taskKey,turn:{combat:t.combat,actor:t.actor,combatant:t.combatant,round:t.round,type:t.type},validate:()=>{
           const combatant=validate()
           if(!currentScope(doc).state.defeated || locked(doc))throw new Error('Recovery is unavailable.')

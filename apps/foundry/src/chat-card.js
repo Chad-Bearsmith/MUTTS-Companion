@@ -7,7 +7,9 @@ import { conditionBinding } from './conditions.js'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { reference } from './exchange.ts'
 
-export function rollProfile(entry, state) {
+import { isEnemy } from '@mutts/core/domain/sheet-type'
+
+export function rollProfile(entry, state, sheetType) {
   const tags = entry.tags ?? []
   const defs = tags.map(tag => findLinkedTag(reference,tag))
   const effects = [], costs=[]
@@ -46,7 +48,7 @@ export function rollProfile(entry, state) {
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
     innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
-    improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
+    improvement:isEnemy(sheetType) ? null : defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }
 

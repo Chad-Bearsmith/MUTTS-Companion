@@ -1,3 +1,4 @@
+import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {alphabetical,entryTags} from './skill-tags.js'
 import { rollProfile } from './chat-card.js'
 import { characterBudget, enemyBudget } from '@mutts/core/library/build-profile'
@@ -15,11 +16,12 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
   const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
-  const inspect = context => ({profile:rollProfile(entry,state),base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
+  const inspect = context => ({profile:rollProfile(entry,state,sheet.sheetType),base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
     independent ? independentEffects : state.effects,context)})
   const result = fixed ? null : inspect()
   const breakdown = fixed ? cost.result ?? cost.message :
     ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')
+  const showImprovement = !isEnemy(sheet.sheetType)
   const mark = state.improvement.find(m => m.skillId === entry.id)
   return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
@@ -28,7 +30,7 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
     spend:editable && !fixed && !independent && !result?.profile?.costs?.some(c=>c.kind==='ap') ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
     tags:entryTags(entry).map(tag =>
       flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(tag)),
-    trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
+    showImprovement, trackImprovement:showImprovement && editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending', counters:state.trackers.filter(t => t.skillId === entry.id) }
 }
 
@@ -58,7 +60,7 @@ export function railView(doc,record,state,entry) {
 
 export function universalRoll(sheet,state,id,context) {
   const base = sheetUniversalTotal(sheet,id)
-  return {profile:rollProfile({id},state),base,...adjusted(base,{id,universal:true},state.effects,context)}
+  return {profile:rollProfile({id},state,sheet.sheetType),base,...adjusted(base,{id,universal:true},state.effects,context)}
 }
 
 export function actorView(actor, editable) {

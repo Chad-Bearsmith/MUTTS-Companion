@@ -1,4 +1,5 @@
 // Skill Improvement, Improving & Upgrading a Passive Skill, and Companion PlayCleanup.
+import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { endScene, endSession } from '@mutts/core/domain/play'
 import { skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
@@ -16,6 +17,7 @@ export function sessionScopes(sheet,current) {
 }
 
 export function improvementPlan(sheet,play,scopes) {
+  if(isEnemy(sheet.sheetType))return []
   const planned=[]
   for(const {owner,state,skills} of scopes){
     const seen=new Set(state.improvement.filter(m=>m.status==='resolved').map(m=>m.skillId))

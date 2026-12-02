@@ -76,12 +76,12 @@ Hooks.on('preCreateItem', item => {
   }
 })
 Hooks.on('renderActorDirectory', (_app, element) => {
-  if (!CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user) || element.querySelector('[data-mutts-import]')) return
+  const footer = element.querySelector('.directory-footer')
+  if (!footer || footer.querySelector('[data-mutts-import]') || !CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)) return
   const control = importButton()
   control.dataset.muttsImport = ''
-  const parent = element.querySelector('.directory-header') ?? element
-  parent.append(control)
-  if(globalThis.game.user.isGM)parent.append(fileButton('Import Companion Library',libraryImport),button('Export Companion Library',libraryExport))
+  footer.append(control)
+  if (globalThis.game.user.isGM) footer.append(fileButton('Import Companion Library',libraryImport),button('Export Companion Library',libraryExport))
 })
 
 registerCards()

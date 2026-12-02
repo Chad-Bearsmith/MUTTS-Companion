@@ -15,6 +15,7 @@ function overview(heading,editable,cards,state,skills,pools,extra) {
 }
 export function actorBuild(view,editable) {
   const {sheet,play}=view.record
+  const showImprovement=view.kind!=='Enemy'
   const selectors=view.kind==='Enemy' ? [
     selector('Enemy tier','sheet.enemyProfile.tier',enemyTiers,sheet.enemyProfile?.tier ?? 'Basic'),
     selector('Threat','sheet.enemyProfile.threat',enemyThreats,sheet.enemyProfile?.threat ?? 'Foe'),
@@ -25,9 +26,9 @@ export function actorBuild(view,editable) {
   const skills=view.universals.map(stat=>{
     const mark=play.root.improvement.find(m=>m.skillId===stat.id)
     return {...stat,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
-      trackImprovement:editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
+      showImprovement,trackImprovement:showImprovement && editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
   })
-  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{selectors,over:b?.overBudget})
+  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{showImprovement,selectors,over:b?.overBudget})
 }
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
@@ -36,7 +37,7 @@ export function independentBuild(entry,health,parentCard,cards,state,editable) {
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:invested,caption:'BP invested'},
     {name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
-  ],{independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
+  ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
 }
 
 // Keep rapid edits in order and patch only the chosen path on the latest portable record.

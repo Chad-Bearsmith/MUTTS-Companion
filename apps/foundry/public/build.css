@@ -46,3 +46,5 @@
 
 .mutts-desk .build-study input::placeholder {color:revert;opacity:1}
 .build-entry .entry-name .mutts-tag-row {display:flex;margin-top:2px}
+.mutts-desk .build-universal:not(:has(.improvement-check)) {grid-template-columns:minmax(0,1fr) auto auto}
+.mutts-desk .build-universal:not(:has(.improvement-check)) .build-stat {grid-column:auto}

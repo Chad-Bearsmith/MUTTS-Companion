@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.1 moves Companion exchange controls to the footer of the Actors directory. Enemy sheets and Enemy-owned Independents use **End Scene/Combat**. Their Skills do not mark or roll for Improvement. Characters and their Independents retain **End Session** and Skill Improvement.
+
 Version 0.15.0 alphabetizes Banes, Boons, and their sources. In **Effects**, expand a condition and choose **Edit Source** or **Remove Source** beside a manual source. Current Magnitude and Static Baseline can be edited independently. Removing a manual Static source also removes its baseline. Manage build-granted sources through the granting Skill or Flaw.
 
 Ending a started encounter prompts owners to review End Scene/Combat. The active GM reviews Enemies and participants without an online owner. Choose a participant to review their cleanup, including Independent Skills, or choose Later.
@@ -68,7 +70,7 @@ These sheets support Foundry v14 Build 370.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources and adjust or enable individual sources.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
-- **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. Use the checkbox beside a Skill to mark it for Improvement, then choose **End Session** under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open Full Editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save Build** to commit a draft.
+- **Build** shows the character package or Enemy profile, BP pools, Universal Skills, and searchable Skill and Flaw lists. Universal BP changes save immediately. On a Character or its Independent, use the checkbox beside a Skill to mark it for Improvement, then choose **End Session** under Improvements. An Independent shows its own Health and subordinate build. Add or edit an entry in the list, or choose **Open Full Editor** for Tags and bindings. The Item builder previews Tag costs as you edit. Search by name or category, choose bindings, or enter a custom Tag. Independent builds have subordinate Skill and Flaw editors. Choose **Save Build** to commit a draft.
 - Find description, portrait, session notes and character exchange under **Details**. Changes to Actor fields use **Save Changes**. **Choose Image** embeds a portrait up to 1 MiB in the character backup. **Browse Files** selects a Foundry asset path for use in the world.
 
 [Architecture, approved prototype and live review](../../docs/foundry-sheet-review/README.md)

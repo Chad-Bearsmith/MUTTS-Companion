@@ -42,6 +42,7 @@ function resultCard(actor,results,plan){
   return node.outerHTML
 }
 export function cleanupDialog(actor,session){
+  if(session && actor.type==='enemy')return
   if(!actor.isOwner)throw new Error('An owner or GM must confirm cleanup.')
   const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
   const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
