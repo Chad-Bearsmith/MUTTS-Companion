@@ -34,7 +34,7 @@ export function adjusted(base, skill, effects, context = 'ordinary') {
 }
 
 export function actorBackup(actor) {
-  return exportActor({ name: actor.name, type: actor.type, system: actor.system, items: [...actor.items], effects: actor.effects })
+  return exportActor(actor)
 }
 
 export function gameplayBackup(actor, amend) {

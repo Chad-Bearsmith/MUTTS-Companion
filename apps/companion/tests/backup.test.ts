@@ -18,7 +18,7 @@ const character = {
 test('backup round-trips records created before rules and pack fields existed', async () => {
   const { id, name, createdAt, updatedAt } = character
   const restored = await readBackup(backupFile([character]))
-  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: emptySheet(), play: emptyPlay() }])
+  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: { ...emptySheet(), foundryToken:{actorLink:false,appendNumber:false} }, play: emptyPlay() }])
 })
 
 test('backup preserves an exact rules revision', async () => {
@@ -48,7 +48,7 @@ test('version 1 exports open with a blank sheet; invalid sheet records fail safe
   const { sheet } = backup.characters[0]
   const legacyRecord = { ...backup.characters[0], sheet: undefined, play: undefined }
   const legacy = parseBackup(JSON.stringify({ ...backup, schemaVersion: 1, characters: [legacyRecord] }))
-  assert.equal(legacy.schemaVersion, 18)
+  assert.equal(legacy.schemaVersion, 19)
   assert.deepEqual(legacy.characters[0].sheet, emptySheet())
   assert.throws(() => parseBackup(JSON.stringify({
     ...backup,
@@ -132,8 +132,8 @@ test('version 3 preserves Independent builds and rejects nested Independent Skil
   const entity = { skills: [subordinate], flaws: [], flawAllowance: 75 }
   const sheet = { ...emptySheet(), skills: [{ ...owner, entity }] }
   const restored = await readBackup(backupFile([{ ...character, sheet }]))
-  assert.deepEqual(restored.characters[0].sheet, sheet)
-  const oldRecord = { ...restored.characters[0], play: undefined }
+  assert.deepEqual(restored.characters[0].sheet, { ...sheet, foundryToken: { actorLink: false, appendNumber: false } })
+  const oldRecord = { ...restored.characters[0], sheet, play: undefined }
   assert.throws(() => parseBackup(JSON.stringify({ ...restored, schemaVersion: 2, characters: [oldRecord] })), /invalid sheet data/)
   const migratedVersion3 = parseBackup(JSON.stringify({ ...restored, schemaVersion: 3, characters: [oldRecord] }))
   assert.deepEqual(migratedVersion3.characters[0].sheet, sheet)

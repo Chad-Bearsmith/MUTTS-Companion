@@ -27,7 +27,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import type { Character } from '@mutts/core/domain/character'
-import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
+import { categoryOrder, defaultFoundryToken, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { skillCost, flawCost, editableTagCost, usesNestedCost } from '@mutts/core/library/build-cost'
@@ -440,6 +440,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     }
   }, [entryId])
 
+  const token = sheet.foundryToken ?? defaultFoundryToken
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
   const bindings = {
     skills, tags: [...skills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
@@ -706,6 +707,14 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
             </select>
           </label>,
           }} defaults={(draw) => draw('type')} />
+          <fieldset className="sheet-fields foundry-token-settings">
+            <legend>Foundry Token Settings</legend>
+            <Check label="Link Actor Data" caption="Link Actor Data" checked={token.actorLink}
+              onChange={actorLink => setSheet({ ...sheet, foundryToken: { ...token, actorLink } })} />
+            <Check label="Append Incrementing Number" caption="Append Incrementing Number" checked={token.appendNumber}
+              disabled={token.actorLink}
+              onChange={appendNumber => setSheet({ ...sheet, foundryToken: { ...token, appendNumber } })} />
+          </fieldset>
         </section>,
         }} />
       </fieldset>

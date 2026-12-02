@@ -9,9 +9,9 @@ function imageFingerprint(art){
   return fingerprint(Uint8Array.from(globalThis.atob(art.slice(art.indexOf(',')+1)),c=>c.charCodeAt(0)))
 }
 
-export async function newArtwork(art){
+export async function newArtwork(art,prototypeToken){
   if(!art)return {}
-  return {img:art,prototypeToken:{texture:{src:art}},flags:{mutts:{importedPortrait:await imageFingerprint(art)}}}
+  return {img:art,prototypeToken:{...prototypeToken,texture:{src:art}},flags:{mutts:{importedPortrait:await imageFingerprint(art)}}}
 }
 
 async function matchesImported(src,previous,defaultImage){

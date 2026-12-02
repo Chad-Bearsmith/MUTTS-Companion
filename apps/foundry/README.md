@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.7 exchanges Link Actor Data and Append Incrementing Number with Companion in individual sheets and libraries. Set them in Companion under Build → Settings or in Foundry on the prototype token.
+
 Version 0.15.6 preselects Free Use on combat roll cards while the Skill has uses remaining. Players can choose another payment before confirming.
 
 Version 0.15.5 keeps sheet and prompt controls in the MUTTS palette when UI themes are active. Header Improvement controls have a 12 px gap beside the roll buttons.

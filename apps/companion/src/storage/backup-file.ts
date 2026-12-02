@@ -3,6 +3,8 @@ import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import type { LibraryFolder } from '@mutts/core/domain/library-folders'
 
+import { defaultFoundryToken } from '@mutts/core/domain/sheet'
+
 const maxBytes = 32 * 1024 * 1024
 
 export async function readBackup(file: Blob): Promise<CharacterBackup> {
@@ -25,7 +27,10 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
 
 export function backupFile(characters: readonly Character[], folders?: LibraryFolder[]): Blob {
   const backup = createBackup(characters, undefined, folders)
-  for (const character of backup.characters) delete character.selectedPacks
+  for (const character of backup.characters) {
+    delete character.selectedPacks
+    character.sheet = { ...character.sheet, foundryToken: character.sheet.foundryToken ?? defaultFoundryToken }
+  }
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
   if (blob.size > maxBytes) {
     throw new BackupError(characters.length > 1

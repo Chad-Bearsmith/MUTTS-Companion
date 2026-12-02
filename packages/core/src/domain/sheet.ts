@@ -90,7 +90,10 @@ export function emptyIndependentBuild(): IndependentBuild {
   return { skills: [], flaws: [], flawAllowance: null }
 }
 
+export const defaultFoundryToken = { actorLink: false, appendNumber: false }
+
 export interface CharacterSheet {
+  foundryToken?: typeof defaultFoundryToken
   layoutValues?: SavedLayoutValue[]
   sheetType?: SheetType
   enemyProfile?: EnemyProfile

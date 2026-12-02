@@ -82,7 +82,9 @@ function footer(dialog,label,commit) {
   showDialog(dialog)
 }
 function replaceActor(actor, source, destination) {
-  const ops=[documentUpdate(actor,{name:source.name,'system.portable':source.system.portable,...destination}),
+  const token=source.prototypeToken
+  const ops=[documentUpdate(actor,{name:source.name,'system.portable':source.system.portable,
+    ...(token && {'prototypeToken.actorLink':token.actorLink,'prototypeToken.appendNumber':token.appendNumber}),...destination}),
     ...effectOperations(actor,readEffects([],source.effects))]
   const pending=new Map(source.items.map(item=>[JSON.parse(item.system.portable).entry.id,item]))
   const updates=[], ids=[]
@@ -156,7 +158,7 @@ export async function libraryImport(text,fileName) {
     for(const row of selected){
       const existing=globalThis.game.actors.get(row.nativeId)
       const {actor,record}=row.preview
-      row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,record.sheet.art) : await newArtwork(record.sheet.art)
+      row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,record.sheet.art) : await newArtwork(record.sheet.art,actor.prototypeToken)
     }
     const current=await directory(),ops=[]
     // Build the hierarchy parent-first. Keep the logical parent across Foundry's native depth limit.

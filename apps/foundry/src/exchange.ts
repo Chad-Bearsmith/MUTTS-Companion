@@ -66,6 +66,7 @@ export interface ItemSource {
   system: { portable: string }
 }
 export interface ActorSource {
+  prototypeToken?: CharacterSheet['foundryToken']
   type: 'character' | 'enemy'
   name: string
   effects?: Iterable<NativeEffect>
@@ -107,11 +108,12 @@ export function newItem(type: ItemKind, name: string, fn: SkillFunction = 'Actio
 export function actorSource(record: BackupCharacter): ActorSource {
   const { name, sheet, play, packLocks: _locks, ...character } = record
   void _locks
-  const { skills, flaws, ...sheetFields } = sheet
+  const { skills, flaws, foundryToken, ...sheetFields } = sheet
   const { independent, ...playFields } = play
   const sessions = new Map(independent.map(({ id, state }, order) => [id, { order, state }]))
   const stored: StoredActor = { character, sheet: sheetFields, play: { ...playFields, root: { ...playFields.root, effects: [] } } }
   return {
+    ...(foundryToken && { prototypeToken: { ...foundryToken } }),
     effects: play.root.effects.map(effectSource), name, type: isEnemy(sheet.sheetType) ? 'enemy' : 'character', system: { portable: JSON.stringify(stored) },
     items: [...skills.map((skill, i) => itemSource(skill, i + 1, skill.function === 'Independent' ? sessions.get(skill.id) : undefined)),
       ...flaws.map((flaw, i) => itemSource(flaw, i + 1))],
@@ -129,6 +131,10 @@ export function newActor(type: ActorSource['type'], name: string) {
 export function actorRecord(actor: ActorSource) {
   const stored: StoredActor = JSON.parse(actor.system.portable)
   const sheet: CharacterSheet = { ...stored.sheet, skills: [], flaws: [] }
+  if (actor.prototypeToken) {
+    const { actorLink, appendNumber } = actor.prototypeToken
+    sheet.foundryToken = { actorLink, appendNumber }
+  }
   const independent: { id: string; order: number; state: EntityState }[] = []
   for (const item of [...actor.items].sort((a, b) => a.sort - b.sort)) {
     const { entry, session } = readItem(item)

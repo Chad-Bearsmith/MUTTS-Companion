@@ -343,3 +343,5 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 }
 
 .passive-condition {display:block;color:var(--muted);font-size:.78rem;font-weight:normal;margin-block:.15rem}
+
+.foundry-token-settings .checkbox-row:has(:disabled) {color:var(--muted)}

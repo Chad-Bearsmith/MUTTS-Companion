@@ -24,7 +24,25 @@ test('native Actor and embedded Item sources preserve the complex Companion back
   assert.equal(entry.id, original.characters[0].sheet.skills[0].id)
   assert.deepEqual(session?.state, original.characters[0].play.independent[0].state)
   const exported = exportActor(structuredClone(actor))
-  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, original)
+  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, { ...original, schemaVersion: 19 })
+})
+
+test('character and library exchange use the native prototype flags, including explicit false', () => {
+  const input = structuredClone(original)
+  input.schemaVersion = 19
+  for (const actorLink of [false, true]) for (const appendNumber of [false, true]) {
+    const settings = { actorLink, appendNumber }
+    input.characters[0].sheet.foundryToken = settings
+    const text = JSON.stringify(input)
+    for (const { actor } of [previewImport(text), ...previewLibrary(text).sheets]) {
+      assert.deepEqual(actor.prototypeToken, settings)
+      actor.prototypeToken = { actorLink: !actorLink, appendNumber: !appendNumber }
+      assert.deepEqual(exportActor(actor).characters[0].sheet.foundryToken, actor.prototypeToken)
+    }
+  }
+  assert.equal(previewImport(file).actor.prototypeToken, undefined)
+  input.characters[0].sheet.foundryToken = { actorLink: 'false', appendNumber: true }
+  assert.throws(() => previewLibrary(JSON.stringify(input)), /invalid sheet/)
 })
 
 test('native edits are exported and Item removal drops its Independent state', () => {

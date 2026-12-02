@@ -11,7 +11,7 @@ import { ContentPackError, validateContentPack, versionKey } from '../library/co
 import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 18
+const schemaVersion = 19
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
@@ -57,7 +57,7 @@ function decodeCharacter(value: unknown, index: number, version: number): Backup
   }
 
   const sheet = version === 1 ? emptySheet() : value.sheet
-  if (!isCharacterSheet(sheet, version >= 3, version >= 17, version >= 18)) {
+  if (!isCharacterSheet(sheet, version >= 3, version >= 17, version >= 18) || (version < 19 && sheet.foundryToken)) {
     throw new BackupError(`Character ${index + 1} contains invalid sheet data.`)
   }
   const expectedLocks = sheetPackLocks(sheet)

@@ -25,7 +25,7 @@ async function importFile(text) {
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {
     try {
-      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...await newArtwork(record.sheet.art)})
+      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...await newArtwork(record.sheet.art,preview.actor.prototypeToken)})
       if (!created) throw new Error('Actor creation was cancelled.')
       dialog.close()
       await created.sheet.render({ force: true })
