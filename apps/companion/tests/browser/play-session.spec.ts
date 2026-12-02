@@ -63,7 +63,7 @@ test('a simple character reopens after browser restart with pending Improvement 
   try {
     let page = context.pages()[0]
     await page.goto(baseURL ?? '')
-    await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+    await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await context.setOffline(true)
     await create(page, 'Rowan')
     await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('60')
@@ -125,7 +125,7 @@ test('a simple character reopens after browser restart with pending Improvement 
 
 test('a complex sheet keeps effects, Uses, and Independent AP separate and restores offline', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await create(page, 'Keeper')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
@@ -227,7 +227,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
+    await expect(restored.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,
@@ -324,7 +324,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
 test('manual session awards survive offline reload and preserve an open Skill edit', async ({ page, context }) => {
   // Rules → Skill Improvement. The player supplies the gain for each marked Skill.
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await create(page, 'Mara')
   const health = page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points', { exact: true })
@@ -380,7 +380,7 @@ test('manual session awards survive offline reload and preserve an open Skill ed
 
 test('each matching source can be adjusted individually offline', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await create(page, 'Trail guide')
   await page.getByRole('link', { name: 'Effects', exact: true }).click()

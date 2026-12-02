@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test('Independent sheets keep their own Skills and Flaws through offline play and backup restore', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Keeper')
   await page.getByRole('button', { name: 'Create Character' }).click()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('150')

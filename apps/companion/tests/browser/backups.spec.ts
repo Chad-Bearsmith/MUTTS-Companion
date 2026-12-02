@@ -40,7 +40,7 @@ async function select(page: Page, backup: CharacterBackup | string) {
 
 async function readyOffline(page: Page, context: BrowserContext, url: string) {
   await page.goto(url)
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
 }
 

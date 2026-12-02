@@ -11,7 +11,7 @@ async function addTag(skill: Locator, id: string) {
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Scout')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -125,8 +125,10 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(charges.getByRole('button', { name: 'Increase Count' })).toBeDisabled()
   await charges.getByRole('button', { name: 'Decrease Count' }).click()
   await uses.getByRole('button', { name: 'Decrease Count' }).click()
-  await expect(strikeTitle).toContainText('2/3')
-  await expect(lungeRow.locator('summary')).toContainText('1/2')
+  await expect(strikeTitle).toContainText('[3 Charges]')
+  await expect(strikeTitle).not.toContainText('2/3')
+  await expect(lungeRow.locator('summary')).toContainText('[2 Uses]')
+  await expect(lungeRow.locator('summary')).not.toContainText('1/2')
 
   const banes = page.getByRole('region', { name: 'Banes', exact: true })
   const boons = page.getByRole('region', { name: 'Boons', exact: true })

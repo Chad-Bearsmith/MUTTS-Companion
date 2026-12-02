@@ -46,6 +46,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.getByLabel('Choose TXT files').setInputFiles({
     name: 'Minotaur.txt', mimeType: 'text/plain', buffer: Buffer.from(`Minotaur [D Rank]
 • 90 Health
+• 80 Charge [Action] – [0] [3 Charges] [Move] [2 Free] [Attack]
 • Blood-Fueled Rampage [D Rank] [Passive] [Over 50% Wounded] – Magnitude 30 [Boost Attack] [Rampage Boon]
 • Blind Rage [E Rank] [Flaw] [If Rampage] – Magnitude 20 [Amplify Blind]`),
   })
@@ -56,6 +57,21 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.getByRole('link', { name: 'Enemies', exact: true }).click()
   await page.getByRole('link', { name: 'Minotaur [D Rank]', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Wealth', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(page.locator('.build-resource-snapshot')).not.toContainText('Wealth')
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  const charge = page.locator('.skill-card').filter({ has: page.getByLabel(/Charge \[Action\]/) })
+  const summary = charge.locator('summary')
+  const labels = ['[Attack]', '[Move]', '[2 Free]', '[3 Charges]', '[0]']
+  await expect(summary.locator('.tag-chips small')).toHaveText(labels)
+  await summary.click()
+  const free = charge.getByRole('group', { name: '2 Free', exact: true })
+  await free.getByRole('button', { name: 'Decrease Count' }).click()
+  await expect(free.getByRole('spinbutton', { name: 'Count' })).toHaveValue('1')
+  await summary.click()
+  await expect(free).toBeHidden()
+  await expect(summary.locator('.tag-chips small')).toHaveText(labels)
   const row = page.locator('summary').filter({ hasText: 'Blood-Fueled Rampage' })
   await expect(row).toContainText('Inactive · Damage ≥ 50% of 270')
   const damage = page.getByRole('spinbutton', { name: 'Damage Value', exact: true })

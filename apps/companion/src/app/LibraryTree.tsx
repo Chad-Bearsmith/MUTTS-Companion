@@ -98,6 +98,14 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
     onOrganizingChange(false)
   }
 
+  function toggleFolder(id: string) {
+    if (!open.includes(id)) return expand(id)
+    const collapsed = new Set([id, ...descendants(nodes, id).map(node => node.id)])
+    setOpen(ids => ids.filter(folderId => !collapsed.has(folderId)))
+    if (menu && collapsed.has(menu)) { setMenu(null); setPrompt(null) }
+    if (selection && selection !== id && collapsed.has(selection)) select(null)
+  }
+
   function selectNode(id: string) {
     setDestination('')
     select(selection === id ? null : id)
@@ -272,9 +280,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
             onPointerCancel={(event) => stopPointer(event, true)}
             onClick={(event) => { if (event.detail === 0) selectNode(id) }}
           >⠿</button>}
-          {isFolder ? <button type="button" className="library-item folder-record" aria-label={name} aria-description={`${folderSizes.get(id) ?? 0} items`} aria-expanded={expanded} onClick={() =>
-            setOpen((ids) => expanded ? ids.filter((id) => id !== node.id) : [...ids, node.id])
-          }><span className="folder-icon"><SheetIcon name="Folder" /></span><b>{name}</b>
+          {isFolder ? <button type="button" className="library-item folder-record" aria-label={name} aria-description={`${folderSizes.get(id) ?? 0} items`} aria-expanded={expanded} onClick={() => toggleFolder(id)}><span className="folder-icon"><SheetIcon name="Folder" /></span><b>{name}</b>
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
             : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={`#/character/${id}`}>

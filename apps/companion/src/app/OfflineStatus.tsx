@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-declare const __MUTTS_BUILD_VERSION__: string
-
 type Status = 'setting-up' | 'ready' | 'update' | 'unavailable'
 
 export function OfflineStatus({ blocked, updateBlockReason }: { blocked: boolean; updateBlockReason: () => string | null }) {
@@ -96,10 +94,8 @@ export function OfflineStatus({ blocked, updateBlockReason }: { blocked: boolean
   }
 
   return (
-    <div className="offline-status" data-state={supported ? status : 'unavailable'}>
-      {status === 'update'
-        ? <button className="secondary-button update-button" type="button" disabled={blocked || updating} onClick={update}>Update</button>
-        : <span role="status">{__MUTTS_BUILD_VERSION__}</span>}
+    <div className="offline-status" hidden={status !== 'update'} data-state={supported ? status : 'unavailable'}>
+      {status === 'update' && <button className="secondary-button update-button" type="button" disabled={blocked || updating} onClick={update}>Update</button>}
     </div>
   )
 }

@@ -24,10 +24,6 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
   const originalHtml = files.get('index.html')?.toString() ?? ''
   const originalWorker = files.get('sw.js')?.toString() ?? ''
   const updatedRevision = 'a'.repeat(64)
-  const versionMatch = (await readFile('../../README.md', 'utf8')).match(/\[v\.(\d+)\]/)
-  if (!versionMatch) throw new Error('Expected a release version in README.md.')
-  const currentLabel = versionMatch[0]
-  const updatedLabel = `[v.${Number(versionMatch[1]) + 1}]`
   const oldBuild = [...files.keys()].find(file => file.startsWith('assets/BuildSheet-'))
   if (!oldBuild) throw new Error('Expected a lazy Build editor chunk.')
   const newBuild = 'assets/BuildSheet-updated.js'
@@ -48,7 +44,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     } else if (updated && file === 'sw.js') {
       response.end(originalWorker.replace(/[a-f0-9]{64}/, updatedRevision).replaceAll(oldBuild, newBuild))
     } else if (updated && file.endsWith('.js')) {
-      response.end(body.toString().replace(currentLabel, updatedLabel).replaceAll(oldBuild.slice(7), newBuild.slice(7)))
+      response.end(body.toString().replaceAll(oldBuild.slice(7), newBuild.slice(7)))
     } else {
       response.end(body)
     }
@@ -64,7 +60,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     await page.goto(`http://127.0.0.1:${address.port}${base}`)
     const status = page.locator('.offline-status')
     await expect(status).toHaveAttribute('data-state', 'ready')
-    await expect(status).toHaveText(currentLabel)
+    await expect(status).toBeHidden()
     await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
     await page.getByRole('button', { name: 'Create Character' }).click()
     await page.getByRole('link', { name: 'Combat', exact: true }).click()
@@ -98,7 +94,7 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     await context.setOffline(true)
     await page.getByRole('button', { name: 'Update', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-test-shell', 'updated')
-    await expect(status).toHaveText(updatedLabel)
+    await expect(status).toBeHidden()
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')

@@ -7,7 +7,7 @@ import { parseBackup } from '@mutts/core/domain/backup'
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
   async function expectSingleLineTitle(name: string) {
     const title = page.getByRole('heading', { name, level: 1, exact: true })
@@ -24,7 +24,8 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(page.getByText('MUTTS Core 1.0.0', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Rule text from MUTTS.* by Chad Bearsmith/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'MUTTS — Modular Universal Tag-based Tabletop System' })).toBeVisible()
+  await expect(page.getByText(/by Chad Bearsmith/)).toBeVisible()
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
   const library = page.getByRole('region', { name: 'Tag Library', exact: true })
   expect(await library.getByRole('heading', { level: 3 }).evaluateAll(items => items.map(item => item.firstChild?.firstChild?.textContent ?? item.textContent))).toEqual([
@@ -79,7 +80,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
 
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
   const referenceNav = page.getByRole('navigation', { name: 'System reference' })
   const conditionsLink = referenceNav.getByRole('link', { name: 'Banes & Boons', exact: true })
@@ -132,7 +133,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
 
 test('Build Review updates offline and a warning still allows saving', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Build reviewer')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -174,7 +175,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
 test('Build pins a catalog Tag and restores it offline with its cost preview and manual fallback', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Catalog tester')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -267,7 +268,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   try {
     const restore = await fresh.newPage()
     await restore.goto(new URL(page.url()).origin)
-    await expect(restore.locator('.offline-status[data-state="ready"]')).toBeVisible()
+    await expect(restore.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
     await restore.getByLabel('Restore from a JSON Backup').setInputFiles({
       name: 'catalog-tester.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
@@ -316,7 +317,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
 
 test('Uses offers its confirmed range while other linked variables keep guided text entry', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Variable tester')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -363,7 +364,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
 
 test('X Activation prices a nested Tag and keeps its binding after save', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Character Name').fill('Nested Tag Tester')
   await page.getByRole('button', { name: 'Create Character' }).click()

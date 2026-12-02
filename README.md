@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.54]`**
+**Current Build: `MUTTS Companion [v.55]`**
 
 The Companion includes the official Tag, Bane, and Boon references offline. Players can add custom entries directly to their sheets.
 

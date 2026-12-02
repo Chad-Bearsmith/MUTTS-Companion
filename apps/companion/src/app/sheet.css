@@ -121,7 +121,6 @@
 .sheet-identity .universal-value .checkbox-row input::before,.condition-row>.checkbox-row input::before {content:'';width:19px;height:19px;display:grid;place-content:center;border:1px solid var(--muted);border-radius:3px;font:700 14px system-ui}
 .sheet-identity .universal-value .checkbox-row input:checked::before,.condition-row>.checkbox-row input:checked::before {content:'✓';color:var(--paper);background:var(--accent)}
 .skill-quick-counters {display:grid;gap:.3rem;padding:.35rem .65rem}
-.tag-chips .counter-chip {font-weight:650;color:var(--accent)}
 .condition-head,.effect-group-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .effect-group-head {padding:.55rem 0;border-bottom:1px solid var(--line)}
 .effect-context {display:block;font-weight:normal}

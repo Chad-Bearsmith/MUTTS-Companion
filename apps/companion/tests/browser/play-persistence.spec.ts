@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('focused Play edits persist offline and concurrent notes can be recovered', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
   await page.getByRole('button', { name: 'Create Character' }).click()

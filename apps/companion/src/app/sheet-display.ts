@@ -1,11 +1,13 @@
 import type { SummaryPosition } from '@mutts/core/domain/sheet-layout'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
-import { orderTags } from '@mutts/core/domain/sheet'
+import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
+import { orderTags, tagCategories } from '@mutts/core/domain/sheet'
 import type { Flaw, ManualTag, Skill, TagCategory } from '@mutts/core/domain/sheet'
 import { alphabetical } from './alphabetical'
 
 export function orderedTags(tags: readonly ManualTag[], categories: readonly TagCategory[], sortKey = (tag: ManualTag) => tag) {
-  return orderTags(alphabetical(tags, (tag) => tagDisplayName(sortKey(tag))), categories, (tag) => sortKey(tag).category)
+  // Old entries can retain Tags from a previous Function. Keep those grouped too.
+  const order = [...categories, ...tagCategories.filter(category => !categories.includes(category))]
+  return orderTags(alphabetical(tags, tag => bareName(tagDisplayName(sortKey(tag)))), order, tag => sortKey(tag).category)
 }
 
 export function tagLabel(tag: ManualTag) {

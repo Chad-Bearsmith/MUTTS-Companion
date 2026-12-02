@@ -55,7 +55,6 @@ button:disabled { cursor: wait; opacity: .75; }
 
 .offline-status {
   color: var(--muted);
-  display: block;
   max-width: 14rem;
   font-size: .8125rem;
   text-align: right;

@@ -44,7 +44,7 @@ import { NestedCostBinding, withNestedBinding } from './NestedCostBinding'
 import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
-import { displayedTotal, flawLabel, orderedTags, skillLabel } from './sheet-display'
+import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
 import { SheetValidationError, CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
@@ -668,7 +668,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
                 updateEntity({ ...entity, flawAllowance })
               } />
               {independent.tags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">
-                {independent.tags.map((tag) => `[${tagDisplayName(tag)}]`).join(' ')}
+                {orderedTags(independent.tags, categoryOrder.Independent).map(tagLabel).join(' ')}
               </p>}
             </div>
           </section>

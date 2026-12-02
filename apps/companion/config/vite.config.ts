@@ -8,7 +8,7 @@ const buildVersion = readFileSync(new URL('../../../README.md', import.meta.url)
   .match(/Current Build: `MUTTS Companion (\[v\.\d+\])`/)?.[1]
 if (!buildVersion) throw new Error('Set the MUTTS Companion build version in README.md.')
 
-function offlineShell(): Plugin {
+function offlineShell(version: string): Plugin {
   return {
     name: 'offline-shell',
     apply: 'build',
@@ -16,7 +16,7 @@ function offlineShell(): Plugin {
       order: 'post',
       handler(_options, bundle) {
         const worker = readFileSync(new URL('../src/service-worker.js', import.meta.url), 'utf8')
-        const hash = createHash('sha256').update(worker)
+        const hash = createHash('sha256').update(worker).update(version)
         const files = Object.keys(bundle).sort()
         for (const path of files) {
           const file = bundle[path]
@@ -41,6 +41,5 @@ function offlineShell(): Plugin {
 
 export default defineConfig({
   base: './',
-  define: { __MUTTS_BUILD_VERSION__: JSON.stringify(buildVersion) },
-  plugins: [react(), offlineShell()],
+  plugins: [react(), offlineShell(buildVersion)],
 })

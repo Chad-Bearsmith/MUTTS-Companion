@@ -146,6 +146,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const [error, setError] = useState('')
   const [rosterSearch, setRosterSearch] = useState({ section: '', query: '' })
   const sheet = character.sheet ?? emptySheet()
+  const showWealth = !independent && !isEnemy(sheet.sheetType)
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { skills, flaws } = entity ?? sheet
   const conditionSummaries = new Map<string, string>()
@@ -230,7 +231,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   ? `Base ${values.total} · Current ${shown}` : total
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
-                const untrackedTags = tags.filter(tag => !counters.some(counter => counter.automatic && counter.id === `auto:${skill.id}/${tag.id}`))
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
                 const blocked = tags.some((tag) => {
                   const id = findLinkedTag(coreReference, tag)?.id
@@ -241,8 +241,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                     <div className="skill-heading skill-heading-card">
                       <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />
                       <details className="sheet-item" id={'play-entry-' + skill.id}>
-                        <summary aria-describedby={[...(condition ? ['condition-' + skill.id] : []), ...counters.map(counter => 'counter-chip-' + counter.id)].join(' ') || undefined} aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>
-                          <span className="entry-title">{skill.name}{condition && <small className="passive-condition" id={'condition-' + skill.id}>{condition}</small>}<span className="tag-chips">{untrackedTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}{counters.map(counter => <small className="counter-chip" key={counter.id} id={'counter-chip-' + counter.id}>{(counter.automatic ? counter.name.replace(/^\d+ /, '') : counter.name)} · {counter.count}{counter.automatic && counter.resetTo !== undefined ? '/' + counter.resetTo : ''}</small>)}</span></span>
+                        <summary aria-describedby={condition ? 'condition-' + skill.id : undefined} aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>
+                          <span className="entry-title">{skill.name}{condition && <small className="passive-condition" id={'condition-' + skill.id}>{condition}</small>}<span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
                           <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
                         </summary>
                         {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
@@ -366,7 +366,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       trackers: (nativeFields) => <PlayControls settings={nativeFields}
         enemy={!independent && isEnemy(sheet.sheetType)} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />,
-      wealth: (nativeFields) => !independent && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
+      wealth: (nativeFields) => showWealth && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <NativeFields section="wealth" mode="play" settings={nativeFields} views={{
           wealth: (label) => <PlayNumber label={label ?? 'Wealth'} value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
             onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />,
@@ -396,7 +396,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         <div><dt>Damage</dt><dd>{state.damage}</dd></div>
         <div><dt>{independent ? 'Parent AP' : 'AP'}</dt><dd>{(independent ? play.root.ap : state.ap) ?? 0}</dd></div>
         {independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)) && <div><dt>Autonomous AP</dt><dd>{state.ap ?? 0}</dd></div>}
-        {!independent && <div><dt>Wealth</dt><dd>{play.wealth ?? 0}</dd></div>}
+        {showWealth && <div><dt>Wealth</dt><dd>{play.wealth ?? 0}</dd></div>}
       </dl> : draw(['universal'])}
     </header>
     {independent && entity?.autonomousOverride !== undefined && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}

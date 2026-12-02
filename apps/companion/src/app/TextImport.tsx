@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { categoryOrder } from '@mutts/core/domain/sheet'
+import { orderedTags, tagLabel } from './sheet-display'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { skillBase, sheetFlawMagnitude, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
@@ -29,13 +30,14 @@ function SheetPreview({ draft }: { draft: TextSheet }) {
       <p>Health {sheetUniversalTotal(sheet, 'health') ?? '—'} · Stamina {sheetUniversalTotal(sheet, 'stamina') ?? '—'}</p>
       {[...sheet.skills, ...sheet.flaws].map(entry => {
         const category = 'function' in entry ? entry.function : 'Flaw'
-        const tags = 'bane' in entry && entry.bane ? [...entry.tags, entry.bane] : entry.tags
+        const tags = 'function' in entry ? orderedTags(entry.tags, categoryOrder[entry.function]) :
+          [...orderedTags(entry.tags, ['Flaw']), ...(entry.bane ? [entry.bane] : [])]
         const points = 'function' in entry ? entry.buildPoints : entry.flawPoints
         const base = 'function' in entry ? skillBase(entry, skillCost(coreReference, entry), sheet) : undefined
         const value = 'function' in entry ? base?.total ?? ('Magnitude ' + base?.magnitude) :
           'Magnitude ' + sheetFlawMagnitude(entry, flawCost(coreReference, entry), sheet)
         return <div key={entry.id}><strong>{entry.name}</strong> · {category} · {value}{points !== null && ' · ' + points + ('function' in entry ? ' BP' : ' FP')}
-          <small>{[entry.description, ...tags.map(t => '[' + tagDisplayName(t) + ']')].filter(Boolean).join(' ')}</small></div>
+          <small>{[entry.description, ...tags.map(tagLabel)].filter(Boolean).join(' ')}</small></div>
       })}
       {sheet.description && <p className="sheet-description">{sheet.description}</p>}
     </div>

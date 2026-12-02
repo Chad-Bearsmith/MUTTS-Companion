@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test('Enemy rules survive offline play, backup and conversion to a Character', async ({ page, context, browser }) => {
   await page.goto('/')
-  await expect(page.locator('.offline-status[data-state="ready"]')).toBeVisible()
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   const libraries = page.getByRole('navigation', { name: 'Sheet libraries' })
   for (const [tab, type] of [['Characters', 'Character'], ['Enemies', 'Enemy']]) {
@@ -90,7 +90,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await expect(restored.locator('.offline-status[data-state="ready"]')).toBeVisible()
+    await expect(restored.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
     const legacy = JSON.parse(backup.toString())
     legacy.characters[0].play.root.defeatThreshold = 80
