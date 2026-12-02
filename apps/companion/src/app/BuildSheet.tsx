@@ -641,11 +641,11 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
         <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
           ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
-        cleanup: (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-session">
-          <header className="ledger-head"><h2 id="build-session">{enemy ? 'Session' : 'Improvements'}</h2>
+        cleanup: !enemy && (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-session">
+          <header className="ledger-head"><h2 id="build-session">Improvements</h2>
             {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
           </header>
-          {!enemy && (marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>)}
+          {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
         </section>,
         enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
