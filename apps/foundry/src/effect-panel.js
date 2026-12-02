@@ -1,3 +1,4 @@
+import { alphabetical } from './skill-tags.js'
 import { sceneRecipients } from './scene-recipients.js'
 import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
@@ -22,6 +23,13 @@ export function groupsOf(effects) {
   }
   return groups
 }
+// Sort the rendered groups only. Keep the representative used for rules and source identity.
+export function displayEffectGroups(effects) {
+  const byName = alphabetical(groupsOf(effects))
+  return ['Bane','Boon'].flatMap(kind => byName.filter(g => g.first.kind === kind))
+    .map(g => ({ ...g, sources: alphabetical(g.sources, e => e.source) }))
+}
+
 export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refresh,save,apply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
@@ -39,11 +47,12 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
     return `<button type="button" data-effect="${operation}" data-source="${esc(id)}" title="${esc(hint)}" aria-label="${esc(hint)}" ${enabled?'':'disabled'}>${symbol}</button>`
   }
   function sourceRow(e){
-    const name=esc(e.source), id=esc(e.id)
+    const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
+    const actions = e.automatic ? '' : `<div class="source-actions">${button('edit-source','Edit Source',e.id)}${button('remove-source','Remove Source',e.id)}</div>`
     return `<div class="source-row"><input class="source-enabled" type="checkbox" data-enable="${id}" aria-label="Enable ${name}" title="${hint}" ${enabled?'checked':''}>
-      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+e.baseline:'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small></div>
+      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${actions}</div>
       <span class="stepper effect-stepper">${step('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${step('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
       </div>`
   }
@@ -54,11 +63,12 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
       step('plus','+',group.first.id,'Increase '+group.name+' by 1',group.sources.some(increasable))+'</span><small>Effective Magnitude</small></span>'
   }
   function render(){
+    const display = displayEffectGroups(effects)
     pane.innerHTML='<div class="heading"><h2>Effects</h2></div>'+['Bane','Boon'].map(kind=>{
-      const groups=groupsOf(effects.filter(e=>e.kind===kind))
+      const groups=display.filter(g=>g.first.kind===kind)
       return `<section class="effect-section"><div class="section-head"><h3>${kind}s</h3>${button('add','+ Apply '+kind,kind)}</div>${groups.map(g=>`<details class="effect-card" data-group="${esc(g.first.id)}" ${opened.has(g.first.id)?'open':''}><summary><span class="emblem ${kind.toLowerCase()}">${icon(kind.toLowerCase())}</span><span class="effect-name"><strong>${esc(g.name)}</strong><small>${g.sources.length} ${g.sources.length===1?'source':'sources'}</small></span>${stepper(g)}${icon('chevron')}</summary><div class="source-list">${g.sources.map(sourceRow).join('')}</div></details>`).join('')||'<p class="subtle">No '+kind+' sources.</p>'}</section>`
     }).join('')
-    for(const g of groupsOf(effects)){
+    for(const g of display){
       const kind=({'disable-x':'spend-disable','controlled-by-x':'controlled-act','compel-x':'compel-x'})[ruleOf(g.first)]
       if(!kind||!g.value)continue
       const details=Array.from(pane.querySelectorAll('[data-group]')).find(d=>d.dataset.group===g.first.id)
@@ -72,17 +82,54 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
   let saving=false
   const finish=async(dialog=getDialog())=>{
     saving=true
-    const submit=dialog?.querySelector('form button')
+    const submit=dialog?.querySelector('form button[type=submit], form button.primary')
     if(submit)submit.disabled=true
     try {await save?.(effects);dialog?.close();refresh();if(!save)render()}
     catch(error){dialog?.close();onError(error);refresh()}
     finally{saving=false}
   }
+  function manageSource(effect, remove) {
+    if (!effect || effect.automatic) return
+    const title = remove ? 'Remove Source' : 'Edit Source'
+    const condition = esc(effectDisplayName(effect))
+    const details = remove
+      ? `<p>Remove <b>${esc(effect.source || 'Unnamed Source')}</b> from <b>${condition}</b>? This removes only this ${effect.static ? 'Static' : 'temporary'} source.</p><p>Current Magnitude ${effect.current}${effect.static ? ' · Static Baseline '+(effect.baseline ?? '—') : ''}</p>`
+      : `<p>${effect.kind} · <b>${condition}</b></p>
+        <label>Source Name<input name="source" value="${esc(effect.source)}" required></label>
+        <label>Current Magnitude<input type="number" name="current" value="${effect.current}" min="0" step="1" required></label>
+        ${effect.static ? `<label>Static Baseline<input type="number" name="baseline" value="${effect.baseline ?? ''}" min="0" step="1"></label>` : ''}`
+    modal(title, `<form>${details}<div class="actions"><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">${remove ? title : 'Save Changes'}</button></div></form>`)
+    const dialog = getDialog(), form = dialog.querySelector('form')
+    form.querySelector('[data-cancel]').onclick = () => dialog.close()
+    form.oninput = event => event.target.setCustomValidity('')
+    form.onsubmit = event => {
+      event.preventDefault()
+      if (saving) return
+      if (remove) effects.splice(effects.indexOf(effect), 1)
+      else {
+        const { source, current, baseline } = form.elements
+        if (!source.value.trim()) source.setCustomValidity('Enter a source name.')
+        for (const input of [current, baseline]) {
+          if (input?.value && !Number.isSafeInteger(input.valueAsNumber)) input.setCustomValidity('Enter a whole number within the supported range.')
+        }
+        if (!form.reportValidity()) return
+        if (!effect.static && effect.current > 0 && current.valueAsNumber === 0) {
+          dialog.close()
+          manageSource(effect, true)
+          return
+        }
+        effect.source = source.value.trim()
+        effect.current = current.valueAsNumber
+        if (baseline) effect.baseline = baseline.value === '' ? null : baseline.valueAsNumber
+      }
+      finish(dialog)
+    }
+  }
   function act(action,id){
     if(saving)return
     let dialog
     if(action==='add'){
-      const defs=catalog.conditions.filter(d=>d.kind===id)
+      const defs=alphabetical(catalog.conditions.filter(d=>d.kind===id), d=>d.label)
       const options=defs.map(d=>`<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('')
       const controllers=sceneRecipients().map(r=>'<option value="'+esc(r.doc.uuid)+'">'+esc(r.label)+'</option>').join('')
       const bindings=skillTargets(owner?.entity?.skills??sheet.skills,owner)
@@ -104,11 +151,12 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
       };return
     }
     const e=effects.find(e=>e.id===id)
+    if(action==='edit-source' || action==='remove-source') return manageSource(e, action==='remove-source')
     if(action==='minus'){
       reduceMatching(e,1);finish(null);return
     }
     if(action==='plus'){
-      const sources=effects.filter(other=>sameCondition(other,e)&&increasable(other))
+      const sources=alphabetical(effects.filter(other=>sameCondition(other,e)&&increasable(other)), other=>other.source)
       if(sources.length===1){sources[0].current++;finish(null);return}
       if(!sources.length)return
       modal('Increase '+effectDisplayName(e),'<div class="magnitude-choices">'+sources.map(source=>

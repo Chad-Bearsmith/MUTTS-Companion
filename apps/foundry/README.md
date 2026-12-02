@@ -1,6 +1,8 @@
 # MUTTS for Foundry VTT
 
-Version 0.14.0 prompts owners to review End Scene/Combat when an encounter ends. The active GM reviews Enemies and participants without an online owner. Choose a participant to review their cleanup, including Independent Skills, or choose Later.
+Version 0.15.0 alphabetizes Banes, Boons, and their sources. In **Effects**, expand a condition and choose **Edit Source** or **Remove Source** beside a manual source. Current Magnitude and Static Baseline can be edited independently. Removing a manual Static source also removes its baseline. Manage build-granted sources through the granting Skill or Flaw.
+
+Ending a started encounter prompts owners to review End Scene/Combat. The active GM reviews Enemies and participants without an online owner. Choose a participant to review their cleanup, including Independent Skills, or choose Later.
 
 Skill lists use alphabetical order. Function Tags lead each Tag row, followed by Tags grouped by category and alphabetized within each category. Range Tags use their printed labels.
 

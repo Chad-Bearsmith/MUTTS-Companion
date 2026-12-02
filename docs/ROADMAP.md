@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.15.0
+
+The Effects tab and active-effects sidebar sort Banes and Boons by name. Owners can correct or remove individual manual sources, including Static sources at zero Magnitude.
+
 ### Foundry 0.14.0
 
 Ending a started encounter prompts participants’ owners to review scene cleanup. Skill lists sort by name, and Tag chips use the Companion category order and printed Range labels.

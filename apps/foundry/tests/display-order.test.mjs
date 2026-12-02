@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { displayEffectGroups } from '../src/effect-panel.js'
+import { conditionGroups } from '../src/play.js'
 import { rollProfile } from '../src/chat-card.js'
 import { alphabetical, tagLabels } from '../src/skill-tags.js'
 
@@ -22,4 +24,20 @@ test('Tags follow Function categories, displayed bindings and printed Range labe
   assert.deepEqual(profile.displayTags, tagLabels(entry))
   assert.equal(profile.tags[0], 'Range 0')
   assert.deepEqual(entry, original)
+})
+
+test('Effects and sidebar sort condition and source names without reordering stored effects', () => {
+  const effect = (kind, name, source, current) => ({kind, name, source, current, active:true})
+  const effects = [effect('Boon','Shield','Skill',2), effect('Bane','Slow','Trap 10',2),
+    effect('Bane','Fatigue','Flaw',1), effect('Bane','Slow','trap 2',3), effect('Boon','Alert','Training',0)]
+  const original = globalThis.structuredClone(effects)
+  const groups = displayEffectGroups(effects)
+  assert.deepEqual(groups.map(g => g.name), ['Fatigue','Slow','Alert','Shield'])
+  assert.deepEqual(groups[1].sources.map(e => e.source), ['trap 2','Trap 10'])
+  assert.equal(groups[1].value, 4)
+  assert.equal(groups[1].first, effects[1])
+  const active = conditionGroups(effects)
+  assert.deepEqual(active.map(g => g.name), ['Fatigue','Slow','Shield'])
+  assert.equal(active[1].source, 'trap 2 · Trap 10')
+  assert.deepEqual(effects, original)
 })

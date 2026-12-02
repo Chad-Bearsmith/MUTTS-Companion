@@ -23,6 +23,8 @@
 :where(.mutts-desk,.mutts-prompt) .source-list {padding:0 12px;background:var(--panel);border-radius:0 0 8px 8px}
 :where(.mutts-desk,.mutts-prompt) .source-row {padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 :where(.mutts-desk,.mutts-prompt) .source-description {flex:1;min-width:0;overflow-wrap:anywhere}
+.mutts-desk .source-actions {display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px}
+.mutts-desk .source-actions button {padding:2px 5px;font-size:11px}
 :where(.mutts-desk,.mutts-prompt) .source-row small {font-size:var(--small)}
 :where(.mutts-desk,.mutts-prompt) .source-value {font:600 19px var(--serif)}
 .mutts-desk .icon-btn {width:28px;height:28px;padding:4px}

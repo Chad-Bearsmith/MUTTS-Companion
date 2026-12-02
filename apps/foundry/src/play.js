@@ -8,7 +8,7 @@ import { recipientAdjustments } from './incoming-degrees.js'
 import { commitReceipt, stableId } from './card-receipt.js'
 import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
-import { effectsPage, groupsOf } from './effect-panel.js'
+import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView } from './resolution.js'
@@ -16,7 +16,7 @@ import { resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { effectiveThresholds, groupMagnitude, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
+import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { permanentSources, skillTargets } from '@mutts/core/library/automatic-play'
@@ -115,15 +115,10 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
 }
 
 export function conditionGroups(effects) {
-  const groups = []
-  for (const effect of effects.filter(isEffectActive)) {
-    let group = groups.find(g => sameCondition(g[0],effect))
-    if (!group) { group = []; groups.push(group) }
-    group.push(effect)
-  }
-  return groups.map(group => ({
-    kind:group[0].kind,tone:group[0].kind.toLowerCase(),sourceCount:group.length+' source'+(group.length === 1 ? '' : 's'),name:effectDisplayName(group[0]),source:group.map(e => e.source).join(' · '),
-    current:group[0].automation?.stacking === 'sum' ? group.reduce((n,e) => n+e.current,0) : groupMagnitude(group)
+  return displayEffectGroups(effects.filter(isEffectActive)).map(({ first, name, sources, value }) => ({
+    kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
+    sourceCount:sources.length+' source'+(sources.length === 1 ? '' : 's'),
+    source:sources.map(e => e.source).join(' · '),
   }))
 }
 
