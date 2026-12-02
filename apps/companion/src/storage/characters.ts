@@ -16,6 +16,13 @@ import { characterStore, transact } from './database'
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
 
+export function getCharacter(id: string): Promise<Character | undefined> {
+  return transact<Character | undefined>(characterStore, 'readonly', (store, done) => {
+    const request = store.get(id)
+    request.onsuccess = () => done(request.result)
+  })
+}
+
 export function listCharacters(): Promise<Character[]> {
   return transact<Character[]>(characterStore, 'readonly', (store, done) => {
     const request = store.getAll()

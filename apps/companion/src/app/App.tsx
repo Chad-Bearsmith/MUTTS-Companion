@@ -15,7 +15,7 @@ import { emptySheet } from '@mutts/core/domain/sheet'
 import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, listCharacters, saveCharacter, saveIdentity, savePlay, sheetIdentity } from '../storage/characters'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, getCharacter, listCharacters, saveCharacter, saveIdentity, savePlay, sheetIdentity } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
@@ -240,19 +240,21 @@ export function App() {
     return updated
   }
 
-  async function closeBuild(record: Character, reload: boolean, target?: string) {
-    let destination = target ?? currentRoute.editFrom?.hash ?? sheetPath
-    if (reload) {
-      const records = await listCharacters()
-      setCharacters(records)
-      const saved = records.find(({ id }) => id === record.id)
-      if (!saved) destination = '#/'
-      else if (independent && !saved.sheet?.skills.some((skill) =>
-        skill.id === independent.id && skill.function === 'Independent',
-      )) destination = characterPath
+  async function discardBuild(record: Character) {
+    const saved = await getCharacter(record.id)
+    onDirtyChange(false)
+    if (!saved) {
+      setCharacters(current => current?.filter(sheet => sheet.id !== record.id) ?? [])
+      navigate(libraryHref(record.sheet?.sheetType))
+      return
     }
-    draftPending.current = false
-    navigate(destination)
+    updateLibrary([saved])
+    if (independentId && isIndependentRoute && !saved.sheet?.skills.some(skill => skill.id === independentId && skill.function === 'Independent')) {
+      navigate(characterPath)
+    } else if (entryId) {
+      navigate(currentRoute.editFrom?.hash ?? sheetPath + '/build')
+    }
+    return saved
   }
 
   async function duplicate(record: Character) {
@@ -316,7 +318,7 @@ export function App() {
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
               <BuildSheet key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
-                onCancel={(reload, target) => closeBuild(active, reload, target)} />
+                onDiscard={discardBuild} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
           ) : (
             <>

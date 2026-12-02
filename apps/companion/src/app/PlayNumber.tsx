@@ -1,6 +1,8 @@
-import { useId, useState } from 'react'
+import { createContext, useContext, useId, useState } from 'react'
 
-export function PlayNumber({ label, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: {
+export const NumberDraftReset = createContext(0)
+
+type NumberProps = {
   disabled?: boolean
   onClear?: () => void
   min?: number
@@ -9,7 +11,13 @@ export function PlayNumber({ label, value, onChange, onClear, onStep, disabled, 
   value: number | null
   onChange: (value: number) => void
   onStep?: (delta: number) => void
-}) {
+}
+
+export function PlayNumber(props: NumberProps) {
+  return <NumberInput key={useContext(NumberDraftReset)} {...props} />
+}
+
+function NumberInput({ label, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: NumberProps) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)

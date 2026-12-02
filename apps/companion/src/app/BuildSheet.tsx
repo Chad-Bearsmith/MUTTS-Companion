@@ -22,7 +22,7 @@ import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
 import { automaticCounters } from '@mutts/core/library/skill-trackers'
-import { PlayNumber, stepValue } from './PlayNumber'
+import { NumberDraftReset, PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
@@ -385,20 +385,22 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
   )
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onCancel, onDirtyChange }: {
+export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onDiscard, onNavigate, onDirtyChange }: {
   character: Character
   independentId?: string
   path?: string
   entryId?: string
   onFinish: (base: Character, change: SessionChange) => Promise<Character>
   onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<Character>
-  onCancel: (reload: boolean, destination?: string) => Promise<void>
+  onDiscard: (record: Character) => Promise<Character | undefined>
+  onNavigate: (destination: string) => void
   onDirtyChange: Change<boolean>
 }) {
   const [base, setBase] = useState(character)
   const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
   const [original, setOriginal] = useState(sheet)
   const [draftPlay, setDraftPlay] = useState(character.play)
+  const [discardCount, setDiscardCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
@@ -489,6 +491,14 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     }
   }
 
+  function restoreSaved(saved: Character) {
+    const savedSheet = saved.sheet ?? emptySheet()
+    setBase(saved)
+    setOriginal(savedSheet)
+    setSheet(savedSheet)
+    setDraftPlay(saved.play)
+  }
+
   async function save(destination?: string) {
     if (saving || conflict) return
 
@@ -511,11 +521,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     setSaving(true)
     try {
       const saved = await onSave(base, base.name, sheet, draftPlay, destination)
-      const savedSheet = saved.sheet ?? emptySheet()
-      setBase(saved)
-      setOriginal(savedSheet)
-      setSheet(savedSheet)
-      setDraftPlay(saved.play)
+      restoreSaved(saved)
     } catch (failure) {
       reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
     } finally {
@@ -527,7 +533,13 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     if (dirty && !await confirmAction('Discard Draft', 'Discard the unsaved changes to this sheet?')) return
     setSaving(true)
     try {
-      await onCancel(conflict)
+      const saved = await onDiscard(base)
+      if (saved) {
+        restoreSaved(saved)
+        setConflict(false)
+        setError('')
+        setDiscardCount(count => count + 1)
+      }
     } catch {
       setError('Could not reopen the saved sheet. Your draft is still visible.')
     } finally {
@@ -603,7 +615,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           dirty={dirty} editIndependent={id => {
             const destination = path + '/independent/' + id + '/build'
             if (dirty) { if (formRef.current?.reportValidity()) void save(destination) }
-            else void onCancel(false, destination)
+            else onNavigate(destination)
           }}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
@@ -725,9 +737,9 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     </form>
     </TagLibrariesContext.Provider>
   )
-  if (!path) return editor
-  return <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
+  const content = !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
     onEndScene={finish}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>
+  return <NumberDraftReset.Provider value={discardCount}>{content}</NumberDraftReset.Provider>
 }
