@@ -159,6 +159,12 @@ export function saveIdentity(id: string, owner: string | undefined, original: Sh
   })
 }
 
+export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, change: (play: PlayState) => PlayState) {
+  const changed = change(resolveCorePlay(previous, sheet))
+  const computed = resolveCorePlay(changed, sheet)
+  return resolveCorePlay(reconcilePlay(computed, previous, sheet), sheet)
+}
+
 export function savePlay(
   id: string,
   owner: string | undefined,
@@ -180,10 +186,7 @@ export function savePlay(
       const record = saved
       const { revision, sheet = emptySheet() } = record
       try {
-        const play = change(resolveCorePlay(record.play ?? emptyPlay(), sheet))
-        const computed = resolveCorePlay(play, sheet)
-        const reconciled = reconcilePlay(computed, record.play ?? emptyPlay(), sheet)
-        const character = { ...record, play: resolveCorePlay(reconciled, sheet),
+        const character = { ...record, play: applyPlayChange(record.play ?? emptyPlay(), sheet, change),
           revision: revision + 1, updatedAt: new Date().toISOString() }
         store.put(character)
         done(character)

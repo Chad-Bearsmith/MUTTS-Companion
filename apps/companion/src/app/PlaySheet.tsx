@@ -190,7 +190,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
 
   const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', 'Build', 'Details']
   const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
-  const editingBuild = tab === 'Build'
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
@@ -376,18 +375,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />
         </>}
       </div>
-      {editingBuild ? <dl className="build-resource-snapshot" aria-label="Resources">
-        <div><dt>Health</dt><dd>{shownHealth.total ?? '—'}</dd></div>
-        {!independent && <div><dt>Stamina</dt><dd>{shownStamina.total ?? '—'}</dd></div>}
-        <div><dt>Damage</dt><dd>{state.damage}</dd></div>
-        <div><dt>{independent ? 'Parent AP' : 'AP'}</dt><dd>{(independent ? play.root.ap : state.ap) ?? 0}</dd></div>
-        {independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)) && <div><dt>Autonomous AP</dt><dd>{state.ap ?? 0}</dd></div>}
-        {showWealth && <div><dt>Wealth</dt><dd>{play.wealth ?? 0}</dd></div>}
-      </dl> : draw(['universal'])}
+      {draw(['universal'])}
     </header>
     {independent && entity?.autonomousOverride !== undefined && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
     {error && <p className="notice" role="alert">{error}</p>}
-    {!editingBuild && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
+    <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
     <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>

@@ -44,7 +44,7 @@ import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
-import { SheetValidationError, CharacterChangedError } from '../storage/characters'
+import { applyPlayChange, SheetValidationError, CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
 type DraftEvents = Pick<ComponentProps<'details'>, 'onFocus' | 'onBlur'>
@@ -675,7 +675,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
                 (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
                   <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
-                    <legend>{!enemy && <ImprovementMark skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} state={state} edit={change => updateSettings(change(state))} />} {label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
+                    <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
                     <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
                     <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
                       setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
@@ -720,5 +720,5 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   return <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
     onEndScene={finish}
-    onChange={async change => { setDraftPlay(current => change(current ?? emptyPlay())) }}>{editor}</PlaySheet></div>
+    onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>
 }

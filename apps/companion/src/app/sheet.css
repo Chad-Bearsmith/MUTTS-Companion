@@ -113,10 +113,7 @@
  .sheet-desk .standard-skills {gap:.35rem}
 }
 
-.build-resource-snapshot {display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:0}
-.build-resource-snapshot>div {display:flex;align-items:baseline;gap:.3rem}
-.build-resource-snapshot dt,.effect-context,.effect-group-head>span {font-size:.8rem;color:var(--muted)}
-.build-resource-snapshot dd {margin:0;font-weight:700}
+.effect-context,.effect-group-head>span {font-size:.8rem;color:var(--muted)}
 .sheet-identity .universal-value .checkbox-row input,.condition-row>.checkbox-row input {appearance:none;display:grid;place-content:center;width:44px;height:44px;margin:0;background:transparent;border:0}
 .sheet-identity .universal-value .checkbox-row input::before,.condition-row>.checkbox-row input::before {content:'';width:19px;height:19px;display:grid;place-content:center;border:1px solid var(--muted);border-radius:3px;font:700 14px system-ui}
 .sheet-identity .universal-value .checkbox-row input:checked::before,.condition-row>.checkbox-row input:checked::before {content:'✓';color:var(--paper);background:var(--accent)}
@@ -128,14 +125,11 @@
 @media(max-width:42rem) {
  .sheet-identity .universal-value {padding:.1rem .35rem .1rem 0}
  .sheet-identity .universal-value h3 {grid-template-rows:auto}
- .sheet-identity:has(.build-resource-snapshot) {align-items:baseline}
- .build-resource-snapshot {width:100%;gap:.15rem .75rem}
  .resource-strip .play-stepper input {min-height:32px;height:32px}
  .resource-strip .panel {padding:.25rem;gap:.1rem}
  .sheet-desk .resource-strip {padding:.25rem}
 }
 
-.sheet-identity:has(.build-resource-snapshot) {align-items:center}
 .sheet-desk :is([id^="play-entry-"],[id^="build-"],#settings-title) {scroll-margin-top:3.5rem}
 @media(max-width:42rem) {
  .sheet-desk :is([id^="play-entry-"],[id^="build-"],#settings-title) {scroll-margin-top:6rem}
