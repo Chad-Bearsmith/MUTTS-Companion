@@ -712,8 +712,8 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
             <Check label="Link Actor Data" caption="Link Actor Data" checked={token.actorLink}
               onChange={actorLink => setSheet({ ...sheet, foundryToken: { ...token, actorLink } })} />
             <Check label="Append Incrementing Number" caption="Append Incrementing Number" checked={token.appendNumber}
-              disabled={token.actorLink}
               onChange={appendNumber => setSheet({ ...sheet, foundryToken: { ...token, appendNumber } })} />
+            <p>Foundry numbers unlinked tokens when they’re placed.</p>
           </fieldset>
         </section>,
         }} />

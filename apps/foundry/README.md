@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.9 gives new token prototypes compact Damage Value and Action Point bars above the token, separated from the artwork by a small gap. The name stays in its native position. Independent tokens inherit their owner’s bar settings. Foundry controls who can see the bars. Adjust either resource on the sheet.
+
 Version 0.15.8 adds Damage Value and Action Points to the native token resource bar selectors. The bars use the sheet thresholds, and HUD edits use the same resource adjustments as the sheet.
 
 Version 0.15.7 exchanges Link Actor Data and Append Incrementing Number with Companion in individual sheets and libraries. Set them in Companion under Build → Settings or in Foundry on the prototype token.

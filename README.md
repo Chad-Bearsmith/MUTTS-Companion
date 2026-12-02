@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.61]`**
+**Current Build: `MUTTS Companion [v.62]`**
 
 The Companion includes the official Tag, Bane, and Boon references offline. Players can add custom entries directly to their sheets.
 
@@ -10,7 +10,7 @@ The Companion includes the official Tag, Bane, and Boon references offline. Play
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.8`**
+**Current Build: `0.15.9`**
 
 **Verified Foundry Version: v14 Stable 12 (Build 370)**
 

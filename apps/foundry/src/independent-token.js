@@ -14,8 +14,7 @@ export async function placeIndependent(item, board, point) {
   const position = board.grid.getSnappedPoint(point, { mode: globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER })
   const token = await owner.getTokenDocument({
     ...position, name: item.name, actorLink: false,
-    texture: { src: item.img }, flags: { mutts: { independentItem: item.uuid } },
-    bar1: { attribute: null }, bar2: { attribute: null }
+    texture: { src: item.img }, flags: { mutts: { independentItem: item.uuid } }
   })
   return board.scene.createEmbeddedDocuments('Token', [token.toObject()])
 }
