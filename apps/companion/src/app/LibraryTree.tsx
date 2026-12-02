@@ -1,16 +1,17 @@
 import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, PointerEvent } from 'react'
+import type { FormEvent, PointerEvent, ReactNode } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder, sortLibraryNodes } from '../domain/library-folders'
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
 
 type Target = { anchor: string | null; position: DropPosition }
-type Prompt = { action: 'add' | 'rename' | 'remove' | 'delete' | 'keep'; node?: LibraryNode }
+type Prompt = { action: 'add' | 'rename' | 'delete' | 'keep'; node?: LibraryNode }
 type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<string, number> }
 
-export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrganizingChange, locked }: {
+export function LibraryTree({ tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
   tab: string
+  sheetActions: (sheet: Character) => ReactNode
   sheets: Character[]
   folders: LibraryFolder[]
   locked: boolean
@@ -153,11 +154,9 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
         next = [...nodes, { id: crypto.randomUUID(), kind: 'folder', name: label, folderId, order }]
         if (folderId) expand(folderId)
       } else next = nodes.map((item) => item.id === node?.id ? { ...item, name: label } : item)
-    } else if (node && action === 'remove') {
-      next = moveNode(nodes, node.id, null, 'inside')
-    } else if (node && node.kind === 'folder') {
+    } else if (node?.kind === 'folder') {
       next = removeFolder(nodes, node, action === 'keep')
-    } else next = nodes.filter(({ id }) => id !== node?.id)
+    } else return
     void save(current, next, revisions())
   }
 
@@ -216,8 +215,7 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
   }
 
   const promptTitle = prompt?.action === 'add' ? 'New Folder' : prompt?.action === 'rename' ? 'Rename Folder'
-    : prompt?.action === 'remove' ? 'Remove from Folder' : prompt?.action === 'keep' ? 'Delete Folder'
-      : prompt?.node?.kind === 'folder' ? 'Delete Folder & Contents' : 'Delete Sheet'
+    : prompt?.action === 'keep' ? 'Delete Folder' : 'Delete Folder & Contents'
 
   function nodePath(node: LibraryNode): string {
     const path = [node.name]
@@ -239,11 +237,8 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
       <h3>{promptTitle}</h3>
       {prompt.action === 'add' || prompt.action === 'rename' ? <label>Folder Name
         <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
-      </label> : <p>{prompt.action === 'remove' ? `Move ${prompt.node?.name} to the top level of this tab?`
-        : prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
-          : prompt.node?.kind === 'folder'
-            ? `Permanently delete ${prompt.node.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`
-            : `Permanently delete ${prompt.node?.name}?`}</p>}
+      </label> : <p>{prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
+        : `Permanently delete ${prompt.node?.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`}</p>}
       {prompt.node?.kind === 'folder' && subtree.length > 0 && (prompt.action === 'keep' || prompt.action === 'delete') &&
         <label>Folder contents<select value={prompt.action} onChange={event =>
           setPrompt({ ...prompt, action: event.target.value === 'delete' ? 'delete' : 'keep' })}>
@@ -307,16 +302,13 @@ export function LibraryTree({ tab, sheets, folders, onSave, onDirtyChange, onOrg
           </div>
         </div>}
         {menu === id && !draft && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
-          <div className="library-menu-buttons">{isFolder ? <>
+          {isFolder ? <div className="library-menu-buttons">
             <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => togglePrompt({ action: 'add', node })}>New Folder</button>
             <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => togglePrompt({ action: 'rename', node })}>Rename</button>
             <button type="button" className="secondary-button" disabled={busy}
               aria-expanded={prompt?.node?.id === id && (prompt.action === 'keep' || prompt.action === 'delete')}
               onClick={() => togglePrompt({ action: 'keep', node })}>Delete Folder</button>
-          </> : <>
-            {folderId && <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'remove'} onClick={() => togglePrompt({ action: 'remove', node })}><span>Remove from Folder</span></button>}
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'delete'} onClick={() => togglePrompt({ action: 'delete', node })}><span>Delete Sheet</span></button>
-          </>}</div>
+          </div> : sheet && sheetActions(sheet)}
           {prompt?.node?.id === id && renderPrompt()}
         </div>}
         {isFolder && expanded && <ul className="library-tree" aria-label={`Contents of ${name}`}>{renderRows(id, depth + 1)}</ul>}

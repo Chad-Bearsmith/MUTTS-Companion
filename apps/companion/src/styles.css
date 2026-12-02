@@ -190,9 +190,6 @@ p { line-height: 1.5; }
   line-height: 1.12;
   white-space: nowrap;
 }
-@media (max-width: 30rem) {
-  .library-menu[data-menu="sheet"] .library-menu-buttons > .secondary-button { font-size: .625rem; }
-}
 .library-row[data-target="before"] { box-shadow: 0 3px var(--accent) inset; }
 .library-row[data-target="after"] { box-shadow: 0 -3px var(--accent) inset; }
 [data-target="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--tint); }
@@ -407,7 +404,7 @@ p { line-height: 1.5; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.character-action-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: .35rem; }
+.character-action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .375rem; }
 .character-action-row > div { min-width: 0; overflow-wrap: anywhere; }
 .character-action-row .secondary-button { padding-inline: .3rem; width: 100%; }
 .cleanup-action-row { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }

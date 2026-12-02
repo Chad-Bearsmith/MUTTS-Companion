@@ -19,7 +19,8 @@ import { CharacterChangedError, createCharacter, deleteCharacter, duplicateChara
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
-import { CharacterActions, PlaySheet } from './PlaySheet'
+import { CharacterActions } from './CharacterActions'
+import { PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
 import { BuildLoadBoundary } from './BuildLoadBoundary'
 import { useCompanionRoute } from './use-companion-route'
@@ -364,6 +365,7 @@ export function App() {
                 } : undefined} />
               </section>}
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders}
+                sheetActions={sheet => <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {
                   const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
@@ -386,7 +388,9 @@ export function App() {
             </div>
           </>
         )}
-        {active && canOpen && !independent && <CharacterActions key={hash} dirty={sheetDirty} character={active} onDuplicate={duplicate} onDelete={remove} />}
+        {active && route === 'details' && <footer className="sheet-footer" aria-label="Sheet actions">
+          <CharacterActions key={active.id} dirty={sheetDirty} character={active} onDuplicate={duplicate} onDelete={remove} />
+        </footer>}
       </main>
     </>
   )

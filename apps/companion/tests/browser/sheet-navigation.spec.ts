@@ -14,7 +14,7 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await row.getByRole('link', { name: 'Edit Skill' }).click()
   const name = page.getByLabel('Skill Name', { exact: true })
   await name.fill('Navigation')
-  await expect(page.locator('.sheet-footer').getByRole('button', { name: 'Delete' })).toBeDisabled()
+  await expect(page.locator('.sheet-footer').getByRole('button', { name: 'Delete' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
   await page.getByRole('link', { name: 'Quick Rules', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Action Points' })).toBeVisible()

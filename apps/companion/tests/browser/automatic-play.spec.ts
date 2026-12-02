@@ -93,7 +93,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
     const [left, right] = [...grid.children].map((element) => element.getBoundingClientRect())
     return left.top === right.top && left.right < right.left
   }))).toEqual([true, true])
-  await expect(page.locator('.sheet-footer').getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+  await expect(page.locator('.sheet-footer').getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
   expect(await page.locator('.threshold-line').evaluateAll((lines) => lines.every((line) => line.scrollWidth <= line.clientWidth))).toBe(true)
   expect(await page.locator('input[type="checkbox"]').evaluateAll((boxes) =>
     boxes.every((box) => (box as HTMLInputElement).labels?.length === 0))).toBe(true)

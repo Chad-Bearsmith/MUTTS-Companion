@@ -40,7 +40,7 @@ test('the scene button stays under the name and session awards open from Build I
     await expect(link).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('header.sheet-identity h1 ~ button')).toHaveText('End Scene/Combat')
     await expect(scene).toHaveCount(1)
-    await expect(page.locator('.sheet-footer').getByRole('button')).toHaveText(['Export', 'Duplicate', 'Delete'])
+    await expect(page.locator('.sheet-footer').getByRole('button')).toHaveText(tab === 'Details' ? ['Export', 'Duplicate', 'Delete'] : [])
     await expect(session).toHaveCount(tab === 'Build' ? 1 : 0)
     await expect(page.getByText('Session Actions', { exact: true })).toHaveCount(0)
   }
