@@ -1,4 +1,4 @@
-import {tagChips,tagLabel} from './skill-tags.js'
+import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
 import { effectTagTarget } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
@@ -41,7 +41,9 @@ export function rollProfile(entry, state) {
     }
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
-  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:tags.map(tagLabel),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+  // Keep the original binding names for Fortune/Misfortune and older roll snapshots.
+  const bindingNames = tags.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
     innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
@@ -104,7 +106,7 @@ export function rollView(r,identity=r.identity) {
     header.append(image)
   }
   card.append(header)
-  const tags=tagChips(r.fn,r.tags??[])
+  const tags=tagChips(r.fn,r.displayTags??r.tags??[])
   if(tags.childElementCount){tags.classList.add('mc-tags');card.append(tags)}
   const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))

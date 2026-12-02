@@ -1,6 +1,8 @@
 # MUTTS for Foundry VTT
 
-Version 0.13.2 keeps sheet and roll names on one line when they fit comfortably. Longer names wrap in full, with the portrait anchored at the top of the header.
+Version 0.14.0 prompts owners to review End Scene/Combat when an encounter ends. The active GM reviews Enemies and participants without an online owner. Choose a participant to review their cleanup, including Independent Skills, or choose Later.
+
+Skill lists use alphabetical order. Function Tags lead each Tag row, followed by Tags grouped by category and alphabetized within each category. Range Tags use their printed labels.
 
 ## Install in Foundry
 

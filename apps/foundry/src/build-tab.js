@@ -1,4 +1,5 @@
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
+import { alphabetical } from './skill-tags.js'
 import { setImprovement } from './play.js'
 
 function pool(name,spent,cap) {
@@ -10,7 +11,7 @@ function selector(label,path,choices,current) {
 function overview(heading,editable,cards,state,skills,pools,extra) {
   const flawCount=cards.filter(c=>c.flaw).length
   return {heading,editable,cards,skills,pools,flawCount,skillCount:cards.length-flawCount,
-    pending:state.improvement.filter(m=>m.status==='pending'),...extra}
+    pending:alphabetical(state.improvement.filter(m=>m.status==='pending')),...extra}
 }
 export function actorBuild(view,editable) {
   const {sheet,play}=view.record
@@ -35,7 +36,7 @@ export function independentBuild(entry,health,parentCard,cards,state,editable) {
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:invested,caption:'BP invested'},
     {name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
-  ],{independent:true,pending:[...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')]})
+  ],{independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
 }
 
 // Keep rapid edits in order and patch only the chosen path on the latest portable record.

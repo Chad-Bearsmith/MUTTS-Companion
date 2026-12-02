@@ -1,4 +1,4 @@
-import {tagLabel,tagChips} from './skill-tags.js'
+import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { editBuildEntry } from './build-entry.js'
@@ -68,7 +68,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
-    const children = [...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? [])]
+    const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? [])])
     const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state,editable:this.isEditable})) : []
     const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
     const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
@@ -214,7 +214,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     })
     const summary = parent.querySelector('.mutts-build-summary')
     const show = () => {
-      parent.querySelector('[data-tag-preview]').replaceChildren(tagChips(entry.function ?? 'Flaw',entry.tags.map(tagLabel)))
+      parent.querySelector('[data-tag-preview]').replaceChildren(tagChips(entry.function ?? 'Flaw',tagLabels(entry)))
       const {cost,label,value,lines,message,approval} = statistics(entry,backup)
       summary.textContent = 'Tag Cost '+(cost ?? '—')+' · '+label+' '+(value ?? '—')+(this.dirty ? ' · Unsaved changes' : '')
       const breakdown = parent.querySelector('[data-cost]')
@@ -265,9 +265,9 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
       const allowance = field(sub,'Flaw Allowance',entry.entity.flawAllowance,'number')
       allowance.oninput = () => { entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber; touched() }
-      for (const list of ['skills','flaws']) for (const child of entry.entity[list]) {
+      for (const list of ['skills','flaws']) for (const child of alphabetical(entry.entity[list])) {
         const line = el('div')
-        line.append(button(child.name,() => { this.childId = child.id; this.render() }),tagChips(child.function ?? 'Flaw',child.tags.map(tagLabel)),button('Remove From Draft',() => {
+        line.append(button(child.name,() => { this.childId = child.id; this.render() }),tagChips(child.function ?? 'Flaw',tagLabels(child)),button('Remove From Draft',() => {
           entry.entity[list] = entry.entity[list].filter(s => s !== child); rebuild()
         }))
         sub.append(line)

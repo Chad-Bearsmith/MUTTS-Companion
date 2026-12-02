@@ -87,10 +87,10 @@ export function cleanupDialog(actor,session){
       operations.push(...effectOperations(item,readEffects([],s.effects)))
     }
     await globalThis.foundry.documents.modifyBatch(operations)
-    dialog.close()
+    dialog.close('confirmed')
   })
   confirm.disabled=plan.some(r=>r.problem)
   confirm.className='primary'
   const actions=el('div');actions.className='actions';actions.append(button('Cancel',()=>dialog.close()),confirm);dialog.append(actions)
-  showDialog(dialog)
+  return showDialog(dialog)
 }

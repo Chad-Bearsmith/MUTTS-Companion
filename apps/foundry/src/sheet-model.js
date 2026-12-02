@@ -1,4 +1,4 @@
-import {tagLabel} from './skill-tags.js'
+import {alphabetical,entryTags} from './skill-tags.js'
 import { rollProfile } from './chat-card.js'
 import { characterBudget, enemyBudget } from '@mutts/core/library/build-profile'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
@@ -26,8 +26,8 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
     spend:editable && !fixed && !independent && !result?.profile?.costs?.some(c=>c.kind==='ap') ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
-    tags:[...(entry.bane ? [entry.bane] : []), ...entry.tags].map(tag =>
-      flaw && tag.category ? tag.category+' · '+tagDisplayName(tag) : tagLabel(tag)),
+    tags:entryTags(entry).map(tag =>
+      flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(tag)),
     trackImprovement:editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending', counters:state.trackers.filter(t => t.skillId === entry.id) }
 }
@@ -73,7 +73,7 @@ export function actorView(actor, editable) {
     rollInputs.set(id,inspect)
     return stat(id,id === 'health' ? 'Health' : 'Stamina',base,total)
   })
-  const cards = [...actor.items].sort((a,b) => a.sort-b.sort).map(item => {
+  const cards = alphabetical(actor.items).map(item => {
     const {entry} = readItem(item)
     const card = entryCard(entry,item.id,{sheet,state,editable},play.independent.find(s=>s.id===entry.id)?.state.effects)
     rollInputs.set(item.id,card.inspect)

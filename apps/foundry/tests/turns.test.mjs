@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {activeTurn,awardKey,requireTurn} from '../src/turns.js'
+import {activeTurn,awardKey,cleanupParticipants,requireTurn} from '../src/turns.js'
 import {newActor} from '../src/exchange.ts'
 
 test('Combat Rules · Deployment, granted Surprise turns, normal rounds, and stale AP reminders',t=>{
@@ -54,4 +54,30 @@ test('A sole Surprise actor can review end effects when they open the Normal rou
   assert.throws(()=>requireTurn(end),/expired/)
   phases[2].granted.push('guard')
   assert.throws(()=>requireTurn(end,true),/expired/)
+})
+
+test('End Scene/Combat routes each cleanup owner once, including Defeated and Independent tokens', t => {
+  const gm = {id:'gm', active:true, isGM:true}, player = {id:'player', active:true}
+  const users = [gm, player, {id:'offline', active:false}]
+  users.activeGM = gm
+  const game = {users, user:player}
+  const actor = (uuid, type, owner) => ({
+    uuid, type, get isOwner() { return game.user.isGM || game.user.id === owner },
+    testUserPermission: u => u.id === owner,
+  })
+  const scout = actor('Actor.scout', 'character', 'player')
+  const offline = actor('Actor.absent', 'character', 'offline')
+  const sentry = actor('Actor.sentry', 'enemy', 'player')
+  const previous = globalThis.game, resolve = globalThis.fromUuidSync
+  t.after(() => { globalThis.game = previous; globalThis.fromUuidSync = resolve })
+  globalThis.game = game
+  globalThis.fromUuidSync = () => ({actor:scout})
+  const independent = {token:{getFlag:()=>'Actor.scout.Item.partner'}}
+  const combat = {combatants:[independent, {actor:scout,isDefeated:true}, {actor:offline}, {actor:sentry}, {}]}
+  assert.deepEqual(cleanupParticipants(combat), [scout])
+  assert.deepEqual(cleanupParticipants({combatants:[independent]}), [scout])
+  game.user = gm
+  assert.deepEqual(cleanupParticipants(combat), [offline, sentry])
+  game.user = {id:'observer'}
+  assert.deepEqual(cleanupParticipants(combat), [])
 })

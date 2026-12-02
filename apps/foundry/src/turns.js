@@ -1,6 +1,7 @@
 import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
-import { button, el, sheetDialog } from './controls.js'
+import { button, el, sheetDialog, showDialog } from './controls.js'
+import { cleanupDialog } from './cleanup.js'
 import { applyResource, currentScope } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
@@ -24,6 +25,47 @@ function assignee(actor){
   const players=game.users.filter(u=>u.active&&!u.isGM&&actor.testUserPermission(u,'OWNER')).sort((a,b)=>a.id.localeCompare(b.id))
   return (actor.type==='enemy'?null:players.find(u=>u.character?.id===actor.id)??players[0])??game.users.activeGM
 }
+export function cleanupParticipants(combat) {
+  const { game } = globalThis
+  const actors = new Map()
+  for (const combatant of combat.combatants) {
+    const link = combatant.token?.getFlag('mutts', 'independentItem')
+    const actor = link ? globalThis.fromUuidSync(link)?.actor : combatant.actor
+    if (actor?.isOwner && assignee(actor)?.id === game.user.id) actors.set(actor.uuid, actor)
+  }
+  return [...actors.values()]
+}
+
+function reviewCombatEnd(combat) {
+  if (!combat.started) return
+  const { game } = globalThis
+  for (const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')) {
+    if (game.messages.get(dialog.dataset.prompt)?.getFlag('mutts', 'turnPrompt')?.combat === combat.id) dialog.close()
+  }
+
+  const actors = cleanupParticipants(combat)
+  if (!actors.length) return
+
+  const dialog = sheetDialog('Combat Ended')
+  dialog.append(el('p', 'Review End Scene/Combat for the participants below.'))
+  const list = el('div')
+  list.className = 'magnitude-choices'
+  for (const actor of actors) {
+    const review = button(actor.name, () => {
+      const confirmation = cleanupDialog(actor, false)
+      confirmation.addEventListener('close', () => {
+        if (confirmation.returnValue === 'confirmed') {
+          review.remove()
+          if (!list.childElementCount) dialog.close()
+        }
+      }, { once: true })
+    })
+    list.append(review)
+  }
+  dialog.append(list, button('Later', () => dialog.close()))
+  showDialog(dialog)
+}
+
 function reference(combat,c,round,type){
   return {combat:combat.id,combatant:c.id,actor:c.actor.uuid,round,type}
 }
@@ -179,6 +221,7 @@ export function registerTurns(){
     for(const combat of game.combats.filter(c=>c.started && c.combatants.some(x=>x.actor?.uuid===(actor.actor??actor).uuid)))
       await releaseControlled(combat,actor,'defeat')
   })
+  Hooks.on('deleteCombat', reviewCombatEnd)
   Hooks.on('deleteCombatant',async c=>{
     if(game.user.isActiveGM && c.parent?.started && c.actor){
       const doc=globalThis.fromUuidSync(c.token?.getFlag('mutts','independentItem')??c.actor.uuid)

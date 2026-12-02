@@ -2,6 +2,7 @@ import { categoryOrder, packLockKey, tagCategories } from '@mutts/core/domain/sh
 import { canUseTagDefinition, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { button, choose, el, field } from './controls.js'
+import { entryTags, sortedTags } from './skill-tags.js'
 import { reference } from './exchange.ts'
 
 const official = reference.manifest
@@ -15,9 +16,13 @@ function instance({def,pin,attribution}) {
     reference:{...pin,definitionId:def.id,snapshot:tagSnapshot(def,attribution)}}
 }
 
+function sortedDefinitions(options, categories) {
+  return sortedTags(options, categories, option => option.def.label, option => option.def.category)
+}
+
 export function tagEditor(parent,entry,refresh,bindings=[]) {
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
-  const available = definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function))
+  const available = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
   const panel = el('div')
   parent.append(panel)
   function rebuild() {
@@ -69,7 +74,7 @@ export function tagEditor(parent,entry,refresh,bindings=[]) {
         }))
         const param = definition?.parameters.find(p => p.name === variable.name)
         if (param?.kind === 'tag' && depth < 8) {
-          const choices = definitions.filter(o => param.categories.includes(o.def.category))
+          const choices = sortedDefinitions(definitions.filter(o => param.categories.includes(o.def.category)), param.categories)
           const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
           select.onchange = () => {
             if (!select.value) return
@@ -83,8 +88,10 @@ export function tagEditor(parent,entry,refresh,bindings=[]) {
       panel.append(article)
       if (tag.nestedTag) row(tag.nestedTag,() => delete tag.nestedTag,depth+1)
     }
-    if (entry.bane) row(entry.bane,() => { entry.bane = null })
-    for (const tag of entry.tags) row(tag,() => { entry.tags = entry.tags.filter(t => t !== tag) })
+    for (const tag of entryTags(entry)) row(tag, () => {
+      if (tag === entry.bane) entry.bane = null
+      else entry.tags = entry.tags.filter(t => t !== tag)
+    })
     const search = field(panel,'Search Tags','','search')
     const category = choose(panel,'Filter by Category',[['','All Categories'], ...categories.map(c => [c,c])])
     const select = choose(panel,'Library Tag',[])

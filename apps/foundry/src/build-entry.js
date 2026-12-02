@@ -1,4 +1,4 @@
-import {tagLabel,tagChips} from './skill-tags.js'
+import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
 // The ledger edits common fields. Its full editor handles Tags, bindings and nested builds.
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -17,7 +17,7 @@ export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const pointsKey=flaw?'flawPoints':'buildPoints'
   const points=field(form,flaw?'Flaw Points':'Build Points',entry ? entry[pointsKey] : 0,'number')
   const description=field(form,'Description',entry?.description,'textarea')
-  const banes=reference.tags.filter(t=>t.id.startsWith('flaw-bane.') && !t.parameters.length)
+  const banes=alphabetical(reference.tags.filter(t=>t.id.startsWith('flaw-bane.') && !t.parameters.length),t=>t.label)
   const bane=flaw && choose(form,'Bane Tag',[
     ...(entry ? [['',entry.bane ? tagDisplayName(entry.bane) : 'Choose a Bane']] : []),
     ...banes.map(t=>[t.id,t.label])
@@ -44,7 +44,7 @@ export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   if(open) form.append(button('Open Full Editor',async()=>{await open();dialog.close()}))
   function estimate() {
     const next=candidate()
-    preview.replaceChildren(tagChips(next.function ?? 'Flaw',next.tags.map(tagLabel)))
+    preview.replaceChildren(tagChips(next.function ?? 'Flaw',tagLabels(next)))
     const cost=(flaw?flawCost:skillCost)(reference,next)
     summary.textContent='Tag Cost '+(cost.total ?? '—')+' · '+(cost.result ?? cost.message ?? '')
   }
