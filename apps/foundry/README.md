@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.8 adds Damage Value and Action Points to the native token resource bar selectors. The bars use the sheet thresholds, and HUD edits use the same resource adjustments as the sheet.
+
 Version 0.15.7 exchanges Link Actor Data and Append Incrementing Number with Companion in individual sheets and libraries. Set them in Companion under Build → Settings or in Foundry on the prototype token.
 
 Version 0.15.6 preselects Free Use on combat roll cards while the Skill has uses remaining. Players can choose another payment before confirming.

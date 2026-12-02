@@ -1,3 +1,4 @@
+import { actorBar, registerTokenBars } from './token-bars.js'
 import { registerFitName } from './fit-name.js'
 import { newArtwork } from './import-art.js'
 import { registerTurns } from './turns.js'
@@ -54,12 +55,19 @@ class PortableModel extends foundry.abstract.TypeDataModel {
   }
 }
 
+class ActorModel extends PortableModel {
+  get damageValue() { return actorBar(this.parent, 'damageValue') }
+  get actionPoints() { return actorBar(this.parent, 'actionPoints') }
+}
+
 Hooks.once('init', () => {
+  registerTokenBars()
   registerFitName()
   registerInitiative()
   registerTurns()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
-    for (const type of types) CONFIG[key].dataModels[type] = class extends PortableModel {}
+    const Model = key === 'Actor' ? ActorModel : PortableModel
+    for (const type of types) CONFIG[key].dataModels[type] = class extends Model {}
     foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG[key].documentClass, 'mutts', Sheet, { types, makeDefault: true, label: 'MUTTS' })
   }
 })
