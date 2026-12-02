@@ -1,10 +1,10 @@
-.mutts-desk, .mutts-prompt {
+.mutts-actor, .mutts-desk, .mutts-prompt {
   color-scheme: light; --canvas:#e6e3dc; --paper:#fffcf6; --panel:#f6f2e9; --card:#fffefa; --ink:#282621; --muted:#635f57;
   --line:#d9d2c6; --accent:#702e37; --soft:#f1e2df; --green:#335849; --leaf:#e1eae2; --metal:#806742;
   --serif: Georgia, 'Liberation Serif', serif; --small:12px; --radius:8px;
   font: 14px/1.42 'Open Sans', system-ui, sans-serif;
 }
-.dark .mutts-desk, .dark .mutts-prompt, .theme-dark .mutts-desk, .mutts-prompt.theme-dark {color-scheme:dark;--canvas:#1e2020;--paper:#2b2a29;--panel:#302f2d;--card:#343230;--ink:#f4efe6;--muted:#c4bbb0;--line:#514e49;--accent:#f0b1b3;--soft:#4b3437;--green:#acd2b7;--leaf:#30433a;--metal:#d5bb8d}
+.theme-dark .mutts-actor:not(.theme-light), .mutts-actor.theme-dark, .dark .mutts-desk, .dark .mutts-prompt, .theme-dark .mutts-desk, .mutts-prompt.theme-dark {color-scheme:dark;--canvas:#1e2020;--paper:#2b2a29;--panel:#302f2d;--card:#343230;--ink:#f4efe6;--muted:#c4bbb0;--line:#514e49;--accent:#f0b1b3;--soft:#4b3437;--green:#acd2b7;--leaf:#30433a;--metal:#d5bb8d}
 
 .mutts-desk, .mutts-prompt {
   color:var(--ink);background:var(--paper);text-align:left;
@@ -12,8 +12,7 @@
   [hidden] {display:none!important}
   button {width:auto;height:auto;min-height:0;box-shadow:none;text-shadow:none;line-height:inherit}
   h1,h2,h3,h4,p {color:inherit;border:0;text-shadow:none}
-  h3 {font:bold 1.17em/1.42 'Open Sans',system-ui,sans-serif}
-  fieldset {border:0;padding:0;margin:0;min-width:0}
+  h3 {font-size:1.17em}
   input,textarea,select {height:auto;min-width:0}
   input[type=checkbox] {width:auto}
   img {max-width:100%}
@@ -31,7 +30,7 @@
   .byline {flex:1;min-width:0}
   .byline .overline {color:var(--accent)}
   h1,h2,h3,h4,p {margin:0}
-  h1 {font:500 clamp(33px,4cqi,48px)/1.12 var(--serif);letter-spacing:-.045em}
+  h1 {font-size:clamp(33px,4cqi,48px);letter-spacing:-.045em}
   .byline p {font-size:12px;color:var(--muted);margin-top:5px}
   .byline p span {padding:0 4px}
   .universals {display:flex;gap:20px;align-items:stretch}
@@ -50,7 +49,7 @@
   .rail-toggle {display:none}
   .heading,.row,.group-head,.count-line,.section-link,.pill,.stepper,.source-title,.result-head {display:flex;align-items:center}
   .heading,.group-head,.count-line,.source-title,.result-head {justify-content:space-between;gap:10px}
-  h2 {font:500 29px/1.15 var(--serif);letter-spacing:-.035em}
+  h2 {font-size:29px;letter-spacing:-.035em}
   .heading {min-height:36px;margin-bottom:16px}
   .heading button,.quiet {font-size:12px}
   .group {margin-top:15px}

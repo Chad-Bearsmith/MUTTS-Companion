@@ -3,7 +3,7 @@
 .build-study .build-budget {background:var(--panel);border-top:3px solid var(--accent)}
 .build-study .build-cap,.build-switch,.build-entry {display:flex;align-items:center;gap:8px}
 .build-study .build-cap {justify-content:space-between;margin-bottom:10px}
-.build-study .build-cap h3 {font:600 17px Georgia,serif;margin:0}
+.build-study .build-cap h3 {margin:0}
 .build-study .build-cap select {width:auto;max-width:65%}
 .build-pools {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
 .build-pools>div+div {border-left:1px solid var(--line);padding-left:12px}
@@ -28,12 +28,10 @@
 .mutts-desk .build-universal input {width:60px}
 .mutts-desk .build-study .build-budget {padding:10px 14px}
 .mutts-desk .build-study .build-cap {margin-bottom:6px}
-.mutts-desk .build-study .build-cap h3 {font:600 17px/1.25 Georgia,serif}
 .mutts-desk .build-study .budget-figure strong {font:600 26px/1.15 Georgia,serif}
 .mutts-desk .build-stat strong {font:600 21px/1.1 Georgia,serif}
 .mutts-desk .improvement-check {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;flex-direction:column;gap:2px;margin:0;min-width:30px;min-height:32px;cursor:pointer}
-.mutts-desk .improvement-check input[type=checkbox] {appearance:auto;accent-color:var(--accent);width:18px;height:18px;padding:0;margin:0;cursor:pointer}
-.mutts-desk .improvement-check input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.mutts-desk .improvement-check input[type=checkbox] {width:18px;height:18px}
 .mutts-desk .improvement-check small {font-size:10px;line-height:1.2}
 .mutts-desk .build-universals {display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px}
 .mutts-desk .build-universals:has(.improvement-check) {grid-template-columns:auto minmax(0,1fr) auto auto}
@@ -41,10 +39,8 @@
 .mutts-desk .build-universal .build-stat {justify-self:end;text-align:right}
 .mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check {width:48px;justify-self:start}
 @container(max-width:650px){.mutts-desk .build-universals,.mutts-desk .build-universal{column-gap:5px}.mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check{width:42px}}
-.mutts-desk .improvement-check input[type=checkbox]::before,
-.mutts-desk .improvement-check input[type=checkbox]::after {content:none}
 .mutts-desk .build-study input {box-shadow:none}
 .mutts-desk .build-cap select[data-build-path="sheet.creationPackage"] {width:226px}
 
-.mutts-desk .build-study input::placeholder {color:revert;opacity:1}
+.mutts-desk .build-study input::placeholder {color:var(--muted);opacity:1}
 .build-entry .entry-name .mutts-tag-row {display:flex;margin-top:2px}
