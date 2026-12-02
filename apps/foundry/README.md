@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.6 preselects Free Use on combat roll cards while the Skill has uses remaining. Players can choose another payment before confirming.
+
 Version 0.15.5 keeps sheet and prompt controls in the MUTTS palette when UI themes are active. Header Improvement controls have a 12 px gap beside the roll buttons.
 
 Version 0.15.4 adds Improvement checkboxes beside Health and Stamina totals in Character headers and Health in Character-owned Independent headers. Start and End of Turn reminders open at screen center and allow continued interaction with the table.

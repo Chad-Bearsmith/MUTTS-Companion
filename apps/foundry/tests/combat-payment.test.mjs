@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {navigateSurprise, phaseAt, roundSchedule} from '../src/combat-phases.js'
-import {preparePayment} from '../src/payment.js'
+import {defaultPayment, preparePayment} from '../src/payment.js'
 
 test('Combat Rounds · Deployment, optional Surprise, and native forward/backward navigation',()=>{
   const combat={getFlag:()=>roundSchedule(['b','d']),turns:['a','b','c','d','e'].map(id=>({id,actor:{}})),
@@ -45,4 +45,13 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
     await preparePayment(roll,encounters)
     assert.equal(roll.payment,undefined)
   }
+})
+
+test('Payment preselects a remaining Free Use before the first affordable AP pool',()=>{
+  const ap={id:'ap/Actor.a',doc:{}},free={id:'free'},paid={id:'paid'}
+  assert.equal(defaultPayment([ap,free,paid]),free)
+  assert.equal(defaultPayment([{...ap,disabled:true},free,paid]),free)
+  assert.equal(defaultPayment([ap,{...free,disabled:true},paid]),ap)
+  assert.equal(defaultPayment([ap,paid]),ap)
+  assert.equal(defaultPayment([{...ap,disabled:true},{...free,disabled:true},paid]),undefined)
 })
