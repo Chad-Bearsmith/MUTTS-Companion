@@ -1,3 +1,4 @@
+import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { endScene, endSession } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
@@ -29,6 +30,7 @@ function skillValues(skill: Skill, sheet: CharacterSheet) {
 }
 
 export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
+  if (isEnemy(sheet.sheetType)) return []
   const entries = [{ owner: '', state: play.root }, ...play.independent.map(({ id, state }) => ({ owner: id, state }))]
   return entries.flatMap(({ owner, state }) => {
     const parent = sheet.skills.find(skill => skill.id === owner)
@@ -52,7 +54,7 @@ function awardSkill(sheet: CharacterSheet, owner: string, id: string) {
 
 export function applyAward(sheet: CharacterSheet, owner: string, id: string, gain: number, draft = sheet) {
   if (!Number.isSafeInteger(gain) || gain < 0) throw new Error('Enter a nonnegative whole BP gain.')
-  if (gain === 0) return
+  if (gain === 0 || isEnemy(sheet.sheetType)) return
   function add(before: number) {
     if (!Number.isSafeInteger(before + gain)) throw new Error('The resulting BP exceeds the supported range.')
     return before + gain

@@ -41,7 +41,8 @@
 .resource-strip .threshold-line,.resource-strip .checkbox-row {order:2}
 .sheet-icon {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .sheet-group>h3 {font:700 .76rem/1.3 system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:.6rem 0 .2rem}
-.skill-heading-card:has(.entry-title),.build-entry {display:grid;grid-template-columns:44px minmax(0,1fr);gap:0;background:var(--surface);border:1px solid var(--line);border-radius:.45rem;align-items:start}
+.skill-heading-card:has(.entry-title),.build-entry {display:grid;grid-template-columns:minmax(0,1fr);gap:0;background:var(--surface);border:1px solid var(--line);border-radius:.45rem;align-items:start}
+.skill-heading-card:has(>.checkbox-row) {grid-template-columns:44px minmax(0,1fr)}
 .skill-heading-card:has(.entry-title)>.sheet-item,.build-entry>.sheet-item {border:0;background:transparent}
 .skill-heading-card:has(.entry-title)>.checkbox-row,.build-entry>.checkbox-row {margin:.4rem 0 0;justify-self:center}
 .sheet-desk .checkbox-row input {cursor:pointer}
@@ -78,7 +79,7 @@
 .resource-strip .play-stepper button {width:100%;padding-inline:0;justify-self:stretch}
 .sheet-desk .build-entry {display:block;position:relative}
 .build-entry>.checkbox-row {position:absolute;top:0;left:0;margin:0}
-.build-entry>.sheet-item>summary {padding-left:48px}
+.build-entry>.checkbox-row+.sheet-item>summary {padding-left:48px}
 .build-entry>.checkbox-row input,.skill-heading-card:has(.entry-title)>.checkbox-row input {
  appearance:none;display:grid;place-content:center;width:44px;height:44px;margin:0;background:transparent;border:0
 }
@@ -216,7 +217,7 @@
   align-items:center;gap:.58rem;min-height:52px;padding:.42rem .8rem;font-weight:600}
 .ledger-summary::before {content:'›';color:var(--metal);font:1.3rem/1 var(--serif)}
 details[open]>.ledger-summary::before {transform:rotate(90deg)}
-.sheet-desk .build-entry>.ledger-entry>.ledger-summary {padding-inline-start:46px}
+.sheet-desk .build-entry>.checkbox-row+.ledger-entry>.ledger-summary {padding-inline-start:46px}
 .ledger-name b,.ledger-name>small {display:block}
 .ledger-name b {font:650 1rem/1.25 system-ui}
 .ledger-name>small {font:450 .78rem/1.3 system-ui;color:var(--muted);margin-top:.14rem}

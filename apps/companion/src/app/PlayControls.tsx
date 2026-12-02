@@ -9,6 +9,7 @@ import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { PlayControl, SheetMode } from '@mutts/core/domain/sheet-layout'
 import { Check } from './Check'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { isEnemy } from '@mutts/core/domain/sheet-type'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { conditionResets } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
@@ -82,6 +83,7 @@ export function CleanupButton({ action, play, sheet, revision, onApply }: {
   onApply: (change: SessionChange, expectedRevision: number) => Promise<void>
 }) {
   const session = action === 'session'
+  const enemy = isEnemy(sheet.sheetType)
   const label = session ? 'End Session' : 'End Scene/Combat'
   const titleId = useId()
   const [reviewRevision, setReviewRevision] = useState<number | null>(null)
@@ -127,14 +129,14 @@ export function CleanupButton({ action, play, sheet, revision, onApply }: {
       onCancel={event => { if (busy) event.preventDefault() }}
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>
       <form onSubmit={confirm}><h2 id={titleId}><SheetIcon name={session ? 'Session' : 'Scene'} />{label}</h2>
-        {session && <><p>{pending.length ? 'Enter the BP gained at the table for each marked Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
+        {session && !enemy && <><p>{pending.length ? 'Enter the BP gained at the table for each marked Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
           {pending.map(entry => <label className="award-row" key={entry.key}><span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
             <span>BP gained<input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number" inputMode="numeric" /></span></label>)}</>}
         <ul className="cleanup-summary">
           <li>Reset Action Points and {session ? 'scene and session counters' : 'scene counters'} for this sheet and its Independents.</li>
           <li>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {restored} Static {restored === 1 ? 'Magnitude' : 'Magnitudes'}.</li>
           {sheet.skills.some(skill => skill.function === 'Independent') && <li>Independents with Reset also clear Damage Value and Defeated.</li>}
-          <li>{session ? 'Clear Improvement marks after applying the gains.' : 'Keep Improvement marks for End Session.'}</li>
+          {!enemy && <li>{session ? 'Clear Improvement marks after applying the gains.' : 'Keep Improvement marks for End Session.'}</li>}
         </ul>
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>

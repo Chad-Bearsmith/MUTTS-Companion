@@ -555,6 +555,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       throw failure
     } finally { setSaving(false) }
   }
+  const enemy = isEnemy(sheet.sheetType)
   const marks = pendingImprovements(sheet, playDraft).filter(mark => !independent || mark.owner === independent.id)
   const matches = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase())
   const visibleSkills = skills.filter(skill => names.editingId === skill.id || (matches(skill.name) && (!functionFilter || skill.function === functionFilter)))
@@ -600,8 +601,8 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       {fields}
       {names.sort((focusedKind ? skills.filter(entry => entry.id === entryId) : visibleSkills).filter(contains)).map((skill) => (
         <div key={skill.id} className="build-entry">
-          <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
-            blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />
+          {!enemy && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
+            blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
         <SkillFields skill={skill} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
           dirty={dirty} editIndependent={id => {
             const destination = path + '/independent/' + id + '/build'
@@ -640,15 +641,15 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
         <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
           ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
-        cleanup: (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-improvements">
-          <header className="ledger-head"><h2 id="build-improvements">Improvements</h2>
+        cleanup: (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-session">
+          <header className="ledger-head"><h2 id="build-session">{enemy ? 'Session' : 'Improvements'}</h2>
             {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
           </header>
-          {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
+          {!enemy && (marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>)}
         </section>,
-        enemy: (nativeFields) => !independent && isEnemy(sheet.sheetType) && <EnemyBuild sheet={sheet} settings={nativeFields}
+        enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
-        'character:profile': (nativeFields) => !independent && !isEnemy(sheet.sheetType) && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
+        'character:profile': (nativeFields) => !independent && !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
           onChange={(creationPackage) => setSheet((current) => {
             const next = { ...current }
             if (creationPackage) next.creationPackage = creationPackage
@@ -679,7 +680,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
                 (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
                   <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
-                    <legend><ImprovementMark skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} state={state} edit={change => updateSettings(change(state))} /> {label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
+                    <legend>{!enemy && <ImprovementMark skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} state={state} edit={change => updateSettings(change(state))} />} {label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
                     <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
                     <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
                       setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
