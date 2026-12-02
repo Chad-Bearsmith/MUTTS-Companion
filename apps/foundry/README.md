@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.2 aligns Universal Skill BP and Skill Totals at the right edge of the Build tab on Character, Enemy and Independent sheets.
+
 Version 0.15.1 moves Companion exchange controls to the footer of the Actors directory. Enemy sheets and Enemy-owned Independents use **End Scene/Combat**. Their Skills do not mark or roll for Improvement. Characters and their Independents retain **End Session** and Skill Improvement.
 
 Version 0.15.0 alphabetizes Banes, Boons, and their sources. In **Effects**, expand a condition and choose **Edit Source** or **Remove Source** beside a manual source. Current Magnitude and Static Baseline can be edited independently. Removing a manual Static source also removes its baseline. Manage build-granted sources through the granting Skill or Flaw.
