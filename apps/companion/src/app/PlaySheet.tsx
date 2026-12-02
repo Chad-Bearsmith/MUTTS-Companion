@@ -179,8 +179,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     ...state.effects.map(({ source }) => source), ...skills.map(({ name }) => name), ...flaws.map(({ name }) => name),
     ...(independent ? [independent.name, character.name] : []),
   ]
-  const orphans = state.trackers.filter(({ skillId }) => skillId === null ||
-    ((independent || (skillId !== 'health' && skillId !== 'stamina')) && !skills.some(({ id }) => skillId === id)))
 
   function save(action: (play: PlayState) => PlayState, expectedRevision?: number) {
     setError('')
@@ -231,7 +229,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                 const detailTotal = values.total !== null && shown !== null && values.total !== shown
                   ? `Base ${values.total} · Current ${shown}` : total
                 const condition = conditionSummaries.get(skill.id)
-                const counters = state.trackers.filter(({ skillId }) => skillId === skill.id)
+                const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
                 const blocked = tags.some((tag) => {
                   const id = findLinkedTag(coreReference, tag)?.id
@@ -316,16 +314,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     },
     banes: (list) => <Conditions {...conditions} kind="Bane" list={list} />,
     boons: (list) => <Conditions {...conditions} kind="Boon" list={list} />,
-    counters: ({ title, headingId, fields, entryFields, listKey, contains, nativeFields, summaryFields }) => {
-      const trackers = orphans.filter(contains)
-      if (!trackers.length && !fields && !listKey) return null
-      return <section className="panel sheet-fields" aria-labelledby={headingId}>
-        <h2 id={headingId}>{title}</h2>
-        {fields}
-        <PlayCounters trackers={trackers} edit={edit} entryFields={entryFields} settings={nativeFields} summaryFields={summaryFields} />
-        {listKey && !trackers.length && <p className="sheet-note">Add General Counters in Build.</p>}
-      </section>
-    },
   }
 
   const standard: ComponentProps<typeof SheetLayoutView>['standard'] = {
@@ -343,8 +331,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />}
             <UniversalHeading name={label ?? 'Health'} base={displayHealth} value={shownHealth} />
           </div>
-          <PlayCounters trackers={independent ? play.root.trackers.filter(({ skillId }) => skillId === independent.id) :
-            state.trackers.filter(({ skillId }) => skillId === 'health')} edit={independent ? editParent : edit} />
+          {independent && <PlayCounters trackers={play.root.trackers.filter(tracker => tracker.automatic && tracker.skillId === independent.id)} edit={editParent} />}
         </section>,
         stamina: (label) => independent ? <section className="panel sheet-fields" aria-label="Independent Skill details">
           <h3>Independent</h3>
@@ -355,7 +342,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
             {!enemy && <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />}
             <UniversalHeading name={label ?? 'Stamina'} base={displayStamina} value={shownStamina} />
           </div>
-          <PlayCounters trackers={state.trackers.filter(({ skillId }) => skillId === 'stamina')} edit={edit} />
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
       enemy: (nativeFields) => !independent && enemy && <section className="panel sheet-fields" aria-label="Enemy Profile"><NativeFields section="enemy" mode="play" settings={nativeFields} views={{
@@ -378,7 +364,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const draw = (sections: ComponentProps<typeof SheetLayoutView>['sections']) =>
     <SheetLayoutView sections={sections} lists={lists} standard={standard} />
   const visible: ComponentProps<typeof SheetLayoutView>['sections'] =
-    tab === 'Effects' ? ['banes', 'boons', 'counters'] : tab === 'Details' ? (identityEditor ? ['enemy'] : ['art', 'enemy']) :
+    tab === 'Effects' ? ['banes', 'boons'] : tab === 'Details' ? (identityEditor ? ['enemy'] : ['art', 'enemy']) :
     tab === 'Flaws' ? ['flaws'] : ['skills']
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">

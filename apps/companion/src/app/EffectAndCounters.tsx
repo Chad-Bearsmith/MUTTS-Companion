@@ -355,33 +355,23 @@ export function Conditions({ state, edit, targets, bindings, sources, kind, list
   </section>
 }
 
-export function PlayCounters({ trackers, edit, entryFields, settings, summaryFields }: {
-  trackers: SkillTracker[]; edit: EditEntity; entryFields?: (id: string) => ReactNode; settings?: NativeFieldSetting[]; summaryFields?: (id: string) => SummaryFields
-}) {
+export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edit: EditEntity }) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
       ...current,
       trackers: current.trackers.map((tracker) => tracker.id === id ? {
-        ...tracker, count: Math.min(change(tracker.count), tracker.automatic ? tracker.resetTo ?? 10 : Number.MAX_SAFE_INTEGER),
+        ...tracker, count: Math.min(change(tracker.count), tracker.resetTo ?? Number.MAX_SAFE_INTEGER),
       } : tracker),
     }))
   }
 
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
     <fieldset className="tag-fields sheet-fields" key={tracker.id}>
-      <legend>{summaryText([['name', tracker.name]], summaryFields?.(tracker.id))}</legend>
-      <NativeFields section="counters" entryId={tracker.id} mode="play" settings={settings} views={{
-        name: (label) => label && <p className="sheet-note">{label} <strong>{tracker.name}</strong></p>,
-        scope: (label) => <p className="sheet-note">{label ?? 'Reset Scope'} <strong>{tracker.scope}</strong></p>,
-        reset: (label) => tracker.resetTo !== undefined && <p className="sheet-note">{label ?? 'Reset Value'} <strong>{tracker.resetTo}</strong></p>,
-        count: (label) => <PlayNumber label={label ?? 'Count'} value={tracker.count} max={tracker.automatic ? tracker.resetTo : undefined}
-          onChange={(count) => update(tracker.id, () => count)}
-          onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />,
-      }} defaults={(draw) => <>
-        {tracker.skillName && <p className="sheet-note">{tracker.skillName} · {tracker.scope}{tracker.automatic && ` · Maximum ${tracker.resetTo}`}</p>}
-        {draw('count')}
-      </>} />
-      {entryFields?.(tracker.id)}
+      <legend>{tracker.name}</legend>
+      <p className="sheet-note">{tracker.skillName} · {tracker.scope} · Maximum {tracker.resetTo}</p>
+      <PlayNumber label="Count" value={tracker.count} max={tracker.resetTo}
+        onChange={(count) => update(tracker.id, () => count)}
+        onStep={(delta) => update(tracker.id, (count) => stepValue(count, delta))} />
     </fieldset>
   ))
 }

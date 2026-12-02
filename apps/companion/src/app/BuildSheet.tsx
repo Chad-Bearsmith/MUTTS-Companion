@@ -22,7 +22,6 @@ import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
 import { automaticCounters } from '@mutts/core/library/skill-trackers'
-import { BuildCounters } from './BuildOptions'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -234,7 +233,7 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? Saving will remove its Skills, Flaws, art, and settings from the character.`)
 }
 
-function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, dirty, onChange, onRemove, state, onSettingsChange, draftEvents, entryFields, nativeFields, arranged, summary }: {
+function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, dirty, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
   skill: Skill
   focused: boolean
   functions: readonly SkillFunction[]
@@ -244,8 +243,6 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
   dirty: boolean
   onChange: Change<Skill>
   onRemove: () => void
-  state: EntityPlay
-  onSettingsChange: Change<EntityPlay>
   draftEvents: DraftEvents
   sheet: CharacterSheet
   entryFields?: ReactNode
@@ -291,10 +288,9 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         onChange(next)
       }} />
     </>,
-    counters: (label) => <>
+    counters: (label) => counters.length > 0 && <>
       {label && <h3>{label}</h3>}
       {counters.map(({ id, name, resetTo, scope }) => <p className="sheet-note" key={id}>{name} counter · Maximum {resetTo} · {scope}</p>)}
-      <BuildCounters state={state} skill={skill} onChange={onSettingsChange} />
     </>,
   }
   const costNote = !cost.result && (values.total !== null || values.magnitude !== null) &&
@@ -319,7 +315,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
           <div className="editor-identity">{draw('name')}{draw('function')}</div>
           <div className="editor-points">{draw('bp')}<div className="editor-result">{draw('total')}{draw('magnitude')}{draw('remainder')}</div></div>
           {costNote}{draw('description')}{draw('tags')}{draw('review')}
-          <section className="editor-section"><h4>Counters</h4>{draw('counters')}</section>
+          {counters.length > 0 && <section className="editor-section"><h4>Counters</h4>{draw('counters')}</section>}
         </>} />
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
@@ -574,7 +570,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       <option value="">All functions</option>{functions.map(kind => <option key={kind}>{kind}</option>)}</select></label>}
     {(listLength > 1 || search) && <label>Search {ledger === 'skills' ? 'Skills' : 'Flaws'}<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>}
     {!!listLength && !displayLength && <p role="status">No matching {ledger}. <button type="button" className="secondary-button" onClick={() => { setSearch(''); setFunctionFilter('') }}>Clear filters</button></p>}</div>
-  const activeSkillIds = new Set([...skills.map(({ id }) => id), ...(!independent ? ['health', 'stamina'] : [])])
   function addEntry(kind: 'skills' | 'flaws', listKey?: string) {
     setSearch('')
     setFunctionFilter('')
@@ -603,7 +598,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
         <div key={skill.id} className="build-entry">
           {!enemy && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
             blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
-        <SkillFields skill={skill} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} state={state} onSettingsChange={updateSettings} draftEvents={names.events(skill)}
+        <SkillFields skill={skill} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
           dirty={dirty} editIndependent={id => {
             const destination = path + '/independent/' + id + '/build'
             if (dirty) { if (formRef.current?.reportValidity()) void save(destination) }
@@ -685,7 +680,6 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
                     <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
                       setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
                     } />
-                    <BuildCounters state={state} skill={{ id: kind, name: kind === 'health' ? 'Health' : 'Stamina' }} onChange={updateSettings} />
                   </fieldset>
                 )]),
               )} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-build-fields">
@@ -694,10 +688,10 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
             </section>
           </>
         ),
-        settings: (nativeFields) => <section className="panel sheet-fields" aria-labelledby="settings-title">
+        settings: (nativeFields) => !independent && <section className="panel sheet-fields" aria-labelledby="settings-title">
           <h2 id="settings-title" tabIndex={-1}>Settings</h2>
           <NativeFields section="settings" mode="build" settings={nativeFields} views={{
-            type: (label) => !independent && <label>{label ?? 'Sheet Type'}
+            type: (label) => <label>{label ?? 'Sheet Type'}
             <select value={sheetTypeOptionKey(sheet.sheetType)} onChange={(event) => {
               if (!sheetTypes.has(event.target.value)) return
               const next = { ...sheet }
@@ -711,10 +705,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               </option>)}
             </select>
           </label>,
-          }} defaults={(draw) => <>
-            {draw('type')}
-            <BuildCounters state={state} activeSkills={activeSkillIds} onChange={updateSettings} />
-          </>} />
+          }} defaults={(draw) => draw('type')} />
         </section>,
         }} />
       </fieldset>

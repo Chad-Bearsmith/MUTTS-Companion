@@ -123,7 +123,7 @@ test('a simple character reopens after browser restart with pending Improvement 
   }
 })
 
-test('a complex sheet keeps effects, Uses, and Independent AP separate and restores offline', async ({ page, context, browser }) => {
+test('a complex sheet restores offline with separate Independent AP and hidden legacy counters', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
@@ -139,11 +139,8 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   await skills.getByRole('textbox', { name: 'Variable N', exact: true }).fill('1')
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('60')
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('31')
-  await skills.getByRole('button', { name: 'Add Counter', exact: true }).click()
-  await expect(skills.getByLabel('Counter Name')).toBeHidden()
-  await skills.getByText('New Counter', { exact: true }).click()
-  await skills.getByLabel('Counter Name').fill('Uses')
-  await skills.getByLabel('Reset Scope').selectOption('Persistent')
+  await expect(page.getByRole('button', { name: /^Add (General )?Counter$/ })).toHaveCount(0)
+  await expect(skills.getByRole('heading', { name: 'Counters', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Save Sheet' }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
 
@@ -189,7 +186,6 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
 
   await page.getByRole('link', { name: 'Independent', exact: true }).click()
   await page.getByLabel('25 Scout [Independent] – [Autonomous 1]', { exact: true }).click()
-  await enterNumber(page, 'Count', '3')
   await page.getByRole('checkbox', { name: 'Mark Scout for Improvement', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'Mark Scout for Improvement', exact: true })).toBeChecked()
 
@@ -222,7 +218,13 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
   const download = page.waitForEvent('download')
   await openSheetActions(page)
   await page.getByRole('button', { name: 'Export' }).click()
-  const buffer = await readFile(await (await download).path())
+  const backup = JSON.parse((await readFile(await (await download).path())).toString())
+  const keeper = backup.characters[0]
+  const legacyCounters = [
+    { id: crypto.randomUUID(), name: 'Scout uses', skillId: keeper.sheet.skills[0].id, skillName: 'Scout', count: 3, scope: 'Persistent' },
+    { id: crypto.randomUUID(), name: 'Camp supplies', skillId: null, skillName: '', count: 5, scope: 'Persistent' },
+  ]
+  keeper.play.root.trackers.push(...legacyCounters)
   const fresh = await browser.newContext({ viewport: { width: 320, height: 800 } })
   try {
     const restored = await fresh.newPage()
@@ -230,7 +232,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await expect(restored.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
     await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
-      name: 'mutts-character.json', mimeType: 'application/json', buffer,
+      name: 'mutts-character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
     })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
@@ -299,8 +301,7 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await expect(restored.getByRole('checkbox', { name: 'Mark Scout for Improvement', exact: true })).not.toBeChecked()
     await restored.getByRole('link', { name: 'Independent', exact: true }).click()
     await restored.getByLabel('28 Scout [Independent] – [Autonomous 1]', { exact: true }).click()
-    await expect(restored.getByRole('group', { name: 'Uses' }).getByLabel('Count', { exact: true })).toHaveValue('3')
-    await expect(restored.getByText('Scout · Persistent')).toBeVisible()
+    await expect(restored.getByText('Scout uses', { exact: true })).toHaveCount(0)
     await restored.getByRole('link', { name: 'Effects', exact: true }).click()
     await restored.getByRole('group', { name: 'Fatigue', exact: true }).locator('summary').click()
     await expect(restored.getByRole('group', { name: 'Fatigue', exact: true }).getByLabel('Current Magnitude', { exact: true })).toHaveValue('6')
@@ -316,6 +317,12 @@ test('a complex sheet keeps effects, Uses, and Independent AP separate and resto
     await restored.getByRole('link', { name: 'Effects', exact: true }).click()
     await expect(restored.getByRole('button', { name: /^Add Static (Bane|Boon)$/ })).toHaveCount(0)
     await expect(restored.getByRole('group', { name: 'Fatigue', exact: true })).toBeVisible()
+    await expect(restored.getByText('Camp supplies', { exact: true })).toHaveCount(0)
+    const savedDownload = restored.waitForEvent('download')
+    await openSheetActions(restored)
+    await restored.getByRole('button', { name: 'Export', exact: true }).click()
+    const saved = JSON.parse((await readFile(await (await savedDownload).path())).toString())
+    expect(saved.characters[0].play.root.trackers).toEqual(expect.arrayContaining(legacyCounters))
   } finally {
     await fresh.close()
   }

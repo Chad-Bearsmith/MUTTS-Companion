@@ -391,7 +391,7 @@ p { line-height: 1.5; }
 .play-wealth .play-number { width: min(100%, 20rem); }
 .play-wealth .number-heading, .play-trackers .number-heading { font-weight: 700; text-align: center; }
 /* Keep the viewport stable if leaving an editor moves it into sorted order. */
-.tag-editor, .counter-editor { overflow-anchor: none; }
+.tag-editor { overflow-anchor: none; }
 .tag-editor > fieldset { padding: .65rem; border: 0; }
 .tag-editor > fieldset > :is(.tag-parameter-field, .tag-variable, .backup-actions),
 .nested-binding > .tag-parameter-field { margin-top: 0; }
