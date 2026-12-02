@@ -1,3 +1,4 @@
+import { effectDisclosures } from './effect-disclosures.js'
 import {visibleIdentity} from './roll-identity.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock } from './effect-actions.js'
@@ -455,6 +456,7 @@ export async function enforceThreshold(doc) {
 }
 
 export function conditionControls(parent, doc, independent) {
+  parent.classList.add('mutts-effect-fields')
   const {record,state}=currentScope(doc)
   const original=JSON.stringify(state.effects)
   const initial=JSON.parse(doc.system.portable)
@@ -472,7 +474,7 @@ export function conditionControls(parent, doc, independent) {
     await enforceThreshold(doc)
   }
   let dialog
-  effectsPage(parent,{sheet:record.sheet,state,owner:independent,opened:new Set([state.effects[0]?.id]),
+  effectsPage(parent,{sheet:record.sheet,state,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
     modal:(label,html)=>{dialog=sheetDialog(label);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
     apply:async data=>{await applyCondition(doc,data);await enforceThreshold(doc)},

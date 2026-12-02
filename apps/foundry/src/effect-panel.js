@@ -30,7 +30,7 @@ export function displayEffectGroups(effects) {
     .map(g => ({ ...g, sources: alphabetical(g.sources, e => e.source) }))
 }
 
-export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refresh,save,apply,assist,onError}) {
+export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,refresh,save,apply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
@@ -66,16 +66,22 @@ export function effectsPage(pane,{sheet,state,owner,opened,modal,getDialog,refre
     const display = displayEffectGroups(effects)
     pane.innerHTML='<div class="heading"><h2>Effects</h2></div>'+['Bane','Boon'].map(kind=>{
       const groups=display.filter(g=>g.first.kind===kind)
-      return `<section class="effect-section"><div class="section-head"><h3>${kind}s</h3>${button('add','+ Apply '+kind,kind)}</div>${groups.map(g=>`<details class="effect-card" data-group="${esc(g.first.id)}" ${opened.has(g.first.id)?'open':''}><summary><span class="emblem ${kind.toLowerCase()}">${icon(kind.toLowerCase())}</span><span class="effect-name"><strong>${esc(g.name)}</strong><small>${g.sources.length} ${g.sources.length===1?'source':'sources'}</small></span>${stepper(g)}${icon('chevron')}</summary><div class="source-list">${g.sources.map(sourceRow).join('')}</div></details>`).join('')||'<p class="subtle">No '+kind+' sources.</p>'}</section>`
+      return `<section class="effect-section"><div class="section-head"><h3>${kind}s</h3>${button('add','+ Apply '+kind,kind)}</div>${groups.map(g=>`<details class="effect-card" data-group="${esc(g.first.id)}" ${disclosures.isOpen(g.sources)?'open':''}><summary><span class="emblem ${kind.toLowerCase()}">${icon(kind.toLowerCase())}</span><span class="effect-name"><strong>${esc(g.name)}</strong><small>${g.sources.length} ${g.sources.length===1?'source':'sources'}</small></span>${stepper(g)}${icon('chevron')}</summary><div class="source-list">${g.sources.map(sourceRow).join('')}</div></details>`).join('')||'<p class="subtle">No '+kind+' sources.</p>'}</section>`
     }).join('')
+    const cards = new Map(Array.from(pane.querySelectorAll('[data-group]'), card => [card.dataset.group, card]))
     for(const g of display){
+      const details = cards.get(g.first.id)
+      let lastOpen = details.open
+      details.ontoggle = () => {
+        if (details.open === lastOpen) return
+        lastOpen = details.open
+        disclosures.setOpen(g.sources, lastOpen)
+      }
       const kind=({'disable-x':'spend-disable','controlled-by-x':'controlled-act','compel-x':'compel-x'})[ruleOf(g.first)]
       if(!kind||!g.value)continue
-      const details=Array.from(pane.querySelectorAll('[data-group]')).find(d=>d.dataset.group===g.first.id)
       const label=kind==='spend-disable'?'Spend 1 AP to Reduce':kind==='compel-x'?'Compulsion Fulfilled':'Forced Action'
       details.append(assist({kind,label,group:effectIdentity(g.first)}))
     }
-    pane.querySelectorAll('[data-group]').forEach(d=>d.ontoggle=()=>{if(d.open)opened.add(d.dataset.group);else opened.delete(d.dataset.group)})
     pane.querySelectorAll('[data-enable]').forEach(box=>box.onchange=()=>act('toggle',box.dataset.enable))
     pane.querySelectorAll('[data-effect]').forEach(b=>b.onclick=event=>{event.preventDefault();act(b.dataset.effect,b.dataset.source)})
   }

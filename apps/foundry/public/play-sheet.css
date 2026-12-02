@@ -35,8 +35,11 @@
 :where(.mutts-desk,.mutts-prompt) .identity-fields label {flex:1}
 .mutts-desk .detail-art {width:48px;height:50px;overflow:hidden;padding:0}
 :where(.mutts-desk,.mutts-prompt) .detail-art img {width:100%;height:100%;object-fit:cover}
-:where(.mutts-desk,.mutts-prompt) .detail-save {justify-content:flex-end;margin:6px 0 14px}
-:where(.mutts-desk,.mutts-prompt) .exchange summary {cursor:pointer;font-weight:650}
+.mutts-desk .detail-footer,.mutts-desk .detail-exchange {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mutts-desk .detail-footer {margin:6px 0 14px}
+.mutts-desk .detail-save {margin-inline-start:auto;justify-content:flex-end}
+.mutts-desk .detail-save [role=status]:empty {display:none}
+.mutts-desk fieldset.mutts-effect-fields {display:contents;border:0}
 :where(.mutts-desk,.mutts-prompt) .portrait-stage {background:var(--panel);text-align:center;padding:10px;border-radius:6px}
 :where(.mutts-desk,.mutts-prompt) .portrait-stage img {height:125px;max-width:100%;object-fit:contain}
 :where(.mutts-desk,.mutts-prompt) .adjust-caption {justify-content:space-between;flex-wrap:wrap}

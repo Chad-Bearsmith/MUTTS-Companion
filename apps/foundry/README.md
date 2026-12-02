@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.3 places Import Character and Export Character beside Save Changes in Details and removes the outer Effects frame. Condition cards start collapsed. The browser remembers expanded cards separately for each world, user and sheet.
+
 Version 0.15.2 aligns Universal Skill BP and Skill Totals at the right edge of the Build tab on Character, Enemy and Independent sheets.
 
 Version 0.15.1 moves Companion exchange controls to the footer of the Actors directory. Enemy sheets and Enemy-owned Independents use **End Scene/Combat**. Their Skills do not mark or roll for Improvement. Characters and their Independents retain **End Session** and Skill Improvement.

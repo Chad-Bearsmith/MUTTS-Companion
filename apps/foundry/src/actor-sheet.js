@@ -153,9 +153,9 @@ export function actorSheetClass(importButton,exportFile) {
         this.element.querySelector('[data-save] [role=status]').textContent=this.drafts.size?'Unsaved changes':'Saved'
       }))
       find('[data-save] button')?.classList.add('primary')
-      if(actor.isOwner)exchange.append(button('Export Character',()=>exportFile(actor)))
       if(CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)){const load=importButton();load.textContent='Import Character';exchange.append(load)}
-      exchange.parentElement.hidden=!exchange.childElementCount
+      if(actor.isOwner)exchange.append(button('Export Character',()=>exportFile(actor)))
+      exchange.hidden=!exchange.childElementCount
       const effects = el('fieldset')
       effects.disabled = !this.isEditable
       conditionControls(effects,actor)

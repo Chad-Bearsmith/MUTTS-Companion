@@ -6,7 +6,7 @@ export function captureSheetState(root) {
   for (const input of root.querySelectorAll('[data-effects] input,[data-effects] select,[data-chat] input,[data-chat] select')) {
     values.set(input.labels?.[0]?.firstChild.textContent,input.value)
   }
-  const opened = [...root.querySelectorAll('details[open]')].map(d => d.dataset.group ?? d.querySelector('summary')?.textContent)
+  const opened = [...root.querySelectorAll('details[open]:not([data-group])')].map(d => d.querySelector('summary')?.textContent)
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
   const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
@@ -32,7 +32,7 @@ export function restoreSheetState(root,state) {
   }
   const rail = root.querySelector('aside')
   if (rail && state.railScroll != null) rail.scrollTop = state.railScroll
-  for (const details of root.querySelectorAll('details')) details.open = state.opened.includes(details.dataset.group ?? details.querySelector('summary')?.textContent)
+  for (const details of root.querySelectorAll('details:not([data-group])')) details.open = state.opened.includes(details.querySelector('summary')?.textContent)
 }
 
 export function replaceSheet(content,root,scroll) {
