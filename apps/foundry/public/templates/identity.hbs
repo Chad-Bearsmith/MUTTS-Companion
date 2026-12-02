@@ -4,9 +4,11 @@
     {{#if parentName}}<p><button type="button" data-owner title="{{parentName}}"><span>← {{parentName}}</span></button></p>{{else}}{{#if profile}}<p>{{profile}}</p>{{/if}}{{/if}}
     {{#if canEditArt}}<button class="scene-control" type="button" data-action="end-scene">End Scene/Combat</button>{{/if}}
   </div>
-  {{#if universals.length}}<div class="universals">{{#each universals}}
-    <button type="button" class="universal" data-roll="{{id}}" title="Inspect or roll {{name}}">
-      <span class="stat-label"><i data-icon="{{id}}"></i>{{name}}</span><b class="stat-value">{{total}}</b><small>Base {{base}}{{#if change}} · {{change}}{{/if}}</small>
-    </button>{{/each}}</div>{{/if}}
+  {{#if buildView.skills.length}}<div class="universals">{{#each buildView.skills}}
+    {{#if showImprovement}}<div class="stat-pair">{{> mutts-improvement}}{{/if}}
+    <button type="button" class="universal" data-roll="{{rollId}}" title="Inspect or roll {{name}}">
+      <span class="stat-label"><i data-icon="{{icon}}"></i>{{name}}</span><b class="stat-value">{{total}}</b><small>Base {{base}}{{#if change}} · {{change}}{{/if}}</small>
+    </button>{{#if showImprovement}}</div>{{/if}}
+    {{/each}}</div>{{/if}}
 </header>
 <nav class="sheet-tabs" aria-label="Sheet sections">{{#each tabs}}<button type="button" data-page="{{this}}"><i data-icon="{{this}}"></i>{{this}}</button>{{/each}}</nav>

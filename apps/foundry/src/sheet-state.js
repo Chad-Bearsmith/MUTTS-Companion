@@ -10,7 +10,7 @@ export function captureSheetState(root) {
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
   const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
-  const focus=key && [key,active.getAttribute(key)]
+  const focus=key && [key,active.getAttribute(key),Boolean(active.closest('.identity'))]
   const balance=active?.hasAttribute('data-balance') ? {original:active.defaultValue,draft:active.value} : null
   return {values,opened,label,focus,balance,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
 }
@@ -20,7 +20,7 @@ export function restoreSheetState(root,state) {
   for (const input of root.querySelectorAll('input,textarea,select')) {
     const label = input.labels?.[0]?.firstChild.textContent
     if (state.values.has(label) && input.closest('[data-effects],[data-chat]')) input.value = state.values.get(label)
-    const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] : label && label===state.label
+    const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] && Boolean(input.closest('.identity'))===state.focus[2] : label && label===state.label
     if (focused && !input.closest('[hidden]')) {
       if(state.balance && input.defaultValue===state.balance.original){
         input.value=state.balance.draft

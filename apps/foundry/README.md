@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.4 adds Improvement checkboxes beside Health and Stamina totals in Character headers and Health in Character-owned Independent headers. Start and End of Turn reminders open at screen center and allow continued interaction with the table.
+
 Version 0.15.3 places Import Character and Export Character beside Save Changes in Details and removes the outer Effects frame. Condition cards start collapsed. The browser remembers expanded cards separately for each world, user and sheet.
 
 Version 0.15.2 aligns Universal Skill BP and Skill Totals at the right edge of the Build tab on Character, Enemy and Independent sheets.

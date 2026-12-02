@@ -25,7 +25,7 @@ export function actorBuild(view,editable) {
     pool(k==='flaws'?'Earned Flaw':k[0].toUpperCase()+k.slice(1),b.pools.spent[k],b.pools.spent[k]+b.pools.remaining[k]))] : []
   const skills=view.universals.map(stat=>{
     const mark=play.root.improvement.find(m=>m.skillId===stat.id)
-    return {...stat,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
+    return {...stat,rollId:stat.id,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
       showImprovement,trackImprovement:showImprovement && editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
   })
   return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{showImprovement,selectors,over:b?.overBudget})
@@ -33,7 +33,7 @@ export function actorBuild(view,editable) {
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
   const invested=entry.entity?.skills.reduce((n,s)=>n+(s.buildPoints ?? 0),0) ?? 0
-  return overview('Independent Build',editable,cards,state,[{...parentCard,...health,id:entry.id,markName:entry.name,icon:'health',
+  return overview('Independent Build',editable,cards,state,[{...parentCard,...health,rollId:health.id,id:entry.id,markName:entry.name,icon:'health',
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:invested,caption:'BP invested'},
     {name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},

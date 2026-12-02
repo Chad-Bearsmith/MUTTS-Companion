@@ -93,5 +93,12 @@
 .mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox] {appearance:auto;accent-color:var(--accent);transform:none}
 .mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox]::before,.mutts-prompt :is(.library-list,.turn-roster) input[type=checkbox]::after {content:none}
 
-.mutts-turn-prompts {position:fixed;z-index:100000;top:12px;right:12px;display:grid;gap:8px;max-height:85vh;overflow:auto;pointer-events:auto}
+.mutts-turn-prompts {position:fixed;z-index:100000;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;gap:8px;max-height:85vh;overflow:auto;pointer-events:none}
 .mutts-turn-prompts dialog[open] {position:relative;inset:auto;width:min(310px,88vw);margin:0;pointer-events:auto}
+
+.mutts-desk .stat-pair {display:grid;grid-template-columns:22px auto;grid-template-rows:auto auto auto;align-content:center;column-gap:5px;row-gap:1px;padding-inline-start:16px;border-inline-start:1px solid var(--line)}
+.mutts-desk .stat-pair .universal {grid-column:2;grid-row:1 / span 3;grid-template-rows:subgrid;border:0;min-width:65px;padding:0;text-align:start}
+.mutts-desk .stat-pair .improvement-check {position:relative;grid-column:1;grid-row:2;align-self:center;min-width:0;min-height:0;height:22px;margin:0}
+.mutts-desk .stat-pair .improvement-check small {position:absolute;top:100%;font-size:9px}
+@container(max-width:660px){.mutts-desk .stat-pair{column-gap:3px;grid-template-columns:18px auto;padding-inline-start:5px}.mutts-desk .stat-pair .universal{min-width:36px}}
+@container(max-width:440px){.mutts-desk .identity:has(.stat-pair){flex-wrap:wrap}.mutts-desk .universals:has(.stat-pair){flex-basis:100%;justify-content:flex-end}}
