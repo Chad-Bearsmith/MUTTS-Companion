@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.20 updates combat reviews. Roll All and Roll NPCs open with every combatant collapsed. Individual Initiative reviews open expanded. End Scene/Combat includes defeated participants removed from the tracker and groups Independent Skills with their parent Actor.
+
 Version 0.15.19 gives MUTTS prompts a compact shared layout. Skill Rolls show temporary Tags and the live total. Defined Boost and Hinder effects carry their binding into resolution. Confirming End Scene/Combat on an Enemy clears its Damage Value, Defeated state and native token marker.
 
 Version 0.15.18 adds a shared recipient selector to Skill cards. Add scene tokens before resolving their effects, or remove a recipient until its first application. Each effect keeps its own per-recipient adjustments and receipts. Resolve Another Effect starts collapsed. Action and Reaction rolls offer a separate Skill Stunting dialog for temporary Tags, bindings and a calculated penalty. Defeated Enemies leave the Combat Tracker and keep their token overlay and combat recovery lock.

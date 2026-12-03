@@ -27,19 +27,45 @@ export function assignee(actor){
   const players=game.users.filter(u=>u.active&&!u.isGM&&actor.testUserPermission(u,'OWNER')).sort((a,b)=>a.id.localeCompare(b.id))
   return (actor.type==='enemy'?null:players.find(u=>u.character?.id===actor.id)??players[0])??game.users.activeGM
 }
+function participantDocument(combatant) {
+  const link = combatant.token?.getFlag('mutts', 'independentItem')
+  return link ? globalThis.fromUuidSync(link) : combatant.actor
+}
+
+// Record the actual cleanup owner while the token and embedded Item are still available.
+export async function rememberDefeatedParticipants(combat, members) {
+  if (!combat?.started) return
+  const changes = {}
+  for (const member of members) {
+    const doc = participantDocument(member)
+    if (!doc) continue
+    if (!member.isDefeated) {
+      const stored = doc.system?.portable && JSON.parse(doc.system.portable)
+      if (!(stored?.play?.root?.defeated || stored?.session?.state?.defeated)) continue
+    }
+    changes['flags.mutts.defeatedParticipants.' + member.id] = (doc.actor ?? doc).uuid
+  }
+  if (Object.keys(changes).length) await combat.update(changes, {turnEvents:false})
+}
+
 export function cleanupParticipants(combat) {
   const { game } = globalThis
   const actors = new Map()
-  for (const combatant of combat.combatants) {
-    const link = combatant.token?.getFlag('mutts', 'independentItem')
-    const actor = link ? globalThis.fromUuidSync(link)?.actor : combatant.actor
+  function include(actor) {
     if (actor?.isOwner && assignee(actor)?.id === game.user.id) actors.set(actor.uuid, actor)
   }
-  // Removed Enemies still participate in end-of-combat cleanup.
+  for (const member of combat.combatants) {
+    const doc = participantDocument(member)
+    include(doc?.actor ?? doc)
+  }
+  for (const uuid of new Set(Object.values(combat.getFlag?.('mutts','defeatedParticipants') ?? {}))) {
+    const actor = globalThis.fromUuidSync(uuid)
+    if (actor?.documentName === 'Actor') include(actor)
+  }
+  // Older encounters recorded automatic Enemy removals on the Actor.
   for(const actor of [...(game.actors??[]),...[...(combat.scene?.tokens??[])].map(token=>token.actor)]){
     const lock=actor?.getFlag?.('mutts','recoveryLock')
-    if(actor?.type==='enemy' && lock?.recipient===actor.uuid && lock.combats?.includes(combat.id) && actor.isOwner && assignee(actor)?.id===game.user.id)
-      actors.set(actor.uuid,actor)
+    if(actor?.type==='enemy' && lock?.recipient===actor.uuid && lock.combats?.includes(combat.id)) include(actor)
   }
   return [...actors.values()]
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {activeTurn,awardKey,cleanupParticipants,requireTurn} from '../src/turns.js'
+import {activeTurn,awardKey,cleanupParticipants,rememberDefeatedParticipants,requireTurn} from '../src/turns.js'
 import {newActor} from '../src/exchange.ts'
 
 test('Combat Rules · Deployment, granted Surprise turns, normal rounds, and stale AP reminders',t=>{
@@ -83,5 +83,43 @@ test('End Scene/Combat routes each cleanup owner once, including Defeated and In
   removed.getFlag=inherited.getFlag=()=>({combats:['fight'],recipient:removed.uuid})
   assert.deepEqual(cleanupParticipants({id:'fight',combatants:[],scene:{tokens:[{actor:removed},{actor:inherited}]}}),[removed])
   game.user = {id:'observer'}
+  assert.deepEqual(cleanupParticipants(combat), [])
+})
+
+test('Damage & Defeat · removed participants belong to their encounter and cleanup owner', async t => {
+  const gm = {id:'gm', isGM:true}
+  const player = {id:'player', active:true}
+  const users = [gm, player]
+  users.activeGM = gm
+  const previous = globalThis.game, resolve = globalThis.fromUuidSync
+  t.after(() => { globalThis.game = previous; globalThis.fromUuidSync = resolve })
+  globalThis.game = {users, user:player}
+  const character = {uuid:'Actor.scout', documentName:'Actor', type:'character', isOwner:true,
+    testUserPermission:u => u === player}
+  const synthetic = {...character, uuid:'Scene.a.Token.b.Actor.guard', type:'enemy'}
+  const independent = {uuid:'Actor.scout.Item.partner', actor:character,
+    system:{portable:JSON.stringify({session:{state:{defeated:true}}})}}
+  const docs = new Map([character, synthetic, independent].map(doc => [doc.uuid, doc]))
+  globalThis.fromUuidSync = uuid => docs.get(uuid)
+  const roster = {}
+  const combat = {started:true, combatants:[], getFlag:() => roster,
+    update: changes => {
+      for (const [path, uuid] of Object.entries(changes)) roster[path.split('.').pop()] = uuid
+    }}
+  const members = [
+    {id:'native', actor:synthetic, isDefeated:true},
+    {id:'skill', token:{getFlag:() => independent.uuid}},
+    {id:'voluntary', actor:character},
+  ]
+  await rememberDefeatedParticipants({...combat, started:false}, members)
+  assert.deepEqual(roster, {})
+  await rememberDefeatedParticipants(combat, members)
+  assert.deepEqual(roster, {native:synthetic.uuid, skill:character.uuid})
+  combat.combatants = [{actor:character}]
+  assert.deepEqual(cleanupParticipants(combat), [character])
+  globalThis.game.user = gm
+  assert.deepEqual(cleanupParticipants(combat), [synthetic])
+  assert.deepEqual(cleanupParticipants({...combat, getFlag:() => ({})}), [])
+  docs.delete(synthetic.uuid)
   assert.deepEqual(cleanupParticipants(combat), [])
 })

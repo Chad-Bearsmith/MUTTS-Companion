@@ -1,3 +1,4 @@
+import { rememberDefeatedParticipants } from './turns.js'
 import { reviewDeployment } from './deployment.js'
 import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
@@ -24,14 +25,15 @@ function modal(dialog) {
   return closed
 }
 
-async function review(combat, ids) {
+async function review(combat, ids, bulk) {
   const members=[...new Set(ids)].map(id=>combat.combatants.get(id)).filter(c=>c?.isOwner)
   const dialog=sheetDialog('Roll Initiative','Combat Tracker · '+members.length+' Combatant'+(members.length===1?'':'s'))
   dialog.classList.add('mutts-initiative')
   const entries = []
   for (const c of members) {
     const id=c.id
-    const section = el('details');section.open=!entries.length
+    const section = el('details')
+    section.open = !bulk && members.length === 1
     dialog.append(section)
     const heading=el('summary',c.name);section.append(heading)
     const value = stamina(c)
@@ -131,8 +133,16 @@ export function registerInitiative() {
       return (tieTotal(b) ?? -Infinity)-(tieTotal(a) ?? -Infinity) || order(a)-order(b) || 0
     }
 
-    async rollInitiative(ids,{updateTurn=true,messageMode,messageOptions={}}={}) {
-      const selections = await review(this,typeof ids === 'string' ? [ids] : ids)
+    rollAll(options) {
+      return super.rollAll({...options, bulk: true})
+    }
+
+    rollNPC(options) {
+      return super.rollNPC({...options, bulk: true})
+    }
+
+    async rollInitiative(ids,{updateTurn=true,messageMode,messageOptions={},bulk=false}={}) {
+      const selections = await review(this,typeof ids === 'string' ? [ids] : ids,bulk)
       const updates = [], messages = []
       for (const choice of selections) {
         const c = this.combatants.get(choice.id)
@@ -163,6 +173,12 @@ export function registerInitiative() {
   }
   CONFIG.Combat.documentClass = MuttsCombat
   CONFIG.Combatant.documentClass = class extends CONFIG.Combatant.documentClass {
+    static async _preDeleteOperation(documents, operation, user) {
+      const allowed = await super._preDeleteOperation(documents, operation, user)
+      if (allowed === false) return false
+      await rememberDefeatedParticipants(operation.parent, documents)
+    }
+
     async rollInitiative() {
       await this.parent.rollInitiative(this.id)
       return this

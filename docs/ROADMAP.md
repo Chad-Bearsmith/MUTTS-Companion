@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.15.20
+
+Roll All and Roll NPCs open with every combatant collapsed. Individual Initiative reviews open expanded. End Scene/Combat includes defeated participants removed from the tracker and groups Independent Skills with their parent Actor.
+
 ### Foundry 0.15.19
 
 MUTTS prompts share a compact layout for rolls, applications, batch reviews and confirmations. Defined Boost and Hinder Tags identify their targets on the roll. Enemy scene cleanup resets Damage and clears the native Defeated marker.
