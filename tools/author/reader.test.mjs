@@ -57,6 +57,19 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const editor = await ctx.newPage(), companion = await ctx.newPage();
       await editor.goto('https://editor.test/');
       await editor.locator('#bodyText').waitFor();
+      const modes = editor.getByRole('navigation', { name: 'Editor Modes' });
+      const buttons = modes.getByRole('button');
+      const positions = () => buttons.evaluateAll(nodes => nodes.map(node => {
+        const { x, y } = node.getBoundingClientRect();
+        return [x, y];
+      }));
+      const editPositions = await positions();
+      assert.ok(editPositions.every(([, y]) => y === editPositions[0][1]));
+      for (const name of ['Review & Publish', 'Preview', 'Edit']) {
+        await modes.getByRole('button', { name, exact: true }).click();
+        assert.deepEqual(await positions(), editPositions);
+        assert.equal(await modes.getByRole('button', { pressed: true }).innerText(), name);
+      }
       if (width === 360) await editor.locator('#outlineToggle').click();
       await editor.locator('#find').fill('Damage & Defeat');
       await editor.locator('#entries .entry').click();
@@ -73,11 +86,19 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       ]);
       assert.equal(await editor.locator('.editor-brand img').evaluate(icon => icon.naturalWidth), 192);
       assert.equal(brand.x, edit.x);
-      assert.equal(await editor.evaluate(() => document.documentElement.scrollWidth), width);
-      if (width > reader.width) {
+      assert.ok(await editor.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      if (width > 860) {
+        const tabStyle = element => {
+          const css = getComputedStyle(element);
+          return [css.font, css.color, css.borderBottomColor, css.borderBottomWidth, css.minHeight];
+        };
+        assert.deepEqual(await modes.getByRole('button', { pressed: true }).evaluate(tabStyle),
+          await companion.locator('.app-nav [aria-current]').evaluate(tabStyle));
         assert.equal(brand.x, reader.x);
-        assert.equal(appearanceControl.x + appearanceControl.width, reader.x + reader.width);
-        assert.equal(status.x + status.width, reader.x + reader.width);
+        const searchRight = await frame.getByRole('button', { name: 'Search Rules' }).evaluate(button =>
+          button.getBoundingClientRect().right - parseFloat(getComputedStyle(button).paddingRight));
+        assert.ok(Math.abs(appearanceControl.x + appearanceControl.width - searchRight) < 1);
+        assert.ok(Math.abs(status.x + status.width - searchRight) < 1);
       } else {
         assert.ok(status.y >= edit.y && status.y + status.height <= edit.y + edit.height);
       }

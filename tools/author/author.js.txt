@@ -1,3 +1,10 @@
+// The embedded reader scrolls inside its own viewport. Align both header rows with its content.
+function alignReaderHeader() {
+  const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+  document.documentElement.style.setProperty('--reader-scrollbar', scrollbar + 'px');
+}
+alignReaderHeader();
+window.addEventListener('resize', alignReaderHeader);
 const by = id => document.getElementById(id);
 const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const action = (label, fn) => { const button = el('button', label); button.onclick = fn; return button; };
