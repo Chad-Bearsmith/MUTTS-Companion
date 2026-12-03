@@ -263,3 +263,8 @@ button:disabled {cursor:default;opacity:.56}
 .text-import .build-savebar {flex-wrap:wrap}
 .import-preview summary {min-height:44px}
 .import-preview small {display:block;color:var(--muted)}
+.import-correction {min-width:0;padding:.65rem;border:1px solid var(--line);background:var(--wash)}
+.import-correction label,.import-correction select {min-width:0;width:100%}
+.import-reading {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.7rem}
+.import-reading p {margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.import-reading small {color:var(--muted)}

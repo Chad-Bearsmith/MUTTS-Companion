@@ -89,3 +89,30 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await expect(flaw).toContainText('Inactive · Requires Rampage')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('corrects an ambiguous line offline before saving the selected sheets', async ({ page, context }) => {
+  await page.goto('/#/system/tools')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  await page.getByLabel('Choose TXT files').setInputFiles({
+    name: 'notes.txt', mimeType: 'text/plain',
+    buffer: Buffer.from('## Robin\nHealth: 32\nExpertise Skills\nPathfinder: 40\nunknown notation\nName: Scout\nHealth 27'),
+  })
+  await page.getByLabel('Sheet Type').selectOption('enemy')
+  await page.getByLabel('Import Scout', { exact: true }).uncheck()
+  await page.getByRole('button', { name: 'Review Lines' }).click()
+  await expect(page.getByLabel('Source Line')).toHaveValue('4')
+  await expect(page.getByText('Kept in Details', { exact: true })).toBeVisible()
+  await page.getByLabel('Interpret As').selectOption('Stamina')
+  await page.getByLabel('Printed Total').fill('41')
+  await page.getByRole('button', { name: 'Apply to Preview' }).click()
+  await page.getByRole('button', { name: 'Import 1 Sheet', exact: true }).click()
+  await expect(page.getByLabel('Import Scout', { exact: true })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Review Lines' }).click()
+  await expect(page.getByLabel('Source Line').getByRole('option')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: 'Enemies', exact: true }).click()
+  await page.getByRole('link', { name: 'Robin', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '41 Stamina' })).toBeVisible()
+})

@@ -18,7 +18,7 @@ interface Route {
 }
 
 function isLookup(hash: string) {
-  return hash === '#/srd' || systemPages.some(page => page.href === hash)
+  return hash === '#/srd' || /^#\/srd-preview(?:\/[a-z0-9-]+)?$/.test(hash) || systemPages.some(page => page.href === hash.split('?')[0])
 }
 
 function editorPath(hash: string) {

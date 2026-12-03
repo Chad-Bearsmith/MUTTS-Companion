@@ -114,3 +114,44 @@ test('TXT reconstructs the printed base, tracks actual expenditure, and keeps un
   assert.ok(sheet.flaws[0].flawPoints !== null)
   assert.equal(flawCost(coreReference, sheet.flaws[0]).staticMagnitude, 5)
 })
+
+test('recognizes labeled, Markdown, and section-based sheets without naming a sheet after its Skill', () => {
+  const source = ['Scout', 'Skills', '40 Track [Expertise] – [Limited]', '30 Health', '',
+    '## Keeper [E Rank]', 'Health: 42', 'Stamina 35', '### Expertise Skills', 'Survey: 40 BP',
+    'Name: Warden', 'Stamina = 28', 'Skills:', 'Read Tracks (Expertise) 40', 'Hide | Expertise | 36 | Limited',
+    'Passive Skills:', 'Omen: Magnitude 5 [Moon Boon]', 'Flaws:', 'Marked: Magnitude 5 [Moon Bane]',
+    'Notes:', 'Walks alone.']
+  const { sheets } = parseTextSheets(source.join('\n'))
+  assert.deepEqual(sheets.map(d => d.name), ['Scout', 'Keeper [E Rank]', 'Warden'])
+  assert.equal(sheets[0].sheet.skills[0].name, 'Track')
+  assert.equal(sheets[0].sheet.health.buildPoints, 30)
+  assert.equal(sheets[1].sheet.health.buildPoints, 42)
+  assert.equal(sheets[1].sheet.stamina.buildPoints, 35)
+  assert.equal(sheets[1].sheet.skills[0].buildPoints, 40)
+  assert.deepEqual(sheets[2].sheet.skills.map(s => s.name), ['Read Tracks', 'Hide', 'Omen'])
+  assert.equal(sheets[2].sheet.skills[2].tags[0].reference?.definitionId, 'boon.z-boon')
+  assert.equal(sheets[2].sheet.flaws[0].bane?.reference?.definitionId, 'bane.z-bane')
+  assert.equal(sheets[2].sheet.description, 'Walks alone.')
+})
+
+test('reviewing source lines can rename, split, assign totals and keep prose', () => {
+  const { sheets } = parseTextSheets('Name: A\nHealth: 30\nsecond record?!\nHP thirty\nrare weather', {
+    0: { role: 'Sheet Name', value: 'Robin [E Rank]', amount: '', tags: '' },
+    2: { role: 'Sheet Name', value: 'Scout', amount: '', tags: '' },
+    3: { role: 'Health', value: '', amount: '30', tags: '' },
+    4: { role: 'Details', value: 'rare weather', amount: '', tags: '' },
+  })
+  assert.deepEqual(sheets.map(d => [d.name, d.startLine, d.endLine]), [['Robin [E Rank]', 0, 2], ['Scout', 2, 5]])
+  assert.equal(sheets[1].sheet.health.buildPoints, 30)
+  assert.equal(sheets[1].sheet.description, 'rare weather')
+})
+
+test('a missing sheet title can be supplied without consuming its first stat', () => {
+  const { sheets } = parseTextSheets('Health: 35\nStamina: 20', {
+    0: { role: 'Start Sheet Before Line', value: 'Robin', amount: '', tags: '' },
+  })
+  assert.equal(sheets[0].name, 'Robin')
+  assert.equal(sheets[0].sheet.health.buildPoints, 35)
+  assert.equal(sheets[0].sheet.stamina.buildPoints, 20)
+  assert.deepEqual([sheets[0].startLine, sheets[0].endLine], [0, 2])
+})

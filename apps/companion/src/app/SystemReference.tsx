@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
@@ -13,8 +14,15 @@ export const systemPages = [
   { href: '#/system/tools', label: 'Tools' },
 ] as const
 
-export function SystemReference({ page, onImport }: { page: typeof systemPages[number]['href'] } & TextImportProps) {
+export function SystemReference({ page, entry, onImport }: { entry?: string; page: typeof systemPages[number]['href'] } & TextImportProps) {
   useReferenceScroll(page)
+  useEffect(() => {
+    if (!entry) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('reference-' + entry)?.querySelector('summary')?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [entry])
   return (
     <div className="sheet-fields reference-pages">
       <nav className="system-nav" aria-label="System reference">
@@ -22,14 +30,14 @@ export function SystemReference({ page, onImport }: { page: typeof systemPages[n
           <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/system/conditions' ? <ConditionReference /> : <TagLibrary />}
+      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/system/conditions' ? <ConditionReference entry={entry} /> : <TagLibrary entry={entry} />}
     </div>
   )
 }
 
-function TagLibrary() {
+function TagLibrary({ entry }: { entry?: string }) {
   const { manifest, tags } = coreReference
-  const view = useCatalogView('tags')
+  const view = useCatalogView('tags', tags.find(tag => tag.id === entry))
   const category = referenceCategories.find(item => item === view.filters.category) ?? ''
   const context = tagContexts.find(item => item === view.filters.context) ?? ''
   const results = rankedMatches(findTags(tags, view.query, category, context), view.query)
