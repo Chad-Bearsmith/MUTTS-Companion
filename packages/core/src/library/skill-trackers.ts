@@ -1,7 +1,7 @@
 import { tagDisplayName } from '../domain/bound-name.ts'
 import type { SkillTracker } from '../domain/play.ts'
 import type { IndependentSkill, Skill } from '../domain/sheet.ts'
-import { findLinkedTag, tagVariableValue } from './reference.ts'
+import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
 import type { ReferencePack } from './reference.ts'
 
 // Independent Tags → Autonomous N. This identifies the separate pool; AP gained remains table-entered.
@@ -15,10 +15,13 @@ export function automaticCounters(skills: readonly Skill[], trackers: readonly S
   const counters = trackers.filter(({ automatic }) => !automatic)
   for (const skill of skills) {
     for (const tag of skill.tags) {
-      const definition = findLinkedTag(pack, tag)?.id
+      const linked = findLinkedTag(pack, tag)
+      const definition = linked?.id
       const free = definition === 'unique.n-free'
       if (!free && definition !== 'restriction.charges' && definition !== 'reward.uses') continue
       const binding = tagVariableValue(tag, 'N')
+      const bounds = linked?.parameters.find(parameter => parameter.name === 'N')
+      if (bounds && !hasTagBinding(binding, bounds)) continue
       const n = Number(binding)
       if (!/^\+?\d+$/.test(binding) || !Number.isSafeInteger(n) || n < 1 || (!free && n > 10)) continue
       const id = `auto:${skill.id}/${tag.id}`

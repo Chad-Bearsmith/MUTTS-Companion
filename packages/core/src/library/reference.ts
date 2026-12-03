@@ -1,3 +1,4 @@
+import { officialCharges } from '../../../data/charges.ts'
 import { tagDisplayName } from '../domain/bound-name.ts'
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
 import type { ManualTag, SkillFunction, TagReference } from '../domain/sheet.ts'
@@ -144,12 +145,23 @@ export function loadReferencePack(manifest: unknown, files: Record<string, unkno
 
 export type ReferencePack = ReturnType<typeof loadReferencePack>
 
+export function isPublishedCore(pack: ReferencePack) {
+  const { id, contentVersion, rulesRevision } = pack.manifest
+  return id === officialCharges.manifest.id && contentVersion === officialCharges.manifest.contentVersion
+    && rulesRevision === officialCharges.manifest.rulesRevision
+}
+
 export function findLinkedTag(pack: ReferencePack, tag: ManualTag) {
   const { reference } = tag
   const { id, contentVersion, rulesRevision } = pack.manifest
-  if (!reference || reference.packId !== id ||
-      reference.contentVersion !== contentVersion || reference.rulesRevision !== rulesRevision) return
-  return pack.tags.find((definition) => definition.id === reference.definitionId && definition.category === tag.category)
+  if (!reference || reference.packId !== id) return
+  const current = pack.tags.find(definition => definition.id === reference.definitionId && definition.category === tag.category)
+  if (reference.contentVersion === contentVersion && reference.rulesRevision === rulesRevision) return current
+  if (!current || !isPublishedCore(pack)) return
+  const charges = officialCharges.history.get(reference.contentVersion + '/' + reference.rulesRevision)
+  if (!charges) return
+  if (current.id !== 'restriction.charges') return current
+  return isReferenceTag(charges, 3) ? charges : undefined
 }
 
 export function tagVariableValue(tag: ManualTag, name: string) {

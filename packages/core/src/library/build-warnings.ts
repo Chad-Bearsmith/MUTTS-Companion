@@ -1,7 +1,7 @@
 import { categoryOrder } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
 import { incompatibleTags, requiredTags, woundConflicts } from './core-build-rules.ts'
-import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
+import { findLinkedTag, isPublishedCore, hasTagBinding, tagVariableValue } from './reference.ts'
 import type { ReferencePack, ReferenceTag } from './reference.ts'
 
 interface LinkedTag {
@@ -9,8 +9,9 @@ interface LinkedTag {
   definition: ReferenceTag
 }
 
-function supportsChecks({ manifest }: ReferencePack) {
-  return manifest.id === 'mutts.core' && manifest.contentVersion === '1.0.0'
+function supportsChecks(pack: ReferencePack) {
+  const { manifest } = pack
+  return (manifest.id === 'mutts.core' && manifest.contentVersion === '1.0.0') || isPublishedCore(pack)
 }
 
 function tagName(label: string) {

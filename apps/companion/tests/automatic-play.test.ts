@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { conditions as catalog, manifest, tagFiles } from '@mutts/data'
+import { conditions as catalog, tagFiles } from '@mutts/data'
+import manifest from '../../../packages/data/manifest.json' with { type: 'json' }
+import restrictions from '../../../packages/data/tags/restriction.json' with { type: 'json' }
 import { test } from 'node:test'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { boundName, effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -14,7 +16,7 @@ import { resolveCorePlay } from '../src/library/core.ts'
 import type { Effect } from '@mutts/core/domain/play'
 import { isEffectActive, modifiedTotal } from '@mutts/core/library/skill-totals'
 
-const pack = loadReferencePack(manifest, tagFiles)
+const pack = loadReferencePack(manifest, { ...tagFiles, 'tags/restriction.json': restrictions })
 const conditions = loadConditionReference(catalog)
 const pin = { packId: conditions.id, contentVersion: conditions.contentVersion, rulesRevision: conditions.rulesRevision }
 const key = packLockKey(pin)

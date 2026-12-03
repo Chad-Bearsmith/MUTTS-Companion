@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { skillCost, flawCost } from '@mutts/core/library/build-cost'
+import { skillCost, flawCost, editableTagCost } from '@mutts/core/library/build-cost'
 import { coreReference } from '../src/library/core.ts'
 import { parseTextSheets, textSheetRecord } from '../src/library/text-sheets.ts'
 
@@ -28,7 +28,9 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
     assert.equal(action.description, '')
     assert.equal(passive.name, 'Illuminate [E Rank]')
     assert.equal(action.total, null)
-    assert.equal(action.buildPoints, 70)
+    const chargesPrice = editableTagCost(coreReference, action.tags[3])
+    assert.notEqual(chargesPrice, null)
+    assert.equal(action.buildPoints, 70 + Math.max(0, 50 + chargesPrice!))
     assert.equal(skillCost(coreReference, action).skillTotal, 70)
     assert.equal(passive.buildPoints, 75)
     assert.equal(skillCost(coreReference, passive).staticMagnitude, 10)

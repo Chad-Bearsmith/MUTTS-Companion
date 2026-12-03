@@ -2,7 +2,7 @@ import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { categoryOrder, packLockKey } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
 import type { ContentPack } from './content-pack.ts'
-import { findLinkedTag, hasTagBinding, tagSnapshot, tagVariableValue } from './reference.ts'
+import { findLinkedTag, isPublishedCore, hasTagBinding, tagSnapshot, tagVariableValue } from './reference.ts'
 import type { ReferencePack, ReferenceTag } from './reference.ts'
 
 interface CostLine {
@@ -29,7 +29,7 @@ export interface CostBreakdown {
 // These calculations cover the MUTTS Core 1.0.0 rule set.
 function supportsCosts(pack: ReferencePack) {
   const { id, contentVersion } = pack.manifest
-  return id === 'mutts.core' && contentVersion === '1.0.0'
+  return (id === 'mutts.core' && contentVersion === '1.0.0') || isPublishedCore(pack)
 }
 
 const integerCosts: Record<string, (n: number) => number> = {
@@ -117,6 +117,11 @@ function printedCost(tag: ManualTag, definition: ReferenceTag, pack: ReferencePa
       : numericN === null ? null : Math.max(5, nestedCost - numericN * 5)
     return Number.isSafeInteger(amount) ? amount : null
   }
+  if (id === 'restriction.charges' && numericN !== null) {
+    const step = /^-\(\(11-N\)×(\d{1,4})\)$/.exec(cost.expression)
+    const rate = step ? Number(step[1]) : null
+    if (rate !== null && rate >= 1 && rate <= 1000) return (numericN - 11) * rate
+  }
   if (numericN === null || !Object.hasOwn(integerCosts, cost.expression)) return null
   const amount = integerCosts[cost.expression](numericN)
   return Number.isSafeInteger(amount) ? amount : null
@@ -151,8 +156,9 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
     return { ...line, amount: null, note: 'Check this Tag’s context and Function' }
   }
   if (definition.parameters.some((parameter) => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))) {
-    return { ...line, amount, note: definition.id === 'restriction.charges' || definition.id === 'reward.uses'
-      ? 'Enter a whole number from 1 to 10'
+    const n = definition.parameters.find(parameter => parameter.kind === 'integer' && parameter.name === 'N')
+    return { ...line, amount, note: n?.kind === 'integer' && (definition.id === 'restriction.charges' || definition.id === 'reward.uses')
+      ? `Enter a whole number from ${n.minimum} to ${n.maximum}`
       : 'Check the required variables' }
   }
   if (amount === null) return { ...line, amount: null, note: usesNestedCost(definition.id)

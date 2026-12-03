@@ -1,6 +1,7 @@
 import { skillFunctions } from '@mutts/core/domain/sheet'
 import type { ManualTag, TagCategory } from '@mutts/core/domain/sheet'
-import { tagSnapshot } from '@mutts/core/library/reference'
+import { officialCharges } from '@mutts/data'
+import { hasTagBinding, isReferenceTag, tagSnapshot } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
 import { usesNestedCost } from '@mutts/core/library/build-cost'
 import { coreReference } from './core.ts'
@@ -77,5 +78,16 @@ export function matchTextTag(raw: string, eligible: (t: ReferenceTag) => boolean
     matches.push({ tag: linked(definition, variables, nested), score })
   }
   matches.sort((a, b) => b.score - a.score)
-  return matches.length && matches[0].score !== matches[1]?.score ? matches[0].tag : undefined
+  if (matches.length) return matches[0].score !== matches[1]?.score ? matches[0].tag : undefined
+  // A TXT exported under an older Charges label or range can still use its exact published pin.
+  for (const [pin, previous] of [...officialCharges.history].reverse().slice(1)) {
+    if (!isReferenceTag(previous, 3) || !eligible(previous)) continue
+    const pattern = previous.label.split(/\bN\b/).map(escape).join('(\\d+)')
+    const value = new RegExp('^' + pattern + '$', 'i').exec(text)?.[1]
+    if (!value || !hasTagBinding(value, previous.parameters[0])) continue
+    const entry = linked(previous, [{ name: 'N', value }])
+    const [contentVersion, rulesRevision] = pin.split('/')
+    return { ...entry, reference: { ...entry.reference!, contentVersion, rulesRevision } }
+  }
+  return undefined
 }
