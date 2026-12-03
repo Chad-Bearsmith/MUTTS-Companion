@@ -100,8 +100,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   await expect(banes.getByRole('button', { name: 'Banes', exact: true })).toBeVisible()
   await expect(boons.getByRole('button', { name: 'Boons', exact: true })).toBeVisible()
 
-  await page.getByText('Bane & Boon Rules', { exact: true }).click()
-  await expect(page.getByText(/all Static Magnitudes are reset/)).toBeVisible()
+  await expect(page.getByText('Bane & Boon Rules', { exact: true })).toHaveCount(0)
   const search = page.getByRole('searchbox', { name: 'Search Banes & Boons' })
   await search.fill('amplify x')
   await expect(page.getByRole('listbox')).toHaveCount(0)

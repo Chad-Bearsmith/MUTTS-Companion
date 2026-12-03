@@ -1,11 +1,12 @@
 import { github, repository } from './github.js';
 import { baselineTagFiles } from '../../packages/data/index.ts';
 import baseConditions from '../../packages/data/conditions/reference.json';
-import { isReferenceTag } from '../../packages/core/src/library/reference.ts';
-import { isConditionDefinition } from '../../packages/core/src/library/condition-reference.ts';
+import { isReferenceTag, referenceCategories } from '../../packages/core/src/library/reference.ts';
+import { conditionKinds, isConditionDefinition } from '../../packages/core/src/library/condition-reference.ts';
 
 const path = '/repos/' + repository + '/contents/packages/data/releases/srd.json';
 export const catalog = {
+  tagCategories: referenceCategories, conditionKinds,
   tags: Object.fromEntries(Object.entries(baselineTagFiles).flatMap(([file, tags]) => tags.map(definition => [definition.id, { file, definition }]))),
   conditions: Object.fromEntries(baseConditions.conditions.map(condition => [condition.id, condition])),
 };

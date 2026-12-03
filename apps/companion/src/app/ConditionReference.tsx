@@ -6,7 +6,7 @@ import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, single
 export function ConditionReference({ entry }: { entry?: string }) {
   const view = useCatalogView('conditions', coreConditions.conditions.find(item => item.id === entry))
   const kind = conditionKinds.find(item => item === view.filters.kind) ?? ''
-  const { conditions, contentVersion, rules } = coreConditions
+  const { conditions, contentVersion } = coreConditions
   const results = rankedMatches(findConditions(conditions, view.query, kind), view.query)
 
   function renderCondition(condition: ConditionDefinition) {
@@ -26,10 +26,6 @@ export function ConditionReference({ entry }: { entry?: string }) {
     <div className="reference-results">
       <div className="catalog-count"><span role="status">{results.length} {results.length === 1 ? 'condition found' : 'conditions found'}</span>
         <small>Reference {contentVersion}</small></div>
-      {!view.query.trim() && <ReferenceEntry id="condition-rules" view={view} summary="Bane & Boon Rules">
-        <ul className="reference-rules">{rules.map(rule => <li key={rule}>{rule}</li>)}</ul>
-        <p className="sheet-note">Source section · Banes &amp; Boons</p>
-      </ReferenceEntry>}
       {view.query.trim() ? results.map(renderCondition) : conditionKinds.map(group => {
         const entries = results.filter(condition => condition.kind === group)
         if (!entries.length) return null

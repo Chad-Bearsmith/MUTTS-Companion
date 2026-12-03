@@ -46,7 +46,13 @@ test('private preview renders the Companion chapter and resolves unpublished tex
           const [file, contentType] = files[path];
           return route.fulfill({ body: readFileSync(local(file)), contentType });
         }
-        if (path === '/api/catalog') return route.fulfill({ json: { tags: {}, conditions: {} } });
+        if (path === '/api/catalog') return route.fulfill({ json: {
+          tagCategories: ['Effect', 'Bane'], conditionKinds: ['Bane', 'Boon'],
+          tags: Object.fromEntries(['effect', 'bane', 'flaw-bane'].flatMap(file =>
+            json('../../packages/data/tags/' + file + '.json').map(definition =>
+              [definition.id, { file: 'tags/' + file + '.json', definition }]))),
+          conditions: Object.fromEntries(json('../../packages/data/conditions/reference.json').conditions.map(c => [c.id, c])),
+        } });
         assert.equal(path, '/api/book');
         if (route.request().method() === 'PUT') return route.fulfill({ json: { revision: 2 } });
         return route.fulfill({ json: { draft, revision: 1, sha: 'fixture', published: { ...release, sha: 'fixture', draft: published } } });
@@ -160,6 +166,24 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await frame.getByRole('searchbox').fill('Regenerate');
       await frame.locator('[id="reference-condition.boon.regenerate"] summary').click();
       await frame.getByText('Private condition definition.', { exact: true }).waitFor();
+      await modes.getByRole('button', { name: 'Edit', exact: true }).click();
+      if (width === 360) await contents.click();
+      await editor.locator('#group').selectOption('tags');
+      const sections = editor.locator('#entries details');
+      assert.deepEqual(await sections.locator('summary').allTextContents(), ['Effect Tags', 'Bane Tags']);
+      const baneTags = [...json('../../packages/data/tags/bane.json'), ...json('../../packages/data/tags/flaw-bane.json')];
+      const labels = await sections.last().locator('.entry').allTextContents();
+      for (const tag of baneTags) assert.ok(labels.includes(draft.tags[tag.id]?.definition.label ?? tag.label));
+      await editor.locator('#group').selectOption('conditions');
+      assert.deepEqual(await sections.locator('summary').allTextContents(), ['Banes', 'Boons']);
+      for (const section of await sections.all()) {
+        const labels = await section.locator('.entry').allTextContents();
+        assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b)));
+      }
+      await editor.locator('#find').fill('regenerate');
+      assert.deepEqual(await sections.locator('summary').allTextContents(), ['Boons']);
+      await sections.getByRole('button', { name: 'Regenerate', exact: true }).click();
+      assert.equal(await editor.getByLabel('Rule Text', { exact: true }).inputValue(), 'Private condition definition.');
       await ctx.close();
     }
   } finally { await browser.close(); }

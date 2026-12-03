@@ -51,10 +51,17 @@ async function save() {
   await saving; saving = null;
   if (!same(draft, snapshot) && !conflict) changed();
 }
-const entries = () => group === 'chapters' ? draft.chapters : Object.values({ ...catalog[group], ...draft[group] })
-  .map(v => v.definition || v).sort((a,b) => a.label.localeCompare(b.label));
-const entry = () => entries().find(item => item.id === selected);
 const expandedPages = new Set();
+const librarySectionOpen = { tags: new Map(), conditions: new Map() };
+const sectionOf = item => group === 'tags' ? item.category : item.kind;
+const sectionOrder = () => group === 'tags' ? catalog.tagCategories : catalog.conditionKinds;
+function entries() {
+  if (group === 'chapters') return draft.chapters;
+  const order = sectionOrder();
+  return Object.values({ ...catalog[group], ...draft[group] }).map(v => v.definition || v)
+    .sort((a, b) => order.indexOf(sectionOf(a)) - order.indexOf(sectionOf(b)) || a.label.localeCompare(b.label));
+}
+const entry = () => entries().find(item => item.id === selected);
 function outlineIcon(chevron = false) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
@@ -70,6 +77,7 @@ function nav() {
   function button(item) {
     const b = action(item.title || item.label, () => {
       if (advancedInvalid) return note('Correct the highlighted field before leaving this entry.');
+      if (group !== 'chapters') librarySectionOpen[group].set(sectionOf(item), true);
       selected = item.id; mode = mode === 'preview' ? mode : 'edit'; render();
       if (by('contentsDialog').open) by('contentsDialog').close();
       window.scrollTo(0,0);
@@ -108,8 +116,27 @@ function nav() {
       row.append(button(parent)); pages.append(item);
     }
     root.append(pages);
+  } else if (group === 'chapters') {
+    for (const item of all.filter(x => x.title.toLowerCase().includes(query))) root.append(button(item));
   } else {
-    for (const item of all.filter(x => (x.label || x.title).toLowerCase().includes(query))) root.append(button(item));
+    const expansion = librarySectionOpen[group];
+    for (const category of sectionOrder()) {
+      const title = group === 'tags' ? category + ' Tags' : category + 's';
+      const items = all.filter(item => sectionOf(item) === category &&
+        (title.toLowerCase().includes(query) || item.label.toLowerCase().includes(query)));
+      if (!items.length) continue;
+      const section = el('details'), list = el('ul');
+      section.className = 'library-section';
+      section.open = Boolean(query) || (expansion.get(category) ?? items.some(item => item.id === selected));
+      section.ontoggle = () => {
+        if (!query && section.isConnected) expansion.set(category, section.open);
+      };
+      for (const item of items) {
+        const row = el('li'); row.append(button(item)); list.append(row);
+      }
+      section.append(el('summary', title), list);
+      root.append(section);
+    }
   }
   by('addLabel').textContent = group === 'chapters' ? 'New Chapter' : group === 'tags' ? 'New Tag' : 'New Condition';
 }
@@ -405,6 +432,7 @@ by('create').onclose=()=>{
   let id=stem;for(let n=2;entries().some(c=>c.id===id);n++)id=stem+'-'+n;
   if(group==='chapters')draft.chapters.push({id,title:label,parent:null,body:'# '+label});
   else{Object.assign(record.definition||record,{id,label,ruleText:''});draft[group][id]=record;}
+  if (group !== 'chapters') librarySectionOpen[group].set(sectionOf(record.definition || record), true);
   selected=id;mode='edit';by('find').value='';if(contentsDialog.open)contentsDialog.close();render();changed();
 };
 by('export').onclick=()=>{if(!draft)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'mutts-rulebook-draft/1',draft},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mutts-rulebook-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
