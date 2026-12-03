@@ -19,12 +19,20 @@
 .srd-pages button[aria-expanded=false] .sheet-icon {transform:rotate(-90deg)}
 .srd-prose {border-inline-start:1px solid var(--line);padding:clamp(1rem,4vw,3.25rem);background:var(--surface);min-width:0}
 .srd-prose section {max-width:64ch;scroll-margin-top:60px;font-size:1rem;line-height:1.55}
-.srd-prose h1,.srd-prose h2,.srd-prose h3 {font-family:var(--serif);color:var(--ink);line-height:1.1;margin:0 0 .55rem}
+.srd-prose h1,.srd-prose h2,.srd-prose h3 {font-family:var(--serif);color:var(--ink);line-height:1.18;text-wrap:balance;margin:0 0 .55rem}
 .srd-prose h1 {font-size:clamp(2rem,5vw,3rem);letter-spacing:-.035em}
 .srd-prose h2 {font-size:1.55rem;padding-top:1.25rem;margin-top:1.25rem;border-top:1px solid var(--line)}
 .srd-prose h3 {font-size:1.22rem;margin-top:1.4rem}
 .srd-prose hr {border:0;border-top:1px solid var(--line);margin:1rem 0}
-.srd-prose p {margin:.55rem 0}.srd-prose ul {padding-left:1.35rem;margin:.6rem 0}.srd-prose li+li {margin-top:.35rem}
+.srd-prose p {margin:.55rem 0}.srd-prose :is(ul,ol) {padding-inline-start:1.65rem;margin:.6rem 0}
+.srd-prose ol>li::marker {font-weight:650;font-variant-numeric:tabular-nums}
+.srd-prose li {white-space:pre-line;padding-inline-start:.15rem}
+.srd-prose ul.srd-entry-title:has(+ p) {margin-bottom:.15rem}
+.srd-entry-title + p {margin-top:0;margin-inline-start:1.8rem}
+.srd-prose h2:has(+ hr) {border-top:0;padding-top:0}
+.srd-prose :is(h1,h2,h3) + hr {margin-top:.4rem}
+.srd-prose .srd-example {border-inline-start:2px solid var(--line);padding-inline-start:.8rem;margin-block:.8rem}
+.srd-prose li+li {margin-top:.35rem}
 .srd-prose a,.srd-dialog a {color:var(--accent);text-underline-offset:.16em}
 .srd-prose section a {color:inherit;text-decoration-line:underline}
 .srd-formula {font-weight:700;border-inline-start:3px solid var(--metal);padding:.5rem .75rem;background:var(--wash)}

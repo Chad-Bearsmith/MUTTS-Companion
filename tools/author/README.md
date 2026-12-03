@@ -1,6 +1,6 @@
 # MUTTS Editor
 
-Open the editor on the existing author Worker and sign in with the authorized GitHub account. Contents switches between the rulebook, the Tag Library, and Banes & Boons. Chapter Settings controls names, nesting and order. Separate paragraphs with a blank line. Use one to three # marks for a heading, • for a bullet, and ** around bold text.
+Open the editor on the existing author Worker and sign in with the authorized GitHub account. Contents switches between the rulebook, the Tag Library, and Banes & Boons. Chapter Settings controls names, nesting and order. Separate paragraphs with a blank line. Use `#`, `##` or `###` followed by a space for headings, and `**text**` for bold. Start list items with `• ` or a number and a period such as `1. `. A single fully bold bullet followed by a paragraph keeps the description aligned beneath the entry. Use `---` on its own line for a divider. Start a paragraph with `::formula ` for a highlighted formula or `::example ` for an inset example. Remove the marker to return to ordinary text.
 
 Edits autosave to the private Durable Object. Other devices load the saved revision when opened or refocused. A conflicting write preserves local edits for export. Review & Publish shows changes against the repository release and asks for confirmation before committing. Draft Backup exports and imports JSON files. Recovery reloads the saved draft or restores the published version.
 

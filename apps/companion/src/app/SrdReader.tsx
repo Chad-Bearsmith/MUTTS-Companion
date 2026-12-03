@@ -5,7 +5,8 @@ import { coreReference } from '../library/core'
 import './srd-preview.css'
 
 const reader = '#/srd'
-const formulaPrefix = '::formula '
+const paragraphStyle = /^::(formula|example) /
+const listMarker = /^(\*\*)?(?:• |([1-9]\d{0,8})\. )/
 const book = chapters.map(chapter => {
   // Isolate divider lines so they can sit directly between paragraphs, lists or headings.
   const body = chapter.body.replaceAll('\r\n', '\n').replace(/^[ \t]*---[ \t]*$/gm, '\n\n---\n\n')
@@ -29,20 +30,32 @@ function inline(text: string, from: string) {
 
 function Paragraphs({ paragraphs, from }: { paragraphs: string[]; from: string }) {
   const blocks = []
-  for (let i = 0; i < paragraphs.length; i++) {
-    const text = paragraphs[i]
-    if (text === '---') {
-      blocks.push(<hr key={i} />)
-    } else if (text.startsWith(formulaPrefix)) {
-      blocks.push(<p key={i} className="srd-formula">{inline(text.slice(formulaPrefix.length), from)}</p>)
-    } else if (/^(?:\*\*)?• /.test(text)) {
-      const bullets = []
-      for (; i < paragraphs.length && /^(?:\*\*)?• /.test(paragraphs[i]); i++) {
-        bullets.push(<li key={i}>{inline(paragraphs[i].replace('• ', ''), from)}</li>)
+  // A single newline can start the next list item or continue the current one.
+  const items = paragraphs.flatMap(text => listMarker.test(text)
+    ? text.split(/\n(?=(?:\*\*)?(?:• |[1-9]\d{0,8}\. ))/) : [text])
+  for (let i = 0; i < items.length;) {
+    const text = items[i]
+    const marker = listMarker.exec(text)
+    if (marker) {
+      const ordered = Boolean(marker[2])
+      const List = ordered ? 'ol' : 'ul'
+      const first = i
+      const rows = []
+      let next: RegExpExecArray | null = marker
+      while (next && Boolean(next[2]) === ordered) {
+        const content = (next[1] ?? '') + items[i].slice(next[0].length)
+        rows.push(<li key={i} value={ordered ? Number(next[2]) : undefined}>{inline(content, from)}</li>)
+        i++
+        next = i < items.length ? listMarker.exec(items[i]) : null
       }
-      blocks.push(<ul key={'list-' + i}>{bullets}</ul>)
-      i--
-    } else blocks.push(<p key={i} className={text.startsWith('**Defeat Threshold =') ? 'srd-formula' : undefined}>{inline(text, from)}</p>)
+      const caption = !ordered && rows.length === 1 && /^\*\*• [^*]+\*\*$/.test(text)
+      blocks.push(<List key={first} className={caption ? 'srd-entry-title' : undefined}>{rows}</List>)
+    } else {
+      const style = paragraphStyle.exec(text)
+      blocks.push(text === '---' ? <hr key={i} /> :
+        <p key={i} className={style ? 'srd-' + style[1] : undefined}>{inline(text.slice(style?.[0].length ?? 0), from)}</p>)
+      i++
+    }
   }
   return <>{blocks}</>
 }
@@ -112,7 +125,7 @@ export default function SrdReader({ hash }: { hash: string }) {
   const term = query.trim().toLowerCase()
   const hits = term ? book.flatMap(entry => entry.sections.flatMap((s, i) => {
     const prose = s.paragraphs.filter(text => text !== '---')
-      .map(text => text.startsWith(formulaPrefix) ? text.slice(formulaPrefix.length) : text).join(' ').replace(/\*\*|• /g, '')
+      .map(text => text.replace(paragraphStyle, '')).join(' ').replace(/\*\*|• /g, '')
     const at = prose.toLowerCase().indexOf(term)
     if (!s.title.toLowerCase().includes(term) && at < 0 && (i || !entry.title.toLowerCase().includes(term))) return []
     const start = Math.max(0, at - 35)

@@ -31,6 +31,8 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme, serviceWorkers: 'block' });
       ctx.setDefaultTimeout(15000);
       const draft = structuredClone(published);
+      // Exercise catalog navigation in a draft regardless of the latest published heading layout.
+      draft.chapters.find(chapter => chapter.id === 'banes-boons').body = '# Banes & Boons\n\n## Boons';
       const definition = json('../../packages/data/tags/effect.json').find(tag => tag.id === 'effect.recover');
       draft.tags[definition.id] = { file: 'tags/effect.json', definition: { ...definition, ruleText: 'Private recovery definition.' } };
       const id = 'condition.boon.regenerate';
@@ -156,15 +158,15 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await frame.getByRole('link', { name: 'Return to SRD' }).click();
       await editor.locator('[data-mode="edit"]').click();
       const field = editor.locator('#bodyText');
-      await field.fill((await field.inputValue()) + '\n\n• Cure Wounds [Recover]\n---\n• Fire Bolt [Attack]\n\nUnpublished proof text.');
-      const insertFormula = editor.getByRole('button', { name: 'Insert Formula' });
-      await insertFormula.click();
-      await field.pressSequentially('A = B + C');
-      await field.evaluate(node => node.setSelectionRange(node.value.indexOf('Unpublished proof'), node.value.indexOf('Unpublished proof') + 'Unpublished proof text.'.length));
-      await insertFormula.click();
+      assert.equal(await editor.getByRole('button', { name: 'Insert Formula' }).count(), 0);
+      const sample = ['• Cure Wounds [Recover]\n---\n• Fire Bolt [Attack]', '::example Unpublished proof text.',
+        '::formula A = B + C', '2. First step\n4. Second step', 'Ordinary proof text.'];
+      await field.fill([await field.inputValue(), ...sample].join('\n\n'));
       await editor.locator('[data-mode="preview"]').click();
-      await actual.locator('p.srd-formula').filter({ hasText: /^Unpublished proof text\.$/ }).waitFor();
+      await actual.locator('p.srd-example').filter({ hasText: /^Unpublished proof text\.$/ }).waitFor();
       await actual.locator('p.srd-formula').filter({ hasText: /^A = B \+ C$/ }).waitFor();
+      assert.deepEqual(await actual.locator('ol:has-text("First step") li').evaluateAll(rows => rows.map(li => li.value)), [2, 4]);
+      await actual.locator('p:not([class])').filter({ hasText: /^Ordinary proof text\.$/ }).waitFor();
       const divider = actual.locator('ul:has-text("Cure Wounds") + hr');
       assert.equal(await divider.evaluate(node => getComputedStyle(node).borderTopWidth), '1px');
       await divider.locator('xpath=following-sibling::*[1]').getByRole('link', { name: '[Attack]' }).waitFor();
