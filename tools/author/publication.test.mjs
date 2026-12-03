@@ -33,6 +33,9 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
   const get = (path, cookie = '') => mf.dispatchFetch(origin + path, { headers:{ cookie }, redirect:'manual' });
   const cookie = res => res.headers.get('set-cookie').split(';')[0];
   try {
+    const manifest = await (await get('/manifest.webmanifest')).json();
+    assert.equal(manifest.name, 'MUTTS Editor');
+    assert.equal(manifest.short_name, 'MUTTS Editor');
     assert.equal((await get('/api/book')).status, 401);
     for (const path of ['/preview', '/preview.js', '/preview.css']) assert.equal((await get(path)).status, 401);
     for (const [start, finish] of [['setup','registered'],['login','callback']]) {

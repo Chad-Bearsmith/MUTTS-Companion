@@ -2,18 +2,20 @@ import icon180 from './icons/author-180.png';
 import icon192 from './icons/author-192.png';
 import icon512 from './icons/author-512.png';
 
+const appName = 'MUTTS Editor';
+
 export const installHead = `
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/author-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/author-180.png">
-<meta name="application-name" content="MUTTS Author">
-<meta name="apple-mobile-web-app-title" content="MUTTS Author">
+<meta name="application-name" content="${appName}">
+<meta name="apple-mobile-web-app-title" content="${appName}">
 <meta name="apple-mobile-web-app-capable" content="yes">`;
 
 const manifest = JSON.stringify({
   id: '/',
-  name: 'MUTTS Author Editor',
-  short_name: 'MUTTS Author',
+  name: appName,
+  short_name: appName,
   start_url: '/',
   scope: '/',
   display: 'standalone',

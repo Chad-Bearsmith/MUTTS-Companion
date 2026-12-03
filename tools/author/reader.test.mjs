@@ -27,7 +27,7 @@ async function appearance(article) {
 test('private preview renders the Companion chapter and resolves unpublished text and references', async () => {
   const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH });
   try {
-    for (const [width, theme] of [[360, 'light'], [1200, 'dark']]) {
+    for (const [width, theme] of [[360, 'light'], [1868, 'dark']]) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme, serviceWorkers: 'block' });
       ctx.setDefaultTimeout(15000);
       const draft = structuredClone(published);
@@ -39,6 +39,7 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await ctx.route('https://editor.test/**', async route => {
         const path = new URL(route.request().url()).pathname;
         const files = { '/': ['editor.html','text/html'], '/author.js': ['author.js.txt','text/javascript'],
+          '/icons/author-192.png': ['icons/author-192.png','image/png'],
           '/preview': ['reader.html','text/html'], '/preview.js': ['generated/reader.js.txt','text/javascript'], '/preview.css': ['generated/reader.css.txt','text/css'] };
         if (files[path]) {
           const [file, contentType] = files[path];
@@ -65,6 +66,21 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const actual = frame.locator('.srd-prose'), expected = companion.locator('.srd-prose');
       await actual.waitFor(); await expected.waitFor();
       assert.deepEqual(await appearance(actual), await appearance(expected));
+      const reader = await frame.locator('.srd-preview').boundingBox();
+      const bounds = selector => editor.locator(selector).boundingBox();
+      const [brand, appearanceControl, edit, status] = await Promise.all([
+        bounds('.editor-brand'), bounds('.appearance'), bounds('[data-mode="edit"]'), bounds('#state'),
+      ]);
+      assert.equal(await editor.locator('.editor-brand img').evaluate(icon => icon.naturalWidth), 192);
+      assert.equal(brand.x, edit.x);
+      assert.equal(await editor.evaluate(() => document.documentElement.scrollWidth), width);
+      if (width > reader.width) {
+        assert.equal(brand.x, reader.x);
+        assert.equal(appearanceControl.x + appearanceControl.width, reader.x + reader.width);
+        assert.equal(status.x + status.width, reader.x + reader.width);
+      } else {
+        assert.ok(status.y >= edit.y && status.y + status.height <= edit.y + edit.height);
+      }
       assert.equal(await editor.locator('h1:visible').count(), 0);
       assert.equal(await companion.title(), 'MUTTS Companion');
       await actual.getByRole('link', { name: '[Recover]', exact: true }).first().click();
