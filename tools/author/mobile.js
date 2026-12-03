@@ -3,9 +3,10 @@ import icon192 from './icons/author-192.png';
 import icon512 from './icons/author-512.png';
 
 const appName = 'MUTTS Editor';
+const manifestPath = '/mutts-editor.webmanifest';
 
 export const installHead = `
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="${manifestPath}">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/author-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/author-180.png">
 <meta name="application-name" content="${appName}">
@@ -26,8 +27,10 @@ const manifest = JSON.stringify({
   }))),
 });
 
+const installManifest = { body: manifest, type: 'application/manifest+json' };
 const assets = new Map([
-  ['/manifest.webmanifest', { body: manifest, type: 'application/manifest+json' }],
+  [manifestPath, installManifest],
+  ['/manifest.webmanifest', installManifest],
   ...[[180, icon180], [192, icon192], [512, icon512]].map(([size, body]) =>
     [`/icons/author-${size}.png`, { body, type: 'image/png' }]),
 ]);
@@ -39,7 +42,7 @@ export function mobileAsset(path, method) {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
   return new Response(method === 'HEAD' ? null : asset.body, { headers: {
-    'Content-Type': asset.type, 'Cache-Control': path === '/manifest.webmanifest' ? 'no-cache' : 'public, max-age=3600',
+    'Content-Type': asset.type, 'Cache-Control': asset === installManifest ? 'no-cache' : 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
   } });
 }

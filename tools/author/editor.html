@@ -72,6 +72,10 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
   header>.editor-name {padding-left:6px}
   .outline-toggle .control-caption {display:none}
 }
+@media(max-width:38rem) and (orientation:portrait) {
+  header {padding-block:.35rem}
+  header .appearance {padding-inline-start:.75rem}
+}
 </style></head><body>
 <div class="brand-band"><header><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Rulebook Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button class="outline-toggle" id="outlineToggle" aria-controls="contentsDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="Contents" title="Contents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span class="control-caption">Contents</span></button></header></div>
 <div class="mode-band"><nav aria-label="Editor Modes" class="modes" id="modes"><button data-mode="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg>Edit</button><button data-mode="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg>Preview</button><button data-mode="review"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2 2 5-5"/></svg>Review &amp; Publish</button><span role="status" id="state">Opening…</span></nav></div>

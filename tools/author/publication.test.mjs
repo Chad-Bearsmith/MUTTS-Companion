@@ -33,12 +33,16 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
   const get = (path, cookie = '') => mf.dispatchFetch(origin + path, { headers:{ cookie }, redirect:'manual' });
   const cookie = res => res.headers.get('set-cookie').split(';')[0];
   try {
-    const install = await get('/manifest.webmanifest');
+    const install = await get('/mutts-editor.webmanifest');
     assert.equal(install.headers.get('Cache-Control'), 'no-cache');
     const manifest = await install.json();
     assert.equal(manifest.name, 'MUTTS Editor');
     assert.equal(manifest.short_name, 'MUTTS Editor');
+    assert.equal(manifest.id, '/');
+    assert.equal(manifest.start_url, '/');
+    assert.deepEqual(await (await get('/manifest.webmanifest')).json(), manifest);
     function checkEditorNames(html) {
+      assert.ok(html.includes('<link rel="manifest" href="/mutts-editor.webmanifest">'));
       assert.match(html, /<title>MUTTS Rulebook Editor<\/title>/);
       assert.match(html, /name="apple-mobile-web-app-title" content="MUTTS Editor"/);
     }
