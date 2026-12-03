@@ -286,7 +286,7 @@ export function App() {
       </header>
       {systemPage && <main className="layout app-desk desktop-page desktop-inset">
         <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference &amp; Tools</h1>
-        <SystemReference key={currentRoute.hash} page={systemPage} entry={params.get('entry') ?? undefined} onImport={async records => {
+        <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} onImport={async records => {
           const result = await trackSave(() => restoreBackup(records.map(character => ({ character }))))
           updateLibrary(result.records)
         }} />

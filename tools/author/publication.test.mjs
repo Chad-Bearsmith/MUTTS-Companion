@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
 // Build once with wrangler deploy --dry-run --outdir dist before running this test.
@@ -9,6 +10,25 @@ const source = new URL('../../packages/data/releases/srd.json', import.meta.url)
 const origin = 'https://mutts-author.neckbearmc.workers.dev';
 test('private drafts use optimistic concurrency and publish the reviewed SRD and catalog together', async () => {
   let book = JSON.parse(readFileSync(source, 'utf8')), edition = 0;
+  const blobs = new Map();
+  let beforeBlob;
+  function remember() {
+    const bytes = Buffer.from(JSON.stringify(book));
+    const sha = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+    blobs.set(sha, structuredClone(book));
+    return sha;
+  }
+  function externalRelease(edit) {
+    const previous = book.rulesRevision;
+    book = structuredClone(book);
+    edit(book);
+    const { chapters, tags, conditions } = book;
+    book.edition++;
+    book.previousRulesRevisions = [...new Set([...book.previousRulesRevisions, previous])];
+    book.rulesRevision = 'sha256:' + createHash('sha256').update(JSON.stringify({ chapters, tags, conditions })).digest('hex');
+    book.automationReviewed = book.rulesRevision;
+    remember();
+  }
   const modules = readdirSync(dir).filter(name => /^(worker\.js)$|\.(html|txt|png)$/.test(name))
     .sort((a,b) => Number(b === 'worker.js') - Number(a === 'worker.js'))
     .map(name => ({ path: name, type: name === 'worker.js' ? 'ESModule' : name.endsWith('.png') ? 'Data' : 'Text',
@@ -18,15 +38,26 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
     if (path.endsWith('/conversions')) return Response.json({ owner:{ id:46057286 }, external_url:origin, slug:'mutts-test', client_id:'test', client_secret:'fixture' });
     if (path.endsWith('/access_token')) return Response.json({ access_token:'fixture', expires_in:3600 });
     if (path === '/user') return Response.json({ id:46057286 });
+    if (path.includes('/git/blobs/')) {
+      if (beforeBlob) {
+        const callback = beforeBlob;
+        beforeBlob = null;
+        await callback();
+      }
+      const sha = path.split('/').at(-1);
+      if (!blobs.has(sha)) return Response.json({}, {status:404});
+      return Response.json({ sha, content:Buffer.from(JSON.stringify(blobs.get(sha))).toString('base64') });
+    }
     assert.ok(path.endsWith('/releases/srd.json'));
     assert.equal(request.headers.get('Authorization'), 'Bearer fixture');
     if (request.method === 'PUT') {
       const commit = await request.json();
-      assert.equal(commit.sha, String(edition));
+      assert.equal(commit.sha, remember());
       book = JSON.parse(Buffer.from(commit.content, 'base64'));
-      return Response.json({ content:{ sha:String(++edition) } });
+      edition++;
+      return Response.json({ content:{ sha:remember() } });
     }
-    return Response.json({ sha:String(edition), content:Buffer.from(JSON.stringify(book)).toString('base64') });
+    return Response.json({ sha:remember(), content:Buffer.from(JSON.stringify(book)).toString('base64') });
   }
   const mf = new Miniflare(convertV4MiniflareOptions({ workers:[{ name:'author', modules, compatibilityDate:'2026-01-01',
     durableObjects:{ DRAFTS:{ className:'ChargesDraft',useSQLite:true } }, outboundService:github }] }));
@@ -85,6 +116,54 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal(edition, 1);
       assert.equal(book.chapters[0].body, state.draft.chapters[0].body);
       assert.ok(book.conditions['condition.boon.fixture']);
+      const before = await (await get('/api/book', session)).json();
+      const [touched, untouched, removed] = before.draft.chapters.filter(c => c.parent !== null).slice(0, 3);
+      const ownText = touched.body += '\n\nAn unpublished owner sentence.';
+      const ownTitle = untouched.title += ' (draft)';
+      before.draft.chapters = before.draft.chapters.filter(c => c.id !== removed.id).reverse();
+      before.draft.chapters.push({id:'private-page', title:'Private',parent:null,body:'Private chapter'});
+      before.draft.conditions['condition.boon.fixture'].ruleText = 'Private condition wording';
+      const tag = Object.values(before.draft.tags)[0];
+      if (tag) tag.definition.ruleText = 'Private Tag wording.';
+      const privateSave = await (await post('/api/book', 'PUT', before)).json();
+      const format = text => text.replace(/^# ([^\n]+)/, '## **$1**') + '\n\n---';
+      externalRelease(b => { for (const c of b.chapters) c.body = format(c.body); });
+      beforeBlob = async () => {
+        before.draft.chapters.at(-1).body = 'Another tab saved this while the release was loading.';
+        const late = await post('/api/book','PUT',{...before,...privateSave});
+        assert.equal(late.status,200);
+      };
+      const aligned = await (await get('/api/book', session)).json();
+      assert.equal(aligned.sha, remember());
+      assert.equal(aligned.revision, privateSave.revision + 2);
+      assert.deepEqual(aligned.kept, [touched.title]);
+      assert.equal(aligned.draft.chapters.find(c => c.id === touched.id).body, ownText);
+      const pulled = aligned.draft.chapters.find(c => c.id === untouched.id);
+      assert.equal(pulled.body, format(untouched.body));
+      assert.equal(pulled.title, ownTitle);
+      assert.deepEqual(aligned.draft.chapters.map(c => c.id), before.draft.chapters.map(c => c.id));
+      assert.equal(aligned.draft.chapters.at(-1).body, before.draft.chapters.at(-1).body);
+      assert.equal(aligned.draft.conditions['condition.boon.fixture'].ruleText, 'Private condition wording');
+      assert.deepEqual(aligned.draft.tags, before.draft.tags);
+      assert.equal((await post('/api/book','PUT',{...before,...privateSave})).status,409);
+      assert.equal((await (await get('/api/book',session)).json()).revision,aligned.revision);
+      assert.equal(edition,1);
+      const fixed = structuredClone(book);
+      for (const change of [
+        b => { b.chapters[0].body += '3'; },
+        b => { b.chapters[0].body += '+'; },
+        b => b.chapters.reverse(),
+        b => { b.conditions['condition.boon.fixture'].ruleText += ' mechanical change'; },
+        b => { b.chapters[0].title += '!'; },
+        b => { b.edition++; },
+      ]) {
+        book = fixed;
+        externalRelease(change);
+        const protectedState = await (await get('/api/book', session)).json();
+        assert.equal(protectedState.sha, aligned.sha);
+        assert.equal(protectedState.revision, aligned.revision);
+        assert.deepEqual(protectedState.draft, aligned.draft);
+      }
       assert.equal((await get('/srd')).headers.get('location'), 'https://chad-bearsmith.github.io/MUTTS-Companion/#/srd');
     }
   } finally { await mf.dispose(); }

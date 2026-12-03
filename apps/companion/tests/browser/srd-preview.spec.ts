@@ -12,9 +12,13 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   const prose = await article.evaluate(element => {
     const copy = element.cloneNode(true) as HTMLElement
     for (const item of copy.querySelectorAll('li')) item.prepend('• ')
-    return copy.textContent
+    for (const block of copy.querySelectorAll('h1,h2,h3,p,li')) {
+      block.prepend(' ')
+      block.append(' ')
+    }
+    return copy.textContent?.replace(/\s+/g, ' ').trim()
   })
-  expect(prose).toBe(expected.join(''))
+  expect(prose).toBe(expected.join(' ').replace(/\s+/g, ' ').trim())
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Contents' }).click()
   const contents = page.getByRole('dialog').getByRole('navigation', { name: 'Rulebook Pages' })

@@ -28,9 +28,19 @@ export function useReferenceScroll(page: string) {
   }, [page])
 }
 
-export function useCatalogView(page: string, entry?: { id: string; label: string }) {
-  const [view, setView] = useState<CatalogView>(() => entry ? { query: entry.label, filters: {}, expanded: { [entry.id]: true } } : views.get(page) ?? { query: '', filters: {}, expanded: {} })
-  useLayoutEffect(() => { views.set(page, view) }, [page, view])
+export function useCatalogView(page: string, entry?: { id: string; label: string }, params?: URLSearchParams) {
+  const linked = Boolean(entry || params?.size)
+  const [view, setView] = useState<CatalogView>(() => {
+    if (!linked) return views.get(page) ?? { query: '', filters: {}, expanded: {} }
+    const filters: Record<string, string> = {}
+    for (const key of ['category', 'context', 'kind']) {
+      const value = params?.get(key)
+      if (value) filters[key] = value
+    }
+    return { query: entry?.label ?? params?.get('label') ?? params?.get('q') ?? '', filters,
+      expanded: entry ? { [entry.id]: true } : {} }
+  })
+  useLayoutEffect(() => { if (!linked) views.set(page, view) }, [page, view, linked])
   const expand = (id: string, open: boolean) => setView(previous => {
     if (!!previous.expanded[id] === open) return previous
     return { ...previous, expanded: { ...previous.expanded, [id]: open } }

@@ -14,8 +14,10 @@ export const systemPages = [
   { href: '#/system/tools', label: 'Tools' },
 ] as const
 
-export function SystemReference({ page, entry, onImport }: { entry?: string; page: typeof systemPages[number]['href'] } & TextImportProps) {
-  useReferenceScroll(page)
+export function SystemReference({ page, entry, params, onImport }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] } & TextImportProps) {
+  const origin = params.get('reader')
+  const originQuery = origin ? '?' + new URLSearchParams({ reader: origin }) : ''
+  useReferenceScroll(page + (params.size ? '?' + params : ''))
   useEffect(() => {
     if (!entry) return
     const frame = requestAnimationFrame(() => {
@@ -27,20 +29,22 @@ export function SystemReference({ page, entry, onImport }: { entry?: string; pag
     <div className="sheet-fields reference-pages">
       <nav className="system-nav" aria-label="System reference">
         {systemPages.map(({ href, label }) => (
-          <a key={href} className="secondary-button" href={href} aria-current={page === href ? 'page' : undefined}>{label}</a>
+          <a key={href} className="secondary-button" href={href + originQuery} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/system/conditions' ? <ConditionReference entry={entry} /> : <TagLibrary entry={entry} />}
+      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/system/conditions' ? <ConditionReference entry={entry} params={params} /> : <TagLibrary entry={entry} params={params} />}
     </div>
   )
 }
 
-export function TagLibrary({ entry }: { entry?: string }) {
+export function TagLibrary({ entry, params }: { entry?: string; params?: URLSearchParams }) {
   const { manifest, tags } = coreReference
-  const view = useCatalogView('tags', tags.find(tag => tag.id === entry))
+  const view = useCatalogView('tags', tags.find(tag => tag.id === entry), params)
   const category = referenceCategories.find(item => item === view.filters.category) ?? ''
   const context = tagContexts.find(item => item === view.filters.context) ?? ''
-  const results = rankedMatches(findTags(tags, view.query, category, context), view.query)
+  const exact = params?.get('label')
+  const matches = findTags(tags, view.query, category, context)
+  const results = rankedMatches(exact && view.query === exact ? matches.filter(tag => tag.label === exact) : matches, view.query)
   const searching = Boolean(view.query.trim())
 
   function renderTag(tag: ReferenceTag) {

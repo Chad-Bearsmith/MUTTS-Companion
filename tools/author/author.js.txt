@@ -25,7 +25,8 @@ function accept(state) {
   ({ draft, published, revision, sha } = state);
   saved = structuredClone(draft);
   conflict = sha !== published.sha;
-  note(conflict ? 'The repository has a newer publication. Export your work before restoring the published version.' : '');
+  note(conflict ? 'The repository has a newer publication. Export your work before restoring the published version.' :
+    state.kept?.length ? 'Published formatting was updated. Kept your private chapter text and formatting for ' + state.kept.join(', ') + '.' : '');
   status(conflict ? 'Review needed' : 'Saved');
 }
 function changed() {

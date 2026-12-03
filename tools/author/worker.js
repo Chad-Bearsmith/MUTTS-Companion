@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { authRoute, sessionId, page, privateHeaders as headers } from './github.js';
 import { installHead, mobileAsset } from './mobile.js';
-import { openRelease, commitRelease, catalog, validate, migrateCharges } from './publication.js';
+import { openRelease, commitRelease, editorialBase, mergeEditorialBodies, catalog, validate, migrateCharges } from './publication.js';
 import editor from './editor.html';
 import desktopLayout from './generated/desktop-layout.css.txt';
 import readerPage from './reader.html';
@@ -66,6 +66,14 @@ export class ChargesDraft extends DurableObject {
     }
     return state;
   }
+  applyEditorialUpdate(baseSha, nextSha, previous, updated) {
+    // An autosave may have landed while the Worker fetched the base blob.
+    const state = this.readBook();
+    if (!state || state.sha !== baseSha) return state;
+    const { draft, kept } = mergeEditorialBodies(state.draft, previous, updated);
+    const revision = this.writeBook(state.revision, nextSha, draft);
+    return { revision, sha: nextSha, draft, kept };
+  }
   saveBook(revision, sha, draft) {
     if (this.ctx.storage.kv.get('book:state')?.sha !== sha) return null;
     return this.writeBook(revision, sha, draft);
@@ -119,7 +127,12 @@ export default {
       if (url.pathname !== '/api/book') return json({ error: 'Page not found.' }, 404);
       try {
         const published = await openRelease(session.token);
-        const state = await store.openBook(published.sha, published.draft);
+        let state = await store.openBook(published.sha, published.draft);
+        if (state.sha !== published.sha) {
+          // An unavailable or unrecognized base leaves the private draft accessible for export.
+          const base = await editorialBase(session.token, state.sha, published).catch(() => null);
+          if (base) state = await store.applyEditorialUpdate(base.sha, published.sha, base.draft, published.draft);
+        }
         return json({ ...state, published });
       } catch (e) { return json({ error: e.message }, 502); }
     }

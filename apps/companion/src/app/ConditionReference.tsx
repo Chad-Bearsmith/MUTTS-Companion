@@ -3,8 +3,8 @@ import type { ConditionDefinition } from '@mutts/core/library/condition-referenc
 import { coreConditions } from '../library/core'
 import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, singleMatchId, useCatalogView } from './ReferenceGroup'
 
-export function ConditionReference({ entry }: { entry?: string }) {
-  const view = useCatalogView('conditions', coreConditions.conditions.find(item => item.id === entry))
+export function ConditionReference({ entry, params }: { entry?: string; params?: URLSearchParams }) {
+  const view = useCatalogView('conditions', coreConditions.conditions.find(item => item.id === entry), params)
   const kind = conditionKinds.find(item => item === view.filters.kind) ?? ''
   const { conditions, contentVersion } = coreConditions
   const results = rankedMatches(findConditions(conditions, view.query, kind), view.query)

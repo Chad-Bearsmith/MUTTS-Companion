@@ -206,3 +206,33 @@ test('private preview renders the Companion chapter and resolves unpublished tex
     }
   } finally { await browser.close(); }
 });
+
+test('chapter draft preserves unfinished bold and offers context-specific catalog links', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage();
+    const draft = structuredClone(release);
+    draft.chapters.find(c => c.id === 'skill-tags').body = '# Skill Tags\n\n## Bane Tags\n\n**Damage Threshold\n\n[Hinder X]\n\n[Permanent](tag:flaw.permanent) and [Attack](tag:missing.definition)';
+    await page.addInitScript(book => {window.draftRelease = book;}, draft);
+    await page.route('https://editor.test/**', route => {
+      const pathname = new URL(route.request().url()).pathname;
+      const file = pathname === '/preview.js' ? 'generated/reader.js.txt' : pathname === '/preview.css' ? 'generated/reader.css.txt' : 'reader.html';
+      return route.fulfill({body: readFileSync(local(file)), contentType: pathname.endsWith('.js') ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'text/html'});
+    });
+    await page.goto('https://editor.test/preview#/srd/skill-tags');
+    await page.addScriptTag({url:'https://editor.test/preview.js'});
+    const article = page.locator('article.srd-prose');
+    await article.getByText('**Damage Threshold', {exact:true}).waitFor();
+    assert.match(await article.getByRole('link', {name:'[Permanent]'}).getAttribute('href'), /entry=flaw\.permanent/);
+    assert.match(await article.getByRole('link', {name:'[Attack]'}).getAttribute('href'), /entry=effect\.attack/);
+    assert.ok(!(await article.innerText()).includes('(tag:'));
+    await article.getByRole('link', {name:'[Hinder X]', exact:true}).click();
+    assert.equal(await page.getByRole('searchbox').inputValue(), 'Hinder X');
+    assert.equal(await page.locator('.reference-results > details').count(), 3);
+    await page.getByRole('link', {name:'Return to SRD'}).click();
+    await article.getByRole('link', {name:'Bane Tags',exact:true}).click();
+    await page.getByText('Filters · Bane, Skill', {exact:true}).click();
+    assert.equal(await page.getByRole('combobox', {name:'Category', exact:true}).inputValue(), 'Bane');
+    assert.equal(await page.getByRole('combobox', {name:'Context', exact:true}).inputValue(), 'Skill');
+  } finally { await browser.close(); }
+});

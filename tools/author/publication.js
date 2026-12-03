@@ -41,8 +41,7 @@ export function migrateCharges(source, old, published) {
   if (chapter && published?.intro) chapter.body = chapter.body.replace(published.intro, () => old.intro);
   return draft;
 }
-export async function openRelease(token) {
-  const file = await github(path + '?ref=main', token);
+function readRelease(file) {
   const book = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content), c => c.charCodeAt(0))));
   if (book.schemaVersion !== 1 || !Number.isSafeInteger(book.edition)) throw Error('Unsupported SRD release.');
   const draft = parts(book);
@@ -50,15 +49,62 @@ export async function openRelease(token) {
   return { sha: file.sha, edition: book.edition, rulesRevision: book.rulesRevision,
     previousRulesRevisions: book.previousRulesRevisions ?? [], draft };
 }
+export async function openRelease(token) {
+  return readRelease(await github(path + '?ref=main', token));
+}
+
+async function rulesDigest(draft) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(draft)));
+  return 'sha256:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Compare printed wording, including numbered list markers, signs, punctuation and case.
+function chapterWording(body) {
+  return body.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^[ \t]*---[ \t]*$/gm, '')
+    .replace(/^> /gm, '').replace(/^(?:#{1,3} |• |::(?:formula|example) )/gm, '')
+    // A new paragraph can separate a closing parenthesis from the next word ("...)GM Notes").
+    .replace(/\)\s+(?=\p{L})/gu, ')').replace(/\s+/g, ' ').trim();
+}
+export async function hasEditorialUpdate(base, next) {
+  if (next.edition !== base.edition + 1 || next.previousRulesRevisions.at(-1) !== base.rulesRevision) return false;
+  if (await rulesDigest(base.draft) !== base.rulesRevision || await rulesDigest(next.draft) !== next.rulesRevision) return false;
+  const previous = base.draft, updated = next.draft;
+  if (JSON.stringify(previous.tags) !== JSON.stringify(updated.tags) ||
+      JSON.stringify(previous.conditions) !== JSON.stringify(updated.conditions) || previous.chapters.length !== updated.chapters.length) return false;
+  return previous.chapters.every(({ body, ...metadata }, index) => {
+    const { body: edited, ...updatedMetadata } = updated.chapters[index];
+    return JSON.stringify(metadata) === JSON.stringify(updatedMetadata) && chapterWording(body) === chapterWording(edited);
+  });
+}
+export async function editorialBase(token, sha, next) {
+  if (!/^[a-f0-9]{40}$/.test(sha)) return null;
+  // Use GitHub's immutable blob identified by the draft's actual base, never a branch tip.
+  const blob = await github('/repos/' + repository + '/git/blobs/' + sha, token);
+  if (blob.sha !== sha) return null;
+  const base = readRelease(blob);
+  return await hasEditorialUpdate(base, next) ? base : null;
+}
+export function mergeEditorialBodies(draft, previous, updated) {
+  const changes = new Map(previous.chapters.flatMap((chapter, i) => chapter.body === updated.chapters[i].body ? [] :
+    [[chapter.id, { before: chapter.body, after: updated.chapters[i].body }]]));
+  const kept = [];
+  const chapters = draft.chapters.map(chapter => {
+    const change = changes.get(chapter.id);
+    if (!change || chapter.body === change.after) return chapter;
+    if (chapter.body === change.before) return { ...chapter, body: change.after };
+    kept.push(chapter.title);
+    return chapter;
+  });
+  return { draft: { ...draft, chapters }, kept };
+}
 export async function commitRelease(token, state) {
   const current = await openRelease(token);
   validate(state.draft);
   const text = JSON.stringify(state.draft);
   if (JSON.stringify(current.draft) === text) return current;
   if (current.sha !== state.sha) throw Error('The repository changed. Export your draft and review the latest publication before publishing.');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   const edition = current.edition + 1;
-  const book = { schemaVersion: 1, edition, rulesRevision: 'sha256:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join(''), ...state.draft };
+  const book = { schemaVersion: 1, edition, rulesRevision: await rulesDigest(state.draft), ...state.draft };
   book.previousRulesRevisions = [...new Set([...current.previousRulesRevisions, current.rulesRevision].filter(Boolean))];
   book.automationReviewed = book.rulesRevision;
   const bytes = new TextEncoder().encode(JSON.stringify(book, null, 2) + '\n');

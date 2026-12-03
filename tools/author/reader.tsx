@@ -23,7 +23,7 @@ function DraftReader() {
     <a className="secondary-button" href={'#/srd/' + origin}>Return to SRD</a>
     <h1 className="reference-page-title">Reference &amp; Tools</h1>
     <div className="sheet-fields reference-pages" key={hash}>
-      {route === '#/system/conditions' ? <ConditionReference entry={entry} /> : <TagLibrary entry={entry} />}
+      {route === '#/system/conditions' ? <ConditionReference entry={entry} params={params} /> : <TagLibrary entry={entry} params={params} />}
     </div>
   </main>
 }

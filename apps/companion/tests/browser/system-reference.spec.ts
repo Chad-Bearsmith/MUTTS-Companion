@@ -1,4 +1,4 @@
-import { manifest as originalCore, officialCharges } from '@mutts/data'
+import { manifest as originalCore, publishedCore } from '@mutts/data'
 import { openSheetActions } from './sheet-actions'
 import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
@@ -24,7 +24,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
-  await expect(page.getByText(`MUTTS Core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
+  await expect(page.getByText(`MUTTS Core ${publishedCore.manifest.contentVersion}`, { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'MUTTS — Modular Universal Tag-based Tabletop System' })).toHaveCount(0)
   await expect(page.getByText(/by Chad Bearsmith/)).toHaveCount(0)
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
@@ -218,7 +218,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(pin).toBeVisible()
   expect((await pin.boundingBox())!.y).toBeGreaterThan((await skills.getByLabel('Cost', { exact: true }).boundingBox())!.y)
   await pin.click()
-  await expect(skills.getByText(`mutts.core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
+  await expect(skills.getByText(`mutts.core ${publishedCore.manifest.contentVersion}`, { exact: true })).toBeVisible()
   await expect(skills.getByText('Skill Tags → Restriction Tags', { exact: true })).toBeVisible()
   await expect(skills.getByText('Chad Bearsmith', { exact: false })).toHaveCount(0)
   await expect(skills.locator('.tag-editor > summary')).toHaveText('N Charges')
@@ -227,7 +227,8 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const charges = skills.getByRole('combobox', { name: 'Variable N', exact: true })
   await expect(charges).toHaveAccessibleDescription(/Whole number from 1 to 10/)
   await expect(charges.locator('option')).toHaveText(['Select a value', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
-  const chargesCost = -8 * Number(officialCharges.definition.cost.expression?.match(/×(\d+)/)?.[1])
+  const charge = publishedCore.tagFiles['tags/restriction.json'].find(tag => tag.id === 'restriction.charges')!
+  const chargesCost = -8 * Number(charge.cost.kind === 'formula' && charge.cost.expression?.match(/×(\d+)/)?.[1])
   await charges.selectOption('3')
   await expect(skills.getByLabel('Cost', { exact: true })).toHaveText(String(chargesCost))
   const credit = skills.getByRole('checkbox', { name: 'Approved Cost', exact: true })
@@ -260,7 +261,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const file = await readFile(await (await download).path())
   const saved = parseBackup(file.toString())
   const [record] = saved.characters
-  expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: officialCharges.manifest.contentVersion }])
+  expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: publishedCore.manifest.contentVersion }])
   expect(record.sheet.skills[0].tags[0].reference?.definitionId).toBe('restriction.charges')
   expect(record.sheet.skills[0].tags[0].variables).toEqual([{ name: 'N', value: '3' }])
   // Simulate an older backup that accepted a value outside the R13 choices.
@@ -287,7 +288,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     const restoredPin = restore.getByText('Linked Tag', { exact: true })
     await expect(restoredPin).toBeVisible()
     await restoredPin.click()
-    await expect(restoredSkills.getByText(`mutts.core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
+    await expect(restoredSkills.getByText(`mutts.core ${publishedCore.manifest.contentVersion}`, { exact: true })).toBeVisible()
     const savedCharges = restore.getByRole('combobox', { name: 'Variable N', exact: true })
     await expect(savedCharges).toHaveValue('11')
     await expect(savedCharges).toHaveAttribute('aria-invalid', 'true')

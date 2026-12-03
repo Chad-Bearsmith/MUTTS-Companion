@@ -5,7 +5,7 @@
 .srd-tools button,.srd-dialog button {color:var(--accent);background:transparent;border:0;min-height:44px;font:650 .85rem system-ui;cursor:pointer}
 .srd-tools>span,.srd-outline>p {color:var(--metal);font:650 .83rem system-ui}
 .srd-tools .srd-menu {display:none}
-.srd-spread {display:grid;grid-template-columns:minmax(13rem,17rem) minmax(0,1fr)}
+.srd-spread {display:grid;grid-template-columns:clamp(13rem,21vw,17rem) minmax(0,1fr)}
 .srd-outline {padding:2rem 1.25rem;align-self:start;position:sticky;top:44px;max-height:calc(100dvh - 44px);overflow:auto}
 .srd-outline h2,.srd-dialog h2 {font:600 1.35rem var(--serif);margin:0}
 .srd-pages ul {list-style:none;margin:0;padding:0}
@@ -36,11 +36,36 @@
 .srd-prose a,.srd-dialog a {color:var(--accent);text-underline-offset:.16em}
 .srd-prose section a {color:inherit;text-decoration-line:underline}
 .srd-formula {font-weight:700;border-inline-start:3px solid var(--metal);padding:.5rem .75rem;background:var(--wash)}
-.srd-dialog {width:min(29rem,94vw);max-height:80dvh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;padding:1rem}
+.srd-dialog {width:min(29rem,94vw);max-height:80dvh;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;padding:0}
 .srd-dialog::backdrop {background:#15101080}.srd-dialog label {display:grid;gap:.35rem}
 .srd-dialog input {width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.3rem;padding:.45rem;font:inherit}
 .srd-hit {display:grid;gap:.22rem;padding:.6rem 0;border-top:1px solid var(--line);text-decoration:none}.srd-hit small,.srd-hit span {color:var(--muted)}.srd-hit span {font-size:.88rem}
-@media(max-width:44rem){.srd-spread {display:block}.srd-outline,.srd-tools>span {display:none}.srd-tools .srd-menu {display:inline-flex}.srd-prose {border:0;padding:1rem}.srd-prose section {font-size:.96rem}}
+@media(max-width:60rem){
+  .srd-spread {display:block}
+  .srd-outline,.srd-tools>span {display:none}
+  .srd-tools .srd-menu {display:inline-flex}
+  .srd-prose {border:0}
+  .srd-prose section {margin-inline:auto}
+}
+@media(max-width:44rem){
+  .srd-prose {padding:1rem}
+  .srd-prose section {font-size:.96rem}
+}
 .srd-outline nav {margin-top:.75rem}
 .srd-prose {overflow-wrap:anywhere}
 .srd-prose p {white-space:pre-line}
+.srd-prose .srd-catalog-heading {text-decoration-thickness:1px}
+.srd-catalog-heading .sheet-icon {display:inline-block;margin-inline-start:.4em;width:.72em;height:.72em;vertical-align:baseline;color:var(--accent)}
+.srd-prose .srd-catalog-heading:hover,.srd-prose .srd-catalog-heading:focus-visible {text-decoration-thickness:2px}
+
+.srd-current-child {display:block;border-inline-start:2px solid var(--accent);padding-inline-start:.55rem;margin:0 .4rem .45rem 2.4rem;color:var(--muted);font-size:.8rem}
+.srd-pages a:is(:hover,:focus-visible) {text-decoration:underline}
+.srd-dialog[open] {display:flex;flex-direction:column}
+.srd-dialog-controls {padding:.65rem 1rem;flex:none;background:var(--surface)}
+.srd-dialog-controls p {margin:.4rem 0 0;color:var(--muted);font-size:.88rem}
+.srd-dialog-body {padding:0 1rem;overflow-y:auto;overscroll-behavior:contain}
+.srd-dialog-body:not(:empty) {border-block-start:1px solid var(--line);padding-block-end:.6rem}
+.srd-nested {margin-inline-start:clamp(.7rem,2vw,1.5rem)}
+.srd-prose li > p {margin-block:.25rem .45rem}
+.srd-prose li > :is(ul,ol) {margin-block:.25rem;padding-inline-start:clamp(1rem,2vw,1.35rem)}
+.srd-prose li[id] {scroll-margin-top:60px}

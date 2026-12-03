@@ -54,6 +54,12 @@ export const baselineTagFiles = {
 const editedTags = release.tags as Record<string, { file: string; definition: ReferenceTag }>
 const editedConditions = release.conditions as Record<string, ConditionDefinition>
 
+// Catalog consumers display these excerpts as plain text, including outside the Companion.
+function catalogParagraph(text: string) {
+  return text.replace(/^> /gm, '').replace(/^::(?:formula|example) /gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(\[[^\]]+\])\(tag:[\w.-]+\)/g, '$1')
+}
+
 // The category introductions and condition guidance are authored in their SRD chapters.
 const sections: Record<string, string> = { ...officialCharges.manifest.sections }
 const conditionChapter = chapters.find(chapter => chapter.id === 'banes-boons')
@@ -62,7 +68,7 @@ for (const chapter of chapters.filter(c => ['skill-tags', 'flaw-tags', 'wealth-r
     if (section.level !== 2) continue
     const qualified = chapter.title + ' → ' + section.title
     const key = qualified in sections ? qualified : chapter.id === 'skill-tags' ? section.title : ''
-    if (key in sections && section.paragraphs.length) sections[key] = section.paragraphs.join('\n\n')
+    if (key in sections && section.paragraphs.length) sections[key] = section.paragraphs.filter(p => p !== '---').map(catalogParagraph).join('\n\n')
   }
 }
 
@@ -73,7 +79,7 @@ export const publishedCore = {
     ...Object.values(editedTags).filter(tag => tag.file === file && !records.some(r => r.id === tag.definition.id)).map(tag => tag.definition),
   ]])),
 }
-const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.map(p => p.replace(/^• /, ''))
+const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.filter(p => p !== '---').map(p => catalogParagraph(p).replace(/^• /, ''))
 export { baselineConditions as conditions }
 export const publishedConditions = {
   ...baselineConditions, ...releasePin, rules: guidance?.length ? guidance : baselineConditions.rules,
