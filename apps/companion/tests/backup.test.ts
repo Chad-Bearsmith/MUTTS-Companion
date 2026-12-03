@@ -21,13 +21,16 @@ test('backup round-trips records created before rules and pack fields existed', 
   assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: { ...emptySheet(), foundryToken: { actorLink: true, appendNumber: false } }, play: emptyPlay() }])
 })
 
-test('token linking defaults by sheet type and preserves saved choices through restore', async () => {
-  for (const sheetType of [undefined, 'enemy'] as const) {
+test('token linking and numbering default by sheet type and preserve saved choices through restore', async () => {
+  for (const [sheetType, defaults] of [
+    [undefined, { actorLink: true, appendNumber: false }],
+    ['enemy', { actorLink: false, appendNumber: true }],
+  ] as const) {
     const sheet = { ...emptySheet(), sheetType }
     for (const foundryToken of [undefined, { actorLink: false, appendNumber: true }, { actorLink: true, appendNumber: false }]) {
       const backup = backupFile([{ ...character, sheet: { ...sheet, foundryToken } }])
       const restored = await readBackup(backup)
-      assert.deepEqual(restored.characters[0].sheet.foundryToken, foundryToken ?? { actorLink: !sheetType, appendNumber: false })
+      assert.deepEqual(restored.characters[0].sheet.foundryToken, foundryToken ?? defaults)
     }
   }
 })
