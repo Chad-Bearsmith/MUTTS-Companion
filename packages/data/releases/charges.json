@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "rulesRevision": "sha256:a04f467f1cf7ab51ac7e28c9b1803844f8a46c68908ef0021e34ac443a6a0dfd",
+    "draft": {
+      "label": "N Charges",
+      "rule": "A Skill with this Tag can only be used N time(s) per combat (or scene).",
+      "min": 1,
+      "max": 10,
+      "rate": 6,
+      "intro": "Restriction Tags are meant to limit or impose drawbacks on Skills. If a Restriction Tag doesn't meaningfully impact the Skill, it's not worth any Build Points. Some exceptions may apply, and will be noted as such.\n\nRestriction Tags can't be applied with Skill Stunting.\n\nA Skill can have multiple Restriction Tags."
+    }
+  }
+]
