@@ -20,6 +20,7 @@
 .srd-prose h3 {font-size:1.22rem;margin-top:1.4rem}
 .srd-prose p {margin:.55rem 0}.srd-prose ul {padding-left:1.35rem;margin:.6rem 0}.srd-prose li+li {margin-top:.35rem}
 .srd-prose a,.srd-dialog a {color:var(--accent);text-underline-offset:.16em}
+.srd-prose section a {color:inherit;text-decoration-line:underline}
 .srd-formula {border-inline-start:3px solid var(--metal);padding:.5rem .75rem;background:var(--wash)}
 .srd-prose footer {margin-top:2rem;border-top:1px solid var(--line);padding-top:.65rem;color:var(--muted);font-size:.78rem}
 .srd-dialog {width:min(29rem,94vw);max-height:80dvh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;padding:1rem}
