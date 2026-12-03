@@ -60,9 +60,11 @@
   background:transparent; border:0;
 }
 .appearance select option {background:var(--paper); color:var(--ink)}
-header svg {width:16px; height:16px; flex:none; color:#dfc6a5}
+header svg {width:16px; height:16px; flex:none}
 @media(max-width:32rem) {
   header {gap:.35rem}
+}
+@media(max-width:32rem) and (orientation:landscape) {
   .appearance .control-caption {display:none}
 }
 @media(max-width:27rem) {
