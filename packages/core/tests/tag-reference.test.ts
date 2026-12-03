@@ -1,6 +1,4 @@
-import { tagFiles } from '@mutts/data'
-import manifest from '../../data/manifest.json' with { type: 'json' }
-import restrictions from '../../data/tags/restriction.json' with { type: 'json' }
+import { manifest, tagFiles as files } from '@mutts/data'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -14,7 +12,6 @@ import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
 const data = new URL('../../data/', import.meta.url)
 const fileIndex = readdirSync(new URL('tags/', data)).map((name) => `tags/${name}`)
 const rules = readFileSync(new URL('../../../docs/RULES.md', import.meta.url), 'utf8')
-const files = { ...tagFiles, 'tags/restriction.json': restrictions }
 const pack = loadReferencePack(manifest, files)
 const { tags } = pack
 

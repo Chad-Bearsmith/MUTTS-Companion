@@ -1,6 +1,6 @@
 import { officialCharges } from './charges.ts'
 export { officialCharges }
-export const manifest = officialCharges.manifest
+export { default as manifest } from './manifest.json' with { type: 'json' }
 export { default as conditions } from './conditions/reference.json' with { type: 'json' }
 import functionTags from './tags/function.json' with { type: 'json' }
 import triggerTags from './tags/trigger.json' with { type: 'json' }
@@ -30,7 +30,7 @@ export const tagFiles = {
   'tags/bane.json': baneTags,
   'tags/boon.json': boonTags,
   'tags/unique.json': uniqueTags,
-  'tags/restriction.json': restrictionTags.map(tag => tag.id === 'restriction.charges' ? officialCharges.definition : tag),
+  'tags/restriction.json': restrictionTags,
   'tags/range.json': rangeTags,
   'tags/independent.json': independentTags,
   'tags/expertise.json': expertiseTags,
@@ -40,4 +40,13 @@ export const tagFiles = {
   'tags/reward-unique.json': rewardUniqueTags,
   'tags/reward-restriction.json': rewardRestrictionTags,
   'tags/reward-independent.json': rewardIndependentTags,
+}
+
+// Consumers opt into author publications when they support historical sheet pins.
+export const publishedCore = {
+  manifest: officialCharges.manifest,
+  tagFiles: {
+    ...tagFiles,
+    'tags/restriction.json': restrictionTags.map(tag => tag.id === 'restriction.charges' ? officialCharges.definition : tag),
+  },
 }

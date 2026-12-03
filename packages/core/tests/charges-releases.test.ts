@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { manifest, tagFiles } from '@mutts/data'
+import { publishedCore } from '@mutts/data'
 import { chargesCatalog } from '../../data/charges.ts'
 import releases from '../../data/releases/charges.json' with { type: 'json' }
 import base from '../../data/manifest.json' with { type: 'json' }
@@ -21,7 +21,7 @@ test('published Charges retain historical definitions and stable pins', () => {
 })
 
 test('the current bundle resolves each published Charges price and the original offline pin', () => {
-  const pack = loadReferencePack(manifest, tagFiles)
+  const pack = loadReferencePack(publishedCore.manifest, publishedCore.tagFiles)
   const pins = [{ contentVersion: base.contentVersion, rulesRevision: base.rulesRevision, n: 3, rate: 5 }]
   const history: { rulesRevision: string; draft: ChargesFields }[] = releases
   history.forEach(({ rulesRevision, draft }, index) => {
