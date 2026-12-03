@@ -166,7 +166,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
 
   return (
     <section data-update-pending={busy || preview ? true : undefined} className="panel backups" aria-labelledby="backups-title">
-      <h2 id="backups-title">Transfer &amp; Backups</h2>
+      <h2 id="backups-title">Import &amp; Export</h2>
       <div className="backup-workflows">
         <div className="transfer-export">
           <ExportBackupButton label="Export Library" disabled={!hasRecords} />
