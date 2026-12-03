@@ -51,8 +51,10 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal(saved.revision, state.revision + 1);
       assert.equal((await post('/api/book','PUT',state)).status, 409);
       assert.equal(edition, 0);
-      assert.equal((await post('/api/publish','POST',{ revision:state.revision })).status, 409);
-      assert.equal((await post('/api/publish','POST',saved)).status, 200);
+      assert.equal((await post('/api/publish','POST',{ revision:state.revision, automationReviewed:true })).status, 409);
+      assert.equal((await post('/api/publish','POST',saved)).status, 409);
+      assert.equal((await post('/api/publish','POST',{...saved,automationReviewed:true})).status, 200);
+      assert.equal(book.automationReviewed, book.rulesRevision);
       assert.equal(edition, 1);
       assert.equal(book.chapters[0].body, state.draft.chapters[0].body);
       assert.ok(book.conditions['condition.boon.fixture']);

@@ -10,24 +10,62 @@ on:
       - 'eslint.config.mjs'
       - '.github/workflows/foundry.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+concurrency:
+  group: mutts-foundry-main
+  cancel-in-progress: false
 jobs:
   package:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
+          ref: main
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: npx --no-install eslint apps/foundry packages
-      - run: npm run typecheck --workspace @mutts/core --workspace @mutts/foundry
-      - run: npm test --workspace @mutts/core --workspace @mutts/foundry
-      - run: npm run build:foundry
+      - name: Test and publish shared rule changes
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            # This checkout is disposable. Race recovery always tests the newest main.
+            git fetch origin main
+            git reset --hard origin/main
+            npm ci
+            npx --no-install eslint apps/foundry packages
+            npm run typecheck --workspace @mutts/core --workspace @mutts/foundry
+            npm test --workspace @mutts/core --workspace @mutts/foundry
+            node apps/foundry/scripts/shared-release.mjs
+            npm run build:foundry
+            version=$(node -p "require('./apps/foundry/public/system.json').version")
+            archive="mutts-$version.zip"
+            if git diff --quiet -- apps/foundry/public/system.json; then break; fi
+            cp "apps/foundry/artifacts/$archive" "apps/foundry/releases/$archive"
+            unzip -tq "apps/foundry/releases/$archive"
+            git add README.md package-lock.json apps/foundry/package.json apps/foundry/public/system.json apps/foundry/releases/shared-rules.json "apps/foundry/releases/$archive"
+            git commit -m "Publish Foundry $version with updated shared rules"
+            if git push origin HEAD:main; then break; fi
+            if [[ $attempt == 3 ]]; then exit 1; fi
+          done
+      - name: Verify published manifest and ZIP
+        shell: bash
+        run: |
+          manifest=apps/foundry/public/system.json
+          url=$(node -p "require('./$manifest').manifest")
+          zip=$(node -p "require('./$manifest').download")
+          revision=$(git rev-parse HEAD)
+          curl --fail --retry 5 --retry-all-errors -sSL "$url?revision=$revision" -o "$RUNNER_TEMP/system.json"
+          cmp "$manifest" "$RUNNER_TEMP/system.json"
+          curl --fail --retry 5 --retry-all-errors -sSL "$zip?revision=$revision" -o "$RUNNER_TEMP/foundry.zip"
+          cmp "apps/foundry/releases/${zip##*/}" "$RUNNER_TEMP/foundry.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: mutts-foundry-system

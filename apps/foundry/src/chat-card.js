@@ -4,7 +4,7 @@ import { effectTagTarget } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { conditionBinding } from './conditions.js'
-import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
+import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
 import { reference } from './exchange.ts'
 
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -30,12 +30,14 @@ export function rollProfile(entry, state, sheetType) {
     const amount=Number(tagVariableValue(tag,'N'))
     const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
       'restriction.charges':'counter','reward.uses':'counter'})[def.id]
-    if(def.id==='unique.n-free' && Number.isSafeInteger(amount)&&amount>0)
+    const bounds=def.parameters.find(parameter=>parameter.name==='N')
+    const validAmount=Number.isSafeInteger(amount)&&amount>0&&(!bounds||hasTagBinding(tagVariableValue(tag,'N'),bounds))
+    if(def.id==='unique.n-free' && validAmount)
       costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,freeUse:true,label:'Spend 1 Free Use'})
     if(kind && entry.function!=='Independent'){
       const binding=conditionBinding(tag,'Boon')
       const counter='auto:'+entry.id+'/'+tag.id
-      const valid=Number.isSafeInteger(amount)&&amount>0
+      const valid=validAmount
       const text=kind==='counter'?'Spend 1 '+(def.id==='reward.uses'?'Use':'Charge'):kind==='boon'?'Spend '+amount+' '+binding.name:
         kind==='damage'?'Take '+amount+' Damage':'Spend '+amount+' AP'
       costs.push({kind,amount:kind==='counter'?1:amount,counter,binding,label:valid?text:label,

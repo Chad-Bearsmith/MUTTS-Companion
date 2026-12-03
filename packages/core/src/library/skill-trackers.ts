@@ -18,13 +18,20 @@ export function automaticCounters(skills: readonly Skill[], trackers: readonly S
       const linked = findLinkedTag(pack, tag)
       const definition = linked?.id
       const free = definition === 'unique.n-free'
-      if (!free && definition !== 'restriction.charges' && definition !== 'reward.uses') continue
+      const id = `auto:${skill.id}/${tag.id}`
+      const previous = prior.get(id)
+      if (!free && definition !== 'restriction.charges' && definition !== 'reward.uses') {
+        if (!linked && tag.reference && previous) counters.push(previous)
+        continue
+      }
       const binding = tagVariableValue(tag, 'N')
       const bounds = linked?.parameters.find(parameter => parameter.name === 'N')
-      if (bounds && !hasTagBinding(binding, bounds)) continue
+      if (bounds && !hasTagBinding(binding, bounds)) {
+        if (previous) counters.push(previous)
+        continue
+      }
       const n = Number(binding)
-      if (!/^\+?\d+$/.test(binding) || !Number.isSafeInteger(n) || n < 1 || (!free && n > 10)) continue
-      const id = `auto:${skill.id}/${tag.id}`
+      if (!/^\+?\d+$/.test(binding) || !Number.isSafeInteger(n) || n < 1) continue
       counters.push({
         id, name: tagDisplayName(tag), skillId: skill.id, skillName: skill.name, automatic: true, resetTo: n,
         count: Math.min(prior.get(id)?.count ?? n, n), scope: free ? 'Turn' : definition === 'restriction.charges' ? 'Combat or scene' : 'Persistent',

@@ -27,3 +27,5 @@ export function chapterSections(chapter: Chapter) {
 export const releasePin = release.edition ? {
   contentVersion: '1.1.' + release.edition, rulesRevision: release.rulesRevision,
 } : null
+
+export const previousRulesRevisions = (release as {previousRulesRevisions?: string[]}).previousRulesRevisions ?? []

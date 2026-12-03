@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+Foundry uses the published SRD Tag and condition catalogs. After a system update, existing Actors, Items, token overrides and Companion backups resolve official entries by stable ID. Opening a sheet reads the current rules without a world-wide rewrite. The sheet keeps player-entered bindings, current resources, and individual effect sources. Import previews identify unavailable official entries and bindings needing review.
+
+Shared Core or catalog changes on main trigger the Foundry packaging workflow. After tests pass, it publishes a new patch version, ZIP and public manifest together and verifies both downloads. GMs install it from Game Systems in Foundry Setup. The author editor’s publication review covers changes that also need gameplay code.
+
 Version 0.15.9 gives new token prototypes compact Damage Value and Action Point bars above the token, separated from the artwork by a small gap. The name stays in its native position. Independent tokens inherit their owner’s bar settings. Foundry controls who can see the bars. Adjust either resource on the sheet.
 
 Version 0.15.8 adds Damage Value and Action Points to the native token resource bar selectors. The bars use the sheet thresholds, and HUD edits use the same resource adjustments as the sheet.

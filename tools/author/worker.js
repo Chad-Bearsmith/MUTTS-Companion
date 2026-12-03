@@ -127,6 +127,7 @@ export default {
       } else if (url.pathname === '/api/publish' && request.method === 'POST') {
         const state = await store.readBook();
         if (!state || state.revision !== body.revision) return json({ error: 'The saved draft changed. Reload and review it.' }, 409);
+        if (body.automationReviewed !== true) return json({ error: 'Review gameplay automation before publishing this revision.' }, 409);
         const published = await commitRelease(session.token, state);
         const next = await store.publishedBook(state.sha, published.sha);
         return json({ ...next, published });

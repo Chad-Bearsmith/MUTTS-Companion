@@ -1,0 +1,66 @@
+import { manifest as originalManifest, officialCharges, publishedConditions, publishedCore } from '@mutts/data'
+import { previousRulesRevisions } from '@mutts/data/rulebook'
+import type { Character } from '../domain/character.ts'
+import type { Effect } from '../domain/play.ts'
+import type { CharacterSheet, ManualTag, PackLock } from '../domain/sheet.ts'
+import { sheetPackLocks, sheetTagUses } from '../domain/sheet.ts'
+import { loadConditionReference } from './condition-reference.ts'
+import { loadReferencePack, tagSnapshot } from './reference.ts'
+
+export const coreReference = loadReferencePack(publishedCore.manifest, publishedCore.tagFiles)
+export const coreConditions = loadConditionReference(publishedConditions)
+const manifest = coreReference.manifest
+const definitions = new Map(coreReference.tags.map(tag => [tag.id, tag]))
+export const corePin = { packId: manifest.id, contentVersion: manifest.contentVersion, rulesRevision: manifest.rulesRevision }
+export const conditionPin = { packId: coreConditions.id, contentVersion: coreConditions.contentVersion, rulesRevision: coreConditions.rulesRevision }
+const attribution = `${manifest.source.title} by ${manifest.source.attribution} · ${manifest.source.license} · Formatting adapted`
+const historical = new Set([...previousRulesRevisions, originalManifest.rulesRevision, ...Array.from(officialCharges.history.keys(), key => key.split('/')[1])])
+
+function needsRefresh(saved: PackLock, current: PackLock) {
+  if (saved.packId !== current.packId) return false
+  if (saved.contentVersion === current.contentVersion) return saved.rulesRevision !== current.rulesRevision
+  return saved.contentVersion.localeCompare(current.contentVersion, 'en', { numeric: true }) < 0
+}
+
+// Mutate detached records only. Keep the instance identity, bindings, overrides and custom Tags.
+export function refreshSheetRules(sheet: CharacterSheet) {
+  let changed = false
+  for (const { tag } of sheetTagUses(sheet)) {
+    for (let item: ManualTag | undefined = tag; item; item = item.nestedTag) {
+      const ref = item.reference
+      if (!ref || !needsRefresh(ref, corePin)) continue
+      const definition = definitions.get(ref.definitionId)
+      if (!definition || definition.category === 'Function') continue
+      item.label = definition.label
+      item.category = definition.category
+      for (const parameter of definition.parameters) {
+        if (!item.variables.some(v => v.name === parameter.name)) item.variables.push({name: parameter.name, value: ''})
+      }
+      item.reference = { ...corePin, definitionId: ref.definitionId, snapshot: tagSnapshot(definition, attribution) }
+      changed = true
+    }
+  }
+  return changed
+}
+
+export function refreshCondition(effect: Effect) {
+  const ref = effect.catalog
+  if (!ref || !needsRefresh(ref, conditionPin)) return false
+  const definition = coreConditions.conditions.find(item => item.id === ref.definitionId && item.kind === effect.kind)
+  if (!definition) return false
+  effect.catalog = { ...conditionPin, definitionId: definition.id }
+  if (!definition.id.endsWith('.z')) effect.name = definition.label
+  return true
+}
+
+export function refreshRuleLinks(record: Pick<Character, 'sheet' | 'play' | 'rulesRevision' | 'packLocks'>) {
+  let changed = Boolean(record.sheet && refreshSheetRules(record.sheet))
+  if (changed && record.sheet) record.packLocks = sheetPackLocks(record.sheet)
+  if (record.play) {
+    for (const state of [record.play.root, ...record.play.independent.map(entry => entry.state)]) {
+      for (const effect of state.effects) if (refreshCondition(effect)) changed = true
+    }
+  }
+  if (record.rulesRevision && (changed || historical.has(record.rulesRevision))) record.rulesRevision = corePin.rulesRevision
+  return changed
+}

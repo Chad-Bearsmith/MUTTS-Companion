@@ -1,20 +1,19 @@
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
-import { emptySheet, packLockKey, skillFunctions } from '@mutts/core/domain/sheet'
+import { emptySheet, packLockKey, skillFunctions, sheetTagUses } from '@mutts/core/domain/sheet'
 import type { Flaw, Skill, CharacterSheet, SkillFunction } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { emptyEntityPlay, emptyPlay, playPackLocks } from '@mutts/core/domain/play'
 import type { Effect, PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import { loadReferencePack } from '@mutts/core/library/reference'
-import { loadConditionReference } from '@mutts/core/library/condition-reference'
-import { manifest, tagFiles, conditions } from '@mutts/data'
+import { corePin, coreReference as reference, coreConditions as catalog, refreshSheetRules, refreshCondition } from '@mutts/core/library/official-rules'
+import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
+import { refreshOfficialRules } from '@mutts/core/library/official-play'
 
-export const reference = loadReferencePack(manifest, tagFiles)
-export const catalog = loadConditionReference(conditions)
+export { reference, catalog }
 const bundled = {
-  rulesRevision: manifest.rulesRevision,
+  rulesRevision: corePin.rulesRevision,
   availablePacks: [reference.manifest, catalog].map(p => ({
     packId: p.id, contentVersion: p.contentVersion, rulesRevision: p.rulesRevision,
   })),
@@ -44,7 +43,7 @@ export function effectSource(effect: Effect, order = 0) {
     flags: { mutts: { order, condition: JSON.stringify(effect) } } }
 }
 
-export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> = []): Effect[] {
+function storedEffects(legacy: Effect[], documents: Iterable<NativeEffect> = []): Effect[] {
   const result = [...legacy]
   for (const document of [...documents].sort((a, b) => (a.flags.mutts?.order ?? 0) - (b.flags.mutts?.order ?? 0))) {
     const data = document.flags.mutts?.condition
@@ -58,6 +57,12 @@ export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> 
   }
   return result
 }
+export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> = []): Effect[] {
+  const effects = storedEffects(structuredClone(legacy), documents)
+  for (const effect of effects) refreshCondition(effect)
+  return effects
+}
+
 export interface ItemSource {
   type: ItemKind
   name: string
@@ -81,7 +86,7 @@ export function itemSource(entry: Entry, sort: number, session?: StoredItem['ses
     system: { portable: JSON.stringify({ entry: fields, session: session && { ...session, state: { ...session.state, effects: [] } } }) } }
 }
 
-export function readItem(item: ItemSource) {
+function storedItem(item: ItemSource, refresh: boolean) {
   const stored: StoredItem = JSON.parse(item.system.portable)
   const entry = { ...stored.entry, name: item.name } as Entry
   const sheet = emptySheet()
@@ -89,11 +94,16 @@ export function readItem(item: ItemSource) {
   else if (item.type === 'flaw' && !('function' in entry)) sheet.flaws.push(entry)
   else throw new Error('The entry does not match the Foundry Item type.')
   if (!isCharacterSheet(sheet)) throw new Error('Check the name, points, Tags and Independent build data.')
-  const effects = readEffects(stored.session?.state.effects ?? [], item.effects)
+  if (refresh) refreshSheetRules(sheet)
+  const effects = (refresh ? readEffects : storedEffects)(stored.session?.state.effects ?? [], item.effects)
   const session = stored.session ?? (effects.length && 'function' in entry && entry.function === 'Independent'
     ? { order: item.sort, state: emptyEntityPlay(null) } : undefined)
   if (session) session.state.effects = effects
   return { entry, session }
+}
+
+export function readItem(item: ItemSource) {
+  return storedItem(item, true)
 }
 
 export function newItem(type: ItemKind, name: string, fn: SkillFunction = 'Action') {
@@ -125,7 +135,7 @@ export function newActor(type: ActorSource['type'], name: string) {
   const sheet = emptySheet()
   if (type === 'enemy') sheet.sheetType = 'enemy'
   return actorSource({ id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, sheet, play: emptyPlay(),
-    rulesRevision: manifest.rulesRevision, packLocks: [] })
+    rulesRevision: corePin.rulesRevision, packLocks: [] })
 }
 
 export function actorRecord(actor: ActorSource) {
@@ -137,15 +147,16 @@ export function actorRecord(actor: ActorSource) {
   }
   const independent: { id: string; order: number; state: EntityState }[] = []
   for (const item of [...actor.items].sort((a, b) => a.sort - b.sort)) {
-    const { entry, session } = readItem(item)
+    const { entry, session } = storedItem(item, false)
     if ('function' in entry) sheet.skills.push(entry)
     else sheet.flaws.push(entry)
     if (session) independent.push({ id: entry.id, ...session })
   }
-  const root = { ...stored.play.root, effects: readEffects(stored.play.root.effects, actor.effects) }
+  const root = { ...stored.play.root, effects: storedEffects(stored.play.root.effects, actor.effects) }
   const play = { ...stored.play, root, independent: independent.sort((a, b) => a.order - b.order).map(({ id, state }) => ({ id, state })) }
   const record = { ...stored.character, revision: 1, name: actor.name, sheet, play }
   delete record.selectedPacks
+  refreshOfficialRules(record)
   return record
 }
 
@@ -171,8 +182,28 @@ export function previewLibrary(text: string) {
 function previewRecord(record: BackupCharacter) {
   if (typeof record.sheet.sheetType === 'object') throw new Error('Custom sheet types are not supported. Import a Character or Enemy sheet.')
   delete record.selectedPacks
+  refreshOfficialRules(record)
   const official = new Set(bundled.availablePacks.map(packLockKey))
   const warnings: string[] = []
+  for (const { tag, owner } of sheetTagUses(record.sheet)) {
+    for (let entry: typeof tag | undefined = tag; entry; entry = entry.nestedTag) {
+      if (entry.reference?.packId !== corePin.packId) continue
+      const def = findLinkedTag(reference,entry)
+      if (!def) warnings.push(owner.name + ' · ' + entry.label + ': official definition unavailable.')
+      else for (const parameter of def.parameters) {
+        if (!hasTagBinding(tagVariableValue(entry,parameter.name),parameter)) {
+          warnings.push(owner.name + ' · ' + entry.label + ': review ' + parameter.name + ' under the current rule.')
+        }
+      }
+    }
+  }
+  for (const state of [record.play.root, ...record.play.independent.map(s => s.state)]) {
+    for (const effect of state.effects) {
+      if (effect.catalog?.packId === catalog.id && !catalog.conditions.some(d => d.id === effect.catalog?.definitionId && d.kind === effect.kind)) {
+        warnings.push(effect.source + ' · ' + effect.name + ': official condition unavailable.')
+      }
+    }
+  }
   for (const pin of [...record.packLocks, ...playPackLocks(record.play)]) {
     if (pin.packId.startsWith('mutts.') && !official.has(packLockKey(pin)))
       warnings.push(`Unavailable official revision: ${packLockKey(pin)}`)

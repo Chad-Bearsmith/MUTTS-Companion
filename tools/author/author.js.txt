@@ -260,11 +260,12 @@ function review(box) {
     for(const [label,value] of [['Published',left],['Draft',right]])details.append(el('b',label),el('pre',typeof value==='string'?value:JSON.stringify(value,null,2)||'—'));
     box.append(details);
   }
+  box.append(el('p','Published catalog changes update Companion and Foundry. Changes to roll resolution, effect timing, or other programmed rules also need matching gameplay code. Keep the draft here while that work is pending.'));
   const publish=action('Publish Changes',async()=>{
     await save();
     if(dirty()||conflict||busy)return note('Save the latest draft before publishing.');
-    if(!confirm('Publish these reviewed changes to the shared MUTTS rules on GitHub?'))return;
-    await locked(async()=>{accept(await api('/api/publish','POST',{revision}));render();status('Published');});
+    if(!confirm('Publish this revision to Companion and Foundry? Confirm that any required gameplay code is ready.'))return;
+    await locked(async()=>{accept(await api('/api/publish','POST',{revision,automationReviewed:true}));render();status('Published');});
   });
   publish.disabled=conflict;box.append(publish);
 }

@@ -7,3 +7,5 @@ Edits autosave to the private Durable Object. Other devices load the saved revis
 The Worker reads and publishes `packages/data/releases/srd.json` on main. Each reviewed commit includes the chapters and edited catalog definitions together. The Companion bundles the release for offline use on its next Pages build. Existing Charges drafts are carried into the private editor on first use.
 
 From this directory, use Node 24 and `npm ci`, then `npm exec -- wrangler deploy --dry-run` to build. Deploy to the existing mutts-author Worker with its DRAFTS binding and ChargesDraft class to retain drafts, owner sessions and GitHub App registration. GitHub credentials stay in the Worker. The manifest supports Add to Home Screen on mobile.
+
+Before publishing, confirm that changes to programmed behavior (such as turn timing or roll resolution) have matching gameplay code. Supported catalog edits use the shared data directly. The published revision records this review against the exact draft digest. Foundry tests and publishes the corresponding system update from main.

@@ -50,9 +50,10 @@ export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,
     const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
+    const missing = e.catalog?.packId === catalog.id && (!ruleOf(e) || !catalog.conditions.some(c => c.id === e.catalog.definitionId))
     const actions = e.automatic ? '' : `<div class="source-actions">${button('edit-source','Edit Source',e.id)}${button('remove-source','Remove Source',e.id)}</div>`
     return `<div class="source-row"><input class="source-enabled" type="checkbox" data-enable="${id}" aria-label="Enable ${name}" title="${hint}" ${enabled?'checked':''}>
-      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${actions}</div>
+      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${missing ? '<small>Review this source. Its official condition is unavailable in this release.</small>' : ''}${actions}</div>
       <span class="stepper effect-stepper">${step('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${step('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
       </div>`
   }

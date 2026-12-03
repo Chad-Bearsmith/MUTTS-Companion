@@ -46,7 +46,8 @@ export async function openRelease(token) {
   if (book.schemaVersion !== 1 || !Number.isSafeInteger(book.edition)) throw Error('Unsupported SRD release.');
   const draft = parts(book);
   validate(draft);
-  return { sha: file.sha, edition: book.edition, draft };
+  return { sha: file.sha, edition: book.edition, rulesRevision: book.rulesRevision,
+    previousRulesRevisions: book.previousRulesRevisions ?? [], draft };
 }
 export async function commitRelease(token, state) {
   const current = await openRelease(token);
@@ -57,6 +58,8 @@ export async function commitRelease(token, state) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   const edition = current.edition + 1;
   const book = { schemaVersion: 1, edition, rulesRevision: 'sha256:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join(''), ...state.draft };
+  book.previousRulesRevisions = [...new Set([...current.previousRulesRevisions, current.rulesRevision].filter(Boolean))];
+  book.automationReviewed = book.rulesRevision;
   const bytes = new TextEncoder().encode(JSON.stringify(book, null, 2) + '\n');
   if (bytes.length > 950000) throw Error('This release exceeds the GitHub Contents API reading limit.');
   const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));

@@ -34,6 +34,7 @@ export function tagEditor(parent,entry,refresh,bindings=[]) {
       const definition = tag.reference && definitions.find(o => o.def.id === tag.reference.definitionId && packLockKey(o.pin) === packLockKey(tag.reference))?.def
       if (tag.reference) {
         article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
+        if (!definition) article.append(el('p','Review this saved Tag. Its official definition is unavailable in this release.'))
         if (tag.creditConfirmed || definition?.contexts.includes('Reward') || definition?.category === 'Restriction' || definition?.id === 'range.self-only') {
           const credit = choose(article,'Cost Credit',[['no','Unconfirmed'],['yes','Confirmed']])
           credit.value = tag.creditConfirmed ? 'yes' : 'no'

@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { skillCost } from '@mutts/core/library/build-cost'
+import { refreshOfficialRules } from '../../companion/src/library/current-rules.ts'
+import { editableTagCost } from '@mutts/core/library/build-cost'
+import { corePin } from '@mutts/core/library/official-rules'
 import { skillBase } from '@mutts/core/library/skill-totals'
 import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
 const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
 const original = JSON.parse(file)
+const current = { ...original, characters: parseBackup(file).characters.map(refreshOfficialRules) }
 
 test('native Actor and embedded Item sources preserve the complex Companion backup', () => {
   const { actor, warnings } = previewImport(file)
@@ -22,9 +27,9 @@ test('native Actor and embedded Item sources preserve the complex Companion back
   const { entry, session } = readItem(item)
   assert.equal(item.type, 'skill')
   assert.equal(entry.id, original.characters[0].sheet.skills[0].id)
-  assert.deepEqual(session?.state, original.characters[0].play.independent[0].state)
+  assert.deepEqual(session?.state, current.characters[0].play.independent[0].state)
   const exported = exportActor(structuredClone(actor))
-  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, { ...original, schemaVersion: 19 })
+  assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, { ...current, schemaVersion: 19 })
 })
 
 test('character and library exchange use the native prototype flags, including explicit false', () => {
@@ -83,7 +88,7 @@ test('ordinary sheets ignore embedded definitions and selections, as in Companio
   withDefinitions.contentPacks = legacy.contentPacks
   withDefinitions.characters[0].selectedPacks = legacy.characters[0].selectedPacks
   const { actor } = previewImport(JSON.stringify(withDefinitions))
-  assert.deepEqual(exportActor(actor).characters, original.characters)
+  assert.deepEqual(exportActor(actor).characters, current.characters)
   assert.equal(exportActor(actor).contentPacks, undefined)
 })
 
@@ -120,7 +125,7 @@ test('Phase 4 conditions export intact before conversion', () => {
   stored.play.root.effects = original.characters[0].play.root.effects
   actor.system.portable = JSON.stringify(stored)
   delete actor.effects
-  assert.deepEqual(exportActor(actor).characters, original.characters)
+  assert.deepEqual(exportActor(actor).characters, current.characters)
 })
 
 test('library exchange preserves nested empty folders, sheet placement, and separate Character and Enemy trees', () => {
@@ -138,10 +143,44 @@ test('library exchange preserves nested empty folders, sheet placement, and sepa
   const input = { ...original, characters: [enemy, character], folders: [nested, ...folders] }
   const preview = previewLibrary(JSON.stringify(input))
   const output = createBackup(preview.sheets.map(s => actorRecord(s.actor)), undefined, preview.folders)
-  assert.deepEqual(output.characters, input.characters)
+  assert.deepEqual(output.characters, input.characters.map((c: BackupCharacter) => refreshOfficialRules(structuredClone(c))))
   assert.deepEqual(output.folders, input.folders)
   assert.equal(exportActor(preview.sheets[0].actor).characters[0].placement, undefined)
   assert.deepEqual(previewLibrary(JSON.stringify({ ...input, characters: [] })).folders, input.folders)
   assert.throws(() => previewLibrary(JSON.stringify({ ...input, folders: [nested] })), /parent|folder/i)
   assert.throws(() => previewLibrary(JSON.stringify({ ...input, characters: [enemy, enemy] })), /duplicate/i)
+})
+
+test('a legacy world, standalone Item and restored Companion library use the same official Charges price', () => {
+  const record = parseBackup(file).characters[0]
+  const owner = record.sheet.skills[0]
+  assert.ok(owner.function === 'Independent' && owner.entity)
+  const skill = owner.entity.skills[0]
+  const old = skill.tags[0]
+  old.category = 'Restriction'
+  old.reference!.definitionId = 'restriction.charges'
+  old.variables = [{name:'N',value:'5'}]
+  const tracker = {id:'auto:'+skill.id+'/'+old.id,skillId:skill.id,skillName:skill.name,
+    name:'5 Charges',automatic:true as const,scope:'Combat or scene' as const,count:1,resetTo:5}
+  record.play.independent[0].state.trackers.push(tracker)
+  const native = actorSource(record)
+  const unchanged = structuredClone(native)
+  const entry = readItem(native.items[0]).entry
+  assert.ok('function' in entry && entry.function === 'Independent' && entry.entity)
+  const tag = entry.entity.skills[0].tags[0]
+  assert.equal(tag.reference?.rulesRevision, corePin.rulesRevision)
+  const charges = reference.tags.find(t => t.id === 'restriction.charges')!
+  assert.equal(tag.reference?.snapshot.label, charges.label)
+  // The author can publish a different price; both apps must use the same released definition.
+  const companion = refreshOfficialRules(structuredClone(record))
+  const independent = companion.sheet.skills[0]
+  assert.ok(independent.function === 'Independent' && independent.entity)
+  assert.deepEqual(tag,independent.entity.skills[0].tags[0])
+  assert.equal(editableTagCost(reference,tag),editableTagCost(reference,independent.entity.skills[0].tags[0]))
+  const first = exportActor(native)
+  assert.equal(first.characters[0].play.independent[0].state.trackers.find(t=>t.id===tracker.id)?.count,1)
+  assert.deepEqual(first.characters,[companion])
+  assert.deepEqual(previewLibrary(JSON.stringify(first)).sheets[0].warnings,[])
+  assert.deepEqual(exportActor(previewImport(JSON.stringify(first)).actor).characters,first.characters)
+  assert.deepEqual(native,unchanged)
 })
