@@ -112,6 +112,12 @@ export function rollView(r,identity=r.identity) {
   card.append(header)
   const tags=tagChips(r.fn,r.displayTags??r.tags??[])
   if(tags.childElementCount){tags.classList.add('mc-tags');card.append(tags)}
+  if(r.stuntTags?.length){
+    const stunted=tagChips(null,r.stuntTags)
+    stunted.classList.add('mc-stunt-tags')
+    card.append(el('small','Stunt Tags · This Roll Only'),stunted)
+    if(r.declaredDamage)card.append(line('Declared Damage',r.declaredDamage))
+  }
   const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))
   const status = el('div')

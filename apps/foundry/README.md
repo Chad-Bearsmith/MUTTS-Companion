@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.18 adds a shared recipient selector to Skill cards. Add scene tokens before resolving their effects, or remove a recipient until its first application. Each effect keeps its own per-recipient adjustments and receipts. Resolve Another Effect starts collapsed. Action and Reaction rolls offer a separate Skill Stunting dialog for temporary Tags, bindings and a calculated penalty. Defeated Enemies leave the Combat Tracker and keep their token overlay and combat recovery lock.
+
 Version 0.15.17 opens pending chat actions and turn prompts by default. Confirming a change folds that row into an inline receipt. Expand it to review the recipient and result. Recurring Damage and Regenerate each have their own Opposing Final DoS, signed Effect DoS Adjustment, and Damage Value preview. Private rolls retain their Foundry message mode. MUTTS delivers owner prompts and application results without automatic whispers.
 
 Version 0.15.16 marks a Defeated Enemy in the native Combat Tracker and on its token. When the GM advances out of Deployment, owners can roll their remaining [Deployment] Skills for 0 AP or pass. The GM reviews Enemies and participants without an active owner, then continues to the scheduled round. Use **Review Deployment** in the tracker to reopen a pending review.
@@ -90,7 +92,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 These sheets support Foundry v14 Build 370.
 
-- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. The chat card opens each proposed effect for recipient selection and review.
+- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. For an Action or Reaction, choose **Choose Stunt Tags…** to review temporary Tags, their bindings, the penalty and the adjusted Skill Total before rolling. When the Skill has multiple Damage Tags after Stunting, declare the one to use.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources and adjust or enable individual sources.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
@@ -105,7 +107,7 @@ Roll cards show the roller’s name above the Skill and their portrait when avai
 
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
-On combat rolls, expand **Resolve Effects**, choose a visible recipient token on the current scene, enter opposing Final DoS and open an effect to adjust its degrees. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Confirm the amount in the application dialog. Applied effects are recorded per recipient. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
+On a combat roll, choose a scene token under **Recipient** and click **Add**. Repeat for additional recipients. Each proposed effect has its own inputs for each recipient’s Opposing Final DoS and Effect DoS Adjustment. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Confirm the displayed amount, or use **Adjust Application…** to review an override. Applied effects are recorded per recipient. An effect collapses after its last pending recipient is resolved. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
 
 ### Initiative in the Combat Tracker
 
@@ -139,7 +141,7 @@ Independent Skills use their parent's pool. Autonomous allows either pool and Se
 
 ### Recipient adjustments
 
-Linked tokens share one recipient. Unlinked tokens retain their own Damage and conditions, and a placed Independent resolves against its embedded Skill. The GM can also select hidden tokens. Choose the recipient to see Hidden, Reduce and Amplify in each relevant effect. The card uses the effective Magnitude of each active condition, shows the sources and applies all Final DoS adjustments before converting to Damage or Magnitude. Enter any table adjustment and confirm the final amount. A change to the recipient or its applicable conditions requires another review before applying.
+Linked tokens share one recipient. Unlinked tokens retain their own Damage and conditions, and a placed Independent resolves against its embedded Skill. The GM can also select hidden tokens. Add a recipient to see Hidden, Reduce and Amplify in each relevant effect. The card uses the effective Magnitude of each active condition, shows the sources and applies all Final DoS adjustments before converting to Damage or Magnitude. Enter any table adjustment and confirm the final amount. A change to the recipient or its applicable conditions requires another review before applying.
 
 For Remove, choose the condition to reduce. The selected condition cannot reduce its own removal roll’s Final DoS. Review any roll-time penalties or Disadvantage from that condition separately. Unreducable ignores reductions from Banes and Boons. Fatigue-specific receipt adjustments still apply to Magnitude.
 

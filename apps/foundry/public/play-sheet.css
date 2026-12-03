@@ -103,3 +103,16 @@
 .mutts-deployment-prompt[open] {position:fixed; inset:0; margin:auto; height:fit-content; z-index:100000}
 .mutts-prompt .mutts-deployment-list {display:grid; gap:6px; max-height:65vh; overflow:auto}
 .mutts-prompt .mutts-deployment-list button {height:auto; min-height:28px; white-space:normal; overflow-wrap:anywhere}
+.mutts-prompt.mutts-stunt {width:min(472px,94vw)}
+.mutts-stunt .stunt-catalog {max-height:42vh;overflow:auto;margin-block:6px}
+.mutts-stunt .stunt-catalog h3 {color:var(--accent);font:700 12px system-ui;margin:10px 0 3px}
+.mutts-stunt .stunt-entry {padding:4px 0;border-bottom:1px solid var(--line)}
+.mutts-stunt .stunt-entry>label {display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:start;gap:6px}
+.mutts-stunt .stunt-entry input[type=checkbox]{width:16px;height:16px}
+.mutts-stunt .stunt-entry small,.mutts-stunt .stunt-figures :is(small,strong) {display:block}
+.mutts-stunt .stunt-entry>div:not(:empty){padding-left:24px}
+.mutts-stunt .stunt-summary {padding:6px 9px;background:var(--panel);border-radius:4px}
+.mutts-stunt .stunt-figures {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mutts-stunt .stunt-figures strong {font-size:18px}
+.mutts-stunt .stunt-figures>div+div {border-inline-start:1px solid var(--line);padding-inline-start:10px}
+.mutts-stunt .stunt-entry:has(:checked)>label :is(b,small:last-child):not(span small){color:var(--accent)}

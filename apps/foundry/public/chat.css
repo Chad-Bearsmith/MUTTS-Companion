@@ -89,3 +89,13 @@
 .mutts-chat .mc-preview strong {font-size:16px}
 .mutts-chat .mc-live-values {background:var(--mc-chip);padding:5px 7px;border-radius:4px}
 .mutts-chat .mc-live-values span {color:var(--mc-muted)}
+.mutts-chat .mc-recipient-bar {display:flex;align-items:center;gap:4px;padding:3px 6px;margin-bottom:4px;background:var(--mc-chip);border-radius:4px}
+.mutts-chat .mc-recipient-bar label {display:flex;flex:1;min-width:0;gap:4px;margin:0}
+.mutts-chat .mc-recipient-bar select {width:0;flex:1;max-width:none}
+.mutts-chat .mc-recipient-bar button {flex:none}
+.mutts-chat .mc-recipient-effect {display:grid;gap:4px}
+.mutts-chat .mc-recipient-effect+.mc-recipient-effect {border-top:1px solid var(--mc-line);padding-top:5px}
+.mutts-chat .mutts-tag-row.mc-stunt-tags .tag {color:var(--mc-loss);background:var(--mc-loss-bg)}
+.mutts-chat .mc-recipient-bar label>small {display:grid;place-items:center;min-width:16px;padding-inline:2px;border:1px solid var(--mc-line);border-radius:4px;font-size:10px}
+.mutts-chat details.mc-with-recipients>summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 7px}
+.mutts-chat .mc-with-recipients>summary small {grid-column:2;text-align:start;overflow-wrap:anywhere}

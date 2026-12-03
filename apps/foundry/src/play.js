@@ -153,7 +153,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const choices=sceneRecipients().map(r=>[r.doc.uuid,r.label])
   const target = choose(dialog,'Recipient',[['','Choose a Scene Token'],...choices])
   if(review?.uuid)target.value=review.uuid
-  if(proposal)target.disabled=true
+  if(proposal || review?.uuid)target.disabled=true
   const recipient=()=>sceneRecipients().find(r=>r.doc.uuid===target.value)?.doc
   const action = choose(dialog,'Apply',[
     ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],
@@ -383,7 +383,7 @@ export function registerCards() {
       }else if(r.apRecipient && r.initiative===undefined){
         const actor=globalThis.fromUuidSync(r.apRecipient)
         const key=r.apTurn?awardKey(r.apTurn):message.id+'_stamina',saved=actor?.getFlag('mutts','appliedCards')?.[key]
-        const {node,body:effect,update:disclose}=cardRow(key,'Action Points',saved)
+        const {node,body:effect,update:disclose}=cardRow(key,'Action Points',Boolean(saved))
         const heading=el('div');heading.className='mc-live-values mc-line'
         const amount=el('strong');heading.append(el('span','Action Points'),amount);effect.append(heading)
         if(actor?.visible)effect.append(el('small',actor.name))
@@ -442,7 +442,7 @@ export function registerCards() {
     const card = resourceView(resourceNames[data.resource],actor.name,data.delta)
     content.replaceChildren(card)
     const applied = actor.getFlag('mutts','appliedCards')?.[message.id]
-    const entry=cardRow(message.id,resourceNames[data.resource],applied)
+    const entry=cardRow(message.id,resourceNames[data.resource],Boolean(applied))
     if (applied && actor.isOwner)entry.body.append(receiptLine(actor,message.id))
     else if (actor.isOwner) {
       const control=button('Apply '+resourceNames[data.resource],async()=>{

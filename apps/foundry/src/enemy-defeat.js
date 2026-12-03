@@ -18,11 +18,26 @@ export function registerEnemyDefeat() {
       const matches = game.combats.filter(c => c.started).flatMap(c =>
         c.combatants.filter(t => !t.token?.getFlag('mutts','independentItem') && t.actor?.uuid === actor.uuid))
       if (!matches.length) return
-      for (const c of matches) if (!c.defeated) await c.update({defeated:true})
+      const combats=new Map()
+      for(const member of matches){
+        const ids=combats.get(member.parent)??[]
+        ids.push(member.id);combats.set(member.parent,ids)
+      }
+      const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
+      const prior=actor.getFlag('mutts','recoveryLock')
+      const previousCombats=prior?.revision===revision?(prior.combats??[prior.combat]):[]
+      const combatIds=[...new Set([...previousCombats.filter(id=>game.combats.get(id)?.started),...[...combats.keys()].map(c=>c.id)])]
+      await actor.setFlag('mutts','recoveryLock',{revision,combat:combatIds[0],combats:combatIds,recipient:actor.uuid})
+
       const status = CONFIG.specialStatusEffects.DEFEATED
       await actor.toggleStatusEffect(status,{active:true, overlay:true})
       const effect = actor.effects.find(e => e.statuses.size === 1 && e.statuses.has(status))
       if (effect && (effect.disabled || !effect.getFlag('core','overlay'))) await effect.update({disabled:false,'flags.core.overlay':true})
+      for(const [combat,ids] of combats){
+        if(!defeated(actor)||!game.user.isActiveGM)return
+        const remaining=ids.filter(id=>combat.combatants.has(id))
+        if(remaining.length)await combat.deleteEmbeddedDocuments('Combatant',remaining)
+      }
     }).catch(error => globalThis.ui.notifications.error(error.message))
     pending.set(actor.uuid,work)
     work.finally(() => { if (pending.get(actor.uuid) === work) pending.delete(actor.uuid) })

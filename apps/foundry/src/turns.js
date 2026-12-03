@@ -35,6 +35,12 @@ export function cleanupParticipants(combat) {
     const actor = link ? globalThis.fromUuidSync(link)?.actor : combatant.actor
     if (actor?.isOwner && assignee(actor)?.id === game.user.id) actors.set(actor.uuid, actor)
   }
+  // Removed Enemies still participate in end-of-combat cleanup.
+  for(const actor of [...(game.actors??[]),...[...(combat.scene?.tokens??[])].map(token=>token.actor)]){
+    const lock=actor?.getFlag?.('mutts','recoveryLock')
+    if(actor?.type==='enemy' && lock?.recipient===actor.uuid && lock.combats?.includes(combat.id) && actor.isOwner && assignee(actor)?.id===game.user.id)
+      actors.set(actor.uuid,actor)
+  }
   return [...actors.values()]
 }
 

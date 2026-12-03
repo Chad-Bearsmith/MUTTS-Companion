@@ -37,6 +37,9 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
     assert.equal(!!roll.payment.innate,fn==='Reaction')
     assert.equal(!!roll.payment.deployments?.length,fn==='Action')
   }
+  const stunted={fn:'Action',stuntFreeUse:true,costs:[]}
+  await preparePayment(stunted,[combat])
+  assert.deepEqual(stunted.payment,{amount:1,stuntFreeUse:true})
   const exhausting={fn:'Reaction',costs:[{kind:'ap',amount:3}]}
   await preparePayment(exhausting,[combat])
   assert.deepEqual(exhausting.payment,{amount:3})
@@ -49,6 +52,8 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
 
 test('Payment preselects a remaining Free Use before the first affordable AP pool',()=>{
   const ap={id:'ap/Actor.a',doc:{}},free={id:'free'},paid={id:'paid'}
+  const stuntFree={id:'stuntFree'}
+  assert.equal(defaultPayment([ap,free,stuntFree,paid]),stuntFree)
   assert.equal(defaultPayment([ap,free,paid]),free)
   assert.equal(defaultPayment([{...ap,disabled:true},free,paid]),free)
   assert.equal(defaultPayment([ap,{...free,disabled:true},paid]),ap)

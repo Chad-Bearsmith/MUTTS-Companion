@@ -1,3 +1,4 @@
+import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
@@ -74,15 +75,16 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
     const base = playable ? statistics(entry,backup).value : null
     function roll(skill) {
-      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,context => {
+      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId) => {
         const current = gameplayBackup(item.actor)
         const currentEntry = readItem(item).entry
         const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id)
         if (!now) throw new Error('This Skill has changed.')
         const base = statistics(now,current).value
-        const recipient = skill.universal ? {...health,tags:now.tags} : now
+        const effective=skillInspection(now,extra,damageId)
+        const recipient = skill.universal ? {...health,tags:now.tags} : effective
         const state = entityPlay(current.characters[0].play,currentEntry.id)
-        return {base,profile:rollProfile(now,skill.universal?current.characters[0].play.root:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
+        return {entry:now,base,profile:rollProfile(effective,skill.universal?current.characters[0].play.root:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
       },false,skill.universal?item.actor:item,undefined,item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)

@@ -19,7 +19,7 @@ export function entities(actor){
 export function locked(doc,scope=currentScope(doc)){
   const revision=(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial'
   const lock=doc.getFlag('mutts','recoveryLock')
-  if(lock?.revision===revision && globalThis.game.combats.get(lock.combat)?.started)return true
+  if(lock?.revision===revision && (lock.combats??[lock.combat]).some(id=>globalThis.game.combats.get(id)?.started))return true
   return doc.type==='enemy' && (scope.record.play.enemyDamageLocked ||
     (!lock && scope.state.defeated && Boolean(enemyCombat(doc))))
 }

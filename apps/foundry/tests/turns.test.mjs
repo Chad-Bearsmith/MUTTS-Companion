@@ -78,6 +78,10 @@ test('End Scene/Combat routes each cleanup owner once, including Defeated and In
   assert.deepEqual(cleanupParticipants({combatants:[independent]}), [scout])
   game.user = gm
   assert.deepEqual(cleanupParticipants(combat), [offline, sentry])
+  const removed=actor('Scene.a.Token.b.Actor.enemy','enemy','gm')
+  const inherited=actor('Scene.a.Token.c.Actor.enemy','enemy','gm')
+  removed.getFlag=inherited.getFlag=()=>({combats:['fight'],recipient:removed.uuid})
+  assert.deepEqual(cleanupParticipants({id:'fight',combatants:[],scene:{tokens:[{actor:removed},{actor:inherited}]}}),[removed])
   game.user = {id:'observer'}
   assert.deepEqual(cleanupParticipants(combat), [])
 })

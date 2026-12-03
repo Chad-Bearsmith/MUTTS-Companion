@@ -64,11 +64,11 @@ function openRoll(combat,row) {
     return row.c
   }
   validate()
-  rollDialog(row.actor,row.name,context => {
+  rollDialog(row.actor,row.name,(...args) => {
     validate()
     const {record,state} = currentScope(row.roller)
     const entry = row.getEntry()
-    return entryCard(entry,entry.id,{sheet:record.sheet,state,editable:true}).inspect(context)
+    return entryCard(entry,entry.id,{sheet:record.sheet,state,editable:true}).inspect(...args)
   },false,row.roller,undefined,row.roller,undefined,{combat,claim:row.claim,validate})
 }
 

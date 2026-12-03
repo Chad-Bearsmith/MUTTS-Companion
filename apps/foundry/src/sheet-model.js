@@ -1,3 +1,4 @@
+import {skillInspection} from './stunting.js'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {alphabetical,entryTags} from './skill-tags.js'
 import { rollProfile } from './chat-card.js'
@@ -16,8 +17,11 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
   const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
-  const inspect = context => ({profile:rollProfile(entry,state,sheet.sheetType),base,...adjusted(base,independent ? {id:'health',universal:true,tags:entry.tags} : entry,
-    independent ? independentEffects : state.effects,context)})
+  const inspect = (context,extra,damageId) => {
+    const effective=skillInspection(entry,extra,damageId)
+    return {entry,profile:rollProfile(effective,state,sheet.sheetType),base,...adjusted(base,
+      independent?{id:'health',universal:true,tags:entry.tags}:effective,independent?independentEffects:state.effects,context)}
+  }
   const result = fixed ? null : inspect()
   const breakdown = fixed ? cost.result ?? cost.message :
     ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')

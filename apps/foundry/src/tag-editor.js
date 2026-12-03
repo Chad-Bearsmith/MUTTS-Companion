@@ -6,12 +6,12 @@ import { entryTags, sortedTags } from './skill-tags.js'
 import { reference } from './exchange.ts'
 
 const official = reference.manifest
-const definitions = reference.tags.map(def => ({
+export const definitions = reference.tags.map(def => ({
   def, pin:{packId:official.id,contentVersion:official.contentVersion,rulesRevision:official.rulesRevision},
   attribution:[official.source.title,official.source.attribution,official.source.license].filter(Boolean).join(' · ')
 }))
 
-function instance({def,pin,attribution}) {
+export function tagInstance({def,pin,attribution}) {
   return {id:crypto.randomUUID(),label:def.label,category:def.category,variables:def.parameters.map(p => ({name:p.name,value:''})),
     reference:{...pin,definitionId:def.id,snapshot:tagSnapshot(def,attribution)}}
 }
@@ -79,7 +79,7 @@ export function tagEditor(parent,entry,refresh,bindings=[]) {
           const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
           select.onchange = () => {
             if (!select.value) return
-            tag.nestedTag = instance(choices[Number(select.value)])
+            tag.nestedTag = tagInstance(choices[Number(select.value)])
             variable.value = tagDisplayName(tag.nestedTag)
             rebuild(); refresh()
           }
@@ -122,7 +122,7 @@ export function tagEditor(parent,entry,refresh,bindings=[]) {
     }
     panel.append(button('Add Selected Tag',() => {
       if (select.value === '') return
-      add(instance(available[Number(select.value)]))
+      add(tagInstance(available[Number(select.value)]))
     }),button('Add Custom Tag',() => add({id:crypto.randomUUID(),label:'Custom Tag',category:category.value || categories[0],cost:null,variables:[]})))
   }
   rebuild()

@@ -28,7 +28,13 @@ test('Only resolved rows collapse and reopened receipts survive a chat rerender'
     const replaced=cardRow('receipt','Damage')
     first.node.replaceWith(replaced.node)
     replaced.update(true)
-    return {opened,settled,reopened:replaced.node.open}
+    const manual=cardRow('manual','Resolve Another Effect',undefined,'',false)
+    manual.update(false)
+    const manualClosed=!manual.node.open
+    manual.node.querySelector('summary').click()
+    const remounted=cardRow('manual','Resolve Another Effect',undefined,'',false)
+    remounted.update(false)
+    return {opened,settled,reopened:replaced.node.open,manualClosed,manualReopened:remounted.node.open}
   })
-  assert.deepEqual(states,{opened:[true,true],settled:[false,true],reopened:true})
+  assert.deepEqual(states,{opened:[true,true],settled:[false,true],reopened:true,manualClosed:true,manualReopened:true})
 })

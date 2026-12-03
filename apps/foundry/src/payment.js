@@ -16,6 +16,7 @@ export async function preparePayment(roll,combats){
   if(!combats.length || !['Action','Reaction','Expertise'].includes(roll.fn))return
   const payment={amount:ap?.manual?null:ap?.amount??1}
   if(free)payment.counter=free.counter
+  if(roll.stuntFreeUse)payment.stuntFreeUse=true
   if(roll.fn==='Reaction' && roll.innate)payment.innate=true
   if(roll.fn==='Action' && roll.deployment){
     payment.deployments=[]
@@ -50,6 +51,7 @@ function paymentChoices(user,roll){
         doc,disabled:ap==null || ap<p.amount})
     }
   }
+  if(p.stuntFreeUse)options.push({id:'stuntFree',label:'Free Use · This Roll Only',receipt:'Used Stunted Free Use · 0 AP'})
   if(p.counter){
     const left=currentScope(user).state.trackers.find(t=>t.id===p.counter)?.count??0
     options.push({id:'free',label:'Free Use · '+left+' Remaining',receipt:'Spent 1 Free Use',disabled:left<1})
@@ -107,7 +109,7 @@ export async function postDeploymentRoll(user,roll,id,data,combatId){
 }
 
 export function defaultPayment(choices){
-  const free=choices.find(choice=>choice.id==='free' && !choice.disabled)
+  const free=choices.find(choice=>choice.id==='stuntFree')??choices.find(choice=>choice.id==='free' && !choice.disabled)
   return free ?? choices.find(choice=>choice.doc && !choice.disabled)
 }
 

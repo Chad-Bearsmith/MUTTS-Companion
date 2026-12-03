@@ -31,171 +31,213 @@ function receiptRecipients(recipients){
   return docs.values()
 }
 
-export function resolutionView(message,roll,scope,open){
-  const drafts=draftByMessage.get(message)??new Map()
-  draftByMessage.set(message,drafts)
-  const pane=el('div')
-  pane.dataset.sceneRecipients=''
-  const critical=roll.critical?(roll.degrees<0?'failure':'success'):null
-  const rows=[]
-  let recipients=[],historyDocs=[]
-  function options(select,entries){
-    const value=select.value
-    if(select.options.length===entries.length && entries.every(([id,label],i)=>select.options[i].value===id && select.options[i].text===label))return
-    select.replaceChildren(...entries.map(([id,label])=>new Option(label,id)))
-    if(entries.some(([id])=>id===value))select.value=value
-  }
-  function refresh(){recipients=sceneRecipients();historyDocs=[...receiptRecipients(recipients)];for(const update of rows)update()}
+function options(select,entries){
+  const value=select.value
+  if(select.options.length===entries.length && entries.every(([id,label],i)=>select.options[i].value===id && select.options[i].text===label))return
+  select.replaceChildren(...entries.map(([id,label])=>new Option(label,id)))
+  if(entries.some(([id])=>id===value))select.value=value
+}
+
+function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded}){
+  const form=el('div')
+  form.className='mc-action-form'
   const roller=roll.roller??roll.costRecipient
-  // Each effect has its own recipient and draft, including the manual resolution row.
-  for(const [index,effect] of [...roll.effects,null].entries()){
-    const manual=!effect
-    const key=message.id+'_'+(manual?'manual':index)
-    const prefix=key+'_'
-    const draft=drafts.get(key)??{}
-    drafts.set(key,draft)
-    const {node:row,body,update}=cardRow(key,manual?'Resolve Another Effect':effect.label)
-    const form=el('div'),history=el('div'),followups=el('div')
-    form.className='mc-action-form'
-    let previous=''
-    const another=button('Apply to Another Recipient',()=>{draft.adding=true;draft.target='';target.value='';opposing.value=0;draft.opposing='0';if(!manual){adjustment.value=0;draft.adjustment='0'}row.open=true;refresh()})
-    body.append(history,form,another)
-    pane.append(row,followups)
-    const target=choose(form,'Recipient',[['','Choose a Scene Token']])
-    const notice=el('small');form.append(notice)
-    const opposing=field(form,'Opposing Final DoS',draft.opposing??0,'number')
-    const initial=roll.critical?field(form,'Degrees After Critical Choice',draft.initial??roll.degrees,'number'):null
-    initial?.removeAttribute('min')
-    function snapshot(){
-      const selected=sceneRecipients().find(r=>r.doc.uuid===target.value)
-      const doc=selected?.doc,readable=doc?.testUserPermission(globalThis.game.user,'OBSERVER')
-      return {doc,label:selected?.label,readable,groups:readable?groupsOf(scope(doc).state.effects):[]}
-    }
-    function syncHistory(){
-      const records=[]
-      for(const recipient of historyDocs){
-        const {doc}=recipient
-        for(const id of Object.keys(doc.getFlag('mutts','appliedCards')??{}))
-          if((id===key || id.startsWith(prefix)) && appliedReceipt(doc,id))records.push({doc,id,info:receiptInfo(doc,id)})
+  const critical=roll.critical?(roll.degrees<0?'failure':'success'):null
+  const opposing=field(form,'Opposing Final DoS',draft.opposing??0,'number')
+  const initial=roll.critical?field(form,'Degrees After Critical Choice',draft.initial??roll.degrees,'number'):null
+  initial?.removeAttribute('min')
+  function snapshot(){
+    const selected=sceneRecipients().find(r=>r.doc.uuid===uuid)
+    const doc=selected?.doc,readable=doc?.testUserPermission(globalThis.game.user,'OBSERVER')
+    return {doc,readable,groups:readable?groupsOf(scope(doc).state.effects):[]}
+  }
+  const removal=effect.action==='remove'?choose(form,'Condition to Reduce',[]):null
+  if(removal)form.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
+  const attempted=effect.action==='move'?field(form,'Combat Zones Attempted',draft.attempted??0,'number'):null
+  const sources=el('div');sources.className='mc-adjustments';form.append(sources)
+  const pair=el('div');pair.className='mc-pair'
+  form.append(pair);pair.append(opposing.parentElement)
+  const adjustment=field(pair,'Effect DoS Adjustment',draft.adjustment??0,'number');adjustment.removeAttribute('min')
+  const final=el('div'),amountLine=el('div')
+  final.className=amountLine.className='mc-line'
+  const preview=el('div');preview.className='mc-live-values';preview.append(final);form.append(preview)
+  const condition=effect.action.startsWith('condition.')||Boolean(removal)
+  const unit=removal?'Magnitude Reduction':condition?'Magnitude':attempted?'Maximum Combat Zones':effect.action==='heal'?'Damage Recovered':'Damage'
+  if(effect.action!=='degrees')preview.append(amountLine)
+  function calculate(state){
+    const removed=removal && selectableGroups(effect,state.groups).find(g=>groupKey(g)===removal.value)
+    const lines=recipientAdjustments(state.groups,effect,{own:roller?roller===state.doc?.uuid:null,unreducable:roll.unreducable,removed})
+    const delta=lines.reduce((n,l)=>n+l.amount,adjustment.valueAsNumber)
+    const result=state.readable && opposing.validity.valid && (!removal || removed) && finalDegrees(initial?initial.valueAsNumber:roll.degrees,opposing.valueAsNumber,delta,critical,condition)
+    const immobile=attempted && state.groups.find(g=>g.value && ruleOf(g.first)==='immobile')
+    const move=attempted&&result?movement(result.degrees,attempted.valueAsNumber,immobile?.value??0):null
+    return {removed,lines,result,move,immobile}
+  }
+  let displayed
+  function signature(state,calc){
+    return JSON.stringify([state.doc?.uuid,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
+  }
+  const resolve=async(direct)=>{
+    const state=snapshot(),calc=calculate(state),reviewed=displayed
+    function validate(){
+      const latest=snapshot()
+      if(!isAdded() || !latest.doc?.isOwner || signature(latest,calculate(latest))!==reviewed){
+        updateRow()
+        throw new Error('The recipient or its conditions changed. Review the effect again.')
       }
-      const local=new Set(records.map(r=>r.info?.transaction))
-      for(const actor of globalThis.game.actors){
-        if(!actor.isOwner)continue
-        for(const [transaction,archive] of Object.entries(actor.getFlag('mutts','tokenHistory')??{})){
-          if(local.has(transaction) || !(archive.key===key || archive.key.startsWith(prefix)))continue
-          records.push({id:archive.key,archive})
-          local.add(transaction)
+    }
+    validate()
+    await open(effect,effect.action==='degrees'?calc.result.degrees:calc.result.amount,index,row,{direct,notes:'Final DoS '+calc.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+adjustment.value,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+  }
+  const apply=button(effect.action==='degrees'?'Record Opposition':'Confirm '+effect.label,()=>resolve(true))
+  form.append(apply)
+  const override=button('Adjust Application…',()=>resolve(false))
+  if(!['degrees','move'].includes(effect.action))form.append(override)
+  function updateRow(){
+    const state=snapshot()
+    if(removal)options(removal,[['','Choose a Condition'],...selectableGroups(effect,state.groups).map(g=>[groupKey(g),g.first.kind+' · '+g.name])])
+    if(removal && draft.selection && [...removal.options].some(o=>o.value===draft.selection))removal.value=draft.selection
+    const calc=calculate(state),result=calc.result
+    displayed=signature(state,calc)
+    sources.replaceChildren()
+    for(const l of calc.lines){
+      const line=el('div');line.className='mc-line'
+      line.append(el('span',l.name),el('b',l.ignored?'Ignored':(l.amount>0?'+':'')+l.amount),el('small',[l.ignored,...l.sources].filter(Boolean).join(' · ')))
+      sources.append(line)
+    }
+    final.replaceChildren(el('span','Final DoS'),el('b',result?.degrees??'—'))
+    amountLine.replaceChildren(el('span',unit),el('b',result?.amount??'—'))
+    if(attempted && calc.move){
+      const m=calc.move
+      amountLine.lastChild.textContent=m.max
+      sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'))
+      apply.textContent='Confirm Movement'
+    }
+    apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
+    override.disabled=apply.disabled
+    if(!form.hidden && state.readable && result && ['heal','damage'].includes(effect.action)){
+      const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
+      amountLine.replaceChildren(el('span','Damage Value'),el('b',before+' → '+after))
+    }
+  }
+  form.addEventListener('input',()=>{
+    Object.assign(draft,{opposing:opposing.value,initial:initial?.value,adjustment:adjustment.value,attempted:attempted?.value,selection:removal?.value})
+    updateRow()
+  })
+  return {node:form,refresh:updateRow}
+}
+
+function applicationHistory(message,recipients) {
+  const records=[],local=new Set(),prefix=message.id+'_'
+  for(const {doc} of receiptRecipients(recipients)){
+    for(const key of Object.keys(doc.getFlag('mutts','appliedCards')??{})){
+      if(!key.startsWith(prefix) || !appliedReceipt(doc,key))continue
+      const info=receiptInfo(doc,key)
+      records.push({key,uuid:doc.uuid,doc,name:info?.name??doc.name,info})
+      local.add(info?.transaction)
+    }
+  }
+  function include(entries){
+    for(const [transaction,archive] of Object.entries(entries??{})){
+      if(!archive.key.startsWith(prefix)||local.has(transaction))continue
+      local.add(transaction)
+      records.push({key:archive.key,uuid:archive.recipient,name:archive.name,info:archive})
+    }
+  }
+  for(const actor of globalThis.game.actors)if(actor.isOwner)include(actor.getFlag('mutts','tokenHistory'))
+  include(message.getFlag('mutts','history'))
+  return records
+}
+
+export function resolutionView(message,roll,scope,open){
+  const state=draftByMessage.get(message)??{selected:'',added:new Set(),drafts:new Map()}
+  draftByMessage.set(message,state)
+  const pane=el('div'),bar=el('div'),count=el('small')
+  pane.dataset.sceneRecipients=''
+  bar.className='mc-recipient-bar'
+  const target=choose(bar,'Recipient',[])
+  target.before(count)
+  const action=el('button');action.type='button';bar.append(action);pane.append(bar)
+  let recipients=[],history=[]
+  const groups=[...roll.effects,null].map((effect,index)=>{
+    const key=message.id+'_'+(effect?index:'manual')
+    const group=cardRow(key,effect?.label??'Resolve Another Effect',undefined,'',Boolean(effect))
+    const follow=el('div');pane.append(group.node,follow)
+    return {...group,follow,key,index,effect,editors:new Map(),signature:null}
+  })
+  function relevant(group,record){return record.key===group.key || record.key.startsWith(group.key+'_')}
+  function enrolled(uuid){return state.added.has(uuid)||history.some(r=>r.uuid===uuid && groups.some(g=>relevant(g,r)))}
+  function controls(){
+    options(target,[['','Choose a Scene Token'],...recipients.map(r=>[r.doc.uuid,(enrolled(r.doc.uuid)?'✓ ':'')+r.label])])
+    target.value=recipients.some(r=>r.doc.uuid===state.selected)?state.selected:''
+    const id=target.value,hasReceipt=history.some(r=>r.uuid===id&&groups.some(g=>relevant(g,r)))
+    count.textContent=String(recipients.filter(r=>enrolled(r.doc.uuid)).length)
+    count.title='Recipients added to effects'
+    action.disabled=!id||hasReceipt
+    action.textContent=hasReceipt?'✓ Added':enrolled(id)?'Remove':'Add'
+  }
+  function refresh(){
+    recipients=sceneRecipients()
+    history=applicationHistory(message,recipients)
+    controls()
+    for(const g of groups){
+      const records=history.filter(r=>relevant(g,r))
+      const added=recipients.filter(r=>enrolled(r.doc.uuid))
+      const pending=added.filter(r=>!records.some(record=>record.uuid===r.doc.uuid))
+      const done=records.length>0&&!pending.length
+      const names=[...new Set(records.map(r=>r.name).filter(Boolean))]
+      g.update(done,records.length?'Applied'+(names.length?' · '+names.join(', '):'')+(pending.length?' · '+pending.length+' Pending':''):added.length?added.length+' Recipient'+(added.length===1?'':'s'):'')
+      g.node.classList.toggle('mc-with-recipients',names.length>0)
+      if(!g.effect){
+        const applications=new Set(records.map(r=>r.info?.transaction??r.key))
+        if(state.manualRecords && [...applications].some(id=>!state.manualRecords.has(id)))g.setOpen(false)
+        state.manualRecords=applications
+      }
+      const signature=JSON.stringify([added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner]),records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
+      if(g.signature!==signature){
+        g.signature=signature
+        g.body.replaceChildren()
+        g.follow.replaceChildren()
+        for(const r of records){
+          g.body.append(r.doc?receiptLine(r.doc,r.key):el('small',[r.name,r.info?.details??r.info?.label??'Applied',r.info?.review].filter(Boolean).join(' · ')))
+          if(r.doc && r.info?.task)g.follow.append(taskControl(r.info.task,r.key+'_event'))
         }
-      }
-      for(const [transaction,archive] of Object.entries(message.getFlag('mutts','history')??{})){
-        if(!local.has(transaction) && (archive.key===key || archive.key.startsWith(prefix)))
-          records.push({id:archive.key,archive})
-      }
-      const signature=JSON.stringify(records.map(r=>[r.doc?.uuid,r.id,r.info?.details,r.archive]))
-      if(previous!==signature){
-        const newReceipt=Boolean(signature!=='[]' && previous && previous!==signature)
-        previous=signature
-        if(newReceipt || draft.count!=null && records.length>draft.count)draft.adding=false
-        draft.count=records.length
-        history.replaceChildren(...records.map(r=>r.doc?receiptLine(r.doc,r.id):
-          el('small',[r.archive.name,r.archive.details??r.archive.label??'Applied',r.archive.review].filter(Boolean).join(' · '))))
-        followups.replaceChildren(...records.filter(r=>r.info?.task).map(r=>taskControl(r.info.task,r.id+'_event')))
-      }
-      const done=records.length>0&&!draft.adding
-      const choices=recipients.filter(({doc})=>manual||roll.multiremoval&&effect?.action==='remove'||!records.some(r=>(r.doc?.uuid??r.archive?.recipient)===doc.uuid))
-      options(target,[['','Choose a Scene Token'],...choices.map(r=>[r.doc.uuid,r.label])])
-      if(choices.some(r=>r.doc.uuid===draft.target))target.value=draft.target
-      form.hidden=done;another.hidden=!done||!choices.length
-      if(records.length && draft.adding)another.hidden=true
-      update(done,done?(records.length>1?records.length+' Applications':(records[0].doc?'Applied · '+records[0].doc.name:'Applied')):'')
-      notice.textContent=!choices.length?'No available recipients in this scene.':''
-      return snapshot()
-    }
-    for(const event of ['input','change'])target.addEventListener(event,()=>{draft.target=target.value})
-    form.addEventListener('input',()=>{draft.opposing=opposing.value;draft.initial=initial?.value})
-    if(manual){
-      const launch=button('Choose an Effect…',()=>open(undefined,undefined,undefined,row,{roll}))
-      form.replaceChildren(launch)
-      rows.push(syncHistory)
-      continue
-    }
-    const removal=effect.action==='remove'?choose(form,'Condition to Reduce',[]):null
-    if(removal)form.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
-    const attempted=effect.action==='move'?field(form,'Combat Zones Attempted',draft.attempted??0,'number'):null
-    const sources=el('div');sources.className='mc-adjustments';form.append(sources)
-    const pair=el('div');pair.className='mc-pair'
-    form.append(pair);pair.append(opposing.parentElement)
-    const adjustment=field(pair,'Effect DoS Adjustment',draft.adjustment??0,'number');adjustment.removeAttribute('min')
-    const final=el('div'),amountLine=el('div')
-    final.className=amountLine.className='mc-line'
-    const preview=el('div');preview.className='mc-live-values';preview.append(final);form.append(preview)
-    const condition=effect.action.startsWith('condition.')||Boolean(removal)
-    const unit=removal?'Magnitude Reduction':condition?'Magnitude':attempted?'Maximum Combat Zones':effect.action==='heal'?'Damage Recovered':'Damage'
-    if(effect.action!=='degrees')preview.append(amountLine)
-    function calculate(state){
-      const removed=removal && selectableGroups(effect,state.groups).find(g=>groupKey(g)===removal.value)
-      const lines=recipientAdjustments(state.groups,effect,{own:roller?roller===state.doc?.uuid:null,unreducable:roll.unreducable,removed})
-      const delta=lines.reduce((n,l)=>n+l.amount,adjustment.valueAsNumber)
-      const result=state.readable && opposing.validity.valid && (!removal || removed) && finalDegrees(initial?initial.valueAsNumber:roll.degrees,opposing.valueAsNumber,delta,critical,condition)
-      const immobile=attempted && state.groups.find(g=>g.value && ruleOf(g.first)==='immobile')
-      const move=attempted&&result?movement(result.degrees,attempted.valueAsNumber,immobile?.value??0):null
-      return {removed,lines,result,move,immobile}
-    }
-    let displayed
-    function signature(state,calc){
-      return JSON.stringify([state.doc?.uuid,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
-    }
-    const resolve=async(direct)=>{
-      const state=snapshot(),calc=calculate(state),reviewed=displayed
-      function validate(){
-        const latest=snapshot()
-        if(!latest.doc?.isOwner || signature(latest,calculate(latest))!==reviewed){
-          refresh()
-          throw new Error('The recipient or its conditions changed. Review the effect again.')
+        g.editors.clear()
+        for(const {doc,label} of added){
+          if(g.effect && !pending.some(r=>r.doc.uuid===doc.uuid) && !(roll.multiremoval&&g.effect.action==='remove'))continue
+          const uuid=doc.uuid,section=el('div')
+          section.className='mc-recipient-effect';section.append(el('strong',label))
+          g.body.append(section)
+          const isAdded=()=>enrolled(uuid)
+          if(!g.effect){
+            const launch=button('Choose an Effect…',()=>open(undefined,undefined,undefined,g.node,{roll,uuid,validate:()=>{
+              if(!isAdded())throw new Error('Add the recipient to this card first.')
+            }}))
+            launch.disabled=!doc.isOwner;section.append(launch);continue
+          }
+          const id=g.key+'/'+uuid,draft=state.drafts.get(id)??{}
+          state.drafts.set(id,draft)
+          const editor=proposalForm({roll,effect:g.effect,index:g.index,row:g.node,uuid,draft,scope,open,isAdded})
+          section.append(editor.node);g.editors.set(uuid,editor)
         }
+        if(!added.length&&!records.length)g.body.append(el('small','Add a recipient above.'))
       }
-      validate()
-      await open(effect,effect.action==='degrees'?calc.result.degrees:calc.result.amount,index,row,{direct,notes:'Final DoS '+calc.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+adjustment.value,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+      for(const editor of g.editors.values())editor.refresh()
     }
-    const apply=button(effect.action==='degrees'?'Record Opposition':'Confirm '+effect.label,()=>resolve(true))
-    form.append(apply)
-    const override=button('Adjust Application…',()=>resolve(false))
-    if(!['degrees','move'].includes(effect.action))form.append(override)
-    function updateRow(){
-      const state=syncHistory()
-      if(removal)options(removal,[['','Choose a Condition'],...selectableGroups(effect,state.groups).map(g=>[groupKey(g),g.first.kind+' · '+g.name])])
-      if(removal && draft.selection && [...removal.options].some(o=>o.value===draft.selection))removal.value=draft.selection
-      const calc=calculate(state),result=calc.result
-      displayed=signature(state,calc)
-      sources.replaceChildren()
-      for(const l of calc.lines){
-        const line=el('div');line.className='mc-line'
-        line.append(el('span',l.name),el('b',l.ignored?'Ignored':(l.amount>0?'+':'')+l.amount),el('small',[l.ignored,...l.sources].filter(Boolean).join(' · ')))
-        sources.append(line)
-      }
-      if(form.hidden===false){
-        const n=effect.action==='degrees'?result?.degrees:result?.amount
-        update(false,n==null?'Choose Recipient':n+' '+(effect.action==='degrees'?'DoS':unit))
-      }
-      final.replaceChildren(el('span','Final DoS'),el('b',result?.degrees??'—'))
-      amountLine.replaceChildren(el('span',unit),el('b',result?.amount??'—'))
-      if(attempted && calc.move){
-        const m=calc.move
-        amountLine.lastChild.textContent=m.max
-        if(!form.hidden)update(false,m.max+' Zones')
-        sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'))
-        apply.textContent='Confirm Movement'
-      }
-      apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
-      override.disabled=apply.disabled
-      if(!form.hidden && state.readable && result && ['heal','damage'].includes(effect.action)){
-        const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
-        amountLine.replaceChildren(el('span','Damage Value'),el('b',before+' → '+after))
-      }
+  }
+  target.onchange=()=>{state.selected=target.value;controls()}
+  action.onclick=()=>{
+    const uuid=target.value
+    if(!uuid||!sceneRecipients().some(r=>r.doc.uuid===uuid))return refresh()
+    if(history.some(r=>r.uuid===uuid&&groups.some(g=>relevant(g,r))))return refresh()
+    const adding=!state.added.has(uuid)
+    if(adding)state.added.add(uuid)
+    else {
+      state.added.delete(uuid)
+      for(const group of groups)state.drafts.delete(group.key+'/'+uuid)
     }
-    rows.push(updateRow)
-    target.onchange=()=>{opposing.value=0;adjustment.value=0;Object.assign(draft,{opposing:'0',adjustment:'0',attempted:'0',selection:''});if(attempted)attempted.value=0;if(removal)removal.value='';updateRow()}
-    form.addEventListener('input',()=>{draft.adjustment=adjustment.value;draft.attempted=attempted?.value;draft.selection=removal?.value;updateRow()})
+    refresh()
+    if(adding)for(const group of groups)if(group.effect)group.setOpen(true)
   }
   pane.addEventListener('mutts-recipients-changed',refresh)
   pane.addEventListener('mutts-turn-refresh',refresh)

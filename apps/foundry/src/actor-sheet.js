@@ -110,10 +110,10 @@ export function actorSheetClass(importButton,exportFile) {
           if (data.open) await actor.items.get(data.open)?.sheet.render({force:true})
           if (data.roll) {
             const id = data.roll, skill = [...view.universals,...view.cards].find(s => s.id === id)
-            rollDialog(actor,skill.name,context => {
+            rollDialog(actor,skill.name,(...args) => {
               const inspect = actorView(actor,this.isEditable).rollInputs.get(id)
               if (!inspect) throw new Error('This Skill has changed. Reopen the roll.')
-              return inspect(context)
+              return inspect(...args)
             })
           }
           if ('untrained' in data) rollDialog(actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)

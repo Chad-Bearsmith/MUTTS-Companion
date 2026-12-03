@@ -2,7 +2,7 @@
 import {el} from './controls.js'
 
 const choices=new Map()
-export function cardRow(key,label,applied,status=''){
+export function cardRow(key,label,applied,status='',pendingOpen=true){
   const node=el('details'),summary=el('summary'),title=el('strong',label),badge=el('small'),body=el('div')
   node.className='mc-action';body.className='mc-action-body'
   summary.append(title,badge);node.append(summary,body)
@@ -11,20 +11,21 @@ export function cardRow(key,label,applied,status=''){
     done=Boolean(done)
     if(prior!==done){
       const saved=choices.get(key)
-      node.open=saved?.done===done?saved.open:!done
+      node.open=saved?.done===done?saved.open:!done&&pendingOpen
       choices.set(key,{done,open:node.open})
     }
     prior=done
     node.classList.toggle('mc-applied',done)
     badge.textContent=done?'✓ '+(hint||'Applied'):hint
   }
-  summary.onclick=event=>{
-    event.preventDefault();node.open=!node.open
+  function setOpen(open){
+    node.open=open
     choices.set(key,{done:prior,open:node.open})
   }
-  if(arguments.length>2)update(applied,status)
-  else node.open=true
-  return {node,body,update}
+  summary.onclick=event=>{event.preventDefault();setOpen(!node.open)}
+  if(applied!==undefined)update(applied,status)
+  else node.open=pendingOpen
+  return {node,body,update,setOpen}
 }
 
 export function receiptInfo(doc,key){
