@@ -9,7 +9,9 @@ import { effectIdentity, ruleOf, numberTag, frozen } from './effect-rules.js'
 import { recipientAdjustments } from './incoming-degrees.js'
 import { readItem, reference } from './exchange.ts'
 import { commitReceipt } from './card-receipt.js'
-import { button, el } from './controls.js'
+import {cardRow,receiptInfo,receiptLine} from './card-row.js'
+import {finalDegrees} from './final-degrees.ts'
+import { button, el, field, normalizeNumbers } from './controls.js'
 
 export function entities(actor){
   return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && JSON.parse(i.system.portable).entry?.function==='Independent')]
@@ -47,13 +49,13 @@ export function turnTasks(doc,type){
   return tasks.map(t=>({...t,doc:doc.uuid}))
 }
 
-function prepare(doc,task){
+function prepare(doc,task,opposing=0,adjustment=0){
   const data=currentScope(doc),{state,record}=data,groups=groupsOf(state.effects)
   const group=groups.find(g=>effectIdentity(g.first)===task.group && g.value && (!task.sources||g.sources.some(e=>task.sources.includes(e.id)&&isEffectActive(e))))
   const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored),operations=[]
   const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
   const changes={}
-  let details,changedEffects=false
+  let details,breakdown,changedEffects=false
   function reduce(predicate,n){
     for(const e of state.effects.filter(e=>predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
       if(protectedIds.has(e.id))continue
@@ -72,12 +74,15 @@ function prepare(doc,task){
       const base=task.incoming??group.value
       const incoming={action:heal?'heal':'damage',tagName:task.variable??group?.first.variable,label:task.label}
       const lines=recipientAdjustments(groups,incoming,{own:true})
-      const amount=Math.max(0,base+lines.reduce((total,line)=>total+line.amount,0))
+      const result=finalDegrees(base,opposing,adjustment+lines.reduce((total,line)=>total+line.amount,0),null,false)
+      if(!result||opposing<0)return null
+      const amount=result.amount
       const next=withDamage(doc,Math.max(0,state.damage+(heal?-amount:amount)))
       if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(next.damage))throw new Error('Damage out of range.')
       Object.assign(changes,enemyLock(doc,state,next))
       Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated && !(heal&&state.damage>0&&next.damage===0)})
-      details=[base+' DoS',...lines.map(l=>l.name+' '+l.amount),'Damage '+state.damage+' → '+next.damage].join(' · ')
+      breakdown={base,lines,degrees:result.degrees,before:state.damage,after:next.damage}
+      details=[base+' DoS','Opposing '+opposing,'Adjustment '+adjustment,...lines.map(l=>l.name+' '+l.amount),'Final DoS '+result.degrees,'Damage Value '+state.damage+' → '+next.damage].join(' · ')
       break
     }
     case 'erase-x': {
@@ -153,30 +158,87 @@ function prepare(doc,task){
   }
   Object.assign(changes,recoveryFlag(doc,state,target))
   changes['system.portable']=JSON.stringify(stored)
-  return {changes,operations,details}
+  return {changes,operations,details,breakdown}
 }
 
-export function taskControl(task,key,validate=()=>{},after=()=>{}){
-  const section=el('section');section.className='mc-effect'
+const drafts=new Map()
+export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false){
+  const doc=globalThis.fromUuidSync(task.doc)
+  const identity=task.doc+'/'+key
+  const initial=doc?.getFlag('mutts','appliedCards')?.[key]
+  const {node,body,update}=cardRow(identity,task.label,initial||expired)
+  const adjustable=['recurring-x','regenerate'].includes(task.kind)
+  let proposal
+  const values=drafts.get(identity)??{opposing:'0',adjustment:'0'}
+  const host=el('div'),followups=el('div'),base=el('div'),review=el('div'),fields=el('div')
+  host.append(node,followups)
+  base.className='mc-base';review.className=adjustable?'mc-preview':''
+  fields.className='mc-pair'
+  const opposing=adjustable && field(fields,'Opposing Final DoS',values.opposing,'number')
+  const adjustment=adjustable && field(fields,'Effect DoS Adjustment',values.adjustment,'number')
+  if(adjustment)adjustment.removeAttribute('min')
+  const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
+  function calculate(){
+    return prepare(doc,degrees?{...task,degrees:degrees.valueAsNumber}:task,adjustable?Number(opposing.value):0,adjustable?Number(adjustment.value):0)
+  }
+  function preview(){
+    proposal=calculate()
+    base.replaceChildren();review.replaceChildren()
+    if(!proposal){review.append(el('small','No applicable change'));confirm.disabled=true;return}
+    if(proposal.breakdown){
+      const b=proposal.breakdown
+      const delta=b.after-b.before
+      update(false,Math.abs(delta)+(task.kind==='regenerate'?' Recovery':' Damage'))
+      base.append(el('span','Total Magnitude '+b.base),...b.lines.map(l=>el('span',l.name+' '+l.amount)))
+      for(const [name,value] of [['Final DoS',b.degrees],['Damage Value',b.before+' → '+b.after]]){
+        const line=el('div');line.append(el('small',name),el('strong',value));review.append(line)
+      }
+    }else review.textContent=proposal.details
+    confirm.disabled=adjustable && (!opposing.validity.valid||!adjustment.validity.valid)
+  }
+  const confirm=button('Confirm '+task.label,async()=>{
+    const expected=proposal?.details
+    await commitReceipt(doc,key,task.label,()=>{
+      validate()
+      const now=calculate()
+      if(!now || expected!==now.details){preview();throw new Error('Values changed. Review the updated effect.')}
+      return now
+    },doc.uuid,true)
+    await enforceThreshold(doc)
+    drafts.delete(identity)
+    render();after()
+  })
+  fields.oninput=()=>{
+    if(degrees)values.degrees=degrees.value
+    if(adjustable)Object.assign(values,{opposing:opposing.value,adjustment:adjustment.value})
+    drafts.set(identity,values);preview()
+  }
   function render(){
-    section.replaceChildren(el('b',task.label))
-    const doc=globalThis.fromUuidSync(task.doc)
+    body.replaceChildren();followups.replaceChildren()
     if(!doc?.isOwner)return
-    if(doc.getFlag('mutts','appliedCards')?.[key]){
-      section.append(el('small','Applied'))
-      if(task.kind==='recovery' && task.critical && !task.success && globalThis.game.user.isGM && locked(doc)){
+    const saved=doc.getFlag('mutts','appliedCards')?.[key]
+    if(saved){
+      update(true);body.append(receiptLine(doc,key))
+      const follow=receiptInfo(doc,key)?.task
+      if(follow)followups.append(taskControl(follow,key+'_event',validate,after,expired))
+      if(!expired && task.kind==='recovery' && task.critical && !task.success && globalThis.game.user.isGM && locked(doc)){
         const combat=globalThis.game.combats.get(task.combat)
         const c=combat?.combatants.find(c=>doc.documentName==='Item'?c.token?.getFlag('mutts','independentItem')===doc.uuid:c.actor?.uuid===doc.uuid)
-        if(c)section.append(button('Remove from Combat Tracker',async()=>{
-          if(!locked(doc)||!combat.started)throw new Error('The recovery lock has expired.')
-          await c.delete();render()
-        }))
+        if(c){
+          const removal=cardRow(identity+'/remove','Remove from Combat Tracker',false,'GM')
+          followups.append(removal.node)
+          removal.body.append(button('Remove Combatant',async()=>{
+            if(!locked(doc)||!combat.started)throw new Error('The recovery lock has expired.')
+            await c.delete();render()
+          }))
+        }
       }
       return
     }
+    if(expired){update(true,'Expired');body.append(el('small','Turn Expired'));return}
     if(task.kind==='delayed'){
-      if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule]){section.append(el('small','Schedule Closed'));return}
-      section.append(el('small',task.application.source+' · Magnitude '+task.application.magnitude),button('Apply Delayed Condition',async()=>{
+      if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule]){update(true,'Schedule Closed');return}
+      body.append(el('small',task.application.source+' · Magnitude '+task.application.magnitude),button('Apply Delayed Condition',async()=>{
         await applyCondition(doc,{...task.application,schedule:task.schedule},key,()=>{
           validate()
           if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule])throw new Error('Schedule closed.')
@@ -185,21 +247,17 @@ export function taskControl(task,key,validate=()=>{},after=()=>{}){
       }))
       return
     }
-    const proposal=prepare(doc,task)
-    if(!proposal){section.append(el('small','No applicable change'));return}
-    section.append(el('small',proposal.details),button('Confirm '+task.label,async()=>{
-      await commitReceipt(doc,key,task.label,()=>{
-        validate()
-        const now=prepare(doc,task)
-        if(!now || proposal.details!==now.details){render();throw new Error('Values changed. Review the updated effect.')}
-        return now
-      },doc.uuid,true)
-      await enforceThreshold(doc)
-      render();after()
-    }))
+    if(adjustable)body.append(base)
+    if(adjustable||degrees)body.append(fields)
+    body.append(review,confirm);preview()
   }
-  section.dataset.effectReview=''
-  section.addEventListener('mutts-turn-refresh',()=>{if(section.isConnected && !section.closest('[data-turn-review]'))render()})
+  node.dataset.effectReview=''
+  normalizeNumbers(node)
+  node.addEventListener('mutts-turn-refresh',()=>{
+    if(!node.isConnected||node.closest('[data-turn-review]'))return
+    if(confirm.isConnected && !doc.getFlag('mutts','appliedCards')?.[key])preview()
+    else render()
+  })
   render()
-  return section
+  return host
 }

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {historyEntry} from '../src/card-history.js'
+import {appliedReceipt} from '../src/card-receipt.js'
+
+test('A private recipient leaves only an application marker on the originating message', t=>{
+  const saved={game:globalThis.game,CONST:globalThis.CONST}
+  t.after(()=>Object.assign(globalThis,saved))
+  globalThis.CONST={DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3}}
+  globalThis.game={users:[{id:'player'}]}
+  const actor={ownership:{default:3},testUserPermission:()=>false}
+  const key='roll_0',record={name:'Recipient',label:'Damage',details:'Damage 4 → 9',review:'Final DoS 5'}
+  assert.deepEqual(historyEntry(actor,key,record),{key})
+  actor.testUserPermission=()=>true
+  assert.deepEqual(historyEntry(actor,key,record),{key,...record})
+  actor.isToken=true
+  assert.deepEqual(historyEntry(actor,key,record),{key})
+})
+
+test('An unlinked token does not inherit a completed application from its base Actor',()=>{
+  const flags={appliedCards:{roll_0:true},cardReceipts:{roll_0:{recipient:'Actor.base'}}}
+  const token={uuid:'Scene.scene.Token.id.Actor.base',getFlag:(_,key)=>flags[key]}
+  assert.equal(appliedReceipt(token,'roll_0'),undefined)
+  flags.cardReceipts.roll_0.recipient=token.uuid
+  assert.equal(appliedReceipt(token,'roll_0'),true)
+  delete flags.cardReceipts.roll_0
+  assert.equal(appliedReceipt(token,'roll_0'),true,'older saves retain their duplicate guard')
+})

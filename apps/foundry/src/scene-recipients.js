@@ -30,7 +30,7 @@ export function watchSceneRecipients(hooks){
     pending=true
     globalThis.requestAnimationFrame(()=>{
       pending=false
-      for(const view of document.querySelectorAll('[data-scene-recipients][open]'))
+      for(const view of document.querySelectorAll('div[data-scene-recipients], [data-scene-recipients][open]'))
         view.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
     })
   }

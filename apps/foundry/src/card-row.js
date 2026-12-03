@@ -1,0 +1,39 @@
+// A row follows the persisted receipt. Shared cards and pop-ups retain independent disclosure choices.
+import {el} from './controls.js'
+
+const choices=new Map()
+export function cardRow(key,label,applied,status=''){
+  const node=el('details'),summary=el('summary'),title=el('strong',label),badge=el('small'),body=el('div')
+  node.className='mc-action';body.className='mc-action-body'
+  summary.append(title,badge);node.append(summary,body)
+  let prior
+  function update(done,hint=''){
+    done=Boolean(done)
+    if(prior!==done){
+      const saved=choices.get(key)
+      node.open=saved?.done===done?saved.open:!done
+      choices.set(key,{done,open:node.open})
+    }
+    prior=done
+    node.classList.toggle('mc-applied',done)
+    badge.textContent=done?'✓ '+(hint||'Applied'):hint
+  }
+  summary.onclick=event=>{
+    event.preventDefault();node.open=!node.open
+    choices.set(key,{done:prior,open:node.open})
+  }
+  if(arguments.length>2)update(applied,status)
+  else node.open=true
+  return {node,body,update}
+}
+
+export function receiptInfo(doc,key){
+  return doc?.isOwner?doc.getFlag('mutts','cardReceipts')?.[key]:undefined
+}
+export function receiptLine(doc,key,fallback='Applied'){
+  const record=receiptInfo(doc,key)
+  const text=el('div');text.className='mc-inline-receipt'
+  text.append(el('strong',record?.name??doc.name),el('small',record?.details||record?.label||fallback))
+  if(record?.review)text.append(el('small',record.review))
+  return text
+}

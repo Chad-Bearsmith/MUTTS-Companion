@@ -36,7 +36,7 @@ export function effectOperations(doc,effects) {
 function resultCard(actor,results,plan){
   const node=el('article');node.className='mutts-chat'
   node.innerHTML=`<small class="mc-kind">End Session</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
-    results.map(r=>`<section class="mc-effect"><div class="source-title"><b>${esc(r.label)}</b><strong>+${r.bp} BP</strong></div><strong>${r.outcome}</strong><small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></section>`).join('')+
+    results.map(r=>`<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${r.outcome}</strong><small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`).join('')+
     plan.filter(r=>r.skip).map(r=>`<small>${esc(r.label)} · ${r.skip}</small>`).join('')+
     `<small>${results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.'}</small>`
   return node.outerHTML

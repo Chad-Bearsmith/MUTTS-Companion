@@ -1,4 +1,5 @@
 // Combat Rules → Action Points, Independent Tags, and Basics & Dice Rules → Criticals.
+import {cardRow,receiptLine} from './card-row.js'
 import {button, choose, el} from './controls.js'
 import {commitReceipt, stableId} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
@@ -70,22 +71,29 @@ async function settle(user,roll,key,choice,extraOperations=[]){
     if(!user.isOwner)throw new Error('Only an owner or GM can settle this cost.')
     const live=paymentChoices(user,roll).find(c=>c.id===choice.id)
     if(!live || live.disabled)throw new Error('This payment is unavailable. Review the current balance.')
+    let details=live.receipt
     const changes={},operations=[...extraOperations]
     if(live.claim)changes['flags.mutts.deploymentUses.'+live.claim]=true
     if(live.doc || live.id==='free'){
       const doc=live.doc??user
       if(!doc.isOwner)throw new Error('You need ownership of the selected AP pool.')
       const stored=JSON.parse(doc.system.portable),state=storedState(doc,stored)
-      if(live.doc)state.ap=currentScope(doc).state.ap-roll.payment.amount
+      if(live.doc){
+        const before=currentScope(doc).state.ap
+        state.ap=before-roll.payment.amount
+        details=doc.name+' · Action Points '+before+' → '+state.ap
+      }
       else{
         state.trackers=currentScope(doc).state.trackers
-        state.trackers.find(t=>t.id===roll.payment.counter).count--
+        const tracker=state.trackers.find(t=>t.id===roll.payment.counter)
+        details=tracker.name+' · Free Uses '+tracker.count+' → '+(tracker.count-1)
+        tracker.count--
       }
       const update={'system.portable':JSON.stringify(stored)}
       if(doc===root)Object.assign(changes,update)
       else operations.push(documentUpdate(doc,update))
     }
-    return {changes,operations,value:live.receipt}
+    return {changes,operations,value:live.receipt,details}
   },root.uuid,true)
 }
 
@@ -104,11 +112,10 @@ export function defaultPayment(choices){
 }
 
 export function paymentView(message,roll){
-  const area=el('section')
-  area.className='mc-payment'
   const user=globalThis.fromUuidSync(roll.roller),root=user?.actor??user
   const key=message.id+'_payment'
-  area.dataset.paymentReview=''
+  const {node,body:area,update}=cardRow(key,'Action Point Cost',root?.getFlag('mutts','appliedCards')?.[key]||roll.payment.innate)
+  node.dataset.paymentReview=''
   let preferred,previous
   function refresh(){
     const settled=root?.getFlag('mutts','appliedCards')?.[key]
@@ -116,12 +123,14 @@ export function paymentView(message,roll){
     const signature=JSON.stringify([settled,choices.map(c=>[c.id,c.label,c.disabled])])
     if(signature===previous)return
     previous=signature
-    area.replaceChildren(el('strong','Action Point Cost'))
+    area.replaceChildren()
+    update(settled||roll.payment.innate,settled?'Applied':roll.payment.innate?'Innate · 0 AP':roll.payment.amount+' AP')
     if(roll.payment.innate || settled){
-      area.append(el('span',settled||'Innate Reaction · 0 AP'))
+      if(settled && root.isOwner)area.append(receiptLine(root,key,settled))
+      else area.append(el('span',roll.payment.innate?'Innate Reaction · 0 AP':'Applied'))
       return
     }
-    area.append(el('span',roll.payment.amount==null?'Review Exhausting Cost':roll.payment.amount+' AP'))
+    if(roll.payment.amount==null)area.append(el('span','Review Exhausting Cost'))
     if(!choices.length)return
     const select=choose(area,'Payment',[['','Choose Payment'],...choices.map(c=>[c.id,c.label])])
     select.options[0].disabled=true
@@ -134,11 +143,24 @@ export function paymentView(message,roll){
       await settle(user,roll,key,choice)
       refresh()
     })
-    confirm.disabled=!select.value
-    select.onchange=()=>{preferred=select.value;confirm.disabled=!preferred}
-    area.append(confirm)
+    const preview=el('div');preview.className='mc-live-values'
+    function showChoice(){
+      const choice=choices.find(c=>c.id===select.value)
+      confirm.disabled=!choice
+      let text=''
+      if(choice?.doc){
+        const before=currentScope(choice.doc).state.ap
+        text='Action Points '+before+' → '+(before-roll.payment.amount)
+      }else if(choice?.id==='free'){
+        const before=currentScope(user).state.trackers.find(t=>t.id===roll.payment.counter)?.count??0
+        text='Free Uses '+before+' → '+(before-1)
+      }
+      preview.hidden=!text;preview.textContent=text
+    }
+    select.onchange=()=>{preferred=select.value;showChoice()}
+    area.append(preview,confirm);showChoice()
   }
-  area.addEventListener('mutts-turn-refresh',refresh)
+  node.addEventListener('mutts-turn-refresh',refresh)
   refresh()
-  return area
+  return node
 }

@@ -1,7 +1,9 @@
+import {postPrompt,promptData} from './prompt-message.js'
+import {cardRow,receiptLine} from './card-row.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
-import { cleanupDialog } from './cleanup.js'
+import { cleanupDialog,documentUpdate } from './cleanup.js'
 import { applyResource, currentScope } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
@@ -40,7 +42,7 @@ function reviewCombatEnd(combat) {
   if (!combat.started) return
   const { game } = globalThis
   for (const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')) {
-    if (game.messages.get(dialog.dataset.prompt)?.getFlag('mutts', 'turnPrompt')?.combat === combat.id) dialog.close()
+    if (promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')?.combat === combat.id) dialog.close()
   }
 
   const actors = cleanupParticipants(combat)
@@ -111,12 +113,20 @@ function balance(actor){
 }
 function reminder(t,dialog){
   const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
-  const c=current(t), actor=c?.actor, start=t.type==='start'
+  const c=current(t), actor=c?.actor??globalThis.fromUuidSync(t.actor), start=t.type==='start'
   const key=awardKey(t)+(start?'':'_end')
   card.append(el('small','Round '+t.round+(dialog?'':' · '+t.name)),el('h3',start?'Start of Turn':'End of Turn'))
-  if(!c){card.append(el('small','Turn Expired'));return card}
-  if(!actor.isOwner || (!globalThis.game.user.isGM && (actor.type==='enemy'||globalThis.game.user.id!==t.assignee)))return card
-  const refresh=()=>{if(card.isConnected)card.replaceWith(reminder(t,dialog))}
+  if(!c)card.append(el('small','Turn Expired'))
+  if(!actor?.isOwner || (!globalThis.game.user.isGM && (actor.type==='enemy'||globalThis.game.user.id!==t.assignee)))return card
+  const refresh=()=>{
+    if(!card.isConnected)return
+    const active=document.activeElement
+    const focused=card.contains(active) && active.matches('input')?active:null
+    const inputs=[...card.querySelectorAll('input')]
+    const next=reminder(t,dialog)
+    card.replaceWith(next)
+    if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
+  }
   card.addEventListener('mutts-turn-refresh',refresh)
   let displayed
   for(const [index,task] of (t.tasks??[]).entries()){
@@ -127,12 +137,12 @@ function reminder(t,dialog){
     displayed=doc
     const validate=()=>requireTurn(t,true)
     if(task.kind==='health'){
-      if(!currentScope(doc).state.defeated || locked(doc))continue
-      if(globalThis.game.messages.some(m=>m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)){
-        card.append(el('small','Health rolled · Review the recovery result in chat'))
-        continue
-      }
-      card.append(button('Roll '+doc.name+' Health',()=>{
+      const rolled=globalThis.game.messages.some(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)
+      if(!rolled && (!c || !currentScope(doc).state.defeated || locked(doc)))continue
+      const health=cardRow(taskKey+'/roll',doc.name+' · Defeated Health',rolled,rolled?'Rolled':'Roll Health')
+      card.append(health.node)
+      if(rolled){health.body.append(el('small','Health rolled · Review the recovery result on its roll card.'));continue}
+      health.body.append(button('Roll '+doc.name+' Health',()=>{
         validate()
         dialog?.close()
         rollDialog(actor,'Defeated Health',context=>{
@@ -147,19 +157,31 @@ function reminder(t,dialog){
           return combatant
         }})
       }))
-    }else card.append(taskControl(task,taskKey,validate,refresh))
+    }else card.append(taskControl(task,taskKey,validate,refresh,!c))
+  }
+  if(start)for(const [id,uuid] of Object.entries(actor.getFlag('mutts','turnEvents')?.[key]??{})){
+    const doc=globalThis.fromUuidSync(uuid),task=doc?.getFlag('mutts','cardPrompts')?.[id]
+    if(doc?.isOwner && task)card.append(el('small',doc.name),taskControl(task,id+'_event',()=>{},refresh))
   }
   if(start)for(const message of globalThis.game.messages){
-    const task=message.getFlag('mutts','effectTask')
+    const task=promptData(message,'effectTask')
     if(task?.turn!==awardKey(t)||!message.isContentVisible)continue
     const doc=globalThis.fromUuidSync(task.doc)
     if(doc?.isOwner){card.append(el('small',doc.name),taskControl(task,message.id+'_event',()=>{},refresh))}
   }
   const saved=actor.getFlag('mutts','appliedCards')?.[key]
-  if(saved){card.append(el('small',start?'AP Award Applied':'Excess AP Removed'));return card}
+  if(saved){
+    const applied=cardRow(key,start?'Stamina · Action Points':'Excess Action Points',true)
+    applied.body.append(receiptLine(actor,key));card.append(applied.node);return card
+  }
+  if(!c)return card
   if(start){
     if(!canRollStamina(c,t))return card
-    card.append(button('Roll Stamina for AP',async()=>{
+    const rolled=globalThis.game.messages.some(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.apTurn && awardKey(m.getFlag('mutts','rollCard').apTurn)===key)
+    const stamina=cardRow(key+'/roll','Stamina',rolled,rolled?'Rolled':'Roll for AP')
+    card.append(stamina.node)
+    if(rolled){stamina.body.append(el('small','Apply Action Points on the Stamina roll card.'));return card}
+    stamina.body.append(button('Roll Stamina for AP',async()=>{
       requireTurn(t)
       const existing=globalThis.game.messages.get(await stableId(awardKey(t)+'/roll'))
       if(existing){globalThis.ui.chat.scrollBottom();throw new Error('Stamina was already rolled. Apply the Action Points on its roll card.')}
@@ -172,8 +194,10 @@ function reminder(t,dialog){
   }else{
     if((c.parent?.getFlag('mutts','latestTurn')?.[c.id]??0)>t.round)return card
     const {ap,threshold,excess}=balance(actor)
-    card.append(el('p',ap+' AP · Threshold '+threshold+' · '+excess+' Excess'))
-    if(excess)card.append(button('Remove '+excess+' AP',async()=>{
+    const limit=cardRow(key,'Excess Action Points',false,excess+' AP')
+    card.append(limit.node)
+    limit.body.append(el('p',ap+' AP · Threshold '+threshold+' · '+excess+' Excess'))
+    if(excess)limit.body.append(button('Remove '+excess+' AP',async()=>{
       await applyResource(actor,'ap',-excess,key,true,()=>{
         requireTurn(t)
         if(balance(actor).excess!==excess){
@@ -181,8 +205,7 @@ function reminder(t,dialog){
           throw new Error('Action Points or the threshold changed. Review the current excess.')
         }
       })
-      dialog?.close()
-      card.replaceWith(reminder(t))
+      refresh()
     }))
   }
   return card
@@ -196,8 +219,7 @@ async function send(combat,c,round,type){
   const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id,tasks}
   const id=await stableId(awardKey(t)+'/'+type)
   if(globalThis.game.messages.has(id))return
-  const whisper=[...new Set([owner.id,...globalThis.game.users.filter(u=>u.isGM).map(u=>u.id)])]
-  await globalThis.ChatMessage.create({_id:id,whisper,content:reminder(t).outerHTML,flags:{mutts:{turnPrompt:t}}},{keepId:true})
+  await postPrompt(c.actor,id,'turnPrompt',t,owner.id)
 }
 
 export function registerTurns(){
@@ -241,7 +263,7 @@ export function registerTurns(){
   })
   Hooks.on('combatTurnChange',async(combat,previous,next)=>{
     for(const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')){
-      const prompt=game.messages.get(dialog.dataset.prompt)?.getFlag('mutts','turnPrompt')
+      const prompt=promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')
       if(prompt && !current(prompt))dialog.close()
     }
     if(!game.user.isActiveGM || !combat.started || !previous || !next || !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn)))return
@@ -253,7 +275,7 @@ export function registerTurns(){
     if(incoming)await begin(combat,incoming,round)
   })
   Hooks.on('createChatMessage',message=>{
-    const t=message.getFlag('mutts','turnPrompt')
+    const t=promptData(message,'turnPrompt')
     if(!t || game.user.id!==t.assignee || !current(t))return
     const dialog=sheetDialog(t.name+' · Turn '+(t.type==='start'?'Start':'End'))
     dialog.append(reminder(t,dialog),button('Later',()=>dialog.close()))
@@ -268,7 +290,7 @@ export function registerTurns(){
     dialog.show()
   })
   Hooks.on('renderChatMessageHTML',(message,element)=>{
-    const t=message.getFlag('mutts','turnPrompt')
+    const t=promptData(message,'turnPrompt')
     if(t && message.isContentVisible)element.querySelector('.message-content')?.replaceChildren(reminder(t))
   })
 }
@@ -291,9 +313,18 @@ async function notifyTask(doc,task,event){
   const id=await stableId(doc.uuid+'/'+event)
   if(globalThis.game.messages.has(id))return
   const owner=assignee(doc.actor??doc)
-  const whisper=[...new Set([owner?.id,...globalThis.game.users.filter(u=>u.isGM).map(u=>u.id)].filter(Boolean))]
-  await globalThis.ChatMessage.create({_id:id,whisper,content:el('b',task.label).outerHTML,
-    flags:{mutts:{effectTask:{...task,doc:doc.uuid}}},speaker:globalThis.ChatMessage.getSpeaker({actor:doc.actor??doc})},{keepId:true})
+  if(task.turn){
+    const source=globalThis.game.messages.get(await stableId(task.turn+'/start'))
+    const turn=promptData(source,'turnPrompt'),actor=turn && globalThis.fromUuidSync(turn.actor)
+    if(actor && turn.assignee===owner?.id){
+      if(doc.getFlag('mutts','cardPrompts')?.[id])return
+      const changes={['flags.mutts.cardPrompts.'+id]:{...task,doc:doc.uuid}}
+      const link={['flags.mutts.turnEvents.'+task.turn+'.'+id]:doc.uuid}
+      await globalThis.foundry.documents.modifyBatch(doc===actor?[documentUpdate(doc,{...changes,...link})]:[documentUpdate(doc,changes),documentUpdate(actor,link)])
+      return
+    }
+  }
+  await postPrompt(doc,id,'effectTask',{...task,doc:doc.uuid},owner?.id)
 }
 
 async function releaseControlled(combat,controller,event,turn){

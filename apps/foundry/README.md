@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.17 opens pending chat actions and turn prompts by default. Confirming a change folds that row into an inline receipt. Expand it to review the recipient and result. Recurring Damage and Regenerate each have their own Opposing Final DoS, signed Effect DoS Adjustment, and Damage Value preview. Private rolls retain their Foundry message mode. MUTTS delivers owner prompts and application results without automatic whispers.
+
 Version 0.15.16 marks a Defeated Enemy in the native Combat Tracker and on its token. When the GM advances out of Deployment, owners can roll their remaining [Deployment] Skills for 0 AP or pass. The GM reviews Enemies and participants without an active owner, then continues to the scheduled round. Use **Review Deployment** in the tracker to reopen a pending review.
 
 Foundry uses the published SRD Tag and condition catalogs. After a system update, existing Actors, Items, token overrides and Companion backups resolve official entries by stable ID. Opening a sheet reads the current rules without a world-wide rewrite. The sheet keeps player-entered bindings, current resources, and individual effect sources. Import previews identify unavailable official entries and bindings needing review.
@@ -88,7 +90,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 These sheets support Foundry v14 Build 370.
 
-- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. **Resolve Effects** on the resulting chat card opens the recipient and effect review.
+- Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. The chat card opens each proposed effect for recipient selection and review.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.
 - Use **Effects** to inspect active sources, apply Banes and Boons, reduce matching sources and adjust or enable individual sources.
 - **Independent** opens an embedded Skill’s own Combat, Expertise, Flaws, Effects, Build and Details. Drag its card to a scene or use **Place as Token** at the center of the current view. Opening the token returns to the same Independent. Its own Damage and conditions persist across placements.
@@ -127,7 +129,7 @@ Choose **Start Combat** in the tracker. Round 1 is Deployment. Answer **No** to 
 
 The active player owner receives **Roll Stamina for AP**. An Enemy or a character without an online owner prompts the active GM. The roll card lets the recipient review the award and apply it once. During that turn the sheet offers the same **Turn Action Points** roll, alongside ordinary Stamina checks. Independents act on their parent’s turn.
 
-When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The whisper remains available after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.
+When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The turn card remains available in chat after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.
 
 ### Paying for a Skill
 

@@ -3,6 +3,8 @@ import { registerFitName } from './fit-name.js'
 import { newArtwork } from './import-art.js'
 import { registerEnemyDefeat } from './enemy-defeat.js'
 import { registerDeployment } from './deployment.js'
+import {registerCardHistory} from './card-history.js'
+import {registerPromptVisibility} from './prompt-message.js'
 import { registerTurns } from './turns.js'
 import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
@@ -66,6 +68,8 @@ Hooks.once('init', () => {
   registerTokenBars()
   registerFitName()
   registerInitiative()
+  registerPromptVisibility()
+  registerCardHistory()
   registerTurns()
   registerEnemyDefeat()
   registerDeployment()
