@@ -54,6 +54,20 @@ export function addToCombat(source: Character, count: number) {
   })
 }
 
+export function removeFromCombat(enemy: CombatEnemy) {
+  return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
+    const read = store.get(enemy.id)
+    read.onsuccess = () => {
+      if (read.result && read.result.revision !== enemy.revision) {
+        abort(new CharacterChangedError(enemy.name + ' changed. Review its combat sheet before removing it.'))
+        return
+      }
+      store.delete(enemy.id)
+      done()
+    }
+  })
+}
+
 export function endCombat(expected: CombatEnemy[]) {
   return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
     const read = store.getAll()

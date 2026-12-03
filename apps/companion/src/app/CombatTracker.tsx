@@ -7,7 +7,7 @@ import type { PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { conditionCatalogKey, resolveCorePlay } from '../library/core'
-import { addToCombat, endCombat, listCombat } from '../storage/combat'
+import { addToCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
 import type { CombatEnemy } from '../storage/combat'
 import { combatStore } from '../storage/database'
 import { savePlay } from '../storage/characters'
@@ -44,7 +44,7 @@ export function AddToCombat({ source, disabled, track }: { source: Character; di
 
 type ChangePlay = (change: (state: PlayState) => PlayState, revision?: number) => Promise<void>
 
-function CombatRow({ row, change }: { row: CombatEnemy; change: ChangePlay }) {
+function CombatRow({ row, change, onRemove, busy }: { row: CombatEnemy; change: ChangePlay; onRemove: () => void; busy: boolean }) {
   const sheet = row.sheet!
   const { root } = resolveCorePlay(row.play ?? emptyPlay(), sheet)
   const stat = (id: 'health' | 'stamina') => modifiedTotal(sheetUniversalTotal(sheet, id), { id, universal: true }, root.effects, conditionCatalogKey)
@@ -58,7 +58,10 @@ function CombatRow({ row, change }: { row: CombatEnemy; change: ChangePlay }) {
         <SheetThumbnail art={sheet.art} name={row.name.replace(/ \d+$/u, '')} />
         <span>{row.name} <span aria-hidden="true">›</span></span>
       </a>
-      <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
+      <div className="combat-row-actions">
+        <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
+        <button type="button" className="secondary-button" disabled={busy} onClick={onRemove}>Remove</button>
+      </div>
     </header>
     <div><PlayNumber label="Damage Value" value={root.damage} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
       onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small>Defeat Threshold <strong>{thresholds.defeat ?? '—'}</strong></small></div>
@@ -105,6 +108,12 @@ export function CombatTracker({ path, library, track }: { path: string; library:
     skill.id === owner && skill.function === 'Independent') : undefined
   const edit = (enemy: CombatEnemy, change: Parameters<ChangePlay>[0], revision?: number, owner?: string) =>
     persist(() => savePlay(enemy.id, owner, change, revision, combatStore))
+  async function remove(enemy: CombatEnemy) {
+    if (!await confirmAction('Remove', `Remove ${enemy.name} from combat?`)) return
+    setBusy(true)
+    try { await persist(() => removeFromCombat(enemy)) }
+    catch { /* persist displays the storage error */ } finally { setBusy(false) }
+  }
   const base = combatHref + '/' + id
   return <>
     {error && <p className="notice" role="alert">{error}</p>}
@@ -134,7 +143,7 @@ export function CombatTracker({ path, library, track }: { path: string; library:
           </div>
         </form>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Enemy' : 'Enemies'}</span></div>
-        {rows.map(row => <CombatRow key={row.id} row={row} change={change => edit(row, change)} />)}
+        {rows.map(row => <CombatRow key={row.id} row={row} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{enemies.length ? 'No enemies in this encounter.' : 'Create an Enemy Sheet in Enemies to start an encounter.'}</p>}
         {!!rows.length && <footer className="sheet-footer"><button className="secondary-button" disabled={busy} onClick={async () => {
           if (!await confirmAction('End Scene/Combat', 'Remove all temporary enemy sheets from this encounter? Your library sheets are kept.')) return
