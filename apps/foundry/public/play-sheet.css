@@ -99,3 +99,7 @@
 .mutts-desk .stat-pair .improvement-check small {position:absolute;top:100%;font-size:9px}
 @container(max-width:660px){.mutts-desk .stat-pair{grid-template-columns:18px auto;padding-inline-start:5px}.mutts-desk .stat-pair .universal{min-width:36px}}
 @container(max-width:440px){.mutts-desk .identity:has(.stat-pair){flex-wrap:wrap}.mutts-desk .universals:has(.stat-pair){flex-basis:100%;justify-content:flex-end}}
+
+.mutts-deployment-prompt[open] {position:fixed; inset:0; margin:auto; height:fit-content; z-index:100000}
+.mutts-prompt .mutts-deployment-list {display:grid; gap:6px; max-height:65vh; overflow:auto}
+.mutts-prompt .mutts-deployment-list button {height:auto; min-height:28px; white-space:normal; overflow-wrap:anywhere}

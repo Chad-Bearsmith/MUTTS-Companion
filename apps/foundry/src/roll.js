@@ -1,5 +1,5 @@
 import {snapshotIdentity} from './roll-identity.js'
-import { preparePayment } from './payment.js'
+import { preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
@@ -32,7 +32,7 @@ export function cardData(snapshot,speaker,roller) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
-export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery) {
+export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
   const dialog = sheetDialog(untrained ? name : 'Roll '+name)
   const form=el('form')
   dialog.append(form)
@@ -42,6 +42,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const options=[['ordinary','Ordinary'],['other-target','Targeting Others']]
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
   const context=!untrained && choose(form,'Context',options)
+  if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const difficulty = field(form,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
   const combat = ['Action','Reaction'].includes(inspect('ordinary').profile?.fn)
@@ -87,7 +88,9 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       difficulty:difficulty.valueAsNumber, stunt:stunt ? -stunt.valueAsNumber : 0,
     }
     const turn=context?.value==='turn' && offeredTurn
-    const id=recovery?await stableId(recovery.key+'/roll'):turn && await stableId(awardKey(turn)+'/roll')
+    if(deployment)deployment.validate()
+    const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
+    const id=key && await stableId(key+'/roll')
     if(recovery){
       recovery.validate()
       if(globalThis.game.messages.has(id))throw new Error('Health has already been rolled for this turn.')
@@ -99,15 +102,16 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
     else if(stamina)snapshot.skipAP=true
-    await preparePayment(snapshot,(!turn && !recovery && !untrained)?casterCombats(roller.uuid):[])
+    const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
+    await preparePayment(snapshot,combats)
     if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor,...(roller.documentName==='Item' && {alias:roller.name})})
-    if(turn||recovery){
-      const combatant=turn?requireTurn(turn):recovery.validate()
+    if(turn||recovery||deployment){
+      const combatant=turn?requireTurn(turn):(deployment??recovery).validate()
       if(turn)snapshot.apTurn=turn
       if(recovery)snapshot.healthTurn={...recovery.turn,doc:roller.uuid,key:recovery.key}
       const data=await roll.toMessage({...cardData(snapshot,speaker,roller),_id:id},{create:false,...(combatant?.hidden && {messageMode:'gm'})})
-      const message=await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
+      const message=deployment?await postDeploymentRoll(roller,snapshot,id,data,deployment.combat.id):await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
       if(message && snapshot.critical && snapshot.improvement==='Unmarked'){
         await markCritical(markTarget,snapshot)
         await message.update({'flags.mutts.rollCard.improvement':snapshot.improvement,content:rollView(snapshot).outerHTML})

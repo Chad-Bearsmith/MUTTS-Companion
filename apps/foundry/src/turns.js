@@ -20,7 +20,7 @@ function participates(combat,c,round){
   const phase=phaseAt(combat,round)
   return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted?.includes(c.id))
 }
-function assignee(actor){
+export function assignee(actor){
   const {game}=globalThis
   const players=game.users.filter(u=>u.active&&!u.isGM&&actor.testUserPermission(u,'OWNER')).sort((a,b)=>a.id.localeCompare(b.id))
   return (actor.type==='enemy'?null:players.find(u=>u.character?.id===actor.id)??players[0])??game.users.activeGM

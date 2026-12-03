@@ -1,6 +1,8 @@
 import { actorBar, registerTokenBars } from './token-bars.js'
 import { registerFitName } from './fit-name.js'
 import { newArtwork } from './import-art.js'
+import { registerEnemyDefeat } from './enemy-defeat.js'
+import { registerDeployment } from './deployment.js'
 import { registerTurns } from './turns.js'
 import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
@@ -65,6 +67,8 @@ Hooks.once('init', () => {
   registerFitName()
   registerInitiative()
   registerTurns()
+  registerEnemyDefeat()
+  registerDeployment()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
     const Model = key === 'Actor' ? ActorModel : PortableModel
     for (const type of types) CONFIG[key].dataModels[type] = class extends Model {}

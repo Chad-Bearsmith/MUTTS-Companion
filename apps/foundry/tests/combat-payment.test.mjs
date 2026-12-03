@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {navigateSurprise, phaseAt, roundSchedule} from '../src/combat-phases.js'
-import {defaultPayment, preparePayment} from '../src/payment.js'
+import {canUseDeployment, defaultPayment, preparePayment} from '../src/payment.js'
 
 test('Combat Rounds · Deployment, optional Surprise, and native forward/backward navigation',()=>{
   const combat={getFlag:()=>roundSchedule(['b','d']),turns:['a','b','c','d','e'].map(id=>({id,actor:{}})),
@@ -54,4 +54,22 @@ test('Payment preselects a remaining Free Use before the first affordable AP poo
   assert.equal(defaultPayment([ap,{...free,disabled:true},paid]),ap)
   assert.equal(defaultPayment([ap,paid]),ap)
   assert.equal(defaultPayment([{...ap,disabled:true},{...free,disabled:true},paid]),undefined)
+})
+
+test('Deployment · a free use cannot survive a pass or be reopened by rewinding a completed round',()=>{
+  const flags={roundPhases:roundSchedule([])}, actorFlags={}
+  const combat={id:'fight',started:true,round:1,getFlag:(_,key)=>flags[key]}
+  const actor={getFlag:(_,key)=>actorFlags[key]}
+  assert.equal(canUseDeployment(combat,actor,'skill'),true)
+  actorFlags.deploymentUses={skill:true}
+  assert.equal(canUseDeployment(combat,actor,'skill'),false)
+  assert.equal(canUseDeployment(combat,actor,'second'),true)
+  actorFlags.deploymentPassed={fight:true}
+  assert.equal(canUseDeployment(combat,actor,'second'),false)
+  delete actorFlags.deploymentPassed
+  combat.round=2
+  assert.equal(canUseDeployment(combat,actor,'second'),false)
+  flags.deploymentReview='complete'
+  combat.round=1
+  assert.equal(canUseDeployment(combat,actor,'second'),false)
 })

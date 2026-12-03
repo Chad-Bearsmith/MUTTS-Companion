@@ -33,6 +33,12 @@ function pools(user){
   return [user.actor]
 }
 
+export function canUseDeployment(combat,root,claim){
+  return Boolean(combat?.started && phaseAt(combat,combat.round).mode==='deployment' &&
+    combat.getFlag('mutts','deploymentReview')!=='complete' &&
+    !root.getFlag('mutts','deploymentPassed')?.[combat.id] && !root.getFlag('mutts','deploymentUses')?.[claim])
+}
+
 function paymentChoices(user,roll){
   const p=roll.payment,root=user.actor??user
   const options=[]
@@ -49,7 +55,7 @@ function paymentChoices(user,roll){
   }
   for(const {combat,claim} of p.deployments??[]){
     const encounter=globalThis.game.combats.get(combat)
-    if(!encounter?.started || phaseAt(encounter,encounter.round).mode!=='deployment' || root.getFlag('mutts','deploymentUses')?.[claim])continue
+    if(!canUseDeployment(encounter,root,claim))continue
     options.push({id:'deploy/'+claim,claim,label:'Deployment · End of Round'+(p.deployments.length>1?' · '+encounter.name:''),
       receipt:'Used Deployment · 0 AP'})
   }
@@ -58,13 +64,13 @@ function paymentChoices(user,roll){
   return options
 }
 
-async function settle(user,roll,key,choice){
+async function settle(user,roll,key,choice,extraOperations=[]){
   const root=user.actor??user
   await commitReceipt(root,key,choice.receipt,()=>{
     if(!user.isOwner)throw new Error('Only an owner or GM can settle this cost.')
     const live=paymentChoices(user,roll).find(c=>c.id===choice.id)
     if(!live || live.disabled)throw new Error('This payment is unavailable. Review the current balance.')
-    const changes={},operations=[]
+    const changes={},operations=[...extraOperations]
     if(live.claim)changes['flags.mutts.deploymentUses.'+live.claim]=true
     if(live.doc || live.id==='free'){
       const doc=live.doc??user
@@ -81,6 +87,15 @@ async function settle(user,roll,key,choice){
     }
     return {changes,operations,value:live.receipt}
   },root.uuid,true)
+}
+
+// Commit the roll, the zero-AP payment, and its once-per-combat claim together.
+export async function postDeploymentRoll(user,roll,id,data,combatId){
+  const deployment=roll.payment?.deployments?.find(d=>d.combat===combatId)
+  const choice=deployment && paymentChoices(user,roll).find(c=>c.claim===deployment.claim)
+  if(!choice)throw new Error('This Deployment use is unavailable.')
+  await settle(user,roll,id+'_payment',choice,[{action:'create',documentName:'ChatMessage',keepId:true,data:[{...data,_id:id}]}])
+  return globalThis.game.messages.get(id)
 }
 
 export function defaultPayment(choices){

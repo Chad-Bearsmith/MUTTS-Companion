@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.16 marks a Defeated Enemy in the native Combat Tracker and on its token. When the GM advances out of Deployment, owners can roll their remaining [Deployment] Skills for 0 AP or pass. The GM reviews Enemies and participants without an active owner, then continues to the scheduled round. Use **Review Deployment** in the tracker to reopen a pending review.
+
 Foundry uses the published SRD Tag and condition catalogs. After a system update, existing Actors, Items, token overrides and Companion backups resolve official entries by stable ID. Opening a sheet reads the current rules without a world-wide rewrite. The sheet keeps player-entered bindings, current resources, and individual effect sources. Import previews identify unavailable official entries and bindings needing review.
 
 Shared Core or catalog changes on main trigger the Foundry packaging workflow. After tests pass, it publishes a new patch version, ZIP and public manifest together and verifies both downloads. GMs install it from Game Systems in Foundry Setup. The author editor’s publication review covers changes that also need gameplay code.

@@ -1,3 +1,4 @@
+import { reviewDeployment } from './deployment.js'
 import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
 import { initiativeScore } from './dice.ts'
@@ -118,6 +119,11 @@ export function registerInitiative() {
   const {CONFIG,Hooks,game,foundry} = globalThis
   class MuttsCombat extends CONFIG.Combat.documentClass {
     startCombat(){return startWithSchedule(this,()=>super.startCombat())}
+
+    async nextRound({finishDeployment = false} = {}) {
+      if (!finishDeployment && await reviewDeployment(this)) return this
+      return super.nextRound()
+    }
 
     _sortCombatants(a,b) {
       if (a.initiative == null || a.initiative !== b.initiative) return super._sortCombatants(a,b)
