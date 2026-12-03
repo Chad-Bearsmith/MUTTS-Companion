@@ -1,4 +1,4 @@
-import { conditions, publishedCore } from '@mutts/data'
+import { publishedConditions, publishedCore } from '@mutts/data'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import type { PlayState } from '@mutts/core/domain/play'
@@ -11,7 +11,7 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { resolvePassiveConditions } from './passive-conditions.ts'
 
 export const coreReference = loadReferencePack(publishedCore.manifest, publishedCore.tagFiles)
-export const coreConditions = loadConditionReference(conditions)
+export const coreConditions = loadConditionReference(publishedConditions)
 export const conditionPin = {
   packId: coreConditions.id, contentVersion: coreConditions.contentVersion, rulesRevision: coreConditions.rulesRevision,
 }

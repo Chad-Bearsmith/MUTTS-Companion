@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MUTTS · Rulebook Editor</title>
+<meta name="theme-color" content="#552935">
+<script>
+(() => {
+  const key = 'mutts-appearance';
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  function readPreference() {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch { /* Use System when storage is unavailable. */ }
+    return 'system';
+  }
+  let preference = readPreference();
+  function apply() {
+    const dark = preference === 'dark' || (preference === 'system' && system.matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#33262a' : '#552935';
+  }
+  apply();
+  system.addEventListener('change', apply);
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('appearance');
+    select.value = preference;
+    select.addEventListener('change', () => {
+      preference = select.value;
+      apply();
+      try { localStorage.setItem(key, preference); } catch { /* Keep this visit's choice. */ }
+    });
+    window.addEventListener('storage', event => {
+      if (event.key === key || event.key === null) {
+        preference = readPreference();
+        select.value = preference;
+        apply();
+      }
+    });
+  });
+})();
+</script>
+<style>
+:root{color-scheme:light;--wine:#552935;--ink:#2d2524;--muted:#675e58;--line:#d8cfc2;--paper:#fffdf7;--wash:#f1ece2;--gold:#886a3e;--serif:Georgia,'Times New Roman',serif}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,sans-serif}header{background:var(--masthead);color:#fff5e8;display:flex;align-items:center;gap:14px;padding:12px clamp(16px,4vw,60px)}header b{font:italic bold 29px var(--serif)}header>span{border-left:1px solid #b08d92;padding-left:14px}button,input,textarea,select{font:inherit}button,select{min-height:42px;cursor:pointer}button{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px 13px;color:var(--wine);font-weight:650}button:hover{border-color:var(--gold)}button:focus-visible,a:focus-visible,:is(input,select,textarea):focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.primary{background:var(--wine);border-color:var(--wine);color:var(--on-accent)}button:disabled{cursor:default;opacity:.55}.layout{max-width:1550px;margin:auto;display:grid;grid-template-columns:238px minmax(0,1fr);min-height:calc(100vh - 65px)}aside{background:var(--sidebar);border-inline-end:1px solid var(--line);padding:24px 14px}aside h2{font:600 22px var(--serif);margin:0 8px 14px}aside details{margin:3px 0}aside summary{cursor:pointer;color:var(--wine);padding:8px;font-weight:650}aside button{display:block;text-align:left;width:100%;background:transparent;border:0;color:var(--ink);font-weight:450;padding:6px 10px}aside details button{padding-left:25px;font-size:14px}aside button[aria-current=true]{color:var(--wine);background:var(--selected);font-weight:700}main{min-width:0;padding:27px clamp(16px,3vw,48px) 48px}.crumb,.kicker{font-size:12px;color:var(--muted)}.kicker{letter-spacing:.13em;font-weight:700;color:var(--wine)}h1,h2,h3,p{margin:0}h1{font:500 clamp(36px,4vw,57px)/1.14 var(--serif);margin:9px 0 12px}h2{font:500 28px/1.2 var(--serif)}h3{font:600 19px/1.3 var(--serif)}.bar,.actions,.modes{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.bar{justify-content:space-between;margin-bottom:15px}.modes{border-bottom:1px solid var(--line);gap:6px;margin-bottom:22px}.modes button{border:0;background:transparent;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}.modes .active{border-color:var(--wine);color:var(--wine)}.columns{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:18px;align-items:start}.panel,.folio{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:clamp(15px,2.1vw,30px);min-width:0}.folio{border-top:4px solid var(--wine)}.folio h2,.panel h2{margin:4px 0 14px}.folio p,.reader p{font:17px/1.58 var(--serif);margin:.65em 0}.tag-rule{border-block:1px solid var(--line);padding:12px 0;margin:15px 0}.cost{color:var(--wine);font-weight:700}label{display:block;font-weight:650;margin:.9em 0 .28em}input,textarea,select{width:100%;padding:9px;background:var(--field);border:1px solid var(--field-border);border-radius:4px;color:var(--ink)}textarea{resize:vertical;line-height:1.5}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hint,small,.status{font-size:13px;color:var(--muted)}.sub{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.example{background:var(--wash);padding:15px;border-radius:5px;margin-top:18px}.example input{width:74px}.example label{margin-top:5px}.example output{font-weight:700;color:var(--wine)}.reader{max-width:850px}.reader h2{margin:1.15em 0 .45em}.reader h3{margin:1.15em 0 .4em}.diff{margin:18px 0;padding-top:12px;border-top:1px solid var(--line)}.diff p{white-space:pre-wrap;overflow-wrap:anywhere}.diff .pair>div{background:var(--wash);padding:12px;border-radius:5px}.diff .pair>div+div{background:var(--draft-wash)}.message{color:var(--wine);font-weight:600}.message:empty{display:none}.status{min-height:1.5em}footer{margin-top:30px;color:var(--muted);font-size:12px}a{color:var(--wine)}[hidden]{display:none!important}.outline-toggle{display:none}dialog{color:var(--ink);border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:24px;width:min(460px,90vw)}dialog p{margin:.8em 0 1.2em}dialog::backdrop{background:#26161c70}.bar .actions{margin:4px 0}.reader select{max-width:420px}#review h3{margin:14px 0 8px}@media(max-width:1050px){.layout{grid-template-columns:190px minmax(0,1fr)}.columns{grid-template-columns:1fr 1fr;gap:12px}}@media(max-width:860px){.layout{display:block}aside{display:none;border-bottom:1px solid var(--line);padding:12px 18px}.layout.show aside{display:block}.outline-toggle{display:inline-flex}main{padding:16px}.columns{grid-template-columns:1fr 1fr}}@media(max-width:660px){.columns,.diff .pair{grid-template-columns:1fr}.bar{align-items:flex-start}header{padding:8px 12px;gap:8px}header>span{font-size:13px;padding-left:8px}h1{font-size:38px}button{min-height:44px}.modes{gap:0}.modes button{padding-inline:10px}.panel,.folio{padding:16px}.status{width:100%}}
+#sourceBody{overflow-wrap:anywhere}#sourceBody table{border-collapse:collapse;width:100%;margin:1em 0}#sourceBody th,#sourceBody td{padding:8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}#sourceBody th{background:var(--wash)}@media(max-width:660px){#sourceBody table{font-size:13px}#sourceBody th,#sourceBody td{padding:5px}}
+:root {
+  --canvas:#f8f5ee; --masthead:#552935; --sidebar:#f0ebe0; --selected:#e5d9cb;
+  --field:#fffefa; --field-border:#afa598; --on-accent:#fff; --draft-wash:#eaf0e6; --focus:#9c6c2d;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --canvas:#1e2020; --paper:#2b2a29; --field:#343230; --wash:#302f2d;
+  --ink:#f4efe6; --muted:#c4bbb0; --line:#56524c; --wine:#f0b1b3; --gold:#d5bb8d;
+  --masthead:#33262a; --sidebar:#262625; --selected:#4b3437; --field-border:#827e77;
+  --on-accent:#2b2021; --draft-wash:#30433a; --focus:#d5bb8d;
+}
+.appearance, header .outline-toggle {
+  align-items:center; gap:.3rem; font:650 .8rem/1.2 system-ui,sans-serif; color:inherit;
+}
+.appearance {display:flex; margin:0 0 0 auto; position:relative}
+.appearance select, header .outline-toggle {
+  width:auto; min-height:44px; padding:.3rem .15rem; font:inherit; color:inherit;
+  background:transparent; border:0;
+}
+.appearance select option {background:var(--paper); color:var(--ink)}
+header .outline-toggle {font:650 .8rem/1.2 system-ui,sans-serif; justify-content:center; min-width:44px}
+header svg {width:16px; height:16px; flex:none; color:#dfc6a5}
+header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
+@media(max-width:32rem) {
+  header {gap:6px; padding:2px 8px}
+  .appearance .control-caption {display:none}
+}
+@media(max-width:27rem) {
+  header {gap:4px}
+  header b {font-size:24px}
+  header>span {padding-left:6px}
+  .outline-toggle .control-caption {display:none}
+}
+</style></head><body>
+<header><b>MUTTS</b><span>Rulebook Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button class="outline-toggle" id="outlineToggle" aria-controls="outline" aria-expanded="false" aria-label="Contents" title="Contents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span class="control-caption">Contents</span></button></header>
+<style>
+.workspace {width:min(76rem,100%);margin:auto;display:grid;grid-template-columns:minmax(13rem,17rem) minmax(0,1fr);min-height:88vh}
+.workspace aside{padding:1rem;background:var(--sidebar);overflow:auto;max-height:90vh;position:sticky;top:0}
+.workspace main{padding:clamp(1rem,3vw,2.25rem);min-width:0;max-width:none}
+.workspace h1{font-size:clamp(1.7rem,4vw,2.5rem);margin:.25rem 0 .75rem}
+.workspace aside select,.workspace input,.workspace textarea,.workspace select{width:100%;margin:.25rem 0 .7rem}
+.workspace textarea{resize:vertical;font:400 1rem/1.55 system-ui,sans-serif}
+.workspace label{display:block;font-weight:650}
+.workspace nav button,.workspace summary,.workspace aside button {min-height:40px;text-align:left}
+.workspace nav button{display:block;width:100%;color:var(--ink);background:transparent;border:0;border-inline-start:2px solid var(--line);border-radius:0;padding:.35rem .6rem}
+.workspace nav button[aria-current]{background:var(--selected);border-color:var(--wine);font-weight:700}
+.workspace nav details>button{padding-left:1rem}.workspace summary{cursor:pointer;padding:.4rem .1rem}
+.row,.modes{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}.modes{border-bottom:1px solid var(--line);margin-bottom:1rem}
+.modes button{background:transparent;border:0;color:var(--ink);border-radius:0}.modes button[aria-pressed=true]{box-shadow:inset 0 -3px var(--wine);font-weight:bold}
+#state{font-size:.81rem;color:var(--muted);margin-left:auto}
+#bodyText{min-height:38vh}.workspace details{margin:.25rem 0}.workspace .operations{margin-top:1.5rem;border-top:1px solid var(--line)}
+#content article{max-width:66ch;overflow-wrap:anywhere}#content article p{white-space:pre-line}
+#content pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--wash);padding:.65rem}
+#notice:not(:empty){padding:.65rem;border-left:3px solid var(--gold);background:var(--wash)}
+.workspace aside label,#crumb{font-size:.82rem;color:var(--muted)}.workspace aside nav{margin:.65rem 0}
+#manage{margin-top:.8rem}.workspace button{min-height:42px}button:disabled{opacity:.55}#create{width:min(26rem,94vw);padding:1rem}#create label{display:grid;margin-bottom:.6rem}#create::backdrop{background:#17121580}
+@media(max-width:860px){.workspace{display:block}.workspace aside{display:none;position:static;max-height:65vh}.workspace.show aside{display:block}header .outline-toggle{display:inline-flex}.workspace main{padding:1rem}#state{width:100%;margin:0 0 .35rem}}
+</style>
+<div id="layout" class="workspace"><aside id="outline">
+<label>Contents<select id="group"><option value="chapters">Rulebook</option><option value="tags">Tag Library</option><option value="conditions">Banes &amp; Boons</option></select></label>
+<label>Find an Entry<input id="find" type="search" autocomplete="off"></label><nav id="entries" aria-label="Entries"></nav>
+<button id="add">New Chapter</button></aside>
+<main><div id="crumb"></div><h1 id="title">Rulebook Editor</h1>
+<div class="modes" id="modes"><button data-mode="edit">Edit</button><button data-mode="preview">Preview</button><button data-mode="review">Review &amp; Publish</button><span role="status" id="state">Opening…</span></div>
+<p id="notice" role="alert"></p><div id="content"></div>
+<details class="operations"><summary>Draft Options</summary><div class="row"><button id="export">Export Draft</button><button id="import">Import Draft</button><button id="reload">Reload Saved Draft</button><button id="restore">Restore Published Version</button></div></details>
+<input hidden type="file" id="file" accept="application/json,.json"></main></div>
+<dialog id="create"><form method="dialog"><h2 id="createTitle">New Entry</h2>
+<label>Name<input id="newName" required maxlength="120"></label><label id="templateLabel">Type<select id="template"></select></label>
+<div class="row"><button value="cancel" formnovalidate>Cancel</button><button value="create">Create</button></div></form></dialog>
+<script type="module" src="/author.js"></script></body></html>

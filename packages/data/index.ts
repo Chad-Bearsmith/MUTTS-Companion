@@ -1,7 +1,11 @@
 import { officialCharges } from './charges.ts'
 export { officialCharges }
 export { default as manifest } from './manifest.json' with { type: 'json' }
-export { default as conditions } from './conditions/reference.json' with { type: 'json' }
+import baselineConditions from './conditions/reference.json' with { type: 'json' }
+import release from './releases/srd.json' with { type: 'json' }
+import { chapters, chapterSections, releasePin } from './rulebook.ts'
+import type { ReferenceTag } from '../core/src/library/reference.ts'
+import type { ConditionDefinition } from '../core/src/library/condition-reference.ts'
 import functionTags from './tags/function.json' with { type: 'json' }
 import triggerTags from './tags/trigger.json' with { type: 'json' }
 import oppositionTags from './tags/opposition.json' with { type: 'json' }
@@ -42,11 +46,37 @@ export const tagFiles = {
   'tags/reward-independent.json': rewardIndependentTags,
 }
 
-// Consumers opt into author publications when they support historical sheet pins.
+export const baselineTagFiles = {
+  ...tagFiles,
+  'tags/restriction.json': restrictionTags.map(tag => tag.id === 'restriction.charges' ? officialCharges.definition : tag),
+}
+
+const editedTags = release.tags as Record<string, { file: string; definition: ReferenceTag }>
+const editedConditions = release.conditions as Record<string, ConditionDefinition>
+
+// The category introductions and condition guidance are authored in their SRD chapters.
+const sections: Record<string, string> = { ...officialCharges.manifest.sections }
+const conditionChapter = chapters.find(chapter => chapter.id === 'banes-boons')
+for (const chapter of chapters.filter(c => ['skill-tags', 'flaw-tags', 'wealth-rewards'].includes(c.id))) {
+  for (const section of chapterSections(chapter)) {
+    if (section.level !== 2) continue
+    const qualified = chapter.title + ' → ' + section.title
+    const key = qualified in sections ? qualified : chapter.id === 'skill-tags' ? section.title : ''
+    if (key in sections && section.paragraphs.length) sections[key] = section.paragraphs.join('\n\n')
+  }
+}
+
 export const publishedCore = {
-  manifest: officialCharges.manifest,
-  tagFiles: {
-    ...tagFiles,
-    'tags/restriction.json': restrictionTags.map(tag => tag.id === 'restriction.charges' ? officialCharges.definition : tag),
-  },
+  manifest: { ...officialCharges.manifest, ...releasePin, sections },
+  tagFiles: Object.fromEntries(Object.entries(baselineTagFiles).map(([file, records]) => [file, [
+    ...records.map(tag => editedTags[tag.id]?.definition ?? tag),
+    ...Object.values(editedTags).filter(tag => tag.file === file && !records.some(r => r.id === tag.definition.id)).map(tag => tag.definition),
+  ]])),
+}
+const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.map(p => p.replace(/^• /, ''))
+export { baselineConditions as conditions }
+export const publishedConditions = {
+  ...baselineConditions, ...releasePin, rules: guidance?.length ? guidance : baselineConditions.rules,
+  conditions: [...baselineConditions.conditions.map(c => editedConditions[c.id] ?? c),
+    ...Object.values(editedConditions).filter(c => !baselineConditions.conditions.some(old => old.id === c.id))],
 }

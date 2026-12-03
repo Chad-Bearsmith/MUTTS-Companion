@@ -18,7 +18,7 @@ interface Route {
 }
 
 function isLookup(hash: string) {
-  return hash === '#/srd' || /^#\/srd-preview(?:\/[a-z0-9-]+)?$/.test(hash) || systemPages.some(page => page.href === hash.split('?')[0])
+  return /^#\/srd(?:\/[a-z0-9-]+){0,2}$/.test(hash) || systemPages.some(page => page.href === hash.split('?')[0])
 }
 
 function editorPath(hash: string) {
@@ -26,6 +26,7 @@ function editorPath(hash: string) {
 }
 
 function sheetLocation(hash: string) {
+  if (/^#\/srd-preview(?:\/[a-z0-9-]+)?$/.test(hash)) return hash.replace('#/srd-preview', '#/srd/damage-defeat')
   if (hash === '#/help') return '#/system'
   return hash.replace(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build\/profile$/, '$1/details')
 }

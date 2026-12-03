@@ -1,0 +1,300 @@
+const by = id => document.getElementById(id);
+const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
+const action = (label, fn) => { const button = el('button', label); button.onclick = fn; return button; };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let draft, catalog, published, revision, sha, saved, timer, saving, conflict = false, busy = false;
+let group = 'chapters', selected, mode = 'edit', advancedInvalid = false;
+const dirty = () => !!draft && !same(draft, saved);
+const note = message => { by('notice').textContent = message; };
+const status = message => { by('state').textContent = message; };
+async function api(path, method = 'GET', body) {
+  const res = await fetch(path, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  if (!res.headers.get('Content-Type')?.includes('application/json')) throw Error('Sign in again to open your private draft.');
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(Error(data.error || 'Request failed.'), { status: res.status });
+  return data;
+}
+function accept(state) {
+  ({ draft, published, revision, sha } = state);
+  saved = structuredClone(draft);
+  conflict = sha !== published.sha;
+  note(conflict ? 'The repository has a newer publication. Export your work before restoring the published version.' : '');
+  status(conflict ? 'Review needed' : 'Saved');
+}
+function changed() {
+  clearTimeout(timer);
+  if (advancedInvalid) return;
+  status(conflict ? 'Review needed' : 'Unsaved edits');
+  timer = setTimeout(save, 550);
+}
+async function save() {
+  if (saving) { await saving; return; }
+  if (!dirty() || conflict || busy || advancedInvalid) return;
+  const snapshot = structuredClone(draft);
+  saving = (async () => {
+    try {
+      status('Saving…');
+      const response = await api('/api/book', 'PUT', { sha, revision, draft: snapshot });
+      revision = response.revision; saved = snapshot; note(''); status('Saved');
+    } catch (error) {
+      conflict = error.status === 409;
+      note(error.message); status('Unsaved edits');
+    }
+  })();
+  await saving; saving = null;
+  if (!same(draft, snapshot) && !conflict) changed();
+}
+const entries = () => group === 'chapters' ? draft.chapters : Object.values({ ...catalog[group], ...draft[group] })
+  .map(v => v.definition || v).sort((a,b) => a.label.localeCompare(b.label));
+const entry = () => entries().find(item => item.id === selected);
+function nav() {
+  const root = by('entries'), all = entries(), query = by('find').value.trim().toLowerCase();
+  root.replaceChildren();
+  function button(item) {
+    const b = action(item.title || item.label, () => {
+      if (advancedInvalid) return note('Correct the highlighted field before leaving this entry.');
+      selected = item.id; mode = mode === 'preview' ? mode : 'edit'; render();
+      by('layout').classList.remove('show'); by('outlineToggle').setAttribute('aria-expanded','false');
+      window.scrollTo(0,0);
+    });
+    if (item.id === selected) b.setAttribute('aria-current','page');
+    return b;
+  }
+  if (group === 'chapters' && !query) {
+    for (const parent of all.filter(c => !c.parent)) {
+      const children = all.filter(c => c.parent === parent.id);
+      if (!children.length) { root.append(button(parent)); continue; }
+      const folder = el('details');
+      folder.open = selected === parent.id || children.some(c => c.id === selected);
+      folder.append(el('summary', parent.title), button(parent), ...children.map(button)); root.append(folder);
+    }
+  } else {
+    for (const item of all.filter(x => (x.label || x.title).toLowerCase().includes(query))) root.append(button(item));
+  }
+  by('add').textContent = group === 'chapters' ? 'New Chapter' : group === 'tags' ? 'New Tag' : 'New Condition';
+}
+function field(box, caption, value, update, { multiline = false, choices, id, rows } = {}) {
+  const label = el('label', caption);
+  const input = el(choices ? 'select' : multiline ? 'textarea' : 'input');
+  if (choices) for (const [key, name] of choices) input.add(new Option(name, key));
+  if (rows) input.rows = rows;
+  if (id) input.id = id;
+  input.value = value ?? '';
+  input.oninput = () => update(input.value, input);
+  label.append(input); box.append(label); return input;
+}
+function preview(box, body) {
+  const article = el('article');
+  let list;
+  const inline = (node, text) => { for (const part of text.split(/(\*\*[^*]+\*\*)/g)) node.append(part.startsWith('**') && part.endsWith('**') ? el('strong', part.slice(2,-2)) : document.createTextNode(part)); };
+  for (const block of body.split(/\n\s*\n/)) {
+    const heading = /^(#{1,3}) (.+)$/.exec(block);
+    if (/^(?:\*\*)?• /.test(block)) {
+      if (!list) { list = el('ul'); article.append(list); }
+      const li = el('li'); inline(li,block.replace('• ','')); list.append(li);
+    } else {
+      list = null; const node = el(heading ? 'h'+heading[1].length : 'p'); inline(node, heading ? heading[2] : block); article.append(node);
+    }
+  }
+  box.append(article);
+}
+function chapterEditor(box, item) {
+  const sections = item.body.split(/\n\s*\n(?=#{1,3} )/);
+  let part = -1;
+  const body = field(box, 'Chapter Text', item.body, text => {
+    if (part < 0) item.body = text;
+    else { sections[part] = text; item.body = sections.join('\n\n'); }
+    changed();
+  }, { multiline:true, id:'bodyText', rows:16 });
+  if (sections.length > 1) {
+    const label = el('label','Edit Section'), select = el('select');
+    function options() {
+      select.replaceChildren(new Option('Whole Chapter', '-1'));
+      sections.forEach((text, index) => select.add(new Option(text.split('\n')[0].replace(/^#{1,3} /,''), index)));
+      select.value = String(part);
+    }
+    options();
+    select.onchange = () => {
+      if (part < 0) sections.splice(0, sections.length, ...item.body.split(/\n\s*\n(?=#{1,3} )/));
+      part = Number(select.value);
+      if (part >= sections.length) part = -1;
+      body.value = part < 0 ? item.body : sections[part];
+      body.scrollTop = 0; options();
+    };
+    label.append(select); box.prepend(label);
+  }
+  const controls = el('details'); controls.append(el('summary','Chapter Settings')); box.append(controls);
+  field(controls,'Contents Title',item.title, value => {
+    const marker = '# ' + item.title + '\n';
+    if (item.body.startsWith(marker)) { item.body = '# '+ value + item.body.slice(marker.length-1); if(part < 0) body.value = item.body; else { sections[0] = sections[0].replace(marker, '# '+value+'\n'); body.value = sections[part]; } }
+    item.title = value; by('title').textContent = value; nav(); changed();
+  });
+  if (!draft.chapters.some(c => c.parent === item.id)) field(controls, 'Parent Chapter', item.parent || '', value => { item.parent = value || null; nav(); changed(); },
+    { choices:[['','Top Level'],...draft.chapters.filter(c => c.parent === null && c.id !== item.id).map(c => [c.id,c.title])] });
+  const row = el('div'); row.className = 'row';
+  for (const [caption,delta] of [['Move Up',-1],['Move Down',1]]) {
+    const siblings = draft.chapters.filter(c => c.parent === item.parent);
+    const other = siblings[siblings.indexOf(item)+delta];
+    const b = action(caption, () => { const a=draft.chapters.indexOf(item), b=draft.chapters.indexOf(other); [draft.chapters[a],draft.chapters[b]]=[other,item]; changed();render(); });
+    b.disabled = !other; row.append(b);
+  }
+  const remove = action('Remove Chapter', () => {
+    if (!confirm('Remove this chapter from your private draft?')) return;
+    draft.chapters = draft.chapters.filter(c=>c.id!==item.id); selected=draft.chapters[0].id; changed(); render();
+  });
+  remove.disabled = draft.chapters.length === 1 || draft.chapters.some(c=>c.parent===item.id);
+  row.append(remove); controls.append(row);
+}
+function sourceRecord() { return draft[group][selected] || catalog[group][selected]; }
+function store(record) {
+  if (same(record,catalog[group][selected])) delete draft[group][selected];
+  else draft[group][selected] = record;
+  changed();
+}
+function libraryEditor(box) {
+  const record = structuredClone(sourceRecord()), item = record.definition || record;
+  field(box,'Name',item.label,value => { item.label=value; store(record); by('title').textContent=value; nav(); });
+  field(box,'Rule Text',item.ruleText,value => { item.ruleText=value; store(record); },{multiline:true,rows:5});
+  if (record.definition) {
+    const price = item.cost;
+    field(box,'Cost Type',price.kind,value => { item.cost=value==='inherent'?{kind:value}:value==='fixed'?{kind:value,unit:price.unit||'BP',amount:0}:{kind:value,unit:price.unit||'BP',expression:'N'};store(record);render(); },
+      {choices:[['fixed','Fixed'],['formula','Formula'],['inherent','Inherent']]});
+    if(price.kind!=='inherent') {
+      field(box,price.kind==='fixed'?'Cost':'Cost Formula',price.amount??price.expression,value => { if(price.kind==='fixed')price.amount=value.trim()?Number(value):null;else price.expression=value;store(record); });
+      field(box,'Points',price.unit,value=>{price.unit=value;store(record);},{choices:[['BP','BP'],['Flaw Points','Flaw Points']]});
+    }
+    for (const parameter of item.parameters.filter(p=>p.kind==='integer')) {
+      for (const key of ['minimum','maximum']) field(box,parameter.name+' '+(key==='minimum'?'Minimum':'Maximum'),parameter[key],value=>{parameter[key]=value.trim()?Number(value):null;store(record);});
+    }
+    const details=el('details'); details.append(el('summary','Definition Settings'));box.append(details);
+    const raw=field(details,'Structured Definition',JSON.stringify(item,null,2),(value,input)=>{
+      try {const next=JSON.parse(value); if(next.id!==selected)throw Error('Keep the stable ID.');record.definition=next;store(record);advancedInvalid=false;input.setCustomValidity('');changed();}
+      catch(e){advancedInvalid=true;input.setCustomValidity(e.message);status('Check definition');}
+    },{multiline:true,rows:14});
+    details.ontoggle=()=>{if(details.open && !advancedInvalid)raw.value=JSON.stringify(record.definition,null,2);else if(!details.open && !advancedInvalid && record.definition!==item)render();};
+  }
+}
+function changes() {
+  const rows=[], old=published.draft;
+  const oldIds=old.chapters.map(c=>c.id), newIds=draft.chapters.map(c=>c.id);
+  if(!same(oldIds,newIds))rows.push(['Chapter Order',old.chapters.map(c=>c.title).join('\n'),draft.chapters.map(c=>c.title).join('\n')]);
+  for(const id of new Set([...oldIds,...newIds])){
+    const before=old.chapters.find(c=>c.id===id), after=draft.chapters.find(c=>c.id===id);
+    for(const k of ['title','parent','body'])if(before?.[k]!==after?.[k])rows.push([(after?.title||before.title)+' · '+({title:'Title',parent:'Parent',body:'Text'})[k],before?.[k],after?.[k]]);
+  }
+  for(const key of ['tags','conditions']) for(const id of new Set([...Object.keys(old[key]),...Object.keys(draft[key])])){
+    const before=old[key][id]||catalog[key][id],after=draft[key][id]||catalog[key][id];
+    const left=before?.definition||before||{},right=after?.definition||after||{};
+    for(const k of new Set([...Object.keys(left),...Object.keys(right)]))if(!same(left[k],right[k]))rows.push([(right.label||left.label)+' · '+k,left[k],right[k]]);
+  }
+  return rows;
+}
+function review(box) {
+  const rows=changes();
+  if(!rows.length){box.append(el('p','Your draft matches the published rulebook.'));return;}
+  for(const [name,left,right] of rows) {
+    const details=el('details');details.append(el('summary',name));
+    for(const [label,value] of [['Published',left],['Draft',right]])details.append(el('b',label),el('pre',typeof value==='string'?value:JSON.stringify(value,null,2)||'—'));
+    box.append(details);
+  }
+  const publish=action('Publish Changes',async()=>{
+    await save();
+    if(dirty()||conflict||busy)return note('Save the latest draft before publishing.');
+    if(!confirm('Publish these reviewed changes to the shared MUTTS rules on GitHub?'))return;
+    await locked(async()=>{accept(await api('/api/publish','POST',{revision}));render();status('Published');});
+  });
+  publish.disabled=conflict;box.append(publish);
+}
+function render(){
+  by('group').value=group;
+  if(!entry())selected=entries()[0]?.id;
+  nav();
+  const item=entry(),box=by('content');box.replaceChildren();
+  by('crumb').textContent=mode==='review'?'Author Workspace':by('group').selectedOptions[0].text;
+  by('title').textContent=mode==='review'?'Review Changes':item?.title||item?.label||'Rulebook';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  if(mode==='review')return review(box);
+  if(!item)return;
+  if(mode==='preview'){
+    if(item.cost)box.append(el('p',item.cost.kind==='inherent'?'Inherent':String(item.cost.amount??item.cost.expression)+' '+item.cost.unit));
+    preview(box,item.body||item.ruleText);
+    const rate=item.id==='restriction.charges' && /^-\(\(11-N\)×(\d+)\)$/.exec(item.cost?.expression||'');
+    const bounds=item.parameters?.find(p=>p.name==='N'&&p.kind==='integer');
+    if(rate && bounds && Number.isInteger(bounds.minimum) && Number.isInteger(bounds.maximum)){
+      const sample=el('details');sample.append(el('summary','Preview Charges'));box.append(sample);
+      const result=el('p');let n=bounds.minimum,remaining=n;
+      const update=()=>{result.textContent=((n-11)*Number(rate[1]))+' BP · '+remaining+' of '+n+' Charges';use.disabled=remaining<=0;reset.disabled=remaining===n;};
+      const use=action('Use Charge',()=>{remaining--;update();}),reset=action('Reset',()=>{remaining=n;update();});
+      field(sample,'N',n,value=>{const next=Number(value);if(!Number.isInteger(next)||next<bounds.minimum||next>bounds.maximum){result.textContent='Enter N from '+bounds.minimum+' to '+bounds.maximum+'.';use.disabled=reset.disabled=true;return;}n=remaining=next;update();});
+      sample.append(result,use,reset);update();
+    }
+    return;
+  }
+  if(group==='chapters')chapterEditor(box,item);else libraryEditor(box);
+}
+async function locked(fn){
+  if(busy)return;busy=true;by('layout').inert=true;
+  try{await fn();}catch(e){note(e.message);}finally{busy=false;by('layout').inert=false;}
+}
+async function open(){const state=await api('/api/book');accept(state);render();}
+by('group').onchange=()=>{if(advancedInvalid){by('group').value=group;return note('Correct the definition before switching.');}group=by('group').value;by('find').value='';selected=null;mode='edit';render();};
+by('find').oninput=nav;
+by('outlineToggle').onclick=()=>by('outlineToggle').setAttribute('aria-expanded',String(by('layout').classList.toggle('show')));
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(!draft||advancedInvalid)return;mode=b.dataset.mode;render();};
+by('add').onclick=()=>{
+  if(advancedInvalid || !draft)return;
+  const title=group==='chapters'?'New Chapter':group==='tags'?'New Tag':'New Condition';
+  by('createTitle').textContent=title;by('newName').value='';
+  const select=by('template');select.replaceChildren();
+  by('templateLabel').hidden=group==='chapters';
+  if(group==='conditions'){
+    for(const kind of ['Bane','Boon'])select.add(new Option(kind,kind));
+    select.value=entry()?.kind||'Bane';
+  }else if(group==='tags'){
+    const files=[...new Set(Object.values(catalog.tags).map(v=>v.file))];
+    for(const file of files){
+      const label=file.slice(5,-5).split('-').map(word=>word[0].toUpperCase()+word.slice(1)).join(' ');
+      select.add(new Option(label,file));
+    }
+    select.value=sourceRecord()?.file||files[0];
+  }
+  by('create').returnValue='';by('create').showModal();by('newName').focus();
+};
+by('create').onclose=()=>{
+  if(by('create').returnValue!=='create')return;
+  const label=by('newName').value.trim();if(!label)return;
+  const chosen=by('template').value;
+  const slug=label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'entry';
+  let record,prefix='';
+  if(group==='tags'){
+    const template=Object.values(catalog.tags).find(v=>v.file===chosen);
+    const base=template.definition;
+    prefix=base.id.split('.')[0]+'.';
+    record={file:chosen,definition:{category:base.category,contexts:[...base.contexts],functions:null,section:base.section,
+      parameters:[],cost:base.cost.kind==='inherent'?{kind:'inherent'}:{kind:'fixed',unit:base.cost.unit,amount:0}}};
+  }else if(group==='conditions'){prefix='condition.'+chosen.toLowerCase()+'.';record={kind:chosen};}
+  const stem=prefix+(/^[a-z]/.test(slug)||group==='chapters'?slug:'entry-'+slug);
+  let id=stem;for(let n=2;entries().some(c=>c.id===id);n++)id=stem+'-'+n;
+  if(group==='chapters')draft.chapters.push({id,title:label,parent:null,body:'# '+label});
+  else{Object.assign(record.definition||record,{id,label,ruleText:''});draft[group][id]=record;}
+  selected=id;mode='edit';by('find').value='';by('layout').classList.remove('show');render();changed();
+};
+by('export').onclick=()=>{if(!draft)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'mutts-rulebook-draft/1',draft},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mutts-rulebook-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+by('reload').onclick=()=>{if((!dirty()&&!advancedInvalid)||confirm('Replace local edits with the saved draft?'))locked(async()=>{if(saving)await saving;await open();advancedInvalid=false;});};
+by('restore').onclick=()=>{if(!draft||!confirm('Replace your private draft with the published version?'))return;locked(async()=>{if(saving)await saving;await api('/api/restore','POST',{revision});advancedInvalid=false;await open();});};
+by('import').onclick=()=>by('file').click();
+by('file').onchange=()=>locked(async()=>{
+  const file=by('file').files[0];by('file').value='';if(!file)return;
+  const backup=JSON.parse(await file.text());if(backup.format!=='mutts-rulebook-draft/1')throw Error('Choose a MUTTS rulebook draft.');
+  if(!confirm('Replace the saved private draft with this file?'))return;
+  if(saving)await saving;
+  await api('/api/book','PUT',{revision,sha,draft:backup.draft});advancedInvalid=false;await open();
+});
+window.addEventListener('beforeunload',event=>{if(dirty()||advancedInvalid)event.preventDefault();});
+window.addEventListener('online',()=>{if(dirty()&&!conflict)save();});
+window.addEventListener('focus',async()=>{
+  if(!draft||busy||saving||dirty()||advancedInvalid)return;
+  const was=revision;
+  try{const state=await api('/api/book');if(was===revision&&!dirty()&&!advancedInvalid&&!busy&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
+});
+await locked(async()=>{catalog=await api('/api/catalog');await open();});

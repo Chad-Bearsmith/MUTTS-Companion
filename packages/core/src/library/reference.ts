@@ -1,3 +1,4 @@
+import { releasePin } from '../../../data/rulebook.ts'
 import { officialCharges } from '../../../data/charges.ts'
 import { tagDisplayName } from '../domain/bound-name.ts'
 import { skillFunctions, tagCategories } from '../domain/sheet.ts'
@@ -147,8 +148,8 @@ export type ReferencePack = ReturnType<typeof loadReferencePack>
 
 export function isPublishedCore(pack: ReferencePack) {
   const { id, contentVersion, rulesRevision } = pack.manifest
-  return id === officialCharges.manifest.id && contentVersion === officialCharges.manifest.contentVersion
-    && rulesRevision === officialCharges.manifest.rulesRevision
+  const current = releasePin ?? officialCharges.manifest
+  return id === officialCharges.manifest.id && contentVersion === current.contentVersion && rulesRevision === current.rulesRevision
 }
 
 export function findLinkedTag(pack: ReferencePack, tag: ManualTag) {

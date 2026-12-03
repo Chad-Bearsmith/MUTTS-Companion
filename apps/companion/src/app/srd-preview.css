@@ -27,3 +27,10 @@
 .srd-dialog input {width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.3rem;padding:.45rem;font:inherit}
 .srd-hit {display:grid;gap:.22rem;padding:.6rem 0;border-top:1px solid var(--line);text-decoration:none}.srd-hit small,.srd-hit span {color:var(--muted)}.srd-hit span {font-size:.88rem}
 @media(max-width:44rem){.srd-spread {display:block}.srd-outline,.srd-tools>span {display:none}.srd-tools .srd-menu {display:inline-flex}.srd-prose {border:0;padding:1rem}.srd-prose section {font-size:.96rem}}
+.srd-outline nav {margin-top:.75rem}
+.srd-preview nav summary {cursor:pointer;min-height:44px;padding:.6rem .25rem;font-weight:650}
+.srd-preview nav details>div {margin-inline-start:.7rem}
+.srd-sections {margin-inline-start:.65rem}
+.srd-preview .srd-sections a {font-size:.82rem}
+.srd-prose {overflow-wrap:anywhere}
+.srd-prose p {white-space:pre-line}

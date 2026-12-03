@@ -113,7 +113,7 @@ test('a simple character reopens after browser restart with pending Improvement 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
     await page.getByRole('link', { name: 'SRD', exact: true }).click()
-    await expect(page.getByRole('main', { name: 'SRD' })).toBeEmpty()
+    await expect(page.getByRole('main', { name: 'SRD' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
   } finally {
     await context.close()
     await rm(profile, { force: true, recursive: true })

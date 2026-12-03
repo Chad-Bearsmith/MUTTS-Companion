@@ -26,7 +26,7 @@ import { BuildLoadBoundary } from './BuildLoadBoundary'
 import { useCompanionRoute } from './use-companion-route'
 import { OfflineStatus } from './OfflineStatus'
 
-const SrdPreview = lazy(() => import('./SrdPreview'))
+const SrdReader = lazy(() => import('./SrdReader'))
 const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
 const characterRoute = '#/character/'
 
@@ -123,11 +123,10 @@ export function App() {
   const currentRoute = useCompanionRoute(draftPending)
   const [pageHash, query] = currentRoute.hash.split('?')
   const params = new URLSearchParams(query)
-  const preview = /^#\/srd-preview(?:\/[a-z0-9-]+)?$/.test(pageHash)
+  const srd = /^#\/srd(?:\/[a-z0-9-]+){0,2}$/.test(pageHash)
   const reader = params.get('reader')
-  const srdHref = preview ? currentRoute.hash : reader && /^[a-z0-9-]+$/.test(reader) ? '#/srd-preview/' + reader : '#/srd'
+  const srdHref = srd ? currentRoute.hash : reader && /^[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(reader) ? '#/srd/' + reader : '#/srd'
   const systemPage = systemPages.find(({ href }) => href === pageHash)?.href
-  const srd = preview || currentRoute.hash === '#/srd'
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
@@ -301,8 +300,7 @@ export function App() {
           updateLibrary(result.records)
         }} />
       </main>}
-      {preview && <Suspense fallback={<p role="status">Opening SRD…</p>}><SrdPreview hash={currentRoute.hash} /></Suspense>}
-      {srd && !preview && <main id="srd-page" aria-label="SRD" tabIndex={-1} className="layout" />}
+      {srd && <Suspense fallback={<p role="status">Opening SRD…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
       <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
         {activeId && (isIndependentRoute || !canOpen) && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">

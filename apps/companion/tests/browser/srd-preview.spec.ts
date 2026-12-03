@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import chapter from '../../src/app/damage-and-defeat.preview.json' with { type: 'json' }
+import chapter from './damage-and-defeat.fixture.json' with { type: 'json' }
 
 test('mobile SRD preview searches, follows an official entry, and returns to the passage offline', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 720 })
@@ -17,10 +17,10 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Contents' }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Defeat Threshold', exact: true }).click()
-  await expect(page).toHaveURL(/srd-preview\/defeat-threshold$/)
+  await expect(page).toHaveURL(/srd\/damage-defeat\/defeat-threshold$/)
   await page.getByRole('button', { name: 'Search Rules' }).click()
   await page.getByRole('searchbox').fill('recovery skills')
-  await page.getByRole('dialog').getByRole('link', { name: /Using Recovery Skills/ }).click()
+  await page.getByRole('dialog').getByRole('link', { name: /^Using Recovery Skills/ }).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
   const tag = article.getByRole('link', { name: '[Regenerate]', exact: true }).first()
   await tag.scrollIntoViewIfNeeded()
@@ -34,5 +34,5 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(readingPosition, 0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.goto('/#/srd')
-  await expect(page.getByRole('main', { name: 'SRD', exact: true })).toBeEmpty()
+  await expect(page.getByRole('main', { name: 'SRD', exact: true }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
 })

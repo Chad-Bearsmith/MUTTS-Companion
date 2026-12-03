@@ -1,0 +1,134 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SheetIcon } from './SheetIcon'
+import { chapters, chapterSections } from '@mutts/data/rulebook'
+import { coreReference } from '../library/core'
+import './srd-preview.css'
+
+const reader = '#/srd'
+const book = chapters.map(chapter => ({ ...chapter, sections: chapterSections(chapter) }))
+const positions = new Map<string, number>()
+const targets = new Map<string, string>()
+for (const tag of coreReference.tags) {
+  if (!targets.has(tag.label)) targets.set(tag.label, tag.id)
+}
+const href = (chapter: string, section?: string) => reader + '/' + chapter + (section ? '/' + section : '')
+function inline(text: string, from: string) {
+  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\])/g).map((part, i) => {
+    if (part.startsWith('**')) return <strong key={i}>{inline(part.slice(2, -2), from)}</strong>
+    const target = part.startsWith('[') && targets.get(part.slice(1, -1))
+    if (target) return <a key={i} href={'#/system?entry=' + target + '&reader=' + encodeURIComponent(from)}>{part}</a>
+    if (part.includes('Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License')) return <a key={i} href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{part}</a>
+    return part
+  })
+}
+
+function Paragraphs({ paragraphs, from }: { paragraphs: string[]; from: string }) {
+  const blocks = []
+  for (let i = 0; i < paragraphs.length; i++) {
+    const text = paragraphs[i]
+    if (/^(?:\*\*)?• /.test(text)) {
+      const bullets = []
+      for (; i < paragraphs.length && /^(?:\*\*)?• /.test(paragraphs[i]); i++) {
+        bullets.push(<li key={i}>{inline(paragraphs[i].replace('• ', ''), from)}</li>)
+      }
+      blocks.push(<ul key={'list-' + i}>{bullets}</ul>)
+      i--
+    } else blocks.push(<p key={i} className={text.startsWith('**Defeat Threshold =') ? 'srd-formula' : undefined}>{inline(text, from)}</p>)
+  }
+  return <>{blocks}</>
+}
+
+export default function SrdReader({ hash }: { hash: string }) {
+  const [, , chapterId, sectionId] = hash.split('/')
+  const chapter = book.find(entry => entry.id === chapterId) ?? book[0]
+  const { sections } = chapter
+  const slug = sectionId || sections[0].id
+  const [active, setActive] = useState(slug)
+  const [panel, setPanel] = useState<'contents' | 'search' | null>(null)
+  const [query, setQuery] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (panel) { dialog.current?.showModal(); if (panel === 'search') field.current?.focus() }
+    else dialog.current?.close()
+  }, [panel])
+  useLayoutEffect(() => {
+    const previous = positions.get(hash)
+    let restored = false
+    function remember() {
+      if (!restored || location.hash !== hash) return
+      positions.set(hash, window.scrollY)
+      positions.set(href(chapter.id, sectionId), window.scrollY)
+
+      const last = sections.filter(s => (document.getElementById('srd-' + s.id)?.getBoundingClientRect().top ?? Infinity) < 120).at(-1)
+      setActive(last?.id ?? sections[0].id)
+    }
+    const frame = requestAnimationFrame(() => {
+      if (previous !== undefined) window.scrollTo(0, previous)
+      else if (slug !== sections[0].id) document.getElementById('srd-' + slug)?.scrollIntoView()
+      else window.scrollTo(0, 0)
+      restored = true
+      remember()
+    })
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', remember) }
+  }, [hash, slug, sections, chapter.id, sectionId])
+
+  function jump(next: string, id?: string) {
+    setPanel(null)
+    positions.delete(next)
+    if (next === hash) {
+      if (id) document.getElementById('srd-' + id)?.scrollIntoView()
+      else window.scrollTo(0, 0)
+    }
+  }
+  const chapterLink = (entry: typeof chapter) => <div key={entry.id}>
+    <a href={href(entry.id)} aria-current={entry === chapter ? 'page' : undefined} onClick={() => jump(href(entry.id))}>{entry.title}</a>
+    {entry === chapter && <div className="srd-sections">{sections.filter(s => s.level > 1).map(s =>
+      <a key={s.id} className={'srd-depth-' + s.level} href={href(entry.id, s.id)} aria-current={s.id === active ? 'location' : undefined}
+        onClick={() => jump(href(entry.id, s.id), s.id)}>{s.title}</a>)}</div>}
+  </div>
+  const outline = <nav aria-label="Rulebook Chapters">{book.filter(c => !c.parent).map(parent => {
+    const children = book.filter(c => c.parent === parent.id)
+    return children.length ? <details key={parent.id} open={parent === chapter || parent.id === chapter.parent}>
+      <summary>{parent.title}</summary>{chapterLink(parent)}{children.map(chapterLink)}
+    </details> : chapterLink(parent)
+  })}</nav>
+  const term = query.trim().toLowerCase()
+  const hits = term ? book.flatMap(entry => entry.sections.flatMap((s, i) => {
+    const prose = s.paragraphs.join(' ').replace(/\*\*|• /g, '')
+    const at = prose.toLowerCase().indexOf(term)
+    if (!s.title.toLowerCase().includes(term) && at < 0 && (i || !entry.title.toLowerCase().includes(term))) return []
+    const start = Math.max(0, at - 35)
+    return [{ chapter: entry, section: s, excerpt: (start ? '…' : '') + prose.slice(start, start + 120) + (start + 120 < prose.length ? '…' : '') }]
+  })) : []
+  const origin = chapter.id + (sectionId ? '/' + sectionId : '')
+  function heading(title: string, level: number) {
+    const catalog = chapter.id === 'banes-boons' && ['Banes', 'Boons'].includes(title) ? '#/system/conditions'
+      : ['skill-tags', 'flaw-tags', 'wealth-rewards'].includes(chapter.id) && level === 2 && title.endsWith('Tags') ? '#/system' : null
+    return catalog ? <a href={catalog + '?reader=' + encodeURIComponent(origin)}>{title}</a> : title
+  }
+  return <main id="srd-page" tabIndex={-1} className="srd-preview" aria-label="SRD">
+    <div className="srd-tools">
+      <span><SheetIcon name="Rulebook" /> Rules Document</span>
+      <button className="srd-menu" onClick={() => setPanel('contents')}><SheetIcon name="Library" /> Contents</button>
+      <button onClick={() => setPanel('search')}><SheetIcon name="Search" /> Search Rules</button>
+    </div>
+    <div className="srd-spread">
+      <aside className="srd-outline"><h2>Contents</h2>{outline}</aside>
+      <article className="srd-prose">
+        {sections.map((section) => <section key={section.id} id={'srd-' + section.id}>
+          {section.level === 1 ? <h1>{section.title}</h1> : section.level === 3 ? <h3>{section.title}</h3> : section.level === 2 ? <h2>{heading(section.title, section.level)}</h2> : null}
+          <Paragraphs paragraphs={section.paragraphs} from={origin} />
+        </section>)}
+      </article>
+    </div>
+    <dialog ref={dialog} className="srd-dialog" aria-label={panel === 'search' ? 'Search Rules' : 'Contents'} onClose={() => setPanel(null)}>
+      <header><h2>{panel === 'search' ? 'Search Rules' : 'Contents'}</h2><button onClick={() => setPanel(null)}>Close</button></header>
+      {panel === 'contents' ? <>{outline}</> : <><label>Search the Rulebook<input ref={field} type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+        {term && <p role="status">{hits.length ? hits.length + (hits.length === 1 ? ' section' : ' sections') : 'No matching sections'}</p>}
+        {hits.map(hit => <a key={hit.chapter.id + '/' + hit.section.id} className="srd-hit" href={href(hit.chapter.id, hit.section.id)} onClick={() => jump(href(hit.chapter.id, hit.section.id), hit.section.id)}>
+          <strong>{hit.section.title || hit.chapter.title}</strong><small>{hit.chapter.title}</small><span>{hit.excerpt}</span></a>)}</>}
+    </dialog>
+  </main>
+}
