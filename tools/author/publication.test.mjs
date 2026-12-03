@@ -33,9 +33,18 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
   const get = (path, cookie = '') => mf.dispatchFetch(origin + path, { headers:{ cookie }, redirect:'manual' });
   const cookie = res => res.headers.get('set-cookie').split(';')[0];
   try {
-    const manifest = await (await get('/manifest.webmanifest')).json();
+    const install = await get('/manifest.webmanifest');
+    assert.equal(install.headers.get('Cache-Control'), 'no-cache');
+    const manifest = await install.json();
     assert.equal(manifest.name, 'MUTTS Editor');
     assert.equal(manifest.short_name, 'MUTTS Editor');
+    function checkEditorNames(html) {
+      assert.match(html, /<title>MUTTS Rulebook Editor<\/title>/);
+      assert.match(html, /name="apple-mobile-web-app-title" content="MUTTS Editor"/);
+    }
+    const setup = await (await get('/')).text();
+    assert.match(setup, /<h1>Set Up the Rulebook Editor<\/h1>/);
+    checkEditorNames(setup);
     assert.equal((await get('/api/book')).status, 401);
     for (const path of ['/preview', '/preview.js', '/preview.css']) assert.equal((await get(path)).status, 401);
     for (const [start, finish] of [['setup','registered'],['login','callback']]) {
@@ -44,6 +53,11 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal(res.status, 303);
       if (finish !== 'callback') continue;
       const session = res.headers.get('set-cookie').match(/__Host-mutts-session=[^;]+/)[0];
+      const signIn = await (await get('/')).text();
+      assert.match(signIn, /<h1>Rulebook Editor<\/h1>/);
+      checkEditorNames(signIn);
+      const editor = await (await get('/', session)).text();
+      checkEditorNames(editor);
       const post = (path, method, body, site = origin) => mf.dispatchFetch(origin + path, {
         method, headers:{ cookie:session, Origin:site, 'Content-Type':'application/json' }, body:JSON.stringify(body),
       });

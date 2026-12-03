@@ -39,7 +39,7 @@ export function mobileAsset(path, method) {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
   return new Response(method === 'HEAD' ? null : asset.body, { headers: {
-    'Content-Type': asset.type, 'Cache-Control': 'public, max-age=3600',
+    'Content-Type': asset.type, 'Cache-Control': path === '/manifest.webmanifest' ? 'no-cache' : 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
   } });
 }
