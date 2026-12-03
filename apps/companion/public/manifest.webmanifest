@@ -2,7 +2,7 @@
   "id": "./",
   "name": "MUTTS Companion",
   "short_name": "MUTTS",
-  "description": "Your local MUTTS character library.",
+  "description": "MUTTS - Modular Universal Tag-based Tabletop System: Companion & SRD.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
