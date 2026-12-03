@@ -20,8 +20,8 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     expect(create!.y + create!.height).toBeLessThanOrEqual(library!.y)
   }
   const mainNav = page.getByRole('navigation', { name: 'Companion' })
-  await expect(mainNav.getByRole('link')).toHaveCount(2)
-  await expect(mainNav.getByRole('link', { name: 'Reference', exact: true })).toHaveAttribute('href', '#/system')
+  await expect(mainNav.getByRole('link')).toHaveCount(3)
+  await expect(mainNav.getByRole('link', { name: 'Reference & Tools', exact: true })).toHaveAttribute('href', '#/system')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
     const footerLayout = await page.locator('.library-backups').evaluate((footer) => {

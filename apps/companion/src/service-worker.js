@@ -12,6 +12,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(cacheName)
       .then((cache) => cache.addAll([...assets].map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
       .catch(async (error) => {
         await caches.delete(cacheName)
         throw error
@@ -31,7 +32,6 @@ async function releaseUnusedCaches() {
 }
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'MUTTS_UPDATE') event.waitUntil(self.skipWaiting())
   if (event.data === 'MUTTS_CLIENT_READY') event.waitUntil(releaseUnusedCaches())
 })
 

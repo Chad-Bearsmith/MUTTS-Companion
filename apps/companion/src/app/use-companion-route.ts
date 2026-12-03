@@ -18,7 +18,7 @@ interface Route {
 }
 
 function isLookup(hash: string) {
-  return systemPages.some(page => page.href === hash)
+  return hash === '#/srd' || systemPages.some(page => page.href === hash)
 }
 
 function editorPath(hash: string) {
@@ -26,11 +26,16 @@ function editorPath(hash: string) {
 }
 
 function sheetLocation(hash: string) {
+  if (hash === '#/help') return '#/system'
   return hash.replace(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build\/profile$/, '$1/details')
 }
 
 export function useCompanionRoute(draft: RefObject<boolean>) {
-  const [route, setRoute] = useState<Route>(() => ({ hash: sheetLocation(location.hash || '#/') }))
+  const [route, setRoute] = useState<Route>(() => {
+    const hash = sheetLocation(location.hash || '#/')
+    const from = history.state?.sheetLookupFrom
+    return { hash, lookupFrom: isLookup(hash) && typeof from?.hash === 'string' ? from : undefined }
+  })
 
   useEffect(() => {
     if (location.hash && sheetLocation(location.hash) !== location.hash) history.replaceState(history.state, '', sheetLocation(location.hash))
@@ -67,7 +72,9 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       if (hash !== requested) history.replaceState(history.state, '', hash)
       const place = { hash: from, scroll: window.scrollY }
       if (lookup) {
-        setRoute({ hash, lookupFrom: route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current }), editFrom: route.editFrom })
+        const lookupFrom = route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current })
+        if (lookupFrom) history.replaceState({ ...history.state, sheetLookupFrom: { hash: lookupFrom.hash, scroll: lookupFrom.scroll } }, '')
+        setRoute({ hash, lookupFrom, editFrom: route.editFrom })
         return
       }
       if (returning) {

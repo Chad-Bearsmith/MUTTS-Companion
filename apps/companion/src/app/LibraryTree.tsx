@@ -233,7 +233,7 @@ export function LibraryTree({ tab, sheets, folders, sheetActions, onSave, onDirt
 
   function renderPrompt() {
     if (!prompt) return null
-    return <form ref={promptForm} tabIndex={-1} className="sheet-fields library-prompt" aria-label={promptTitle} onSubmit={confirm}>
+    return <form data-update-pending ref={promptForm} tabIndex={-1} className="sheet-fields library-prompt" aria-label={promptTitle} onSubmit={confirm}>
       <h3>{promptTitle}</h3>
       {prompt.action === 'add' || prompt.action === 'rename' ? <label>Folder Name
         <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />

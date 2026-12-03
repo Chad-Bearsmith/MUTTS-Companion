@@ -27,7 +27,7 @@ function NumberInput({ label, value, onChange, onClear, onStep, disabled, min = 
     onStep?.(delta)
   }
   return (
-    <div className="play-number">
+    <div className="play-number" data-update-pending={invalid || undefined}>
       <label className="number-heading" htmlFor={id}>{label}</label>
       <div className={onStep ? 'play-stepper' : undefined}>
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}

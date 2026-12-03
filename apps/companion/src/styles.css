@@ -53,15 +53,6 @@ button:disabled { cursor: wait; opacity: .75; }
 .brand img { border-radius: .6rem; }
 .brand-secondary { font-weight: 500; }
 
-.offline-status {
-  color: var(--muted);
-  max-width: 14rem;
-  font-size: .8125rem;
-  text-align: right;
-}
-
-.offline-status[data-state="ready"] { color: #305642; }
-.update-button { padding-inline: .6rem; }
 .layout { padding-block: clamp(2rem, 7vw, 4rem) 2rem; }
 
 h1 {

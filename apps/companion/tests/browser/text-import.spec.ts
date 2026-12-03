@@ -5,7 +5,7 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
   await page.getByRole('link', { name: 'Tools', exact: true }).click()
   await page.getByLabel('Choose TXT files').setInputFiles([
     { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
@@ -41,7 +41,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
   await page.getByRole('link', { name: 'Tools', exact: true }).click()
   await page.getByLabel('Choose TXT files').setInputFiles({
     name: 'Minotaur.txt', mimeType: 'text/plain', buffer: Buffer.from(`Minotaur [D Rank]

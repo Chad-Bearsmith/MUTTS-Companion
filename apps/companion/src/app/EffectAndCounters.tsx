@@ -273,7 +273,7 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
     setVariable('')
   }
 
-  return <form ref={form} id={id} aria-label={`Add ${kind}`} onSubmit={add} className="condition-form sheet-fields">
+  return <form data-update-pending ref={form} id={id} aria-label={`Add ${kind}`} onSubmit={add} className="condition-form sheet-fields">
     {!choice ? <>
       <div className="condition-choice-head"><h3 tabIndex={-1}>Choose a {kind}</h3>
         <button type="button" className="secondary-button" onClick={() => choose('manual')}>Custom {kind}</button></div>

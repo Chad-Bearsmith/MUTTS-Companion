@@ -106,7 +106,7 @@ export function TextImport({ onImport }: TextImportProps) {
     } finally { lock.current = false; setBusy(false) }
   }
 
-  return <section className="panel sheet-fields text-import" aria-labelledby="import-title">
+  return <section data-update-pending={busy || files.length > 0 || undefined} className="panel sheet-fields text-import" aria-labelledby="import-title">
     <h2 id="import-title">Import TXT Sheets</h2>
     <label className="secondary-button import-picker">Choose TXT files<input type="file" multiple accept=".txt,text/plain" disabled={busy} onChange={e => {
       const picked = Array.from(e.currentTarget.files ?? [])

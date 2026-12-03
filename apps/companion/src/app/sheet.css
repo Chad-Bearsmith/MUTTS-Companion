@@ -1,6 +1,6 @@
 .site-header {background:var(--masthead);color:#fffcf6}
 .header-inner {max-width:70rem;min-height:3rem;padding-block:.15rem}
-.site-header .brand,.site-header .offline-status,.site-header .offline-status[data-state=ready] {color:inherit}
+.site-header .brand {color:inherit}
 .brand img {width:27px;height:27px}
 .brand>span {white-space:nowrap;font:italic bold 1.35rem Georgia,serif}
 .brand .brand-secondary {font:normal .9rem system-ui;border-left:1px solid #af9093;margin-left:.55rem;padding-left:.55rem}

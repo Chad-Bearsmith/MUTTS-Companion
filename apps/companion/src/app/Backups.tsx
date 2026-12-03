@@ -162,7 +162,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
   }
 
   return (
-    <section className="panel backups" aria-labelledby="backups-title">
+    <section data-update-pending={busy || preview ? true : undefined} className="panel backups" aria-labelledby="backups-title">
       <h2 id="backups-title">Backups</h2>
       <p className="sheet-note">Sheets are saved in this browser. Export a backup before clearing site data.</p>
       <div className="backup-workflows"><section><h3>Export</h3><p>Save sheets and folders in one file.</p>

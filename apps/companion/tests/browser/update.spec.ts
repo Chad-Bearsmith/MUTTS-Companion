@@ -11,7 +11,7 @@ const contentTypes: Record<string, string> = {
   '.png': 'image/png',
 }
 
-test('Update refreshes the requesting tab offline and protects Build drafts on the Pages subpath', async ({ page, context }) => {
+test('Automatic update refreshes clean tabs offline and protects Build drafts on the Pages subpath', async ({ page, context }) => {
   test.slow()
   const output = resolve('dist')
   const files = new Map<string, Buffer>()
@@ -79,35 +79,23 @@ test('Update refreshes the requesting tab offline and protects Build drafts on t
     const oldWorker = context.serviceWorkers()[0]
     updated = true
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update().then(() => {}))
-    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
-    await expect(status).toHaveText('Update')
-    await expect(page.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
-    await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
-
-    const waitingWorker = context.serviceWorkers().find((worker) => worker !== oldWorker)
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0)
+    await expect(oldPlayTab.locator('html')).toHaveAttribute('data-test-shell', 'updated')
+    const waitingWorker = context.serviceWorkers().find(worker => worker !== oldWorker)
     if (!waitingWorker) throw new Error('The updated worker was not installed.')
-    const editorUpdate = editor.getByRole('button', { name: 'Update', exact: true })
-    await expect(editorUpdate).toBeDisabled()
-    await expect(editor.locator('.offline-status')).toHaveText('Update')
-    await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
-
     await context.setOffline(true)
-    await page.getByRole('button', { name: 'Update', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(status).toBeHidden()
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')
-    const oldChunk = oldPlayTab.waitForResponse(response => response.url().endsWith(oldBuild))
     await oldPlayTab.getByRole('link', { name: 'Build', exact: true }).click()
-    expect((await oldChunk).fromServiceWorker()).toBe(true)
     await expect(oldPlayTab.getByRole('button', { name: 'Save Sheet', exact: true })).toBeDisabled()
     await oldPlayTab.close()
 
     await editor.getByRole('button', { name: 'Save Sheet' }).click()
     await expect(editor.getByRole('heading', { name: 'Ilex', exact: true })).toBeVisible()
-    await editorUpdate.click()
     await expect(editor.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')
     await editor.getByRole('link', { name: 'Combat', exact: true }).click()

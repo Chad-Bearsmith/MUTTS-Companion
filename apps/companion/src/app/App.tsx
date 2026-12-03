@@ -66,7 +66,7 @@ function NewCharacterForm({ type, onSave, onCancel }: { type?: SheetType; onCanc
   }
 
   return (
-    <form onSubmit={submit} aria-busy={saving} className="name-form">
+    <form data-update-pending={name || saving ? true : undefined} onSubmit={submit} aria-busy={saving} className="name-form">
       <h2>{opened ? `New ${label}` : `Create Your First ${label}`}</h2>
       <label htmlFor="character-name">{label} Name</label>
       <div className="name-fields">
@@ -103,7 +103,6 @@ export function App() {
   const [sheetDirty, setSheetDirty] = useState(false)
   const draftPending = useRef(false)
   const pendingSaves = useRef(0)
-  const [writePending, setWritePending] = useState(false)
   const onDirtyChange = useCallback((dirty: boolean) => {
     draftPending.current = dirty
     setSheetDirty(dirty)
@@ -122,6 +121,7 @@ export function App() {
   }, [])
   const currentRoute = useCompanionRoute(draftPending)
   const systemPage = systemPages.find(({ href }) => href === currentRoute.hash)?.href
+  const srd = currentRoute.hash === '#/srd'
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
@@ -157,18 +157,19 @@ export function App() {
   }, [loadAttempt])
 
   useEffect(() => {
-    if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
+    if (srd) document.getElementById('srd-page')?.focus({ preventScroll: true })
+    else if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
     else if (ready) heading.current?.focus()
-  }, [activeId, independentId, systemPage, editing, ready])
+  }, [activeId, independentId, systemPage, srd, editing, ready])
 
   useEffect(() => {
     const tabName = isIndependentRoute ? independentMode : route
     const section = tabName ? tabName.charAt(0).toUpperCase() + tabName.slice(1) : 'Combat'
     const name = independent?.name ?? active?.name
-    const title = systemPage ? systemPages.find(page => page.href === systemPage)?.label
+    const title = srd ? 'SRD' : systemPage ? systemPages.find(page => page.href === systemPage)?.label
       : name ? section + ' · ' + name : 'Sheet Library'
     document.title = title + ' · MUTTS Companion'
-  }, [systemPage, route, isIndependentRoute, independentMode, independent, active])
+  }, [srd, systemPage, route, isIndependentRoute, independentMode, independent, active])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -197,12 +198,10 @@ export function App() {
 
   async function trackSave<T>(operation: () => Promise<T>): Promise<T> {
     pendingSaves.current += 1
-    setWritePending(true)
     try {
       return await operation()
     } finally {
       pendingSaves.current -= 1
-      setWritePending(pendingSaves.current > 0)
     }
   }
 
@@ -277,24 +276,27 @@ export function App() {
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </a>
-          <OfflineStatus blocked={sheetDirty || writePending} updateBlockReason={updateBlockReason} />
+          <AppearanceControl />
+          <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div>{[
-            { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage },
-            { href: '#/system', label: 'Reference', icon: 'Expertise', active: !!systemPage },
+            { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
+            { href: '#/system', label: 'Reference & Tools', icon: 'Expertise', active: !!systemPage },
+            { href: '#/srd', label: 'SRD', icon: 'Rulebook', active: srd },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
-            <SheetIcon name={item.icon} />{item.label}</a>)}<AppearanceControl /></div>
+            <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
       {systemPage && <main className="layout app-desk">
-        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
+        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference &amp; Tools</h1>
         <SystemReference page={systemPage} onImport={async records => {
           const result = await trackSave(() => restoreBackup(records.map(character => ({ character }))))
           updateLibrary(result.records)
         }} />
       </main>}
-      <main hidden={Boolean(systemPage)} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
+      {srd && <main id="srd-page" aria-label="SRD" tabIndex={-1} className="layout" />}
+      <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
         {activeId && (isIndependentRoute || !canOpen) && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}

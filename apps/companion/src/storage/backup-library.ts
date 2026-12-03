@@ -1,3 +1,4 @@
+import { refreshOfficialRules } from '../library/current-rules'
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder } from '../domain/library-folders'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
@@ -15,7 +16,7 @@ function readLibrary(transaction: IDBTransaction, ready: (library: BackupLibrary
   const characters = transaction.objectStore(characterStore).getAll()
   const folders = transaction.objectStore(folderStore).getAll()
   // Requests in an IndexedDB transaction finish in submission order.
-  folders.onsuccess = () => ready({ characters: characters.result, folders: folders.result })
+  folders.onsuccess = () => ready({ characters: (characters.result as Character[]).map(refreshOfficialRules), folders: folders.result })
 }
 
 export function readBackupLibrary(): Promise<BackupLibrary> {
@@ -71,7 +72,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
         const restored: Character[] = []
         const store = transaction.objectStore(characterStore)
         for (const { character, existing, replace, copyName } of entries) {
-          const { placement, ...rest } = character
+          const { placement, ...rest } = refreshOfficialRules(structuredClone(character))
           const nextPlacement = placement ? { ...placement, folderId: placement.folderId ? remap.get(placement.folderId) ?? placement.folderId : null } :
             replace && sheetTypeKey(existing?.sheet?.sheetType) === sheetTypeKey(character.sheet.sheetType) ? existing?.placement : undefined
           const saved = { ...rest, ...(nextPlacement && { placement: nextPlacement }) }

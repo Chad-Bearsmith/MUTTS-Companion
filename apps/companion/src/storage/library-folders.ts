@@ -1,3 +1,4 @@
+import { refreshOfficialRules } from '../library/current-rules'
 import type { Character } from '@mutts/core/domain/character'
 import { libraryNodes } from '../domain/library-folders'
 import type { LibraryFolder, LibraryNode } from '../domain/library-folders'
@@ -26,7 +27,7 @@ export function saveOrganization(
 
     sheets.onsuccess = () => {
       const allFolders = folders.result as LibraryFolder[]
-      const allSheets = sheets.result as Character[]
+      const allSheets = (sheets.result as Character[]).map(refreshOfficialRules)
       const currentNodes = libraryNodes(allFolders, allSheets, tab)
       const prior = new Map(before.map((node) => [node.id, node]))
       const stale = new CharacterChangedError('This library changed in another tab. Cancel Organize or reopen the folder controls to try again.')

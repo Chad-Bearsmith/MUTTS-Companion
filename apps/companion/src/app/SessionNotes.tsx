@@ -89,7 +89,7 @@ export function SessionNotes({ id, saved, save }: {
     void persist()
   }
 
-  return <div className="session-notes">
+  return <div className="session-notes" data-update-pending={text !== saved || undefined}>
     <label>Session Notes<textarea value={text} maxLength={20000} onChange={event => change(event.currentTarget.value)} /></label>
     {message && <small role="status">{message}</small>}
     {conflict !== null && <div className="panel"><h3>Saved notes from the other tab</h3>

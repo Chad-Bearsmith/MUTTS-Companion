@@ -1,3 +1,4 @@
+import { refreshOfficialRules } from '../library/current-rules'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
 import type { Character } from '@mutts/core/domain/character'
 import { isEnemy, sheetTypeKey } from '@mutts/core/domain/sheet-type'
@@ -19,14 +20,14 @@ export class CharacterChangedError extends Error {}
 export function getCharacter(id: string): Promise<Character | undefined> {
   return transact<Character | undefined>(characterStore, 'readonly', (store, done) => {
     const request = store.get(id)
-    request.onsuccess = () => done(request.result)
+    request.onsuccess = () => done(request.result && refreshOfficialRules(request.result))
   })
 }
 
 export function listCharacters(): Promise<Character[]> {
   return transact<Character[]>(characterStore, 'readonly', (store, done) => {
     const request = store.getAll()
-    request.onsuccess = () => done(request.result)
+    request.onsuccess = () => done((request.result as Character[]).map(refreshOfficialRules))
   })
 }
 
@@ -59,7 +60,7 @@ function changeCharacter<T>(
         return
       }
       try {
-        done(change(saved, store))
+        done(change(refreshOfficialRules(saved), store))
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Could not save the character.'))
       }
@@ -190,7 +191,7 @@ export function savePlay(
         abort(new CharacterChangedError('This sheet changed in another tab. Review the updated sheet before confirming cleanup.'))
         return
       }
-      const record = saved
+      const record = refreshOfficialRules(saved)
       const { revision, sheet = emptySheet() } = record
       try {
         const character = { ...record, play: applyPlayChange(record.play ?? emptyPlay(), sheet, change),

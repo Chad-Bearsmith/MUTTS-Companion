@@ -1,3 +1,4 @@
+import { manifest as originalCore, officialCharges } from '@mutts/data'
 import { openSheetActions } from './sheet-actions'
 import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
@@ -8,7 +9,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
   async function expectSingleLineTitle(name: string) {
     const title = page.getByRole('heading', { name, level: 1, exact: true })
     await expect(title).toBeVisible()
@@ -19,13 +20,13 @@ test('System searches and filters the versioned Tag reference offline at phone w
     })
     expect(textFits).toBe(true)
   }
-  await expectSingleLineTitle('Reference')
+  await expectSingleLineTitle('Reference & Tools')
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
-  await expect(page.getByText('MUTTS Core 1.0.0', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'MUTTS — Modular Universal Tag-based Tabletop System' })).toBeVisible()
-  await expect(page.getByText(/by Chad Bearsmith/)).toBeVisible()
+  await expect(page.getByText(`MUTTS Core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'MUTTS — Modular Universal Tag-based Tabletop System' })).toHaveCount(0)
+  await expect(page.getByText(/by Chad Bearsmith/)).toHaveCount(0)
   await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
   const library = page.getByRole('region', { name: 'Tag Library', exact: true })
   expect(await library.getByRole('heading', { level: 3 }).evaluateAll(items => items.map(item => item.firstChild?.firstChild?.textContent ?? item.textContent))).toEqual([
@@ -69,9 +70,10 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await expect(page.locator('.reference-results > details').first().locator('summary').first()).toBeFocused()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-  await page.getByRole('link', { name: 'Quick Rules', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Damage & Defeat', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Improvement & Resets', exact: true })).toBeVisible()
+  const srd = page.getByRole('link', { name: 'SRD', exact: true })
+  await expect(srd.locator('svg')).toBeVisible()
+  await srd.click()
+  await expect(page.getByRole('main', { name: 'SRD' })).toBeEmpty()
   await page.goBack()
   await expect(search).toHaveValue('Remove X')
   await expect(category).toHaveValue('Effect')
@@ -81,7 +83,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
   const referenceNav = page.getByRole('navigation', { name: 'System reference' })
   const conditionsLink = referenceNav.getByRole('link', { name: 'Banes & Boons', exact: true })
   await conditionsLink.click()
@@ -217,7 +219,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(pin).toBeVisible()
   expect((await pin.boundingBox())!.y).toBeGreaterThan((await skills.getByLabel('Cost', { exact: true }).boundingBox())!.y)
   await pin.click()
-  await expect(skills.getByText('mutts.core 1.0.0', { exact: true })).toBeVisible()
+  await expect(skills.getByText(`mutts.core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
   await expect(skills.getByText('Skill Tags → Restriction Tags', { exact: true })).toBeVisible()
   await expect(skills.getByText('Chad Bearsmith', { exact: false })).toHaveCount(0)
   await expect(skills.locator('.tag-editor > summary')).toHaveText('N Charges')
@@ -226,8 +228,9 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const charges = skills.getByRole('combobox', { name: 'Variable N', exact: true })
   await expect(charges).toHaveAccessibleDescription(/Whole number from 1 to 10/)
   await expect(charges.locator('option')).toHaveText(['Select a value', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
+  const chargesCost = -8 * Number(officialCharges.definition.cost.expression?.match(/×(\d+)/)?.[1])
   await charges.selectOption('3')
-  await expect(skills.getByLabel('Cost', { exact: true })).toHaveText('-40')
+  await expect(skills.getByLabel('Cost', { exact: true })).toHaveText(String(chargesCost))
   const credit = skills.getByRole('checkbox', { name: 'Approved Cost', exact: true })
   const costBox = await skills.getByLabel('Cost', { exact: true }).boundingBox()
   const creditBox = await credit.boundingBox()
@@ -236,7 +239,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(skills.locator('.tag-editor > summary')).toHaveText('3 Charges')
   await expect(skills.getByText('3 Charges counter · Maximum 3 · Combat or scene', { exact: true })).toBeVisible()
   await skills.getByText('Cost Breakdown · Table Review').click()
-  await expect(skills.getByText('3 Charges · -40 BP (reference cost)')).toBeVisible()
+  await expect(skills.getByText(`3 Charges · ${chargesCost} BP (reference cost)`)).toBeVisible()
   await expect(skills.getByText('Confirm the credit at the table')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Save Sheet' }).click()
@@ -258,10 +261,13 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const file = await readFile(await (await download).path())
   const saved = parseBackup(file.toString())
   const [record] = saved.characters
-  expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: '1.0.0' }])
+  expect(record.packLocks).toMatchObject([{ packId: 'mutts.core', contentVersion: officialCharges.manifest.contentVersion }])
   expect(record.sheet.skills[0].tags[0].reference?.definitionId).toBe('restriction.charges')
   expect(record.sheet.skills[0].tags[0].variables).toEqual([{ name: 'N', value: '3' }])
   // Simulate an older backup that accepted a value outside the R13 choices.
+  const oldPin = { contentVersion: originalCore.contentVersion, rulesRevision: originalCore.rulesRevision }
+  Object.assign(record.packLocks[0], oldPin)
+  Object.assign(record.sheet.skills[0].tags[0].reference!, oldPin)
   record.sheet.skills[0].tags[0].variables[0].value = '11'
 
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
@@ -281,6 +287,8 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await restoredSkills.locator('.tag-editor > summary').click()
     const restoredPin = restore.getByText('Linked Tag', { exact: true })
     await expect(restoredPin).toBeVisible()
+    await restoredPin.click()
+    await expect(restoredSkills.getByText(`mutts.core ${officialCharges.manifest.contentVersion}`, { exact: true })).toBeVisible()
     const savedCharges = restore.getByRole('combobox', { name: 'Variable N', exact: true })
     await expect(savedCharges).toHaveValue('11')
     await expect(savedCharges).toHaveAttribute('aria-invalid', 'true')
@@ -398,4 +406,20 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await expect(binding).toHaveValue('Exhausting 2')
   await expect(skills.getByLabel('Variable N', { exact: true })).toHaveCount(0)
   await expect(skills.getByLabel('Cost', { exact: true })).toHaveText('-50')
+})
+
+test('old Quick Rules bookmarks open Reference & Tools and SRD keeps the sheet destination across reload', async ({ page }) => {
+  await page.goto('/#/help')
+  await expect(page).toHaveURL(/#\/system$/)
+  await expect(page.getByRole('heading', { name: 'Reference & Tools' })).toBeVisible()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
+  await page.getByLabel('Character Name', { exact: true }).fill('Reader')
+  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  const details = page.url()
+  await page.getByRole('link', { name: 'SRD', exact: true }).click()
+  await expect(page.getByRole('main', { name: 'SRD' })).toBeEmpty()
+  await page.reload()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
+  await expect(page).toHaveURL(details)
 })

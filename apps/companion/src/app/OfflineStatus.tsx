@@ -1,101 +1,56 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-type Status = 'setting-up' | 'ready' | 'update' | 'unavailable'
-
-export function OfflineStatus({ blocked, updateBlockReason }: { blocked: boolean; updateBlockReason: () => string | null }) {
-  const [status, setStatus] = useState<Status>('setting-up')
-  const [updating, setUpdating] = useState(false)
-  const registration = useRef<ServiceWorkerRegistration | null>(null)
-  const reloadReady = useRef(false)
-  const activationTimer = useRef<number | undefined>(undefined)
-  const supported = import.meta.env.PROD && 'serviceWorker' in navigator
+export function OfflineStatus({ updateBlockReason }: { updateBlockReason: () => string | null }) {
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    if (!supported) return
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
     const workers = navigator.serviceWorker
-    let observedController = workers.controller
-    let installing: ServiceWorker | undefined
+    let controller = workers.controller
+    let registration: ServiceWorkerRegistration | undefined
+    let retry: number | undefined
     let disposed = false
+    let replaced = false
 
-    function refresh() {
-      if (disposed) return
-      if (reloadReady.current || (registration.current?.waiting && workers.controller)) setStatus('update')
-      else if (workers.controller) setStatus('ready')
-      else if (installing?.state === 'redundant') setStatus('unavailable')
-      else setStatus('setting-up')
+    function reloadWhenSafe() {
+      window.clearTimeout(retry)
+      if (!replaced || disposed) return
+      if (updateBlockReason() || document.querySelector('[data-update-pending], dialog[open], [role="dialog"], .condition-card input[type="text"]:focus, .condition-card input:not([type]):focus')) {
+        retry = window.setTimeout(reloadWhenSafe, 500)
+      } else {
+        window.location.reload()
+      }
     }
 
     function controllerChanged() {
-      const replacing = observedController && workers.controller && observedController !== workers.controller
-      observedController = workers.controller
-      if (replacing) {
-        reloadReady.current = true
-        // A different tab may activate the worker. Only reload here after this tab asks.
-        if (activationTimer.current !== undefined) {
-          window.clearTimeout(activationTimer.current)
-          activationTimer.current = undefined
-          setUpdating(false)
-          if (!updateBlockReason()) window.location.reload()
-        }
-      }
-      refresh()
+      replaced = Boolean(controller && workers.controller && controller !== workers.controller)
+      controller = workers.controller
+      setReady(Boolean(controller))
+      reloadWhenSafe()
     }
-
-    function watchInstall() {
-      installing?.removeEventListener('statechange', refresh)
-      installing = registration.current?.installing ?? undefined
-      installing?.addEventListener('statechange', refresh)
-      refresh()
+    function check() {
+      if (document.visibilityState === 'visible' && navigator.onLine) void registration?.update().catch(() => {})
     }
 
     workers.addEventListener('controllerchange', controllerChanged)
-    workers.register(new URL('sw.js', window.location.href), { updateViaCache: 'none' })
-      .then((result) => {
-        if (disposed) return
-        registration.current = result
-        workers.controller?.postMessage('MUTTS_CLIENT_READY')
-        result.addEventListener('updatefound', watchInstall)
-        watchInstall()
-      })
-      .catch(() => {
-        if (!disposed) setStatus(workers.controller ? 'ready' : 'unavailable')
-      })
-
+    void workers.register(new URL('sw.js', window.location.href), { updateViaCache: 'none' }).then(result => {
+      if (disposed) return
+      registration = result
+      setReady(Boolean(workers.controller))
+      workers.controller?.postMessage('MUTTS_CLIENT_READY')
+    }).catch(() => {})
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', check)
+    const interval = window.setInterval(check, 60 * 60 * 1000)
     return () => {
       disposed = true
+      window.clearInterval(interval)
+      window.clearTimeout(retry)
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', check)
       workers.removeEventListener('controllerchange', controllerChanged)
-      registration.current?.removeEventListener('updatefound', watchInstall)
-      installing?.removeEventListener('statechange', refresh)
-      window.clearTimeout(activationTimer.current)
-      activationTimer.current = undefined
     }
-  }, [supported, updateBlockReason])
+  }, [updateBlockReason])
 
-  function update() {
-    if (activationTimer.current !== undefined || updateBlockReason()) return
-    const waiting = registration.current?.waiting
-    if (!waiting) {
-      if (reloadReady.current) window.location.reload()
-      return
-    }
-
-    setUpdating(true)
-    activationTimer.current = window.setTimeout(() => {
-      activationTimer.current = undefined
-      setUpdating(false)
-    }, 10_000)
-    try {
-      waiting.postMessage('MUTTS_UPDATE')
-    } catch {
-      window.clearTimeout(activationTimer.current)
-      activationTimer.current = undefined
-      setUpdating(false)
-    }
-  }
-
-  return (
-    <div className="offline-status" hidden={status !== 'update'} data-state={supported ? status : 'unavailable'}>
-      {status === 'update' && <button className="secondary-button update-button" type="button" disabled={blocked || updating} onClick={update}>Update</button>}
-    </div>
-  )
+  return <span className="offline-status" hidden data-state={ready ? 'ready' : 'setting-up'} />
 }

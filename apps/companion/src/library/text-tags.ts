@@ -79,15 +79,14 @@ export function matchTextTag(raw: string, eligible: (t: ReferenceTag) => boolean
   }
   matches.sort((a, b) => b.score - a.score)
   if (matches.length) return matches[0].score !== matches[1]?.score ? matches[0].tag : undefined
-  // A TXT exported under an older Charges label or range can still use its exact published pin.
-  for (const [pin, previous] of [...officialCharges.history].reverse().slice(1)) {
+  // A TXT exported under an older Charges label or range still binds to the current definition, retaining its printed N.
+  for (const previous of [...officialCharges.history.values()].reverse().slice(1)) {
     if (!isReferenceTag(previous, 3) || !eligible(previous)) continue
     const pattern = previous.label.split(/\bN\b/).map(escape).join('(\\d+)')
     const value = new RegExp('^' + pattern + '$', 'i').exec(text)?.[1]
     if (!value || !hasTagBinding(value, previous.parameters[0])) continue
-    const entry = linked(previous, [{ name: 'N', value }])
-    const [contentVersion, rulesRevision] = pin.split('/')
-    return { ...entry, reference: { ...entry.reference!, contentVersion, rulesRevision } }
+    const current = tags.find(tag => tag.id === previous.id)
+    if (current && eligible(current)) return linked(current, [{ name: 'N', value }])
   }
   return undefined
 }
