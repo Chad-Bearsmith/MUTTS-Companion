@@ -63,14 +63,22 @@ test('private preview renders the Companion chapter and resolves unpublished tex
         const { x, y } = node.getBoundingClientRect();
         return [x, y];
       }));
+      assert.equal(await editor.locator('header').getByRole('button', { name: 'Contents' }).count(), 0);
+      const contents = editor.locator('main #outlineToggle');
       const editPositions = await positions();
       assert.ok(editPositions.every(([, y]) => y === editPositions[0][1]));
       for (const name of ['Review & Publish', 'Preview', 'Edit']) {
         await modes.getByRole('button', { name, exact: true }).click();
+        assert.equal(await contents.isVisible(), width <= 860 && name === 'Edit');
         assert.deepEqual(await positions(), editPositions);
         assert.equal(await modes.getByRole('button', { pressed: true }).innerText(), name);
       }
-      if (width === 360) await editor.locator('#outlineToggle').click();
+      if (width === 360) {
+        await contents.click();
+        await editor.getByRole('button', { name: 'Close', exact: true }).click();
+        assert.equal(await contents.evaluate(node => document.activeElement === node), true);
+        await contents.click();
+      }
       await editor.locator('#find').fill('Damage & Defeat');
       await editor.locator('#entries .entry').click();
       await editor.locator('[data-mode="preview"]').click();

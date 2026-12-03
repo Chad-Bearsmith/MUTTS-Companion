@@ -316,6 +316,7 @@ function review(box) {
 function render(){
   by('group').value=group;
   by('layout').classList.toggle('reader-mode', group === 'chapters' && mode === 'preview');
+  by('outlineToggle').hidden = mode !== 'edit';
   by('chapterSettings').hidden = group !== 'chapters' || mode !== 'edit';
   if(!entry())selected=entries()[0]?.id;
   nav();

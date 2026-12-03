@@ -51,18 +51,16 @@
   --masthead:#33262a; --sidebar:#262625; --selected:#4b3437; --field-border:#827e77;
   --on-accent:#2b2021; --draft-wash:#30433a; --focus:#d5bb8d;
 }
-.appearance, header .outline-toggle {
+.appearance {
   align-items:center; gap:.3rem; font:650 .8rem/1.2 system-ui,sans-serif; color:inherit;
 }
 .appearance {display:flex; margin:0 0 0 auto; position:relative}
-.appearance select, header .outline-toggle {
+.appearance select {
   width:auto; min-height:44px; padding:.3rem .15rem; font:inherit; color:inherit;
   background:transparent; border:0;
 }
 .appearance select option {background:var(--paper); color:var(--ink)}
-header .outline-toggle {font:650 .8rem/1.2 system-ui,sans-serif; justify-content:center; min-width:44px}
 header svg {width:16px; height:16px; flex:none; color:#dfc6a5}
-header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
 @media(max-width:32rem) {
   header {gap:.35rem}
   .appearance .control-caption {display:none}
@@ -70,14 +68,13 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
 @media(max-width:27rem) {
   header {gap:4px}
   header>.editor-name {padding-left:6px}
-  .outline-toggle .control-caption {display:none}
 }
 @media(max-width:38rem) and (orientation:portrait) {
   header {padding-block:.35rem}
   header .appearance {padding-inline-start:.75rem}
 }
 </style></head><body>
-<div class="brand-band"><header><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button class="outline-toggle" id="outlineToggle" aria-controls="contentsDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="Contents" title="Contents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span class="control-caption">Contents</span></button></header></div>
+<div class="brand-band"><header><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header></div>
 <div class="mode-band"><nav aria-label="Editor Modes" class="modes" id="modes"><button data-mode="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg>Edit</button><button data-mode="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg>Preview</button><button data-mode="review"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2 2 5-5"/></svg>Review &amp; Publish</button><span role="status" id="state">Opening…</span></nav></div>
 <style>
 .editor-brand {display:inline-flex;align-items:center;gap:.65rem;flex:none}
@@ -87,7 +84,6 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
 .brand-band,.mode-band {padding-inline-end:var(--reader-scrollbar,0px);container-type:inline-size}
 .brand-band {background:var(--masthead)}
 .mode-band {background:var(--paper);border-bottom:1px solid var(--line)}
-@container (max-width:18.5rem){header .editor-name{display:none}}
 body {--reader-margin:max(0px,calc((100% - 68rem) / 2))}
 header,.modes {
   padding-inline-start:max(clamp(.5rem,2vw,1rem),var(--reader-margin));
@@ -120,9 +116,12 @@ html{overflow-y:scroll}
 #notice:not(:empty){padding:.65rem;border-left:3px solid var(--gold);background:var(--wash)}
 .workspace aside label,#crumb{font-size:.82rem;color:var(--muted)}.workspace aside nav{margin:.65rem 0}
 #manage{margin-top:.8rem}.workspace button{min-height:42px}button:disabled{opacity:.55}#create{width:min(26rem,94vw);padding:1rem}#create label{display:grid;margin-bottom:.6rem}#create::backdrop{background:#17121580}
-@media(max-width:860px){.workspace{display:block}.workspace aside{display:none;position:static;max-height:65vh}.workspace.show aside{display:block}header .outline-toggle{display:inline-flex}.workspace main{padding:1rem}}
-.contents-head,.title-row,.settings-actions{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+@media(max-width:860px){.workspace{display:block}.workspace aside{display:none;position:static;max-height:65vh}.workspace.show aside{display:block}.workspace main{padding:1rem}}
+.entry-location,.contents-head,.title-row,.settings-actions{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
 .title-row{flex-wrap:wrap;margin-bottom:.65rem}.title-row h1{margin:0;overflow-wrap:anywhere}
+.workspace .outline-toggle{align-items:center;gap:.35rem;min-height:44px;padding:.3rem .6rem;font-size:.85rem}
+.outline-toggle svg{width:1rem;height:1rem}
+@media(max-width:860px){.entry-location:has(.outline-toggle:not([hidden])){margin-bottom:.35rem}}
 .contents-head h2{font:600 1.35rem var(--serif);margin:0}
 .contents-head button{width:auto;color:var(--wine);font-weight:650}
 .workspace #add{display:inline-flex;align-items:center;gap:.45rem;width:auto;min-height:44px;border:1px solid var(--field-border);border-radius:.3rem;background:var(--paper);color:var(--wine);padding:.35rem .7rem;font-weight:650}
@@ -142,7 +141,7 @@ html{overflow-y:scroll}
 .settings-actions{margin-top:1.1rem;flex-wrap:wrap;justify-content:flex-end}.settings-actions #removeChapter{margin-right:auto}
 @media(max-width:32rem){.draft-tools{display:grid}.title-row button{padding-inline:.6rem}#settings{padding:1rem}.settings-actions{display:grid;grid-template-columns:1fr 1fr}.settings-actions #removeChapter{grid-column:1/-1;justify-self:start;margin-bottom:.4rem}}
 .workspace.reader-mode{width:100%;display:block}
-.reader-mode>aside,.reader-mode #crumb,.reader-mode .title-row{display:none}
+.reader-mode>aside,.reader-mode .entry-location,.reader-mode .title-row{display:none}
 .reader-mode main{padding:0}
 @media(max-width:21rem){
   .appearance svg{display:none}
@@ -157,7 +156,7 @@ html{overflow-y:scroll}
 <label>Find an Entry<input id="find" type="search" autocomplete="off"></label><button id="add"><span aria-hidden="true">+</span><span id="addLabel">New Chapter</span></button>
 <nav id="entries" aria-label="Entries"></nav></aside>
 <dialog id="contentsDialog" aria-label="Contents"></dialog>
-<main><div id="crumb"></div><div class="title-row"><h1 id="title">Editor</h1><button id="chapterSettings" hidden aria-haspopup="dialog">Chapter Settings</button></div>
+<main><div class="entry-location"><div id="crumb"></div><button class="outline-toggle" id="outlineToggle" hidden aria-controls="contentsDialog" aria-haspopup="dialog" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg>Contents</button></div><div class="title-row"><h1 id="title">Editor</h1><button id="chapterSettings" hidden aria-haspopup="dialog">Chapter Settings</button></div>
 <p id="notice" role="alert"></p><div id="content"></div>
 <footer class="draft-tools" aria-label="Draft Options">
 <section><h2>Draft Backup</h2><div class="row"><button id="export">Export Draft</button><button id="import">Import Draft</button></div></section>
