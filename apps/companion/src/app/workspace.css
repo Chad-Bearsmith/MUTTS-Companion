@@ -270,3 +270,37 @@ button:disabled {cursor:default;opacity:.56}
 .import-reading {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.7rem}
 .import-reading p {margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .import-reading small {color:var(--muted)}
+
+.combat-tracker .page-heading {margin-block:1rem}
+.combat-tracker .page-heading h2 {margin:0;font:500 1.65rem/1.2 var(--serif)}
+.combat-add {display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin-bottom:1rem}
+.combat-add label:first-child {flex:1 1 12rem;min-width:0}
+.combat-add input {max-width:5rem}
+.combat-count {display:flex;justify-content:space-between;border-bottom:2px solid var(--line);padding-block:.4rem}
+.combat-row {display:grid;grid-template-columns:minmax(8rem,1fr) repeat(2,minmax(8rem,12rem)) minmax(4rem,auto);align-items:center;gap:1rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.combat-row>div {min-width:0}
+.combat-name {display:flex;align-items:center;gap:.4rem;min-height:44px;font:600 1.2rem/1.2 var(--serif);overflow-wrap:anywhere}
+.combat-status {justify-self:end}
+.combat-row small,.combat-status {color:var(--muted);font-size:.8rem}
+.combat-row .play-stepper {gap:2px}
+.combat-row .play-stepper input {min-width:0;padding-inline:0}
+@media(max-width:680px){
+  .combat-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .6rem}
+  .combat-status {grid-column:2;grid-row:1}
+  .combat-row>div {grid-row:2}
+}
+@media(max-width:410px){
+  .app-desk .library-tabs {gap:.1rem;flex-wrap:nowrap}
+  .app-desk .library-tabs a {min-width:0;gap:.2rem;padding-inline:.35rem;overflow-wrap:normal;text-align:center;justify-content:center}
+  .combat-row .play-stepper button {min-width:2.25rem;padding-inline:0}
+}
+.combat-row>div {align-self:start}
+.combat-row .play-stepper input {border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+.combat-row small {display:block;margin-top:.2rem;font-size:.75rem;line-height:1.25}
+.combat-tracker .sheet-footer {justify-content:flex-end}
+@media(max-width:410px){
+  .combat-tracker .page-heading {display:flex;justify-content:space-between;gap:.35rem}
+  .combat-tracker .page-heading h2 {font-size:1.32rem}
+  .combat-tracker .page-heading .primary-button {width:auto;min-width:0;padding-inline:.6rem;font-size:.85rem}
+  .app-desk .library-tabs a:last-child {white-space:nowrap}
+}

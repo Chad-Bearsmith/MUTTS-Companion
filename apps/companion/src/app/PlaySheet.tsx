@@ -123,11 +123,13 @@ function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onEndScene }: {
+export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onEndScene, temporary = false, enemyAction }: {
   path?: string
   screen?: string
   children?: ReactNode
   identityEditor?: ReactNode
+  temporary?: boolean
+  enemyAction?: ReactNode
   heading?: string
   onEndScene?: (change: SessionChange) => Promise<void>
   character: Character
@@ -188,7 +190,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const edit: EditEntity = (action) => save((current) => editEntity(current, independent?.id, action))
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
-  const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', 'Build', 'Details']
+  const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', ...(temporary ? [] : ['Build', 'Details'])]
   const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
@@ -206,7 +208,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         {!path && <h2 id={headingId}>{title}</h2>}
         {searchable && <label>Find a Skill<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
-        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Skills.' : 'Add Skills in Build.'}</p>}
+        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Skills.' : temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
         {skillFunctions.map((kind) => {
           const group = listed.filter((skill) => skill.function === kind)
           if (!group.length) return null
@@ -246,7 +248,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                         <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
-                          {path && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
+                          {path && !temporary && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
                           {!cost.result && (values.total !== null || values.magnitude !== null) &&
                             <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                           {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
@@ -254,7 +256,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       </details>
                     </div>
                     {skill.function === 'Independent' && (
-                      <a className="secondary-button action-link independent-link" href={`#/character/${character.id}/independent/${skill.id}`}>
+                      <a className="secondary-button action-link independent-link" href={`${path ?? '#/character/' + character.id}/independent/${skill.id}`}>
                         Open {skill.name} Sheet
                       </a>
                     )}
@@ -274,7 +276,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
         {!path && <h2 id={headingId}>{title}</h2>}
         {searchable && <label>Find a Flaw<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
-        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Flaws.' : 'Add Flaws in Build.'}</p>}
+        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Flaws.' : temporary ? 'No Flaws on this sheet.' : 'Add Flaws in Build.'}</p>}
         {alphabetical(listed, ({ name }) => name).map((flaw) => {
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw)
@@ -303,7 +305,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   {draw('description')}{draw('tags')}
                 </>} />
                 {entryFields(flaw.id)}
-                {path && <a className="secondary-button" href={path + '/build/' + flaw.id}>Edit Flaw</a>}
+                {path && !temporary && <a className="secondary-button" href={path + '/build/' + flaw.id}>Edit Flaw</a>}
               </div>
             </details>
           )
@@ -367,19 +369,19 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">
       {art && <img src={art} alt="" />}
-      <div><small>{independent ? 'Independent Skill' : sheetTypeName(sheet.sheetType)}</small>
+      <div><small>{independent ? 'Independent Skill' : temporary ? 'Temporary Enemy Sheet' : sheetTypeName(sheet.sheetType)}</small>
         <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
         {!independent && <>
           <p>{enemy ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>
-          <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
-            onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />
+          {enemy ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
+            onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
       </div>
       {draw(['universal'])}
     </header>
     {independent && entity?.autonomousOverride !== undefined && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
     {error && <p className="notice" role="alert">{error}</p>}
-    <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>
+    {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
     <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>

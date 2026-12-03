@@ -1,6 +1,7 @@
 export const characterStore = 'characters'
 export const folderStore = 'library-folders'
-const databaseVersion = 4
+export const combatStore = 'combat-enemies'
+const databaseVersion = 5
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -12,6 +13,7 @@ function openDatabase(): Promise<IDBDatabase> {
         return
       }
       if (event.oldVersion < 1) request.result.createObjectStore(characterStore, { keyPath: 'id' })
+      if (event.oldVersion < 5) request.result.createObjectStore(combatStore, { keyPath: 'id' })
       if (event.oldVersion < 3) request.result.createObjectStore(folderStore, { keyPath: 'id' })
     }
     request.onblocked = () => {

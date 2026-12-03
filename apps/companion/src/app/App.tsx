@@ -20,6 +20,7 @@ import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
 import { CharacterActions } from './CharacterActions'
+import { AddToCombat, CombatTracker, combatHref } from './CombatTracker'
 import { PlaySheet } from './PlaySheet'
 import { SystemReference, systemPages } from './SystemReference'
 import { BuildLoadBoundary } from './BuildLoadBoundary'
@@ -128,13 +129,15 @@ export function App() {
   const srdHref = srd ? currentRoute.hash : reader && /^[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(reader) ? '#/srd/' + reader : '#/srd'
   const systemPage = systemPages.find(({ href }) => href === pageHash)?.href
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
+  const combatList = hash === combatHref
+  const combatSheet = hash.startsWith(combatHref + '/')
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isIndependentRoute = route === 'independent'
   const entryId = isIndependentRoute ? independentEntry : independentId
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
-  const libraryType = types.get(libraryKey)
+  const libraryType = combatList || combatSheet ? 'enemy' : types.get(libraryKey)
   const libraryName = sheetTypeName(libraryType)
   const localSheets = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).length ?? 0
   const showCreate = !localSheets || creating === libraryKey
@@ -167,7 +170,7 @@ export function App() {
     else if (srd) document.getElementById('srd-page')?.focus({ preventScroll: true })
     else if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
     else if (ready) heading.current?.focus()
-  }, [activeId, independentId, systemPage, srd, editing, ready, atImporter])
+  }, [activeId, independentId, systemPage, srd, editing, ready, atImporter, combatList, combatSheet])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -266,6 +269,7 @@ export function App() {
     navigate(libraryHref(record.sheet?.sheetType))
   }
 
+  const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
   return (
     <>
       <header className="site-header">
@@ -279,7 +283,7 @@ export function App() {
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div className="desktop-page desktop-inset">{[
-            { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
+            { href: activeId || combatList || combatSheet || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
             { href: '#/system', label: 'Reference', icon: 'Search', active: !!systemPage },
             { href: srdHref, label: 'Rulebook', icon: 'Expertise', active: srd },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
@@ -291,7 +295,7 @@ export function App() {
         <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} />
       </main>}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
-      <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
+      <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && (isIndependentRoute || !canOpen) && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
@@ -310,16 +314,18 @@ export function App() {
           </div>
         ) : !characters ? (
           <p role="status">Opening character library…</p>
+        ) : combatSheet ? (
+          <CombatTracker path={hash} library={characters} track={trackSave} />
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
-              <BuildSheet key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
+              <BuildSheet enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 onDiscard={discardBuild} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
           ) : (
             <>
-              <PlaySheet key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
+              <PlaySheet enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 identityEditor={identity && (isIndependentRoute ? independentMode : route) === 'details' && <IdentityEditor
                   identity={identity} sheetType={independent ? 'Independent' : sheetTypeName(active.sheet?.sheetType)}
                   onDirtyChange={onDirtyChange} onSave={async (base, draft) => {
@@ -347,16 +353,17 @@ export function App() {
           <>
             <header className="page-heading library-heading">
               <h1 tabIndex={-1} ref={node => { heading.current = node }}>Sheet Library</h1>
-              {localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
+              {!combatList && localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
                 aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
                 onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
             </header>
             <nav className="system-nav library-tabs" aria-label="Sheet libraries">
               {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
-                onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={libraryKey === key ? 'page' : undefined}>
+                onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && libraryKey === key ? 'page' : undefined}>
                 {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
+              <a className="secondary-button" href={combatHref} aria-current={combatList ? 'page' : undefined}>Combat Tracker</a>
             </nav>
-            <div className="library-workspace">
+            {combatList ? <CombatTracker path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
                 <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} onCancel={localSheets ? () => {
                   setCreating(null)
@@ -384,7 +391,7 @@ export function App() {
                   }
                 }} />
               </div>
-            </div>
+            </div>}
           </>
         )}
         {active && route === 'details' && <footer className="sheet-footer" aria-label="Sheet actions">

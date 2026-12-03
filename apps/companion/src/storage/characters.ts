@@ -12,7 +12,7 @@ import { isPlayState } from '@mutts/core/domain/play-validation'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
-import { characterStore, transact } from './database'
+import { characterStore, combatStore, transact } from './database'
 
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
@@ -68,27 +68,31 @@ function changeCharacter<T>(
   })
 }
 
-function reconcileThresholds(play: PlayState, sheet: CharacterSheet) {
+function reconcileThresholds(play: PlayState, sheet: CharacterSheet, previous: PlayState) {
+  // Damage & Defeat → Recovering from Defeated, including an Independent’s own Damage Value.
+  function recover(state: PlayState['root'], before?: PlayState['root']) {
+    return state.damage === 0 && before && before.damage > 0 ? { ...state, defeated: false } : state
+  }
   const health = modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
-  const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health, undefined, sheet).defeat)
+  const root = applyDefeatThreshold(recover(play.root, previous.root), effectiveThresholds(play.root, health, undefined, sheet).defeat)
   const independent = play.independent.map(({ id, state }) => {
     const skill = sheet.skills.find((item) => item.id === id && item.function === 'Independent')
     if (!skill) return { id, state }
     const total = skillBase(skill, skillCost(coreReference, skill), sheet).total
     const health = modifiedTotal(total, { id: 'health', universal: true, tags: skill.tags }, state.effects, conditionCatalogKey)
-    return { id, state: applyDefeatThreshold(state, effectiveThresholds(state, health).defeat) }
+    return { id, state: applyDefeatThreshold(recover(state, previous.independent.find(entry => entry.id === id)?.state), effectiveThresholds(state, health).defeat) }
   })
   return { ...play, root, independent }
 }
 
 // Enemy Rules → Enemy Defeat Threshold and Enemy Alternate Defeat Conditions.
-function reconcilePlay(play: PlayState, previous: PlayState, sheet: CharacterSheet, wasEnemy = isEnemy(sheet.sheetType)) {
+function reconcilePlay(play: PlayState, previous: PlayState, sheet: CharacterSheet, wasEnemy = isEnemy(sheet.sheetType), temporary = false) {
   const enemy = isEnemy(sheet.sheetType)
-  const root = enemy && previous.enemyDamageLocked && play.enemyDamageLocked !== false
+  const root = enemy && !temporary && previous.enemyDamageLocked && play.enemyDamageLocked !== false
     ? { ...play.root, defeated: true, ap: 0, damage: Math.max(previous.root.damage, play.root.damage) }
     : play.root
-  const next = reconcileThresholds({ ...play, root }, sheet)
-  if (!enemy) delete next.enemyDamageLocked
+  const next = reconcileThresholds({ ...play, root }, sheet, previous)
+  if (!enemy || temporary) delete next.enemyDamageLocked
   else if (next.root.defeated && (!previous.root.defeated || !wasEnemy)) next.enemyDamageLocked = true
   return next
 }
@@ -167,10 +171,10 @@ export function saveIdentity(id: string, owner: string | undefined, original: Sh
   })
 }
 
-export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, change: (play: PlayState) => PlayState) {
+export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, change: (play: PlayState) => PlayState, temporary = false) {
   const changed = change(resolveCorePlay(previous, sheet))
   const computed = resolveCorePlay(changed, sheet)
-  return resolveCorePlay(reconcilePlay(computed, previous, sheet), sheet)
+  return resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
 }
 
 export function savePlay(
@@ -178,8 +182,9 @@ export function savePlay(
   owner: string | undefined,
   change: (play: PlayState) => PlayState,
   expectedRevision?: number,
+  storeName: typeof characterStore | typeof combatStore = characterStore,
 ): Promise<Character> {
-  return transact(characterStore, 'readwrite', (store, done, abort) => {
+  return transact(storeName, 'readwrite', (store, done, abort) => {
     const request = store.get(id)
     request.onsuccess = () => {
       const saved = request.result as Character | undefined
@@ -194,7 +199,7 @@ export function savePlay(
       const record = refreshOfficialRules(saved)
       const { revision, sheet = emptySheet() } = record
       try {
-        const character = { ...record, play: applyPlayChange(record.play ?? emptyPlay(), sheet, change),
+        const character = { ...record, play: applyPlayChange(record.play ?? emptyPlay(), sheet, change, storeName === combatStore),
           revision: revision + 1, updatedAt: new Date().toISOString() }
         store.put(character)
         done(character)

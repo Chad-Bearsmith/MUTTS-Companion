@@ -386,11 +386,12 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
   )
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onDiscard, onNavigate, onDirtyChange }: {
+export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onDiscard, onNavigate, onDirtyChange, enemyAction }: {
   character: Character
   independentId?: string
   path?: string
   entryId?: string
+  enemyAction?: ReactNode
   onFinish: (base: Character, change: SessionChange) => Promise<Character>
   onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<Character>
   onDiscard: (record: Character) => Promise<Character | undefined>
@@ -740,7 +741,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   )
   const content = !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
-    onEndScene={finish}
+    enemyAction={enemyAction} onEndScene={finish}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>
   return <NumberDraftReset.Provider value={discardCount}>{content}</NumberDraftReset.Provider>
 }

@@ -61,9 +61,11 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Wealth', exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Resources', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Resources', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Wealth', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  await page.getByRole('button', { name: 'Add to Combat' }).click()
+  await page.getByRole('link', { name: 'Minotaur [D Rank] 1', exact: true }).click()
   const charge = page.locator('.skill-card').filter({ has: page.getByLabel(/Charge \[Action\]/) })
   const summary = charge.locator('summary')
   const labels = ['[Attack]', '[Move]', '[2 Free]', '[3 Charges]', '[0]']
