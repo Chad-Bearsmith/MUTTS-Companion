@@ -23,6 +23,7 @@
 .srd-prose h1 {font-size:clamp(2rem,5vw,3rem);letter-spacing:-.035em}
 .srd-prose h2 {font-size:1.55rem;padding-top:1.25rem;margin-top:1.25rem;border-top:1px solid var(--line)}
 .srd-prose h3 {font-size:1.22rem;margin-top:1.4rem}
+.srd-prose hr {border:0;border-top:1px solid var(--line);margin:1rem 0}
 .srd-prose p {margin:.55rem 0}.srd-prose ul {padding-left:1.35rem;margin:.6rem 0}.srd-prose li+li {margin-top:.35rem}
 .srd-prose a,.srd-dialog a {color:var(--accent);text-underline-offset:.16em}
 .srd-prose section a {color:inherit;text-decoration-line:underline}

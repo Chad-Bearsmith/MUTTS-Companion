@@ -5,7 +5,11 @@ import { coreReference } from '../library/core'
 import './srd-preview.css'
 
 const reader = '#/srd'
-const book = chapters.map(chapter => ({ ...chapter, sections: chapterSections(chapter) }))
+const book = chapters.map(chapter => {
+  // Isolate divider lines so they can sit directly between paragraphs, lists or headings.
+  const body = chapter.body.replaceAll('\r\n', '\n').replace(/^[ \t]*---[ \t]*$/gm, '\n\n---\n\n')
+  return { ...chapter, sections: chapterSections({ ...chapter, body: body.replace(/^\n+|\n+$/g, '') }) }
+})
 const positions = new Map<string, number>()
 const targets = new Map<string, string>()
 for (const tag of coreReference.tags) {
@@ -26,7 +30,9 @@ function Paragraphs({ paragraphs, from }: { paragraphs: string[]; from: string }
   const blocks = []
   for (let i = 0; i < paragraphs.length; i++) {
     const text = paragraphs[i]
-    if (/^(?:\*\*)?• /.test(text)) {
+    if (text === '---') {
+      blocks.push(<hr key={i} />)
+    } else if (/^(?:\*\*)?• /.test(text)) {
       const bullets = []
       for (; i < paragraphs.length && /^(?:\*\*)?• /.test(paragraphs[i]); i++) {
         bullets.push(<li key={i}>{inline(paragraphs[i].replace('• ', ''), from)}</li>)
@@ -102,7 +108,7 @@ export default function SrdReader({ hash }: { hash: string }) {
   </ul></nav>
   const term = query.trim().toLowerCase()
   const hits = term ? book.flatMap(entry => entry.sections.flatMap((s, i) => {
-    const prose = s.paragraphs.join(' ').replace(/\*\*|• /g, '')
+    const prose = s.paragraphs.filter(text => text !== '---').join(' ').replace(/\*\*|• /g, '')
     const at = prose.toLowerCase().indexOf(term)
     if (!s.title.toLowerCase().includes(term) && at < 0 && (i || !entry.title.toLowerCase().includes(term))) return []
     const start = Math.max(0, at - 35)

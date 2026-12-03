@@ -156,9 +156,12 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await frame.getByRole('link', { name: 'Return to SRD' }).click();
       await editor.locator('[data-mode="edit"]').click();
       const field = editor.locator('#bodyText');
-      await field.fill((await field.inputValue()) + '\n\nUnpublished proof text.');
+      await field.fill((await field.inputValue()) + '\n\n• Cure Wounds [Recover]\n---\n• Fire Bolt [Attack]\n\nUnpublished proof text.');
       await editor.locator('[data-mode="preview"]').click();
       await actual.getByText('Unpublished proof text.', { exact: true }).waitFor();
+      const divider = actual.locator('ul:has-text("Cure Wounds") + hr');
+      assert.equal(await divider.evaluate(node => getComputedStyle(node).borderTopWidth), '1px');
+      await divider.locator('xpath=following-sibling::*[1]').getByRole('link', { name: '[Attack]' }).waitFor();
       await frame.getByRole('button', { name: 'Search Rules' }).click();
       await frame.getByRole('searchbox').fill('Banes & Boons');
       await frame.locator('a.srd-hit[href^="#/srd/banes-boons/"]').first().click();
