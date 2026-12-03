@@ -127,14 +127,17 @@ function nav() {
       if (!items.length) continue;
       const section = el('details'), list = el('ul');
       section.className = 'library-section';
-      section.open = Boolean(query) || (expansion.get(category) ?? items.some(item => item.id === selected));
-      section.ontoggle = () => {
-        if (!query && section.isConnected) expansion.set(category, section.open);
+      section.open = Boolean(query || expansion.get(category));
+      const summary = el('summary', title);
+      summary.onclick = event => {
+        event.preventDefault();
+        section.open = !section.open;
+        if (!query) expansion.set(category, section.open);
       };
       for (const item of items) {
         const row = el('li'); row.append(button(item)); list.append(row);
       }
-      section.append(el('summary', title), list);
+      section.append(summary, list);
       root.append(section);
     }
   }

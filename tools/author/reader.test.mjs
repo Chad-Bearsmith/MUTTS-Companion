@@ -171,15 +171,22 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await editor.locator('#group').selectOption('tags');
       const sections = editor.locator('#entries details');
       assert.deepEqual(await sections.locator('summary').allTextContents(), ['Effect Tags', 'Bane Tags']);
+      assert.equal(await editor.locator('#entries details[open]').count(), 0);
       const baneTags = [...json('../../packages/data/tags/bane.json'), ...json('../../packages/data/tags/flaw-bane.json')];
       const labels = await sections.last().locator('.entry').allTextContents();
       for (const tag of baneTags) assert.ok(labels.includes(draft.tags[tag.id]?.definition.label ?? tag.label));
       await editor.locator('#group').selectOption('conditions');
       assert.deepEqual(await sections.locator('summary').allTextContents(), ['Banes', 'Boons']);
+      assert.equal(await editor.locator('#entries details[open]').count(), 0);
       for (const section of await sections.all()) {
         const labels = await section.locator('.entry').allTextContents();
         assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b)));
       }
+      await sections.first().locator('summary').click();
+      await editor.locator('#find').fill('regenerate');
+      assert.deepEqual(await editor.locator('#entries details[open] summary').allTextContents(), ['Boons']);
+      await editor.locator('#find').fill('');
+      assert.deepEqual(await editor.locator('#entries details[open] summary').allTextContents(), ['Banes']);
       await editor.locator('#find').fill('regenerate');
       assert.deepEqual(await sections.locator('summary').allTextContents(), ['Boons']);
       await sections.getByRole('button', { name: 'Regenerate', exact: true }).click();
