@@ -15,8 +15,12 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
   assert.deepEqual(preamble, [])
   assert.deepEqual(sheets.map(s => s.name), ['Robin [E Rank]', 'Scout [F Rank]'])
   const draft = sheets[0]
-  assert.equal(draft.notes.length, 1)
-  assert.match(draft.notes[0], /Exposed.*Flaw Point/)
+  const chargesPrice = editableTagCost(coreReference, draft.sheet.skills[0].tags[3])
+  assert.ok(chargesPrice !== null)
+  const trailSignCost = 50 + chargesPrice
+  assert.equal(draft.notes.length, trailSignCost < 0 ? 2 : 1)
+  assert.ok(draft.notes.some(note => /Exposed.*Flaw Point/.test(note)))
+  if (trailSignCost < 0) assert.ok(draft.notes.some(note => /Trail Sign.*negative Tag total requires GM approval/.test(note)))
   for (const type of ['enemy', 'character'] as const) {
     const { sheet, play } = textSheetRecord(draft, type)
     assert.equal(sheet.sheetType, type === 'enemy' ? 'enemy' : undefined)
@@ -27,11 +31,15 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
     assert.equal(action.name, 'Trail Sign [E Rank]')
     assert.equal(action.description, '')
     assert.equal(passive.name, 'Illuminate [E Rank]')
-    assert.equal(action.total, null)
-    const chargesPrice = editableTagCost(coreReference, action.tags[3])
-    assert.notEqual(chargesPrice, null)
-    assert.equal(action.buildPoints, 70 + Math.max(0, 50 + chargesPrice!))
-    assert.equal(skillCost(coreReference, action).skillTotal, 70)
+    if (trailSignCost < 0) {
+      assert.equal(action.total, 70)
+      assert.equal(action.buildPoints, null)
+      assert.ok(!action.gmApprovedNegativeCost)
+    } else {
+      assert.equal(action.total, null)
+      assert.equal(action.buildPoints, 70 + trailSignCost)
+      assert.equal(skillCost(coreReference, action).skillTotal, 70)
+    }
     assert.equal(passive.buildPoints, 75)
     assert.equal(skillCost(coreReference, passive).staticMagnitude, 10)
     assert.deepEqual(action.tags.map(t => t.reference?.definitionId), ['effect.attack', 'range.same-zone', 'boon.cumulative-x', 'restriction.charges'])
@@ -46,6 +54,22 @@ test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bind
     assert.deepEqual(flaw.bane?.variables, [{ name: 'Z', value: 'Glare' }])
     assert.deepEqual(flaw.tags[0].variables, [{ name: 'N', value: '5' }])
   }
+})
+
+test('TXT calculates a zero net Tag cost and keeps a negative cost pending GM approval', () => {
+  const { sheets: [draft] } = parseTextSheets([
+    'Scout [F Rank]', '• 70 Ready [Action] – [Cooldown 1]', '• 70 Wait [Action] – [Cooldown 2]',
+  ].join('\n'))
+  const [ready, wait] = draft.sheet.skills
+  assert.equal(ready.function, 'Action')
+  assert.equal(wait.function, 'Action')
+  assert.equal(ready.buildPoints, 70)
+  assert.equal(ready.total, null)
+  assert.equal(wait.buildPoints, null)
+  assert.equal(wait.total, 70)
+  assert.ok(!wait.gmApprovedNegativeCost)
+  assert.equal(draft.notes.length, 1)
+  assert.match(draft.notes[0], /Wait.*negative Tag total requires GM approval/)
 })
 
 test('unmatched lines, unclassified Tags and printed discrepancies survive review and import', () => {
