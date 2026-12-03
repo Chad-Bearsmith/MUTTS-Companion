@@ -1,3 +1,4 @@
+import { SheetThumbnail } from './SheetThumbnail'
 import { useEffect, useRef, useState } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
@@ -52,12 +53,17 @@ function CombatRow({ row, change }: { row: CombatEnemy; change: ChangePlay }) {
     void change(play => ({ ...play, root: { ...play.root, [key]: key === 'ap' && play.root.defeated ? 0 : value(play.root[key] ?? 0) } })).catch(() => {})
   }
   return <article className="combat-row" aria-label={row.name}>
-    <a className="combat-name" href={combatHref + '/' + row.id}>{row.name} <span aria-hidden="true">›</span></a>
+    <header className="combat-identity">
+      <a className="combat-name" href={combatHref + '/' + row.id}>
+        <SheetThumbnail art={sheet.art} name={row.name.replace(/ \d+$/u, '')} />
+        <span>{row.name} <span aria-hidden="true">›</span></span>
+      </a>
+      <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
+    </header>
     <div><PlayNumber label="Damage Value" value={root.damage} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
       onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small>Defeat Threshold <strong>{thresholds.defeat ?? '—'}</strong></small></div>
     <div><PlayNumber label="Action Points" value={root.ap ?? 0} disabled={root.defeated} onChange={n => adjust('ap', () => n)}
       onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small>Action Point Threshold <strong>{thresholds.ap ?? '—'}</strong></small></div>
-    <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
   </article>
 }
 
@@ -121,9 +127,11 @@ export function CombatTracker({ path, library, track }: { path: string; library:
           catch { /* persist displays the storage error */ } finally { setBusy(false) }
         }}>
           <label>Enemy Sheet<select name="enemy" required>{enemies.map(enemy => <option key={enemy.id} value={enemy.id}>{enemy.name}</option>)}</select></label>
-          <label>Quantity<input type="number" name="quantity" min={1} max={30} defaultValue={1} required /></label>
-          <button className="primary-button" disabled={busy}>Add to Combat</button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={() => setAdding(false)}>Cancel</button>
+          <label>Quantity<input type="number" inputMode="numeric" name="quantity" min={1} max={30} defaultValue={1} required /></label>
+          <div className="combat-add-actions">
+            <button className="primary-button" disabled={busy}>Add to Combat</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => setAdding(false)}>Cancel</button>
+          </div>
         </form>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Enemy' : 'Enemies'}</span></div>
         {rows.map(row => <CombatRow key={row.id} row={row} change={change => edit(row, change)} />)}

@@ -197,7 +197,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
   const filter = rosterSearch.section === tab ? rosterSearch.query : ''
   const searchText = filter.trim().toLocaleLowerCase()
-  const conditions = { state, edit, targets, bindings, sources, catalog: conditionChoices }
+  const conditions = { canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(skill => !path ||

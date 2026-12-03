@@ -301,9 +301,9 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
   </form>
 }
 
-export function Conditions({ state, edit, targets, bindings, sources, kind, list, catalog }: {
+export function Conditions({ canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
-  kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]
+  kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
 }) {
   const [adding, setAdding] = useState(false)
   const promptId = useId()
@@ -334,9 +334,9 @@ export function Conditions({ state, edit, targets, bindings, sources, kind, list
   const groupsShown = groups.filter(group => group.entries.some(list.contains))
   return <section className="panel sheet-fields condition-sections" data-kind={kind} aria-labelledby={list.headingId}>
     <header className="condition-head"><h2 id={list.headingId}>{list.title}</h2>
-      {!adding && <button type="button" ref={trigger} className="secondary-button"
+      {canAdd && !adding && <button type="button" ref={trigger} className="secondary-button"
         onClick={() => setAdding(true)}>Add {kind}</button>}</header>
-    {adding && <AddConditionPrompt onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
+    {canAdd && adding && <AddConditionPrompt onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
       bindings={bindings} sources={sources} kind={kind} onAdd={effect => {
         edit(current => {
           const adjusted = applyIncomingModifiers(effect, current.effects)

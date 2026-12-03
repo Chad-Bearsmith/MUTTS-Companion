@@ -1,3 +1,4 @@
+import { SheetThumbnail } from './SheetThumbnail'
 import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, PointerEvent, ReactNode } from 'react'
@@ -279,7 +280,7 @@ export function LibraryTree({ tab, sheets, folders, sheetActions, onSave, onDirt
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
             : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={`#/character/${id}`}>
-              {sheet?.sheet?.art ? <img src={sheet.sheet.art} alt="" /> : <span className="record-icon" aria-hidden="true">{name.trim().split(/\s+/u).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase()}</span>}
+              <SheetThumbnail art={sheet?.sheet?.art} name={name} />
               <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
                 {skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</small></span>
             </a>}
