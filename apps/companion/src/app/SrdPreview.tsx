@@ -92,12 +92,10 @@ export default function SrdPreview({ hash }: { hash: string }) {
       <aside className="srd-outline"><h2>Contents</h2><p>Combat Rules</p>{outline}</aside>
       <article className="srd-prose">
         {sections.map((section, i) => <section key={section.id} id={'srd-' + section.id}>
-          {i === 0 ? <><p className="srd-chapter">Combat Rules</p><h1>{section.title}</h1></> :
+          {i === 0 ? <h1>{section.title}</h1> :
             section.level === 3 ? <h3>{section.title}</h3> : <h2>{section.title}</h2>}
           <Paragraphs paragraphs={section.paragraphs} from={slug} />
-          {section.id === 'using-recovery-skills-outside-of-combat' && <p className="srd-related">Boon Reference · <a href={'#/system/conditions?entry=condition.boon.regenerate&reader=' + slug}>Regenerate</a></p>}
         </section>)}
-        <footer>MUTTS rules by Chad Bearsmith · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>
       </article>
     </div>
     <dialog ref={dialog} className="srd-dialog" aria-label={panel === 'search' ? 'Search Rules' : 'Contents'} onClose={() => setPanel(null)}>

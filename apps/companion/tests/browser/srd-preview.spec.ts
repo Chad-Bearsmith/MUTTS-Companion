@@ -1,9 +1,19 @@
 import { expect, test } from '@playwright/test'
+import chapter from '../../src/app/damage-and-defeat.preview.json' with { type: 'json' }
 
 test('mobile SRD preview searches, follows an official entry, and returns to the passage offline', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/#/srd-preview')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  const expected = chapter.flatMap(section => [section.title, ...section.paragraphs.map(text => text.replaceAll('**', ''))])
+  const article = page.locator('article.srd-prose')
+  await expect(article).toBeVisible()
+  const prose = await article.evaluate(element => {
+    const copy = element.cloneNode(true) as HTMLElement
+    for (const item of copy.querySelectorAll('li')) item.prepend('• ')
+    return copy.textContent
+  })
+  expect(prose).toBe(expected.join(''))
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Contents' }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Defeat Threshold', exact: true }).click()
@@ -12,11 +22,11 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   await page.getByRole('searchbox').fill('recovery skills')
   await page.getByRole('dialog').getByRole('link', { name: /Using Recovery Skills/ }).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  const condition = page.getByRole('link', { name: 'Regenerate', exact: true })
-  await condition.scrollIntoViewIfNeeded()
+  const tag = article.getByRole('link', { name: '[Regenerate]', exact: true }).first()
+  await tag.scrollIntoViewIfNeeded()
   const readingPosition = await page.evaluate(() => window.scrollY)
-  await condition.click()
-  const def = page.locator('[id="reference-condition.boon.regenerate"]')
+  await tag.click()
+  const def = page.locator('[id="reference-boon.regenerate"]')
   await expect(def).toHaveAttribute('open', '')
   await expect(def.locator('p').first()).toBeVisible()
   await page.goBack()
