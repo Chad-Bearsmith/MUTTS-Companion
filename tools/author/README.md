@@ -1,4 +1,4 @@
-# MUTTS Rulebook Editor
+# MUTTS Editor
 
 Open the editor on the existing author Worker and sign in with the authorized GitHub account. Contents switches between the rulebook, the Tag Library, and Banes & Boons. Chapter Settings controls names, nesting and order. Separate paragraphs with a blank line. Use one to three # marks for a heading, • for a bullet, and ** around bold text.
 

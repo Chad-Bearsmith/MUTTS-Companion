@@ -43,11 +43,11 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
     assert.deepEqual(await (await get('/manifest.webmanifest')).json(), manifest);
     function checkEditorNames(html) {
       assert.ok(html.includes('<link rel="manifest" href="/mutts-editor.webmanifest">'));
-      assert.match(html, /<title>MUTTS Rulebook Editor<\/title>/);
+      assert.match(html, /<title>MUTTS Editor<\/title>/);
       assert.match(html, /name="apple-mobile-web-app-title" content="MUTTS Editor"/);
     }
     const setup = await (await get('/')).text();
-    assert.match(setup, /<h1>Set Up the Rulebook Editor<\/h1>/);
+    assert.match(setup, /<h1>Set Up the Editor<\/h1>/);
     checkEditorNames(setup);
     assert.equal((await get('/api/book')).status, 401);
     for (const path of ['/preview', '/preview.js', '/preview.css']) assert.equal((await get(path)).status, 401);
@@ -58,7 +58,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       if (finish !== 'callback') continue;
       const session = res.headers.get('set-cookie').match(/__Host-mutts-session=[^;]+/)[0];
       const signIn = await (await get('/')).text();
-      assert.match(signIn, /<h1>Rulebook Editor<\/h1>/);
+      assert.match(signIn, /<h1>Editor<\/h1>/);
       checkEditorNames(signIn);
       const editor = await (await get('/', session)).text();
       checkEditorNames(editor);

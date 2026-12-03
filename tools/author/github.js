@@ -14,11 +14,11 @@ function readCookie(req, name) {
   return req.headers.get('Cookie')?.split(/;\s*/).find(v=>v.startsWith('__Host-'+name+'='))?.split('=')[1];
 }
 export function page(title, content, status=200, extra={}, head='') {
-  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+head+'<title>MUTTS Rulebook Editor</title><style>:root{color-scheme:light dark}body{max-width:45rem;margin:12vh auto;padding:0 20px;font:1rem/1.6 system-ui}h1{font:2.5rem Georgia}button,a{font:inherit}button{min-height:44px;padding:.5em 1em;cursor:pointer}small{letter-spacing:.1em}</style><main><small>MUTTS</small><h1>'+title+'</h1>'+content+'</main></html>',{status,headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8',...extra}});
+  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+head+'<title>MUTTS Editor</title><style>:root{color-scheme:light dark}body{max-width:45rem;margin:12vh auto;padding:0 20px;font:1rem/1.6 system-ui}h1{font:2.5rem Georgia}button,a{font:inherit}button{min-height:44px;padding:.5em 1em;cursor:pointer}small{letter-spacing:.1em}</style><main><small>MUTTS</small><h1>'+title+'</h1>'+content+'</main></html>',{status,headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8',...extra}});
 }
 const redirect = (url,extra={}) => new Response(null,{status:303,headers:{...privateHeaders,Location:url,...extra}});
 export async function github(path,token,options={}) {
-  const response=await fetch(api+path,{...options,headers:{Accept:'application/vnd.github+json','User-Agent':'MUTTS-rulebook-editor','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}});
+  const response=await fetch(api+path,{...options,headers:{Accept:'application/vnd.github+json','User-Agent':'MUTTS-editor','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}});
   if(!response.ok) {
     const messages={401:'Sign in with GitHub again.',403:'Check that the editor app is installed on MUTTS-Companion with Contents write access and that main allows commits.',404:'Install the editor app on MUTTS-Companion and check that the rules release file exists.',409:'The release file changed. Reopen the latest draft and review it before publishing.',422:'GitHub did not accept the rules commit. Check branch protection and the latest published revision.'};
     throw new Error(messages[response.status] || 'GitHub is unavailable. Try again.');
@@ -33,14 +33,14 @@ async function challenge(req,u){
 export async function authRoute(req,url,store){
   const app=await store.getApp();
   if(url.pathname==='/') {
-    return app ? page('Rulebook Editor','<a href="/auth/login">Sign In with GitHub</a>',200,{},installHead) :
-      page('Set Up the Rulebook Editor','<p>Register a private GitHub App under Chad-Bearsmith. Then install it on the MUTTS-Companion repository.</p><a href="/auth/setup">Set Up with GitHub</a>',200,{},installHead);
+    return app ? page('Editor','<a href="/auth/login">Sign In with GitHub</a>',200,{},installHead) :
+      page('Set Up the Editor','<p>Register a private GitHub App under Chad-Bearsmith. Then install it on the MUTTS-Companion repository.</p><a href="/auth/setup">Set Up with GitHub</a>',200,{},installHead);
   }
   if(url.pathname==='/auth/setup' && app) return redirect('/');
   if(req.method!=='GET') return page('Method Unavailable','',405);
   const state=random(), stateHeader={'Set-Cookie':cookie('mutts-state',state,600)};
   if(url.pathname==='/auth/setup' && !app) {
-    const manifest={name:'MUTTS Rulebook Editor '+crypto.randomUUID().slice(0,8),url:origin,redirect_url:origin+'/auth/registered',callback_urls:[origin+'/auth/callback'],setup_url:origin+'/auth/login',public:false,hook_attributes:{url:origin+'/github/events',active:false},default_permissions:{contents:'write'},default_events:[]};
+    const manifest={name:'MUTTS Editor '+crypto.randomUUID().slice(0,8),url:origin,redirect_url:origin+'/auth/registered',callback_urls:[origin+'/auth/callback'],setup_url:origin+'/auth/login',public:false,hook_attributes:{url:origin+'/github/events',active:false},default_permissions:{contents:'write'},default_events:[]};
     const value=JSON.stringify(manifest).replaceAll('&','&amp;').replaceAll('"','&quot;');
     return page('Register the GitHub App','<p>GitHub will ask you to create the app. On the installation screen, select only <strong>MUTTS-Companion</strong>.</p><form method="post" action="https://github.com/settings/apps/new?state='+state+'"><input type="hidden" name="manifest" value="'+value+'"><button>Register on GitHub</button></form>',200,stateHeader,installHead);
   }
