@@ -10,7 +10,7 @@ The Companion includes the official Tag, Bane, and Boon references offline. Play
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.13`**
+**Current Build: `0.15.14`**
 
 **Verified Foundry Version: v14 Stable 12 (Build 370)**
 
