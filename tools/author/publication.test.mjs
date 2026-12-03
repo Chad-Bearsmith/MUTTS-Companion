@@ -34,6 +34,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
   const cookie = res => res.headers.get('set-cookie').split(';')[0];
   try {
     assert.equal((await get('/api/book')).status, 401);
+    for (const path of ['/preview', '/preview.js', '/preview.css']) assert.equal((await get(path)).status, 401);
     for (const [start, finish] of [['setup','registered'],['login','callback']]) {
       const nonce = cookie(await get('/auth/' + start));
       const res = await get('/auth/' + finish + '?code=test&state=' + nonce.split('=')[1], nonce);

@@ -117,6 +117,13 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
 .draft-tools button,.title-row button,.settings-actions button{min-height:44px;font-size:.85rem}
 .settings-actions{margin-top:1.1rem;flex-wrap:wrap;justify-content:flex-end}.settings-actions #removeChapter{margin-right:auto}
 @media(max-width:32rem){.draft-tools{display:grid}.title-row button{padding-inline:.6rem}#settings{padding:1rem}.settings-actions{display:grid;grid-template-columns:1fr 1fr}.settings-actions #removeChapter{grid-column:1/-1;justify-self:start;margin-bottom:.4rem}}
+.workspace.reader-mode{width:100%;display:block}
+.reader-mode>aside,.reader-mode #crumb,.reader-mode .title-row{display:none}
+.reader-mode main{padding:0}
+.reader-mode .modes{margin:0;padding-inline:clamp(.5rem,3vw,2rem)}
+.reader-mode .draft-tools{margin-inline:1rem}
+#readerFrame{width:100%;height:calc(100dvh - 7rem);min-height:20rem;display:block;border:0}
+@media(max-width:860px){#readerFrame{height:calc(100dvh - 8rem)}}
 </style>
 <div id="layout" class="workspace"><aside id="outline">
 <div class="contents-head"><h2>Contents</h2><button id="closeContents" hidden>Close</button></div>

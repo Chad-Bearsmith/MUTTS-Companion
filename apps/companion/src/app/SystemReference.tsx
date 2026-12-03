@@ -35,7 +35,7 @@ export function SystemReference({ page, entry, onImport }: { entry?: string; pag
   )
 }
 
-function TagLibrary({ entry }: { entry?: string }) {
+export function TagLibrary({ entry }: { entry?: string }) {
   const { manifest, tags } = coreReference
   const view = useCatalogView('tags', tags.find(tag => tag.id === entry))
   const category = referenceCategories.find(item => item === view.filters.category) ?? ''

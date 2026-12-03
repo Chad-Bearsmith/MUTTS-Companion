@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "test:reader": "npm --prefix ../.. run build && node build-reader.mjs && node --test reader.test.mjs",
     "test": "wrangler deploy --dry-run --outdir dist && node --test publication.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "wrangler": "^4.56.0"
   }
 }

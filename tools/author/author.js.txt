@@ -116,6 +116,43 @@ function field(box, caption, value, update, { multiline = false, choices, id, ro
   input.oninput = () => update(input.value, input);
   label.append(input); box.append(label); return input;
 }
+function chapterPreview(box, item) {
+  const frame = el('iframe');
+  frame.id = 'readerFrame';
+  frame.title = 'SRD Preview';
+  frame.onload = () => {
+    if (!frame.isConnected) return;
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    if (!doc?.getElementById('root')) {
+      note('The private preview could not open. Reload the editor and check your sign-in.');
+      return;
+    }
+    doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    // This private window receives the in-memory draft, including edits awaiting autosave.
+    win.draftRelease = { ...structuredClone(draft), schemaVersion: 1,
+      edition: published.edition, rulesRevision: published.rulesRevision };
+    win.addEventListener('hashchange', () => {
+      const chapterId = win.location.hash.match(/^#\/srd\/([a-z0-9-]+)/)?.[1];
+      if (chapterId && draft.chapters.some(c => c.id === chapterId)) { selected = chapterId; nav(); }
+    });
+    const failed = () => note('Unable to render the preview. Check the draft definitions or reload the editor.');
+    win.addEventListener('error', failed);
+    doc.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]');
+      if (link && link.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    }, true);
+    const script = doc.createElement('script');
+    script.src = '/preview.js'; script.onerror = failed;
+    doc.body.append(script);
+  };
+  frame.src = '/preview#/srd/' + item.id;
+  box.append(frame);
+}
+new MutationObserver(() => {
+  const doc = by('readerFrame')?.contentDocument;
+  if (doc) doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
 function preview(box, body) {
   const article = el('article');
   let list;
@@ -271,6 +308,7 @@ function review(box) {
 }
 function render(){
   by('group').value=group;
+  by('layout').classList.toggle('reader-mode', group === 'chapters' && mode === 'preview');
   by('chapterSettings').hidden = group !== 'chapters' || mode !== 'edit';
   if(!entry())selected=entries()[0]?.id;
   nav();
@@ -281,6 +319,7 @@ function render(){
   if(mode==='review')return review(box);
   if(!item)return;
   if(mode==='preview'){
+    if(group==='chapters')return chapterPreview(box,item);
     if(item.cost)box.append(el('p',item.cost.kind==='inherent'?'Inherent':String(item.cost.amount??item.cost.expression)+' '+item.cost.unit));
     preview(box,item.body||item.ruleText);
     const rate=item.id==='restriction.charges' && /^-\(\(11-N\)×(\d+)\)$/.exec(item.cost?.expression||'');

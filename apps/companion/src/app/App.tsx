@@ -167,15 +167,6 @@ export function App() {
     else if (ready) heading.current?.focus()
   }, [activeId, independentId, systemPage, srd, editing, ready])
 
-  useEffect(() => {
-    const tabName = isIndependentRoute ? independentMode : route
-    const section = tabName ? tabName.charAt(0).toUpperCase() + tabName.slice(1) : 'Combat'
-    const name = independent?.name ?? active?.name
-    const title = srd ? 'SRD' : systemPage ? systemPages.find(page => page.href === systemPage)?.label
-      : name ? section + ' · ' + name : 'Sheet Library'
-    document.querySelector('title')?.replaceChildren(title + ' · MUTTS Companion')
-  }, [srd, systemPage, route, isIndependentRoute, independentMode, independent, active])
-
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
       const merged = new Map(current?.map((record) => [record.id, record]))

@@ -3,6 +3,9 @@ import { authRoute, sessionId, page, privateHeaders as headers } from './github.
 import { installHead, mobileAsset } from './mobile.js';
 import { openRelease, commitRelease, catalog, validate, migrateCharges } from './publication.js';
 import editor from './editor.html';
+import readerPage from './reader.html';
+import readerScript from './generated/reader.js.txt';
+import readerStyles from './generated/reader.css.txt';
 import client from './author.js.txt';
 
 export class ChargesDraft extends DurableObject {
@@ -102,6 +105,11 @@ export default {
       catch { return page('GitHub Unavailable', '<a href="/">Try Again</a>', 502); }
     }
     if (!session) return json({ error: 'Sign in with GitHub to open the editor.' }, 401);
+    if (request.method === 'GET' && url.pathname === '/preview') {
+      return new Response(readerPage, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'SAMEORIGIN' } });
+    }
+    if (request.method === 'GET' && url.pathname === '/preview.js') return new Response(readerScript, { headers: { ...headers, 'Content-Type': 'text/javascript' } });
+    if (request.method === 'GET' && url.pathname === '/preview.css') return new Response(readerStyles, { headers: { ...headers, 'Content-Type': 'text/css' } });
     if (url.pathname === '/' && request.method === 'GET') return new Response(editor.replace('</head>', installHead + '</head>'), { headers: { ...headers, 'Content-Type':'text/html; charset=utf-8' } });
     if (url.pathname === '/author.js' && request.method === 'GET') return new Response(client, { headers: { ...headers, 'Content-Type': 'text/javascript' } });
     if (request.method === 'GET') {

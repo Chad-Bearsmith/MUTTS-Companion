@@ -64,5 +64,6 @@ export async function commitRelease(token, state) {
   if (bytes.length > 950000) throw Error('This release exceeds the GitHub Contents API reading limit.');
   const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
   const result = await github(path, token, { method: 'PUT', body: JSON.stringify({ branch: 'main', sha: current.sha, message: 'Publish MUTTS rulebook revision ' + edition, content }) });
-  return { sha: result.content.sha, edition, draft: state.draft };
+  return { sha: result.content.sha, edition, rulesRevision: book.rulesRevision,
+    previousRulesRevisions: book.previousRulesRevisions, draft: state.draft };
 }
