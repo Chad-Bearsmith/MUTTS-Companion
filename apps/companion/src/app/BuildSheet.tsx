@@ -27,11 +27,12 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import type { Character } from '@mutts/core/domain/character'
-import { categoryOrder, defaultFoundryToken, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
+import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { skillCost, flawCost, editableTagCost, usesNestedCost } from '@mutts/core/library/build-cost'
 import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
+import { foundryTokenSettings } from '../library/foundry-token'
 import { coreReference } from '../library/core'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
@@ -442,7 +443,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     }
   }, [entryId])
 
-  const token = sheet.foundryToken ?? defaultFoundryToken
+  const token = foundryTokenSettings(sheet)
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
   const bindings = {
     skills, tags: [...skills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],

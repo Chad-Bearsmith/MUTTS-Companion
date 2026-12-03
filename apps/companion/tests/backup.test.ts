@@ -18,7 +18,18 @@ const character = {
 test('backup round-trips records created before rules and pack fields existed', async () => {
   const { id, name, createdAt, updatedAt } = character
   const restored = await readBackup(backupFile([character]))
-  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: { ...emptySheet(), foundryToken:{actorLink:false,appendNumber:false} }, play: emptyPlay() }])
+  assert.deepEqual(restored.characters, [{ id, name, createdAt, updatedAt, rulesRevision: null, packLocks: [], sheet: { ...emptySheet(), foundryToken: { actorLink: true, appendNumber: false } }, play: emptyPlay() }])
+})
+
+test('token linking defaults by sheet type and preserves saved choices through restore', async () => {
+  for (const sheetType of [undefined, 'enemy'] as const) {
+    const sheet = { ...emptySheet(), sheetType }
+    for (const foundryToken of [undefined, { actorLink: false, appendNumber: true }, { actorLink: true, appendNumber: false }]) {
+      const backup = backupFile([{ ...character, sheet: { ...sheet, foundryToken } }])
+      const restored = await readBackup(backup)
+      assert.deepEqual(restored.characters[0].sheet.foundryToken, foundryToken ?? { actorLink: !sheetType, appendNumber: false })
+    }
+  }
 })
 
 test('backup preserves an exact rules revision', async () => {
@@ -132,7 +143,7 @@ test('version 3 preserves Independent builds and rejects nested Independent Skil
   const entity = { skills: [subordinate], flaws: [], flawAllowance: 75 }
   const sheet = { ...emptySheet(), skills: [{ ...owner, entity }] }
   const restored = await readBackup(backupFile([{ ...character, sheet }]))
-  assert.deepEqual(restored.characters[0].sheet, { ...sheet, foundryToken: { actorLink: false, appendNumber: false } })
+  assert.deepEqual(restored.characters[0].sheet, { ...sheet, foundryToken: { actorLink: true, appendNumber: false } })
   const oldRecord = { ...restored.characters[0], sheet, play: undefined }
   assert.throws(() => parseBackup(JSON.stringify({ ...restored, schemaVersion: 2, characters: [oldRecord] })), /invalid sheet data/)
   const migratedVersion3 = parseBackup(JSON.stringify({ ...restored, schemaVersion: 3, characters: [oldRecord] }))
