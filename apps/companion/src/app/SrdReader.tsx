@@ -180,9 +180,9 @@ export default function SrdReader({ hash }: { hash: string }) {
     const catalog = headingCatalog(title, level, { chapter: chapter.id, section: title, origin })
     return catalog ? <a className="srd-catalog-heading" href={catalog}>{title}<SheetIcon name="Library" /></a> : title
   }
-  return <main id="srd-page" tabIndex={-1} className="srd-preview desktop-page" aria-label="SRD">
+  return <main id="srd-page" tabIndex={-1} className="srd-preview desktop-page" aria-label="Rulebook">
     <div className="srd-tools desktop-inset">
-      <span><SheetIcon name="Rulebook" /> Rules Document</span>
+      <span><SheetIcon name="Expertise" /> Rulebook</span>
       <button className="srd-menu" onClick={() => setPanel('contents')}><SheetIcon name="Library" /> Contents</button>
       <button onClick={() => setPanel('search')}><SheetIcon name="Search" /> Search Rules</button>
     </div>

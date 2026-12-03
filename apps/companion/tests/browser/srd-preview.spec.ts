@@ -44,5 +44,5 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(readingPosition, 0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.goto('/#/srd')
-  await expect(page.getByRole('main', { name: 'SRD', exact: true }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Rulebook', exact: true }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
 })

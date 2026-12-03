@@ -27,6 +27,7 @@ function editorPath(hash: string) {
 
 function sheetLocation(hash: string) {
   if (/^#\/srd-preview(?:\/[a-z0-9-]+)?$/.test(hash)) return hash.replace('#/srd-preview', '#/srd/damage-defeat')
+  if (hash.split('?')[0] === '#/system/tools') return '#/library/import'
   if (hash === '#/help') return '#/system'
   return hash.replace(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/build\/profile$/, '$1/details')
 }

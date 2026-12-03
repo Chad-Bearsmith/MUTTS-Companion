@@ -5,12 +5,11 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
-  await page.getByRole('link', { name: 'Tools', exact: true }).click()
   await page.getByLabel('Choose TXT files').setInputFiles([
     { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
     { name: 'Awakened.txt', mimeType: 'text/plain', buffer: Buffer.from('Sentinel [D Rank]\n• 70 Health') },
   ])
+  await expect(page.getByRole('heading', { name: 'Entities.txt' })).toBeFocused()
   const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
   await expect(types).toHaveCount(2)
   for (const type of await types.all()) await expect(type).toHaveValue('')
@@ -41,8 +40,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
-  await page.getByRole('link', { name: 'Tools', exact: true }).click()
+  await page.getByRole('link', { name: 'Enemies', exact: true }).click()
   await page.getByLabel('Choose TXT files').setInputFiles({
     name: 'Minotaur.txt', mimeType: 'text/plain', buffer: Buffer.from(`Minotaur [D Rank]
 • 90 Health
@@ -92,6 +90,9 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
 
 test('corrects an ambiguous line offline before saving the selected sheets', async ({ page, context }) => {
   await page.goto('/#/system/tools')
+  await expect(page).toHaveURL(/#\/library\/import$/)
+  await expect(page.getByRole('link', { name: 'Sheets', exact: true })).toHaveAttribute('aria-current', 'location')
+  await expect(page.getByLabel('Choose TXT files')).toBeFocused()
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Choose TXT files').setInputFiles({

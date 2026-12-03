@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.80]`**
+**Current Build: `MUTTS Companion [v.81]`**
 
 The Companion app contains the official SRD, Tag Library, Banes & Boons, and a personal Character Library.
 

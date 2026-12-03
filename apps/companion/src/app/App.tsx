@@ -161,11 +161,13 @@ export function App() {
     return () => { disposed = true }
   }, [loadAttempt])
 
+  const atImporter = pageHash === '#/library/import'
   useEffect(() => {
-    if (srd) document.getElementById('srd-page')?.focus({ preventScroll: true })
+    if (ready && atImporter) document.getElementById('txt-files')?.focus()
+    else if (srd) document.getElementById('srd-page')?.focus({ preventScroll: true })
     else if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
     else if (ready) heading.current?.focus()
-  }, [activeId, independentId, systemPage, srd, editing, ready])
+  }, [activeId, independentId, systemPage, srd, editing, ready, atImporter])
 
   function updateLibrary(records: Character[]) {
     setCharacters((current) => {
@@ -278,20 +280,17 @@ export function App() {
         <nav className="app-nav" aria-label="Companion">
           <div className="desktop-page desktop-inset">{[
             { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
-            { href: '#/system', label: 'Reference & Tools', icon: 'Expertise', active: !!systemPage },
-            { href: srdHref, label: 'SRD', icon: 'Rulebook', active: srd },
+            { href: '#/system', label: 'Reference', icon: 'Search', active: !!systemPage },
+            { href: srdHref, label: 'Rulebook', icon: 'Expertise', active: srd },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
       {systemPage && <main className="layout app-desk desktop-page desktop-inset">
-        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference &amp; Tools</h1>
-        <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} onImport={async records => {
-          const result = await trackSave(() => restoreBackup(records.map(character => ({ character }))))
-          updateLibrary(result.records)
-        }} />
+        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
+        <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} />
       </main>}
-      {srd && <Suspense fallback={<p role="status">Opening SRD…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
+      {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
       <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && (isIndependentRoute || !canOpen) && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
@@ -372,7 +371,7 @@ export function App() {
                   setFolders(result.folders)
                   setCharacters(result.sheets)
                 }} />
-              <div className="library-backups" hidden={organizing} inert={libraryWrite === 'create'}>
+              <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
                 <Backups hasRecords={characters.length > 0 || folders.length > 0} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {

@@ -3,18 +3,15 @@ import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
 import { ConditionReference } from './ConditionReference'
-import { TextImport } from './TextImport'
-import type { TextImportProps } from './TextImport'
 import { ReferenceParameters } from './ReferenceParameters'
 import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, singleMatchId, useCatalogView, useReferenceScroll } from './ReferenceGroup'
 
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
   { href: '#/system/conditions', label: 'Banes & Boons' },
-  { href: '#/system/tools', label: 'Tools' },
 ] as const
 
-export function SystemReference({ page, entry, params, onImport }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] } & TextImportProps) {
+export function SystemReference({ page, entry, params }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] }) {
   const origin = params.get('reader')
   const originQuery = origin ? '?' + new URLSearchParams({ reader: origin }) : ''
   useReferenceScroll(page + (params.size ? '?' + params : ''))
@@ -27,12 +24,12 @@ export function SystemReference({ page, entry, params, onImport }: { entry?: str
   }, [entry])
   return (
     <div className="sheet-fields reference-pages">
-      <nav className="system-nav" aria-label="System reference">
+      <nav className="system-nav" aria-label="Reference">
         {systemPages.map(({ href, label }) => (
           <a key={href} className="secondary-button" href={href + originQuery} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/tools' ? <TextImport onImport={onImport} /> : page === '#/system/conditions' ? <ConditionReference entry={entry} params={params} /> : <TagLibrary entry={entry} params={params} />}
+      {page === '#/system/conditions' ? <ConditionReference entry={entry} params={params} /> : <TagLibrary entry={entry} params={params} />}
     </div>
   )
 }

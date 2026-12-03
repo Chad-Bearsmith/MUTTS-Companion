@@ -195,6 +195,6 @@ test('an older backup restores its sheets offline without installing its bundled
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByText('Content Packs', { exact: true })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
-  await expect(page.getByRole('navigation', { name: 'System reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons', 'Tools'])
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  await expect(page.getByRole('navigation', { name: 'Reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons'])
 })

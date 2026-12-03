@@ -1,4 +1,5 @@
 import type { LibraryFolder } from '../domain/library-folders'
+import { TextImport } from './TextImport'
 import { Check } from './Check'
 import { useEffect, useRef, useState } from 'react'
 import { sheetTypeName } from '@mutts/core/domain/sheet-type'
@@ -163,24 +164,33 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
 
   return (
     <section data-update-pending={busy || preview ? true : undefined} className="panel backups" aria-labelledby="backups-title">
-      <h2 id="backups-title">Backups</h2>
+      <h2 id="backups-title">Transfer &amp; Backups</h2>
       <p className="sheet-note">Sheets are saved in this browser. Export a backup before clearing site data.</p>
-      <div className="backup-workflows"><section><h3>Export</h3><p>Save sheets and folders in one file.</p>
-        <ExportBackupButton label="Export Library" disabled={!hasRecords} /></section><section><h3>Restore</h3>
-
-      <label htmlFor="backup-file">Restore from a JSON Backup</label>
-      <input
-        id="backup-file" ref={fileInput}
-        type="file"
-        accept=".json,application/json"
-        disabled={busy !== null}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          if (file) void selectFile(file)
-        }}
-      />
-      </section></div>
+      <div className="backup-workflows">
+        <section>
+          <h3>Export</h3>
+          <p>Save sheets and folders in one file.</p>
+          <ExportBackupButton label="Export Library" disabled={!hasRecords} />
+        </section>
+        <section>
+          <h3>Restore</h3>
+          <label htmlFor="backup-file">Restore from a JSON Backup</label>
+          <input
+            id="backup-file" ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            disabled={busy !== null}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              if (file) void selectFile(file)
+              event.currentTarget.value = ''
+            }}
+          />
+        </section>
+        <TextImport onImport={async records => {
+          await restore(records.map(character => ({ character })))
+        }} />
+      </div>
       {busy === 'reading' && <p role="status">Reading backup…</p>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="notice">{error}</p>}

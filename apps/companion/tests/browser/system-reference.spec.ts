@@ -9,7 +9,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
-  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
   async function expectSingleLineTitle(name: string) {
     const title = page.getByRole('heading', { name, level: 1, exact: true })
     await expect(title).toBeVisible()
@@ -20,7 +20,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
     })
     expect(textFits).toBe(true)
   }
-  await expectSingleLineTitle('Reference & Tools')
+  await expectSingleLineTitle('Reference')
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -70,10 +70,10 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await expect(page.locator('.reference-results > details').first().locator('summary').first()).toBeFocused()
   await expect(page.getByText(/Choose a Bane or Boon Tag/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-  const srd = page.getByRole('link', { name: 'SRD', exact: true })
+  const srd = page.getByRole('link', { name: 'Rulebook', exact: true })
   await expect(srd.locator('svg')).toBeVisible()
   await srd.click()
-  await expect(page.getByRole('main', { name: 'SRD' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Rulebook' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
   await page.goBack()
   await expect(search).toHaveValue('Remove X')
   await expect(category).toHaveValue('Effect')
@@ -83,8 +83,8 @@ test('System searches and filters the versioned Tag reference offline at phone w
 test('System opens the Banes and Boons reference by route and searches it offline at phone width', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
-  await page.getByRole('link', { name: 'Reference & Tools', exact: true }).click()
-  const referenceNav = page.getByRole('navigation', { name: 'System reference' })
+  await page.getByRole('link', { name: 'Reference', exact: true }).click()
+  const referenceNav = page.getByRole('navigation', { name: 'Reference' })
   const conditionsLink = referenceNav.getByRole('link', { name: 'Banes & Boons', exact: true })
   await conditionsLink.click()
   await expect(page).toHaveURL(/#\/system\/conditions$/)
@@ -408,17 +408,17 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await expect(skills.getByLabel('Cost', { exact: true })).toHaveText('-50')
 })
 
-test('old Quick Rules bookmarks open Reference & Tools and SRD keeps the sheet destination across reload', async ({ page }) => {
+test('old Quick Rules bookmarks open Reference and SRD keeps the sheet destination across reload', async ({ page }) => {
   await page.goto('/#/help')
   await expect(page).toHaveURL(/#\/system$/)
-  await expect(page.getByRole('heading', { name: 'Reference & Tools' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Reference' })).toBeVisible()
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await page.getByLabel('Character Name', { exact: true }).fill('Reader')
   await page.getByRole('button', { name: 'Create Character' }).click()
   await page.getByRole('link', { name: 'Details', exact: true }).click()
   const details = page.url()
-  await page.getByRole('link', { name: 'SRD', exact: true }).click()
-  await expect(page.getByRole('main', { name: 'SRD' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
+  await page.getByRole('link', { name: 'Rulebook', exact: true }).click()
+  await expect(page.getByRole('main', { name: 'Rulebook' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()
   await page.reload()
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(page).toHaveURL(details)

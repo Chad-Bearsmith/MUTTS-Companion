@@ -11,7 +11,7 @@ import type { TextSheet } from '../library/text-sheets'
 import { TextLineReview } from './TextLineReview'
 import type { LineChoices } from '../library/text-layout'
 
-export interface TextImportProps {
+interface TextImportProps {
   onImport: (records: BackupCharacter[]) => Promise<void>
 }
 
@@ -71,6 +71,7 @@ export function TextImport({ onImport }: TextImportProps) {
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const focusFile = useRef<string | null>(null)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const selected = (file: ImportFile) => file.sheets.filter(s => !excluded.has(s.id))
@@ -98,6 +99,7 @@ export function TextImport({ onImport }: TextImportProps) {
           return { ...base, source: [], choices: {}, readings: {}, firstReview: 0, sheets: [], messages: ['Could not read this file as a TXT sheet.'] }
         }
       }))
+      focusFile.current = next[0].id
       setFiles(current => [...current, ...next])
     } finally { lock.current = false; setBusy(false) }
   }
@@ -131,15 +133,20 @@ export function TextImport({ onImport }: TextImportProps) {
     } finally { lock.current = false; setBusy(false) }
   }
 
-  return <section data-update-pending={busy || files.length > 0 || undefined} className="panel sheet-fields text-import" aria-labelledby="import-title">
-    <h2 id="import-title">Import TXT Sheets</h2>
-    <label className="secondary-button import-picker">Choose TXT files<input type="file" multiple accept=".txt,text/plain" disabled={busy} onChange={e => {
+  return <section data-update-pending={busy || files.length > 0 || undefined} className="sheet-fields text-import" aria-labelledby="import-title">
+    <h3 id="import-title">Import TXT Sheets</h3>
+    <label className="secondary-button import-picker">Choose TXT files<input id="txt-files" type="file" multiple accept=".txt,text/plain" disabled={busy} onChange={e => {
       const picked = Array.from(e.currentTarget.files ?? [])
       e.currentTarget.value = ''
       void read(picked)
     }} /></label>
-    {files.map(file => <section key={file.id} className="panel sheet-fields" aria-label={file.name}>
-      <header className="ledger-head"><h3>{file.name}</h3><button type="button" className="secondary-button" disabled={busy}
+    {files.map(file => <section key={file.id} className="panel sheet-fields import-file" aria-label={file.name}>
+      <header className="ledger-head"><h4 tabIndex={-1} ref={heading => {
+        if (heading && focusFile.current === file.id) {
+          focusFile.current = null
+          heading.focus()
+        }
+      }}>{file.name}</h4><button type="button" className="secondary-button" disabled={busy}
         aria-label={'Remove ' + file.name} onClick={() => { if (reviewing === file.id) setReviewing(null); setFiles(current => current.filter(f => f.id !== file.id)) }}>Remove</button></header>
       {file.messages.map((message, i) => <p className="notice" key={i}>{message}</p>)}
       {file.source.some(line => line.trim()) && (reviewing === file.id ? <TextLineReview source={file.source} choices={file.choices}

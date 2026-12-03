@@ -18,8 +18,8 @@ test('SRD headings select the chapter category, ambiguous Tags resolve in contex
   await filters.click()
   await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('Bane')
   await expect(page.getByRole('combobox', { name: 'Context', exact: true })).toHaveValue('Flaw')
-  await page.getByRole('navigation', { name: 'System reference' }).getByRole('link', { name: 'Banes & Boons' }).click()
-  await page.getByRole('link', { name: 'SRD', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Reference' }).getByRole('link', { name: 'Banes & Boons' }).click()
+  await page.getByRole('link', { name: 'Rulebook', exact: true }).click()
   await expect(page).toHaveURL(/#\/srd\/flaw-tags\/bane-tags$/)
 
   await page.goto('/#/srd/example-flaws')
