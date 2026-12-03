@@ -54,7 +54,7 @@ function reviewCombatEnd(combat) {
   const actors = cleanupParticipants(combat)
   if (!actors.length) return
 
-  const dialog = sheetDialog('Combat Ended')
+  const dialog = sheetDialog('Combat Ended',combat.scene?.name)
   dialog.append(el('p', 'Review End Scene/Combat for the participants below.'))
   const list = el('div')
   list.className = 'magnitude-choices'
@@ -121,7 +121,7 @@ function reminder(t,dialog){
   const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
   const c=current(t), actor=c?.actor??globalThis.fromUuidSync(t.actor), start=t.type==='start'
   const key=awardKey(t)+(start?'':'_end')
-  card.append(el('small','Round '+t.round+(dialog?'':' · '+t.name)),el('h3',start?'Start of Turn':'End of Turn'))
+  if(!dialog)card.append(el('small','Round '+t.round+' · '+t.name),el('h3',start?'Start of Turn':'End of Turn'))
   if(!c)card.append(el('small','Turn Expired'))
   if(!actor?.isOwner || (!globalThis.game.user.isGM && (actor.type==='enemy'||globalThis.game.user.id!==t.assignee)))return card
   const refresh=()=>{
@@ -283,7 +283,7 @@ export function registerTurns(){
   Hooks.on('createChatMessage',message=>{
     const t=promptData(message,'turnPrompt')
     if(!t || game.user.id!==t.assignee || !current(t))return
-    const dialog=sheetDialog(t.name+' · Turn '+(t.type==='start'?'Start':'End'))
+    const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
     dialog.append(reminder(t,dialog),button('Later',()=>dialog.close()))
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){

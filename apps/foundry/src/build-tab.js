@@ -1,5 +1,6 @@
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
 import { alphabetical } from './skill-tags.js'
+import { confirmPrompt } from './controls.js'
 import { setImprovement } from './play.js'
 
 function pool(name,spent,cap) {
@@ -120,7 +121,7 @@ export function bindBuild(app,root,view,{edit,markOwner}) {
   async function mark(id,status){
     const c=[...view.skills,...view.cards].find(s=>s.id===id)
     if(!doc.isOwner || !app.isEditable || !c?.trackImprovement)return
-    if(status && c.fn==='Passive' && !await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Confirm Training'},content:'<p>Mark this Passive Skill after its Training Cost has been paid for this session.</p>'})){
+    if(status && c.fn==='Passive' && !await confirmPrompt('Confirm Training',c.name,'Mark this Passive Skill after its Training Cost has been paid for this session.','Mark for Improvement')){
       await app.render();return
     }
     const target=markOwner?.(id)??doc

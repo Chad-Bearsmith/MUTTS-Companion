@@ -5,7 +5,7 @@ import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
 import { gameplayBackup } from './play.js'
 import { cardData, evaluateSkillRoll, markCritical } from './roll.js'
-import { el, field, choose, button, sheetDialog } from './controls.js'
+import { el, field, choose, button, promptActions, sheetDialog } from './controls.js'
 
 function stamina(c) {
   if (!c.actor || c.token?.getFlag('mutts','independentItem')) return null
@@ -25,15 +25,15 @@ function modal(dialog) {
 }
 
 async function review(combat, ids) {
-  const dialog = sheetDialog('Roll Initiative')
+  const members=[...new Set(ids)].map(id=>combat.combatants.get(id)).filter(c=>c?.isOwner)
+  const dialog=sheetDialog('Roll Initiative','Combat Tracker · '+members.length+' Combatant'+(members.length===1?'':'s'))
   dialog.classList.add('mutts-initiative')
   const entries = []
-  for (const id of new Set(ids)) {
-    const c = combat.combatants.get(id)
-    if (!c?.isOwner) continue
-    const section = el('section')
+  for (const c of members) {
+    const id=c.id
+    const section = el('details');section.open=!entries.length
     dialog.append(section)
-    section.append(el('h3',c.name))
+    const heading=el('summary',c.name);section.append(heading)
     const value = stamina(c)
     if (value?.total == null) {
       section.append(el('small',c.token?.getFlag('mutts','independentItem') ? 'Independent · uses parent initiative' : 'Stamina unavailable'))
@@ -50,7 +50,8 @@ async function review(combat, ids) {
     section.append(preview)
     const refresh = () => {
       const total = value.total + difficulty.valueAsNumber
-      preview.textContent = ['Stamina '+(Number.isSafeInteger(total) ? total : '—'),'Base '+value.base,
+      heading.textContent=c.name+' · Stamina '+(Number.isSafeInteger(total)?total:'—')
+      preview.textContent = ['Base Stamina '+value.base,
         ...value.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')')].join(' · ')
     }
     difficulty.oninput = refresh
@@ -58,17 +59,17 @@ async function review(combat, ids) {
     entries.push({id,fortunes,mode,difficulty,initiative:c.initiative,oldRoll:c.getFlag('mutts','initiativeRoll')?.id})
   }
   if (!entries.length) {
-    if (dialog.querySelector('section')) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
+    if (dialog.querySelector('details')) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
     return []
   }
   let selections = []
-  dialog.append(button('Roll Initiative',() => {
+  dialog.append(promptActions(dialog,button('Roll Initiative',() => {
     selections = entries.map(({id,fortunes,mode,difficulty,initiative,oldRoll}) => {
       if (!Number.isSafeInteger(difficulty.valueAsNumber)) throw new Error('Enter a whole-number difficulty for each combatant.')
       return {id,fortune:fortunes(),mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}
     })
     dialog.close()
-  }))
+  })))
   await modal(dialog)
   return selections
 }
@@ -100,7 +101,7 @@ function chooseOrder(combat,members) {
   const fields = members.map((c,i) => field(dialog,c.name,i+1,'number'))
   const signature = tieSignature(members)
   const original = members.map(c=>[c.id,c.initiative,tieTotal(c)])
-  dialog.append(button('Save Order',async () => {
+  dialog.append(promptActions(dialog,button('Save Order',async () => {
     if (!globalThis.game.user.isGM) throw new Error('Only a GM can set the tie order.')
     const tied = group(combat,members[0],true)
     const current = tied.map(c=>[c.id,c.initiative,tieTotal(c)])
@@ -111,7 +112,7 @@ function chooseOrder(combat,members) {
     await combat.updateEmbeddedDocuments('Combatant',members.map((c,i)=>({_id:c.id,
       'flags.mutts.tieOrder':{score:c.initiative,total:tieTotal(c),group:signature,rank:ranks[i]}})),{turnEvents:false})
     dialog.close()
-  }))
+  })))
   return modal(dialog)
 }
 

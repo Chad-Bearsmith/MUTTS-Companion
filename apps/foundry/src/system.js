@@ -22,10 +22,10 @@ const { foundry, Hooks, CONFIG } = globalThis
 async function importFile(text) {
   const preview = previewImport(text)
   const { record, warnings } = preview
-  const dialog = sheetDialog('Import Character')
+  const dialog = sheetDialog('Import Character',record.name)
   const status = el('p')
   status.setAttribute('role', 'alert')
-  dialog.append(el('p', record.name), el('p',
+  dialog.append(el('p',
     `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {

@@ -4,12 +4,12 @@ import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { tagSnapshot } from '@mutts/core/library/reference'
-import { button, choose, el, field, sheetDialog } from './controls.js'
+import { button, choose, el, field, promptActions, sheetDialog } from './controls.js'
 import { newItem, readItem, reference } from './exchange.ts'
 
 export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const flaw=type==='flaw', kind=flaw?'Flaw':'Skill'
-  const dialog=sheetDialog((entry?'Edit ':'Add ')+kind)
+  const dialog=sheetDialog((entry?'Edit ':'Add ')+kind,entry?.name)
   const form=el('form')
   const name=field(form,'Name',entry?.name)
   name.required=true
@@ -40,8 +40,8 @@ export function editBuildEntry({type,entry,subordinate=false,save,open}) {
   const submit=el('button','Save '+kind)
   submit.className='primary'
   const preview=el('div')
-  form.append(preview,summary,submit)
-  if(open) form.append(button('Open Full Editor',async()=>{await open();dialog.close()}))
+  const editors=open?[button('Open Full Editor',async()=>{await open();dialog.close()})]:[]
+  form.append(preview,summary,promptActions(dialog,submit,...editors))
   function estimate() {
     const next=candidate()
     preview.replaceChildren(tagChips(next.function ?? 'Flaw',tagLabels(next)))

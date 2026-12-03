@@ -1,4 +1,4 @@
-import {button, choose, el, field, sheetDialog, showDialog} from './controls.js'
+import {button, choose, el, field, promptActions, sheetDialog, showDialog} from './controls.js'
 
 export function roundSchedule(granted) {
   return granted?.length
@@ -38,12 +38,12 @@ async function reviewStart(combat,start) {
   choice.onchange=refresh
   refresh()
   let schedule
-  dialog.append(note,list,button('Start Combat',()=>{
+  dialog.append(note,list,promptActions(dialog,button('Start Combat',()=>{
     const granted=boxes.filter(([id,box])=>box.checked && combat.combatants.has(id)).map(([id])=>id)
     if(choice.value==='yes' && !granted.length)throw new Error('Select at least one combatant for the Surprise Round.')
     schedule=roundSchedule(choice.value==='yes'?granted:[])
     dialog.close()
-  }))
+  })))
   const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}))
   showDialog(dialog)
   await closed

@@ -1,6 +1,5 @@
 // Skill Rules → Skill Stunting. Price the temporary Tags separately from the permanent build.
 import { categoryOrder } from '@mutts/core/domain/sheet'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { canUseTagDefinition, findLinkedTag, hasTagBinding, referenceCost, tagVariableValue } from '@mutts/core/library/reference'
 import { reference } from './exchange.ts'
@@ -37,9 +36,8 @@ export function stuntCost(entry,tags){
 }
 
 export function stuntDialog(entry,selected,inspect,apply,actorName){
-  const dialog=sheetDialog('Choose Stunt Tags')
+  const dialog=sheetDialog('Choose Stunt Tags',[actorName,entry.name].filter(Boolean).join(' · '))
   dialog.classList.add('mutts-stunt')
-  dialog.prepend(el('small',[actorName,entry.name].filter(Boolean).join(' · ')))
   const tags=globalThis.structuredClone(selected),summary=el('div'),list=el('div')
   const search=field(dialog,'Search Tags','','search')
   search.placeholder='Search by Tag or Category'
@@ -132,5 +130,3 @@ export function skillInspection(entry,extra=[],damageId){
   const tags=[...entry.tags,...extra]
   return {...entry,tags:tags.filter(t=>!damageId||t.category!=='Damage'||t.id===damageId)}
 }
-
-export function describeStunt(tags){return tags.map(tagDisplayName).join(', ')}

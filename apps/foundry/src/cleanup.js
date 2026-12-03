@@ -16,17 +16,25 @@ export function documentUpdate(doc,changes){
   return {action:'update',documentName:doc.documentName,parent:doc.parent,updates:[{_id:doc.id,...changes}]}
 }
 
-export function effectOperations(doc,effects) {
+export function effectOperations(doc,effects,clearStatus) {
   const pending=new Map(effects.map((effect,order)=>[effect.id,effectSource(effect,order)]))
   const updates=[],ids=[]
   for(const native of doc.effects){
     const [old]=readEffects([], [native])
-    if(!old)continue
+    const clearing=clearStatus && native.statuses.has(clearStatus)
+    const statusChange=clearing?{statuses:[...native.statuses].filter(id=>id!==clearStatus),'flags.core.overlay':false}:null
+    if(!old){
+      if(clearing){
+        if(statusChange.statuses.length || native.system?.changes?.length)updates.push({_id:native.id,...statusChange})
+        else ids.push(native.id)
+      }
+      continue
+    }
     const next=pending.get(old.id)
     if(!next){ids.push(native.id);continue}
     pending.delete(old.id)
-    if(next.flags.mutts.condition!==native.flags.mutts.condition || next.flags.mutts.order!==native.flags.mutts.order || native.disabled!==next.disabled || native.name!==next.name)
-      updates.push({_id:native.id,name:next.name,disabled:next.disabled,'flags.mutts.condition':next.flags.mutts.condition,'flags.mutts.order':next.flags.mutts.order})
+    if(clearing || next.flags.mutts.condition!==native.flags.mutts.condition || next.flags.mutts.order!==native.flags.mutts.order || native.disabled!==next.disabled || native.name!==next.name)
+      updates.push({_id:native.id,...statusChange,name:next.name,disabled:next.disabled,'flags.mutts.condition':next.flags.mutts.condition,'flags.mutts.order':next.flags.mutts.order})
   }
   const options={documentName:'ActiveEffect',parent:doc}
   return [...(ids.length?[{...options,action:'delete',ids}]:[]),...(updates.length?[{...options,action:'update',updates}]:[]),
@@ -50,11 +58,20 @@ export function cleanupDialog(actor,session){
   const plan=session?improvementPlan(record.sheet,record.play,scopes):[]
   const synced=syncAutomaticPlay(record.play,record.sheet,reference,[],catalog)
   const effects=sessionScopes(record.sheet,synced).flatMap(s=>s.state.effects).filter(e=>conditionResets(e,session))
-  const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label)
-  dialog.insertAdjacentHTML('beforeend',`<p>Reset Action Points and scene counters for <b>${esc(actor.name)}</b> and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.</p><div class="pool">Temporary Sources Removed<b>${effects.filter(e=>!e.static).length}</b></div><div class="pool">Static Sources Restored<b>${effects.filter(e=>e.static&&e.baseline!=null).length}</b></div>`+
+  const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label,actor.name)
+  const enemy=actor.type==='enemy'
+  const other=enemy?el('details'):dialog
+  if(enemy){
+    const summary=el('div');summary.className='prompt-summary'
+    for(const [name,value] of [['Damage Value',record.play.root.damage+' → 0'],['Defeated',record.play.root.defeated?'Cleared':'No'],['Token Marker',actor.effects.some(e=>e.statuses.has(globalThis.CONFIG.specialStatusEffects.DEFEATED))?'Removed':'None']]){
+      const row=el('div',name);row.className='pool';row.append(el('b',value));summary.append(row)
+    }
+    other.append(el('summary','Other Scene Changes'));dialog.append(summary,other)
+  }
+  other.insertAdjacentHTML('beforeend',`<p>Reset Action Points and scene counters for <b>${esc(actor.name)}</b> and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.</p><div class="pool">Temporary Sources Removed<b>${effects.filter(e=>!e.static).length}</b></div><div class="pool">Static Sources Restored<b>${effects.filter(e=>e.static&&e.baseline!=null).length}</b></div>`+
     (session?`<h3 class="session-heading">Skill Improvement</h3><p>Session counters reset. Each pending Skill rolls once against its unmodified total. Finish any Training before confirming.</p>${plan.map(r=>`<div class="pool"><span>${esc(r.label)}</span><b>${esc(r.skip??(r.problem?'Review BP and Tag Costs in Build':'Roll against '+r.target))}</b></div>`).join('')||'<small>No Skills marked for Improvement.</small>'}`:''))
 
-  const confirm=button('Confirm '+label,async()=>{
+  const confirm=button(label,async()=>{
     const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}
     verify()
     // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
@@ -76,11 +93,12 @@ export function cleanupDialog(actor,session){
       operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,plan),rolls}]})
     }
     verify()
-    completeCleanup(next.play,nextScopes,session,results)
+    completeCleanup(next.play,nextScopes,session,results,enemy)
     next.play=syncAutomaticPlay(next.play,next.sheet,reference,[],catalog)
     const source=actorSource(next)
     const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
-    operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects))
+    const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
+    operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
     const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
     for(const s of source.items){
       const item=items.get(JSON.parse(s.system.portable).entry.id)

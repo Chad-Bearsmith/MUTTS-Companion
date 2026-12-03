@@ -22,10 +22,10 @@ import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
-import { permanentSources, skillTargets } from '@mutts/core/library/automatic-play'
+import { permanentSources, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
 import { catalog, exportActor, readItem, reference } from './exchange.ts'
-import { button, choose, el, field, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
+import { button, choose, el, field, promptActions, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
 
 const { Hooks } = globalThis
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
@@ -149,26 +149,30 @@ export async function setImprovement(doc,skill,status) {
 }
 
 function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
-  const dialog = sheetDialog('Resolve '+name)
+  const dialog = sheetDialog(proposal?'Apply '+proposal.label.replace(/^(Boon|Bane) · /,''):'Resolve '+name,proposal?name:undefined)
   const choices=sceneRecipients().map(r=>[r.doc.uuid,r.label])
   const target = choose(dialog,'Recipient',[['','Choose a Scene Token'],...choices])
   if(review?.uuid)target.value=review.uuid
   if(proposal || review?.uuid)target.disabled=true
   const recipient=()=>sceneRecipients().find(r=>r.doc.uuid===target.value)?.doc
+  if(target.disabled){
+    const line=el('div','Recipient');line.className='pool';line.append(el('b',target.selectedOptions[0]?.text??''));dialog.append(line);target.parentElement.hidden=true
+  }
   const action = choose(dialog,'Apply',[
     ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],
     ...(proposal?.action==='remove'?[['remove','Reduce '+review.removed.name]]:[]),
     ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
   ])
-  if (proposal) { action.value = proposal.action; action.disabled = true }
+  if (proposal) { action.value = proposal.action; action.disabled = true;action.parentElement.hidden=true }
   const combats=proposal?.delay?casterCombats(review.roller):[]
   const encounter=proposal?.delay && choose(dialog,'Caster’s Combat',[
     ...(combats.length===1?[]:[['','Choose an Encounter']]),
     ...combats.map(c=>[c.id,(c.scene?.name??'Global Combat')+' · Round '+c.round+' · '+c.id.slice(-4)])])
-  const amount = field(dialog,proposal ? 'Amount to Apply (editable)' : 'Amount',estimate ?? 1,'number')
+  const amount = field(dialog,proposal?.action.startsWith('condition.')?'Magnitude':proposal?'Amount to Apply':'Amount',estimate ?? 1,'number')
   amount.removeAttribute('min')
-  const source = field(dialog,'Effect Source',name)
-  const duration = choose(dialog,'Duration',[['temporary','Temporary'],['static','Static']])
+  const details=el('details');details.append(el('summary','Application Details'));dialog.append(details)
+  const source = field(details,'Effect Source',name)
+  const duration = choose(details,'Duration',[['temporary','Temporary'],['static','Static']])
   const binding = choose(dialog,'Condition Binding',[])
   const variable = field(dialog,'Condition Name or Variable',proposal?.variable??'')
   if(proposal?.variable)variable.readOnly=true
@@ -207,6 +211,16 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     if (!cardKey) return undefined
     return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
   }
+  function targets(doc){
+    if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER'))return []
+    const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
+    return skillTargets(entry?entry.entity?.skills??[]:actorBackup(doc).characters[0].sheet.skills,entry)
+  }
+  function definedTarget(doc){
+    if(!proposal?.variable || !/(?:boost|hinder)-x$/.test(proposal.action))return
+    return proposal.boundTarget??resolveSkillTarget(proposal.variable,targets(doc),proposal.bindingDefinition)
+  }
+  let fixedTarget
   function update() {
     refreshManual()
     const receiptId = receiptKey()
@@ -214,24 +228,26 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const control=type?.id==='condition.bane.controlled-by-x' && !proposal?.controller
     const targeted = control || type && /(?:boost|hinder)-x$/.test(type.id)
     duration.parentElement.hidden = source.parentElement.hidden = !type
-    binding.parentElement.hidden = !targeted
-    variable.parentElement.hidden = !type || targeted
+    fixedTarget=targeted && definedTarget(recipient())
+    binding.parentElement.hidden = !targeted || Boolean(fixedTarget)
+    details.hidden=!type
+    variable.parentElement.hidden = !type || targeted || !(/\b[XZ]\b/.test(type.label)||proposal?.variable||proposal?.controller)
     amount.parentElement.hidden = action.value === 'recover'
     {
       const doc=recipient()
       const applied = receiptId && appliedReceipt(doc,receiptId)
       submit.disabled = !doc?.isOwner || Boolean(applied)
       const scheduled=doc?.getFlag('mutts','delayedEffects')?.[receiptId]
-      submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':'Apply to Recipient'
+      submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':proposal?.action.startsWith('condition.')?'Apply '+type.kind:'Apply to Recipient'
     }
-    if (!targeted) return
+    if (!targeted || fixedTarget) return
     const doc = recipient()
-    binding.replaceChildren(new Option('Choose a Binding',''))
+    const caption=control?'Controller':type.label.replace(/ X$/,'')+' Applies to'
+    binding.parentElement.firstChild.textContent=caption;binding.setAttribute('aria-label',caption)
+    binding.replaceChildren(new Option(control?'Choose a Scene Token':'Choose a Skill or Tag',''))
     if (!doc?.testUserPermission(globalThis.game.user,'OBSERVER')) return
     if(control){for(const r of sceneRecipients())binding.add(new Option(r.label,r.doc.uuid));return}
-    const entry = doc.documentName === 'Item' ? readItem(doc).entry : undefined
-    const skills = entry ? entry.entity?.skills ?? [] : actorBackup(doc).characters[0].sheet.skills
-    for (const t of skillTargets(skills,entry)) binding.add(new Option(t.label,t.id))
+    for (const t of targets(doc)) binding.add(new Option(t.label,t.id))
   }
   action.onchange = target.onchange = update
   async function applyReviewed(){
@@ -239,6 +255,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const doc = recipient()
     function validate(){
       if(!doc || recipient()?.uuid!==doc.uuid)throw new Error('Choose a visible token in the current scene.')
+      if(fixedTarget && definedTarget(doc)!==fixedTarget)throw new Error('The binding changed. Review the effect again.')
       try {review?.validate?.()}catch(error){dialog.close();throw error}
       if(manual && JSON.stringify(manualPreview())!==lastPreview){
         refreshManual()
@@ -261,7 +278,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
       if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a Binding.')
       const owner=proposal?.controller && globalThis.fromUuidSync(review.roller)
       const application={definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',cumulative:proposal?.cumulative,
-        target:owner?.uuid??(binding.parentElement.hidden?'':binding.value),variable:owner?.name??(binding.parentElement.hidden?variable.value.trim():binding.selectedOptions[0].text)}
+        target:owner?.uuid??(fixedTarget || (binding.parentElement.hidden?'':binding.value)),variable:owner?.name??(binding.parentElement.hidden?variable.value.trim():binding.selectedOptions[0].text)}
       if(application.definitionId==='condition.bane.controlled-by-x' && !owner && !sceneRecipients().some(r=>r.doc.uuid===application.target))
         throw new Error('Choose a visible controller.')
       if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,application,receiptId,validate,encounter.value)
@@ -285,7 +302,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     }
   })
   update()
-  dialog.append(submit,button('Cancel',() => dialog.close()))
+  dialog.append(promptActions(dialog,submit))
   // Simple proposals can be confirmed on the card; keep the full editor for overrides and bindings.
   if(review?.direct && proposal && !proposal.delay && binding.parentElement.hidden &&
     (variable.parentElement.hidden || variable.value) && !submit.disabled && amount.valueAsNumber>0){
@@ -484,7 +501,7 @@ export function conditionControls(parent, doc, independent) {
   }
   let dialog
   effectsPage(parent,{sheet:record.sheet,state,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
-    modal:(label,html)=>{dialog=sheetDialog(label);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
+    modal:(label,html)=>{dialog=sheetDialog(label,doc.name);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
     apply:async data=>{await applyCondition(doc,data);await enforceThreshold(doc)},
     assist:(task)=>taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),

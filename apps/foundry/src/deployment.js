@@ -86,7 +86,7 @@ async function refresh(combat,force=false) {
   let panel = panels.get(combat.id)
   if (!panel && !force) return
   if (!panel) {
-    panel = sheetDialog('End of Deployment')
+    panel = sheetDialog('End of Deployment',combat.scene?.name)
     panels.set(combat.id,panel)
     const section = el('section')
     section.className = 'mutts-deployment-list'

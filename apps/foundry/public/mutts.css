@@ -29,3 +29,31 @@
 .mutts-initiative section h3 {margin:0 0 4px;color:var(--ink)}
 .mutts-initiative .initiative-fields {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .combat-tracker .mutts-tie {width:auto;height:auto;font-size:11px;padding:0 4px;line-height:1.5}
+
+/* MUTTS dialogs share the sheet palette and keep the controls for one decision together. */
+dialog.mutts-prompt {
+  width:min(435px,94vw);max-height:90dvh;padding:14px;border-radius:8px;overflow:auto;
+  font:13px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+dialog.mutts-prompt .heading {min-height:0;align-items:start;border-bottom:1px solid var(--line);padding-bottom:9px;margin:0 0 10px}
+dialog.mutts-prompt .heading h2 {margin:0;font:600 23px/1.15 var(--serif);overflow-wrap:anywhere}
+dialog.mutts-prompt .heading>button {flex:none}
+dialog.mutts-prompt label {margin:6px 0;gap:3px}
+dialog.mutts-prompt :is(select,input:not([type=checkbox]),button) {min-height:28px;padding:4px 7px}
+dialog.mutts-prompt input[type=number] {text-align:center}
+dialog.mutts-prompt .actions {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;border-top:1px solid var(--line);margin-top:10px;padding-top:9px}
+dialog.mutts-prompt .prompt-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px}
+dialog.mutts-prompt .prompt-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0}
+dialog.mutts-prompt .prompt-row h3 {font:650 14px/1.35 system-ui}
+dialog.mutts-prompt .prompt-stunt-tags .tag {background:var(--soft);color:var(--accent)}
+dialog.mutts-prompt .prompt-summary {display:grid;gap:3px;background:var(--panel);border-radius:5px;padding:7px 9px;margin:8px 0}
+dialog.mutts-prompt .pool {padding:3px 0;gap:8px}
+dialog.mutts-prompt .prompt-summary .pool {border:0;padding:0}
+dialog.mutts-prompt .prompt-total {align-items:center}
+dialog.mutts-prompt .prompt-total>b {color:var(--metal);font:600 21px/1.15 var(--serif)}
+dialog.mutts-prompt details:not(.mc-action)>summary {cursor:pointer;font-weight:650;padding:5px 0}
+dialog.mutts-prompt .prompt-modifiers,dialog.mutts-initiative>details {border-top:1px solid var(--line);margin-top:7px}
+.mutts-turn-prompts dialog.mutts-prompt[open] {width:min(435px,94vw)}
+dialog.mutts-prompt[data-prompt] .mutts-chat {padding:0;margin:0 0 6px;background:none;border:0}
+dialog.mutts-prompt[data-prompt]>button:last-child {display:flex;margin-left:auto}
+@media(pointer:coarse){dialog.mutts-prompt :is(button,select,input:not([type=checkbox]),summary){min-height:44px}}

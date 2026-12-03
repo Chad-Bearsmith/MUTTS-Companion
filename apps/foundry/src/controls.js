@@ -43,7 +43,7 @@ export function choose(parent, label, entries) {
   return select
 }
 
-export function sheetDialog(title) {
+export function sheetDialog(title,context) {
   const dialog = el('dialog')
   const theme = globalThis.game.settings.get('core','uiConfig').colorScheme.applications
   dialog.className = 'mutts-prompt'
@@ -55,10 +55,28 @@ export function sheetDialog(title) {
   close.title = 'Close Dialog'
   close.setAttribute('aria-label',close.title)
   dialog.setAttribute('aria-label',title)
-  heading.append(el('h2',title),close)
+  const titles=el('div')
+  if(context)titles.append(el('small',context))
+  titles.append(el('h2',title));heading.append(titles,close)
   dialog.append(heading)
   normalizeNumbers(dialog)
   return dialog
+}
+
+export function promptActions(dialog,primary,...secondary){
+  const footer=el('footer');footer.className='actions'
+  primary.classList.add('primary')
+  footer.append(button('Cancel',()=>dialog.close()),...secondary,primary)
+  return footer
+}
+
+export function confirmPrompt(title,context,message,action){
+  const dialog=sheetDialog(title,context)
+  const confirm=button(action,()=>dialog.close('confirmed'))
+  const closed=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirmed'),{once:true}))
+  dialog.append(el('p',message),promptActions(dialog,confirm))
+  showDialog(dialog)
+  return closed
 }
 
 export function showDialog(dialog){

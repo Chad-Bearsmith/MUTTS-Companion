@@ -1,12 +1,12 @@
-import {allowsStunt,stuntCost,stuntDialog,describeStunt} from './stunting.js'
+import {allowsStunt,stuntCost,stuntDialog} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
-import {tagLabels} from './skill-tags.js'
+import {tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
 import { preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
-import { el, button, choose, field, sheetDialog, showDialog } from './controls.js'
+import { el, button, choose, field, promptActions, sheetDialog, showDialog } from './controls.js'
 
 import { setImprovement } from './play.js'
 import { rollView } from './chat-card.js'
@@ -36,21 +36,25 @@ export function cardData(snapshot,speaker,roller) {
 }
 
 export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
-  const dialog = sheetDialog(untrained ? name : 'Roll '+name)
+  const {entry:initialEntry,profile}=inspect('ordinary')
+  const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
   dialog.append(form)
-  const {entry:initialEntry,profile}=inspect('ordinary')
+  if(initialEntry)form.append(tagChips(initialEntry.function,tagLabels(initialEntry)))
+  const fields=el('div');fields.className='prompt-fields';form.append(fields)
   const stamina=profile?.fn==='Universal' && profile.skillId==='stamina'
   const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
   const options=[['ordinary','Ordinary'],['other-target','Targeting Others']]
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
-  const context=!untrained && choose(form,'Context',options)
+  const context=!untrained && choose(fields,'Context',options)
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
-  const difficulty = field(form,'Difficulty Modifier',0,'number')
+  const detail=el('details');detail.className='prompt-modifiers'
+  detail.append(el('summary','Roll Modifiers'))
+  const difficulty = field(detail,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
   let temporary=[],damageId=''
   const combat=allowsStunt(initialEntry)
-  const stuntLabels=el('small'),damageArea=el('div'),fortuneArea=el('div')
+  const stuntLabels=el('div'),damageArea=el('div'),fortuneArea=el('div')
   const rollContext=()=>context?.value==='other-target'?'other-target':'ordinary'
   if(combat){
     const edit=button('Choose Stunt Tags…',()=>{
@@ -62,7 +66,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       },tags=>{
         temporary=tags
         edit.textContent=tags.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
-        stuntLabels.textContent=describeStunt(tags)
+        stuntLabels.replaceChildren(tagChips(null,tagLabels({function:live.function,tags})));stuntLabels.hidden=!tags.length
         damageArea.replaceChildren();damageId=''
         const damage=[...live.tags,...tags].filter(t=>t.category==='Damage')
         if(tags.length && damage.length>1){
@@ -73,9 +77,10 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
         reviewFortune();preview()
       },roller.name)
     })
-    form.append(edit,stuntLabels,damageArea)
+    const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
+    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels,damageArea)
   }
-  const mode = choose(form,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+  const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   form.append(fortuneArea)
   let fortunes,manualMode=false
   mode.onchange=()=>{manualMode=true}
@@ -86,10 +91,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     if(manualMode)mode.value=previous
   }
   reviewFortune()
-  const detail=el('details'),summary=el('summary','Adjusted Skill Total'),figure=el('b'),rows=el('div')
-  summary.className='pool'
-  summary.title='Modifier Breakdown'
-  summary.append(figure);detail.append(summary,rows)
+  const rows=el('div');rows.className='prompt-summary';rows.setAttribute('aria-live','polite')
   function values() {
     const value = inspect(rollContext(),temporary,damageId)
     const penalty=temporary.length?stuntCost(value.entry,temporary)?.penalty:0
@@ -98,7 +100,6 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   }
   function preview() {
     const {base,total,contextTotal,modifiers,penalty}=values()
-    figure.textContent=Number.isSafeInteger(total)?total:'—'
     rows.replaceChildren()
     function line(label,amount,sources) {
       const row=el('div'),text=el('span',label)
@@ -110,8 +111,10 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     for(const m of modifiers)line(m.name,m.amount,m.sources)
     const floor=contextTotal-base-modifiers.reduce((n,m)=>n+m.amount,0)
     if(base!=null && floor)line('Universal Minimum',floor)
-    line('Difficulty Modifier',Number(difficulty.value))
-    if(temporary.length)line('Skill Stunting Penalty',penalty==null?'—':-penalty)
+    if(Number(difficulty.value))line('Difficulty Modifier',Number(difficulty.value))
+    if(combat)line('Skill Stunting Penalty',penalty==null?'—':-penalty)
+    line('Adjusted Skill Total',Number.isSafeInteger(total)?total:'—')
+    rows.lastChild.classList.add('prompt-total')
   }
   form.oninput=preview
   preview()
@@ -168,10 +171,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     }
     dialog.close()
   })
-  submit.className = 'primary'
-  const actions=el('div')
-  actions.className='actions'
-  actions.append(submit);form.append(detail,actions)
+  form.append(detail,rows,promptActions(dialog,submit))
   form.onsubmit=event=>{event.preventDefault();submit.click()}
   showDialog(dialog)
 }

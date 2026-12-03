@@ -140,10 +140,30 @@ export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,
       const options=defs.map(d=>`<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('')
       const controllers=sceneRecipients().map(r=>'<option value="'+esc(r.doc.uuid)+'">'+esc(r.label)+'</option>').join('')
       const bindings=skillTargets(owner?.entity?.skills??sheet.skills,owner)
-      modal('Apply '+id,`<form><label>Condition<select name="condition">${options}</select></label><label>Source<input name="source" required></label><label data-binding>Binding<select name="target"><option value="">Choose a Binding</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label><label data-controller hidden>Controller<select name="controller"><option value="">Choose a Scene Token</option>${controllers}</select></label><label data-variable>Condition Variable<input name="variable"></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label><label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label><button class="primary">Apply ${id}</button></form>`)
+      modal('Apply '+id,`<form>
+        <label>Condition<select name="condition">${options}</select></label>
+        <label data-binding><span>Applies to</span><select name="target"><option value="">Choose a Skill or Tag</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label>
+        <label data-controller hidden>Controller<select name="controller"><option value="">Choose a Scene Token</option>${controllers}</select></label>
+        <label data-variable>Condition Variable<input name="variable"></label>
+        <div class="prompt-fields"><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label>
+        <label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label></div>
+        <div class="prompt-fields"><label>Source<input name="source" required></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label></div>
+        <footer class="actions"><button type="button" data-cancel>Cancel</button><button class="primary">Apply ${id}</button></footer></form>`)
       dialog=getDialog()
       const form=dialog.querySelector('form'), f=form.elements
-      const sync=()=>{const control=f.condition.value==='condition.bane.controlled-by-x';form.querySelector('[data-controller]').hidden=!control;f.controller.required=control;const needs=/(boost|hinder)-x$/.test(f.condition.value);form.querySelector('[data-binding]').hidden=!needs;f.target.required=needs;f.variable.required=f.condition.value.endsWith('.z');f.variable.disabled=control||needs||!defs.find(d=>d.id===f.condition.value)?.label.match(/\b[XZ]\b/);form.querySelector('[data-variable]').hidden=f.variable.disabled}
+      form.querySelector('[data-cancel]').onclick=()=>dialog.close()
+      function sync(){
+        const condition=defs.find(d=>d.id===f.condition.value)
+        const control=f.condition.value==='condition.bane.controlled-by-x'
+        form.querySelector('[data-controller]').hidden=!control;f.controller.required=control
+        const needs=/(boost|hinder)-x$/.test(f.condition.value)
+        const binding=form.querySelector('[data-binding]')
+        binding.hidden=!needs;f.target.required=needs
+        if(needs)binding.querySelector('span').textContent=condition.label.replace(/ X$/,'')+' Applies to'
+        f.variable.required=f.condition.value.endsWith('.z')
+        f.variable.disabled=control||needs||!condition?.label.match(/\b[XZ]\b/)
+        form.querySelector('[data-variable]').hidden=f.variable.disabled
+      }
       form.oninput=()=>{f.amount.setCustomValidity('');f.variable.setCustomValidity('')}
       f.condition.onchange=sync;sync()
       form.onsubmit=ev=>{

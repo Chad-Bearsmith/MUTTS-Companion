@@ -41,7 +41,7 @@ export function improvementPlan(sheet,play,scopes) {
   return planned
 }
 
-export function completeCleanup(play,scopes,session,results){
+export function completeCleanup(play,scopes,session,results,enemy=false){
   for(const r of results){
     r.skill.buildPoints=r.before+r.bp
     if(r.manual){
@@ -50,7 +50,7 @@ export function completeCleanup(play,scopes,session,results){
     }
   }
   const clean=session?endSession:endScene
-  play.root=clean(play.root,false)
+  play.root=clean(play.root,enemy)
   play.independent=play.independent.map(({id,state},i)=>({id,state:clean(state,Boolean(scopes[i+1].owner?.tags.some(t=>findLinkedTag(reference,t)?.id==='independent.reset')))}))
   if(play.enemyDamageLocked)play.enemyDamageLocked=false
   if(session)play.startedAt=null

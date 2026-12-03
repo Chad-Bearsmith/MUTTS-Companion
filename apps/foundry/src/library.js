@@ -124,9 +124,8 @@ function stale(){throw new Error('The Actors directory changed. Reopen the libra
 export async function libraryImport(text,fileName) {
   requireGM()
   const library=previewLibrary(text),world=await directory()
-  const dialog=sheetDialog('Import Companion Library')
-  dialog.append(el('p',fileName+' · '+library.sheets.length+' sheets · '+library.folders.length+' folders'),
-    el('p','New sheets and folders are selected. Select an existing match to replace its Companion data, including its build and play state.'))
+  const dialog=sheetDialog('Import Companion Library',fileName)
+  dialog.append(el('small',library.sheets.length+' Sheets · '+library.folders.length+' Folders'))
   const folderList=section(dialog,'Folders')
   const folders=new Map()
   const byFolder=new Map(library.folders.map(f=>[f.id,f]))
@@ -146,13 +145,16 @@ export async function libraryImport(text,fileName) {
   for(const [index,preview] of library.sheets.entries()){
     const {record,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
     const conflict=found.length>1?'Multiple matching Actors':existing && existing.type!==actor.type?'Actor type differs':''
-    const box=choice(sheetList,(conflict?'Skip · '+conflict:existing?'Update':'Create')+' · '+[tabLabel(actor.type),path(record.placement?.folderId),record.name].filter(Boolean).join(' / '),!existing,Boolean(conflict))
+    const box=choice(sheetList,(conflict?'Skip · '+conflict:existing?'Replace':'Create')+' · '+[tabLabel(actor.type),path(record.placement?.folderId),record.name].filter(Boolean).join(' / '),!existing,Boolean(conflict))
     rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),box,
       nativeId:existing?.id ?? (await digest('mutts/actor/'+record.id)).slice(0,16)})
   }
   const warnings=new Set(library.sheets.flatMap(p=>p.warnings))
   for(const message of warnings)dialog.append(el('p',message))
-  footer(dialog,'Import Library',async()=>{
+  const notice=el('p','Replacing a sheet overwrites its character build and play state.')
+  const updateNotice=()=>{notice.hidden=!rows.some(row=>row.found.length && row.box.checked)}
+  sheetList.addEventListener('change',updateNotice);updateNotice();dialog.append(notice)
+  footer(dialog,'Import Selected',async()=>{
     // Resolve any image files before rechecking the directory and assembling the atomic update.
     const selected=rows.filter(row=>row.box.checked)
     for(const row of selected){

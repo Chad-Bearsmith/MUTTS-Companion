@@ -16,7 +16,7 @@ import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
-import { button, choose, el, field } from './controls.js'
+import { button, choose, el, field, confirmPrompt } from './controls.js'
 import { tagEditor } from './tag-editor.js'
 import { placeAtViewCenter } from './independent-token.js'
 
@@ -281,7 +281,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }))
     }
     if (entry === root && this.document.actor && this.isEditable) parent.append(button('Remove Item',async()=>{
-      if (await globalThis.foundry.applications.api.DialogV2.confirm({window:{title:'Remove Item'},content:'<p>Remove this Item and its subordinate data?</p>'})) await this.document.delete()
+      if (await confirmPrompt('Remove '+this.document.name+'?',this.document.actor?.name,'This removes the Item and any subordinate Skills and Flaws.','Remove Item')) await this.document.delete()
     }))
     show()
     const save = parent.querySelector('[data-save]')
