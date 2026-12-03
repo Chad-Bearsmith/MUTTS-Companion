@@ -5,6 +5,7 @@ import { coreReference } from '../library/core'
 import './srd-preview.css'
 
 const reader = '#/srd'
+const formulaPrefix = '::formula '
 const book = chapters.map(chapter => {
   // Isolate divider lines so they can sit directly between paragraphs, lists or headings.
   const body = chapter.body.replaceAll('\r\n', '\n').replace(/^[ \t]*---[ \t]*$/gm, '\n\n---\n\n')
@@ -32,6 +33,8 @@ function Paragraphs({ paragraphs, from }: { paragraphs: string[]; from: string }
     const text = paragraphs[i]
     if (text === '---') {
       blocks.push(<hr key={i} />)
+    } else if (text.startsWith(formulaPrefix)) {
+      blocks.push(<p key={i} className="srd-formula">{inline(text.slice(formulaPrefix.length), from)}</p>)
     } else if (/^(?:\*\*)?• /.test(text)) {
       const bullets = []
       for (; i < paragraphs.length && /^(?:\*\*)?• /.test(paragraphs[i]); i++) {
@@ -108,7 +111,8 @@ export default function SrdReader({ hash }: { hash: string }) {
   </ul></nav>
   const term = query.trim().toLowerCase()
   const hits = term ? book.flatMap(entry => entry.sections.flatMap((s, i) => {
-    const prose = s.paragraphs.filter(text => text !== '---').join(' ').replace(/\*\*|• /g, '')
+    const prose = s.paragraphs.filter(text => text !== '---')
+      .map(text => text.startsWith(formulaPrefix) ? text.slice(formulaPrefix.length) : text).join(' ').replace(/\*\*|• /g, '')
     const at = prose.toLowerCase().indexOf(term)
     if (!s.title.toLowerCase().includes(term) && at < 0 && (i || !entry.title.toLowerCase().includes(term))) return []
     const start = Math.max(0, at - 35)

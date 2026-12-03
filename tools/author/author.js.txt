@@ -213,6 +213,30 @@ function chapterEditor(box, item) {
     else { sections[part] = text; item.body = sections.join('\n\n'); }
     changed();
   }, { multiline:true, id:'bodyText', rows:16 });
+  const toolbar = el('div'), caption = body.parentElement;
+  toolbar.className = 'chapter-format';
+  caption.htmlFor = body.id;
+  caption.before(toolbar);
+  toolbar.after(body);
+  const formula = action('Insert Formula', () => {
+    const { value, selectionStart: start, selectionEnd: end } = body;
+    const selected = value.slice(start, end).trim();
+    const marked = selected.split(/\n\s*\n/).map(p => p.startsWith('::formula ') ? p : '::formula ' + p).join('\n\n');
+    const before = value.slice(0, start), after = value.slice(end);
+    const leading = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const trailing = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+    const insert = leading + marked + trailing;
+    body.focus();
+    // Native insertion keeps the formatting action in the textarea's undo history.
+    if (!document.execCommand('insertText', false, insert)) {
+      body.setRangeText(insert, start, end, 'end');
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const caret = start + leading.length + marked.length;
+    body.setSelectionRange(caret, caret);
+  });
+  formula.title = 'Format selected text or insert a new formula at the cursor';
+  toolbar.append(caption, formula);
   if (sections.length > 1) {
     const label = el('label','Edit Section'), select = el('select');
     function options() {

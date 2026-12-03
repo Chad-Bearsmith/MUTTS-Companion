@@ -157,8 +157,14 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await editor.locator('[data-mode="edit"]').click();
       const field = editor.locator('#bodyText');
       await field.fill((await field.inputValue()) + '\n\n• Cure Wounds [Recover]\n---\n• Fire Bolt [Attack]\n\nUnpublished proof text.');
+      const insertFormula = editor.getByRole('button', { name: 'Insert Formula' });
+      await insertFormula.click();
+      await field.pressSequentially('A = B + C');
+      await field.evaluate(node => node.setSelectionRange(node.value.indexOf('Unpublished proof'), node.value.indexOf('Unpublished proof') + 'Unpublished proof text.'.length));
+      await insertFormula.click();
       await editor.locator('[data-mode="preview"]').click();
-      await actual.getByText('Unpublished proof text.', { exact: true }).waitFor();
+      await actual.locator('p.srd-formula').filter({ hasText: /^Unpublished proof text\.$/ }).waitFor();
+      await actual.locator('p.srd-formula').filter({ hasText: /^A = B \+ C$/ }).waitFor();
       const divider = actual.locator('ul:has-text("Cure Wounds") + hr');
       assert.equal(await divider.evaluate(node => getComputedStyle(node).borderTopWidth), '1px');
       await divider.locator('xpath=following-sibling::*[1]').getByRole('link', { name: '[Attack]' }).waitFor();

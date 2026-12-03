@@ -27,7 +27,7 @@
 .srd-prose p {margin:.55rem 0}.srd-prose ul {padding-left:1.35rem;margin:.6rem 0}.srd-prose li+li {margin-top:.35rem}
 .srd-prose a,.srd-dialog a {color:var(--accent);text-underline-offset:.16em}
 .srd-prose section a {color:inherit;text-decoration-line:underline}
-.srd-formula {border-inline-start:3px solid var(--metal);padding:.5rem .75rem;background:var(--wash)}
+.srd-formula {font-weight:700;border-inline-start:3px solid var(--metal);padding:.5rem .75rem;background:var(--wash)}
 .srd-dialog {width:min(29rem,94vw);max-height:80dvh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.5rem;padding:1rem}
 .srd-dialog::backdrop {background:#15101080}.srd-dialog label {display:grid;gap:.35rem}
 .srd-dialog input {width:100%;min-height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.3rem;padding:.45rem;font:inherit}
