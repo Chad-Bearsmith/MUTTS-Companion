@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { chapters } from '@mutts/data/rulebook'
 import chapter from './damage-and-defeat.fixture.json' with { type: 'json' }
 
 test('mobile SRD preview searches, follows an official entry, and returns to the passage offline', async ({ page, context }) => {
@@ -16,8 +17,14 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
   expect(prose).toBe(expected.join(''))
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Contents' }).click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Defeat Threshold', exact: true }).click()
-  await expect(page).toHaveURL(/srd\/damage-defeat\/defeat-threshold$/)
+  const contents = page.getByRole('dialog').getByRole('navigation', { name: 'Rulebook Pages' })
+  await expect(contents.getByRole('link')).toHaveText(chapters.map(page => page.title))
+  await contents.getByRole('button', { name: 'Collapse Skill Rules' }).click()
+  await expect(contents.getByRole('link', { name: 'Skill Tags', exact: true })).toHaveCount(0)
+  await contents.getByRole('button', { name: 'Expand Skill Rules' }).click()
+  await expect(contents.getByRole('link', { name: 'Skill Tags', exact: true })).toBeVisible()
+  await contents.getByRole('link', { name: 'Skill Rules', exact: true }).click()
+  await expect(page).toHaveURL(/srd\/skill-rules$/)
   await page.getByRole('button', { name: 'Search Rules' }).click()
   await page.getByRole('searchbox').fill('recovery skills')
   await page.getByRole('dialog').getByRole('link', { name: /^Using Recovery Skills/ }).click()

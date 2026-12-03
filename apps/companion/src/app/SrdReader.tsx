@@ -43,7 +43,7 @@ export default function SrdReader({ hash }: { hash: string }) {
   const chapter = book.find(entry => entry.id === chapterId) ?? book[0]
   const { sections } = chapter
   const slug = sectionId || sections[0].id
-  const [active, setActive] = useState(slug)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<'contents' | 'search' | null>(null)
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -59,9 +59,6 @@ export default function SrdReader({ hash }: { hash: string }) {
       if (!restored || location.hash !== hash) return
       positions.set(hash, window.scrollY)
       positions.set(href(chapter.id, sectionId), window.scrollY)
-
-      const last = sections.filter(s => (document.getElementById('srd-' + s.id)?.getBoundingClientRect().top ?? Infinity) < 120).at(-1)
-      setActive(last?.id ?? sections[0].id)
     }
     const frame = requestAnimationFrame(() => {
       if (previous !== undefined) window.scrollTo(0, previous)
@@ -82,18 +79,27 @@ export default function SrdReader({ hash }: { hash: string }) {
       else window.scrollTo(0, 0)
     }
   }
-  const chapterLink = (entry: typeof chapter) => <div key={entry.id}>
-    <a href={href(entry.id)} aria-current={entry === chapter ? 'page' : undefined} onClick={() => jump(href(entry.id))}>{entry.title}</a>
-    {entry === chapter && <div className="srd-sections">{sections.filter(s => s.level > 1).map(s =>
-      <a key={s.id} className={'srd-depth-' + s.level} href={href(entry.id, s.id)} aria-current={s.id === active ? 'location' : undefined}
-        onClick={() => jump(href(entry.id, s.id), s.id)}>{s.title}</a>)}</div>}
-  </div>
-  const outline = <nav aria-label="Rulebook Chapters">{book.filter(c => !c.parent).map(parent => {
-    const children = book.filter(c => c.parent === parent.id)
-    return children.length ? <details key={parent.id} open={parent === chapter || parent.id === chapter.parent}>
-      <summary>{parent.title}</summary>{chapterLink(parent)}{children.map(chapterLink)}
-    </details> : chapterLink(parent)
-  })}</nav>
+  const pageLink = (entry: typeof chapter) => <a href={href(entry.id)}
+    aria-current={entry === chapter ? 'page' : undefined} onClick={() => jump(href(entry.id))}>
+    <SheetIcon name="Details" />{entry.title}
+  </a>
+  const outline = <nav className="srd-pages" aria-label="Rulebook Pages"><ul>
+    {book.filter(entry => !entry.parent).map(parent => {
+      const children = book.filter(entry => entry.parent === parent.id)
+      const expanded = !collapsed[parent.id]
+      return <li key={parent.id}>
+        <div className="srd-page-row">
+          {children.length > 0 && <button type="button" aria-expanded={expanded}
+            aria-label={(expanded ? 'Collapse ' : 'Expand ') + parent.title}
+            onClick={() => setCollapsed(previous => ({ ...previous, [parent.id]: !previous[parent.id] }))}>
+            <SheetIcon name="Chevron" />
+          </button>}
+          {pageLink(parent)}
+        </div>
+        {children.length > 0 && expanded && <ul>{children.map(child => <li key={child.id}>{pageLink(child)}</li>)}</ul>}
+      </li>
+    })}
+  </ul></nav>
   const term = query.trim().toLowerCase()
   const hits = term ? book.flatMap(entry => entry.sections.flatMap((s, i) => {
     const prose = s.paragraphs.join(' ').replace(/\*\*|• /g, '')
