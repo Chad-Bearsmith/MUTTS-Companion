@@ -43,7 +43,7 @@ export default function SrdReader({ hash }: { hash: string }) {
   const chapter = book.find(entry => entry.id === chapterId) ?? book[0]
   const { sections } = chapter
   const slug = sectionId || sections[0].id
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [expandedPages, setExpandedPages] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<'contents' | 'search' | null>(null)
   const [query, setQuery] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -86,12 +86,12 @@ export default function SrdReader({ hash }: { hash: string }) {
   const outline = <nav className="srd-pages" aria-label="Rulebook Pages"><ul>
     {book.filter(entry => !entry.parent).map(parent => {
       const children = book.filter(entry => entry.parent === parent.id)
-      const expanded = !collapsed[parent.id]
+      const expanded = expandedPages[parent.id] ?? false
       return <li key={parent.id}>
         <div className="srd-page-row">
           {children.length > 0 && <button type="button" aria-expanded={expanded}
             aria-label={(expanded ? 'Collapse ' : 'Expand ') + parent.title}
-            onClick={() => setCollapsed(previous => ({ ...previous, [parent.id]: !previous[parent.id] }))}>
+            onClick={() => setExpandedPages(previous => ({ ...previous, [parent.id]: !previous[parent.id] }))}>
             <SheetIcon name="Chevron" />
           </button>}
           {pageLink(parent)}

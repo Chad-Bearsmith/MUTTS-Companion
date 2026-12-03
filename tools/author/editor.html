@@ -74,7 +74,7 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
   .outline-toggle .control-caption {display:none}
 }
 </style></head><body>
-<header><b>MUTTS</b><span>Rulebook Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button class="outline-toggle" id="outlineToggle" aria-controls="outline" aria-expanded="false" aria-label="Contents" title="Contents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span class="control-caption">Contents</span></button></header>
+<header><b>MUTTS</b><span>Rulebook Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button class="outline-toggle" id="outlineToggle" aria-controls="contentsDialog" aria-haspopup="dialog" aria-expanded="false" aria-label="Contents" title="Contents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg><span class="control-caption">Contents</span></button></header>
 <style>
 .workspace {width:min(76rem,100%);margin:auto;display:grid;grid-template-columns:minmax(13rem,17rem) minmax(0,1fr);min-height:88vh}
 .workspace aside{padding:1rem;background:var(--sidebar);overflow:auto;max-height:90vh;position:sticky;top:0}
@@ -97,16 +97,48 @@ header .outline-toggle[aria-expanded="true"] {box-shadow:inset 0 -2px #dfc6a5}
 .workspace aside label,#crumb{font-size:.82rem;color:var(--muted)}.workspace aside nav{margin:.65rem 0}
 #manage{margin-top:.8rem}.workspace button{min-height:42px}button:disabled{opacity:.55}#create{width:min(26rem,94vw);padding:1rem}#create label{display:grid;margin-bottom:.6rem}#create::backdrop{background:#17121580}
 @media(max-width:860px){.workspace{display:block}.workspace aside{display:none;position:static;max-height:65vh}.workspace.show aside{display:block}header .outline-toggle{display:inline-flex}.workspace main{padding:1rem}#state{width:100%;margin:0 0 .35rem}}
+.contents-head,.title-row,.settings-actions{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.title-row{flex-wrap:wrap;margin-bottom:.65rem}.title-row h1{margin:0;overflow-wrap:anywhere}
+.contents-head h2{font:600 1.35rem var(--serif);margin:0}
+.contents-head button{width:auto;color:var(--wine);font-weight:650}
+.workspace #add{display:inline-flex;align-items:center;gap:.45rem;width:auto;min-height:44px;border:1px solid var(--field-border);border-radius:.3rem;background:var(--paper);color:var(--wine);padding:.35rem .7rem;font-weight:650}
+#add [aria-hidden]{font-size:1.15rem;line-height:1}
+#entries ul{list-style:none;margin:0;padding:0}#entries li>ul{padding-inline-start:3rem}
+.page-row{display:grid;grid-template-columns:2rem minmax(0,1fr);align-items:center}.page-row>.entry{grid-column:2}
+#entries button{display:flex;align-items:center;gap:.5rem;min-height:44px;border:0;border-radius:.25rem;padding:.3rem .4rem;font-size:.9rem}
+#entries .toggle{justify-content:center;color:var(--gold);padding:0}
+#entries .toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+#entries svg{width:1rem;height:1rem;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#entries .entry[aria-current]{color:var(--wine)}
+#contentsDialog{width:min(29rem,94vw);max-height:80dvh;padding:0;overflow:auto}
+.workspace #contentsDialog aside{display:block;position:static;max-height:none;border:0;background:var(--paper)}
+.draft-tools{display:flex;flex-wrap:wrap;gap:1rem 2rem;border-top:1px solid var(--line);padding-top:1rem;margin-top:1.5rem}
+.draft-tools h2{font:650 .85rem system-ui;margin-bottom:.4rem;color:var(--ink)}
+.draft-tools button,.title-row button,.settings-actions button{min-height:44px;font-size:.85rem}
+.settings-actions{margin-top:1.1rem;flex-wrap:wrap;justify-content:flex-end}.settings-actions #removeChapter{margin-right:auto}
+@media(max-width:32rem){.draft-tools{display:grid}.title-row button{padding-inline:.6rem}#settings{padding:1rem}.settings-actions{display:grid;grid-template-columns:1fr 1fr}.settings-actions #removeChapter{grid-column:1/-1;justify-self:start;margin-bottom:.4rem}}
 </style>
 <div id="layout" class="workspace"><aside id="outline">
-<label>Contents<select id="group"><option value="chapters">Rulebook</option><option value="tags">Tag Library</option><option value="conditions">Banes &amp; Boons</option></select></label>
-<label>Find an Entry<input id="find" type="search" autocomplete="off"></label><nav id="entries" aria-label="Entries"></nav>
-<button id="add">New Chapter</button></aside>
-<main><div id="crumb"></div><h1 id="title">Rulebook Editor</h1>
+<div class="contents-head"><h2>Contents</h2><button id="closeContents" hidden>Close</button></div>
+<label>Library<select id="group"><option value="chapters">Rulebook</option><option value="tags">Tag Library</option><option value="conditions">Banes &amp; Boons</option></select></label>
+<label>Find an Entry<input id="find" type="search" autocomplete="off"></label><button id="add"><span aria-hidden="true">+</span><span id="addLabel">New Chapter</span></button>
+<nav id="entries" aria-label="Entries"></nav></aside>
+<dialog id="contentsDialog" aria-label="Contents"></dialog>
+<main><div id="crumb"></div><div class="title-row"><h1 id="title">Rulebook Editor</h1><button id="chapterSettings" hidden aria-haspopup="dialog">Chapter Settings</button></div>
 <div class="modes" id="modes"><button data-mode="edit">Edit</button><button data-mode="preview">Preview</button><button data-mode="review">Review &amp; Publish</button><span role="status" id="state">Opening…</span></div>
 <p id="notice" role="alert"></p><div id="content"></div>
-<details class="operations"><summary>Draft Options</summary><div class="row"><button id="export">Export Draft</button><button id="import">Import Draft</button><button id="reload">Reload Saved Draft</button><button id="restore">Restore Published Version</button></div></details>
+<footer class="draft-tools" aria-label="Draft Options">
+<section><h2>Draft Backup</h2><div class="row"><button id="export">Export Draft</button><button id="import">Import Draft</button></div></section>
+<section><h2>Recovery</h2><div class="row"><button id="reload">Reload Saved Draft</button><button id="restore">Restore Published Version</button></div></section>
+</footer>
 <input hidden type="file" id="file" accept="application/json,.json"></main></div>
+<dialog id="settings" aria-labelledby="settingsTitle"><form id="settingsForm">
+<h2 id="settingsTitle">Chapter Settings</h2>
+<label>Contents Title<input id="chapterName" required></label>
+<label>Parent Chapter<select id="chapterParent"></select></label>
+<label>Position<select id="chapterPosition"></select></label>
+<div class="settings-actions"><button type="button" id="removeChapter">Remove Chapter</button><button type="button" id="cancelSettings">Cancel</button><button class="primary">Apply</button></div>
+</form></dialog>
 <dialog id="create"><form method="dialog"><h2 id="createTitle">New Entry</h2>
 <label>Name<input id="newName" required maxlength="120"></label><label id="templateLabel">Type<select id="template"></select></label>
 <div class="row"><button value="cancel" formnovalidate>Cancel</button><button value="create">Create</button></div></form></dialog>

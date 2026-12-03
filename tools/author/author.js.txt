@@ -47,6 +47,16 @@ async function save() {
 const entries = () => group === 'chapters' ? draft.chapters : Object.values({ ...catalog[group], ...draft[group] })
   .map(v => v.definition || v).sort((a,b) => a.label.localeCompare(b.label));
 const entry = () => entries().find(item => item.id === selected);
+const expandedPages = new Set();
+function outlineIcon(chevron = false) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', chevron ? 'm7 10 5 5 5-5' : 'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h7');
+  svg.append(path);
+  return svg;
+}
 function nav() {
   const root = by('entries'), all = entries(), query = by('find').value.trim().toLowerCase();
   root.replaceChildren();
@@ -54,24 +64,47 @@ function nav() {
     const b = action(item.title || item.label, () => {
       if (advancedInvalid) return note('Correct the highlighted field before leaving this entry.');
       selected = item.id; mode = mode === 'preview' ? mode : 'edit'; render();
-      by('layout').classList.remove('show'); by('outlineToggle').setAttribute('aria-expanded','false');
+      if (by('contentsDialog').open) by('contentsDialog').close();
       window.scrollTo(0,0);
     });
+    b.className = 'entry';
+    if (group === 'chapters') b.prepend(outlineIcon());
     if (item.id === selected) b.setAttribute('aria-current','page');
     return b;
   }
   if (group === 'chapters' && !query) {
+    const pages = el('ul');
     for (const parent of all.filter(c => !c.parent)) {
+      const item = el('li'), row = el('div');
+      row.className = 'page-row';
       const children = all.filter(c => c.parent === parent.id);
-      if (!children.length) { root.append(button(parent)); continue; }
-      const folder = el('details');
-      folder.open = selected === parent.id || children.some(c => c.id === selected);
-      folder.append(el('summary', parent.title), button(parent), ...children.map(button)); root.append(folder);
+      if (children.length) {
+        const list = el('ul'), toggle = el('button');
+        const update = () => {
+          const open = expandedPages.has(parent.id);
+          list.hidden = !open;
+          toggle.setAttribute('aria-expanded', String(open));
+          toggle.setAttribute('aria-label', (open ? 'Collapse ' : 'Expand ') + parent.title);
+        };
+        toggle.className = 'toggle';
+        toggle.append(outlineIcon(true));
+        toggle.onclick = () => {
+          if (expandedPages.has(parent.id)) expandedPages.delete(parent.id);
+          else expandedPages.add(parent.id);
+          update();
+        };
+        for (const child of children) {
+          const li = el('li'); li.append(button(child)); list.append(li);
+        }
+        row.append(toggle); item.append(row, list); update();
+      } else item.append(row);
+      row.append(button(parent)); pages.append(item);
     }
+    root.append(pages);
   } else {
     for (const item of all.filter(x => (x.label || x.title).toLowerCase().includes(query))) root.append(button(item));
   }
-  by('add').textContent = group === 'chapters' ? 'New Chapter' : group === 'tags' ? 'New Tag' : 'New Condition';
+  by('addLabel').textContent = group === 'chapters' ? 'New Chapter' : group === 'tags' ? 'New Tag' : 'New Condition';
 }
 function field(box, caption, value, update, { multiline = false, choices, id, rows } = {}) {
   const label = el('label', caption);
@@ -123,28 +156,58 @@ function chapterEditor(box, item) {
     };
     label.append(select); box.prepend(label);
   }
-  const controls = el('details'); controls.append(el('summary','Chapter Settings')); box.append(controls);
-  field(controls,'Contents Title',item.title, value => {
-    const marker = '# ' + item.title + '\n';
-    if (item.body.startsWith(marker)) { item.body = '# '+ value + item.body.slice(marker.length-1); if(part < 0) body.value = item.body; else { sections[0] = sections[0].replace(marker, '# '+value+'\n'); body.value = sections[part]; } }
-    item.title = value; by('title').textContent = value; nav(); changed();
-  });
-  if (!draft.chapters.some(c => c.parent === item.id)) field(controls, 'Parent Chapter', item.parent || '', value => { item.parent = value || null; nav(); changed(); },
-    { choices:[['','Top Level'],...draft.chapters.filter(c => c.parent === null && c.id !== item.id).map(c => [c.id,c.title])] });
-  const row = el('div'); row.className = 'row';
-  for (const [caption,delta] of [['Move Up',-1],['Move Down',1]]) {
-    const siblings = draft.chapters.filter(c => c.parent === item.parent);
-    const other = siblings[siblings.indexOf(item)+delta];
-    const b = action(caption, () => { const a=draft.chapters.indexOf(item), b=draft.chapters.indexOf(other); [draft.chapters[a],draft.chapters[b]]=[other,item]; changed();render(); });
-    b.disabled = !other; row.append(b);
-  }
-  const remove = action('Remove Chapter', () => {
-    if (!confirm('Remove this chapter from your private draft?')) return;
-    draft.chapters = draft.chapters.filter(c=>c.id!==item.id); selected=draft.chapters[0].id; changed(); render();
-  });
-  remove.disabled = draft.chapters.length === 1 || draft.chapters.some(c=>c.parent===item.id);
-  row.append(remove); controls.append(row);
 }
+
+function chapterSettings() {
+  const item = entry(), chapters = draft.chapters;
+  const form = by('settingsForm'), dialog = by('settings');
+  const name = by('chapterName'), parent = by('chapterParent'), position = by('chapterPosition');
+  name.value = item.title;
+  const hasChildren = chapters.some(c => c.parent === item.id);
+  parent.replaceChildren(new Option('Top Level', ''));
+  for (const root of chapters.filter(c => !c.parent && c !== item)) parent.add(new Option(root.title, root.id));
+  parent.value = item.parent || '';
+  parent.disabled = hasChildren;
+  function showPositions() {
+    const siblings = chapters.filter(c => c !== item && c.parent === (parent.value || null));
+    position.replaceChildren(new Option('First', ''));
+    for (const sibling of siblings) position.add(new Option('After ' + sibling.title, sibling.id));
+    const previous = parent.value === (item.parent || '') ? chapters.slice(0, chapters.indexOf(item)).filter(c => c.parent === item.parent).at(-1) : siblings.at(-1);
+    position.value = previous?.id || '';
+    position.disabled = !siblings.length;
+  }
+  parent.onchange = showPositions;
+  showPositions();
+  form.onsubmit = event => {
+    event.preventDefault();
+    const title = name.value.trim();
+    if (!title) { name.setCustomValidity('Enter a chapter title.'); name.reportValidity(); return; }
+    const nextParent = parent.value || null;
+    const originalPrevious = chapters.slice(0, chapters.indexOf(item)).filter(c => c.parent === item.parent).at(-1);
+    if (item.parent !== nextParent || (originalPrevious?.id || '') !== position.value) {
+      chapters.splice(chapters.indexOf(item), 1);
+      item.parent = nextParent;
+      const first = chapters.findIndex(c => c.parent === nextParent);
+      const index = position.value ? chapters.findIndex(c => c.id === position.value) + 1 : first < 0 ? chapters.length : first;
+      chapters.splice(index, 0, item);
+    }
+    const heading = '# ' + item.title;
+    if (item.body === heading || item.body.startsWith(heading + '\n')) item.body = '# ' + title + item.body.slice(heading.length);
+    item.title = title;
+    dialog.close(); render(); if (dirty()) changed();
+  };
+  name.setCustomValidity('');
+  name.oninput = () => name.setCustomValidity('');
+  by('removeChapter').disabled = hasChildren || chapters.length === 1;
+  by('removeChapter').onclick = () => {
+    if (!confirm('Remove “' + item.title + '” from your private draft?')) return;
+    chapters.splice(chapters.indexOf(item), 1); selected = chapters[0].id;
+    dialog.close(); render(); changed();
+  };
+  dialog.showModal();
+}
+by('chapterSettings').onclick = chapterSettings;
+by('cancelSettings').onclick = () => by('settings').close();
 function sourceRecord() { return draft[group][selected] || catalog[group][selected]; }
 function store(record) {
   if (same(record,catalog[group][selected])) delete draft[group][selected];
@@ -207,6 +270,7 @@ function review(box) {
 }
 function render(){
   by('group').value=group;
+  by('chapterSettings').hidden = group !== 'chapters' || mode !== 'edit';
   if(!entry())selected=entries()[0]?.id;
   nav();
   const item=entry(),box=by('content');box.replaceChildren();
@@ -239,7 +303,22 @@ async function locked(fn){
 async function open(){const state=await api('/api/book');accept(state);render();}
 by('group').onchange=()=>{if(advancedInvalid){by('group').value=group;return note('Correct the definition before switching.');}group=by('group').value;by('find').value='';selected=null;mode='edit';render();};
 by('find').oninput=nav;
-by('outlineToggle').onclick=()=>by('outlineToggle').setAttribute('aria-expanded',String(by('layout').classList.toggle('show')));
+const contentsDialog = by('contentsDialog');
+by('outlineToggle').onclick = () => {
+  contentsDialog.append(by('outline'));
+  by('closeContents').hidden = false;
+  by('outlineToggle').setAttribute('aria-expanded','true');
+  contentsDialog.showModal();
+};
+by('closeContents').onclick = () => contentsDialog.close();
+contentsDialog.onclose = () => {
+  by('layout').prepend(by('outline'));
+  by('closeContents').hidden = true;
+  by('outlineToggle').setAttribute('aria-expanded','false');
+};
+matchMedia('(min-width:861px)').addEventListener('change', event => {
+  if (event.matches && contentsDialog.open) contentsDialog.close();
+});
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(!draft||advancedInvalid)return;mode=b.dataset.mode;render();};
 by('add').onclick=()=>{
   if(advancedInvalid || !draft)return;
@@ -277,7 +356,7 @@ by('create').onclose=()=>{
   let id=stem;for(let n=2;entries().some(c=>c.id===id);n++)id=stem+'-'+n;
   if(group==='chapters')draft.chapters.push({id,title:label,parent:null,body:'# '+label});
   else{Object.assign(record.definition||record,{id,label,ruleText:''});draft[group][id]=record;}
-  selected=id;mode='edit';by('find').value='';by('layout').classList.remove('show');render();changed();
+  selected=id;mode='edit';by('find').value='';if(contentsDialog.open)contentsDialog.close();render();changed();
 };
 by('export').onclick=()=>{if(!draft)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'mutts-rulebook-draft/1',draft},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mutts-rulebook-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 by('reload').onclick=()=>{if((!dirty()&&!advancedInvalid)||confirm('Replace local edits with the saved draft?'))locked(async()=>{if(saving)await saving;await open();advancedInvalid=false;});};
@@ -293,8 +372,8 @@ by('file').onchange=()=>locked(async()=>{
 window.addEventListener('beforeunload',event=>{if(dirty()||advancedInvalid)event.preventDefault();});
 window.addEventListener('online',()=>{if(dirty()&&!conflict)save();});
 window.addEventListener('focus',async()=>{
-  if(!draft||busy||saving||dirty()||advancedInvalid)return;
+  if(!draft||busy||saving||dirty()||advancedInvalid||by('settings').open)return;
   const was=revision;
-  try{const state=await api('/api/book');if(was===revision&&!dirty()&&!advancedInvalid&&!busy&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
+  try{const state=await api('/api/book');if(was===revision&&!dirty()&&!advancedInvalid&&!busy&&!by('settings').open&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
 });
 await locked(async()=>{catalog=await api('/api/catalog');await open();});
