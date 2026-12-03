@@ -147,11 +147,9 @@ html{overflow-y:scroll}
 .workspace.reader-mode{width:100%;display:block}
 .reader-mode>aside,.reader-mode .entry-location,.reader-mode .title-row{display:none}
 .reader-mode main{padding:0}
-.reader-mode .draft-tools{margin-inline:1rem}
 @media(min-width:861px){
   .brand-band,.mode-band{padding-inline-end:0}
   #layout.reader-mode{width:100%;max-width:none}
-  #layout.reader-mode .draft-tools{width:calc(100% - 2 * var(--desktop-page-margin));max-width:var(--desktop-page-width);margin-inline:auto;padding-inline:var(--desktop-inset)}
   #layout:not(.reader-mode){background:var(--paper)}
   #layout:not(.reader-mode)>main{padding-inline:var(--desktop-column-inset)}
   #layout>aside{padding-inline:var(--desktop-inset)}
@@ -167,7 +165,7 @@ html{overflow-y:scroll}
 <dialog id="contentsDialog" aria-label="Contents"></dialog>
 <main><div class="entry-location"><div id="crumb"></div><button class="outline-toggle" id="outlineToggle" hidden aria-controls="contentsDialog" aria-haspopup="dialog" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg>Contents</button></div><div class="title-row"><h1 id="title">Editor</h1><button id="chapterSettings" hidden aria-haspopup="dialog">Chapter Settings</button></div>
 <p id="notice" role="alert"></p><div id="content"></div>
-<footer class="draft-tools" aria-label="Draft Options">
+<footer id="draftTools" class="draft-tools" aria-label="Draft Options" hidden>
 <section><h2>Draft Backup</h2><div class="row"><button id="export">Export Draft</button><button id="import">Import Draft</button></div></section>
 <section><h2>Recovery</h2><div class="row"><button id="reload">Reload Saved Draft</button><button id="restore">Restore Published Version</button></div></section>
 </footer>

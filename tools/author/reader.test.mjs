@@ -69,9 +69,14 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const editPositions = await positions();
       const editPage = await editor.locator('#layout').boundingBox();
       assert.ok(editPositions.every(([, y]) => y === editPositions[0][1]));
+      const draftTools = editor.locator('#draftTools');
+      assert.equal(await draftTools.isVisible(), false);
       for (const name of ['Review & Publish', 'Preview', 'Edit']) {
         await modes.getByRole('button', { name, exact: true }).click();
         assert.equal(await contents.isVisible(), width <= 860 && name === 'Edit');
+        for (const action of ['Export Draft', 'Import Draft', 'Reload Saved Draft', 'Restore Published Version']) {
+          assert.equal(await editor.getByRole('button', { name: action, exact: true }).count(), Number(name === 'Review & Publish'));
+        }
         assert.deepEqual(await positions(), editPositions);
         assert.equal(await modes.getByRole('button', { pressed: true }).innerText(), name);
       }
