@@ -267,7 +267,7 @@ export function App() {
   return (
     <>
       <header className="site-header">
-        <div className="header-inner">
+        <div className="header-inner desktop-page desktop-inset">
           <a className="brand" aria-label="Sheet Library" href={libraryHref(active ? active.sheet?.sheetType : libraryType)}>
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
@@ -276,7 +276,7 @@ export function App() {
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
-          <div>{[
+          <div className="desktop-page desktop-inset">{[
             { href: activeId || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
             { href: '#/system', label: 'Reference & Tools', icon: 'Expertise', active: !!systemPage },
             { href: srdHref, label: 'SRD', icon: 'Rulebook', active: srd },
@@ -284,7 +284,7 @@ export function App() {
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
-      {systemPage && <main className="layout app-desk">
+      {systemPage && <main className="layout app-desk desktop-page desktop-inset">
         <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference &amp; Tools</h1>
         <SystemReference key={currentRoute.hash} page={systemPage} entry={params.get('entry') ?? undefined} onImport={async records => {
           const result = await trackSave(() => restoreBackup(records.map(character => ({ character }))))
@@ -292,7 +292,7 @@ export function App() {
         }} />
       </main>}
       {srd && <Suspense fallback={<p role="status">Opening SRD…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
-      <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk" : "layout app-desk"}>
+      <main hidden={Boolean(systemPage) || srd} className={canOpen ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && (isIndependentRoute || !canOpen) && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}

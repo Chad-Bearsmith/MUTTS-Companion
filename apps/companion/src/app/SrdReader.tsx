@@ -114,8 +114,8 @@ export default function SrdReader({ hash }: { hash: string }) {
       : ['skill-tags', 'flaw-tags', 'wealth-rewards'].includes(chapter.id) && level === 2 && title.endsWith('Tags') ? '#/system' : null
     return catalog ? <a href={catalog + '?reader=' + encodeURIComponent(origin)}>{title}</a> : title
   }
-  return <main id="srd-page" tabIndex={-1} className="srd-preview" aria-label="SRD">
-    <div className="srd-tools">
+  return <main id="srd-page" tabIndex={-1} className="srd-preview desktop-page" aria-label="SRD">
+    <div className="srd-tools desktop-inset">
       <span><SheetIcon name="Rulebook" /> Rules Document</span>
       <button className="srd-menu" onClick={() => setPanel('contents')}><SheetIcon name="Library" /> Contents</button>
       <button onClick={() => setPanel('search')}><SheetIcon name="Search" /> Search Rules</button>

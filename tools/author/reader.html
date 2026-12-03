@@ -4,7 +4,23 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SRD Preview</title>
 <link rel="stylesheet" href="/preview.css">
-<style>html{overflow-y:scroll}</style>
+<link id="desktop-layout" rel="stylesheet" href="/desktop-layout.css" media="not all">
+<style>
+html{overflow-y:scroll}
+html.embedded-desktop{overflow-y:auto;overflow-x:hidden}
+.embedded-desktop body{width:100vw}
+</style>
+<script>
+  // A classic scrollbar can make the iframe narrower than the editor at the desktop breakpoint.
+  const desktop = window.parent.matchMedia('(min-width:861px)');
+  function matchEditorWidth() {
+    document.getElementById('desktop-layout').media = desktop.matches ? 'all' : 'not all';
+    document.documentElement.classList.toggle('embedded-desktop', desktop.matches);
+  }
+  matchEditorWidth();
+  desktop.addEventListener('change', matchEditorWidth);
+  window.addEventListener('pagehide', () => desktop.removeEventListener('change', matchEditorWidth), { once: true });
+</script>
 </head>
 <body><div id="root"></div></body>
 </html>

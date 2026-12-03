@@ -75,9 +75,9 @@ header svg {width:16px; height:16px; flex:none}
   header {padding-block:.35rem}
   header .appearance {padding-inline-start:.75rem}
 }
-</style></head><body>
-<div class="brand-band"><header><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header></div>
-<div class="mode-band"><nav aria-label="Editor Modes" class="modes" id="modes"><button data-mode="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg>Edit</button><button data-mode="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg>Preview</button><button data-mode="review"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2 2 5-5"/></svg>Review &amp; Publish</button><span role="status" id="state">Opening…</span></nav></div>
+</style><link rel="stylesheet" href="/desktop-layout.css" media="(min-width:861px)"></head><body>
+<div class="brand-band"><header class="desktop-page desktop-inset"><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header></div>
+<div class="mode-band"><nav aria-label="Editor Modes" class="modes desktop-page desktop-inset" id="modes"><button data-mode="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg>Edit</button><button data-mode="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg>Preview</button><button data-mode="review"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2 2 5-5"/></svg>Review &amp; Publish</button><span role="status" id="state">Opening…</span></nav></div>
 <style>
 .editor-brand {display:inline-flex;align-items:center;gap:.65rem;flex:none}
 .editor-brand img {display:block;width:27px;height:27px;border-radius:.6rem}
@@ -149,10 +149,18 @@ html{overflow-y:scroll}
   .appearance svg{display:none}
 }
 .reader-mode .draft-tools{margin-inline:1rem}
+@media(min-width:861px){
+  .brand-band,.mode-band{padding-inline-end:0}
+  #layout.reader-mode{width:100%;max-width:none}
+  #layout.reader-mode .draft-tools{width:calc(100% - 2 * var(--desktop-page-margin));max-width:var(--desktop-page-width);margin-inline:auto;padding-inline:var(--desktop-inset)}
+  #layout:not(.reader-mode){background:var(--paper)}
+  #layout:not(.reader-mode)>main{padding-inline:var(--desktop-column-inset)}
+  #layout>aside{padding-inline:var(--desktop-inset)}
+}
 #readerFrame{width:100%;height:calc(100dvh - 7rem);min-height:20rem;display:block;border:0}
 @media(max-width:860px){#readerFrame{height:calc(100dvh - 8rem)}}
 </style>
-<div id="layout" class="workspace"><aside id="outline">
+<div id="layout" class="workspace desktop-page"><aside id="outline">
 <div class="contents-head"><h2>Contents</h2><button id="closeContents" hidden>Close</button></div>
 <label>Library<select id="group"><option value="chapters">Rulebook</option><option value="tags">Tag Library</option><option value="conditions">Banes &amp; Boons</option></select></label>
 <label>Find an Entry<input id="find" type="search" autocomplete="off"></label><button id="add"><span aria-hidden="true">+</span><span id="addLabel">New Chapter</span></button>

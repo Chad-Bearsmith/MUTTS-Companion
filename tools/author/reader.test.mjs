@@ -39,6 +39,7 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       await ctx.route('https://editor.test/**', async route => {
         const path = new URL(route.request().url()).pathname;
         const files = { '/': ['editor.html','text/html'], '/author.js': ['author.js.txt','text/javascript'],
+          '/desktop-layout.css': ['generated/desktop-layout.css.txt','text/css'],
           '/icons/author-192.png': ['icons/author-192.png','image/png'],
           '/preview': ['reader.html','text/html'], '/preview.js': ['generated/reader.js.txt','text/javascript'], '/preview.css': ['generated/reader.css.txt','text/css'] };
         if (files[path]) {
@@ -66,6 +67,7 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       assert.equal(await editor.locator('header').getByRole('button', { name: 'Contents' }).count(), 0);
       const contents = editor.locator('main #outlineToggle');
       const editPositions = await positions();
+      const editPage = await editor.locator('#layout').boundingBox();
       assert.ok(editPositions.every(([, y]) => y === editPositions[0][1]));
       for (const name of ['Review & Publish', 'Preview', 'Edit']) {
         await modes.getByRole('button', { name, exact: true }).click();
@@ -106,7 +108,14 @@ test('private preview renders the Companion chapter and resolves unpublished tex
         };
         assert.deepEqual(await modes.getByRole('button', { pressed: true }).evaluate(tabStyle),
           await companion.locator('.app-nav [aria-current]').evaluate(tabStyle));
-        assert.equal(brand.x, reader.x);
+        const rail = await companion.locator('.header-inner').boundingBox();
+        const publicReader = await companion.locator('.srd-preview').boundingBox();
+        for (const box of [editPage, reader, publicReader, await bounds('header'), await bounds('#modes')]) {
+          assert.equal(box.x, rail.x);
+          assert.equal(box.width, rail.width);
+        }
+        const publicBrand = await companion.locator('.brand').boundingBox();
+        assert.equal(brand.x, publicBrand.x);
         const searchRight = await frame.getByRole('button', { name: 'Search Rules' }).evaluate(button =>
           button.getBoundingClientRect().right - parseFloat(getComputedStyle(button).paddingRight));
         assert.ok(Math.abs(appearanceControl.x + appearanceControl.width - searchRight) < 1);
@@ -116,6 +125,15 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       }
       assert.equal(await editor.locator('h1:visible').count(), 0);
       assert.equal(await companion.title(), 'MUTTS Companion');
+      if (width > 860) {
+        for (const label of ['Sheets', 'Reference & Tools']) {
+          await companion.getByRole('link', { name: label, exact: true }).click();
+          await companion.getByRole('heading', { name: label === 'Sheets' ? 'Sheet Library' : label, exact: true }).waitFor();
+          const page = await companion.locator('main.app-desk:visible').boundingBox();
+          assert.equal(page.x, editPage.x);
+          assert.equal(page.width, editPage.width);
+        }
+      }
       await actual.getByRole('link', { name: '[Recover]', exact: true }).first().click();
       await frame.getByText('Private recovery definition.', { exact: true }).waitFor();
       await frame.getByRole('link', { name: 'Return to SRD' }).click();

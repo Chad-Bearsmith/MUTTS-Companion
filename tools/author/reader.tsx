@@ -19,7 +19,7 @@ function DraftReader() {
   const params = new URLSearchParams(search)
   const entry = params.get('entry') ?? undefined
   const origin = params.get('reader') || ''
-  return <main className="layout app-desk">
+  return <main className="layout app-desk desktop-page desktop-inset">
     <a className="secondary-button" href={'#/srd/' + origin}>Return to SRD</a>
     <h1 className="reference-page-title">Reference &amp; Tools</h1>
     <div className="sheet-fields reference-pages" key={hash}>

@@ -3,6 +3,7 @@ import { authRoute, sessionId, page, privateHeaders as headers } from './github.
 import { installHead, mobileAsset } from './mobile.js';
 import { openRelease, commitRelease, catalog, validate, migrateCharges } from './publication.js';
 import editor from './editor.html';
+import desktopLayout from './generated/desktop-layout.css.txt';
 import readerPage from './reader.html';
 import readerScript from './generated/reader.js.txt';
 import readerStyles from './generated/reader.css.txt';
@@ -105,6 +106,7 @@ export default {
       catch { return page('GitHub Unavailable', '<a href="/">Try Again</a>', 502); }
     }
     if (!session) return json({ error: 'Sign in with GitHub to open the editor.' }, 401);
+    if (request.method === 'GET' && url.pathname === '/desktop-layout.css') return new Response(desktopLayout, { headers: { ...headers, 'Content-Type': 'text/css' } });
     if (request.method === 'GET' && url.pathname === '/preview') {
       return new Response(readerPage, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'SAMEORIGIN' } });
     }

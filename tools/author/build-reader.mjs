@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, writeFile } from 'node:fs/promises';
 
 const data = fileURLToPath(new URL('../../packages/data', import.meta.url));
 const output = new URL('./generated/', import.meta.url);
@@ -26,3 +26,5 @@ for (const file of result.outputFiles) {
   const filename = file.path.endsWith('.css') ? 'reader.css.txt' : 'reader.js.txt';
   await writeFile(new URL(filename, output), file.contents);
 }
+
+await copyFile(new URL('../../apps/companion/src/app/desktop-layout.css', import.meta.url), new URL('desktop-layout.css.txt', output));

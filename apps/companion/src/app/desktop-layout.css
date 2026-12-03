@@ -1,0 +1,24 @@
+:root {
+  --desktop-page-width: 70rem;
+  --desktop-page-margin: 1.5rem;
+  --desktop-inset: 1.5rem;
+  --desktop-column-inset: clamp(1rem, 4vw, 3.25rem);
+  overflow-y: scroll;
+}
+
+:root .desktop-page {
+  width: calc(100% - 2 * var(--desktop-page-margin));
+  max-width: var(--desktop-page-width);
+  margin-inline: auto;
+}
+
+/* The navigation already draws the divider below the masthead. */
+:root .site-header { border-bottom: 0; }
+main.layout.desktop-page:not([hidden]) { display: flow-root; }
+
+:root .desktop-inset { padding-inline: var(--desktop-inset); }
+/* Sheet and library surfaces have a 1px border inside their outer edge. */
+:root .layout.desktop-inset { padding-inline: calc(var(--desktop-inset) - 1px); }
+:root .srd-outline { padding-inline: var(--desktop-inset); }
+:root .srd-prose { padding-inline: var(--desktop-column-inset); }
+:root .srd-tools > button:last-child { padding-inline-end: 0; }

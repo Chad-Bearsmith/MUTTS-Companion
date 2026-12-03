@@ -1,3 +1,5 @@
+@import './app/desktop-layout.css' (min-width: 861px);
+
 :root {
   font-family: system-ui, sans-serif;
   color: #282621;

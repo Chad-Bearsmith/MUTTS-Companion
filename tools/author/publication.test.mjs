@@ -50,7 +50,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
     assert.match(setup, /<h1>Set Up the Editor<\/h1>/);
     checkEditorNames(setup);
     assert.equal((await get('/api/book')).status, 401);
-    for (const path of ['/preview', '/preview.js', '/preview.css']) assert.equal((await get(path)).status, 401);
+    for (const path of ['/preview', '/preview.js', '/preview.css', '/desktop-layout.css']) assert.equal((await get(path)).status, 401);
     for (const [start, finish] of [['setup','registered'],['login','callback']]) {
       const nonce = cookie(await get('/auth/' + start));
       const res = await get('/auth/' + finish + '?code=test&state=' + nonce.split('=')[1], nonce);
@@ -62,6 +62,11 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       checkEditorNames(signIn);
       const editor = await (await get('/', session)).text();
       checkEditorNames(editor);
+      assert.ok(editor.includes('href="/desktop-layout.css"'));
+      const layout = await get('/desktop-layout.css', session);
+      assert.equal(layout.status, 200);
+      assert.match(layout.headers.get('Content-Type'), /text\/css/);
+      assert.equal(await layout.text(), readFileSync(new URL('../../apps/companion/src/app/desktop-layout.css', import.meta.url), 'utf8'));
       const post = (path, method, body, site = origin) => mf.dispatchFetch(origin + path, {
         method, headers:{ cookie:session, Origin:site, 'Content-Type':'application/json' }, body:JSON.stringify(body),
       });
