@@ -87,9 +87,15 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const frame = editor.frameLocator('#readerFrame');
       await companion.goto('https://companion.test/#/srd/damage-defeat');
       assert.ok(await editor.locator('.appearance .control-caption').isVisible());
-      const iconColor = node => getComputedStyle(node).stroke;
-      assert.equal(await editor.locator('.appearance svg').evaluate(iconColor),
-        await companion.locator('.appearance-control svg').evaluate(iconColor));
+      const themeControl = node => [node, ...node.children, node.querySelector('option')].map(element => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const offset = width ? x - node.getBoundingClientRect().x : 0;
+        return [offset, y, width, height, style.font, style.color, style.backgroundColor,
+          style.stroke, style.borderRadius, style.clipPath];
+      });
+      assert.deepEqual(await editor.locator('.appearance').evaluate(themeControl),
+        await companion.locator('.appearance-control').evaluate(themeControl));
       const actual = frame.locator('.srd-prose'), expected = companion.locator('.srd-prose');
       await actual.waitFor(); await expected.waitFor();
       assert.deepEqual(await appearance(actual), await appearance(expected));

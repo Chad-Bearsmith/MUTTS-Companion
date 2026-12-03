@@ -52,38 +52,38 @@
   --on-accent:#2b2021; --draft-wash:#30433a; --focus:#d5bb8d;
 }
 .appearance {
-  align-items:center; gap:.3rem; font:650 .8rem/1.2 system-ui,sans-serif; color:inherit;
+  display:flex;align-items:center;gap:.3rem;position:relative;margin:0 0 0 auto;
+  font:650 .8rem system-ui,sans-serif;color:inherit;
 }
-.appearance {display:flex; margin:0 0 0 auto; position:relative}
 .appearance select {
-  width:auto; min-height:44px; padding:.3rem .15rem; font:inherit; color:inherit;
-  background:transparent; border:0;
+  width:auto;min-height:44px;padding:.3rem 0;font:inherit;color:inherit;
+  background:transparent;border:0;border-radius:0;
 }
-.appearance select option {background:var(--paper); color:var(--ink)}
-header svg {width:16px; height:16px; flex:none}
+.appearance select option {background:var(--field);color:#282621}
+:root[data-theme=dark] .appearance select option {color:var(--ink)}
+.appearance select:focus-visible {outline:3px solid #806742;outline-offset:3px}
+:root[data-theme=dark] .appearance select:focus-visible {outline-color:#d5bb8d}
+header svg {width:16px;height:16px;flex:none}
 @media(max-width:32rem) {
   header {gap:.35rem}
 }
-@media(max-width:32rem) and (orientation:landscape) {
-  .appearance .control-caption {display:none}
+@media(max-width:22rem) {
+  .appearance .control-caption {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 @media(max-width:27rem) {
   header {gap:4px}
   header>.editor-name {padding-left:6px}
 }
-@media(max-width:38rem) and (orientation:portrait) {
-  header {padding-block:.35rem}
-  header .appearance {padding-inline-start:.75rem}
-}
 </style><link rel="stylesheet" href="/desktop-layout.css" media="(min-width:861px)"></head><body>
-<div class="brand-band"><header class="desktop-page desktop-inset"><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header></div>
+<div class="brand-band"><header class="desktop-page desktop-inset"><span class="editor-brand"><img src="/icons/author-192.png" width="27" height="27" alt=""><b>MUTTS</b></span><span class="editor-name">Editor</span><label class="appearance" for="appearance"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7"/></svg><span class="control-caption">Theme</span><select id="appearance" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header></div>
 <div class="mode-band"><nav aria-label="Editor Modes" class="modes desktop-page desktop-inset" id="modes"><button data-mode="edit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg>Edit</button><button data-mode="preview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg>Preview</button><button data-mode="review"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 14l2 2 5-5"/></svg>Review &amp; Publish</button><span role="status" id="state">Opening…</span></nav></div>
 <style>
 .editor-brand {display:inline-flex;align-items:center;gap:.65rem;flex:none}
 .editor-brand img {display:block;width:27px;height:27px;border-radius:.6rem}
 @media(max-width:27rem){.editor-brand{gap:.25rem}.editor-brand img{width:24px;height:24px}}
 /* Reserve the same scrollbar space as the embedded reader before centering its header. */
-.brand-band,.mode-band {padding-inline-end:var(--reader-scrollbar,0px);container-type:inline-size}
+.brand-band,.mode-band {container-type:inline-size}
+.mode-band {padding-inline-end:var(--reader-scrollbar,0px)}
 .brand-band {background:var(--masthead)}
 .mode-band {background:var(--paper);border-bottom:1px solid var(--line)}
 body {--reader-margin:max(0px,calc((100% - 68rem) / 2))}
@@ -91,6 +91,8 @@ header,.modes {
   padding-inline-start:max(clamp(.5rem,2vw,1rem),var(--reader-margin));
   padding-inline-end:calc(var(--reader-margin) + clamp(.75rem,3vw,2.25rem) + 6px);
 }
+@media(max-width:860px){header{padding-inline-end:clamp(1rem,5vw,2rem)}}
+@media(max-width:42rem){header{padding-inline-end:.65rem}}
 html{overflow-y:scroll}
 .workspace {width:min(76rem,100%);margin:auto;display:grid;grid-template-columns:minmax(13rem,17rem) minmax(0,1fr);min-height:88vh}
 .workspace aside{padding:1rem;background:var(--sidebar);overflow:auto;max-height:90vh;position:sticky;top:0}
@@ -145,9 +147,6 @@ html{overflow-y:scroll}
 .workspace.reader-mode{width:100%;display:block}
 .reader-mode>aside,.reader-mode .entry-location,.reader-mode .title-row{display:none}
 .reader-mode main{padding:0}
-@media(max-width:21rem){
-  .appearance svg{display:none}
-}
 .reader-mode .draft-tools{margin-inline:1rem}
 @media(min-width:861px){
   .brand-band,.mode-band{padding-inline-end:0}
