@@ -2,7 +2,7 @@
 
 **Current Build: `MUTTS Companion [v.80]`**
 
-The Companion includes the official Tag, Bane, and Boon references offline. Players can add custom entries directly to their sheets.
+The Companion app contains the official SRD, Tag Library, Banes & Boons, and a personal Character Library.
 
 [Play on GitHub Pages](https://chad-bearsmith.github.io/MUTTS-Companion/)
 
