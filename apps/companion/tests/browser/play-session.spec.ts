@@ -228,7 +228,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
     await restored.goto(new URL(page.url()).origin)
     await expect(restored.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
-    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
+    await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
     })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()

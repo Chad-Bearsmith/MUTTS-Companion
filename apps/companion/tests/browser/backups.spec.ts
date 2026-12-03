@@ -31,7 +31,7 @@ async function download(page: Page, label: string) {
 
 async function select(page: Page, backup: CharacterBackup | string) {
   const buffer = Buffer.from(typeof backup === 'string' ? backup : JSON.stringify(backup))
-  await page.getByLabel('Restore from a JSON Backup').setInputFiles({
+  await page.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
     name: 'mutts-backup.json',
     mimeType: 'application/json',
     buffer,
@@ -76,7 +76,10 @@ test('exports an individual character and restores the full library offline into
   try {
     const restore = await fresh.newPage()
     await readyOffline(restore, fresh, new URL(page.url()).origin)
+    const picker = restore.getByLabel('Import Sheets & Library', { exact: true })
+    await expect(picker).toHaveAccessibleDescription('No File Chosen')
     await select(restore, full)
+    await expect(picker).toHaveAccessibleDescription('mutts-backup.json')
     await expect(restore.getByRole('heading', { name: 'Restore Preview' })).toBeVisible()
     expect(await restore.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await expect(restore.getByRole('link', { name: 'Élan' })).toHaveCount(0)

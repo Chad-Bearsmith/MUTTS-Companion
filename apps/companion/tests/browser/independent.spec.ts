@@ -100,7 +100,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   try {
     const restored = await fresh.newPage()
     await restored.goto(new URL(page.url()).origin)
-    await restored.getByLabel('Restore from a JSON Backup').setInputFiles({
+    await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,
     })
     await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()

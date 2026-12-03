@@ -1,4 +1,5 @@
 import type { LibraryFolder } from '../domain/library-folders'
+import { TransferFilePicker } from './TransferFilePicker'
 import { TextImport } from './TextImport'
 import { Check } from './Check'
 import { useEffect, useRef, useState } from 'react'
@@ -65,11 +66,12 @@ export function ExportBackupButton({ label, characterId, disabled = false }: {
 }
 
 interface Preview {
+  filename: string
   backup: CharacterBackup
   entries: RestoreEntry[]
 }
 
-async function previewBackup(backup: CharacterBackup): Promise<Preview> {
+async function previewBackup(backup: CharacterBackup, filename: string): Promise<Preview> {
   const { characters } = await readBackupLibrary()
   const current = new Map(characters.map((character) => [character.id, character]))
   const names = new Set([...characters, ...backup.characters].map(({ name }) => name.toLocaleLowerCase()))
@@ -83,7 +85,7 @@ async function previewBackup(backup: CharacterBackup): Promise<Preview> {
     return { character, existing, copyName }
   })
   entries.sort((a, b) => Number(!!b.existing) - Number(!!a.existing))
-  return { backup, entries }
+  return { backup, entries, filename }
 }
 
 export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup; hasRecords: boolean }) {
@@ -108,7 +110,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     setMessage('')
     setError('')
     try {
-      setPreview(await previewBackup(await readBackup(file)))
+      setPreview(await previewBackup(await readBackup(file), file.name))
     } catch (failure) {
       setError(errorText(failure, 'Could not read or preview this backup. Try again.'))
     } finally {
@@ -148,7 +150,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     } catch (failure) {
       if (failure instanceof CharacterChangedError) {
         try {
-          setPreview(await previewBackup(preview.backup))
+          setPreview(await previewBackup(preview.backup, preview.filename))
           setError(failure.message)
         } catch {
           setError('The library changed after preview. Choose the file again to review the current matches.')
@@ -165,28 +167,13 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
   return (
     <section data-update-pending={busy || preview ? true : undefined} className="panel backups" aria-labelledby="backups-title">
       <h2 id="backups-title">Transfer &amp; Backups</h2>
-      <p className="sheet-note">Sheets are saved in this browser. Export a backup before clearing site data.</p>
       <div className="backup-workflows">
-        <section>
-          <h3>Export</h3>
-          <p>Save sheets and folders in one file.</p>
+        <div className="transfer-export">
           <ExportBackupButton label="Export Library" disabled={!hasRecords} />
-        </section>
-        <section>
-          <h3>Restore</h3>
-          <label htmlFor="backup-file">Restore from a JSON Backup</label>
-          <input
-            id="backup-file" ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            disabled={busy !== null}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0]
-              if (file) void selectFile(file)
-              event.currentTarget.value = ''
-            }}
-          />
-        </section>
+        </div>
+        <TransferFilePicker id="backup-file" inputRef={fileInput} label="Import Sheets & Library"
+          accept=".json,application/json" disabled={busy !== null} selection={preview?.filename}
+          onChoose={([file]) => { void selectFile(file) }} />
         <TextImport onImport={async records => {
           await restore(records.map(character => ({ character })))
         }} />

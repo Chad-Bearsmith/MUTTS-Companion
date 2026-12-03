@@ -276,7 +276,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await restore.goto(new URL(page.url()).origin)
     await expect(restore.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await fresh.setOffline(true)
-    await restore.getByLabel('Restore from a JSON Backup').setInputFiles({
+    await restore.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'catalog-tester.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
     })
     await restore.getByRole('button', { name: 'Restore Backup', exact: true }).click()

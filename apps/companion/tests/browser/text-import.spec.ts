@@ -5,11 +5,14 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByLabel('Choose TXT files').setInputFiles([
+  const picker = page.getByLabel('Import TXT Sheets', { exact: true })
+  await expect(picker).toHaveAccessibleDescription('No Files Chosen')
+  await picker.setInputFiles([
     { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
     { name: 'Awakened.txt', mimeType: 'text/plain', buffer: Buffer.from('Sentinel [D Rank]\n• 70 Health') },
   ])
   await expect(page.getByRole('heading', { name: 'Entities.txt' })).toBeFocused()
+  await expect(picker).toHaveAccessibleDescription('2 Files Chosen')
   const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
   await expect(types).toHaveCount(2)
   for (const type of await types.all()) await expect(type).toHaveValue('')
@@ -23,6 +26,7 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.getByRole('checkbox', { name: 'Import Keeper [E Rank]' }).check()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await save.click()
+  await expect(picker).toHaveAccessibleDescription('No Files Chosen')
   await expect(page.getByRole('status').filter({ hasText: 'Imported 3 sheets' })).toBeVisible()
   await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Scout [F Rank]', exact: true })).toBeVisible()
@@ -41,7 +45,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('link', { name: 'Enemies', exact: true }).click()
-  await page.getByLabel('Choose TXT files').setInputFiles({
+  await page.getByLabel('Import TXT Sheets', { exact: true }).setInputFiles({
     name: 'Minotaur.txt', mimeType: 'text/plain', buffer: Buffer.from(`Minotaur [D Rank]
 • 90 Health
 • 80 Charge [Action] – [0] [3 Charges] [Move] [2 Free] [Attack]
@@ -92,10 +96,10 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
   await page.goto('/#/system/tools')
   await expect(page).toHaveURL(/#\/library\/import$/)
   await expect(page.getByRole('link', { name: 'Sheets', exact: true })).toHaveAttribute('aria-current', 'location')
-  await expect(page.getByLabel('Choose TXT files')).toBeFocused()
+  await expect(page.getByLabel('Import TXT Sheets', { exact: true })).toBeFocused()
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  await page.getByLabel('Choose TXT files').setInputFiles({
+  await page.getByLabel('Import TXT Sheets', { exact: true }).setInputFiles({
     name: 'notes.txt', mimeType: 'text/plain',
     buffer: Buffer.from('## Robin\nHealth: 32\nExpertise Skills\nPathfinder: 40\nunknown notation\nName: Scout\nHealth 27'),
   })

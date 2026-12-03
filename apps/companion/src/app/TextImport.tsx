@@ -8,6 +8,7 @@ import { coreReference } from '../library/core'
 import { parseTextSheets, textSheetRecord } from '../library/text-sheets'
 import type { TextSheet } from '../library/text-sheets'
 
+import { TransferFilePicker } from './TransferFilePicker'
 import { TextLineReview } from './TextLineReview'
 import type { LineChoices } from '../library/text-layout'
 
@@ -133,13 +134,10 @@ export function TextImport({ onImport }: TextImportProps) {
     } finally { lock.current = false; setBusy(false) }
   }
 
-  return <section data-update-pending={busy || files.length > 0 || undefined} className="sheet-fields text-import" aria-labelledby="import-title">
-    <h3 id="import-title">Import TXT Sheets</h3>
-    <label className="secondary-button import-picker">Choose TXT files<input id="txt-files" type="file" multiple accept=".txt,text/plain" disabled={busy} onChange={e => {
-      const picked = Array.from(e.currentTarget.files ?? [])
-      e.currentTarget.value = ''
-      void read(picked)
-    }} /></label>
+  return <div data-update-pending={busy || files.length > 0 || undefined} className="sheet-fields text-import">
+    <TransferFilePicker id="txt-files" label="Import TXT Sheets" accept=".txt,text/plain" multiple disabled={busy}
+      selection={files.length > 1 ? files.length + ' Files Chosen' : files[0]?.name}
+      onChoose={read} />
     {files.map(file => <section key={file.id} className="panel sheet-fields import-file" aria-label={file.name}>
       <header className="ledger-head"><h4 tabIndex={-1} ref={heading => {
         if (heading && focusFile.current === file.id) {
@@ -180,5 +178,5 @@ export function TextImport({ onImport }: TextImportProps) {
       <button type="button" className="primary-button"
       disabled={busy || !!reviewing || !count || missingType} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}
     {status && <p role="status">{status}</p>}{error && <p className="notice" role="alert">{error}</p>}
-  </section>
+  </div>
 }
