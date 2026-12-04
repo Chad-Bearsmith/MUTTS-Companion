@@ -470,6 +470,25 @@ test('old Quick Rules bookmarks open Reference and SRD keeps the sheet destinati
   await expect(page).toHaveURL(details)
 })
 
+test('Reference remembers the last subtab across main tabs and an offline reload', async ({ page, context }) => {
+  await page.goto('/')
+  const main = page.getByRole('navigation', { name: 'Companion' })
+  const reference = main.getByRole('link', { name: 'Reference' })
+  const tabs = page.getByRole('navigation', { name: 'Reference', exact: true })
+  await reference.click()
+  await expect(tabs.getByRole('link', { name: 'Tag Library' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  for (const [section, away] of [['Changelog', 'Sheets'], ['Banes & Boons', 'Rulebook']]) {
+    const tab = tabs.getByRole('link', { name: section })
+    await tab.click()
+    await main.getByRole('link', { name: away }).click()
+    await page.reload()
+    await reference.click()
+    await expect(tab).toHaveAttribute('aria-current', 'page')
+  }
+})
+
 test('Reference Changelog opens editions independently and links to the rules offline', async ({ page, context }) => {
   await page.goto('/#/system')
   const tabs = page.getByRole('navigation', { name: 'Reference', exact: true })

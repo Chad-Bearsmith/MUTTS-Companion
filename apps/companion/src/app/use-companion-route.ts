@@ -17,8 +17,13 @@ interface Route {
   restore?: Place
 }
 
+function referencePage(hash: string) {
+  const [path] = hash.split('?')
+  return systemPages.find(page => page.href === path)?.href
+}
+
 function isLookup(hash: string) {
-  return /^#\/srd(?:\/[a-z0-9-]+){0,2}$/.test(hash) || systemPages.some(page => page.href === hash.split('?')[0])
+  return /^#\/srd(?:\/[a-z0-9-]+){0,2}$/.test(hash) || Boolean(referencePage(hash))
 }
 
 function editorPath(hash: string) {
@@ -38,6 +43,20 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
     const from = history.state?.sheetLookupFrom
     return { hash, lookupFrom: isLookup(hash) && typeof from?.hash === 'string' ? from : undefined }
   })
+
+  const [lastReferencePage, setLastReferencePage] = useState<typeof systemPages[number]['href']>(() => {
+    const current = referencePage(route.hash)
+    if (current) return current
+    try {
+      return referencePage(sessionStorage.getItem('mutts-reference-page') ?? '') ?? '#/system'
+    } catch {
+      return '#/system'
+    }
+  })
+
+  useEffect(() => {
+    try { sessionStorage.setItem('mutts-reference-page', lastReferencePage) } catch { /* Navigation still works in memory. */ }
+  }, [lastReferencePage])
 
   useEffect(() => {
     if (location.hash && sheetLocation(location.hash) !== location.hash) history.replaceState(history.state, '', sheetLocation(location.hash))
@@ -74,6 +93,8 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       if (hash !== requested) history.replaceState(history.state, '', hash)
       const place = { hash: from, scroll: window.scrollY }
       if (lookup) {
+        const page = referencePage(hash)
+        if (page) setLastReferencePage(page)
         const lookupFrom = route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current })
         if (lookupFrom) history.replaceState({ ...history.state, sheetLookupFrom: { hash: lookupFrom.hash, scroll: lookupFrom.scroll } }, '')
         setRoute({ hash, lookupFrom, editFrom: route.editFrom })
@@ -125,5 +146,5 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
     return () => cancelAnimationFrame(frame)
   }, [route])
 
-  return route
+  return { ...route, lastReferencePage }
 }

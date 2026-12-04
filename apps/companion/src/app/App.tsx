@@ -292,7 +292,7 @@ export function App() {
         <nav className="app-nav" aria-label="Companion">
           <div className="desktop-inset">{[
             { href: activeId || combatList || combatSheet || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
-            { href: '#/system', label: 'Reference', icon: 'Search', active: !!systemPage },
+            { href: systemPage ? currentRoute.hash : currentRoute.lastReferencePage, label: 'Reference', icon: 'Search', active: !!systemPage },
             { href: srdHref, label: 'Rulebook', icon: 'Expertise', active: srd },
           ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
