@@ -1,7 +1,7 @@
 import { IdentityEditor } from './identity.js'
 import { downtimeDialog } from './downtime.js'
 import { actorBuild, bindBuild } from './build-tab.js'
-import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
+import { applyResource, conditionControls, recover } from './play.js'
 import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
@@ -98,8 +98,6 @@ export function actorSheetClass(importButton,exportFile) {
           }
           if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
           if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
-          if (data.spend) await applyResource(actor,'ap',-1)
-          if (data.counter) await adjustTracker(actor,data.counter,Number(data.delta))
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))
           if (data.openPlay) await actor.items.get(data.openPlay)?.sheet.openPlay()

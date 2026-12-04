@@ -15,7 +15,7 @@ import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { entryCard, railView, skillList } from './sheet-model.js'
 import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
-import { gameplayBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
+import { gameplayBackup, adjusted, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
 import { button, choose, el, field, confirmPrompt, sheetDialog, showDialog } from './controls.js'
 import { tagEditor } from './tag-editor.js'
@@ -162,11 +162,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         if (data.roll) roll(data.roll === 'health' ? health : children.find(s => s.id === data.roll))
         if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
         if ('place' in data) await placeAtViewCenter(item)
-        if (data.counter) await adjustTracker(item,data.counter,Number(data.delta))
-        if (data.spend) {
-          await applyResource(state.ap === null ? item.actor : item,'ap',-1)
-          if (state.ap === null) await this.render()
-        }
         if (data.resource) {
           control.disabled = true
           const parent = 'parentAp' in data

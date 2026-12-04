@@ -5,7 +5,7 @@ import { movement, ruleOf, effectIdentity } from './effect-rules.js'
 import { button, choose, el, field } from './controls.js'
 import { finalDegrees } from './final-degrees.ts'
 import { recipientAdjustments } from './incoming-degrees.js'
-import { sceneRecipients } from './scene-recipients.js'
+import { rollRecipients, targetsSelf, sceneRecipients } from './scene-recipients.js'
 import { groupsOf } from './effect-panel.js'
 import { matchesBinding } from './conditions.js'
 
@@ -47,7 +47,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded}){
   const initial=roll.critical?field(form,'Degrees After Critical Choice',draft.initial??roll.degrees,'number'):null
   initial?.removeAttribute('min')
   function snapshot(){
-    const selected=sceneRecipients().find(r=>r.doc.uuid===uuid)
+    const selected=rollRecipients(roll).find(r=>r.doc.uuid===uuid)
     const doc=selected?.doc,readable=doc?.testUserPermission(globalThis.game.user,'OBSERVER')
     return {doc,readable,groups:readable?groupsOf(scope(doc).state.effects):[]}
   }
@@ -87,7 +87,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded}){
       }
     }
     validate()
-    await open(effect,effect.action==='degrees'?calc.result.degrees:calc.result.amount,index,row,{direct,notes:'Final DoS '+calc.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+adjustment.value,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+    await open(effect,effect.action==='degrees'?calc.result.degrees:calc.result.amount,index,row,{direct,roll,notes:'Final DoS '+calc.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+adjustment.value,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
   }
   const apply=button(effect.action==='degrees'?'Record Opposition':'Confirm '+effect.label,()=>resolve(true))
   form.append(apply)
@@ -175,9 +175,13 @@ export function resolutionView(message,roll,scope,open){
   const pane=el('div'),bar=el('div'),count=el('small')
   pane.dataset.sceneRecipients=''
   bar.className='mc-recipient-bar'
-  const target=choose(bar,'Recipient',[])
-  target.before(count)
-  const action=el('button');action.type='button';bar.append(action);pane.append(bar)
+  const self=targetsSelf(roll)
+  const target=self?null:choose(bar,'Recipient',[])
+  const action=self?null:el('button')
+  const selfName=self?el('strong'):null
+  if(self)bar.append(el('small','Recipient'),selfName)
+  else {target.before(count);action.type='button';bar.append(action)}
+  pane.append(bar)
   let recipients=[],history=[]
   const groups=[...roll.effects,null].map((effect,index)=>{
     const key=message.id+'_'+(effect?index:'manual')
@@ -186,8 +190,9 @@ export function resolutionView(message,roll,scope,open){
     return {...group,follow,key,index,effect,editors:new Map(),signature:null}
   })
   function relevant(group,record){return record.key===group.key || record.key.startsWith(group.key+'_')}
-  function enrolled(uuid){return state.added.has(uuid)||history.some(r=>r.uuid===uuid && groups.some(g=>relevant(g,r)))}
+  function enrolled(uuid){return self?uuid===roll.roller:state.added.has(uuid)||history.some(r=>r.uuid===uuid && groups.some(g=>relevant(g,r)))}
   function controls(){
+    if(self){selfName.textContent=recipients[0]?.label??'Unavailable';return}
     options(target,[['','Choose a Scene Token'],...recipients.map(r=>[r.doc.uuid,(enrolled(r.doc.uuid)?'✓ ':'')+r.label])])
     target.value=recipients.some(r=>r.doc.uuid===state.selected)?state.selected:''
     const id=target.value,hasReceipt=history.some(r=>r.uuid===id&&groups.some(g=>relevant(g,r)))
@@ -197,7 +202,7 @@ export function resolutionView(message,roll,scope,open){
     action.textContent=hasReceipt?'✓ Added':enrolled(id)?'Remove':'Add'
   }
   function refresh(){
-    recipients=sceneRecipients()
+    recipients=rollRecipients(roll)
     history=applicationHistory(message,recipients)
     controls()
     for(const g of groups){
@@ -241,13 +246,13 @@ export function resolutionView(message,roll,scope,open){
           const editor=proposalForm({roll,effect:g.effect,index:g.index,row:g.node,uuid,draft,scope,open,isAdded})
           section.append(editor.node);g.editors.set(uuid,editor)
         }
-        if(!added.length&&!records.length)g.body.append(el('small','Add a recipient above.'))
+        if(!added.length&&!records.length)g.body.append(el('small',self?'The Skill user is unavailable.':'Add a recipient above.'))
       }
       for(const editor of g.editors.values())editor.refresh()
     }
   }
-  target.onchange=()=>{state.selected=target.value;controls()}
-  action.onclick=()=>{
+  if(target)target.onchange=()=>{state.selected=target.value;controls()}
+  if(action)action.onclick=()=>{
     const uuid=target.value
     if(!uuid||!sceneRecipients().some(r=>r.doc.uuid===uuid))return refresh()
     if(history.some(r=>r.uuid===uuid&&groups.some(g=>relevant(g,r))))return refresh()

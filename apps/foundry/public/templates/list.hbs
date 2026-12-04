@@ -18,10 +18,15 @@
         <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
         {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button><button type="button" class="minor" data-place="{{id}}" title="Place Token at View Center">Scene</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
       </div>
-      <div class="skill-info" data-detail="{{id}}" hidden><p>{{description}}</p><div class="breakdown">{{breakdown}}</div>
-        {{#each counters}}<div class="actions"><span>{{name}}</span><span class="stepper charge-counter"><button type="button" data-counter="{{id}}" data-delta="-1" aria-label="Spend Charge" title="Spend Charge">−</button><b>{{count}}</b><button type="button" data-counter="{{id}}" data-delta="1" aria-label="Restore Charge" title="Restore Charge">+</button></span></div>{{/each}}
-        <div class="actions"><button type="button" data-open="{{id}}">{{../openLabel}}</button>
-        {{#if spend}}<button type="button" data-spend="{{id}}">{{spend}}</button>{{/if}}</div>
+      <div class="skill-info" data-detail="{{id}}" hidden>
+        {{#if description}}<p>{{description}}</p>{{/if}}
+        <div class="skill-facts">{{#each facts}}<span><small>{{label}}</small>{{value}}</span>{{/each}}
+          <button type="button" class="skill-edit" data-open="{{id}}"><span aria-hidden="true">✎</span>{{../openLabel}}</button>
+        </div>
+        {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}
+        {{#if modifiers.length}}<dl class="skill-modifiers"><div><dt>Base</dt><dd>{{base}}</dd></div>
+          {{#each modifiers}}<div><dt>{{label}}{{#if source}} <small>({{source}})</small>{{/if}}</dt><dd>{{value}}</dd></div>{{/each}}
+          <div><dt>Adjusted</dt><dd>{{value}}</dd></div></dl>{{/if}}
       </div>
     </article>{{/if}}{{/each}}</section>{{/each}}
   <small data-empty>No matching {{name}} entries.</small>

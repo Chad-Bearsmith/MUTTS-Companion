@@ -69,3 +69,11 @@ test('Skill Rules · Damage declarations distinguish automatic, missing, and stu
   assert.equal(damageDeclaration(entry,[cold],cold.id).selected,cold)
   assert.equal(damageDeclaration(entry,[],cold.id).selected,fire)
 })
+
+test('Range Tags · adding Any to a sole Self roll restores manual recipient selection for that roll',()=>{
+  const entry=skill('Action',tag('range.self'))
+  const profile=extra=>rollProfile(skillInspection(entry,extra),{improvement:[]},'character')
+  assert.equal(profile([]).selfTarget,true)
+  assert.equal(profile([tag('range.any')]).selfTarget,false)
+  assert.equal(profile([]).selfTarget,true)
+})

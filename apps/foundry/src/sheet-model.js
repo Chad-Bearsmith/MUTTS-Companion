@@ -1,6 +1,8 @@
 import {skillInspection} from './stunting.js'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {alphabetical,entryTags} from './skill-tags.js'
+import { actionPointTerms } from './payment.js'
+import { matchesBinding } from './conditions.js'
 import { rollProfile } from './chat-card.js'
 import { characterBudget, enemyBudget } from '@mutts/core/library/build-profile'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
@@ -10,6 +12,44 @@ import { findLinkedTag } from '@mutts/core/library/reference'
 import { gameplayBackup, adjusted, conditionGroups, thresholds } from './play.js'
 import { readItem, reference } from './exchange.ts'
 import { stat, meter } from './sheet-shell.js'
+
+function rangeSummary(tags){
+  const ranges=tags.filter(t=>t.category==='Range').map(tagDisplayName)
+  const distances=ranges.filter(name=>/^[1-9]\d*$/.test(name))
+  const names=ranges.filter(name=>!distances.includes(name)).map(name=>name==='0'?'Same Zone':name)
+  if(distances.length)names.push(distances.join(' or ')+(distances.length===1 && distances[0]==='1'?' Zone':' Zones')+' Away')
+  return names.join(' or ')
+}
+
+function skillFacts(entry,profile,state){
+  const facts=[],shown=new Set()
+  function add(label,value){if(value)facts.push({label,value})}
+  const tags=entryTags(entry)
+  const payment=actionPointTerms(profile)
+  if(payment){
+    const amount=payment.innate?'0 AP · Innate':payment.amount===null?'Review Cost':payment.amount+' AP'
+    add('Cost',profile.fn==='Expertise'?amount+' in Combat':amount)
+    if(profile.fn==='Action' && profile.deployment)add('Deployment','0 AP at End of Deployment Round')
+  }
+  for(const cost of profile.costs){
+    if(cost.kind==='ap')continue
+    if(cost.kind==='counter'){
+      const tracker=state.trackers.find(t=>t.id===cost.counter)
+      add(cost.freeUse?'Free Uses':cost.counterLabel,cost.manual?'Review Binding':(tracker?.count??0)+' Remaining')
+      shown.add(cost.counter)
+    }else if(cost.kind==='boon'){
+      add('After Resolution',cost.label)
+      if(!cost.manual){
+        const groups=conditionGroups(state.effects.filter(e=>matchesBinding(e,cost.binding)))
+        add('Available',groups.length>1?'Review Binding':(groups[0]?.current??0)+' '+cost.binding.name)
+      }
+    }else add('On Use',cost.label)
+  }
+  for(const tracker of state.trackers.filter(t=>t.skillId===entry.id && !shown.has(t.id)))add(tracker.name,String(tracker.count))
+  add('Range',rangeSummary(tags))
+  add('Damage',tags.filter(t=>t.category==='Damage').map(tagDisplayName).join(' or '))
+  return facts
+}
 
 export function entryCard(entry, id, { sheet, state, editable }, independentEffects = []) {
   const fn = entry.function ?? 'Flaw'
@@ -23,19 +63,19 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
       independent?{id:'health',universal:true,tags:entry.tags}:effective,independent?independentEffects:state.effects,context)}
   }
   const result = fixed ? null : inspect()
-  const breakdown = fixed ? cost.result ?? cost.message :
-    ['Base '+(base ?? '—'), ...result.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')'), 'Adjusted '+(result.total ?? '—')].join(' · ')
+  const facts=flaw?[]:skillFacts(entry,result?.profile??rollProfile(entry,state,sheet.sheetType),state)
+  if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
+  const modifiers=result?.modifiers.map(m=>({label:m.name,value:(m.amount>0?'+':'')+m.amount,source:m.sources.join(', ')}))??[]
   const showImprovement = !isEnemy(sheet.sheetType)
   const mark = state.improvement.find(m => m.skillId === entry.id)
   return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
-    description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), breakdown,
+    description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
-    spend:editable && !fixed && !independent && !result?.profile?.costs?.some(c=>c.kind==='ap') ? (state.ap === null ? 'Spend 1 Parent AP' : 'Spend 1 AP') : null,
     tags:entryTags(entry).map(tag =>
       flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(tag)),
     showImprovement, trackImprovement:showImprovement && editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
-    portableId:entry.id, marked:mark?.status === 'pending', counters:state.trackers.filter(t => t.skillId === entry.id) }
+    portableId:entry.id, marked:mark?.status === 'pending' }
 }
 
 export function skillList(name,cards,editable) {

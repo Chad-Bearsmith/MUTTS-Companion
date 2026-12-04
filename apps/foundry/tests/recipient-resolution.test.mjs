@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sceneRecipients } from '../src/scene-recipients.js'
+import { sceneRecipients, rollRecipients, targetsSelf } from '../src/scene-recipients.js'
 import { recipientAdjustments } from '../src/incoming-degrees.js'
 import { catalog } from '../src/exchange.ts'
 import { groupsOf } from '../src/effect-panel.js'
@@ -57,4 +57,22 @@ test('Remove matches the selected condition and ignores its own negative adjustm
   const effect={action:'remove',label:'Remove Boon'},removed=groups[0]
   assert.equal(delta(groups,effect,{...other,removed}),-2)
   assert.equal(delta(groups,effect,{...other,removed,unreducable:true}),2)
+})
+
+test('Range Tags · Self Only and sole Self pin the roller, including owned off-scene Independents',()=>{
+  const actor={uuid:'Actor.root',documentName:'Actor',name:'Owner',isOwner:true,visible:true}
+  const independent={...actor,uuid:'Actor.root.Item.pet',documentName:'Item',type:'skill',
+    name:'Partner',system:{portable:'{"entry":{"function":"Independent"}}'}}
+  const synthetic={...actor,uuid:'Scene.scene.Token.enemy.Actor.root',name:'Enemy 2'}
+  const board={scene:{tokens:[{actor,object:{isVisible:true},getFlag:()=>null}]}}
+  const resolve=uuid=>[actor,independent,synthetic].find(d=>d.uuid===uuid)
+  const roll={fn:'Action',tags:['Recover','Range Self'],roller:independent.uuid}
+  assert.deepEqual(rollRecipients(roll,board,false,resolve),[{doc:independent,label:'Partner'}])
+  assert.equal(rollRecipients({...roll,roller:synthetic.uuid},board,false,resolve)[0].doc,synthetic)
+  assert.deepEqual(rollRecipients({...roll,roller:'gone'},board,false,resolve),[])
+  assert.deepEqual(rollRecipients(roll,board,false,()=>({...independent,isOwner:false})),[])
+  assert.deepEqual(rollRecipients({...roll,tags:['Range Self','Range 0']},board,false,resolve),[{doc:actor,label:'Owner'}])
+  assert.equal(targetsSelf({...roll,fn:'Reaction',tags:['Range Self Only']}),true)
+  assert.equal(targetsSelf({...roll,tags:['Self']}),false)
+  assert.equal(targetsSelf({...roll,fn:'Independent'}),false)
 })

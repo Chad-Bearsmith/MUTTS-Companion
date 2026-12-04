@@ -1,3 +1,4 @@
+import {selfRange} from './scene-recipients.js'
 import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
 import { effectTagTarget } from '@mutts/core/library/skill-totals'
@@ -40,14 +41,15 @@ export function rollProfile(entry, state, sheetType) {
       const valid=validAmount
       const text=kind==='counter'?'Spend 1 '+(def.id==='reward.uses'?'Use':'Charge'):kind==='boon'?'Spend '+amount+' '+binding.name:
         kind==='damage'?'Take '+amount+' Damage':'Spend '+amount+' AP'
-      costs.push({kind,amount:kind==='counter'?1:amount,counter,binding,label:valid?text:label,
+      costs.push({kind,amount:kind==='counter'?1:amount,counter,binding,...(kind==='counter' && {counterLabel:def.id==='reward.uses'?'Uses':'Charges'}),label:valid?text:label,
         manual:!valid || (kind==='boon' && (!binding.name || binding.kind!=='Boon'))})
     }
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
   // Keep the original binding names for Fortune/Misfortune and older roll snapshots.
   const bindingNames = tags.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
-  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+  return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,
+    selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
     innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:isEnemy(sheetType) ? null : defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :

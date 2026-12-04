@@ -15,7 +15,7 @@ import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
-import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
+import { rollRecipients, sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
@@ -129,18 +129,6 @@ export function conditionGroups(effects) {
   }))
 }
 
-export async function adjustTracker(doc,id,delta) {
-  requireOwner(doc)
-  const stored = JSON.parse(doc.system.portable)
-  const state = storedState(doc,stored)
-  state.trackers=currentScope(doc).state.trackers
-  const tracker = state.trackers.find(t => t.id === id)
-  if (!tracker) throw new Error('This counter is no longer available.')
-  tracker.count = Math.min(tracker.automatic ? tracker.resetTo ?? Infinity : Infinity,Math.max(0,tracker.count + delta))
-  if (!Number.isSafeInteger(tracker.count)) throw new Error('Counter out of range.')
-  await doc.update({'system.portable':JSON.stringify(stored)})
-}
-
 export async function setImprovement(doc,skill,status) {
   requireOwner(doc)
   if((doc.actor ?? doc).type==='enemy')return
@@ -154,11 +142,11 @@ export async function setImprovement(doc,skill,status) {
 
 function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const dialog = sheetDialog(proposal?'Apply '+proposal.label.replace(/^(Boon|Bane) · /,''):'Resolve '+name,proposal?name:undefined)
-  const choices=sceneRecipients().map(r=>[r.doc.uuid,r.label])
+  const choices=rollRecipients(review?.roll).map(r=>[r.doc.uuid,r.label])
   const target = choose(dialog,'Recipient',[['','Choose a Scene Token'],...choices])
   if(review?.uuid)target.value=review.uuid
   if(proposal || review?.uuid)target.disabled=true
-  const recipient=()=>sceneRecipients().find(r=>r.doc.uuid===target.value)?.doc
+  const recipient=()=>rollRecipients(review?.roll).find(r=>r.doc.uuid===target.value)?.doc
   if(target.disabled){
     const line=el('div','Recipient');line.className='pool';line.append(el('b',target.selectedOptions[0]?.text??''));dialog.append(line);target.parentElement.hidden=true
   }
@@ -316,7 +304,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   dialog.dataset.sceneRecipients=''
   dialog.addEventListener('mutts-recipients-changed',()=>{
     const selected=target.value
-    const visible=sceneRecipients()
+    const visible=rollRecipients(review?.roll)
     target.replaceChildren(new Option('Choose a Scene Token',''),...visible.map(r=>new Option(r.label,r.doc.uuid)))
     target.value=visible.some(r=>r.doc.uuid===selected)?selected:''
     if(!target.value || !recipient()?.isOwner){

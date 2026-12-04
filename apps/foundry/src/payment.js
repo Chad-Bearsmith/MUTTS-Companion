@@ -8,16 +8,20 @@ import {readItem, reference} from './exchange.ts'
 import {findLinkedTag} from '@mutts/core/library/reference'
 import {phaseAt} from './combat-phases.js'
 
+export function actionPointTerms(roll){
+  if(!['Action','Reaction','Expertise'].includes(roll.fn))return null
+  const ap=roll.costs?.find(c=>c.kind==='ap')
+  return {amount:ap?.manual?null:ap?.amount??1,...(roll.fn==='Reaction' && roll.innate && {innate:true})}
+}
+
 export async function preparePayment(roll,combats){
   const costs=roll.costs??[]
-  const ap=costs.find(c=>c.kind==='ap')
+  const payment=actionPointTerms(roll)
   const free=costs.find(c=>c.freeUse)
   roll.costs=costs.filter(c=>c.kind!=='ap' && !c.freeUse)
-  if(!combats.length || !['Action','Reaction','Expertise'].includes(roll.fn))return
-  const payment={amount:ap?.manual?null:ap?.amount??1}
+  if(!combats.length || !payment)return
   if(free)payment.counter=free.counter
   if(roll.stuntFreeUse)payment.stuntFreeUse=true
-  if(roll.fn==='Reaction' && roll.innate)payment.innate=true
   if(roll.fn==='Action' && roll.deployment){
     payment.deployments=[]
     for(const combat of combats.filter(c=>phaseAt(c,c.round).mode==='deployment')){

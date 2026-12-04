@@ -22,6 +22,30 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
   return rows
 }
 
+// Range Tags belong to the roll snapshot, including any Tags added by Skill Stunting.
+export function selfRange(ranges){
+  return ranges.includes('Self Only') || (ranges.length > 0 && ranges.every(range=>range==='Self'))
+}
+
+export function targetsSelf(roll){
+  if(!['Action','Reaction'].includes(roll?.fn))return false
+  return roll.selfTarget ?? selfRange((roll.tags ?? []).filter(t=>t.startsWith('Range ')).map(t=>t.slice(6)))
+}
+
+export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user.isGM, resolve=globalThis.fromUuidSync){
+  const rows=sceneRecipients(board,gm,resolve)
+  if(!targetsSelf(roll))return rows
+  const uuid=roll.roller
+  if(!uuid)return []
+  const present=rows.find(row=>row.doc.uuid===uuid)
+  if(present)return [present]
+  const doc=resolve(uuid)
+  if(!doc?.isOwner)return []
+  if(doc.documentName!=='Actor' && !(doc.documentName==='Item' && doc.type==='skill' &&
+    JSON.parse(doc.system.portable).entry.function==='Independent'))return []
+  return [{doc,label:doc.name}]
+}
+
 // Foundry can change scene membership, sight and permissions while a chat card is open.
 export function watchSceneRecipients(hooks){
   let pending=false
