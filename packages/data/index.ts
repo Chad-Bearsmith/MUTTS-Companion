@@ -82,7 +82,7 @@ export const publishedCore = {
 const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.filter(p => p !== '---').map(p => catalogParagraph(p).replace(/^• /, ''))
 export { baselineConditions as conditions }
 export const publishedConditions = {
-  ...baselineConditions, ...releasePin, rules: guidance?.length ? guidance : baselineConditions.rules,
+  ...baselineConditions, ...releasePin, rules: guidance ?? [],
   conditions: [...baselineConditions.conditions.map(c => editedConditions[c.id] ?? c),
     ...Object.values(editedConditions).filter(c => !baselineConditions.conditions.some(old => old.id === c.id))],
 }

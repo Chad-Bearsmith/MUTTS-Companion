@@ -3,15 +3,7 @@
   "schemaVersion": 1,
   "contentVersion": "1.0.0",
   "rulesRevision": "sha256:77f1072dd65cdcda81119d90d494dc6177f7e795f313787ecc505d3652548e9a",
-  "rules": [
-    "Banes/Boons have a Magnitude equal to the Final Degrees of Success/5 when applied. (This adjustment to the Final Degrees of Success occurs after any other adjustments are applied.)",
-    "When applying a Bane/Boon to a target that already has that Bane/Boon applied, compare the new Magnitude to the current Magnitude. If the new Magnitude is higher, replace the current Magnitude with the new Magnitude. Otherwise, increase the current Magnitude by 1.",
-    "When the Magnitude of a Bane/Boon reaches 0 or less, the Bane/Boon is immediately removed.",
-    "Unless otherwise noted, all Magnitudes are reduced to 0 at the end of combat (or the scene).",
-    "Unless otherwise noted, all Static Magnitudes are reset at the end of combat (or the scene).",
-    "Banes & Boons applied outside of combat last for the duration of the scene, or as determined by the GM.",
-    "Banes/Boons are always read from the perspective of the entity they are applied to, not the entity who applied them."
-  ],
+  "rules": [],
   "conditions": [
     {
       "id": "condition.bane.amplify-bane",

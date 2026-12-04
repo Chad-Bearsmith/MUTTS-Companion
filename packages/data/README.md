@@ -4,7 +4,7 @@ The offline core pack contains all 220 Tag definitions in the Skill Tags, Flaw T
 
 - `manifest.json` records the pack and schema versions, rulebook revision, source credit and license, file index, and section rules.
 - `tags/` holds the definitions by category and context. Flaw-only Banes and Reward variants have separate entries.
-- `conditions/reference.json` records the version, exact source revision, stable condition IDs, and read-only descriptions. It versions separately from Tag pins.
+- `conditions/reference.json` records the version, exact source revision, stable condition IDs, and read-only descriptions. General Bane & Boon rules come exclusively from the published Rulebook chapter. The baseline catalog carries no general guidance. It versions separately from Tag pins.
 - `index.ts` exports `manifest`, `tagFiles`, and `conditions` from `@mutts/data`. When adding a category file, update its static import and the manifest together.
 
 The bundled reference uses rulebook text with formatting adapted for the app. Designer rulings are marked separately. Charges and Uses use the bounds from ruling R13. Formulas are displayed as reference text. [Designer decision log](../../docs/RULES_REVIEW.md#designer-decision-log)
