@@ -435,12 +435,13 @@ export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edi
 }
 
 export function ImprovementMark({ skill, state, edit, blocked = false }: {
-  skill: SkillChoice
+  skill: SkillChoice & { function?: string }
   state: EntityPlay
   edit: EditEntity
   blocked?: boolean
 }) {
   const mark = state.improvement.find(({ skillId }) => skillId === skill.id)
+  if (skill.function === 'Passive' && !mark) return null
   const label = blocked ? `${skill.name} has No Improvement` : mark?.status === 'resolved'
     ? `Improvement resolved for ${skill.name}` : `Mark ${skill.name} for Improvement`
   return (

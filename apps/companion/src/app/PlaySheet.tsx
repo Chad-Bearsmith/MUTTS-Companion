@@ -1,5 +1,5 @@
 import { SheetIcon } from './SheetIcon'
-import { SessionNotes } from './SessionNotes'
+import { Downtime } from './Downtime'
 import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
@@ -344,12 +344,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           </div>
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
-      enemy: (nativeFields) => !independent && enemy && <section className="panel sheet-fields" aria-label="Enemy Profile"><NativeFields section="enemy" mode="play" settings={nativeFields} views={{
-        tier: (label) => <p className="sheet-note">{label ?? 'Enemy Tier'} <strong>{sheet.enemyProfile?.tier ?? 'Basic'}</strong></p>,
-        threat: (label) => <p className="sheet-note">{label ?? 'Enemy Threat'} <strong>{sheet.enemyProfile?.threat ?? 'Foe'}</strong></p>,
-      }} defaults={() => <p className="sheet-note">
-        {sheet.enemyProfile?.tier ?? 'Basic'} {sheet.enemyProfile?.threat ?? 'Foe'} · Enemy
-      </p>} /></section>,
       trackers: (nativeFields) => <PlayControls settings={nativeFields}
         enemy={!independent && enemy} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />,
@@ -364,7 +358,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const draw = (sections: ComponentProps<typeof SheetLayoutView>['sections']) =>
     <SheetLayoutView sections={sections} lists={lists} standard={standard} />
   const visible: ComponentProps<typeof SheetLayoutView>['sections'] =
-    tab === 'Effects' ? ['banes', 'boons'] : tab === 'Details' ? (identityEditor ? ['enemy'] : ['art', 'enemy']) :
+    tab === 'Effects' ? ['banes', 'boons'] : tab === 'Details' ? (identityEditor ? [] : ['art']) :
     tab === 'Flaws' ? ['flaws'] : ['skills']
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">
@@ -392,6 +386,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       {!independent && <ContextualTotal skill={staminaSkill} base={enemy && state.defeated ? null : staminaBase}
         state={state} label="Stamina modifier context" />}
     </>}
-    {tab === 'Details' && !independent && <SessionNotes key={character.id} id={character.id} saved={play.notes} save={onChange} />}
+    {tab === 'Details' && !independent && !enemy && <Downtime key={character.id} name={character.name} sheet={sheet} play={play} revision={character.revision} onChange={onChange} />}
   </section>
 }

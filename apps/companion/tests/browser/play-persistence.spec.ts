@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('focused Play edits persist offline and concurrent notes can be recovered', async ({ page, context }) => {
+test('Damage, missed Intervals and manual Rest persist offline and reject a stale review', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
@@ -19,24 +19,32 @@ test('focused Play edits persist offline and concurrent notes can be recovered',
   await expect(damage).not.toHaveAttribute('aria-invalid', 'true')
 
   await page.getByRole('link', { name: 'Details', exact: true }).click()
-  const notes = page.getByRole('textbox', { name: 'Session Notes' })
-  await notes.fill('North tower')
-  await page.reload()
-  await expect(notes).toHaveValue('North tower')
-
+  await expect(page.getByRole('textbox', { name: 'Session Notes' })).toHaveCount(0)
   const other = await context.newPage()
   await other.goto(page.url())
-  const otherNotes = other.getByRole('textbox', { name: 'Session Notes' })
-  await expect(otherNotes).toHaveValue('North tower')
-  await notes.fill('South tower')
-  await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible()
-  await otherNotes.fill('Bell tower')
-  await expect(other.getByRole('button', { name: 'Use saved notes' })).toBeVisible()
-  await other.reload()
-  await expect(otherNotes).toHaveValue('Bell tower')
-  await expect(other.getByText('South tower', { exact: true })).toBeVisible()
-  await other.getByRole('button', { name: 'Save my notes' }).click()
-  await expect(other.getByRole('status').filter({ hasText: 'Saved on this device' })).toBeVisible()
+  await other.getByRole('button', { name: 'Rest', exact: true }).click()
+  const stale = other.getByRole('dialog', { name: 'Rest' })
+  await stale.getByLabel('Damage Value After Rest for Rowan').fill('0')
+
+  const miss = page.getByRole('button', { name: 'Go Without Rest', exact: true })
+  for (const summary of ['0 → 10', '10 → 20']) {
+    await miss.click()
+    const dialog = page.getByRole('dialog', { name: 'Go Without Rest' })
+    await expect(dialog).toContainText('Static Fatigue ' + summary)
+    await dialog.getByRole('button', { name: 'Record Missed Interval' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await stale.getByRole('button', { name: 'Confirm Rest' }).click()
+  await expect(stale.getByRole('alert')).toContainText('changed')
   await page.reload()
-  await expect(notes).toHaveValue('Bell tower')
+  await page.getByRole('button', { name: 'Rest', exact: true }).click()
+  const rest = page.getByRole('dialog', { name: 'Rest' })
+  await expect(rest).toContainText('Fatigue 20 → 0 · Damage Value 28')
+  await rest.getByLabel('Damage Value After Rest for Rowan').fill('13')
+  await rest.getByRole('button', { name: 'Confirm Rest' }).click()
+  await expect(rest).toHaveCount(0)
+  await page.reload()
+  await expect(damage).toHaveValue('13')
+  await page.getByRole('button', { name: 'Rest', exact: true }).click()
+  await expect(rest).toContainText('Fatigue 0 → 0')
 })

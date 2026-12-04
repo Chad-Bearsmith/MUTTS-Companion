@@ -25,7 +25,7 @@ test('theme follows the system or the saved override across tabs and offline lau
   await expect(root).toHaveCSS('color-scheme', 'light')
 })
 
-test('inline identity saves merge with notes, preserve case, and guard conflicting edits', async ({ page, context }) => {
+test('inline identity saves merge with play changes, preserve case, and guard conflicting edits', async ({ page, context }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('mara of Vale')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -37,7 +37,7 @@ test('inline identity saves merge with notes, preserve case, and guard conflicti
   const stale = other.getByRole('form', { name: 'Identity' })
   await stale.getByLabel('Description').fill('A different description.')
   await identity.getByLabel('Description').fill('Carries a field guide.')
-  await page.getByLabel('Session Notes').fill('At the bridge.')
+  await page.getByRole('spinbutton', { name: 'Wealth', exact: true }).fill('7')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(identity.getByLabel('Description')).toHaveValue('Carries a field guide.')
@@ -52,6 +52,6 @@ test('inline identity saves merge with notes, preserve case, and guard conflicti
   await context.setOffline(true)
   await page.reload()
   await expect(identity.getByLabel('Character Name')).toHaveValue('mara of Vale')
-  await expect(page.getByLabel('Session Notes')).toHaveValue('At the bridge.')
+  await expect(page.getByRole('spinbutton', { name: 'Wealth', exact: true })).toHaveValue('7')
   await expect(identity.getByLabel('Description')).toHaveValue('Carries a field guide.')
 })

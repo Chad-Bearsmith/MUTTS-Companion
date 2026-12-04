@@ -1,12 +1,12 @@
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
-import { endScene, endSession } from '@mutts/core/domain/play'
+import { endScene, endSession, entityPlay } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
-import { coreReference } from './core'
+import { coreReference } from './core.ts'
 
 export type SessionChange = (sheet: CharacterSheet, play: PlayState) => { sheet: CharacterSheet; play: PlayState }
 
@@ -26,7 +26,7 @@ function skillValues(skill: Skill, sheet: CharacterSheet) {
   const target = skill.function === 'Passive' && base.magnitude !== null && base.remainder !== null
     ? base.magnitude * 5 + base.remainder : base.total
   return { target, before: skill.buildPoints ?? (cost.total !== null && target !== null ? cost.total + target : null),
-    manual: cost.total === null }
+    manual: cost.total === null, needsApproval: cost.approvalNeeded }
 }
 
 export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
@@ -44,6 +44,49 @@ export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
       return [{ key: JSON.stringify([owner, skillId]), owner, skillId, label: parent ? parent.name + ' · ' + name : name, target }]
     })
   })
+}
+
+type TrainingOption = ReturnType<typeof pendingImprovements>[number] & { price: number | null }
+
+// Skill Rules → Training a Skill. Price uses the investment before this session's award.
+export function trainingOptions(sheet: CharacterSheet, play: PlayState): TrainingOption[] {
+  if (isEnemy(sheet.sheetType)) return []
+  const options: TrainingOption[] = []
+  function add(owner: string, skillId: string, label: string, target: number | null, before: number | null) {
+    if (entityPlay(play, owner).improvement.some(mark => mark.skillId === skillId)) return
+    const price = before !== null && before >= 0 && Number.isSafeInteger(before) && target !== null
+      ? 2 * 5 ** Math.max(0, Math.floor(before / 50) - 1) : null
+    options.push({ owner, skillId, key: JSON.stringify([owner, skillId]), label, target,
+      price: Number.isSafeInteger(price) ? price : null })
+  }
+  for (const id of ['health', 'stamina'] as const) {
+    const target = sheetUniversalTotal(sheet, id)
+    add('', id, id === 'health' ? 'Health' : 'Stamina', target, sheet[id].buildPoints ?? sheet[id].total)
+  }
+  function addSkill(skill: Skill, parent?: Skill) {
+    if (skill.tags.some(tag => findLinkedTag(coreReference, tag)?.id.endsWith('.no-improvement'))) return
+    const { before, target, needsApproval } = skillValues(skill, sheet)
+    add(parent?.id ?? '', skill.id, parent ? parent.name + ' · ' + skill.name : skill.name, target, needsApproval ? null : before)
+  }
+  for (const skill of sheet.skills) {
+    addSkill(skill)
+    if (skill.function === 'Independent') for (const child of skill.entity?.skills ?? []) addSkill(child, skill)
+  }
+  return options.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
+}
+
+export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[]): PlayState {
+  if (!selected.length) return play
+  const available = trainingOptions(sheet, play)
+  let cost = 0
+  for (const row of selected) {
+    const current = available.find(option => option.key === row.key)
+    if (!current || current.price === null || current.price !== row.price || current.target !== row.target)
+      throw new Error('Save the Build changes for ' + row.label + ' before Training.')
+    cost += current.price
+  }
+  if (!Number.isSafeInteger(cost) || cost > (play.wealth ?? 0)) throw new Error('Insufficient Wealth for the selected Training.')
+  return { ...play, wealth: (play.wealth ?? 0) - cost }
 }
 
 function awardSkill(sheet: CharacterSheet, owner: string, id: string) {
