@@ -45,6 +45,8 @@ dialog.mutts-prompt .prompt-stunt-tags .tag {background:var(--soft);color:var(--
 dialog.mutts-prompt .prompt-summary {display:grid;gap:3px;background:var(--panel);border-radius:5px;padding:7px 9px;margin:8px 0}
 dialog.mutts-prompt .pool {padding:3px 0;gap:8px}
 dialog.mutts-prompt .prompt-summary .pool {border:0;padding:0}
+dialog.mutts-prompt .prompt-roll-breakdown .pool {align-items:baseline;overflow-wrap:anywhere}
+dialog.mutts-prompt .prompt-roll-breakdown .pool small {display:block;padding-inline-start:8px}
 dialog.mutts-prompt .prompt-total {align-items:center}
 dialog.mutts-prompt .prompt-total>b {color:var(--metal);font:600 21px/1.15 var(--serif)}
 dialog.mutts-prompt details:not(.mc-action)>summary {cursor:pointer;font-weight:650;padding:5px 0}
@@ -53,3 +55,42 @@ dialog.mutts-prompt .prompt-modifiers,dialog.mutts-initiative>details {border-to
 dialog.mutts-prompt[data-prompt] .mutts-chat {padding:0;margin:0 0 6px;background:none;border:0}
 dialog.mutts-prompt[data-prompt]>button:last-child {display:flex;margin-left:auto}
 @media(pointer:coarse){dialog.mutts-prompt :is(button,select,input:not([type=checkbox]),summary){min-height:44px}}
+
+/* Manual Bane/Boon application and the shared roll-card condition picker. */
+dialog.condition-prompt {width:min(450px,94vw);border-top:3px solid var(--accent)}
+dialog.condition-prompt[data-kind=Boon] {border-top-color:var(--green)}
+dialog.condition-prompt>.heading {display:flex;align-items:center;gap:10px}
+dialog.condition-prompt>.heading>.emblem {flex:none}
+dialog.condition-prompt>.heading>button {margin-left:auto}
+dialog.condition-prompt[data-kind=Boon] .emblem {background:var(--leaf);color:var(--green)}
+dialog.mutts-prompt .condition-choice,dialog.mutts-prompt .condition-amount,dialog.mutts-prompt .condition-method,
+dialog.mutts-prompt .condition-outlook>summary {display:flex;align-items:center;gap:7px}
+dialog.mutts-prompt .condition-choice {justify-content:space-between;margin-top:7px}
+dialog.mutts-prompt .condition-choice button {color:var(--accent);background:transparent;border-color:transparent}
+dialog.mutts-prompt .condition-picker p {margin:3px 0;color:var(--muted);font-size:13px}
+dialog.mutts-prompt .condition-results {max-height:min(320px,42vh);overflow:auto}
+dialog.mutts-prompt .condition-results button {display:flex;width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
+dialog.mutts-prompt .condition-results button span {color:var(--muted)}
+dialog.mutts-prompt .condition-fields {display:grid;gap:6px}
+dialog.mutts-prompt .condition-amount {flex-wrap:wrap}
+dialog.mutts-prompt .condition-amount input {width:64px}
+dialog.mutts-prompt .condition-method {gap:2px;padding:2px;border-radius:5px;background:var(--panel)}
+dialog.mutts-prompt .condition-method button {border-color:transparent;background:none;font-size:12px}
+dialog.mutts-prompt .condition-method [aria-pressed=true] {border-color:var(--line);background:var(--paper)}
+dialog.mutts-prompt .condition-outlook {padding:3px 10px;background:var(--soft);border-radius:5px}
+dialog.condition-prompt[data-kind=Boon] .condition-outlook {background:var(--leaf)}
+dialog.mutts-prompt .condition-outlook>summary {list-style:none;justify-content:space-between}
+dialog.mutts-prompt .condition-outlook>summary strong {margin-left:auto;font:600 22px var(--serif)}
+dialog.mutts-prompt .condition-outlook small {display:block;font-size:12px;color:var(--muted)}
+dialog.mutts-prompt .condition-baseline {font-size:12px;color:var(--muted)}
+dialog.mutts-prompt .condition-alert {color:var(--accent)}
+dialog.mutts-prompt .condition-alert:empty {display:none}
+
+/* Skill Rules → Damage Tags: choose one type for every recipient of this roll. */
+dialog.mutts-prompt .mutts-damage-choices {display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 8px;align-items:center}
+dialog.mutts-prompt .mutts-damage-choices button {display:flex;align-items:center;gap:7px;min-height:34px;min-width:86px;background:transparent}
+dialog.mutts-prompt .mutts-damage-choices button::before {content:"";width:12px;height:12px;box-sizing:border-box;border:1px solid var(--muted);border-radius:50%}
+dialog.mutts-prompt .mutts-damage-choices button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:var(--soft)}
+dialog.mutts-prompt .mutts-damage-choices button[aria-pressed=true]::before {border:4px solid var(--accent)}
+dialog.mutts-prompt .mc-declared-damage {color:var(--accent);background:var(--soft);padding:2px 6px;border-radius:4px}
+.mutts-chat .mc-tags .mc-declared-damage {color:var(--mc-loss);background:var(--mc-loss-bg)}

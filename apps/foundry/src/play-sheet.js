@@ -52,6 +52,16 @@ function portraitDialog(app){
   dialog.append(actions);showDialog(dialog)
 }
 
+export function revealEffect(root,sourceId) {
+  if (!sourceId) return
+  const source=root.querySelector('[data-enable="'+globalThis.CSS.escape(sourceId)+'"]')
+  const card=source?.closest('[data-group]')
+  if(!card)return
+  card.open=true
+  card.querySelector('summary').focus({preventScroll:true})
+  card.scrollIntoView({block:'nearest'})
+}
+
 export function bindPlaySheet(app,root){
   const doc=app.document,actor=doc.actor??doc
   root.addEventListener('click',e=>{

@@ -85,8 +85,15 @@ function reviewCombatEnd(combat) {
   const list = el('div')
   list.className = 'magnitude-choices'
   for (const actor of actors) {
-    const review = button(actor.name, () => {
-      const confirmation = cleanupDialog(actor, false)
+    const token = actor.token
+    let label = token?.name ?? actor.name
+    if (token && actors.some(other => other !== actor && (other.token?.name ?? other.name) === label)) {
+      label += ' · ' + (token.parent?.name ?? 'Scene') + ' (' + token.x + ', ' + token.y + ')'
+      if (actors.some(other => other !== actor && other.token?.name === token.name &&
+          other.token?.parent?.id === token.parent?.id && other.token?.x === token.x && other.token?.y === token.y)) label += ' · ' + token.id
+    }
+    const review = button(label, () => {
+      const confirmation = cleanupDialog(actor, false, label)
       confirmation.addEventListener('close', () => {
         if (confirmation.returnValue === 'confirmed') {
           review.remove()
@@ -143,6 +150,16 @@ function balance(actor){
   const {state,limits}=currentScope(actor)
   return {ap:state.ap,threshold:limits.ap,excess:limits.ap==null?0:Math.max(0,state.ap-limits.ap)}
 }
+function openRollCard(id) {
+  const {ui,game,CONFIG} = globalThis
+  const message = game.messages.get(id)
+  if (!message?.visible || !message.isContentVisible) throw new Error('This roll card is unavailable.')
+  ui.sidebar.expand()
+  ui.sidebar.changeTab('chat','primary')
+  const row = ui.chat.element?.querySelector('[data-message-id="'+id+'"]')
+  if (row) row.scrollIntoView({block:'center'})
+  else new CONFIG.ChatMessage.popoutClass({message}).render({force:true})
+}
 function reminder(t,dialog){
   const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
   const c=current(t), actor=c?.actor??globalThis.fromUuidSync(t.actor), start=t.type==='start'
@@ -169,14 +186,13 @@ function reminder(t,dialog){
     displayed=doc
     const validate=()=>requireTurn(t,true)
     if(task.kind==='health'){
-      const rolled=globalThis.game.messages.some(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)
+      const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)
       if(!rolled && (!c || !currentScope(doc).state.defeated || locked(doc)))continue
-      const health=cardRow(taskKey+'/roll',doc.name+' · Defeated Health',rolled,rolled?'Rolled':'Roll Health')
+      const health=cardRow(taskKey+'/roll',doc.name+' · Defeated Health',Boolean(rolled),rolled?'Rolled':'Roll Health')
       card.append(health.node)
-      if(rolled){health.body.append(el('small','Health rolled · Review the recovery result on its roll card.'));continue}
+      if(rolled){health.body.append(button('Open Health Roll Card',()=>openRollCard(rolled.id)));continue}
       health.body.append(button('Roll '+doc.name+' Health',()=>{
         validate()
-        dialog?.close()
         rollDialog(actor,'Defeated Health',context=>{
           const {record,state}=currentScope(doc)
           if(doc===actor)return universalRoll(record.sheet,state,'health',context)
@@ -209,15 +225,14 @@ function reminder(t,dialog){
   if(!c)return card
   if(start){
     if(!canRollStamina(c,t))return card
-    const rolled=globalThis.game.messages.some(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.apTurn && awardKey(m.getFlag('mutts','rollCard').apTurn)===key)
-    const stamina=cardRow(key+'/roll','Stamina',rolled,rolled?'Rolled':'Roll for AP')
+    const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.apTurn && awardKey(m.getFlag('mutts','rollCard').apTurn)===key)
+    const stamina=cardRow(key+'/roll','Stamina',Boolean(rolled),rolled?'Rolled':'Roll for AP')
     card.append(stamina.node)
-    if(rolled){stamina.body.append(el('small','Apply Action Points on the Stamina roll card.'));return card}
+    if(rolled){stamina.body.append(button('Open Stamina Roll Card',()=>openRollCard(rolled.id)));return card}
     stamina.body.append(button('Roll Stamina for AP',async()=>{
       requireTurn(t)
       const existing=globalThis.game.messages.get(await stableId(awardKey(t)+'/roll'))
-      if(existing){globalThis.ui.chat.scrollBottom();throw new Error('Stamina was already rolled. Apply the Action Points on its roll card.')}
-      dialog?.close()
+      if(existing)return openRollCard(existing.id)
       rollDialog(actor,'Stamina',context=>{
         const {record,state}=currentScope(actor)
         return universalRoll(record.sheet,state,'stamina',context)

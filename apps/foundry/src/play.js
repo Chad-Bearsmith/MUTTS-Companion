@@ -1,3 +1,4 @@
+import { conditionPicker, conditionBinding, conditionOutlook, openConditionDialog } from './condition-picker.js'
 import {cardRow,receiptInfo,receiptLine} from './card-row.js'
 import {promptData,postPrompt} from './prompt-message.js'
 import { effectDisclosures } from './effect-disclosures.js'
@@ -94,7 +95,7 @@ export function storedState(doc, stored) {
 
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
-export async function applyResource(doc, resource, delta, cardId, receiptValue=true, validate, review) {
+export async function applyResource(doc, resource, delta, cardId, receiptValue=true, validate, review, damageLabel) {
   requireOwner(doc)
   if (!Object.hasOwn(resourceNames, resource) || !Number.isSafeInteger(delta) || !delta) throw new Error('Choose a non-zero whole number.')
   if (cardId && appliedReceipt(doc,cardId)) throw new Error('This card was already applied.')
@@ -111,7 +112,9 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
     if(resource==='damage' && delta<0 && next===0 && state.damage>0)result.defeated=false
     Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
     const update = { 'system.portable': JSON.stringify(stored),...enemyLock(doc,state,result),...recoveryFlag(doc,state,result) }
-    return {changes:update,value:receiptValue,review,details:resourceNames[resource]+' '+state[resource]+' → '+result[resource]}
+    const balance=resourceNames[resource]+' '+state[resource]+' → '+result[resource]
+    const details=damageLabel?delta+' '+damageLabel+' · '+balance:balance
+    return {changes:update,value:receiptValue,review,details}
   }
   if(cardId)await commitReceipt(doc,cardId,resourceNames[resource]+' '+(delta>0?'+':'')+delta,prepare)
   else await doc.update(prepare().changes)
@@ -119,7 +122,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
 
 export function conditionGroups(effects) {
   return displayEffectGroups(effects.filter(isEffectActive)).map(({ first, name, sources, value }) => ({
-    kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
+    sourceId:first.id, kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
     sourceCount:sources.length+' source'+(sources.length === 1 ? '' : 's'),
     source:sources.map(e => e.source).join(' · '),
   }))
@@ -158,12 +161,12 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   if(target.disabled){
     const line=el('div','Recipient');line.className='pool';line.append(el('b',target.selectedOptions[0]?.text??''));dialog.append(line);target.parentElement.hidden=true
   }
-  const action = choose(dialog,'Apply',[
-    ['damage','Damage'],['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],
-    ...(proposal?.action==='remove'?[['remove','Reduce '+review.removed.name]]:[]),
-    ...catalog.conditions.map(c => [c.id,c.kind+' · '+c.label])
-  ])
-  if (proposal) { action.value = proposal.action; action.disabled = true;action.parentElement.hidden=true }
+  const actions=[...(!review?.roll?.declaredDamageId?[['damage','Damage']]:[]),['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],['Bane','Bane'],['Boon','Boon']]
+  const action=choose(dialog,'Effect Type',actions)
+  action.parentElement.hidden=Boolean(proposal)
+  const pickerSlot=el('div');dialog.append(pickerSlot)
+  let definition=proposal && catalog.conditions.find(c=>c.id===proposal.action)
+  const actionId=()=>proposal?.action??definition?.id??action.value
   const combats=proposal?.delay?casterCombats(review.roller):[]
   const encounter=proposal?.delay && choose(dialog,'Caster’s Combat',[
     ...(combats.length===1?[]:[['','Choose an Encounter']]),
@@ -173,10 +176,11 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const details=el('details');details.append(el('summary','Application Details'));dialog.append(details)
   const source = field(details,'Effect Source',name)
   const duration = choose(details,'Duration',[['temporary','Temporary'],['static','Static']])
-  const binding = choose(dialog,'Condition Binding',[])
-  const variable = field(dialog,'Condition Name or Variable',proposal?.variable??'')
-  if(proposal?.variable)variable.readOnly=true
-  if(proposal?.controller){variable.value=globalThis.fromUuidSync(review.roller)?.name??'';variable.readOnly=Boolean(variable.value)}
+  const bindingPanel=el('div');dialog.append(bindingPanel)
+  let readBinding=()=>({}),fixedTarget
+  const outlookPanel=el('div');dialog.append(outlookPanel)
+  const outlook=conditionOutlook(outlookPanel)
+  let lastOutlook
   const manual=review?.roll && !proposal
   const opposing=manual && field(dialog,'Opposing Final DoS',0,'number')
   const initial=manual && review.roll.critical && field(dialog,'Degrees After Critical Choice',review.roll.degrees,'number')
@@ -187,29 +191,44 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   if(manual){modifier.removeAttribute('min');dialog.insertBefore(breakdown,amount.parentElement)}
   let lastPreview
   function manualPreview(){
-    const doc=recipient(), roll=review.roll, kind=action.value
-    if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER') || ['ap','recover'].includes(kind))return null
-    const tagName=kind==='damage'?damageTag.value:catalog.conditions.find(c=>c.id===kind)?.label
-    const effect={action:kind,tagName,label:tagName??kind,variable:variable.value}
+    const doc=recipient(),roll=review.roll,kind=actionId()
+    if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER') || ['ap','recover','Bane','Boon'].includes(kind))return null
+    const tagName=kind==='damage'?damageTag.value:definition?.label
+    let variable
+    try{variable=readBinding().variable}catch{ /* Prompt for the missing binding in the form. */ }
+    const effect={action:kind,tagName,label:tagName??kind,variable}
     const roller=roll.roller??roll.costRecipient
     const lines=recipientAdjustments(groupsOf(currentScope(doc).state.effects),effect,{own:roller?roller===doc.uuid:null,unreducable:roll.unreducable})
     const delta=lines.reduce((n,l)=>n+l.amount,modifier.valueAsNumber)
     const result=opposing.validity.valid && finalDegrees(initial?initial.valueAsNumber:roll.degrees,opposing.valueAsNumber,delta,roll.critical?(roll.degrees<0?'failure':'success'):null,kind.startsWith('condition.'))
     return {lines,result}
   }
+  function application(){
+    if(!definition)return null
+    return {definitionId:definition.id,source:source.value.trim(),magnitude:amount.valueAsNumber,
+      fixed:duration.value==='static',cumulative:proposal?.cumulative,...readBinding()}
+  }
+  function refreshOutlook(){
+    if(!definition || !recipient()?.isOwner || proposal)return
+    let model=null
+    try{model=conditionProjection(recipient(),application()).preview}catch{ /* Missing input. */ }
+    outlook(model);lastOutlook=JSON.stringify(model)
+  }
   function refreshManual(){
     if(!manual)return
     const preview=manualPreview()
     lastPreview=JSON.stringify(preview)
-    damageTag.parentElement.hidden=action.value!=='damage'
-    modifier.parentElement.hidden=!preview
+    damageTag.parentElement.hidden=actionId()!=='damage'
+    for(const field of [opposing,initial,modifier].filter(Boolean))field.parentElement.hidden=!preview
     breakdown.textContent=preview?[...preview.lines.map(l=>l.name+' '+(l.ignored?'(Ignored)':l.amount)), 'Final DoS '+(preview.result?.degrees??'—')].join(' · '):''
     amount.value=preview?preview.result?.amount??'':1
+    refreshOutlook()
   }
-  if(manual)for(const input of [modifier,damageTag,variable,opposing,initial].filter(Boolean))input.addEventListener('input',refreshManual)
+  if(manual)for(const input of [modifier,damageTag,bindingPanel,opposing,initial].filter(Boolean))input.addEventListener('input',refreshManual)
+  for(const input of [source,duration,amount,bindingPanel])input.addEventListener('input',refreshOutlook)
   function receiptKey() {
     if (!cardKey) return undefined
-    return proposal ? cardKey : cardKey+'_'+action.value.replaceAll('.','_')
+    return proposal ? cardKey : cardKey+'_'+actionId().replaceAll('.','_')
   }
   function targets(doc){
     if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER'))return []
@@ -220,42 +239,47 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     if(!proposal?.variable || !/(?:boost|hinder)-x$/.test(proposal.action))return
     return proposal.boundTarget??resolveSkillTarget(proposal.variable,targets(doc),proposal.bindingDefinition)
   }
-  let fixedTarget
-  function update() {
-    refreshManual()
-    const receiptId = receiptKey()
-    const type = catalog.conditions.find(c => c.id === action.value)
-    const control=type?.id==='condition.bane.controlled-by-x' && !proposal?.controller
-    const targeted = control || type && /(?:boost|hinder)-x$/.test(type.id)
-    duration.parentElement.hidden = source.parentElement.hidden = !type
-    fixedTarget=targeted && definedTarget(recipient())
-    binding.parentElement.hidden = !targeted || Boolean(fixedTarget)
+  function update(){
+    const type=definition,doc=recipient()
+    const awaiting=!proposal && ['Bane','Boon'].includes(action.value) && !type
+    fixedTarget=type && definedTarget(doc)
+    const controller=proposal?.controller && globalThis.fromUuidSync(review.roller)
+    const targetsForDoc=type?targets(doc):[]
+    const effects=type && doc?.testUserPermission(globalThis.game.user,'OBSERVER')?currentScope(doc).state.effects:[]
+    readBinding=conditionBinding(bindingPanel,type,targetsForDoc,effects,{
+      target:controller?.uuid??fixedTarget,variable:controller?.name??proposal?.variable,
+      needsTarget:type?.id==='condition.bane.controlled-by-x' && !controller || type && /(?:boost|hinder)-x$/.test(type.id) && !fixedTarget
+    })
     details.hidden=!type
-    variable.parentElement.hidden = !type || targeted || !(/\b[XZ]\b/.test(type.label)||proposal?.variable||proposal?.controller)
-    amount.parentElement.hidden = action.value === 'recover'
-    {
-      const doc=recipient()
-      const applied = receiptId && appliedReceipt(doc,receiptId)
-      submit.disabled = !doc?.isOwner || Boolean(applied)
-      const scheduled=doc?.getFlag('mutts','delayedEffects')?.[receiptId]
-      submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':proposal?.action.startsWith('condition.')?'Apply '+type.kind:'Apply to Recipient'
-    }
-    if (!targeted || fixedTarget) return
-    const doc = recipient()
-    const caption=control?'Controller':type.label.replace(/ X$/,'')+' Applies to'
-    binding.parentElement.firstChild.textContent=caption;binding.setAttribute('aria-label',caption)
-    binding.replaceChildren(new Option(control?'Choose a Scene Token':'Choose a Skill or Tag',''))
-    if (!doc?.testUserPermission(globalThis.game.user,'OBSERVER')) return
-    if(control){for(const r of sceneRecipients())binding.add(new Option(r.label,r.doc.uuid));return}
-    for (const t of targets(doc)) binding.add(new Option(t.label,t.id))
+    amount.parentElement.hidden=awaiting || actionId()==='recover'
+    amount.parentElement.firstChild.textContent=type?'Magnitude':actionId()==='ap'?'Action Points':'Amount'
+    const receiptId=receiptKey(),applied=receiptId && appliedReceipt(doc,receiptId)
+    submit.disabled=awaiting || !doc?.isOwner || Boolean(applied)
+    const scheduled=doc?.getFlag('mutts','delayedEffects')?.[receiptId]
+    submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':type?'Apply '+type.kind:'Apply to Recipient'
+    outlookPanel.hidden=!type || Boolean(proposal) || !doc?.isOwner
+    refreshManual();refreshOutlook()
   }
-  action.onchange = target.onchange = update
+  action.onchange=()=>{
+    definition=null
+    pickerSlot.replaceChildren()
+    if(action.value==='Bane'||action.value==='Boon'){
+      const picker=conditionPicker(pickerSlot,action.value,def=>{definition=def;update()})
+      picker.querySelector('input').focus()
+    }
+    update()
+  }
+  target.onchange=update
   async function applyReviewed(){
+    if(!proposal && actionId()==='damage' && review?.roll?.declaredDamageId)throw new Error('Use the declared Damage section on this card.')
     const receiptId = receiptKey()
     const doc = recipient()
     function validate(){
       if(!doc || recipient()?.uuid!==doc.uuid)throw new Error('Choose a visible token in the current scene.')
       if(fixedTarget && definedTarget(doc)!==fixedTarget)throw new Error('The binding changed. Review the effect again.')
+      if(definition && !proposal && JSON.stringify(conditionProjection(doc,application()).preview)!==lastOutlook){
+        refreshOutlook();throw new Error('Sources changed. Review the current Magnitude.')
+      }
       try {review?.validate?.()}catch(error){dialog.close();throw error}
       if(manual && JSON.stringify(manualPreview())!==lastPreview){
         refreshManual()
@@ -269,20 +293,18 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const evaluated=manual && manualPreview()
     if(evaluated && !evaluated.result)throw new Error('Review the Degrees of Success inputs.')
     const notes=evaluated?'Final DoS '+evaluated.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+modifier.value:review?.notes
-    if(action.value==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate,undefined,review.notes)
-    else if (action.value === 'recover') await recover(doc,receiptId,validate)
-    else if (['damage','heal','ap'].includes(action.value)) {
-      if (action.value !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
-      await applyResource(doc,action.value === 'ap' ? 'ap' : 'damage',action.value === 'heal' ? -n : n,receiptId,true,validate,notes)
+    if(actionId()==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate,undefined,review.notes)
+    else if (actionId() === 'recover') await recover(doc,receiptId,validate)
+    else if (['damage','heal','ap'].includes(actionId())) {
+      if (actionId() !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
+      await applyResource(doc,actionId() === 'ap' ? 'ap' : 'damage',actionId() === 'heal' ? -n : n,receiptId,true,validate,notes,proposal?.action==='damage'?proposal.label:undefined)
     } else {
-      if (!binding.parentElement.hidden && !binding.value) throw new Error('Choose a Binding.')
-      const owner=proposal?.controller && globalThis.fromUuidSync(review.roller)
-      const application={definitionId:action.value,source:source.value.trim(),magnitude:n,fixed:duration.value==='static',cumulative:proposal?.cumulative,
-        target:owner?.uuid??(fixedTarget || (binding.parentElement.hidden?'':binding.value)),variable:owner?.name??(binding.parentElement.hidden?variable.value.trim():binding.selectedOptions[0].text)}
-      if(application.definitionId==='condition.bane.controlled-by-x' && !owner && !sceneRecipients().some(r=>r.doc.uuid===application.target))
+      const data=application()
+      if(!data)throw new Error('Choose a condition.')
+      if(data.definitionId==='condition.bane.controlled-by-x' && !(proposal?.controller && globalThis.fromUuidSync(review.roller)?.uuid===data.target) && !sceneRecipients().some(r=>r.doc.uuid===data.target))
         throw new Error('Choose a visible controller.')
-      if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,application,receiptId,validate,encounter.value)
-      else await applyCondition(doc,application,receiptId,validate,notes)
+      if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,data,receiptId,validate,encounter.value)
+      else await applyCondition(doc,data,receiptId,validate,notes)
       await enforceThreshold(doc)
     }
     if (row && !cardKey)row.append(el('small','Applied to '+doc.name))
@@ -304,8 +326,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   update()
   dialog.append(promptActions(dialog,submit))
   // Simple proposals can be confirmed on the card; keep the full editor for overrides and bindings.
-  if(review?.direct && proposal && !proposal.delay && binding.parentElement.hidden &&
-    (variable.parentElement.hidden || variable.value) && !submit.disabled && amount.valueAsNumber>0){
+  if(review?.direct && proposal && !proposal.delay && bindingPanel.hidden && !submit.disabled && amount.valueAsNumber>0){
     return applyReviewed()
   }
   document.body.append(dialog)
@@ -487,9 +508,9 @@ export function conditionControls(parent, doc, independent) {
   const original=JSON.stringify(state.effects)
   const initial=JSON.parse(doc.system.portable)
   const legacy=storedState(doc,initial).effects
-  async function save(effects){
+  async function save(effects,expected=original){
     requireOwner(doc)
-    if(original!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
+    if(expected!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
     const operations=effectOperations(doc,portableSources(effects))
     if(legacy.length){
       const stored=JSON.parse(doc.system.portable)
@@ -500,10 +521,17 @@ export function conditionControls(parent, doc, independent) {
     await enforceThreshold(doc)
   }
   let dialog
-  effectsPage(parent,{sheet:record.sheet,state,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
+  effectsPage(parent,{sheet:record.sheet,state,liveEffects:()=>currentScope(doc).state.effects,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
     modal:(label,html)=>{dialog=sheetDialog(label,doc.name);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
-    apply:async data=>{await applyCondition(doc,data);await enforceThreshold(doc)},
+    openApply:kind=>openConditionDialog(kind,doc.name,()=>{
+      const scope=currentScope(doc)
+      const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
+      const skills=entry?.entity?.skills??scope.record.sheet.skills
+      return {targets:skillTargets(skills,entry),sources:skills.map(s=>s.name),effects:scope.state.effects}
+    },data=>conditionProjection(doc,data).preview,async(data,validate)=>{
+      await applyCondition(doc,data,undefined,validate);await enforceThreshold(doc);doc.sheet.render()
+    }),
     assist:(task)=>taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),
     save
   })
@@ -529,43 +557,57 @@ async function reduceCondition(doc,group,n,key,validate,label,review){
   await enforceThreshold(doc)
 }
 
-export async function applyCondition(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative,schedule},key,validate,review) {
+function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative}) {
   requireOwner(doc)
   const d = catalog.conditions.find(c => c.id === definitionId)
   if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
+  if(!/\b[XZ]\b/.test(d.label)){variable=undefined;target=undefined}
   if((d.id.endsWith('.z')||d.label.includes(' X')) && !variable)throw new Error('Enter the name of the '+d.kind+'.')
+  const {state}=currentScope(doc)
+  const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
+  source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
+  catalog: { ...pin, definitionId: d.id }, ...(variable && {variable}), ...(target && {target}) },
+  state.effects, catalogKey)
+  if(frozen(value,state.effects))throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
+  const effective=()=>groupsOf(state.effects).find(g=>sameCondition(g.first,value))?.value??0
+  const before=effective(),activeCount=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)).length
+  const previous=!fixed && value.current>0 && state.effects.find(e=>!e.static && e.active && e.source===value.source && sameCondition(e,value))
+  const oldMagnitude=previous?.current
+  if(cumulative && !previous){
+    // Consolidate only the temporary increase; Static sources retain their own baselines.
+    const existing=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e))
+    value.current=cumulativeSource(existing,value.current,false)
+    if(!Number.isSafeInteger(value.current))throw new Error('Magnitude out of range.')
+  }
+  if(previous){
+    if(ruleOf(value)==='controlled-by-x')previous.id=value.id
+    const next=cumulative?cumulativeSource(state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)),value.current,true):value.current>previous.current?value.current:previous.current+1
+    if(!Number.isSafeInteger(next))throw new Error('Magnitude out of range.')
+    previous.current=next
+  }else if(value.current || fixed)state.effects.push(value)
+  const matching=state.effects.filter(e=>sameCondition(e,value))
+  const after=effective()
+  const preview={before,after,baseline:value.baseline,rows:matching.map(e=>({source:e.source,static:e.static,current:e.current,active:isEffectActive(e),...(e===previous && {previous:oldMagnitude})})),
+    caption:previous?'Update Temporary Source':activeCount?'Add Source · '+activeCount+' Already Active':'First Source'}
+  return {state,value,previous,preview}
+}
+
+export async function applyCondition(doc,data,key,validate,review) {
+  const {source,magnitude,schedule}=data
+  const d=catalog.conditions.find(c=>c.id===data.definitionId)
+  if(!d)throw new Error('Choose a condition.')
   function prepare(){
     validate?.()
-    const {state}=currentScope(doc)
-    const value = receipt({ id: crypto.randomUUID(), name: d.label, kind: d.kind, active: true,
-    source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
-    catalog: { ...pin, definitionId: d.id }, ...(variable && {variable}), ...(target && {target}) },
-    state.effects, catalogKey)
-    if(frozen(value,state.effects))throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
-    const effective=()=>groupsOf(state.effects).find(g=>sameCondition(g.first,value))?.value??0
-    const before=effective()
-    const previous=!fixed && value.current>0 && state.effects.find(e=>!e.static && e.active && e.source===value.source && sameCondition(e,value))
-    if(cumulative && !previous){
-      // Consolidate only the temporary increase; Static sources retain their own baselines.
-      const existing=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e))
-      value.current=cumulativeSource(existing,value.current,false)
-      if(!Number.isSafeInteger(value.current))throw new Error('Magnitude out of range.')
-    }
-    if(previous){
-      if(ruleOf(value)==='controlled-by-x')previous.id=value.id
-      const next=cumulative?cumulativeSource(state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)),value.current,true):value.current>previous.current?value.current:previous.current+1
-      if(!Number.isSafeInteger(next))throw new Error('Magnitude out of range.')
-      previous.current=next
-    }else if(value.current || fixed)state.effects.push(value)
+    const {state,value,previous,preview}=conditionProjection(doc,data)
     const stored=JSON.parse(doc.system.portable)
     storedState(doc,stored).effects=[]
     const kind=ruleOf(value)
     const task=['recurring-x','regenerate','erase-x'].includes(kind)&&value.current>0?
-      {kind,doc:doc.uuid,label:effectDisplayName(value),group:effectIdentity(value),variable,incoming:magnitude,sources:[previous?.id??value.id]}:undefined
-    return {changes:{'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review,details:effectDisplayName(value)+' · Magnitude '+before+' → '+effective()+' · '+source}
+      {kind,doc:doc.uuid,label:effectDisplayName(value),group:effectIdentity(value),variable:value.variable,incoming:magnitude,sources:[previous?.id??value.id]}:undefined
+    return {changes:{'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
   }
   const receiptKey=key??crypto.randomUUID()
-  await commitReceipt(doc,receiptKey,d.kind+' · '+(variable && d.id.endsWith('.z')?variable:d.label),prepare)
+  await commitReceipt(doc,receiptKey,d.kind+' · '+(data.variable && d.id.endsWith('.z')?data.variable:d.label),prepare)
   const follow=receiptInfo(doc,receiptKey)?.task
   if(!key && follow)await postPrompt(doc,await stableId(doc.uuid+'/'+receiptKey+'/follow'),'effectTask',follow,globalThis.game.user.id)
 }

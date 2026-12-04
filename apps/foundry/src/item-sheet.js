@@ -1,6 +1,7 @@
+import {reviewBuild,buildValueLabel,validateBuildNumbers} from './build-review.js'
 import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
-import { bindPlaySheet } from './play-sheet.js'
+import { bindPlaySheet, revealEffect } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
@@ -15,7 +16,7 @@ import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
-import { button, choose, el, field, confirmPrompt } from './controls.js'
+import { button, choose, el, field, confirmPrompt, sheetDialog, showDialog } from './controls.js'
 import { tagEditor } from './tag-editor.js'
 import { placeAtViewCenter } from './independent-token.js'
 
@@ -135,6 +136,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           this.childId = data.open ?? null
           this.editRoot = 'editRoot' in data
           await this.render()
+          revealEffect(this.element,data.effectSource)
         }
         if ('owner' in data) await item.actor.sheet.render({force:true})
         if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
@@ -228,6 +230,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const breakdown=find('[data-cost]'), costButton=find('[data-cost-toggle]')
     disclosure(costButton,breakdown,ui.cost)
     costButton.onclick=()=>{ui.cost=!ui.cost;disclosure(costButton,breakdown,ui.cost)}
+    const outdated=this.dirty && JSON.stringify(readItem(this.document).entry)!==this.original
     let updateTagRows
     const show = () => {
       const {cost,value,lines,message,approval,calculated} = statistics(entry,backup)
@@ -237,7 +240,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       find('[data-result]').textContent=value ?? '—'
       find('.builder-fallback').hidden=calculated!=null && entry[manualKey]==null
       find('[data-reason]').textContent=message ?? (calculated!=null?'Using Calculated Value':'Manual Fallback')
-      find('[role=status]').textContent=!editable?'Read Only':this.dirty || this.creating?'Unsaved Changes':'All Changes Saved'
+      find('[role=status]').textContent=!editable?'Read Only':outdated?'Document Changed · Draft Preserved':this.dirty || this.creating?'Unsaved Changes':'All Changes Saved'
       if(find('[data-save]'))find('[data-save]').disabled=!(this.dirty || this.creating)
       breakdown.replaceChildren()
       for(const line of lines) {
@@ -307,6 +310,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }))
     if(!editable)for(const control of parent.querySelectorAll('input,textarea,select'))control.disabled=true
     const save=find('[data-save]')
+    if(save && outdated)save.textContent='Review Changes'
     if(save)save.onclick=async()=>{
       if(save.disabled)return
       save.disabled=true
@@ -318,11 +322,45 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     return parent
   }
 
+  reviewChanges(current) {
+    const baseline=JSON.parse(this.original), reviewed=JSON.stringify(current)
+    const {changes}=reviewBuild(baseline,this.draft,current)
+    const dialog=sheetDialog('Review Build Changes',this.document.name)
+    dialog.append(el('p','Review the current document values. Your draft stays open until you save it.'))
+    const keepDraft=new Set()
+    for(const change of changes){
+      const row=el('div');row.className='builder-change'
+      row.append(el('strong',change.label),el('p','Current: '+buildValueLabel(change.current)))
+      if(change.conflict){
+        const select=choose(row,'Use Value',[['current','Current Value'],['draft','My Draft · '+buildValueLabel(change.draft)]])
+        select.onchange=()=>{if(select.value==='draft')keepDraft.add(change.key);else keepDraft.delete(change.key)}
+      }
+      dialog.append(row)
+    }
+    if(!changes.length)dialog.append(el('p','Your draft already includes the current changes.'))
+    const actions=el('div');actions.className='actions'
+    const apply=button('Update Draft',async()=>{
+      const latest=readItem(this.document).entry
+      if(reviewed!==JSON.stringify(latest)){
+        dialog.close();this.reviewChanges(latest);return
+      }
+      const merged=reviewBuild(baseline,this.draft,current,keepDraft).entry
+      readItem(itemSource(merged,this.document.sort))
+      this.draft=merged;this.original=reviewed;this.dirty=JSON.stringify(merged)!==reviewed
+      dialog.close();await this.render()
+    })
+    apply.className='primary'
+    actions.append(button('Cancel',()=>dialog.close()),apply)
+    dialog.append(actions);showDialog(dialog)
+  }
+
   async saveBuild() {
     const root=this.draft
     if (!this.document.isOwner || this.document.actor && !this.document.actor.isOwner) throw new Error('This Item is read-only.')
     if (!root.name.trim() || [...(root.entity?.skills??[]),...(root.entity?.flaws??[])].some(e=>!e.name.trim())) throw new Error('Enter a name for every Skill and Flaw.')
-    if (JSON.stringify(readItem(this.document).entry) !== this.original) throw new Error('Another user changed this build. Copy your edits before reloading.')
+    const currentEntry=readItem(this.document).entry
+    if (JSON.stringify(currentEntry)!==this.original)return this.reviewChanges(currentEntry)
+    validateBuildNumbers(reference,currentEntry,root)
     const source = itemSource(root,this.document.sort)
     readItem(source)
     const current = JSON.parse(this.document.system.portable)

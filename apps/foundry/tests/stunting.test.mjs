@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {rollProfile} from '../src/chat-card.js'
-import {allowsStunt, skillInspection, stuntCost, stuntOption} from '../src/stunting.js'
+import {allowsStunt, damageDeclaration, skillInspection, stuntCost, stuntOption} from '../src/stunting.js'
 import {definitions, tagInstance} from '../src/tag-editor.js'
 
 const tag=id=>tagInstance(definitions.find(option=>option.def.id===id))
@@ -41,4 +41,31 @@ test('Skill Stunting · only the declared Damage and temporary condition reach r
   const profile=rollProfile(effective,{improvement:[]},'character')
   assert.deepEqual(profile.effects.map(effect=>effect.label),['Bane · Immobile','Slashing Damage'])
   assert.deepEqual(entry.tags,[fire])
+})
+
+
+test('Skill Rules · a printed Damage choice is required before rolling and applies to one type',()=>{
+  const fire=tag('damage.fire'),cold=tag('damage.cold'),attack=tag('effect.attack')
+  const entry=skill('Action',attack,fire,cold)
+  const undecided=damageDeclaration(entry)
+  assert.deepEqual(undecided.options,[fire,cold])
+  assert.equal(undecided.selected,undefined)
+  assert.deepEqual(skillInspection(entry,[],null).tags,[attack])
+  const choice=damageDeclaration(entry,[],cold.id)
+  const declared=skillInspection(entry,[],choice.selected.id)
+  const profile=rollProfile(declared,{improvement:[]},'character')
+  assert.deepEqual(profile.effects.map(effect=>effect.label),['Cold Damage'])
+  assert.deepEqual(profile.tags,['Attack','Cold'])
+  assert.deepEqual(entry.tags,[attack,fire,cold])
+})
+
+test('Skill Rules · Damage declarations distinguish automatic, missing, and stunted choices',()=>{
+  const fire=tag('damage.fire'),cold=tag('damage.cold')
+  assert.deepEqual(damageDeclaration(undefined),{options:[],selected:undefined})
+  const entry=skill('Reaction',fire)
+  assert.equal(damageDeclaration(entry).selected,fire)
+  assert.equal(damageDeclaration(entry,[cold]).selected,undefined)
+  assert.equal(damageDeclaration(entry,[cold],'removed').selected,undefined)
+  assert.equal(damageDeclaration(entry,[cold],cold.id).selected,cold)
+  assert.equal(damageDeclaration(entry,[],cold.id).selected,fire)
 })

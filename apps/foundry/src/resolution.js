@@ -115,6 +115,10 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded}){
     }
     apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
     override.disabled=apply.disabled
+    if(effect.action==='damage' && roll.declaredDamageId && result){
+      apply.textContent='Apply '+result.amount+' '+effect.label
+      if(result.amount<1)apply.disabled=true
+    }
     if(!form.hidden && state.readable && result && ['heal','damage'].includes(effect.action)){
       const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
       amountLine.replaceChildren(el('span','Damage Value'),el('b',before+' → '+after))
@@ -193,7 +197,9 @@ export function resolutionView(message,roll,scope,open){
         if(state.manualRecords && [...applications].some(id=>!state.manualRecords.has(id)))g.setOpen(false)
         state.manualRecords=applications
       }
-      const signature=JSON.stringify([added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner]),records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
+      const damageGroup=!g.effect && roll.declaredDamageId && groups.find(group=>group.effect?.action==='damage')
+      const damageRecipients=damageGroup && history.filter(r=>relevant(damageGroup,r)).map(r=>r.uuid)
+      const signature=JSON.stringify([damageRecipients,added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner]),records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
       if(g.signature!==signature){
         g.signature=signature
         g.body.replaceChildren()
@@ -210,6 +216,8 @@ export function resolutionView(message,roll,scope,open){
           g.body.append(section)
           const isAdded=()=>enrolled(uuid)
           if(!g.effect){
+            if(damageGroup)section.append(el('small',damageRecipients.includes(uuid)
+              ?roll.declaredDamage+' Damage Already Applied':'Use the '+roll.declaredDamage+' Damage section above.'))
             const launch=button('Choose an Effect…',()=>open(undefined,undefined,undefined,g.node,{roll,uuid,validate:()=>{
               if(!isAdded())throw new Error('Add the recipient to this card first.')
             }}))

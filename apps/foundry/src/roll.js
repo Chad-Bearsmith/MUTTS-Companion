@@ -1,4 +1,4 @@
-import {allowsStunt,stuntCost,stuntDialog} from './stunting.js'
+import {allowsStunt,damageDeclaration,stuntCost,stuntDialog} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
@@ -40,45 +40,80 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
   dialog.append(form)
-  if(initialEntry)form.append(tagChips(initialEntry.function,tagLabels(initialEntry)))
+  if(initialEntry)form.append(tagChips(initialEntry.function,tagLabels({...initialEntry,tags:initialEntry.tags.filter(t=>t.category!=='Damage')})))
   const fields=el('div');fields.className='prompt-fields';form.append(fields)
   const stamina=profile?.fn==='Universal' && profile.skillId==='stamina'
   const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
-  const options=[['ordinary','Ordinary'],['other-target','Targeting Others']]
+  const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
-  const context=!untrained && choose(fields,'Context',options)
+  const context=!untrained && choose(fields,'Roll Context',options)
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const detail=el('details');detail.className='prompt-modifiers'
   detail.append(el('summary','Roll Modifiers'))
   const difficulty = field(detail,'Difficulty Modifier',0,'number')
   difficulty.removeAttribute('min')
-  let temporary=[],damageId=''
+  const breakdown=el('div')
+  breakdown.className='prompt-roll-breakdown'
+  detail.append(breakdown)
+  let temporary=[],selection
+  let damage=damageDeclaration(initialEntry)
+  let displayedChoices,displayedValues,rolling=false
+  const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
+  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects])
   const combat=allowsStunt(initialEntry)
   const stuntLabels=el('div'),damageArea=el('div'),fortuneArea=el('div')
   const rollContext=()=>context?.value==='other-target'?'other-target':'ordinary'
+  function damageChoices(){
+    displayedChoices=choiceSignature(damage.options)
+    damageArea.replaceChildren()
+    damageArea.hidden=!damage.options.length
+    if(damageArea.hidden)return
+    const heading=el('div'), choices=el('div')
+    heading.className='prompt-row'
+    heading.append(el('h3','Choose Damage'),el('small',damage.options.length===1?'One Damage Tag':'Select One Before Rolling'))
+    choices.className='mutts-damage-choices'
+    choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose Damage')
+    for(const tag of damage.options){
+      const single=damage.options.length===1
+      const control=el(single?'span':'button',tagDisplayName(tag))
+      if(temporary.some(t=>t.id===tag.id))control.append(el('small','Stunted'))
+      if(single)control.className='tag mc-declared-damage'
+      else {
+        control.type='button'
+        control.setAttribute('aria-pressed',String(tag.id===damage.selected?.id))
+        control.onclick=()=>{
+          selection=tag.id;damage.selected=tag
+          for(const b of choices.children)b.setAttribute('aria-pressed',String(b===control))
+          reviewFortune();preview()
+        }
+      }
+      choices.append(control)
+    }
+    damageArea.append(heading,choices)
+  }
+  form.append(damageArea)
+  damageChoices()
   if(combat){
     const edit=button('Choose Stunt Tags…',()=>{
       const live=inspect(rollContext()).entry
       if(!allowsStunt(live))throw new Error('This Skill cannot be Stunted.')
       stuntDialog(live,temporary,tags=>{
-        const total=inspect(rollContext(),tags).total
+        const {options,selected}=damageDeclaration(live,tags,selection)
+        if(options.length && !selected)return null
+        const total=inspect(rollContext(),tags,selected?.id).total
         return total==null?null:total+Number(difficulty.value)
       },tags=>{
         temporary=tags
         edit.textContent=tags.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
         stuntLabels.replaceChildren(tagChips(null,tagLabels({function:live.function,tags})));stuntLabels.hidden=!tags.length
-        damageArea.replaceChildren();damageId=''
-        const damage=[...live.tags,...tags].filter(t=>t.category==='Damage')
-        if(tags.length && damage.length>1){
-          const choice=choose(damageArea,'Damage Tag for This Roll',[['','Choose a Damage Tag'],...damage.map(t=>[t.id,tagDisplayName(t)])])
-          choice.required=true
-          choice.onchange=()=>{damageId=choice.value;reviewFortune();preview()}
-        }
+        damage=damageDeclaration(live,tags,selection)
+        selection=damage.options.length>1?damage.selected?.id:undefined
+        damageChoices()
         reviewFortune();preview()
       },roller.name)
     })
     const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
-    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels,damageArea)
+    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
   }
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   form.append(fortuneArea)
@@ -87,49 +122,72 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   function reviewFortune(){
     const previous=mode.value
     fortuneArea.replaceChildren()
-    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damageId).profile??profile??{fn:'Untrained'},mode,fortuneArea)
+    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,fortuneArea)
     if(manualMode)mode.value=previous
   }
   reviewFortune()
   const rows=el('div');rows.className='prompt-summary';rows.setAttribute('aria-live','polite')
+  const totalRow=el('div'),totalNumber=el('b')
+  totalRow.className='pool prompt-total'
+  totalRow.append(el('span','Adjusted Skill Total'),totalNumber)
+  rows.append(totalRow)
   function values() {
-    const value = inspect(rollContext(),temporary,damageId)
+    const value = inspect(rollContext(),temporary,damage.selected?.id??null)
     const penalty=temporary.length?stuntCost(value.entry,temporary)?.penalty:0
     const delta = Number(difficulty.value) - (penalty??NaN)
     return {...value,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
   function preview() {
-    const {base,total,contextTotal,modifiers,penalty}=values()
-    rows.replaceChildren()
-    function line(label,amount,sources) {
+    const value=values()
+    displayedValues=valueSignature(value)
+    const {base,total,contextTotal,modifiers,penalty}=value
+    breakdown.replaceChildren()
+    function line(label,amount,sources=[],modifier=false) {
       const row=el('div'),text=el('span',label)
       row.className='pool'
-      if(sources?.length)text.append(el('small',' · '+sources.join(', ')))
-      row.append(text,el('b',amount??'—'));rows.append(row)
+      for(const source of sources)text.append(el('small',source))
+      row.append(text,el('b',modifier && amount>0 ? '+'+amount : amount??'—'))
+      breakdown.append(row)
     }
     line('Base Skill Total',base)
-    for(const m of modifiers)line(m.name,m.amount,m.sources)
+    for(const m of modifiers)if(m.amount)line(m.name,m.amount,m.sources,true)
     const floor=contextTotal-base-modifiers.reduce((n,m)=>n+m.amount,0)
-    if(base!=null && floor)line('Universal Minimum',floor)
-    if(Number(difficulty.value))line('Difficulty Modifier',Number(difficulty.value))
-    if(combat)line('Skill Stunting Penalty',penalty==null?'—':-penalty)
-    line('Adjusted Skill Total',Number.isSafeInteger(total)?total:'—')
-    rows.lastChild.classList.add('prompt-total')
+    if(base!=null && contextTotal!=null && floor)line('Universal Minimum',floor,[],true)
+    if(Number(difficulty.value))line('Difficulty Modifier',Number(difficulty.value),[],true)
+    if(temporary.length && (penalty==null || penalty))line('Skill Stunting Penalty',penalty==null?'—':-penalty)
+    const waiting=damage.options.length>1 && !damage.selected
+    submit.disabled=rolling || waiting
+    totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
   }
   form.oninput=preview
-  preview()
-  const submit = button('Roll D100',async () => {
-    if(!form.reportValidity())return
-    const { total,base,modifiers,profile,entry,penalty } = values()
-    const damage=temporary.length?[...entry.tags,...temporary].filter(t=>t.category==='Damage'):[]
-    if((damageId && !damage.some(t=>t.id===damageId)) || (damage.length>1 && !damageId))throw new Error('Review the Damage Tag for this roll in Skill Stunting.')
+  const submit=el('button','Roll D100')
+  submit.type='submit'
+  async function rollReviewed() {
+    const value=values()
+    const { total,base,modifiers,profile,entry,penalty } = value
+    const live=damageDeclaration(entry,temporary,selection)
+    if(choiceSignature(live.options)!==displayedChoices || live.options.length && !live.selected){
+      selection=undefined;damage=damageDeclaration(entry,temporary)
+      damageChoices();reviewFortune();preview()
+      throw new Error('Review the current Damage Tags before rolling.')
+    }
+    if(valueSignature(value)!==displayedValues){
+      reviewFortune();preview()
+      throw new Error('The Skill changed. Review its current modifiers and total before rolling.')
+    }
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const inputs = {
       fortune:fortunes(),roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
-      ...(temporary.length && {displayTags:tagLabels(entry),stuntTags:tagLabels({function:entry.function,tags:temporary}),
-        declaredDamage:damageId && tagDisplayName([...entry.tags,...temporary].find(t=>t.id===damageId))}),
+      ...(entry && {displayTags:tagLabels({...entry,tags:entry.tags.filter(t=>t.category!=='Damage')})}),
+      ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary})}),
+      ...(live.selected && {declaredDamageId:live.selected.id,declaredDamage:tagDisplayName(live.selected)}),
+    }
+    // A custom Damage Tag can have no catalog definition. The player has still
+    // declared its type; price and validate its build through the existing rules.
+    if(live.selected && !inputs.effects.some(effect=>effect.action==='damage')){
+      inputs.effects=[...inputs.effects,{action:'damage',label:inputs.declaredDamage+' Damage',tagName:inputs.declaredDamage}]
     }
     if(temporary.length){
       const freeIds=new Set(temporary.map(tag=>'auto:'+entry.id+'/'+tag.id))
@@ -170,8 +228,19 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       await roll.toMessage(cardData(snapshot,speaker,roller))
     }
     dialog.close()
-  })
+  }
+  preview()
   form.append(detail,rows,promptActions(dialog,submit))
-  form.onsubmit=event=>{event.preventDefault();submit.click()}
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    if(submit.disabled || rolling || !form.reportValidity())return
+    rolling=true;submit.disabled=true;form.inert=true
+    try {await rollReviewed()}
+    catch(error){globalThis.ui.notifications.error(error.message)}
+    finally {
+      rolling=false;form.inert=false
+      submit.disabled=damage.options.length>1 && !damage.selected
+    }
+  }
   showDialog(dialog)
 }

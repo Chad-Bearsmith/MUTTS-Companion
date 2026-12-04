@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.22 adds **Choose Damage** to rolls with multiple Damage Tags, including stunted Tags. Choose the type before rolling. Each recipient resolves its own Damage and keeps an application receipt on the card. **Resolve Another Effect** uses the same receipt.
+
+**Apply Bane** and **Apply Boon** let you search the condition catalog or define a custom Z condition. Review the binding, source, duration and effective Magnitude before applying. On the Effects tab, a sidebar link opens the matching condition. **−1 Each** reduces each eligible source in the group.
+
+The combat prompts keep outstanding turn tasks available, identify the combatants who will roll Initiative, group Deployment choices by Actor, and show which sources scene cleanup will change. The Skill and Flaw editor provides variable-specific controls and retains drafts through document changes. Library import shows destination folders and live Create, Replace and Skip counts for sheets. Checking a matching Actor explicitly selects it for replacement. Filtering the list preserves your selections.
+
 Version 0.15.21 replaces the quick editor with the full Skill and Flaw editor for Characters, Enemies and Independent Skills.
 
 Version 0.15.20 updates combat reviews. Roll All and Roll NPCs open with every combatant collapsed. Individual Initiative reviews open expanded. End Scene/Combat includes defeated participants removed from the tracker and groups Independent Skills with their parent Actor.

@@ -8,7 +8,7 @@ import {canUseDeployment} from './payment.js'
 import {currentScope} from './play.js'
 import {entryCard} from './sheet-model.js'
 import {rollDialog} from './roll.js'
-import {button, el, sheetDialog} from './controls.js'
+import {button, confirmPrompt, el, sheetDialog} from './controls.js'
 import {phaseAt} from './combat-phases.js'
 
 const panels = new Map()
@@ -72,6 +72,29 @@ function openRoll(combat,row) {
   },false,row.roller,undefined,row.roller,undefined,{combat,claim:row.claim,validate})
 }
 
+function skillCount(skills) {
+  return skills.length+' Skill'+(skills.length===1?'':'s')
+}
+function groupedSkills(rows) {
+  const groups=new Map()
+  for(const row of rows){
+    if(!groups.has(row.actor))groups.set(row.actor,[])
+    groups.get(row.actor).push(row)
+  }
+  return groups
+}
+function outstanding(rows) {
+  return [...groupedSkills(rows)].map(([actor,skills])=>{
+    const owner=skills[0].owner
+    const name=actor.token?.name ?? actor.name
+    return name+' · '+skillCount(skills)+(owner.isGM?'':' ('+owner.name+')')
+  }).join(', ')
+}
+function sameChoices(reviewed,current) {
+  const claims=new Set(reviewed.map(row=>row.claim))
+  return current.length===claims.size && current.every(row=>claims.has(row.claim))
+}
+
 async function refresh(combat,force=false) {
   const old = panels.get(combat.id)
   if (!inDeployment(combat) || state(combat)!=='open') {
@@ -98,16 +121,35 @@ async function refresh(combat,force=false) {
   }
   const list = panel.querySelector('section')
   list.replaceChildren(el('p','Each listed Skill may be used once for 0 AP. Choose yourself or an ally as the target.'))
-  for (const row of own) list.append(button(row.roller.name+' · '+row.name,() => openRoll(combat,row)))
-  if (own.length) list.append(button('Pass Remaining Skills',async () => {
-    for (const actor of new Set(own.map(r => r.actor))) await actor.setFlag('mutts','deploymentPassed.'+combat.id,true)
-    await refresh(combat)
-  }))
+  for(const [actor,skills] of groupedSkills(own)){
+    const group=el('div')
+    group.className='prompt-summary'
+    group.append(el('strong',actor.name+' · '+skillCount(skills)))
+    for(const row of skills)group.append(button(row.roller===actor?row.name:row.roller.name+' · '+row.name,()=>openRoll(combat,row)))
+    group.append(button('Pass '+skillCount(skills),async()=>{
+      if(!inDeployment(combat) || state(combat)!=='open' || assignee(actor)?.id!==user.id)return refresh(combat)
+      const current=(await remaining(combat)).filter(r=>r.actor===actor)
+      if(!sameChoices(skills,current))return refresh(combat)
+      await actor.setFlag('mutts','deploymentPassed.'+combat.id,true)
+      await refresh(combat)
+    }))
+    list.append(group)
+  }
   if (user.isGM) {
     const others = [...new Set(rows.filter(r => r.owner.id !== user.id).map(r => r.owner.name))]
-    if (others.length) list.append(el('p','Awaiting '+others.join(', ')+'. Continuing ends the remaining free uses.'))
+    if (others.length) list.append(el('p','Awaiting '+others.join(', ')+'.'))
     if (!rows.length) list.append(el('p','Deployment review is complete.'))
     list.append(button('Continue to Next Round',async () => {
+      const current=await remaining(combat)
+      if(current.length){
+        const owners=outstanding(current)
+        const ok=await confirmPrompt('End Deployment?',combat.scene?.name,
+          'Continuing ends the remaining 0 AP uses. '+owners+'.',
+          'End Deployment')
+        if(!ok)return
+        const latest=await remaining(combat)
+        if(!sameChoices(current,latest) || owners!==outstanding(latest))return refresh(combat)
+      }
       if (state(combat)==='open' && inDeployment(combat)) await combat.nextRound({finishDeployment:true})
     }))
   }

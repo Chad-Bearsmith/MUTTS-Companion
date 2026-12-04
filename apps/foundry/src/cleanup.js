@@ -1,5 +1,5 @@
 // Build 370 commits the Actor, embedded Items, effects and result card in one database batch.
-import { conditionResets } from '@mutts/core/domain/play'
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 import { completeCleanup, improvementPlan, sessionScopes } from './progression.js'
 import { actorSource, catalog, effectSource, readEffects, readItem, reference } from './exchange.ts'
@@ -49,16 +49,62 @@ function resultCard(actor,results,plan){
     `<small>${results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.'}</small>`
   return node.outerHTML
 }
-export function cleanupDialog(actor,session){
+// Preview the same bookkeeping as confirmation, without rolling pending Improvement.
+export function cleanupSources(record,session,enemy) {
+  const play=globalThis.structuredClone(record.play)
+  completeCleanup(play,sessionScopes(record.sheet,play),session,[],enemy)
+  const next=syncAutomaticPlay(play,record.sheet,reference,[],catalog)
+  const removed=[],restored=[]
+  const scopes=play=>new Map(sessionScopes(record.sheet,play).map(({owner,state})=>[owner?.id,{owner,state}]))
+  const before=scopes(record.play),after=scopes(next)
+  for(const key of new Set([...before.keys(),...after.keys()])){
+    const old=before.get(key),now=after.get(key)
+    const initial=new Map(old?.state.effects.map(e=>[e.id,e]))
+    const final=new Map(now?.state.effects.map(e=>[e.id,e]))
+    for(const e of initial.values())if(!e.static && !final.has(e.id))
+      removed.push({name:old.owner?.name,effect:e,before:e.current})
+    for(const e of final.values())if(e.static && initial.get(e.id)?.current!==e.current)
+      restored.push({name:now.owner?.name,effect:e,before:initial.get(e.id)?.current})
+  }
+  return {removed,restored}
+}
+
+function sourceReview(label,rows) {
+  const box=el(rows.length?'details':'div'),summary=el(rows.length?'summary':'span',label)
+  summary.className='pool';summary.append(el('b',String(rows.length)));box.append(summary)
+  for(const {name,effect,before} of rows){
+    const row=el('div');row.className='pool'
+    row.append(el('span',[name,effectDisplayName(effect),effect.source].filter(Boolean).join(' · ')),
+      el('b',effect.static?(before??'Missing')+' → '+effect.current:String(before)))
+    box.append(row)
+  }
+  return box
+}
+
+async function correctBuild(actor,row,dialog) {
+  if(!row.ownerId && ['health','stamina'].includes(row.skillId)){
+    dialog.close()
+    actor.sheet.page='Build'
+    await actor.sheet.render({force:true})
+    actor.sheet.element.querySelector('[data-build-path="sheet.'+row.skillId+'.buildPoints"]')?.focus()
+    return
+  }
+  const id=row.ownerId??row.skillId
+  const item=actor.items.find(i=>i.type==='skill' && readItem(i).entry.id===id)
+  if(!item)throw new Error('The Skill changed. Reopen End Session.')
+  dialog.close()
+  await item.sheet.openBuilder(row.ownerId?row.skillId:null)
+}
+
+export function cleanupDialog(actor,session,recipient=actor.name){
   if(session && actor.type==='enemy')return
   if(!actor.isOwner)throw new Error('An owner or GM must confirm cleanup.')
   const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
   const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
   const scopes=sessionScopes(record.sheet,record.play)
   const plan=session?improvementPlan(record.sheet,record.play,scopes):[]
-  const synced=syncAutomaticPlay(record.play,record.sheet,reference,[],catalog)
-  const effects=sessionScopes(record.sheet,synced).flatMap(s=>s.state.effects).filter(e=>conditionResets(e,session))
-  const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label,actor.name)
+  const sources=cleanupSources(record,session,actor.type==='enemy')
+  const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label,recipient)
   const enemy=actor.type==='enemy'
   const other=enemy?el('details'):dialog
   if(enemy){
@@ -68,8 +114,20 @@ export function cleanupDialog(actor,session){
     }
     other.append(el('summary','Other Scene Changes'));dialog.append(summary,other)
   }
-  other.insertAdjacentHTML('beforeend',`<p>Reset Action Points and scene counters for <b>${esc(actor.name)}</b> and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.</p><div class="pool">Temporary Sources Removed<b>${effects.filter(e=>!e.static).length}</b></div><div class="pool">Static Sources Restored<b>${effects.filter(e=>e.static&&e.baseline!=null).length}</b></div>`+
-    (session?`<h3 class="session-heading">Skill Improvement</h3><p>Session counters reset. Each pending Skill rolls once against its unmodified total. Finish any Training before confirming.</p>${plan.map(r=>`<div class="pool"><span>${esc(r.label)}</span><b>${esc(r.skip??(r.problem?'Review BP and Tag Costs in Build':'Roll against '+r.target))}</b></div>`).join('')||'<small>No Skills marked for Improvement.</small>'}`:''))
+  other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
+    sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))
+  if(session){
+    const heading=el('h3','Skill Improvement');heading.className='session-heading'
+    other.append(heading,el('p','Session counters reset. Each pending Skill rolls once against its unmodified total. Finish any Training before confirming.'))
+    for(const row of plan){
+      const line=el('div');line.className='pool';line.append(el('span',row.label))
+      if(row.problem)line.append(button('Review Build',()=>correctBuild(actor,row,dialog)))
+      else line.append(el('b',row.skip??'Roll against '+row.target))
+      other.append(line)
+    }
+    if(!plan.length)other.append(el('small','No Skills marked for Improvement.'))
+    if(plan.some(row=>row.problem))other.append(el('p','Review the indicated BP and Tag costs, then reopen End Session.'))
+  }
 
   const confirm=button(label,async()=>{
     const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}

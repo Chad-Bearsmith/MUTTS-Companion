@@ -80,40 +80,56 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
       }))
     }
     for (const variable of tag.variables) {
-      const input = field(article,variable.name==='X'?'Binding (X)':variable.name,variable.value)
-      if (bindings.length) {
-        const options = el('datalist')
-        options.id = 'bindings-'+crypto.randomUUID()
-        for (const b of bindings) options.append(new Option(b,b))
-        input.setAttribute('list',options.id)
-        article.append(options)
+      const param=definition?.parameters.find(p=>p.name===variable.name)
+      const numeric=param?.kind==='integer'
+      const nested=param?.kind==='tag' && depth<8
+      const label=numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
+      const input=field(article,label,variable.value,numeric?'number':'text')
+      if(numeric) {
+        if(param.minimum==null)input.removeAttribute('min');else input.min=String(param.minimum)
+        if(param.maximum!=null)input.max=String(param.maximum)
+        if(param.minimum!=null || param.maximum!=null){
+          article.append(el('small',param.minimum==null?'Maximum '+param.maximum:param.maximum==null?'Minimum '+param.minimum:param.minimum+' to '+param.maximum))
+        }
       }
-      input.oninput = () => {
-        variable.value = input.value
-        if (variable.name === 'X' && tag.nestedTag) {
-          delete tag.nestedTag
-          article.querySelector(':scope > .builder-nested')?.remove()
-          const select=article.querySelector('select[aria-label="Bind Library Tag"]')
-          if(select)select.value=''
+      const choices=new Map()
+      if(nested){
+        const options=sortedDefinitions(definitions.filter(o=>param.categories.includes(o.def.category)),param.categories)
+        for(const option of options){
+          const {def}=option
+          let text=def.label+' · '+def.category+' · '+referenceCost(def)
+          if(choices.has(text))text+=' · '+def.id
+          choices.set(text,option)
+          if(tag.nestedTag?.reference?.definitionId===def.id)input.value=text
+        }
+      }
+      if(!numeric && (choices.size || bindings.length)){
+        const list=el('datalist')
+        list.id='bindings-'+crypto.randomUUID()
+        for(const text of nested?choices.keys():new Set(bindings))list.append(new Option(text))
+        input.setAttribute('list',list.id)
+        input.placeholder=nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
+        article.append(list)
+      }
+      input.oninput=()=>{
+        const match=choices.get(input.value)
+        if(match) {
+          if(tag.nestedTag?.reference?.definitionId!==match.def.id)tag.nestedTag=tagInstance(match)
+          variable.value=tagDisplayName(tag.nestedTag)
+        }else{
+          variable.value=input.value
+          if(variable.name==='X' && tag.nestedTag) {
+            delete tag.nestedTag
+            article.querySelector(':scope > .builder-nested')?.remove()
+          }
         }
         refresh()
       }
+      // Updating nested controls on change keeps typing and native suggestion navigation intact.
+      if(nested)input.onchange=()=>{rebuild();refresh()}
       if (!tag.reference) article.append(button('Remove '+variable.name,() => {
         tag.variables = tag.variables.filter(v => v !== variable); rebuild(); refresh()
       }))
-      const param = definition?.parameters.find(p => p.name === variable.name)
-      if (param?.kind === 'tag' && depth < 8) {
-        const choices = sortedDefinitions(definitions.filter(o => param.categories.includes(o.def.category)), param.categories)
-        const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
-        const bound=choices.findIndex(o=>o.def.id===tag.nestedTag?.reference?.definitionId)
-        select.value=bound===-1?'':String(bound)
-        select.onchange = () => {
-          if (!select.value) return
-          tag.nestedTag = tagInstance(choices[Number(select.value)])
-          variable.value = tagDisplayName(tag.nestedTag)
-          rebuild(); refresh()
-        }
-      }
     }
     if(editable) {
       const removeTag=button('Remove Tag',() => { remove(); rebuild(); refresh() })
@@ -123,7 +139,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
     if (tag.nestedTag) {
       const nested=el('div');nested.className='builder-nested';nested.append(el('strong',tagDisplayName(tag.nestedTag)))
       article.append(nested)
-      tagFields(nested,tag.nestedTag,()=>{delete tag.nestedTag},depth+1)
+      tagFields(nested,tag.nestedTag,()=>{delete tag.nestedTag;const binding=tag.variables.find(v=>v.name==='X');if(binding)binding.value=''},depth+1)
     }
     if(!editable)for(const field of article.querySelectorAll('input,select,button'))field.disabled=true
   }
@@ -172,7 +188,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
     const results=el('div');results.className='builder-options'
     const custom=button('+ Custom Tag',()=>switchTo('custom'))
     custom.className='builder-link'
-    content.append(filters,results,custom)
+    content.append(filters,custom,results)
     function list(){
       ui.search=search.value;ui.filter=filter.value
       results.replaceChildren()

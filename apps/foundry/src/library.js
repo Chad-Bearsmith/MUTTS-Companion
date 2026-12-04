@@ -68,6 +68,35 @@ function choice(parent,label,checked,disabled=false) {
   parent.append(line)
   return input
 }
+function addLibrarySearch(lists) {
+  const label=el('label','Search Sheets and Folders')
+  const input=el('input')
+  input.type='search'
+  input.placeholder='Name or Folder'
+  label.append(input)
+  lists[0].before(label)
+  const feedback=el('small')
+  feedback.setAttribute('role','status')
+  label.after(feedback)
+  const filter=()=>{
+    const query=input.value.trim().toLocaleLowerCase()
+    let visible=0
+    for(const list of lists){
+      let matches=0
+      for(const row of list.querySelectorAll('label')){
+        row.hidden=!row.textContent.toLocaleLowerCase().includes(query)
+        if(!row.hidden)matches++
+      }
+      list.hidden=matches===0
+      visible+=matches
+    }
+    feedback.hidden=!query
+    feedback.textContent=visible ? visible+(visible===1?' match':' matches') : 'No matching sheets or folders.'
+  }
+  input.addEventListener('input',filter)
+  filter()
+  return filter
+}
 function footer(dialog,label,commit) {
   for(const list of dialog.querySelectorAll('.library-list')){
     const labels=[...list.querySelectorAll('label')].sort((a,b)=>a.textContent.localeCompare(b.textContent))
@@ -125,7 +154,16 @@ export async function libraryImport(text,fileName) {
   requireGM()
   const library=previewLibrary(text),world=await directory()
   const dialog=sheetDialog('Import Companion Library',fileName)
-  dialog.append(el('small',library.sheets.length+' Sheets · '+library.folders.length+' Folders'))
+  const totals=el('div')
+  totals.className='library-totals'
+  totals.setAttribute('role','status')
+  totals.setAttribute('aria-label','Sheet Import Summary')
+  const counts=['Create','Replace','Skip'].map(name=>{
+    const metric=el('div'),value=el('strong')
+    metric.append(value,el('span',name));totals.append(metric)
+    return value
+  })
+  dialog.append(totals)
   const folderList=section(dialog,'Folders')
   const folders=new Map()
   const byFolder=new Map(library.folders.map(f=>[f.id,f]))
@@ -145,15 +183,49 @@ export async function libraryImport(text,fileName) {
   for(const [index,preview] of library.sheets.entries()){
     const {record,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
     const conflict=found.length>1?'Multiple matching Actors':existing && existing.type!==actor.type?'Actor type differs':''
-    const box=choice(sheetList,(conflict?'Skip · '+conflict:existing?'Replace':'Create')+' · '+[tabLabel(actor.type),path(record.placement?.folderId),record.name].filter(Boolean).join(' / '),!existing,Boolean(conflict))
-    rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),box,
+    const box=choice(sheetList,'',!existing,Boolean(conflict))
+    const info=el('span'),name=el('strong',record.name),destination=el('small')
+    info.append(name,destination);box.parentElement.append(info)
+    rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),box,destination,conflict,
       nativeId:existing?.id ?? (await digest('mutts/actor/'+record.id)).slice(0,16)})
   }
   const warnings=new Set(library.sheets.flatMap(p=>p.warnings))
   for(const message of warnings)dialog.append(el('p',message))
   const notice=el('p','Replacing a sheet overwrites its character build and play state.')
-  const updateNotice=()=>{notice.hidden=!rows.some(row=>row.found.length && row.box.checked)}
-  sheetList.addEventListener('change',updateNotice);updateNotice();dialog.append(notice)
+  const folderNote=el('small')
+  const refresh=()=>{
+    const created=rows.filter(row=>row.box.checked && !row.found.length).length
+    const replaced=rows.filter(row=>row.box.checked && row.found.length).length
+    const values=[created,replaced,rows.length-created-replaced]
+    values.forEach((count,i)=>counts[i].textContent=String(count))
+    notice.hidden=replaced===0
+    const automatic=[...folders.values()].filter(row=>!row.existing).length
+    const updates=[...folders.values()].filter(row=>row.existing && row.box.checked).length
+    const folderChanges=[]
+    if(automatic)folderChanges.push(automatic+' new '+(automatic===1?'folder':'folders')+' will be created automatically.')
+    if(updates)folderChanges.push(updates+' existing '+(updates===1?'folder':'folders')+' will be updated.')
+    folderNote.textContent=folderChanges.join(' ') || 'Existing folders keep their locations.'
+    folderNote.hidden=!folders.size
+    // Existing folders retain their world name and parent unless their update is selected.
+    const imported=id=>{const row=folders.get(id);return row && (!row.existing || row.box.checked) ? row.f : null}
+    const folderPath=id=>trail(id,key=>{
+      const incoming=imported(key)
+      return incoming ? incoming.folderId : parentOf(world.folders.get(key),world)?.id
+    },key=>imported(key)?.name ?? world.folders.get(key).doc.name)
+    for(const {preview,found,conflict,box,destination} of rows){
+      let action=found.length ? 'Replace' : 'Create'
+      if(!box.checked)action=conflict ? 'Skip · '+conflict : found.length ? 'Skip · Existing Actor' : 'Skip'
+      let location
+      try {location=folderPath(preview.record.placement?.folderId)||'Actors Directory'}
+      catch {location='Review folder hierarchy'}
+      destination.textContent=[action,tabLabel(preview.actor.type),location].join(' · ')
+    }
+  }
+  refresh()
+  folderList.before(folderNote)
+  dialog.append(notice)
+  const filter=addLibrarySearch([folderList,sheetList])
+  dialog.addEventListener('change',()=>{refresh();filter()})
   footer(dialog,'Import Selected',async()=>{
     // Resolve any image files before rechecking the directory and assembling the atomic update.
     const selected=rows.filter(row=>row.box.checked)
@@ -244,6 +316,7 @@ export async function libraryExport() {
   }
   function selectScope(){for(const r of [...folders,...world.actors])r.box.checked=!scope.value || meta(r.doc).fileName===scope.value}
   scope.onchange=selectScope;selectScope()
+  addLibrarySearch([folderList,sheetList])
   footer(dialog,'Export Library',async()=>{
     const current=await directory()
     const selected=new Map(),sheets=[]

@@ -1,7 +1,7 @@
 import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { replaceSheet, syncList } from './sheet-state.js'
-import { bindPlaySheet } from './play-sheet.js'
+import { bindPlaySheet, revealEffect } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
@@ -90,6 +90,7 @@ export function actorSheetClass(importButton,exportFile) {
             if (data.jump) this.showSummary = false
             sync()
             pane.scrollTop = 0
+            revealEffect(root,data.effectSource)
           }
           if (data.expand) {
             if (this.expanded.has(data.expand)) this.expanded.delete(data.expand)

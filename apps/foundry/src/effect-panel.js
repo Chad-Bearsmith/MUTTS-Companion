@@ -1,10 +1,9 @@
 import { alphabetical } from './skill-tags.js'
-import { sceneRecipients } from './scene-recipients.js'
 import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { ruleOf, effectIdentity } from './effect-rules.js'
-import { skillTargets, permanentSources } from '@mutts/core/library/automatic-play'
+import { permanentSources } from '@mutts/core/library/automatic-play'
 import { catalog, reference } from './exchange.ts'
 import { sameCondition } from './magnitude.ts'
 import { icon } from './icons.js'
@@ -30,7 +29,7 @@ export function displayEffectGroups(effects) {
     .map(g => ({ ...g, sources: alphabetical(g.sources, e => e.source) }))
 }
 
-export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,refresh,save,apply,assist,onError}) {
+export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,modal,getDialog,refresh,save,openApply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
@@ -59,7 +58,7 @@ export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,
   }
   function stepper(group){
     return '<span class="total"><span class="stepper effect-stepper">'+
-      step('minus','−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
+      step('minus',group.sources.filter(reducible).length>1?'−1 Each':'−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
       '<strong>'+group.value+'</strong>'+
       step('plus','+',group.first.id,'Increase '+group.name+' by 1',group.sources.some(increasable))+'</span><small>Effective Magnitude</small></span>'
   }
@@ -108,11 +107,29 @@ export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,
     modal(title, `<form>${details}<div class="actions"><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">${remove ? title : 'Save Changes'}</button></div></form>`)
     const dialog = getDialog(), form = dialog.querySelector('form')
     form.querySelector('[data-cancel]').onclick = () => dialog.close()
+    let reviewed=JSON.stringify(effect)
+    const status=document.createElement('p')
+    status.setAttribute('role','status')
+    form.querySelector('.actions').before(status)
     form.oninput = event => event.target.setCustomValidity('')
-    form.onsubmit = event => {
+    form.onsubmit = async event => {
       event.preventDefault()
       if (saving) return
-      if (remove) effects.splice(effects.indexOf(effect), 1)
+      const latest=liveEffects()
+      const expected=JSON.stringify(latest)
+      const index=latest.findIndex(source=>source.id===effect.id)
+      const target=latest[index]
+      if(!target || target.automatic) {
+        status.textContent='This source is no longer available for manual editing.'
+        return
+      }
+      if(JSON.stringify(target)!==reviewed) {
+        reviewed=JSON.stringify(target)
+        status.textContent='Source changed. Current values: '+target.source+' · Magnitude '+target.current+
+          (target.static?' · Static Baseline '+(target.baseline??'—'):' · Temporary')+'. Review before confirming again.'
+        return
+      }
+      if (remove) latest.splice(index,1)
       else {
         const { source, current, baseline } = form.elements
         if (!source.value.trim()) source.setCustomValidity('Enter a source name.')
@@ -120,62 +137,28 @@ export function effectsPage(pane,{sheet,state,owner,disclosures,modal,getDialog,
           if (input?.value && !Number.isSafeInteger(input.valueAsNumber)) input.setCustomValidity('Enter a whole number within the supported range.')
         }
         if (!form.reportValidity()) return
-        if (!effect.static && effect.current > 0 && current.valueAsNumber === 0) {
+        if (!target.static && target.current > 0 && current.valueAsNumber === 0) {
           dialog.close()
-          manageSource(effect, true)
+          manageSource(target, true)
           return
         }
-        effect.source = source.value.trim()
-        effect.current = current.valueAsNumber
-        if (baseline) effect.baseline = baseline.value === '' ? null : baseline.valueAsNumber
+        target.source = source.value.trim()
+        target.current = current.valueAsNumber
+        if (baseline && target.static) target.baseline = baseline.value === '' ? null : baseline.valueAsNumber
       }
-      finish(dialog)
+      saving=true
+      const submit=form.querySelector('[type=submit]')
+      submit.disabled=true
+      try {await save(latest,expected);dialog.close();refresh()}
+      catch(error){status.textContent=error.message}
+      finally{saving=false;submit.disabled=false}
     }
   }
   function act(action,id){
     if(saving)return
     let dialog
     if(action==='add'){
-      const defs=alphabetical(catalog.conditions.filter(d=>d.kind===id), d=>d.label)
-      const options=defs.map(d=>`<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('')
-      const controllers=sceneRecipients().map(r=>'<option value="'+esc(r.doc.uuid)+'">'+esc(r.label)+'</option>').join('')
-      const bindings=skillTargets(owner?.entity?.skills??sheet.skills,owner)
-      modal('Apply '+id,`<form>
-        <label>Condition<select name="condition">${options}</select></label>
-        <label data-binding><span>Applies to</span><select name="target"><option value="">Choose a Skill or Tag</option>${bindings.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('')}</select></label>
-        <label data-controller hidden>Controller<select name="controller"><option value="">Choose a Scene Token</option>${controllers}</select></label>
-        <label data-variable>Condition Variable<input name="variable"></label>
-        <div class="prompt-fields"><label>Magnitude Input<select name="method"><option>Magnitude</option><option>Final Degrees of Success</option></select></label>
-        <label>Amount<input type="number" min="1" step="1" value="1" name="amount" required></label></div>
-        <div class="prompt-fields"><label>Source<input name="source" required></label><label>Duration<select name="duration"><option>Temporary</option><option>Static</option></select></label></div>
-        <footer class="actions"><button type="button" data-cancel>Cancel</button><button class="primary">Apply ${id}</button></footer></form>`)
-      dialog=getDialog()
-      const form=dialog.querySelector('form'), f=form.elements
-      form.querySelector('[data-cancel]').onclick=()=>dialog.close()
-      function sync(){
-        const condition=defs.find(d=>d.id===f.condition.value)
-        const control=f.condition.value==='condition.bane.controlled-by-x'
-        form.querySelector('[data-controller]').hidden=!control;f.controller.required=control
-        const needs=/(boost|hinder)-x$/.test(f.condition.value)
-        const binding=form.querySelector('[data-binding]')
-        binding.hidden=!needs;f.target.required=needs
-        if(needs)binding.querySelector('span').textContent=condition.label.replace(/ X$/,'')+' Applies to'
-        f.variable.required=f.condition.value.endsWith('.z')
-        f.variable.disabled=control||needs||!condition?.label.match(/\b[XZ]\b/)
-        form.querySelector('[data-variable]').hidden=f.variable.disabled
-      }
-      form.oninput=()=>{f.amount.setCustomValidity('');f.variable.setCustomValidity('')}
-      f.condition.onchange=sync;sync()
-      form.onsubmit=ev=>{
-        ev.preventDefault();const def=defs.find(d=>d.id===f.condition.value),fixed=f.duration.value==='Static'
-        const n=f.method.value==='Magnitude'?f.amount.valueAsNumber:Math.ceil(f.amount.valueAsNumber/5)
-        if(def.id.endsWith('.z') && !f.variable.value.trim()){f.variable.setCustomValidity('Enter a condition name.');f.variable.reportValidity();return}
-        if(!f.source.value.trim() || !Number.isSafeInteger(n) || n<1)return
-        saving=true
-        const args={definitionId:def.id,source:f.source.value.trim(),magnitude:n,fixed,variable:f.target.required?f.target.selectedOptions[0].text:f.variable.value.trim(),target:f.controller.required?f.controller.value:f.target.required?f.target.value:''}
-        if(f.controller.required){const row=sceneRecipients().find(r=>r.doc.uuid===args.target);if(!row){saving=false;onError(new Error('Choose a visible controller.'));return}args.variable=row.doc.name}
-        apply(args).then(()=>{dialog.close();refresh()}).catch(onError).finally(()=>{saving=false})
-      };return
+      openApply(id);return
     }
     const e=effects.find(e=>e.id===id)
     if(action==='edit-source' || action==='remove-source') return manageSource(e, action==='remove-source')

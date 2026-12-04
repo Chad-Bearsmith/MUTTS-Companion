@@ -27,7 +27,7 @@ function modal(dialog) {
 
 async function review(combat, ids, bulk) {
   const members=[...new Set(ids)].map(id=>combat.combatants.get(id)).filter(c=>c?.isOwner)
-  const dialog=sheetDialog('Roll Initiative','Combat Tracker · '+members.length+' Combatant'+(members.length===1?'':'s'))
+  const dialog=sheetDialog('Roll Initiative','Combat Tracker')
   dialog.classList.add('mutts-initiative')
   const entries = []
   for (const c of members) {
@@ -38,7 +38,8 @@ async function review(combat, ids, bulk) {
     const heading=el('summary',c.name);section.append(heading)
     const value = stamina(c)
     if (value?.total == null) {
-      section.append(el('small',c.token?.getFlag('mutts','independentItem') ? 'Independent · uses parent initiative' : 'Stamina unavailable'))
+      const reason=c.token?.getFlag('mutts','independentItem') ? 'Uses Parent Initiative' : 'Stamina Unavailable'
+      section.replaceWith(el('p',c.name+' · '+reason))
       continue
     }
     const fields = el('div')
@@ -52,20 +53,20 @@ async function review(combat, ids, bulk) {
     section.append(preview)
     const refresh = () => {
       const total = value.total + difficulty.valueAsNumber
-      heading.textContent=c.name+' · Stamina '+(Number.isSafeInteger(total)?total:'—')
+      heading.textContent=[c.name,'Stamina '+(Number.isSafeInteger(total)?total:'—'),mode.value==='ordinary'?null:mode.selectedOptions[0]?.text].filter(Boolean).join(' · ')
       preview.textContent = ['Base Stamina '+value.base,
         ...value.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')')].join(' · ')
     }
-    difficulty.oninput = refresh
+    mode.onchange = difficulty.oninput = refresh
     refresh()
     entries.push({id,fortunes,mode,difficulty,initiative:c.initiative,oldRoll:c.getFlag('mutts','initiativeRoll')?.id})
   }
   if (!entries.length) {
-    if (dialog.querySelector('details')) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
+    if (members.length) globalThis.ui.notifications.info('No combatant with an available Stamina roll.')
     return []
   }
   let selections = []
-  dialog.append(promptActions(dialog,button('Roll Initiative',() => {
+  dialog.append(promptActions(dialog,button(bulk?'Roll Initiative ('+entries.length+')':'Roll Initiative',() => {
     selections = entries.map(({id,fortunes,mode,difficulty,initiative,oldRoll}) => {
       if (!Number.isSafeInteger(difficulty.valueAsNumber)) throw new Error('Enter a whole-number difficulty for each combatant.')
       return {id,fortune:fortunes(),mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}

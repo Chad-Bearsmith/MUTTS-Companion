@@ -41,6 +41,9 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
   const tags=globalThis.structuredClone(selected),summary=el('div'),list=el('div')
   const search=field(dialog,'Search Tags','','search')
   search.placeholder='Search by Tag or Category'
+  const selectedSection=el('section'),selectedList=el('div')
+  selectedSection.className='stunt-selected'
+  selectedSection.append(el('h3','Selected Tags'),selectedList)
   list.className='stunt-catalog';summary.className='stunt-summary';summary.setAttribute('aria-live','polite')
   const catalog=sortedTags(definitions.filter(o=>stuntOption(o.def,entry.function)),categoryOrder[entry.function],o=>o.def.label,o=>o.def.category)
   const submit=button('Use These Tags',()=>{
@@ -53,7 +56,9 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
     const total=pricing && inspect(tags)
     summary.replaceChildren(el('small',!tags.length?'No temporary Tags selected':pricing?'Base Penalty '+pricing.base+' + Tag Costs '+pricing.cost:'Review the selected Tag values and bindings.'))
     const numbers=el('div');numbers.className='stunt-figures'
-    for(const [name,value] of [['Skill Stunting Penalty',pricing?-pricing.penalty:'—'],['Adjusted Skill Total',Number.isSafeInteger(total)&&pricing?(pricing.penalty?total+' → '+(total-pricing.penalty):total):'—']]){
+    const figures=[['Adjusted Skill Total',Number.isSafeInteger(total)&&pricing?(pricing.penalty?total+' → '+(total-pricing.penalty):total):'—']]
+    if(tags.length && (!pricing||pricing.penalty))figures.unshift(['Skill Stunting Penalty',pricing?-pricing.penalty:'—'])
+    for(const [name,value] of figures){
       const column=el('div');column.append(el('small',name),el('strong',value));numbers.append(column)
     }
     summary.append(numbers);submit.disabled=!pricing
@@ -90,43 +95,70 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
       }
     }
   }
+  const entries=catalog.map(option=>{
+    const {def}=option,description=def.ruleText??def.summary??''
+    const row=el('div'),label=el('label'),check=el('input'),price=el('small'),panel=el('div'),fields=el('div')
+    check.type='checkbox';check.setAttribute('aria-label',def.label)
+    let tag=tags.find(t=>t.reference.definitionId===def.id)
+    check.checked=!!tag
+    label.append(check,el('b',def.label),price)
+    const disclosure=button('Details',()=>expand(panel.hidden))
+    disclosure.className='stunt-disclosure'
+    function expand(open){
+      panel.hidden=!open
+      disclosure.setAttribute('aria-expanded',String(open))
+    }
+    expand(false)
+    row.className='stunt-entry';panel.className='stunt-description'
+    panel.append(el('small',description),fields);row.append(label,disclosure,panel)
+    function priceTag(){
+      const amount=tag && editableTagCost(reference,tag)
+      price.textContent=def.category==='Damage'?'10 BP':amount!=null?amount+' BP':referenceCost(def)
+    }
+    function bindings(){
+      fields.replaceChildren()
+      if(tag)parameters(fields,tag,def,()=>{priceTag();update()})
+      const text=tag && def.parameters.length?'Rules and Bindings':'Details'
+      disclosure.textContent=text
+      disclosure.setAttribute('aria-label',text+' for '+def.label)
+      priceTag()
+    }
+    check.onchange=()=>{
+      if(check.checked){tag=tagInstance(option);tags.push(tag)}
+      else {tags.splice(tags.indexOf(tag),1);tag=null}
+      expand(Boolean(tag && def.parameters.length))
+      bindings();filter();update()
+      if(check.isConnected)check.focus({preventScroll:true})
+      else search.focus({preventScroll:true})
+    }
+    bindings()
+    return {row,check,category:def.category,searchText:(def.label+' '+def.category+' '+description).toLowerCase()}
+  })
   function filter(){
-    list.replaceChildren()
+    const chosen=[],matches=[]
     let category=''
     const query=search.value.trim().toLowerCase()
-    for(const option of catalog){
-      const {def}=option,description=def.ruleText??def.summary??''
-      if(!(def.label+' '+def.category+' '+description).toLowerCase().includes(query))continue
-      if(category!==def.category){list.append(el('h3',def.category));category=def.category}
-      const row=el('div'),label=el('label'),check=el('input'),copy=el('span'),price=el('small'),fields=el('div')
-      check.type='checkbox';check.setAttribute('aria-label',def.label)
-      let tag=tags.find(t=>t.reference.definitionId===def.id)
-      check.checked=!!tag;copy.append(el('b',def.label),el('small',description));label.append(check,copy,price)
-      row.className='stunt-entry';row.append(label,fields);list.append(row)
-      function reprice(){
-        const amount=tag && editableTagCost(reference,tag)
-        price.textContent=def.category==='Damage'?'10 BP':amount!=null?amount+' BP':referenceCost(def)
-        update()
-      }
-      function bindings(){
-        fields.replaceChildren()
-        if(tag)parameters(fields,tag,def,reprice)
-        price.textContent=def.category==='Damage'?'10 BP':tag && editableTagCost(reference,tag)!=null?editableTagCost(reference,tag)+' BP':referenceCost(def)
-      }
-      check.onchange=()=>{
-        if(check.checked){tag=tagInstance(option);tags.push(tag)}
-        else {tags.splice(tags.indexOf(tag),1);tag=null}
-        bindings();update()
-      }
-      bindings()
+    for(const entry of entries){
+      if(entry.check.checked){chosen.push(entry.row);continue}
+      if(!entry.searchText.includes(query))continue
+      if(category!==entry.category){category=entry.category;matches.push(el('h3',category))}
+      matches.push(entry.row)
     }
-    if(!list.childElementCount)list.append(el('small','No matching Tags.'))
+    selectedList.replaceChildren(...chosen);selectedSection.hidden=!chosen.length
+    list.replaceChildren(...(matches.length?matches:[el('small','No matching Tags.')]))
   }
   const actions=el('div');actions.className='actions';actions.append(button('Cancel',()=>dialog.close()),submit)
-  dialog.append(list,summary,actions);search.oninput=filter;filter();update();showDialog(dialog)
+  dialog.append(selectedSection,list,summary,actions);search.oninput=filter;filter();update();showDialog(dialog)
+}
+
+// Damage Tags are alternatives for a single roll (Skill Rules → Damage Tags).
+export function damageDeclaration(entry,extra=[],selectedId){
+  const options=[...(entry?.tags??[]),...extra].filter(tag=>tag.category==='Damage')
+  const selected=options.length===1?options[0]:options.find(tag=>tag.id===selectedId)
+  return {options,selected}
 }
 
 export function skillInspection(entry,extra=[],damageId){
   const tags=[...entry.tags,...extra]
-  return {...entry,tags:tags.filter(t=>!damageId||t.category!=='Damage'||t.id===damageId)}
+  return {...entry,tags:tags.filter(t=>damageId===undefined||t.category!=='Damage'||t.id===damageId)}
 }

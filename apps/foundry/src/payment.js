@@ -126,7 +126,7 @@ export function paymentView(message,roll){
     if(signature===previous)return
     previous=signature
     area.replaceChildren()
-    update(settled||roll.payment.innate,settled?'Applied':roll.payment.innate?'Innate · 0 AP':roll.payment.amount+' AP')
+    update(settled||roll.payment.innate,settled?'Applied':roll.payment.innate?'Innate · 0 AP':roll.payment.amount==null?'Review Cost':roll.payment.amount+' AP')
     if(roll.payment.innate || settled){
       if(settled && root.isOwner)area.append(receiptLine(root,key,settled))
       else area.append(el('span',roll.payment.innate?'Innate Reaction · 0 AP':'Applied'))

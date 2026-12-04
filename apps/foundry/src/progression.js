@@ -35,7 +35,7 @@ export function improvementPlan(sheet,play,scopes) {
       const inferred=universal?skill.total:cost.total!=null&&target!=null?cost.total+target:null
       const before=skill.buildPoints??inferred
       const problem=!Number.isSafeInteger(target)||!Number.isSafeInteger(before)||before<0||!Number.isSafeInteger(before+5)||cost?.approvalNeeded
-      planned.push({skill,label,target,before,passive,manual:!universal && cost.total==null,problem})
+      planned.push({skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:!universal && cost.total==null,problem})
     }
   }
   return planned

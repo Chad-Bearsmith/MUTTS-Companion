@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import process from 'node:process'
+import {URL,fileURLToPath} from 'node:url'
+import {test} from 'node:test'
+import {build} from 'vite'
+import {chromium} from 'playwright'
+import {newActor} from '../../src/exchange.ts'
+
+test('Damage Tags · native form submission requires the live declaration and reviewed total',async t=>{
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/roll.js',import.meta.url)),name:'rollUI',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.route('http://damage.test/',route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
+  await page.goto('http://damage.test/')
+  await page.addScriptTag({content:assets[0].output[0].code})
+  await page.evaluate(actor=>{
+    globalThis.notices=[];globalThis.dice=0
+    globalThis.fromUuidSync=()=>actor
+    globalThis.ui={notifications:{error:text=>globalThis.notices.push(text)}}
+    globalThis.game={settings:{get:()=>({colorScheme:{applications:'light'}})},combats:[]}
+    globalThis.Roll=class {
+      async evaluate(){globalThis.dice++;this.total=32;return this}
+      async toMessage(data){globalThis.posted=data.flags.mutts.rollCard}
+    }
+    globalThis.ChatMessage={getSpeaker:()=>({alias:'Mara'})}
+    const damage=type=>({id:type,label:type,category:'Damage',variables:[]})
+    globalThis.entry={name:'Strike',id:'strike',function:'Action',tags:['Fire','Cold'].map(damage)}
+    globalThis.base=60
+    globalThis.rollUI.rollDialog({...actor,documentName:'Actor',uuid:'Actor.mara'},'Strike',
+      (_context,_extras,id)=>({entry:globalThis.entry,base:globalThis.base,total:globalThis.base+(id==='Fire'?10:0),modifiers:[],
+        profile:{fn:'Action',tags:[],effects:[],costs:[],improvement:null}}))
+  },newActor('character','Mara'))
+  const form=page.locator('dialog form'),roll=page.getByRole('button',{name:'Roll D100'})
+  assert.equal(await roll.isDisabled(),true)
+  await form.evaluate(node=>node.requestSubmit())
+  assert.equal(await page.evaluate(()=>globalThis.dice),0)
+  await page.getByRole('button',{name:'Fire',exact:true}).click()
+  await page.evaluate(()=>globalThis.entry.tags.push({id:'Acid',label:'Acid',category:'Damage',variables:[]}))
+  await roll.click()
+  assert.equal(await roll.isDisabled(),true)
+  await page.getByRole('button',{name:'Cold',exact:true}).click()
+  await page.evaluate(()=>globalThis.base=64)
+  await roll.click()
+  assert.equal(await page.evaluate(()=>globalThis.dice),0)
+  assert.equal(await page.locator('.prompt-total b').innerText(),'64')
+  await page.getByText('Roll Modifiers',{exact:true}).click()
+  await page.getByLabel('Difficulty Modifier').press('Enter')
+  await page.waitForFunction(()=>Boolean(globalThis.posted)||globalThis.notices.length>2)
+  assert.equal(await page.evaluate(()=>globalThis.notices.length),2,JSON.stringify(await page.evaluate(()=>globalThis.notices)))
+  const {posted,dice}=await page.evaluate(()=>({posted:globalThis.posted,dice:globalThis.dice}))
+  assert.equal(dice,1)
+  assert.equal(posted.total,64)
+  assert.equal(posted.degrees,32)
+  assert.equal(posted.declaredDamageId,'Cold')
+  assert.deepEqual(posted.effects.map(effect=>effect.label),['Cold Damage'])
+})

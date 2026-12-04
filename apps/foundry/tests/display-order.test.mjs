@@ -41,3 +41,13 @@ test('Effects and sidebar sort condition and source names without reordering sto
   assert.equal(active[1].source, 'trap 2 · Trap 10')
   assert.deepEqual(effects, original)
 })
+
+test('Sidebar links find the exact full group even when its first source is inactive',()=>{
+  const source=(id,variable,active)=>({id,variable,active,kind:'Boon',name:'Boost X',source:'Training',current:3})
+  const effects=[source('off','Health',false),source('stamina','Stamina',true),source('on','Health',true)]
+  const cards=displayEffectGroups(effects)
+  const rail=conditionGroups(effects)
+  const link=rail.find(row=>row.name==='Boost Health')
+  assert.equal(link.sourceId,'on')
+  assert.equal(cards.find(g=>g.sources.some(s=>s.id===link.sourceId)).first.id,'off')
+})
