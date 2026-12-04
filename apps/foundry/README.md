@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.32 adds **Open MUTTS SRD** to the Journal sidebar for every player and GM. The resizable reader includes the Companion Rulebook, Tag Library, and Banes & Boons, bundled with the installed system.
+
 Version 0.15.30 simplifies **Details → Downtime** to two larger buttons beside the heading, **Rest** and **Go Without Rest**. Each prompt shows the values needed for that action. Name and Description save automatically on Character, Enemy, and Independent sheets.
 
 Version 0.15.29 adds optional **Train Skills** to **End Session**. Review the total Training Cost before confirming. The character pays from Wealth, and each selected Skill improves alongside previously marked Skills. **Go Without Rest** previews separate cumulative Static Fatigue for the character and each resting Independent, using each participant’s own modifiers. Independents with [Reset] skip the missed Interval. Enemy sheets omit Downtime. Independent tokens and **Open** lead to the gameplay sheet, while **Edit Skill** opens the builder. Details omits Session Notes and still preserves existing notes through character exchange.

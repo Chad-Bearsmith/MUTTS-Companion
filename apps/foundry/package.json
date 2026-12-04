@@ -1,20 +1,24 @@
 {
   "name": "@mutts/foundry",
-  "version": "0.15.31",
+  "version": "0.15.32",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build && node package.mjs",
+    "build": "vite build && vite build --config reader/vite.config.ts && node package.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts tests/*.test.mjs"
   },
   "dependencies": {
     "@mutts/core": "0.1.0",
-    "@mutts/data": "1.0.0"
+    "@mutts/data": "1.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "~5.9.3",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
   }
 }

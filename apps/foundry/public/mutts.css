@@ -103,3 +103,6 @@ dialog.mutts-prompt .session-training label {display:grid;grid-template-columns:
 dialog.mutts-prompt .session-training label b {white-space:nowrap}
 dialog.mutts-prompt .training-options {max-height:min(34vh,300px);overflow-y:auto}
 dialog.mutts-prompt .training-options input[type=checkbox] {width:17px;height:17px}
+
+#mutts-srd .window-content { padding: 0; overflow: hidden; }
+#mutts-srd iframe { display: block; width: 100%; height: 100%; flex: 1; min-height: 0; border: 0; }

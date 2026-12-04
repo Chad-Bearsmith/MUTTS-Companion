@@ -1,3 +1,4 @@
+import { registerSrd } from './srd.js'
 import { actorBar, registerTokenBars } from './token-bars.js'
 import { registerFitName } from './fit-name.js'
 import { newArtwork } from './import-art.js'
@@ -65,6 +66,7 @@ class ActorModel extends PortableModel {
 }
 
 Hooks.once('init', () => {
+  registerSrd()
   registerTokenBars()
   registerFitName()
   registerInitiative()
