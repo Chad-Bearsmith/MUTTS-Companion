@@ -396,7 +396,7 @@ test('each matching source can be adjusted individually offline', async ({ page,
     await form.getByRole('combobox', { name: 'Search Banes', exact: true }).fill('Fatigue')
     await form.getByRole('option', { name: 'Fatigue', exact: true }).click()
     await form.getByRole('button', { name: '+ Add Source', exact: true }).click()
-    await form.getByLabel('Source (optional)').fill(source)
+    await form.getByLabel('Source (optional)', { exact: true }).fill(source)
     await form.getByRole('spinbutton', { name: 'Starting Magnitude' }).fill(amount)
     await form.getByRole('button', { name: 'Add Bane' }).click()
   }
