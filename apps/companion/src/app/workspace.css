@@ -428,3 +428,9 @@ button:disabled {cursor:default;opacity:.56}
 .source-title strong {font:600 .9rem/1.3 system-ui;overflow-wrap:anywhere}
 .source-magnitude {font:600 1rem/1.3 system-ui}
 .source-group .sheet-item>.sheet-fields {margin-inline-start:-44px;padding:.55rem .75rem}
+
+@media (max-width: 360px) {
+  .header-inner { flex-wrap: wrap; }
+  .section-band .library-tabs { flex-wrap: wrap; gap: 1px; padding-inline: .15rem; }
+  .section-band .library-tabs a { padding-inline: .3rem; }
+}

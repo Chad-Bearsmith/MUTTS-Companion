@@ -57,7 +57,10 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await expect(button(player,'Join Encounter')).toBeFocused()
   await button(player,'Join Encounter').click()
   await player.screenshot({path:test.info().outputPath('tracker-join-phone.png')})
-  expect(await player.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await player.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+    .map(el => el.tagName + '.' + el.className))).toEqual([])
+  expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await field.fill(invite)
   await button(player,'Join').click()
   await player.getByRole('link',{name:'← Local Tracker'}).click()
@@ -129,7 +132,10 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
     await gm.getByRole('link',{name:'← Shared Encounter',exact:true}).click()
   }
   await player.getByRole('link',{name:'← Shared Encounter',exact:true}).click()
-  expect(await player.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await player.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+    .map(el => el.tagName + '.' + el.className))).toEqual([])
+  expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await Promise.all([gm.screenshot({path:test.info().outputPath('gm.png')}),player.screenshot({path:test.info().outputPath('player.png')})])
   const local = await player.context().newPage()
   await local.goto(new URL('#/library/combat',url).href)
