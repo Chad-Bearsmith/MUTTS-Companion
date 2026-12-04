@@ -25,7 +25,7 @@ function Entry({ change }: { change: Change }) {
 
 export default function Changelog() {
   return <section className="changelog-list" aria-label="SRD Changelog">
-    {__SRD_CHANGELOG__.map(({ edition, date, changes }, index) => <details className="changelog-edition" key={edition} open={index === 0}>
+    {__SRD_CHANGELOG__.map(({ edition, date, changes }) => <details className="changelog-edition" key={edition}>
       <summary><span>{edition ? 'Edition ' + edition : 'Initial Publication'}</span>
         <time dateTime={date}>{dates.format(new Date(date + 'T00:00:00Z'))}</time></summary>
       <div className="changelog-changes">{changes.length ? changes.map((change, i) => <Entry key={i} change={change} />)
