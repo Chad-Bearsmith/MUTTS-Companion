@@ -1,15 +1,28 @@
-<header class="mutts-builder-heading"><div><h2>{{heading}}</h2></div><button type="button" data-save>Save Build</button></header>
-<p class="mutts-build-summary" aria-live="polite"></p>
-<details><summary>Cost Breakdown</summary><div data-cost></div></details>
-<label data-approval hidden><input type="checkbox">GM-Approved Negative Tag Cost</label>
-{{#if subordinate}}<button type="button" data-back>Back to Independent</button>{{/if}}
-<div class="mutts-form-grid">
-  <label>Name<input type="text" data-key="name" value="{{entry.name}}"></label>
-  {{#if functions}}<label>Function Tag<select data-function>{{#each functions}}<option value="{{this}}">{{this}}</option>{{/each}}</select></label>{{/if}}
-  <label>{{pointsLabel}}<input type="number" min="0" step="1" data-key="{{pointsKey}}" value="{{points}}"></label>
-  <label>{{manualLabel}}<input type="number" min="0" step="1" data-key="{{manualKey}}" value="{{manual}}"></label>
-  <label class="mutts-full">Description<textarea data-key="description">{{entry.description}}</textarea></label>
+<div class="mutts-desk item-builder">
+  <main class="mutts-pane">
+    <header class="builder-head">
+      <div class="builder-path"><b>{{kind}} Editor</b>{{#if owner}} · {{owner}}{{/if}}
+        {{#if parentName}} › <button type="button" data-back>{{parentName}}</button>{{/if}}</div>
+      <div class="builder-title"><h2 data-title>{{entry.name}}</h2>
+        {{#if editable}}<button type="button" data-edit-info aria-label="Edit Name and Description" title="Edit Name and Description"><i data-icon="build"></i></button>{{/if}}</div>
+      <div class="builder-subtitle"><span class="mutts-tag-row"><span class="tag mutts-function-tag">{{functionLabel}}</span></span><span data-description-text>{{entry.description}}</span></div>
+    </header>
+    <div class="builder-info" hidden>
+      <label>Name<input type="text" data-key="name" value="{{entry.name}}" required></label>
+      {{#if functions}}<label>Function Tag<select data-function>{{#each functions}}<option>{{this}}</option>{{/each}}</select></label>{{/if}}
+      <label class="full">Description<textarea data-key="description" rows="2">{{entry.description}}</textarea></label>
+      <div data-remove-item></div>
+    </div>
+    <div class="builder-metrics">
+      <label>{{pointsLabel}}<input type="number" min="0" step="1" data-key="{{pointsKey}}" value="{{points}}"></label>
+      <div><small>Tag Cost</small><button type="button" data-cost-toggle aria-label="Cost Breakdown"><strong data-total-cost></strong><span aria-hidden="true">▾</span></button></div>
+      <div class="builder-result"><small>{{resultLabel}}</small><strong data-result aria-live="polite"></strong></div>
+    </div>
+    <div data-cost hidden></div>
+    <label data-approval hidden><input type="checkbox"> GM-Approved Negative Tag Cost</label>
+    <div class="builder-fallback" hidden><label>{{manualLabel}}<input type="number" min="0" step="1" data-key="{{manualKey}}" value="{{manual}}"></label><small data-reason></small></div>
+    <section data-tags></section>
+    <section data-independent-build></section>
+  </main>
+  <footer><span role="status"></span>{{#if editable}}<button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
 </div>
-<div data-tag-preview></div>
-<div data-independent-build></div>
-<div data-tags></div>

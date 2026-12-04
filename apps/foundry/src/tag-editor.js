@@ -20,110 +20,211 @@ function sortedDefinitions(options, categories) {
   return sortedTags(options, categories, option => option.def.label, option => option.def.category)
 }
 
-export function tagEditor(parent,entry,refresh,bindings=[]) {
+export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
   const available = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
-  const panel = el('div')
-  parent.append(panel)
-  function rebuild() {
-    panel.replaceChildren(el('h3','Tags'))
-    function row(tag,remove,depth=0) {
-      const article = el('article')
-      article.className = 'mutts-card'
-      article.append(el('b',tagDisplayName(tag)))
-      const definition = tag.reference && definitions.find(o => o.def.id === tag.reference.definitionId && packLockKey(o.pin) === packLockKey(tag.reference))?.def
-      if (tag.reference) {
-        article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
-        if (!definition) article.append(el('p','Review this saved Tag. Its official definition is unavailable in this release.'))
-        if (tag.creditConfirmed || definition?.contexts.includes('Reward') || definition?.category === 'Restriction' || definition?.id === 'range.self-only') {
-          const credit = choose(article,'Cost Credit',[['no','Unconfirmed'],['yes','Confirmed']])
-          credit.value = tag.creditConfirmed ? 'yes' : 'no'
-          credit.onchange = () => { tag.creditConfirmed = credit.value === 'yes'; refresh() }
-        }
-      } else {
-        const label = field(article,'Custom Tag Name',tag.label)
-        label.oninput = () => { tag.label = label.value; refresh() }
-        const category = choose(article,'Category',(entry.function ? tagCategories : [tag.category]).filter(Boolean).map(c => [c,c]))
-        category.value = tag.category
-        category.onchange = () => { tag.category = category.value; refresh() }
-        const cost = field(article,'Manual Cost',tag.cost,'number')
-        cost.removeAttribute('min')
-        cost.oninput = () => { tag.cost = cost.value === '' ? null : cost.valueAsNumber; refresh() }
+  const unit = entry.function ? 'BP' : 'FP'
+  const rows = new Map()
+  let lines = []
+  const content=el('div'),heading=el('div'),title=el('h3')
+  heading.className='builder-section-heading'
+  panel.append(heading,content)
+  function switchTo(view) {
+    ui.view=view
+    rebuild()
+    if(view==='library')content.querySelector('input[type=search]')?.focus()
+  }
+  function add(tag) {
+    if(!entry.function && tag.category==='Bane')entry.bane=tag
+    else entry.tags.push(tag)
+    ui.open=tag.id
+    refresh()
+  }
+  function updateRows(costs) {
+    lines=costs
+    for(const [tag,{name,amount}] of rows){
+      name.textContent=tagDisplayName(tag)
+      const cost=lines.find(line=>line.id===tag.id)
+      amount.textContent=(cost?.amount??'—')+' '+unit
+      amount.title=cost?.note??''
+    }
+  }
+  function tagFields(article,tag,remove,depth=0) {
+    const definition = tag.reference && definitions.find(o => o.def.id === tag.reference.definitionId && packLockKey(o.pin) === packLockKey(tag.reference))?.def
+    if (tag.reference) {
+      article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
+      if (!definition) article.append(el('p','Review this saved Tag. Its official definition is unavailable in this release.'))
+      if (tag.creditConfirmed || definition?.contexts.includes('Reward') || definition?.category === 'Restriction' || definition?.id === 'range.self-only') {
+        const credit = choose(article,'Cost Credit',[['no','Unconfirmed'],['yes','Confirmed']])
+        credit.value = tag.creditConfirmed ? 'yes' : 'no'
+        credit.onchange = () => { tag.creditConfirmed = credit.value === 'yes'; refresh() }
       }
+    } else {
+      const label = field(article,'Custom Tag Name',tag.label)
+      label.oninput = () => { tag.label = label.value; refresh() }
+      const category = choose(article,'Category',(entry.function ? tagCategories : [tag.category]).filter(Boolean).map(c => [c,c]))
+      category.value = tag.category
+      category.onchange = () => { tag.category = category.value; rebuild(); refresh() }
+      const cost = field(article,'Manual Cost',tag.cost,'number')
+      cost.removeAttribute('min')
+      cost.oninput = () => { tag.cost = cost.value === '' ? null : cost.valueAsNumber; refresh() }
+    }
 
-      if (!tag.reference) {
-        const addName = field(article,'New Variable Name','')
-        article.append(button('Add Variable',() => {
-          const name = addName.value.trim()
-          if (!name || tag.variables.some(v => v.name === name)) throw new Error('Enter a distinct variable name.')
-          tag.variables.push({name,value:''})
+    if (!tag.reference) {
+      const addName = field(article,'New Variable Name','')
+      article.append(button('Add Variable',() => {
+        const name = addName.value.trim()
+        if (!name || tag.variables.some(v => v.name === name)) throw new Error('Enter a distinct variable name.')
+        tag.variables.push({name,value:''})
+        rebuild(); refresh()
+      }))
+    }
+    for (const variable of tag.variables) {
+      const input = field(article,variable.name==='X'?'Binding (X)':variable.name,variable.value)
+      if (bindings.length) {
+        const options = el('datalist')
+        options.id = 'bindings-'+crypto.randomUUID()
+        for (const b of bindings) options.append(new Option(b,b))
+        input.setAttribute('list',options.id)
+        article.append(options)
+      }
+      input.oninput = () => {
+        variable.value = input.value
+        if (variable.name === 'X' && tag.nestedTag) {
+          delete tag.nestedTag
+          article.querySelector(':scope > .builder-nested')?.remove()
+          const select=article.querySelector('select[aria-label="Bind Library Tag"]')
+          if(select)select.value=''
+        }
+        refresh()
+      }
+      if (!tag.reference) article.append(button('Remove '+variable.name,() => {
+        tag.variables = tag.variables.filter(v => v !== variable); rebuild(); refresh()
+      }))
+      const param = definition?.parameters.find(p => p.name === variable.name)
+      if (param?.kind === 'tag' && depth < 8) {
+        const choices = sortedDefinitions(definitions.filter(o => param.categories.includes(o.def.category)), param.categories)
+        const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
+        const bound=choices.findIndex(o=>o.def.id===tag.nestedTag?.reference?.definitionId)
+        select.value=bound===-1?'':String(bound)
+        select.onchange = () => {
+          if (!select.value) return
+          tag.nestedTag = tagInstance(choices[Number(select.value)])
+          variable.value = tagDisplayName(tag.nestedTag)
           rebuild(); refresh()
-        }))
-      }
-      for (const variable of tag.variables) {
-        const input = field(article,variable.name,variable.value)
-        if (bindings.length) {
-          const options = el('datalist')
-          options.id = 'bindings-'+crypto.randomUUID()
-          for (const b of bindings) options.append(new Option(b,b))
-          input.setAttribute('list',options.id)
-          article.append(options)
         }
-        input.oninput = () => { variable.value = input.value; if (variable.name === 'X') delete tag.nestedTag; refresh() }
-        if (!tag.reference) article.append(button('Remove '+variable.name,() => {
-          tag.variables = tag.variables.filter(v => v !== variable); rebuild(); refresh()
-        }))
-        const param = definition?.parameters.find(p => p.name === variable.name)
-        if (param?.kind === 'tag' && depth < 8) {
-          const choices = sortedDefinitions(definitions.filter(o => param.categories.includes(o.def.category)), param.categories)
-          const select = choose(article,'Bind Library Tag',[['','Choose a Tag'],...choices.map((o,i) => [i,o.def.label])])
-          select.onchange = () => {
-            if (!select.value) return
-            tag.nestedTag = tagInstance(choices[Number(select.value)])
-            variable.value = tagDisplayName(tag.nestedTag)
-            rebuild(); refresh()
+      }
+    }
+    if(editable) {
+      const removeTag=button('Remove Tag',() => { remove(); rebuild(); refresh() })
+      removeTag.className='builder-link'
+      article.append(removeTag)
+    }
+    if (tag.nestedTag) {
+      const nested=el('div');nested.className='builder-nested';nested.append(el('strong',tagDisplayName(tag.nestedTag)))
+      article.append(nested)
+      tagFields(nested,tag.nestedTag,()=>{delete tag.nestedTag},depth+1)
+    }
+    if(!editable)for(const field of article.querySelectorAll('input,select,button'))field.disabled=true
+  }
+  function selected() {
+    const tags=entryTags(entry)
+    title.append(el('small',String(tags.length)))
+    if(editable)heading.append(button('+ Add Tag',()=>switchTo('library')))
+    let category
+    for(const tag of tags) {
+      const name=el('strong'),amount=el('small'),arrow=el('span','›')
+      arrow.className='builder-chevron'
+      const summary=el('button')
+      summary.type='button';summary.className='builder-tag'
+      summary.append(el('small',category===tag.category?'':tag.category),name,amount,arrow)
+      category=tag.category
+      rows.set(tag,{name,amount})
+      const detail=el('div');detail.className='builder-tag-fields'
+      content.append(summary,detail)
+      function toggle(open){
+        summary.setAttribute('aria-expanded',String(open))
+        detail.hidden=!open
+        if(open && !detail.childElementCount)tagFields(detail,tag,()=>{
+          if(entry.bane===tag)entry.bane=null
+          else entry.tags=entry.tags.filter(t=>t!==tag)
+        })
+      }
+      toggle(ui.open===tag.id)
+      summary.onclick=()=>{
+        ui.open=ui.open===tag.id?null:tag.id
+        for(const sibling of content.querySelectorAll('.builder-tag[aria-expanded=true]')){
+          sibling.setAttribute('aria-expanded','false');sibling.nextElementSibling.hidden=true
+        }
+        toggle(ui.open===tag.id)
+      }
+    }
+    if(!tags.length)content.append(el('p','No Tags Selected'))
+    updateRows(lines)
+  }
+  function library(){
+    heading.append(button('Done',()=>switchTo('tags')))
+    const filters=el('div');filters.className='builder-filters'
+    const search=field(filters,'Search Tags',ui.search??'','search')
+    search.placeholder='Name or Rule Text'
+    const filter=choose(filters,'Category',[['','All Categories'],...categories.map(c=>[c,c])])
+    filter.value=categories.includes(ui.filter)?ui.filter:''
+    const results=el('div');results.className='builder-options'
+    const custom=button('+ Custom Tag',()=>switchTo('custom'))
+    custom.className='builder-link'
+    content.append(filters,results,custom)
+    function list(){
+      ui.search=search.value;ui.filter=filter.value
+      results.replaceChildren()
+      const term=search.value.trim().toLowerCase()
+      const selectedIds=new Set(entryTags(entry).map(tag=>tag.reference?.definitionId))
+      for(const option of available){
+        const {def}=option
+        const rule=def.ruleText??def.summary??''
+        if(filter.value && def.category!==filter.value || !(def.label+' '+def.category+' '+rule).toLowerCase().includes(term))continue
+        const row=el('div'),text=el('div')
+        row.className='builder-option'
+        text.append(el('strong',def.label),el('small',' · '+def.category+' · '+referenceCost(def)),el('p',rule))
+        const alreadySelected=selectedIds.has(def.id)
+        const replace=!entry.function && def.category==='Bane' && entry.bane
+        const action=button(replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
+          add(tagInstance(option))
+          action.textContent=replace || (!entry.function && def.category==='Bane')?'Replace Bane':'Add Another'
+          if(!entry.function && def.category==='Bane') {
+            for(const b of results.querySelectorAll('[data-bane]'))if(b!==action)b.textContent='Replace Bane'
           }
-        }
+        })
+        if(def.category==='Bane')action.dataset.bane=''
+        row.append(text,action);results.append(row)
       }
-      article.append(button('Remove Tag',() => { remove(); rebuild(); refresh() }))
-      panel.append(article)
-      if (tag.nestedTag) row(tag.nestedTag,() => delete tag.nestedTag,depth+1)
+      if(!results.childElementCount)results.append(el('p','No Matching Tags'))
     }
-    for (const tag of entryTags(entry)) row(tag, () => {
-      if (tag === entry.bane) entry.bane = null
-      else entry.tags = entry.tags.filter(t => t !== tag)
-    })
-    const search = field(panel,'Search Tags','','search')
-    const category = choose(panel,'Filter by Category',[['','All Categories'], ...categories.map(c => [c,c])])
-    const select = choose(panel,'Library Tag',[])
-    const description = el('p')
-    panel.append(description)
-    function describe() {
-      const option = available[Number(select.value)]
-      description.textContent = select.value === '' || !option ? 'No matching Tags.' : option.def.ruleText ?? option.def.summary
-    }
-    function filter() {
-      select.replaceChildren()
-      for (const [index,{def}] of available.entries()) {
-        if (category.value && def.category !== category.value) continue
-        if (!(def.label+' '+def.category+' '+(def.summary ?? '')).toLowerCase().includes(search.value.toLowerCase())) continue
-        select.add(new Option(def.label+' · '+def.category+' · '+referenceCost(def),index))
-      }
-      describe()
-    }
-    category.onchange = search.oninput = filter
-    select.onchange = describe
-    filter()
-    function add(tag) {
-      if (!entry.function && tag.category === 'Bane') entry.bane = tag
-      else entry.tags.push(tag)
-      rebuild()
-      refresh()
-    }
-    panel.append(button('Add Selected Tag',() => {
-      if (select.value === '') return
-      add(tagInstance(available[Number(select.value)]))
-    }),button('Add Custom Tag',() => add({id:crypto.randomUUID(),label:'Custom Tag',category:category.value || categories[0],cost:null,variables:[]})))
+    search.oninput=filter.onchange=list
+    list()
+  }
+  function custom(){
+    heading.append(button('Back to Library',()=>switchTo('library')))
+    const fields=el('div');fields.className='builder-filters'
+    const draft=ui.custom??={name:'',category:ui.filter || categories[0],cost:null}
+    const name=field(fields,'Name',draft.name)
+    const category=choose(fields,'Category',categories.map(c=>[c,c]))
+    category.value=draft.category
+    const cost=field(fields,'Manual Cost',draft.cost,'number');cost.removeAttribute('min')
+    fields.oninput=()=>Object.assign(draft,{name:name.value,category:category.value,cost:cost.value})
+    content.append(fields,button('Add Custom Tag',()=>{
+      if(!name.value.trim())throw new Error('Enter a Custom Tag name.')
+      if(!cost.validity.valid)throw new Error('Enter a whole-number cost or leave it blank.')
+      add({id:crypto.randomUUID(),label:name.value.trim(),category:category.value,cost:cost.value===''?null:cost.valueAsNumber,variables:[]})
+      delete ui.custom;switchTo('tags')
+    }))
+  }
+  function rebuild(){
+    rows.clear();heading.replaceChildren(title);content.replaceChildren()
+    title.textContent=ui.view==='library'?'Tag Library':ui.view==='custom'?'Custom Tag':'Selected Tags'
+    if(editable && ui.view==='library')library()
+    else if(editable && ui.view==='custom')custom()
+    else selected()
   }
   rebuild()
+  return updateRows
 }

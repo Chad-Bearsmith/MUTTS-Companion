@@ -2,8 +2,7 @@ import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { replaceSheet, syncList } from './sheet-state.js'
 import { bindPlaySheet } from './play-sheet.js'
-import { editBuildEntry } from './build-entry.js'
-import { itemSource, readItem } from './exchange.ts'
+import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
 import { rollDialog } from './roll.js'
@@ -53,21 +52,16 @@ export function actorSheetClass(importButton,exportFile) {
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
       bindBuild(this,root,view.buildView,{edit:(type,id)=>{
-        const item=id && actor.items.get(id)
-        if(id && !item) throw new Error('This Item has been removed.')
-        const entry=item && readItem(item).entry
-        const open=item && (()=>item.sheet.openBuilder())
-        if(!this.isEditable) return open?.()
-        editBuildEntry({type,entry,open,save:async next=>{
-          if(!actor.isOwner) throw new Error('This Actor is read-only.')
-          const source=itemSource(next,item?.sort ?? Math.max(0,...actor.items.map(i=>i.sort))+1)
-          readItem(source)
-          if(!item) return actor.createEmbeddedDocuments('Item',[source])
-          if(!actor.items.has(id) || JSON.stringify(readItem(item).entry)!==JSON.stringify(entry)) throw new Error('This Item changed. Reopen the editor to reconcile.')
-          const stored=JSON.parse(item.system.portable)
-          stored.entry=JSON.parse(source.system.portable).entry
-          await item.update({name:source.name,'system.portable':JSON.stringify(stored)})
-        }})
+        if(id) {
+          const item=actor.items.get(id)
+          if(!item) throw new Error('This Item has been removed.')
+          return item.sheet.openBuilder()
+        }
+        if(!this.isEditable) return
+        const source=newItem(type,type==='skill'?'New Skill':'New Flaw')
+        const item=new CONFIG.Item.documentClass({...source,_id:foundry.utils.randomID()},{parent:actor})
+        item.sheet.creating=true
+        return item.sheet.openBuilder()
       }})
       const find = selector => root.querySelector(selector)
       const pane = find('.mutts-pane')

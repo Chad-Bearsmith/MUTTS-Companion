@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.15.21
+
+Actor and Independent builds open directly in the full Skill and Flaw editor. Selected Tags, binding details, the searchable library and live cost breakdown share one draft.
+
 ### Foundry 0.15.20
 
 Roll All and Roll NPCs open with every combatant collapsed. Individual Initiative reviews open expanded. End Scene/Combat includes defeated participants removed from the tracker and groups Independent Skills with their parent Actor.
