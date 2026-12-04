@@ -21,7 +21,10 @@ export function movement(degrees,attempted,immobile){
 }
 // Boost and Hinder specify X when the Skill is built. Keep its identity on the roll.
 function specifiedTarget(tag,def,variable){
-  if(tag.nestedTag?.reference)return effectTagTarget(tag.nestedTag)
+  if(tag.nestedTag?.reference){
+    if(findLinkedTag(reference,tag.nestedTag)?.id==='function.universal')return 'function:Universal'
+    return effectTagTarget(tag.nestedTag)
+  }
   const universal=resolveSkillTarget(variable,skillTargets([]),def.id)
   if(universal)return universal
   const candidates=reference.tags.filter(candidate=>candidate.label.toLowerCase()===variable.toLowerCase() && !candidate.parameters.length)

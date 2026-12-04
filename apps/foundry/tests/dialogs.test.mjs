@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {emptyPlay} from '@mutts/core/domain/play'
-import {effectTagTarget} from '@mutts/core/library/skill-totals'
+import {resolveSkillTarget,skillTargets} from '@mutts/core/library/automatic-play'
+import {packLockKey} from '@mutts/core/domain/sheet'
+import {catalog} from '../src/exchange.ts'
+import {effectTagTarget,modifiedTotal} from '@mutts/core/library/skill-totals'
 import {conditionProposal} from '../src/effect-rules.js'
 import {effectOperations} from '../src/cleanup.js'
 import {completeCleanup} from '../src/progression.js'
@@ -25,6 +28,29 @@ test('Boost X and Hinder X carry their specified Skill, Function or Damage Tag i
   nested.variables[0].value='Piercing'
   wrapped.nestedTag=nested
   assert.equal(conditionProposal(wrapped).boundTarget,effectTagTarget(nested.nestedTag))
+})
+
+test('Universal Skills and Boon Tags · Cumulative Boost Universal binds the Function and modifies both Universal Skills',()=>{
+  const wrapped=tag('boon.cumulative-x'), boost=tag('boon.boost-x-function')
+  boost.variables[0].value='Universal'
+  wrapped.nestedTag=boost
+  const proposal=conditionProposal(wrapped)
+  const target='function:Universal'
+  assert.equal(proposal.boundTarget,target)
+  assert.equal(proposal.cumulative,true)
+  boost.nestedTag=tag('function.universal')
+  assert.equal(conditionProposal(wrapped).boundTarget,target)
+  const targets=skillTargets([{id:'other',name:'Universal',function:'Action',tags:[]}])
+  assert.equal(resolveSkillTarget('Universal',targets,proposal.action),target)
+  assert.deepEqual(targets.find(t=>t.id===target).affected,['Health','Stamina'])
+  assert.deepEqual(skillTargets([],{}).find(t=>t.id===target).affected,['Health'])
+  const pin={packId:catalog.id,rulesRevision:catalog.rulesRevision,contentVersion:catalog.contentVersion}
+  const effect={name:'Boost X',kind:'Boon',target,variable:'Universal',current:20,active:true,source:'Metabolize Sustenance',
+    catalog:{...pin,definitionId:proposal.action}}
+  const total=skill=>modifiedTotal(50,skill,[effect],packLockKey(pin)).total
+  assert.equal(total({id:'health',universal:true}),70)
+  assert.equal(total({id:'stamina',universal:true}),70)
+  assert.equal(total({id:'other',function:'Action'}),50)
 })
 
 test('End Scene/Combat resets Enemy root Damage and Defeated while preserving ordinary characters',()=>{

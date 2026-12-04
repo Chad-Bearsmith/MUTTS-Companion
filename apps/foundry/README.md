@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.40 resolves [Boost Universal] to the [Universal] Function Tag. Applying [Cumulative Boost Universal] from a chat card increases both Health and Stamina Skill Totals on the recipient.
+
 Version 0.15.39 shows costs, available uses, ranges, Damage alternatives and active modifiers in expanded Skill rows. Resolve payments and effects on the roll card. A Skill with [Self Only], or [Self] as its sole Range, uses its roller as the recipient. A mixed [Self] Range keeps manual recipient selection.
 
 Version 0.15.38 shares the Companion Reference layout and its offline **Changelog**. Open **Journal → Open MUTTS SRD → Reference → Changelog** to compare editions or jump to a changed rule. Published SRD history and reader changes ship through the Foundry release workflow. A GM or server administrator installs the new system version in Foundry Setup.

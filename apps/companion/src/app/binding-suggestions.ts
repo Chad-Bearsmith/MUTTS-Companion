@@ -30,7 +30,7 @@ export function buildBindingNames(parameter: ReferenceParameter, definition: Ref
   if (parameter.kind === 'integer') return []
   if (parameter.kind === 'tag') return tagNames(parameter.categories, scope)
   if (parameter.name !== 'X') return []
-  if (id.endsWith('-x-function')) return skillFunctions.filter((kind) =>
+  if (id.endsWith('-x-function')) return [...skillFunctions, 'Universal'].filter((kind) =>
     kind !== 'Independent' && (kind !== 'Passive' || id === 'bane.hinder-x-function' || id === 'boon.boost-x-function'))
   if (id.endsWith('-x-universal-or-category')) return [
     'Health', ...(scope.hasStamina ? ['Stamina'] : []), ...tagNames(['Trigger', 'Opposition', 'Effect', 'Expertise'], scope),

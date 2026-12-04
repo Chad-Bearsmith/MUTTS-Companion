@@ -29,6 +29,7 @@ export function conditionTargetKind(id?: string) {
 export function skillTargets(skills: readonly Skill[], independent?: IndependentSkill): SkillTarget[] {
   const targets: SkillTarget[] = [{ id: 'skill:health', label: 'Health', detail: 'Skill', affected: ['Health'] }]
   if (!independent) targets.push({ id: 'skill:stamina', label: 'Stamina', detail: 'Skill', affected: ['Stamina'] })
+  targets.push({ id: 'function:Universal', label: 'Universal', detail: 'Function', affected: targets.map(t => t.label) })
   for (const label of skillFunctions) {
     if (label !== 'Independent' && label !== 'Passive') targets.push({ id: `function:${label}`, label, detail: 'Function',
       affected: skills.filter((skill) => skill.function === label).map(({ name }) => name) })
@@ -49,6 +50,11 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
 
 export function resolveSkillTarget(binding: string, targets: readonly SkillTarget[], definitionId?: string) {
   const name = bareName(binding).toLowerCase()
+  // A Boost/Hinder bound to [Universal] identifies the Function, even on older
+  // sheets that only recorded its printed name or used a different Boost X variant.
+  if (name === 'universal' && /^(?:condition\.)?(?:boon\.boost|bane\.hinder)-x(?:-|$)/.test(definitionId ?? '')) {
+    return targets.find(t => t.id === 'function:Universal')?.id
+  }
   const matches = targets.filter(({ id, label, detail, category }) => {
     if (label.toLowerCase() !== name) return false
     if (definitionId?.endsWith('-x-function')) return detail === 'Function'
@@ -175,8 +181,10 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const { name, definition, variable } = sourceCondition(tag, kind, pack, catalog)
       const ids = new Set(owner.tags.flatMap((tag) => coreId(pack, tag) ?? []))
       const eligibility = resolveConditions ? undefined : staticEligibility(state, ids)
+      const tagId = coreId(pack, tag)
+      const bindingDefinition = tagId?.endsWith('.cumulative-x') ? definition?.id : tagId
       const target = variable && conditionTargetKind(definition?.id)
-        ? resolveSkillTarget(variable, targets, coreId(pack, tag)) : undefined
+        ? resolveSkillTarget(variable, targets, bindingDefinition) : undefined
       const staysSpent = old?.noReset && old.current === 0
       effects.push({
         id, automatic: true, name, source: owner.name, kind, baseline, static: true,

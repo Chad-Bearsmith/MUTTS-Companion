@@ -226,7 +226,8 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   }
   function definedTarget(doc){
     if(!proposal?.variable || !/(?:boost|hinder)-x$/.test(proposal.action))return
-    return proposal.boundTarget??resolveSkillTarget(proposal.variable,targets(doc),proposal.bindingDefinition)
+    if(proposal.boundTarget && !proposal.boundTarget.endsWith('/function.universal'))return proposal.boundTarget
+    return resolveSkillTarget(proposal.variable,targets(doc),proposal.bindingDefinition??proposal.action)
   }
   function update(){
     const type=definition,doc=recipient()

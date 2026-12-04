@@ -58,7 +58,8 @@ interface ModifierLine {
 type RollContext = 'ordinary' | 'other-target' | 'initiative'
 
 function targets(effect: Effect, skill: ModifierSkill) {
-  return effect.target === `skill:${skill.id}` || (skill.function && effect.target === `function:${skill.function}`) ||
+  return effect.target === `skill:${skill.id}` || (skill.universal && effect.target === 'function:Universal') ||
+    (skill.function && effect.target === `function:${skill.function}`) ||
     Boolean(skill.tags?.some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag)))
 }
 
