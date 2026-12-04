@@ -1,7 +1,7 @@
 import {reviewBuild,buildValueLabel,validateBuildNumbers} from './build-review.js'
 import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
-import { bindPlaySheet, revealEffect } from './play-sheet.js'
+import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
@@ -37,6 +37,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   childId = null
   dirty = false
   expanded = new Set()
+  effectsScroll = 0
   queries = new Map()
   showSummary = false
   editRoot = false
@@ -131,12 +132,13 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       const data = control.dataset
       try {
         if (data.page || data.jump || data.open || 'editRoot' in data) {
+          if(this.page==='Effects')this.effectsScroll=root.querySelector('.mutts-pane').scrollTop
           this.page = data.page ?? data.jump ?? 'Build'
           if (data.jump) this.showSummary = false
           this.childId = data.open ?? null
           this.editRoot = 'editRoot' in data
           await this.render()
-          revealEffect(this.element,data.effectSource)
+          if(this.page==='Effects')this.element.querySelector('.mutts-pane').scrollTop=this.effectsScroll
         }
         if ('owner' in data) await item.actor.sheet.render({force:true})
         if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
@@ -201,7 +203,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const entry = [...(root.entity?.skills ?? []),...(root.entity?.flaws ?? [])].find(s => s.id === this.childId) ?? root
     const pointsKey = entry.function ? 'buildPoints' : 'flawPoints'
     const fixed = statistics(entry,backup).fixed
-    const manualKey = fixed ? 'magnitude' : 'total'
     const child = entry !== root
     const unit = entry.function ? 'BP' : 'FP'
     const editable = this.isEditable
@@ -213,7 +214,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
       functions:entry.function && skillFunctions.filter(fn => !child || fn !== 'Independent'),
       pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,points:entry[pointsKey],
-      manualLabel:fixed ? 'Manual Static Magnitude' : 'Manual Skill Total',manualKey,manual:entry[manualKey]
+      fixed,manual:entry.magnitude
     })
     parent.dataset.entry=entry.id
     const find=selector=>parent.querySelector(selector)
@@ -238,10 +239,12 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       find('[data-description-text]').textContent=entry.description
       find('[data-total-cost]').textContent=(cost ?? '—')+' '+unit
       find('[data-result]').textContent=value ?? '—'
-      find('.builder-fallback').hidden=calculated!=null && entry[manualKey]==null
-      find('[data-reason]').textContent=message ?? (calculated!=null?'Using Calculated Value':'Manual Fallback')
+      if(fixed){
+        find('.builder-fallback').hidden=calculated!=null && entry.magnitude==null
+        find('[data-reason]').textContent=message ?? (calculated!=null?'Using Calculated Value':'Manual Fallback')
+      }
       find('[role=status]').textContent=!editable?'Read Only':outdated?'Document Changed · Draft Preserved':this.dirty || this.creating?'Unsaved Changes':'All Changes Saved'
-      if(find('[data-save]'))find('[data-save]').disabled=!(this.dirty || this.creating)
+      for(const control of parent.querySelectorAll('[data-save],[data-cancel]'))control.disabled=!(this.dirty || this.creating)
       breakdown.replaceChildren()
       for(const line of lines) {
         const row=el('div');row.append(el('span',line.label+(line.note?' · '+line.note:'')),el('b',(line.amount??'—')+' '+unit));breakdown.append(row)
@@ -309,6 +312,18 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       if (await confirmPrompt('Remove '+this.document.name+'?',this.document.actor?.name,'This removes the Item and any subordinate Skills and Flaws.','Remove Item')) await this.document.delete()
     }))
     if(!editable)for(const control of parent.querySelectorAll('input,textarea,select'))control.disabled=true
+    const cancel=find('[data-cancel]')
+    if(cancel)cancel.onclick=async()=>{
+      this.dirty=false
+      this.editorStates.clear()
+      if(this.creating)return this.close()
+      const current=readItem(this.document).entry
+      if(this.childId && ![...(current.entity?.skills??[]),...(current.entity?.flaws??[])].some(child=>child.id===this.childId)){
+        this.childId=null
+        this.editRoot=true
+      }
+      await this.render()
+    }
     const save=find('[data-save]')
     if(save && outdated)save.textContent='Review Changes'
     if(save)save.onclick=async()=>{

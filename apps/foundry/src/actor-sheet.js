@@ -1,7 +1,7 @@
 import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { replaceSheet, syncList } from './sheet-state.js'
-import { bindPlaySheet, revealEffect } from './play-sheet.js'
+import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
@@ -27,6 +27,7 @@ export function actorSheetClass(importButton,exportFile) {
     static DEFAULT_OPTIONS = { classes:['mutts-actor'],tag:'div',window:{resizable:true} }
     page = 'Combat'
     expanded = new Set()
+    effectsScroll = 0
     queries = new Map()
     showSummary = false
     drafts = new Map()
@@ -86,11 +87,11 @@ export function actorSheetClass(importButton,exportFile) {
         const data = control.dataset
         try {
           if (data.page || data.jump) {
+            if(this.page==='Effects')this.effectsScroll=pane.scrollTop
             this.page = data.page ?? data.jump
             if (data.jump) this.showSummary = false
             sync()
-            pane.scrollTop = 0
-            revealEffect(root,data.effectSource)
+            pane.scrollTop = this.page==='Effects' ? this.effectsScroll : 0
           }
           if (data.expand) {
             if (this.expanded.has(data.expand)) this.expanded.delete(data.expand)

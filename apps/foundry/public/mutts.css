@@ -92,5 +92,3 @@ dialog.mutts-prompt .mutts-damage-choices button {display:flex;align-items:cente
 dialog.mutts-prompt .mutts-damage-choices button::before {content:"";width:12px;height:12px;box-sizing:border-box;border:1px solid var(--muted);border-radius:50%}
 dialog.mutts-prompt .mutts-damage-choices button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:var(--soft)}
 dialog.mutts-prompt .mutts-damage-choices button[aria-pressed=true]::before {border:4px solid var(--accent)}
-dialog.mutts-prompt .mc-declared-damage {color:var(--accent);background:var(--soft);padding:2px 6px;border-radius:4px}
-.mutts-chat .mc-tags .mc-declared-damage {color:var(--mc-loss);background:var(--mc-loss-bg)}

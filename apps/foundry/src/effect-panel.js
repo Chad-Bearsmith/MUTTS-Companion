@@ -58,7 +58,7 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   }
   function stepper(group){
     return '<span class="total"><span class="stepper effect-stepper">'+
-      step('minus',group.sources.filter(reducible).length>1?'−1 Each':'−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
+      step('minus','−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
       '<strong>'+group.value+'</strong>'+
       step('plus','+',group.first.id,'Increase '+group.name+' by 1',group.sources.some(increasable))+'</span><small>Effective Magnitude</small></span>'
   }

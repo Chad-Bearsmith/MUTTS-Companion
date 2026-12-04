@@ -11,7 +11,7 @@
     {{#if defeated}}<p><b>Defeated</b></p>{{#if editable}}<button type="button" data-recover>Record Recovery</button>{{/if}}{{/if}}
     {{#if parentName}}{{#if editable}}<button type="button" data-place>Place as Token</button>{{/if}}{{/if}}
     <section class="conditions"><h2>Active Effects</h2>
-      {{#each effects}}<button type="button" class="condition-link {{tone}}" data-jump="Effects" data-effect-source="{{sourceId}}" title="{{source}}">
+      {{#each effects}}<button type="button" class="condition-link {{tone}}" data-jump="Effects" title="{{source}}">
         <span class="emblem"><i data-icon="{{tone}}"></i></span><span><b>{{name}}</b><small>{{kind}} · {{sourceCount}}</small></span>
         <strong title="Effective Magnitude">{{current}}</strong></button>{{else}}<small>No active effects</small>{{/each}}
       <button type="button" class="section-link" data-jump="Effects">Manage Effects <i data-icon="chevron"></i></button>

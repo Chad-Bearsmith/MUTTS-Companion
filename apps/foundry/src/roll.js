@@ -1,6 +1,6 @@
 import {allowsStunt,damageDeclaration,stuntCost,stuntDialog} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
-import {tagChips,tagLabels} from './skill-tags.js'
+import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
 import { preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
@@ -77,7 +77,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       const single=damage.options.length===1
       const control=el(single?'span':'button',tagDisplayName(tag))
       if(temporary.some(t=>t.id===tag.id))control.append(el('small','Stunted'))
-      if(single)control.className='tag mc-declared-damage'
+      if(single)control.className='tag'
       else {
         control.type='button'
         control.setAttribute('aria-pressed',String(tag.id===damage.selected?.id))
@@ -176,13 +176,14 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       throw new Error('The Skill changed. Review its current modifiers and total before rolling.')
     }
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
+    const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
     const inputs = {
       fortune:fortunes(),roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
-      ...(entry && {displayTags:tagLabels({...entry,tags:entry.tags.filter(t=>t.category!=='Damage')})}),
-      ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary})}),
-      ...(live.selected && {declaredDamageId:live.selected.id,declaredDamage:tagDisplayName(live.selected)}),
+      ...(shown && {displayTags:shown.map(tagDisplayName)}),
+      ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary.filter(t=>t.category!=='Damage')})}),
+      ...(live.selected && {declaredDamageId:live.selected.id,declaredDamage:tagDisplayName(live.selected),damageIndex:shown.indexOf(live.selected),stuntedDamage:temporary.some(t=>t.id===live.selected.id)}),
     }
     // A custom Damage Tag can have no catalog definition. The player has still
     // declared its type; price and validate its build through the existing rules.

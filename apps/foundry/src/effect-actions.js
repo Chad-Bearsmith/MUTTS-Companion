@@ -183,6 +183,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   }
   function preview(){
     proposal=calculate()
+    node.toggleAttribute('data-turn-pending',Boolean(proposal || adjustable && prepare(doc,task)))
     base.replaceChildren();review.replaceChildren()
     if(!proposal){review.append(el('small','No applicable change'));confirm.disabled=true;return}
     if(proposal.breakdown){
@@ -215,6 +216,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   }
   function render(){
     body.replaceChildren();followups.replaceChildren()
+    delete node.dataset.turnPending
     if(!doc?.isOwner)return
     const saved=doc.getFlag('mutts','appliedCards')?.[key]
     if(saved){
@@ -226,6 +228,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
         const c=combat?.combatants.find(c=>doc.documentName==='Item'?c.token?.getFlag('mutts','independentItem')===doc.uuid:c.actor?.uuid===doc.uuid)
         if(c){
           const removal=cardRow(identity+'/remove','Remove from Combat Tracker',false,'GM')
+          removal.node.dataset.turnPending=''
           followups.append(removal.node)
           removal.body.append(button('Remove Combatant',async()=>{
             if(!locked(doc)||!combat.started)throw new Error('The recovery lock has expired.')
@@ -238,6 +241,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     if(expired){update(true,'Expired');body.append(el('small','Turn Expired'));return}
     if(task.kind==='delayed'){
       if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule]){update(true,'Schedule Closed');return}
+      node.dataset.turnPending=''
       body.append(el('small',task.application.source+' · Magnitude '+task.application.magnitude),button('Apply Delayed Condition',async()=>{
         await applyCondition(doc,{...task.application,schedule:task.schedule},key,()=>{
           validate()

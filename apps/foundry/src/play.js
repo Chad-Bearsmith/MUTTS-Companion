@@ -122,7 +122,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
 
 export function conditionGroups(effects) {
   return displayEffectGroups(effects.filter(isEffectActive)).map(({ first, name, sources, value }) => ({
-    sourceId:first.id, kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
+    kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
     sourceCount:sources.length+' source'+(sources.length === 1 ? '' : 's'),
     source:sources.map(e => e.source).join(' · '),
   }))
@@ -390,6 +390,56 @@ function costSection(message,r) {
   return pane
 }
 
+// The prompt and roll card commit the same per-turn receipt.
+const awardDrafts=new WeakMap()
+export function staminaAward(message,r,surface='roll'){
+  const actor=globalThis.fromUuidSync(r.apRecipient)
+  const key=r.apTurn?awardKey(r.apTurn):message.id+'_stamina'
+  const saved=()=>actor && appliedReceipt(actor,key)
+  const {node,body,update}=cardRow(key+'/'+surface,'Action Points',Boolean(saved()))
+  node.dataset.staminaAward=''
+  if(!saved() && actor?.isOwner)node.dataset.turnPending=''
+  const heading=el('div');heading.className='mc-live-values mc-line'
+  const amount=el('strong');heading.append(el('span','Action Points'),amount);body.append(heading)
+  if(actor?.visible)body.append(el('small',actor.name))
+  const success=r.degrees>=0
+  const degrees=success?field(body,'Final Degrees of Success',awardDrafts.get(message)??r.degrees,'number'):null
+  const gain=()=>staminaActionPoints(success,r.critical,Number(degrees?.value??0))
+  if(!success && r.critical)body.append(el('p','Disadvantage on your next Skill Roll.'))
+  const apply=button('Apply AP',async()=>{
+    if(degrees && !degrees.reportValidity())return
+    const n=gain()
+    await applyResource(actor,'ap',n,key,{degrees:degrees?Number(degrees.value):null,gain:n},
+      ()=>{if(r.apTurn)requireTurn(r.apTurn)},degrees?'Final DoS '+degrees.value:undefined)
+    refresh()
+  })
+  apply.className='primary'
+  if(actor?.isOwner)body.append(apply)
+  let receipt
+  function refresh(){
+    const record=saved()
+    if(record){
+      delete node.dataset.turnPending
+      awardDrafts.delete(message)
+      if(degrees){degrees.disabled=true;degrees.value=record.degrees??r.degrees}
+      apply.remove()
+      if(!receipt && actor.isOwner){receipt=receiptLine(actor,key);body.append(receipt)}
+    }else if(degrees && awardDrafts.has(message))degrees.value=awardDrafts.get(message)
+    const n=record?.gain??gain()
+    const before=actor?.isOwner && !record?currentScope(actor).state.ap:null
+    amount.textContent=before!=null?before+' → '+(before+n):'+'+n+' AP'
+    apply.textContent='Apply '+n+' AP'
+    update(Boolean(record),record?'Applied':'+'+n+' AP')
+  }
+  if(degrees)degrees.oninput=()=>{
+    awardDrafts.set(message,degrees.value)
+    for(const other of document.querySelectorAll('[data-stamina-award]'))other.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+  }
+  node.addEventListener('mutts-turn-refresh',refresh)
+  refresh()
+  return node
+}
+
 export function registerCards() {
   watchSceneRecipients(Hooks)
   Hooks.on('renderChatMessageHTML', (message, element) => {
@@ -419,35 +469,7 @@ export function registerCards() {
         card.append(taskControl({kind:'recovery',combat:t.combat,doc:t.doc,label:'Recovery Result',success:r.degrees>=0,
           critical:r.critical,degrees:Math.max(0,r.degrees)},t.key,()=>requireTurn(t,true)))
       }else if(r.apRecipient && r.initiative===undefined){
-        const actor=globalThis.fromUuidSync(r.apRecipient)
-        const key=r.apTurn?awardKey(r.apTurn):message.id+'_stamina',saved=actor?.getFlag('mutts','appliedCards')?.[key]
-        const {node,body:effect,update:disclose}=cardRow(key,'Action Points',Boolean(saved))
-        const heading=el('div');heading.className='mc-live-values mc-line'
-        const amount=el('strong');heading.append(el('span','Action Points'),amount);effect.append(heading)
-        if(actor?.visible)effect.append(el('small',actor.name))
-        const success=r.degrees>=0, degrees=success?field(effect,'Final Degrees of Success',r.degrees,'number'):null
-        if(degrees && saved?.degrees!=null)degrees.value=saved.degrees
-        const gain=()=>staminaActionPoints(success,r.critical,Number(degrees?.value??0))
-        const update=()=>{
-          disclose(saved,saved?'Applied':'+'+gain()+' AP')
-          const before=actor?.isOwner && !saved?currentScope(actor).state.ap:null
-          amount.textContent=before!=null?before+' → '+(before+gain()):'+'+gain()+' AP'
-        }
-        update();effect.oninput=update
-        if(!success&&r.critical)effect.append(el('p','Disadvantage on your next Skill Roll.'))
-        if(actor?.isOwner && !saved){
-          const apply=button('Apply Action Points',async()=>{
-            if(degrees&&!degrees.reportValidity())return
-            await applyResource(actor,'ap',gain(),key,{degrees:degrees?Number(degrees.value):null,gain:gain()},()=>{if(r.apTurn)requireTurn(r.apTurn)},degrees?'Final DoS '+degrees.value:undefined)
-            if(degrees)degrees.disabled=true
-            disclose(true);apply.replaceWith(receiptLine(actor,key))
-          })
-          apply.className='primary';effect.append(apply)
-        }else{
-          if(degrees)degrees.disabled=true
-          if(saved && actor?.isOwner)effect.append(receiptLine(actor,key))
-        }
-        card.append(node)
+        card.append(staminaAward(message,r))
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
         const pane = resolutionView(message,r,currentScope,async(effect,amount,index,row,review)=>{
           let key=effect ? message.id+'_'+index : message.id+'_manual'

@@ -20,9 +20,9 @@
     </div>
     <div data-cost hidden></div>
     <label data-approval hidden><input type="checkbox"> GM-Approved Negative Tag Cost</label>
-    <div class="builder-fallback" hidden><label>{{manualLabel}}<input type="number" min="0" step="1" data-key="{{manualKey}}" value="{{manual}}"></label><small data-reason></small></div>
+    {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}
     <section data-tags></section>
     <section data-independent-build></section>
   </main>
-  <footer><span role="status"></span>{{#if editable}}<button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
+  <footer><span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
 </div>

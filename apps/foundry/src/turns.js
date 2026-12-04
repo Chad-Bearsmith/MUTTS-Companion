@@ -3,8 +3,8 @@ import {cardRow,receiptLine} from './card-row.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
-import { cleanupDialog,documentUpdate } from './cleanup.js'
-import { applyResource, currentScope } from './play.js'
+import { cleanupDialog,documentUpdate,prepareCleanup } from './cleanup.js'
+import { applyResource, currentScope, staminaAward } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
 import { entities, locked, taskControl, turnTasks } from './effect-actions.js'
@@ -84,6 +84,7 @@ function reviewCombatEnd(combat) {
   dialog.append(el('p', 'Review End Scene/Combat for the participants below.'))
   const list = el('div')
   list.className = 'magnitude-choices'
+  const remaining=new Map()
   for (const actor of actors) {
     const token = actor.token
     let label = token?.name ?? actor.name
@@ -96,14 +97,39 @@ function reviewCombatEnd(combat) {
       const confirmation = cleanupDialog(actor, false, label)
       confirmation.addEventListener('close', () => {
         if (confirmation.returnValue === 'confirmed') {
+          remaining.delete(actor)
           review.remove()
           if (!list.childElementCount) dialog.close()
         }
       }, { once: true })
     })
+    remaining.set(actor,{review,label})
     list.append(review)
   }
-  dialog.append(list, button('Later', () => dialog.close()))
+  const status=el('p')
+  status.setAttribute('role','status')
+  status.hidden=true
+  const all=button('Resolve All Cleanups',async()=>{
+    const failures=[]
+    list.inert=true
+    try{
+      for(const [actor,{review,label}] of remaining){
+        try{
+          if(!actor.isOwner || assignee(actor)?.id!==game.user.id || globalThis.fromUuidSync(actor.uuid)!==actor)
+            throw new Error('The participant or its owner changed.')
+          await prepareCleanup(actor).apply()
+          remaining.delete(actor)
+          review.remove()
+        }catch(error){failures.push(label+' · '+error.message)}
+      }
+      if(!remaining.size)dialog.close()
+      else {status.hidden=false;status.textContent=failures.join(' / ')}
+    }finally{list.inert=false}
+  })
+  all.className='primary'
+  const actions=el('div');actions.className='actions'
+  actions.append(button('Later',()=>dialog.close()),all)
+  dialog.append(list,status,actions)
   showDialog(dialog)
 }
 
@@ -174,6 +200,7 @@ function reminder(t,dialog){
     const inputs=[...card.querySelectorAll('input')]
     const next=reminder(t,dialog)
     card.replaceWith(next)
+    if(start && dialog && !next.querySelector('[data-turn-pending]'))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
   card.addEventListener('mutts-turn-refresh',refresh)
@@ -189,6 +216,7 @@ function reminder(t,dialog){
       const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)
       if(!rolled && (!c || !currentScope(doc).state.defeated || locked(doc)))continue
       const health=cardRow(taskKey+'/roll',doc.name+' · Defeated Health',Boolean(rolled),rolled?'Rolled':'Roll Health')
+      if(!rolled || (!doc.getFlag('mutts','appliedCards')?.[taskKey] && currentScope(doc).state.defeated && !locked(doc)))health.node.dataset.turnPending=''
       card.append(health.node)
       if(rolled){health.body.append(button('Open Health Roll Card',()=>openRollCard(rolled.id)));continue}
       health.body.append(button('Roll '+doc.name+' Health',()=>{
@@ -226,9 +254,15 @@ function reminder(t,dialog){
   if(start){
     if(!canRollStamina(c,t))return card
     const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.apTurn && awardKey(m.getFlag('mutts','rollCard').apTurn)===key)
-    const stamina=cardRow(key+'/roll','Stamina',Boolean(rolled),rolled?'Rolled':'Roll for AP')
+    if(rolled){
+      const award=staminaAward(rolled,rolled.getFlag('mutts','rollCard'),dialog?'popup':'reminder')
+      award.querySelector('.mc-action-body').append(button('Open Stamina Roll Card',()=>openRollCard(rolled.id)))
+      card.append(award)
+      return card
+    }
+    const stamina=cardRow(key+'/roll','Stamina',false,'Roll for AP')
+    stamina.node.dataset.turnPending=''
     card.append(stamina.node)
-    if(rolled){stamina.body.append(button('Open Stamina Roll Card',()=>openRollCard(rolled.id)));return card}
     stamina.body.append(button('Roll Stamina for AP',async()=>{
       requireTurn(t)
       const existing=globalThis.game.messages.get(await stableId(awardKey(t)+'/roll'))
@@ -276,7 +310,7 @@ export function registerTurns(){
     if(frame)return
     frame=globalThis.requestAnimationFrame(()=>{
       frame=0
-      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review],[data-payment-review]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review],[data-payment-review],[data-stamina-award]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
     })
   }
   for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
@@ -325,7 +359,9 @@ export function registerTurns(){
     const t=promptData(message,'turnPrompt')
     if(!t || game.user.id!==t.assignee || !current(t))return
     const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
-    dialog.append(reminder(t,dialog),button('Later',()=>dialog.close()))
+    const review=reminder(t,dialog)
+    if(t.type==='start' && !review.querySelector('[data-turn-pending]'))return
+    dialog.append(review,button('Later',()=>dialog.close()))
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){
       stack=el('div');stack.className='mutts-turn-prompts'

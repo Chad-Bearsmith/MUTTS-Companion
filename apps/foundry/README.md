@@ -1,8 +1,10 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.23 places the chosen Damage Tag in its usual category position. Hover over a stunted Damage Tag to see its origin. The Effects sidebar opens the tab at its saved position. The group minus button reduces each eligible source by one. Start of Turn lets you apply the Stamina award from either the prompt or the roll card and closes when the final applicable task is complete. **Resolve All Cleanups** runs End Scene/Combat for the remaining participants listed in Combat Ended. Individual review is also available. In the Skill and Flaw editors, **Cancel Changes** discards the current build draft. Skill Totals are displayed in the result panel.
+
 Version 0.15.22 adds **Choose Damage** to rolls with multiple Damage Tags, including stunted Tags. Choose the type before rolling. Each recipient resolves its own Damage and keeps an application receipt on the card. **Resolve Another Effect** uses the same receipt.
 
-**Apply Bane** and **Apply Boon** let you search the condition catalog or define a custom Z condition. Review the binding, source, duration and effective Magnitude before applying. On the Effects tab, a sidebar link opens the matching condition. **−1 Each** reduces each eligible source in the group.
+**Apply Bane** and **Apply Boon** let you search the condition catalog or define a custom Z condition. Review the binding, source, duration and effective Magnitude before applying.
 
 The combat prompts keep outstanding turn tasks available, identify the combatants who will roll Initiative, group Deployment choices by Actor, and show which sources scene cleanup will change. The Skill and Flaw editor provides variable-specific controls and retains drafts through document changes. Library import shows destination folders and live Create, Replace and Skip counts for sheets. Checking a matching Actor explicitly selects it for replacement. Filtering the list preserves your selections.
 

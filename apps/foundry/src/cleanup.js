@@ -96,11 +96,53 @@ async function correctBuild(actor,row,dialog) {
   await item.sheet.openBuilder(row.ownerId?row.skillId:null)
 }
 
+export function prepareCleanup(actor,session=false){
+  const enemy=actor.type==='enemy'
+  const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
+  const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
+  async function apply(){
+    const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}
+    verify()
+    // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
+    const next=globalThis.structuredClone(record)
+    const nextScopes=sessionScopes(next.sheet,next.play)
+    const pending=session?improvementPlan(next.sheet,next.play,nextScopes):[]
+    const results=[],rolls=[]
+    for(const row of pending.filter(r=>!r.skip)){
+      const roll=await new globalThis.Roll('1d100').evaluate()
+      rolls.push(roll.toJSON())
+      results.push({...row,die:roll.total,...improvementResult(roll.total,row.target)})
+    }
+    const nextRevision=globalThis.foundry.utils.randomID()
+    const operations=[]
+    if(session){
+      // Two clients confirming the same session share a message identity.
+      const hash=await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(actor.uuid+'/'+revision))
+      const id=Array.from(new Uint8Array(hash).slice(0,8),n=>n.toString(16).padStart(2,'0')).join('')
+      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,pending),rolls}]})
+    }
+    verify()
+    completeCleanup(next.play,nextScopes,session,results,enemy)
+    next.play=syncAutomaticPlay(next.play,next.sheet,reference,[],catalog)
+    const source=actorSource(next)
+    const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
+    const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
+    operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
+    const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
+    for(const s of source.items){
+      const item=items.get(JSON.parse(s.system.portable).entry.id)
+      if(item.system.portable!==s.system.portable)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable}]})
+      operations.push(...effectOperations(item,readEffects([],s.effects)))
+    }
+    await globalThis.foundry.documents.modifyBatch(operations)
+  }
+  return {record,apply}
+}
+
 export function cleanupDialog(actor,session,recipient=actor.name){
   if(session && actor.type==='enemy')return
   if(!actor.isOwner)throw new Error('An owner or GM must confirm cleanup.')
-  const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
-  const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
+  const {record,apply}=prepareCleanup(actor,session)
   const scopes=sessionScopes(record.sheet,record.play)
   const plan=session?improvementPlan(record.sheet,record.play,scopes):[]
   const sources=cleanupSources(record,session,actor.type==='enemy')
@@ -130,40 +172,7 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   }
 
   const confirm=button(label,async()=>{
-    const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}
-    verify()
-    // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
-    const next=globalThis.structuredClone(record)
-    const nextScopes=sessionScopes(next.sheet,next.play)
-    const pending=session?improvementPlan(next.sheet,next.play,nextScopes):[]
-    const results=[],rolls=[]
-    for(const row of pending.filter(r=>!r.skip)){
-      const roll=await new globalThis.Roll('1d100').evaluate()
-      rolls.push(roll.toJSON())
-      results.push({...row,die:roll.total,...improvementResult(roll.total,row.target)})
-    }
-    const nextRevision=globalThis.foundry.utils.randomID()
-    const operations=[]
-    if(session){
-      // Two clients confirming the same session share a message identity.
-      const hash=await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(actor.uuid+'/'+revision))
-      const id=Array.from(new Uint8Array(hash).slice(0,8),n=>n.toString(16).padStart(2,'0')).join('')
-      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,plan),rolls}]})
-    }
-    verify()
-    completeCleanup(next.play,nextScopes,session,results,enemy)
-    next.play=syncAutomaticPlay(next.play,next.sheet,reference,[],catalog)
-    const source=actorSource(next)
-    const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
-    const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
-    operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
-    const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
-    for(const s of source.items){
-      const item=items.get(JSON.parse(s.system.portable).entry.id)
-      if(item.system.portable!==s.system.portable)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable}]})
-      operations.push(...effectOperations(item,readEffects([],s.effects)))
-    }
-    await globalThis.foundry.documents.modifyBatch(operations)
+    await apply()
     dialog.close('confirmed')
   })
   confirm.disabled=plan.some(r=>r.problem)

@@ -26,7 +26,7 @@ test('Damage Tags · native form submission requires the live declaration and re
     }
     globalThis.ChatMessage={getSpeaker:()=>({alias:'Mara'})}
     const damage=type=>({id:type,label:type,category:'Damage',variables:[]})
-    globalThis.entry={name:'Strike',id:'strike',function:'Action',tags:['Fire','Cold'].map(damage)}
+    globalThis.entry={name:'Strike',id:'strike',function:'Action',tags:[{id:'range',category:'Range',label:'1',variables:[]},...['Fire','Cold'].map(damage),{id:'attack',category:'Effect',label:'Attack',variables:[]}]}
     globalThis.base=60
     globalThis.rollUI.rollDialog({...actor,documentName:'Actor',uuid:'Actor.mara'},'Strike',
       (_context,_extras,id)=>({entry:globalThis.entry,base:globalThis.base,total:globalThis.base+(id==='Fire'?10:0),modifiers:[],
@@ -54,5 +54,7 @@ test('Damage Tags · native form submission requires the live declaration and re
   assert.equal(posted.total,64)
   assert.equal(posted.degrees,32)
   assert.equal(posted.declaredDamageId,'Cold')
+  assert.deepEqual(posted.displayTags,['Attack','Cold','1'])
+  assert.equal(posted.damageIndex,1)
   assert.deepEqual(posted.effects.map(effect=>effect.label),['Cold Damage'])
 })

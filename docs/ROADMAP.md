@@ -90,6 +90,10 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
 
+### Foundry 0.15.23
+
+Start of Turn shares its Action Point award with the Stamina card and closes after outstanding tasks resolve. Combat Ended supports resolving the displayed participants together. Damage Tags follow sheet order on chat cards, and Effects navigation preserves expanded groups.
+
 ### Foundry 0.15.22
 
 Rolls with several Damage Tags use **Choose Damage** before rolling. The declared type follows the roll through every recipient and its application receipt. The Apply Bane and Apply Boon pickers, manual resolution, turn reviews, cleanup, library import and Tag editing share the approved prompt updates. [Foundry play instructions](../apps/foundry/README.md)

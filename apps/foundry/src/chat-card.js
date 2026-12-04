@@ -110,11 +110,33 @@ export function rollView(r,identity=r.identity) {
     header.append(image)
   }
   card.append(header)
-  const tags=tagChips(r.fn,r.displayTags??r.tags??[])
-  if(r.declaredDamageId){const chip=el('span','Declared · '+r.declaredDamage);chip.className='tag mc-declared-damage';tags.append(chip)}
+  const labels=[...(r.displayTags??r.tags??[])]
+  let stuntTags=r.stuntTags??[],damageIndex=r.damageIndex
+  let stuntedDamage=r.stuntedDamage
+  if(r.declaredDamageId && damageIndex==null){
+    // Earlier snapshots stored the chosen type separately. Recover its normal
+    // position from recognizable leading Trigger, Opposition and Effect Tags.
+    const leading=reference.tags.filter(t=>['Trigger','Opposition','Effect'].includes(t.category))
+    const leadingNames=new Set(leading.map(t=>t.label))
+    const leadingIds=new Set(leading.map(t=>t.id))
+    const targets=(r.targetIds??[]).filter(id=>id.startsWith('tag:') || id.startsWith('tag-instance:'))
+    for(const [i,id] of targets.entries()){
+      if(leadingIds.has(id.split('?')[0].split('/').at(-1)))leadingNames.add(r.tags?.[i])
+    }
+    damageIndex=0
+    while(damageIndex<labels.length && leadingNames.has(labels[damageIndex]))damageIndex++
+    labels.splice(damageIndex,0,r.declaredDamage)
+    stuntedDamage=stuntTags.includes(r.declaredDamage)
+    stuntTags=stuntTags.filter(t=>t!==r.declaredDamage)
+  }
+  const tags=tagChips(r.fn,labels)
+  if(stuntedDamage && damageIndex>=0){
+    const chip=tags.children[tags.childElementCount-labels.length+damageIndex]
+    if(chip)chip.title='Added by Skill Stunting'
+  }
   if(tags.childElementCount){tags.classList.add('mc-tags');card.append(tags)}
-  if(r.stuntTags?.length){
-    const stunted=tagChips(null,r.stuntTags)
+  if(stuntTags.length){
+    const stunted=tagChips(null,stuntTags)
     stunted.classList.add('mc-stunt-tags')
     card.append(el('small','Stunt Tags · This Roll Only'),stunted)
     if(r.declaredDamage && !r.declaredDamageId)card.append(line('Declared Damage',r.declaredDamage))
