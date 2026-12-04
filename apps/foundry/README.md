@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.27 keeps ordinary Health and Untrained roll cards compact. Selecting a sidebar condition positions its header about one-third of the way down the Effects pane. Open the Effects tab to manage conditions. Skill and Flaw editors close Tag Selection after an addition and keep selected fixed and N-only Tags visible with **Add** disabled. Use **Add Another** for a different X or Z binding. **Attached To X** is limited to one copy. The picker preserves the single Expertise Tag and Flaw Bane slots.
+
 Version 0.15.26 highlights a chosen stunted Damage Tag and lists it under **Stunted Tags**. Selecting an active Bane or Boon in the sidebar scrolls its card as high as the Effects pane allows and preserves its disclosure state. Skill and Initiative roll dialogs support one-point Difficulty Modifier adjustments with **−** and **+**, alongside direct entry.
 
 Version 0.15.24 puts **Difficulty Modifier** below the roll controls. Enter a signed whole number to update the Adjusted Skill Total. Expand **Roll Modifiers** to see how the adjustment contributes.

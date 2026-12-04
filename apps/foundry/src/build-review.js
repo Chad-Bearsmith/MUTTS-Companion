@@ -1,3 +1,4 @@
+import {bareName,tagDisplayName} from '@mutts/core/domain/bound-name'
 import {findLinkedTag,hasTagBinding} from '@mutts/core/library/reference'
 
 // Three-way review keeps independent edits and addresses embedded entries by their portable ID.
@@ -44,9 +45,47 @@ export function buildValueLabel(value) {
   return String(value)
 }
 
+// Designer decision R28: only different X or Z bindings distinguish repeated Tags.
+export function repeatBinding(definition){
+  if(definition.id==='reward-unique.attached-to-x')return undefined
+  return definition.parameters.find(parameter=>parameter.name==='X' || parameter.name==='Z')?.name
+}
+
+function validateTagCopies(pack,entry,original){
+  function groups(tags){
+    const byDefinition=new Map()
+    for(const tag of tags){
+      const def=findLinkedTag(pack,tag)
+      if(!def)continue
+      const parameter=repeatBinding(def)
+      const value=parameter==='X' && tag.nestedTag ? tagDisplayName(tag.nestedTag) :
+        tag.variables.find(v=>v.name===parameter)?.value ?? ''
+      const binding=bareName(value).toLowerCase()
+      const copies=byDefinition.get(def.id)??new Map()
+      copies.set(tag.id,binding)
+      byDefinition.set(def.id,copies)
+    }
+    return byDefinition
+  }
+  const previous=groups(original?.tags??[])
+  for(const [definition,copies] of groups(entry.tags)){
+    if(copies.size<2)continue
+    const before=previous.get(definition)
+    for(const [id,binding] of copies){
+      if(before?.get(id)===binding && before.size>1)continue
+      if(!binding || [...copies].some(([other,value])=>other!==id && value===binding)){
+        const tag=entry.tags.find(t=>t.id===id)
+        const parameter=repeatBinding(findLinkedTag(pack,tag))
+        const reason=parameter?'requires a distinct '+parameter+' binding for each copy.':'can only be selected once.'
+        throw new Error(entry.name+' · '+tag.label+' '+reason)
+      }
+    }
+  }
+}
+
 // Check changed inputs in the entire draft, including collapsed rows and subordinate editors.
 // An untouched legacy value or an intentionally unfinished (empty) binding may round-trip.
-export function validateBuildNumbers(pack,base,entry) {
+export function validateBuildTags(pack,base,entry) {
   function checkTag(tag,old,owner) {
     const def=findLinkedTag(pack,tag)
     for(const param of def?.parameters??[]){
@@ -61,6 +100,7 @@ export function validateBuildNumbers(pack,base,entry) {
     if(tag.nestedTag)checkTag(tag.nestedTag,old?.nestedTag?.id===tag.nestedTag.id?old.nestedTag:undefined,owner)
   }
   function check(current,old){
+    validateTagCopies(pack,current,old)
     for(const tag of current.tags)checkTag(tag,old?.tags.find(t=>t.id===tag.id),current.name)
     if(current.bane)checkTag(current.bane,old?.bane?.id===current.bane.id?old.bane:undefined,current.name)
     for(const list of ['skills','flaws'])for(const child of current.entity?.[list]??[]){

@@ -47,7 +47,7 @@
   .mutts-pane {scrollbar-width:auto;grid-area:page;overflow-y:auto;scrollbar-gutter:stable;padding:22px 19px 28px 28px;min-width:0}
   aside {scrollbar-width:auto;grid-area:rail;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:22px 21px}
   .rail-toggle {display:none}
-  .heading,.row,.group-head,.count-line,.section-link,.pill,.stepper,.source-title,.result-head {display:flex;align-items:center}
+  .heading,.row,.group-head,.count-line,.pill,.stepper,.source-title,.result-head {display:flex;align-items:center}
   .heading,.group-head,.count-line,.source-title,.result-head {justify-content:space-between;gap:10px}
   h2 {font-size:29px;letter-spacing:-.035em}
   .heading {min-height:36px;margin-bottom:16px}
@@ -102,7 +102,6 @@
   .condition-link b {font-size:13px}
   .condition-link small {font-size:11px}
   .condition-link>strong {font:600 20px var(--serif)}
-  .section-link {background:none;border:0;padding:5px 0;color:var(--accent);font-size:12px;gap:4px}
   .box {padding:14px;margin-bottom:8px}
   .box h3 {font-size:15px}
   .box p,dialog p {font-size:13px;margin-top:7px}

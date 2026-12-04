@@ -1,4 +1,4 @@
-import {reviewBuild,buildValueLabel,validateBuildNumbers} from './build-review.js'
+import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
 import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
 import { bindPlaySheet } from './play-sheet.js'
@@ -375,7 +375,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if (!root.name.trim() || [...(root.entity?.skills??[]),...(root.entity?.flaws??[])].some(e=>!e.name.trim())) throw new Error('Enter a name for every Skill and Flaw.')
     const currentEntry=readItem(this.document).entry
     if (JSON.stringify(currentEntry)!==this.original)return this.reviewChanges(currentEntry)
-    validateBuildNumbers(reference,currentEntry,root)
+    validateBuildTags(reference,currentEntry,root)
     const source = itemSource(root,this.document.sort)
     readItem(source)
     const current = JSON.parse(this.document.system.portable)

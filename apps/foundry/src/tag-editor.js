@@ -2,6 +2,7 @@ import { categoryOrder, packLockKey, tagCategories } from '@mutts/core/domain/sh
 import { canUseTagDefinition, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { button, choose, el, field } from './controls.js'
+import { repeatBinding } from './build-review.js'
 import { entryTags, sortedTags } from './skill-tags.js'
 import { reference } from './exchange.ts'
 
@@ -38,7 +39,9 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
     if(!entry.function && tag.category==='Bane')entry.bane=tag
     else entry.tags.push(tag)
     ui.open=tag.id
+    switchTo('tags')
     refresh()
+    content.querySelector('.builder-tag[aria-expanded="true"]')?.focus()
   }
   function updateRows(costs) {
     lines=costs
@@ -179,7 +182,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
     updateRows(lines)
   }
   function library(){
-    heading.append(button('Done',()=>switchTo('tags')))
+    heading.append(button('Close Tag Selection',()=>switchTo('tags')))
     const filters=el('div');filters.className='builder-filters'
     const search=field(filters,'Search Tags',ui.search??'','search')
     search.placeholder='Name or Rule Text'
@@ -193,7 +196,8 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
       ui.search=search.value;ui.filter=filter.value
       results.replaceChildren()
       const term=search.value.trim().toLowerCase()
-      const selectedIds=new Set(entryTags(entry).map(tag=>tag.reference?.definitionId))
+      const selectedTags=entryTags(entry)
+      const selectedIds=new Set(selectedTags.filter(tag=>tag.reference?.packId===official.id).map(tag=>tag.reference.definitionId))
       for(const option of available){
         const {def}=option
         const rule=def.ruleText??def.summary??''
@@ -203,14 +207,15 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
         text.append(el('strong',def.label),el('small',' · '+def.category+' · '+referenceCost(def)),el('p',rule))
         const alreadySelected=selectedIds.has(def.id)
         const replace=!entry.function && def.category==='Bane' && entry.bane
-        const action=button(replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
+        const expertiseTaken=def.category==='Expertise' && selectedTags.some(tag=>tag.category==='Expertise')
+        const unavailable=expertiseTaken || (alreadySelected && (replace || !repeatBinding(def)))
+        const action=button(unavailable?'Add':replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
           add(tagInstance(option))
-          action.textContent=replace || (!entry.function && def.category==='Bane')?'Replace Bane':'Add Another'
-          if(!entry.function && def.category==='Bane') {
-            for(const b of results.querySelectorAll('[data-bane]'))if(b!==action)b.textContent='Replace Bane'
-          }
         })
-        if(def.category==='Bane')action.dataset.bane=''
+        if(unavailable){
+          action.disabled=true
+          text.append(el('small',alreadySelected?'Already Added':'One Expertise Tag per Skill'))
+        }
         row.append(text,action);results.append(row)
       }
       if(!results.childElementCount)results.append(el('p','No Matching Tags'))
@@ -231,7 +236,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
       if(!name.value.trim())throw new Error('Enter a Custom Tag name.')
       if(!cost.validity.valid)throw new Error('Enter a whole-number cost or leave it blank.')
       add({id:crypto.randomUUID(),label:name.value.trim(),category:category.value,cost:cost.value===''?null:cost.valueAsNumber,variables:[]})
-      delete ui.custom;switchTo('tags')
+      delete ui.custom
     }))
   }
   function rebuild(){

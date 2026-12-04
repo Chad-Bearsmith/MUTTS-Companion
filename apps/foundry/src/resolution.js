@@ -153,7 +153,23 @@ function applicationHistory(message,recipients) {
   return records
 }
 
+function showReceipt(record,body,follow){
+  const {doc,key,name,info}=record
+  body.append(doc?receiptLine(doc,key):el('small',[name,info?.details??info?.label??'Applied',info?.review].filter(Boolean).join(' · ')))
+  if(doc && info?.task)follow.append(taskControl(info.task,key+'_event'))
+}
+
 export function resolutionView(message,roll,scope,open){
+  // Independent Skill sheets roll their own Health using the Independent profile.
+  const plainCheck=roll.fn==='Untrained' || roll.fn==='Independent' || (roll.fn==='Universal' && roll.skillId==='health')
+  if(plainCheck && !roll.effects.length){
+    const history=el('div')
+    for(const receipt of applicationHistory(message,sceneRecipients())){
+      const manual=message.id+'_manual'
+      if(receipt.key===manual || receipt.key.startsWith(manual+'_'))showReceipt(receipt,history,history)
+    }
+    return history
+  }
   const state=draftByMessage.get(message)??{selected:'',added:new Set(),drafts:new Map()}
   draftByMessage.set(message,state)
   const pane=el('div'),bar=el('div'),count=el('small')
@@ -204,10 +220,7 @@ export function resolutionView(message,roll,scope,open){
         g.signature=signature
         g.body.replaceChildren()
         g.follow.replaceChildren()
-        for(const r of records){
-          g.body.append(r.doc?receiptLine(r.doc,r.key):el('small',[r.name,r.info?.details??r.info?.label??'Applied',r.info?.review].filter(Boolean).join(' · ')))
-          if(r.doc && r.info?.task)g.follow.append(taskControl(r.info.task,r.key+'_event'))
-        }
+        for(const record of records)showReceipt(record,g.body,g.follow)
         g.editors.clear()
         for(const {doc,label} of added){
           if(g.effect && !pending.some(r=>r.doc.uuid===doc.uuid) && !(roll.multiremoval&&g.effect.action==='remove'))continue

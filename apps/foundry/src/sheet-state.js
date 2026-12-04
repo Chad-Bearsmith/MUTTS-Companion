@@ -59,7 +59,7 @@ export function positionEffectsPane(pane, sourceId, savedScroll) {
   // The first active source in the sidebar can differ from the group's first source.
   const card = sourceId && pane.querySelector('[data-enable="'+globalThis.CSS.escape(sourceId)+'"]')?.closest('[data-group]')
   pane.scrollTop = card
-    ? pane.scrollTop + card.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop
+    ? pane.scrollTop + card.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - pane.clientHeight / 3
     : savedScroll
 }
 
