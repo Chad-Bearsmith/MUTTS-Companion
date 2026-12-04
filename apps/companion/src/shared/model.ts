@@ -67,7 +67,9 @@ export function publicView(room: Room, key: string): View {
   return { revision, round, turn, actors, gm: key === room.gmKey, owned: actors.filter(a => room.owners[a.id] === key).map(a => a.id) }
 }
 function update(actor: Participant, change: (p: PlayState) => PlayState) {
-  actor.play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
+  const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
+  if (JSON.stringify(play) === JSON.stringify(actor.play)) return
+  actor.play = play
   actor.updatedAt = new Date().toISOString()
   actor.revision++
 }

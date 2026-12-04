@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers'
 import { applyCommand, publicView } from '../../apps/companion/src/shared/model.ts'
 
+import { differences, encounterParts } from '../../apps/companion/src/shared/parts.ts'
+import { EncounterStorage, privatePart } from './storage.js'
+
 const maxBytes = 5 * 1024 * 1024
 const lifetime = 7 * 24 * 60 * 60 * 1000
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -9,65 +12,97 @@ const reject = (message, status = 400) => Response.json({message}, {status})
 export class CombatRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
-    this.sql = ctx.storage.sql
-    this.sql.exec('CREATE TABLE IF NOT EXISTS parts (n INTEGER PRIMARY KEY, body TEXT NOT NULL)')
-    this.sql.exec('CREATE TABLE IF NOT EXISTS version (rev INTEGER)')
+    this.records = new EncounterStorage(ctx.storage)
+    this.room = this.records.load()
   }
-  save(room) {
-    const data = JSON.stringify(room)
-    if (new TextEncoder().encode(data).length > maxBytes) throw new Error('Encounter storage is full. Use smaller portraits or fewer combatants.')
-    this.sql.exec('DELETE FROM parts')
-    for (let offset = 0; offset < data.length;) {
-      let end = Math.min(offset + 100000, data.length)
-      if (end < data.length && /[\uD800-\uDBFF]/u.test(data[end - 1])) end--
-      this.sql.exec('INSERT INTO parts VALUES (?, ?)', offset, data.slice(offset, end))
-      offset = end
+  fetch(request) {
+    const pair = new WebSocketPair()
+    const socket = pair[1]
+    this.ctx.acceptWebSocket(socket)
+    socket.serializeAttachment(request.headers.get('X-Seat'))
+    if (this.room) socket.send(JSON.stringify({ready:this.room.revision}))
+    else socket.close(4004, 'Encounter ended')
+    return new Response(null, { status:101, webSocket:pair[0], headers:{'Sec-WebSocket-Protocol':'mutts-combat-v1'} })
+  }
+  webSocketMessage(socket) { socket.close(1008, 'Submit commands through the encounter API.') }
+  webSocketClose(socket) { socket.close(1000) }
+  webSocketError(socket) { socket.close(1011) }
+  finish() {
+    this.records.clear()
+    this.room = null
+    for (const socket of this.ctx.getWebSockets()) {
+      try { socket.close(4004, 'Encounter ended') } catch { /* already disconnected */ }
     }
-    this.sql.exec('DELETE FROM version')
-    this.sql.exec('INSERT INTO version VALUES (?)', room.revision)
   }
-  async handle(key, method, expected, command) {
-    const version = this.sql.exec('SELECT rev FROM version').toArray()[0]?.rev
+  async handle(key, method, expected, command, wantsChanges = false) {
+    const previous = this.room
     if (method === 'create') {
-      if (version) return reject('Encounter already exists.', 409)
+      if (previous) return reject('Encounter already exists.', 409)
       const room = {revision: 1, round: 1, turn: null, actors: [], gmKey: key, owners: {}, numbers: {}}
-      this.ctx.storage.transactionSync(() => this.save(room))
+      const parts = encounterParts(room)
+      parts.set('private', privatePart(room))
+      this.records.commit({put:[...parts],remove:[]}, Date.now())
+      this.room = room
       await this.ctx.storage.setAlarm(Date.now() + lifetime)
       return Response.json(publicView(room, key))
     }
-    if (!version) return reject('This encounter has ended or its invite link is invalid.', 404)
-    if (method === 'GET' && expected === version) return new Response(null, {status: 204})
-    if (method !== 'GET' && expected !== version) return reject('The encounter changed. Review the current state and try again.', 409)
-    const room = JSON.parse(this.sql.exec('SELECT body FROM parts ORDER BY n').toArray().map(p => p.body).join(''))
-    if (method !== 'GET') {
-      try {
-        applyCommand(room, key, command)
-        if (command.type === 'end') {
-          this.ctx.storage.transactionSync(() => {
-            this.sql.exec('DELETE FROM parts')
-            this.sql.exec('DELETE FROM version')
-          })
-          return Response.json({ended: true})
-        }
-        room.revision++
-        this.ctx.storage.transactionSync(() => this.save(room))
-      } catch (e) { return reject(e.message || 'Invalid encounter change.') }
-      await this.ctx.storage.setAlarm(Date.now() + lifetime)
+    if (!previous) return reject('This encounter has ended or its invite link is invalid.', 404)
+    if (method === 'GET') return expected === previous.revision ? new Response(null, {status:204}) : Response.json(publicView(previous, key))
+    if (expected !== previous.revision) return reject('The encounter changed. Review the current state and try again.', 409)
+    // Commands replace play state and mutate actor metadata, ownership, numbering and target selections.
+    // Stage those changes independently so a rejected command cannot leak into the next request.
+    const room = {...previous, owners:{...previous.owners}, numbers:{...previous.numbers},
+      actors:previous.actors.map(a => ({...a, targets:{...a.targets}}))}
+    let changes
+    const membershipChanged = command?.type === 'add' || command?.type === 'remove'
+    try {
+      applyCommand(room, key, command)
+      if (command.type === 'end') {
+        this.finish()
+        return Response.json({ended:true})
+      }
+      const before = encounterParts(previous), after = encounterParts(room)
+      changes = differences(before, after)
+      if (!changes.put.length && !changes.remove.length) {
+        return Response.json(wantsChanges ? {...changes, revision:previous.revision} : publicView(previous,key))
+      }
+      room.revision++
+      changes.put = changes.put.filter(([k]) => k !== 'turn')
+      changes.put.push(['turn', {round:room.round, turn:room.turn, revision:room.revision}])
+      const put = membershipChanged ? [...changes.put, ['private', privatePart(room)]] : changes.put
+      this.records.commit({put,remove:changes.remove}, Date.now())
+      this.room = room
+    } catch (e) { return reject(e.message || 'Invalid encounter change.') }
+    const patch = seat => ({...changes, revision:room.revision,
+      ...(membershipChanged && {owned:publicView(room,seat).owned})})
+    // Large additions can contain several megabytes of art. Let those clients fetch one HTTP snapshot.
+    const large = JSON.stringify(changes).length > 120000
+    for (const socket of this.ctx.getWebSockets()) {
+      try { socket.send(JSON.stringify(large ? {refresh:room.revision} : patch(socket.deserializeAttachment()))) }
+      catch { try { socket.close(1011, 'Reconnect to synchronize') } catch { /* disconnected */ } }
     }
-    return Response.json(publicView(room, key))
+    return Response.json(wantsChanges ? patch(key) : publicView(room,key))
   }
-  async alarm() { await this.ctx.storage.deleteAll() }
+  async alarm() {
+    if (!this.room) return
+    const due = (this.records.lastChange() ?? 0) + lifetime
+    if (due > Date.now()) await this.ctx.storage.setAlarm(due)
+    else this.finish()
+  }
 }
 
 async function route(request, env) {
   const url = new URL(request.url)
-  const token = request.headers.get('Authorization')?.replace(/^Bearer /, '')
+  const upgrade = request.method === 'GET' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+  const protocols = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map(v => v.trim())
+  const token = upgrade && protocols[0] === 'mutts-combat-v1' ? protocols[1] : request.headers.get('Authorization')?.replace(/^Bearer /, '')
   if (!uuid.test(token ?? '')) return reject('This device needs an encounter key.', 401)
   const create = url.pathname === '/rooms' && request.method === 'POST'
   const id = create ? crypto.randomUUID() : url.pathname.split('/')[2]
   if (!uuid.test(id ?? '') || (!create && url.pathname !== '/rooms/' + id)) return reject('Unknown encounter.', 404)
   const key = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), b => b.toString(16).padStart(2, '0')).join('')
   const room = env.ROOMS.getByName(id)
+  if (upgrade) return room.fetch(new Request('https://encounter/socket', {headers:{Upgrade:'websocket', 'X-Seat':key, 'Sec-WebSocket-Protocol':'mutts-combat-v1'}}))
   if (create) {
     const response = await room.handle(key, 'create')
     return Response.json({id, view: await response.json()}, {status: response.status})
@@ -87,7 +122,7 @@ async function route(request, env) {
   }
   let body
   try { body = JSON.parse(text + decoder.decode()) } catch { return reject('Invalid command.') }
-  return room.handle(key, 'POST', body?.revision, body?.command)
+  return room.handle(key, 'POST', body?.revision, body?.command, url.searchParams.get('changes') === '1')
 }
 
 export default {
@@ -95,6 +130,7 @@ export default {
     const origin = request.headers.get('Origin') ?? ''
     if (origin && origin !== 'https://chad-bearsmith.github.io' && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return reject('Unknown Companion origin.', 403)
     const response = request.method === 'OPTIONS' ? new Response(null, {status: 204}) : await route(request, env)
+    if (response.status === 101) return response
     const headers = new Headers(response.headers)
     headers.set('Access-Control-Allow-Origin', origin || 'https://chad-bearsmith.github.io')
     headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type')

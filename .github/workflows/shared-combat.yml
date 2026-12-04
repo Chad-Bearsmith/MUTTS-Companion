@@ -27,6 +27,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --test tools/combat/storage.test.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - name: Test GM and player seats against the deployed Worker
         run: npm run test:browser -- shared-combat.spec.ts

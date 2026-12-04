@@ -7,7 +7,9 @@ import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isId } from '@mutts/core/domain/sheet-validation'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { conditionCatalogKey, resolveCorePlay } from '../library/core'
-import { EncounterEnded, createRoom, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath } from '../shared/client'
+import { subscribeRoom, createRoom, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath } from '../shared/client'
+import { applyUpdate } from '../shared/parts'
+import type { Update } from '../shared/parts'
 import { SharedCombat } from '../shared/context'
 import { ordered, stamina } from '../shared/model'
 import type { Command, View } from '../shared/model'
@@ -58,7 +60,8 @@ function InitiativeForm({view, save, cancel, busy}: {view: View; save: (cmd: Com
 export function SharedTracker({id, segments, library, track}: {id: string; segments: string[]; library: Character[]; track: Track}) {
   const base = sharedPath + id
   const [view, setView] = useState<View | null>(null)
-  const latest = useRef(0)
+  const latest = useRef<View | null>(null)
+  const ended = useRef(false)
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -66,44 +69,37 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
   const [panel, setPanel] = useState('')
   const [copied, setCopied] = useState(false)
   const accept = useCallback((data: View) => {
-    if (latest.current <= data.revision) {
-      latest.current = data.revision
+    if (!ended.current && (latest.current?.revision ?? 0) <= data.revision) {
+      latest.current = data
       setView(data)
       rememberRoom(id)
     }
   }, [id])
-  useEffect(() => {
-    let stopped = false, reading = false
-    async function poll() {
-      if (stopped || document.hidden || reading) return
-      reading = true
-      try {
-        const result = await readRoom(id, latest.current)
-        if (!stopped) { if (result) accept(result); setConnection('') }
-      } catch (e) {
-        if (!stopped) {
-          setConnection((e as Error).message)
-          if (e instanceof EncounterEnded) { stopped = true; setView(null); forgetRoom(id) }
-        }
-      }
-      finally { reading = false }
-    }
-    void poll()
-    const timer = setInterval(poll, 3000)
-    document.addEventListener('visibilitychange', poll)
-    window.addEventListener('online', poll)
-    return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', poll); window.removeEventListener('online', poll) }
-  }, [id, accept])
+  const receive = useCallback((patch: Update) => {
+    const current = latest.current
+    if (!current) return false
+    if (patch.revision <= current.revision) return true
+    if (patch.revision !== current.revision + 1) return false
+    accept(applyUpdate(current, patch))
+    return true
+  }, [accept])
+  useEffect(() => subscribeRoom(id, {
+    revision: () => latest.current?.revision ?? 0, update: receive, snapshot: accept, status: setConnection,
+    ended: () => { ended.current = true; latest.current = null; setView(null); forgetRoom(id); setConnection('This encounter has ended or its invite link is invalid.') },
+  }), [id, accept, receive])
   async function send(command: Command) {
     if (!view || lock.current) throw new Error('Wait for the current update.')
     lock.current = true; setBusy(true); setError('')
     try {
       const data = await track(() => sendCommand(id, view.revision, command))
       if ('ended' in data) { forgetRoom(id); window.location.assign(tracker) }
-      else { accept(data); setConnection('') }
+      else if (!receive(data)) {
+        const state = await readRoom(id, latest.current?.revision ?? 0)
+        if (state) accept(state)
+      }
     } catch (e) {
       setError((e as Error).message)
-      try { const data = await readRoom(id, latest.current); if (data) accept(data) } catch { /* keep the last confirmed view */ }
+      try { const data = await readRoom(id, latest.current?.revision ?? 0); if (data) accept(data) } catch { /* keep the last confirmed view */ }
       throw e
     } finally { lock.current = false; setBusy(false) }
   }

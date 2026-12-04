@@ -2,6 +2,8 @@
 
 The Companion keeps its offline Combat Tracker in IndexedDB. Shared Combat uses one SQLite-backed Cloudflare Durable Object per invite. The room stores encounter copies of joined sheets. The sheet library is local to its device. Anyone with the invite can view the encounter and join with a Character. The host and player credentials stay in their respective browsers. End Shared Encounter removes all copies. Inactive encounters expire seven days after their last change.
 
+Visible seats receive committed changes over hibernating WebSockets. Opening a sheet or reconnecting with a missed revision fetches the current view. Turn changes, sheets, per-combatant metadata, and each entity’s play state have separate SQLite records. The first access to an older room moves its data to those records in a single transaction and preserves its invite and seat credentials.
+
 From the repository root, run `npm ci` and `npm ci --prefix tools/author` to install the workspace and the repository's pinned Wrangler CLI.
 
 ```sh

@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { EncounterStorage, privatePart } from './storage.js'
+import { encounterParts, differences, applyUpdate } from '../../apps/companion/src/shared/parts.ts'
+
+function database() {
+  const db = new DatabaseSync(':memory:')
+  const sql = {exec(statement, ...args) {
+    const rows = db.prepare(statement).all(...args)
+    return Object.assign(rows, {toArray:() => rows, one:() => rows[0]})
+  }}
+  return {sql, transactionSync(f) {
+    db.exec('BEGIN')
+    try { const value = f(); db.exec('COMMIT'); return value }
+    catch (error) { db.exec('ROLLBACK'); throw error }
+  }}
+}
+
+test('migrate an existing room once and write only changed combat sections', () => {
+  const db = database()
+  const actor = {id:'a', revision:1, targets:{}, sheet:{art:'P'.repeat(200001)},
+    play:{root:{damage:0}, independent:[{id:'child',state:{damage:1}}]}}
+  const original = {actors:[actor], turn:null, round:1, revision:19, gmKey:'private', owners:{a:'player'}, numbers:{}}
+  const sql = db.sql
+  sql.exec('CREATE TABLE parts(n INTEGER PRIMARY KEY, body TEXT)')
+  sql.exec('CREATE TABLE version(rev INTEGER)')
+  const text = JSON.stringify(original)
+  sql.exec('INSERT INTO parts VALUES(0,?),(100000,?)',text.slice(0,100000),text.slice(100000))
+  sql.exec('INSERT INTO version VALUES(19)')
+  const records = new EncounterStorage(db)
+  assert.deepEqual(records.load(), original)
+  assert.deepEqual(new EncounterStorage(db).load(),original)
+  assert.equal(records.lastChange(), null)
+  sql.exec('CREATE TABLE writes(name TEXT)')
+  for (const [op, row] of [['INSERT','NEW'],['UPDATE','NEW'],['DELETE','OLD']]) {
+    sql.exec('CREATE TRIGGER watch' + op + ' AFTER ' + op + ' ON sections BEGIN INSERT INTO writes VALUES(' + row + '.name); END')
+  }
+  const touched = () => sql.exec('SELECT name FROM writes').map(r => r.name).sort()
+  const turn = {...original, turn:'a',revision:20}
+  records.commit(differences(encounterParts(original),encounterParts(turn)),400)
+  assert.deepEqual(touched(),['turn'])
+  assert.equal(records.lastChange(),400)
+  sql.exec('DELETE FROM writes')
+  const next = structuredClone(turn)
+  next.revision++
+  next.actors[0].revision++
+  next.actors[0].play.independent[0].state.damage++
+  const change = differences(encounterParts(turn),encounterParts(next))
+  records.commit(change,600)
+  assert.deepEqual(touched(),['a/child','a/info','turn'])
+  const {gmKey, numbers, owners, ...publicTurn} = turn
+  const view = applyUpdate({...publicTurn,gm:false,owned:['a']}, {...change, revision:21})
+  assert.deepEqual(view.actors,next.actors)
+  assert.deepEqual(view.owned,['a'])
+  assert.ok(!JSON.stringify(change).includes('private'))
+  assert.deepEqual(new EncounterStorage(db).load(),next)
+  assert.throws(() => records.commit({remove:['private'],put:[['bad','x'.repeat(6*1024*1024)]]},700), /storage is full/)
+  assert.deepEqual(new EncounterStorage(db).load(),next)
+  assert.deepEqual(privatePart(next),{gmKey,owners,numbers})
+  records.clear()
+  assert.equal(new EncounterStorage(db).load(),null)
+})
