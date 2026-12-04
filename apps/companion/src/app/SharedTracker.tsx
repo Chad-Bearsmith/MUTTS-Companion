@@ -71,8 +71,6 @@ export function TrackerHeader({track, canAdd, panel, onPanel}: {
   }
   return <>
     <header className="page-heading tracker-header"><h2>Combat Tracker</h2>
-      <button className="primary-button" disabled={!canAdd} aria-expanded={panel === 'enemies'}
-        onClick={() => { setError(''); onPanel(panel === 'enemies' ? null : 'enemies') }}>+ Add Enemies</button>
       <div className="encounter-actions">{room ?
         <button type="button" className="secondary-button" onClick={() => { window.location.hash = sharedPath + room }}>Resume Encounter</button> :
         <>
@@ -80,6 +78,8 @@ export function TrackerHeader({track, canAdd, panel, onPanel}: {
           <button type="button" className="secondary-button" ref={joinButton} disabled={hosting}
             aria-expanded={panel === 'join'} onClick={() => { setError(''); onPanel(panel === 'join' ? null : 'join') }}>Join Encounter</button>
         </>}
+        <button className="primary-button" disabled={!canAdd} aria-expanded={panel === 'enemies'}
+          onClick={() => { setError(''); onPanel(panel === 'enemies' ? null : 'enemies') }}>Add Enemies</button>
       </div>
     </header>
     {panel === 'join' && !room && <form className="panel sheet-fields encounter-join" aria-label="Join Encounter" onSubmit={join}
@@ -182,10 +182,12 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
             await send({type:'play', id:actor.id, play:change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!))})
           }} /></SharedCombat.Provider> : <p>This combat sheet is unavailable to this seat.</p> :
     <>
-      <header className="page-heading"><h2>Combat Tracker</h2><div className="shared-actions">
-        {view.gm && <button className="secondary-button" onClick={() => toggle('invite')}>Invite Players</button>}
-        {view.gm && <button className="primary-button" onClick={() => toggle('enemy')}>+ Add Enemies</button>}
-        {!view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType)) && <button className="secondary-button" onClick={() => toggle('character')}>Join with Character</button>}
+      <header className="page-heading tracker-header"><h2>Combat Tracker</h2><div className="encounter-actions">
+        {view.gm ? <>
+          <button className="secondary-button" onClick={() => toggle('invite')}>Invite Players</button>
+          <button className="primary-button" onClick={() => toggle('enemy')}>Add Enemies</button>
+        </> : !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType)) &&
+          <button className="secondary-button" onClick={() => toggle('character')}>Join</button>}
       </div></header>
       {panel === 'invite' && <div className="panel shared-actions"><label>Player Invite Link<input readOnly value={location.href.split('#')[0] + base} onFocus={e => e.currentTarget.select()} /></label>
         <button className="secondary-button" onClick={async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0] + base); setCopied(true) }

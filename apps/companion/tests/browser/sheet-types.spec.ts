@@ -102,7 +102,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(first.getByText('Defeat Threshold 180')).toBeVisible()
   await first.getByRole('button', { name: 'Increase Damage Value' }).click()
   await expect(first.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
-  await page.getByRole('button', { name: '+ Add Enemies' }).click()
+  await page.getByRole('button', { name: 'Add Enemies' }).click()
   const picker = page.getByRole('combobox', { name: 'Enemy Sheet' })
   const quantity = page.getByLabel('Quantity')
   for (const width of [320, 1080]) {

@@ -513,11 +513,13 @@ p { line-height: 1.5; }
 
 .combat-tracker .tracker-header { align-items: center; flex-wrap: wrap; }
 .tracker-header h2 { flex: 1; }
+.tracker-header .encounter-actions { margin-inline-start: auto; justify-content: flex-end; }
 .encounter-actions { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.tracker-header .encounter-actions:empty { display: none; }
 .encounter-join { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; margin-bottom: 1rem; }
 .encounter-join label { display: grid; gap: .25rem; flex: 1 1 14rem; min-width: 0; }
 .encounter-join input { width: 100%; min-height: 44px; }
 @media (max-width: 38rem) {
   .tracker-header .encounter-actions .secondary-button { font-size: .875rem; padding-inline: .6rem; }
-  .tracker-header .encounter-actions { width: 100%; justify-content: flex-end; }
+  .tracker-header .encounter-actions { width: 100%; }
 }
