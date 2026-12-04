@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.38 shares the Companion Reference layout and its offline **Changelog**. Open **Journal → Open MUTTS SRD → Reference → Changelog** to compare editions or jump to a changed rule. Published SRD history and reader changes ship through the Foundry release workflow. A GM or server administrator installs the new system version in Foundry Setup.
+
 Version 0.15.36 adds one-point decrease and increase buttons to the Build Points and Flaw Points fields, including subordinate editors. Save Changes commits the draft.
 
 Version 0.15.33 places **Open MUTTS SRD** directly below Journal search. It stays visible while you scroll or filter entries.

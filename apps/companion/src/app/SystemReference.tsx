@@ -26,6 +26,16 @@ export function ReferenceTabs({ page, params }: { page: typeof systemPages[numbe
   )
 }
 
+// Both the Companion and the embedded Foundry reader use this reference layout.
+export function ReferenceDesk({ page, params }: { page: typeof systemPages[number]['href']; params: URLSearchParams }) {
+  return <>
+    <div className="section-band app-desk desktop-page"><ReferenceTabs page={page} params={params} /></div>
+    <main aria-label="Reference" className="layout app-desk desktop-page desktop-inset">
+      <SystemReference key={page + '?' + params} page={page} params={params} entry={params.get('entry') ?? undefined} />
+    </main>
+  </>
+}
+
 export function SystemReference({ page, entry, params }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] }) {
   useReferenceScroll(page + (params.size ? '?' + params : ''))
   useEffect(() => {

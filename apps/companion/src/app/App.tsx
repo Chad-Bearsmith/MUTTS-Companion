@@ -22,7 +22,7 @@ import { restoreBackup } from '../storage/backup-library'
 import { CharacterActions } from './CharacterActions'
 import { AddToCombat, CombatTracker, combatHref } from './CombatTracker'
 import { PlaySheet } from './PlaySheet'
-import { ReferenceTabs, SystemReference, systemPages } from './SystemReference'
+import { ReferenceDesk, systemPages } from './SystemReference'
 import { BuildLoadBoundary } from './BuildLoadBoundary'
 import { useCompanionRoute } from './use-companion-route'
 import { OfflineStatus } from './OfflineStatus'
@@ -298,14 +298,8 @@ export function App() {
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
-      {(systemPage || libraryTabs) && (
-        <div className="section-band app-desk desktop-page">
-          {systemPage ? <ReferenceTabs page={systemPage} params={params} /> : libraryTabs}
-        </div>
-      )}
-      {systemPage && <main aria-label="Reference" className="layout app-desk desktop-page desktop-inset">
-        <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} />
-      </main>}
+      {libraryTabs && <div className="section-band app-desk desktop-page">{libraryTabs}</div>}
+      {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
       <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && (isIndependentRoute || !canOpen) && (

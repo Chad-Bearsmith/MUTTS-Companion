@@ -5,6 +5,8 @@ on:
     paths:
       - 'apps/foundry/**'
       - 'packages/**'
+      - 'apps/companion/src/**'
+      - 'apps/companion/config/changelog.ts'
       - 'apps/companion/tests/fixtures/backups/**'
       - 'package*.json'
       - 'eslint.config.mjs'
@@ -26,11 +28,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
+          fetch-depth: 0  # Build the same published edition history as Companion.
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
-      - name: Test and publish shared rule changes
+      - name: Test and publish shared rules and reader changes
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'
@@ -43,15 +46,18 @@ jobs:
             npx --no-install eslint apps/foundry packages
             npm run typecheck --workspace @mutts/core --workspace @mutts/foundry
             npm test --workspace @mutts/core --workspace @mutts/foundry
-            node apps/foundry/scripts/shared-release.mjs
             npm run build:foundry
+            node apps/foundry/scripts/shared-release.mjs
             version=$(node -p "require('./apps/foundry/public/system.json').version")
             archive="mutts-$version.zip"
             if git diff --quiet -- apps/foundry/public/system.json; then break; fi
+            # Repackage the tested build with the new system version.
+            cp apps/foundry/public/system.json apps/foundry/dist/system.json
+            (cd apps/foundry && node package.mjs)
             cp "apps/foundry/artifacts/$archive" "apps/foundry/releases/$archive"
             unzip -tq "apps/foundry/releases/$archive"
             git add README.md package-lock.json apps/foundry/package.json apps/foundry/public/system.json apps/foundry/releases/shared-rules.json "apps/foundry/releases/$archive"
-            git commit -m "Publish Foundry $version with updated shared rules"
+            git commit -m "Publish Foundry $version with updated rules or reader"
             if git push origin HEAD:main; then break; fi
             if [[ $attempt == 3 ]]; then exit 1; fi
           done

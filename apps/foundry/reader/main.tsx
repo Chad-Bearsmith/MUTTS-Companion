@@ -4,7 +4,7 @@ import '../../companion/src/styles.css'
 import '../../companion/src/app/sheet.css'
 import '../../companion/src/app/workspace.css'
 import { SheetIcon } from '../../companion/src/app/SheetIcon'
-import { SystemReference, systemPages } from '../../companion/src/app/SystemReference'
+import { ReferenceDesk, systemPages } from '../../companion/src/app/SystemReference'
 import SrdReader from '../../companion/src/app/SrdReader'
 
 function subscribe(navigate: () => void) {
@@ -21,16 +21,15 @@ function Reader() {
   const book = catalog ? (origin ? '#/srd/' + origin : '#/srd') : hash
 
   return <>
-    <nav className="app-nav" aria-label="MUTTS SRD">
-      <div className="desktop-page desktop-inset">
-        <a href="#/system" aria-current={catalog ? 'location' : undefined}><SheetIcon name="Search" />Reference</a>
-        <a href={book} aria-current={catalog ? undefined : 'location'}><SheetIcon name="Expertise" />Rulebook</a>
-      </div>
-    </nav>
-    {catalog ? <main className="layout app-desk desktop-page desktop-inset">
-      <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
-      <SystemReference key={hash} page={catalog.href} params={params} entry={params.get('entry') ?? undefined} />
-    </main> : <SrdReader hash={hash} />}
+    <header className="site-header desktop-page">
+      <nav className="app-nav" aria-label="MUTTS SRD">
+        <div className="desktop-inset">
+          <a href="#/system" aria-current={catalog ? 'location' : undefined}><SheetIcon name="Search" />Reference</a>
+          <a href={book} aria-current={catalog ? undefined : 'location'}><SheetIcon name="Expertise" />Rulebook</a>
+        </div>
+      </nav>
+    </header>
+    {catalog ? <ReferenceDesk page={catalog.href} params={params} /> : <SrdReader hash={hash} />}
   </>
 }
 
