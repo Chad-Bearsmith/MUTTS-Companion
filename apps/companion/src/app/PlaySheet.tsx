@@ -49,6 +49,40 @@ function TagDetails({ tags, label }: { tags: ManualTag[]; label: string }) {
   )
 }
 
+function TagRules({ tags, label, listLabel }: { tags: ManualTag[]; label?: string; listLabel: string }) {
+  if (!tags.length) return null
+  return <details className="skill-rule-fold">
+    <summary>{label ?? 'Tag Rules'}</summary>
+    <TagDetails tags={tags} label={label ?? listLabel} />
+  </details>
+}
+
+function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, children }: {
+  entry: { id: string; name: string }
+  label: string
+  condition?: string
+  tags: ManualTag[]
+  stat: number | null
+  statLabel: string
+  mark?: ReactNode
+  children: ReactNode
+}) {
+  const conditionId = condition ? 'condition-' + entry.id : undefined
+  return <div className="skill-heading skill-heading-card">
+    {mark}
+    <details className="sheet-item" id={'play-entry-' + entry.id}>
+      <summary aria-describedby={conditionId} aria-label={label}>
+        <span className="entry-title">{entry.name}
+          {condition && <small className="passive-condition" id={conditionId}>{condition}</small>}
+          <span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span>
+        </span>
+        <span className="entry-stat">{stat ?? '—'}<small>{statLabel}</small></span>
+      </summary>
+      <div className="compact-skill-body">{children}</div>
+    </details>
+  </div>
+}
+
 function ModifierNotes({ value }: { value: ModifiedTotal }) {
   if (!value.modifiers.length) return null
   return <ul className="reference-rules modifier-notes">
@@ -117,8 +151,7 @@ function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
         <ModifierNotes value={modifiers} />
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
-      tags: (label) => tags.length > 0 && <details className="skill-rule-fold"><summary>{label ?? 'Tag Rules'}</summary>
-        <TagDetails tags={tags} label={label ?? 'Skill Tags'} /></details>,
+      tags: (label) => <TagRules tags={tags} label={label} listLabel="Skill Tags" />,
     }} defaults={(draw) => <>
       <div className="skill-fact-line">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
       {draw('description')}{draw('tags')}
@@ -240,26 +273,21 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <div className="skill-heading skill-heading-card">
-                      {!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}
-                      <details className="sheet-item" id={'play-entry-' + skill.id}>
-                        <summary aria-describedby={condition ? 'condition-' + skill.id : undefined} aria-label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}>
-                          <span className="entry-title">{skill.name}{condition && <small className="passive-condition" id={'condition-' + skill.id}>{condition}</small>}<span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
-                          <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
-                        </summary>
-                        <div className="compact-skill-body">
-                        <SkillUse enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
-                        {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
-                        <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
-                        <div className="sheet-fields skill-actions">
-                          {entryFields(skill.id)}
-                          {!cost.result && (values.total !== null || values.magnitude !== null) &&
-                            <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
-                          {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
-                        </div>
-                        </div>
-                      </details>
-                    </div>
+                    <PlayEntryCard entry={skill} tags={tags} condition={condition}
+                      label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
+                      stat={skill.function === 'Passive' ? values.magnitude : shown}
+                      statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
+                      mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
+                      <SkillUse enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
+                      {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
+                      <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
+                      <div className="sheet-fields skill-actions">
+                        {entryFields(skill.id)}
+                        {!cost.result && (values.total !== null || values.magnitude !== null) &&
+                          <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
+                        {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
+                      </div>
+                    </PlayEntryCard>
                     {skill.function === 'Independent' && (
                       <a className="secondary-button action-link independent-link" href={`${path ?? '#/character/' + character.id}/independent/${skill.id}`}>
                         Open {skill.name} Sheet
@@ -287,14 +315,14 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           const cost = flawCost(coreReference, flaw)
           const condition = conditionSummaries.get(flaw.id)
           const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
+          const allTags = flaw.bane ? [...tags, flaw.bane] : tags
           return (
-            <details className="sheet-item" key={flaw.id} id={'play-entry-' + flaw.id}>
-              <summary className="ledger-summary" aria-describedby={condition ? 'condition-' + flaw.id : undefined} aria-label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
-                <span className="ledger-name"><b>{flaw.name}</b>{condition && <small className="passive-condition" id={'condition-' + flaw.id}>{condition}</small>}<span className="tag-chips">{[...tags, ...(flaw.bane ? [flaw.bane] : [])].map(tag =>
-                  <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
-                <span className="entry-stat">{magnitude ?? '—'}<small>Static Mag.</small></span>
-              </summary>
-              <div className="sheet-fields">
+            <PlayEntryCard key={flaw.id} entry={flaw} tags={allTags} condition={condition} stat={magnitude} statLabel="Static Mag."
+              label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
+              {path && !temporary && <div className="skill-use-tools">
+                <a className="secondary-button skill-edit" aria-label="Edit Flaw" href={path + '/build/' + flaw.id}>Edit</a>
+              </div>}
+              <div className="skill-facts">
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
                   function: (label) => <p>{label ?? 'Function'} <strong>Flaw</strong></p>,
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
@@ -302,17 +330,16 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
                   tags: (label) => <>
                     {!flaw.bane && <p>No Bane Tag entered.</p>}
-                    <TagDetails tags={flaw.bane ? [...tags, flaw.bane] : tags} label={label ?? 'Flaw Tags'} />
+                    <TagRules tags={allTags} label={label} listLabel="Flaw Tags" />
                   </>,
                 }} defaults={(draw) => <>
-                  <div className="sheet-grid">{draw('function')}{draw('points')}{draw('magnitude')}</div>
+                  <div className="skill-fact-line">{draw('function')}{draw('points')}{draw('magnitude')}</div>
                   {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
                   {draw('description')}{draw('tags')}
                 </>} />
-                {entryFields(flaw.id)}
-                {path && !temporary && <a className="secondary-button" href={path + '/build/' + flaw.id}>Edit Flaw</a>}
               </div>
-            </details>
+              {entryFields(flaw.id)}
+            </PlayEntryCard>
           )
         })}
       </section>

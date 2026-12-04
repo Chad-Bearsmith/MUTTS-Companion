@@ -169,6 +169,9 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(current).toHaveValue('6')
   await page.getByRole('link', { name: 'Flaws', exact: true }).click()
   await flaws.getByLabel(/Sluggish \[Flaw\] – Magnitude 5/).click()
+  await expect(flaws.getByRole('link', { name: 'Edit Flaw' })).toHaveText('Edit')
+  await expect(flaws.getByRole('list', { name: 'Flaw Tags' })).toBeHidden()
+  await flaws.getByText('Tag Rules', { exact: true }).filter({ visible: true }).click()
   await expect(flaws.getByRole('list', { name: 'Flaw Tags' })).toContainText('This Flaw applies Hinder Initiative')
 
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
