@@ -5,8 +5,22 @@ const endpoint = import.meta.env.VITE_COMBAT_API ?? 'https://mutts-combat.neckbe
 export const sharedPath = '#/library/combat/shared/'
 const remembered = 'mutts.shared-combat.room'
 export function recentRoom() { return localStorage.getItem(remembered) ?? '' }
-export function rememberRoom(id: string) { localStorage.setItem(remembered, id) }
-export function forgetRoom(id: string) { if (recentRoom() === id) localStorage.removeItem(remembered) }
+export function watchRecentRoom(changed: () => void) {
+  const storage = (event: StorageEvent) => { if (event.key === remembered || event.key === null) changed() }
+  window.addEventListener('storage', storage)
+  window.addEventListener(remembered, changed)
+  return () => { window.removeEventListener('storage', storage); window.removeEventListener(remembered, changed) }
+}
+export function rememberRoom(id: string) {
+  if (recentRoom() === id) return
+  localStorage.setItem(remembered, id)
+  window.dispatchEvent(new Event(remembered))
+}
+export function forgetRoom(id: string) {
+  if (recentRoom() !== id) return
+  localStorage.removeItem(remembered)
+  window.dispatchEvent(new Event(remembered))
+}
 function token() {
   const key = 'mutts.shared-combat.seat'
   let value = localStorage.getItem(key)

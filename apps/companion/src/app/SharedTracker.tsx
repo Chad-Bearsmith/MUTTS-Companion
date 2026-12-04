@@ -1,48 +1,96 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { emptySheet } from '@mutts/core/domain/sheet'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isId } from '@mutts/core/domain/sheet-validation'
-import { effectiveThresholds, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
-import { conditionCatalogKey, resolveCorePlay } from '../library/core'
-import { subscribeRoom, createRoom, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath } from '../shared/client'
+import { resolveCorePlay } from '../library/core'
+import { subscribeRoom, createRoom, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath, watchRecentRoom } from '../shared/client'
 import { applyUpdate } from '../shared/parts'
 import type { Update } from '../shared/parts'
 import { SharedCombat } from '../shared/context'
 import { ordered, stamina } from '../shared/model'
 import type { Command, View } from '../shared/model'
 import { PlaySheet } from './PlaySheet'
-import { SheetThumbnail } from './SheetThumbnail'
+import { CombatRow } from './CombatRow'
 import { confirmAction } from './confirm-action'
 import { alphabetical } from './alphabetical'
-import { PlayNumber, stepValue } from './PlayNumber'
 
 const tracker = '#/library/combat'
 type Track = <T>(operation: () => Promise<T>) => Promise<T>
-export function SharedEntry({track}: {track: Track}) {
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+export type TrackerPanel = 'enemies' | 'join' | null
+export function TrackerHeader({track, canAdd, panel, onPanel}: {
+  track: Track; canAdd: boolean; panel: TrackerPanel; onPanel: (panel: TrackerPanel) => void
+}) {
+  const [hosting, setHosting] = useState(false)
   const [error, setError] = useState('')
-  const previous = recentRoom()
-  return <div className="shared-entry"><button className="secondary-button" onClick={() => setOpen(!open)} aria-expanded={open}>Shared Combat</button>
-    {open && <section className="panel sheet-fields" aria-label="Shared Combat">
-      {previous && <a className="secondary-button" href={sharedPath + previous}>Resume Encounter</a>}
-      <button disabled={busy} className="primary-button" onClick={async () => {
-        setBusy(true); setError('')
-        try { location.hash = sharedPath + await track(createRoom) }
-        catch (e) { setError((e as Error).message) } finally { setBusy(false) }
-      }}>Host Encounter</button>
-      <form className="shared-actions" onSubmit={e => {
-        e.preventDefault()
-        const value = String(new FormData(e.currentTarget).get('room')).trim()
-        const id = value.includes(sharedPath) ? value.split(sharedPath)[1]?.split('/')[0] : value
-        if (isId(id)) location.hash = sharedPath + id
-        else setError('Enter a valid encounter link or code.')
-      }}><label>Encounter Link or Code<input name="room" required /></label><button className="secondary-button">Join Encounter</button></form>
-      {error && <p role="alert">{error}</p>}
-    </section>}</div>
+  const joinButton = useRef<HTMLButtonElement>(null)
+  const room = useSyncExternalStore(watchRecentRoom, recentRoom)
+  useEffect(() => {
+    if (!room) return
+    // The older bookmark could also refer to a room this browser only viewed.
+    let revision = 0, gm = false
+    return subscribeRoom(room, {
+      revision: () => revision,
+      snapshot: view => {
+        revision = view.revision
+        gm = view.gm
+        if (!gm && !view.owned.length) forgetRoom(room)
+      },
+      update: patch => {
+        if (!revision || patch.revision !== revision + 1) return false
+        revision = patch.revision
+        if (!gm && patch.owned?.length === 0) forgetRoom(room)
+        return true
+      },
+      // A disconnected seat can resume when it comes back online.
+      status: () => {}, ended: () => forgetRoom(room),
+    })
+  }, [room])
+  function cancelJoin() {
+    onPanel(null)
+    setError('')
+    joinButton.current?.focus()
+  }
+  async function host() {
+    if (hosting || recentRoom()) return
+    setHosting(true)
+    setError('')
+    onPanel(null)
+    try { window.location.hash = sharedPath + await track(createRoom) }
+    catch (e) { setError((e as Error).message) } finally { setHosting(false) }
+  }
+  function join(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (recentRoom()) return
+    const value = String(new FormData(e.currentTarget).get('room')).trim()
+    const id = value.includes(sharedPath) ? value.split(sharedPath)[1]?.split('/')[0] : value
+    if (isId(id)) window.location.hash = sharedPath + id
+    else setError('Enter a valid encounter link or code.')
+  }
+  return <>
+    <header className="page-heading tracker-header"><h2>Combat Tracker</h2>
+      <button className="primary-button" disabled={!canAdd} aria-expanded={panel === 'enemies'}
+        onClick={() => { setError(''); onPanel(panel === 'enemies' ? null : 'enemies') }}>+ Add Enemies</button>
+      <div className="encounter-actions">{room ?
+        <button type="button" className="secondary-button" onClick={() => { window.location.hash = sharedPath + room }}>Resume Encounter</button> :
+        <>
+          <button type="button" className="secondary-button" disabled={hosting} onClick={host}>Host Encounter</button>
+          <button type="button" className="secondary-button" ref={joinButton} disabled={hosting}
+            aria-expanded={panel === 'join'} onClick={() => { setError(''); onPanel(panel === 'join' ? null : 'join') }}>Join Encounter</button>
+        </>}
+      </div>
+    </header>
+    {panel === 'join' && !room && <form className="panel sheet-fields encounter-join" aria-label="Join Encounter" onSubmit={join}
+      onKeyDown={e => { if (e.key === 'Escape') cancelJoin() }}>
+      <label>Encounter Link or Code<input name="room" autoFocus required autoCapitalize="none" spellCheck={false}
+        onChange={() => setError('')} /></label>
+      <div className="encounter-actions"><button className="primary-button">Join</button>
+        <button type="button" className="secondary-button" onClick={cancelJoin}>Cancel</button></div>
+    </form>}
+    {error && <p className="notice" role="alert">{error}</p>}
+  </>
 }
 
 function InitiativeForm({view, save, cancel, busy}: {view: View; save: (cmd: Command) => Promise<void>; cancel: () => void; busy: boolean}) {
@@ -70,9 +118,11 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
   const [copied, setCopied] = useState(false)
   const accept = useCallback((data: View) => {
     if (!ended.current && (latest.current?.revision ?? 0) <= data.revision) {
+      const wasMember = latest.current?.gm || latest.current?.owned.length
       latest.current = data
       setView(data)
-      rememberRoom(id)
+      if (!data.gm && !data.owned.length) forgetRoom(id)
+      else if (!wasMember) rememberRoom(id)
     }
   }, [id])
   const receive = useCallback((patch: Update) => {
@@ -154,21 +204,12 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
       {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} view={view} save={send} busy={busy} cancel={() => setPanel('')} />}
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
-        const stat = (id: 'health' | 'stamina') => modifiedTotal(sheetUniversalTotal(a.sheet!, id), {id, universal:true}, a.play!.root.effects, conditionCatalogKey)
-        const limits = effectiveThresholds(a.play!.root, stat('health'), stat('stamina'), a.sheet, 'display')
-        const name = <><SheetThumbnail name={a.name} art={a.sheet?.art}/><span>{a.name}<small>{isEnemy(a.sheet?.sheetType) ? 'Enemy' : 'Character'}{a.play?.root.defeated ? ' · Defeated' : ''}</small></span></>
-        return <article key={a.id} className="shared-row" data-current={a.id === view.turn || undefined}>
-          <strong aria-label={'Initiative ' + a.initiative} title={'Stamina ' + stamina(a)}>{a.initiative}</strong>
-          {owned ? <a className="combat-name" href={base + '/' + a.id}>{name}</a> : <div className="combat-name">{name}</div>}
-          {owned && isEnemy(a.sheet?.sheetType) ? <PlayNumber label="Damage Value" value={a.play!.root.damage} disabled={busy}
-            onChange={n => void send({type:'play', id:a.id, play:{...a.play!, root:{...a.play!.root, damage:n}}}).catch(() => {})}
-            onStep={d => void send({type:'play', id:a.id, play:{...a.play!, root:{...a.play!.root, damage:stepValue(a.play!.root.damage,d)}}}).catch(() => {})}/> :
-            <small>Damage <b>{a.play?.root.damage ?? 0}</b></small>}
-          <small aria-label="Action Points and Threshold">AP <b>{a.play?.root.ap ?? 0} / {limits.ap ?? '—'}</b></small>
-          {owned && <button className="secondary-button" disabled={busy} aria-label={'Remove ' + a.name} onClick={async () => {
+        return <CombatRow key={a.id} row={a} href={owned ? base + '/' + a.id : undefined} busy={busy}
+          initiative={{value:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
+          change={owned ? change => send({type:'play', id:a.id, play:change(a.play ?? emptyPlay())}) : undefined}
+          onRemove={owned ? async () => {
             if (await confirmAction('Remove', 'Remove ' + a.name + ' from this encounter?')) void send({type:'remove',id:a.id}).catch(() => {})
-          }}>Remove</button>}
-        </article>
+          } : undefined} />
       })}
       {view.gm && <footer className="sheet-footer"><button className="secondary-button" disabled={busy} onClick={async () => {
         if (await confirmAction('End Shared Encounter','End combat for everyone and remove all encounter copies?')) void send({type:'end'}).catch(() => {})
