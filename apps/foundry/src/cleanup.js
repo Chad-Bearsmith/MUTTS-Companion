@@ -1,7 +1,7 @@
 // Build 370 commits the Actor, embedded Items, effects and result card in one database batch.
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { syncAutomaticPlay } from '@mutts/core/library/automatic-play'
-import { completeCleanup, improvementPlan, sessionScopes } from './progression.js'
+import { completeCleanup, improvementPlan, selectedTraining, trainingOptions, sessionScopes } from './progression.js'
 import { actorSource, catalog, effectSource, readEffects, readItem, reference } from './exchange.ts'
 import { actorBackup } from './play.js'
 import { improvementResult } from './dice.ts'
@@ -41,10 +41,11 @@ export function effectOperations(doc,effects,clearStatus) {
     ...(pending.size?[{...options,action:'create',data:[...pending.values()]}]:[])]
 }
 
-function resultCard(actor,results,plan){
+function resultCard(actor,results,plan,cost,wealth){
   const node=el('article');node.className='mutts-chat'
   node.innerHTML=`<small class="mc-kind">End Session</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
-    results.map(r=>`<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${r.outcome}</strong><small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`).join('')+
+    (cost?`<small>Training · ${cost}¤ spent · Wealth ${wealth} → ${wealth-cost}</small>`:'')+
+    results.map(r=>`<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${r.outcome}</strong>${r.price?`<small>Training · ${r.price}¤</small>`:''}<small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`).join('')+
     plan.filter(r=>r.skip).map(r=>`<small>${esc(r.label)} · ${r.skip}</small>`).join('')+
     `<small>${results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.'}</small>`
   return node.outerHTML
@@ -100,13 +101,17 @@ export function prepareCleanup(actor,session=false){
   const enemy=actor.type==='enemy'
   const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
   const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
-  async function apply(){
+  async function apply(training=new Set()){
     const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}
     verify()
     // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
     const next=globalThis.structuredClone(record)
     const nextScopes=sessionScopes(next.sheet,next.play)
     const pending=session?improvementPlan(next.sheet,next.play,nextScopes):[]
+    const {selected,cost}=session && training.size?selectedTraining(next,training):{selected:[],cost:0}
+    pending.push(...selected)
+    if(pending.some(row=>row.problem))throw new Error('Review the marked Skills before ending the session.')
+    if(cost)next.play.wealth-=cost
     const results=[],rolls=[]
     for(const row of pending.filter(r=>!r.skip)){
       const roll=await new globalThis.Roll('1d100').evaluate()
@@ -119,7 +124,7 @@ export function prepareCleanup(actor,session=false){
       // Two clients confirming the same session share a message identity.
       const hash=await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(actor.uuid+'/'+revision))
       const id=Array.from(new Uint8Array(hash).slice(0,8),n=>n.toString(16).padStart(2,'0')).join('')
-      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,pending),rolls}]})
+      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,pending,cost,record.play.wealth),rolls}]})
     }
     verify()
     completeCleanup(next.play,nextScopes,session,results,enemy)
@@ -158,24 +163,48 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   }
   other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
     sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))
+  const training=new Set()
+  const confirm=button(label,async()=>{
+    await apply(new Set(training))
+    dialog.close('confirmed')
+  })
+  confirm.disabled=plan.some(r=>r.problem)
   if(session){
+    const options=trainingOptions(record.sheet,record.play)
+    const panel=el('details'),summary=el('summary','Train Skills'),balance=record.play.wealth??0
+    panel.className='session-training'
+    const choices=el('div');choices.className='training-options'
+    panel.append(summary,choices)
+    const total=el('small')
+    total.setAttribute('aria-live','polite')
+    function refresh(){
+      const cost=options.reduce((sum,row)=>sum+(training.has(row.key)?row.price:0),0)
+      summary.textContent=training.size?'Train Skills · '+training.size+' Selected':'Train Skills'
+      total.textContent='Training '+cost+'¤ · Wealth '+balance+' → '+(balance-cost)+(balance<cost?' · Insufficient Wealth':'')
+      confirm.disabled=cost>balance || !Number.isSafeInteger(cost) || plan.some(r=>r.problem)
+    }
+    for(const row of options){
+      const line=el('label'),check=el('input')
+      check.type='checkbox';check.disabled=row.problem || row.price===null
+      check.onchange=()=>{if(check.checked)training.add(row.key);else training.delete(row.key);refresh()}
+      line.append(check,el('span',row.label),el('b',check.disabled?'Review BP':row.price+'¤'))
+      choices.append(line)
+    }
+    if(!options.length)panel.append(el('small','No Skills available for Training.'))
+    refresh()
+    other.append(panel,total)
     const heading=el('h3','Skill Improvement');heading.className='session-heading'
-    other.append(heading,el('p','Session counters reset. Each pending Skill rolls once against its unmodified total. Finish any Training before confirming.'))
+    other.append(heading,el('p','Session counters reset. Each pending Skill rolls once against its unmodified total. Selected Training Skills roll with the marked Skills.'))
     for(const row of plan){
       const line=el('div');line.className='pool';line.append(el('span',row.label))
       if(row.problem)line.append(button('Review Build',()=>correctBuild(actor,row,dialog)))
       else line.append(el('b',row.skip??'Roll against '+row.target))
       other.append(line)
     }
-    if(!plan.length)other.append(el('small','No Skills marked for Improvement.'))
+    if(!plan.length)other.append(el('small','No Skills previously marked.'))
     if(plan.some(row=>row.problem))other.append(el('p','Review the indicated BP and Tag costs, then reopen End Session.'))
   }
 
-  const confirm=button(label,async()=>{
-    await apply()
-    dialog.close('confirmed')
-  })
-  confirm.disabled=plan.some(r=>r.problem)
   confirm.className='primary'
   const actions=el('div');actions.className='actions';actions.append(button('Cancel',()=>dialog.close()),confirm);dialog.append(actions)
   return showDialog(dialog)

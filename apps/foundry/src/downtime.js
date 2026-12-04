@@ -21,7 +21,7 @@ const resets=entry=>entry?.tags.some(t=>findLinkedTag(reference,t)?.id==='indepe
 
 function line(parent,label,value){
   const row=el('div')
-  row.className='pool'
+  row.className='pool mc-line'
   row.append(el('span',label),el('b',value))
   parent.append(row)
 }
@@ -32,7 +32,8 @@ function restHealth(record,state,entry){
     ...adjusted(base,{id:'health',universal:true,tags:entry.tags},state.effects)}
 }
 function requireAccess(actor){
-  if(!actor?.isOwner)throw new Error('Only an owner or GM can record downtime.')
+  if(actor?.type!=='character')throw new Error('Downtime is available on Character sheets.')
+  if(!actor.isOwner)throw new Error('Only an owner or GM can record downtime.')
 }
 function snapshot(actor,record=actorBackup(actor).characters[0]){
   return JSON.stringify([actor.getFlag('mutts','downtimeRevision'),record])
@@ -42,7 +43,7 @@ function statusCard(title,name,detail){
   card.className='mutts-chat'
   const heading=el('h3',title)
   heading.className='mc-title'
-  card.append(el('small',name+' · Downtime'),heading,el('p',detail))
+  card.append(el('small',name+' · Downtime'),heading,typeof detail==='string'?el('p',detail):detail.cloneNode(true))
   return card.outerHTML
 }
 
@@ -57,19 +58,16 @@ export function downtimeDialog(actor,action){
     const entry=doc===actor?undefined:readItem(doc).entry
     return {doc,entry,state:entityPlay(original.play,entry?.id),live:entityPlay(live.play,entry?.id),skip:resets(entry)}
   })
-  const root=pools[0], markedId=actor.getFlag('mutts','missedRestSource')
-  let interval
   const planned=new Map()
-  if(resting){
-    for(const pool of pools){
-      if(pool.skip)continue
-      const effects=restedEffects(pool.state.effects,pool.live.effects)
-      planned.set(pool.entry?.id,effects)
+  for(const pool of pools){
+    if(pool.skip)continue
+    const {doc,entry,state,live}=pool
+    if(resting)planned.set(entry?.id,restedEffects(state.effects,live.effects))
+    else{
+      pool.interval=missedInterval(state.effects,live.effects,doc.getFlag('mutts','missedRestSource'))
+      const {prior,next}=pool.interval
+      planned.set(entry?.id,[...state.effects.filter(e=>e!==prior),next])
     }
-  }else{
-    interval=missedInterval(root.state.effects,root.live.effects,markedId)
-    const {prior,next}=interval
-    planned.set(undefined,[...root.state.effects.filter(e=>e!==prior),next])
   }
   // Evaluate conditional Skills and all roll modifiers against the reviewed, post-downtime state.
   const projected=gameplayBackup(actor,record=>{
@@ -80,7 +78,7 @@ export function downtimeDialog(actor,action){
   }).characters[0]
   const rolls=[], sources=el('details')
   sources.append(el('summary','Fatigue Sources to Clear'))
-  let diff
+  let intervalReview, diff
   if(resting){
     for(const pool of pools){
       const {doc,entry,state,skip}=pool
@@ -113,12 +111,17 @@ export function downtimeDialog(actor,action){
       diff.oninput=preview;preview()
     }else dialog.append(el('p','No Health rolls are due.'))
   }else{
-    const {prior,next,increment}=interval
-    const summary=el('div');summary.className='prompt-summary'
     line(dialog,'Missed Interval','+1')
-    line(summary,'Going Without Rest',(prior?.baseline??prior?.current??0)+' → '+next.baseline)
-    summary.append(el('small','Fatigue · Cumulative Static Magnitude'));dialog.append(summary)
-    if(increment!==10)dialog.append(el('small','Incoming Fatigue after modifiers · '+increment))
+    intervalReview=el('div');intervalReview.className='prompt-summary'
+    intervalReview.append(el('small','Going Without Rest · Cumulative Static Fatigue'))
+    for(const {doc,interval} of pools){
+      if(!interval){line(intervalReview,doc.name,'[Reset] · Skipped');continue}
+      const {prior,next}=interval
+      const baseline=prior?.baseline??prior?.current??0
+      line(intervalReview,doc.name,baseline+' → '+next.baseline)
+      if(next.current!==next.baseline)intervalReview.append(el('small','Current Magnitude '+(prior?.current??0)+' → '+next.current))
+    }
+    dialog.append(intervalReview)
   }
   function verify(){
     requireAccess(actor)
@@ -132,7 +135,7 @@ export function downtimeDialog(actor,action){
     const speaker=globalThis.ChatMessage.getSpeaker({actor})
     const messageMode=actor.token?.hidden?'gm':undefined
     const detail=resting?'All Fatigue cleared. '+(rolls.length?rolls.length+' Health '+(rolls.length===1?'roll.':'rolls.'):'No Health rolls were due.'):
-      'Going Without Rest · Static Fatigue '+(interval.prior?.baseline??interval.prior?.current??0)+' → '+interval.next.baseline
+      intervalReview
     const messages=[globalThis.ChatMessage.applyMode({_id:key,speaker,content:statusCard(resting?'Rest Completed':'Missed Interval Recorded',actor.name,detail)},messageMode)]
     const stored=JSON.parse(actor.system.portable), rootState=storedState(actor,stored)
     for(const {doc,value,groups,mode,damage} of rolls){
@@ -152,22 +155,23 @@ export function downtimeDialog(actor,action){
     }
     verify()
     const operations=[{action:'create',documentName:'ChatMessage',keepId:true,data:messages}]
-    for(const {doc,entry,state} of pools){
+    const rootChanges={'flags.mutts.downtimeRevision':key}
+    for(const {doc,entry,state,interval} of pools){
       const effects=planned.get(entry?.id)
       if(!effects || (resting && JSON.stringify(state.effects)===JSON.stringify(effects)))continue
       const model=doc===actor?stored:JSON.parse(doc.system.portable)
       const target=storedState(doc,model)
       target.effects=[]
-      if(!resting){
-        const after=projected.play.root,result=applyDefeatThreshold(after,thresholds(actor,projected,after).defeat)
+      const changes=doc===actor?rootChanges:{}
+      if(interval){
+        changes['flags.mutts.missedRestSource']=interval.next.id
+        const after=entityPlay(projected.play,entry?.id),result=applyDefeatThreshold(after,thresholds(doc,projected,after,entry).defeat)
         Object.assign(target,{ap:result.ap,damage:result.damage,defeated:result.defeated})
       }
       operations.push(...effectOperations(doc,effects))
-      if(doc!==actor)operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(model)}))
+      if(doc!==actor)operations.push(documentUpdate(doc,{...changes,'system.portable':JSON.stringify(model)}))
     }
-    const changes={'system.portable':JSON.stringify(stored),'flags.mutts.downtimeRevision':key}
-    if(!resting)changes['flags.mutts.missedRestSource']=interval.next.id
-    operations.push(documentUpdate(actor,changes))
+    operations.push(documentUpdate(actor,{...rootChanges,'system.portable':JSON.stringify(stored)}))
     await globalThis.foundry.documents.modifyBatch(operations)
     dialog.close()
   }

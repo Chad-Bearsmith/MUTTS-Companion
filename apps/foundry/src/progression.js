@@ -16,6 +16,52 @@ export function sessionScopes(sheet,current) {
   })]
 }
 
+function improvementRow(sheet,skill,skillId,owner,label,universal){
+  const cost=universal?null:skillCost(reference,skill)
+  const base=universal?{total:sheetUniversalTotal(sheet,skillId)}:skillBase(skill,cost,sheet)
+  const passive=skill.function==='Passive'
+  const target=passive && base.magnitude!=null && base.remainder!=null ? base.magnitude*5+base.remainder : base.total
+  const inferred=universal?skill.total:cost.total!=null&&target!=null?cost.total+target:null
+  const before=skill.buildPoints??inferred
+  const problem=!Number.isSafeInteger(target)||!Number.isSafeInteger(before)||before<0||!Number.isSafeInteger(before+5)||cost?.approvalNeeded
+  return {skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:!universal && cost.total==null,problem}
+}
+
+// Training a Skill: the price uses invested BP before this session's Improvement.
+export function trainingCost(bp){
+  if(!Number.isSafeInteger(bp) || bp<0)return null
+  const cost=2*5**Math.max(0,Math.floor(bp/50)-1)
+  return Number.isSafeInteger(cost)?cost:null
+}
+
+export function trainingOptions(sheet,play){
+  if(isEnemy(sheet.sheetType))return []
+  const options=[]
+  function add(skill,id,name,owner,marks,universal=false){
+    if(!canImprove(skill) || marks?.some(mark=>mark.skillId===id))return
+    const label=[owner?.name,name].filter(Boolean).join(' · ')
+    const row=improvementRow(sheet,skill,id,owner,label,universal)
+    options.push({...row,key:JSON.stringify([owner?.id??null,id]),price:trainingCost(row.before)})
+  }
+  for(const id of ['health','stamina'])add(sheet[id],id,id==='health'?'Health':'Stamina',null,play.root.improvement,true)
+  for(const skill of sheet.skills){
+    add(skill,skill.id,skill.name,null,play.root.improvement)
+    if(skill.function!=='Independent')continue
+    const marks=play.independent.find(s=>s.id===skill.id)?.state.improvement
+    for(const child of skill.entity?.skills??[])add(child,child.id,child.name,skill,marks)
+  }
+  return options.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true,sensitivity:'base'}))
+}
+
+export function selectedTraining(record,keys){
+  const selected=trainingOptions(record.sheet,record.play).filter(row=>keys.has(row.key))
+  if(selected.length!==keys.size || selected.some(row=>row.problem || row.price===null))
+    throw new Error('Review the selected Skills and their BP before Training.')
+  const cost=selected.reduce((sum,row)=>sum+row.price,0)
+  if(!Number.isSafeInteger(cost) || cost>(record.play.wealth??0))throw new Error('Insufficient Wealth for the selected Training.')
+  return {selected,cost}
+}
+
 export function improvementPlan(sheet,play,scopes) {
   if(isEnemy(sheet.sheetType))return []
   const planned=[]
@@ -28,14 +74,7 @@ export function improvementPlan(sheet,play,scopes) {
       const skill=universal?sheet[skillId]:skills.find(s=>s.id===skillId)
       const label=[owner?.name,skill?.name??name].filter(Boolean).join(' · ')
       if(!skill || !canImprove(skill)){planned.push({label,skip:skill?'No Improvement':'Skill removed'});continue}
-      const cost=universal?null:skillCost(reference,skill)
-      const base=universal?{total:sheetUniversalTotal(sheet,skillId)}:skillBase(skill,cost,sheet)
-      const passive=skill.function==='Passive'
-      const target=passive && base.magnitude!=null && base.remainder!=null ? base.magnitude*5+base.remainder : base.total
-      const inferred=universal?skill.total:cost.total!=null&&target!=null?cost.total+target:null
-      const before=skill.buildPoints??inferred
-      const problem=!Number.isSafeInteger(target)||!Number.isSafeInteger(before)||before<0||!Number.isSafeInteger(before+5)||cost?.approvalNeeded
-      planned.push({skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:!universal && cost.total==null,problem})
+      planned.push(improvementRow(sheet,skill,skillId,owner,label,universal))
     }
   }
   return planned

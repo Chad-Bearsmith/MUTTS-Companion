@@ -47,7 +47,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
   const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
   const health=profile?.fn==='Universal' && profile.skillId==='health' || profile?.fn==='Independent'
-  if(health && !recovery && !deployment && actor.isOwner)options.push(['rest','Resting'])
+  if(health && actor.type==='character' && !recovery && !deployment && actor.isOwner)options.push(['rest','Resting'])
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
   const context=!untrained && choose(fields,'Roll Context',options)
   if(health && context)context.onchange=()=>{

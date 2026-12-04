@@ -53,6 +53,14 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     return this.openBuilder(child.id)
   }
 
+  openPlay() {
+    const leavingEditor=this.editRoot || Boolean(this.childId)
+    if(leavingEditor)this.page='Combat'
+    this.childId=null
+    this.editRoot=false
+    return this.render({force:true,...(leavingEditor && {position:this.playSize??playWindow({}).position})})
+  }
+
   openBuilder(childId=null) {
     this.page='Build'
     this.childId=childId

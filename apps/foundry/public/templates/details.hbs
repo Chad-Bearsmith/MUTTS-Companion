@@ -8,7 +8,7 @@
     </div>
     <div data-description></div>
   </section>
-  {{#unless independentDetails}}
+  {{#if showDowntime}}
     <section class="detail-card downtime-card">
       <div class="section-head"><h3>Downtime</h3></div>
       <div class="downtime-metrics">
@@ -17,8 +17,7 @@
       </div>
       {{#if editable}}<div class="actions"><button type="button" class="primary" data-downtime="rest">Rest</button><button type="button" data-downtime="miss">Go Without Rest</button></div>{{/if}}
     </section>
-    <section class="detail-card"><div class="section-head"><h3>Session Notes</h3></div><div data-notes></div></section>
-  {{/unless}}
+  {{/if}}
   <footer class="detail-footer">
     {{#unless independentDetails}}<div class="detail-exchange" data-exchange></div>{{/unless}}
     <div class="detail-save" data-save><small role="status"></small></div>

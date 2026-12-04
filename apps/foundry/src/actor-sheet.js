@@ -42,7 +42,10 @@ export function actorSheetClass(importButton,exportFile) {
       const uuid = independentLink(this.document)
       if (!uuid) return super.render(...args)
       const item = await globalThis.fromUuid(uuid)
-      if (item?.visible) await item.sheet.render(...args)
+      if (item?.visible) {
+        if(args[0]===true || args[0]?.force)await item.sheet.openPlay()
+        else await item.sheet.render(...args)
+      }
       else globalThis.ui.notifications.warn('The linked Independent Skill is unavailable.')
       return this
     }
@@ -52,7 +55,8 @@ export function actorSheetClass(importButton,exportFile) {
       const model = JSON.parse(actor.system.portable)
       view.buildView = actorBuild(view,this.isEditable)
       view.canEditArt=this.isEditable
-      view.fatigue=effectiveFatigue(view.record.play.root.effects)
+      view.showDowntime=actor.type==='character'
+      if(view.showDowntime)view.fatigue=effectiveFatigue(view.record.play.root.effects)
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
       bindBuild(this,root,view.buildView,{edit:(type,id)=>{
@@ -108,7 +112,8 @@ export function actorSheetClass(importButton,exportFile) {
           if (data.counter) await adjustTracker(actor,data.counter,Number(data.delta))
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))
-          if (data.open) await actor.items.get(data.open)?.sheet.render({force:true})
+          if (data.openPlay) await actor.items.get(data.openPlay)?.sheet.openPlay()
+          if (data.open) await actor.items.get(data.open)?.sheet.openBuilder()
           if (data.roll) {
             const id = data.roll, skill = [...view.universals,...view.cards].find(s => s.id === id)
             rollDialog(actor,skill.name,(...args) => {
@@ -141,10 +146,6 @@ export function actorSheetClass(importButton,exportFile) {
       const nameSlot=find('[data-name]')
       nameSlot.replaceWith(nameSlot.firstElementChild)
       edit(find('[data-description]'),'Description','sheet.description','textarea')
-      edit(find('[data-notes]'),'Session Notes','play.notes','textarea')
-      const notes=find('[data-notes] textarea')
-      notes.setAttribute('aria-label','Session Notes')
-      find('[data-notes]').replaceChildren(notes)
       const status=find('[data-save] [role=status]')
       status.textContent=this.drafts.size?'Unsaved changes':''
       find('.details-form').addEventListener('input',()=>{status.textContent='Unsaved changes'})
