@@ -1,0 +1,92 @@
+// Each sheet keeps its typing buffer across Foundry renders. Serialize writes so a
+// later keystroke or a change to the other field cannot be overwritten by an older save.
+export class IdentityEditor {
+  pending=new Map()
+  queue=Promise.resolve()
+  message=''
+
+  constructor(sheet){this.sheet=sheet}
+
+  bind(root){
+    const doc=this.sheet.document
+    const stored=JSON.parse(doc.system.portable)
+    this.status=root.querySelector('[data-identity-status]')
+    this.status.textContent=this.message
+    for(const input of root.querySelectorAll('[data-identity-field]')){
+      const key=input.dataset.identityField
+      const current=key==='name'?doc.name:(stored.sheet??stored.entry).description
+      input.defaultValue=current
+      input.value=this.pending.get(key)?.text??current
+      input.disabled=!this.sheet.isEditable
+      input.oninput=()=>{
+        const draft=this.pending.get(key)
+        this.pending.set(key,{base:draft?.remote??draft?.base??input.defaultValue,text:input.value})
+        this.show('Saving…')
+        globalThis.clearTimeout(this.timer)
+        this.timer=setTimeout(()=>this.flush(),500)
+      }
+      input.onchange=()=>this.flush()
+    }
+  }
+
+  show(message){
+    this.message=message
+    if(this.status)this.status.textContent=message
+  }
+
+  flush(){
+    globalThis.clearTimeout(this.timer)
+    if(!this.pending.size)return this.queue
+    this.queue=this.queue.then(()=>this.save()).catch(error=>this.show(error.message))
+    return this.queue
+  }
+
+  async save(){
+    if(!this.pending.size)return
+    const doc=this.sheet.document
+    if(!this.sheet.isEditable || !doc.isOwner)throw new Error('Read-only · changes were not saved.')
+    const stored=JSON.parse(doc.system.portable),identity=stored.sheet??stored.entry
+    const changes={},accepted=[]
+    let warning=''
+    for(const [key,draft] of this.pending){
+      const current=key==='name'?doc.name:identity.description
+      const value=key==='name'?draft.text.trim():draft.text
+      if(key==='name' && !value){warning='Enter a name.';continue}
+      if(current!==value && current!==draft.base){
+        // Require a new edit to retry against the remote value.
+        draft.conflict=true
+        draft.remote=current
+      }
+      if(draft.conflict && current!==value){
+        warning=(key==='name'?'Name':'Description')+' changed elsewhere. Edit to retry.'
+        continue
+      }
+      if(current!==value){
+        if(key==='name')changes.name=value
+        else {identity.description=value;changes['system.portable']=JSON.stringify(stored)}
+      }
+      accepted.push({key,draft,value})
+    }
+    if(Object.keys(changes).length){
+      if(stored.character){
+        stored.character.updatedAt=new Date().toISOString()
+        changes['system.portable']=JSON.stringify(stored)
+      }
+      await doc.update(changes)
+    }
+    for(const {key,draft,value} of accepted){
+      const latest=this.pending.get(key)
+      const input=this.status?.closest('.detail-card')?.querySelector('[data-identity-field="'+key+'"]')
+      if(input?.defaultValue===draft.base)input.defaultValue=value
+      if(latest===draft)this.pending.delete(key)
+      else if(latest)latest.base=value
+    }
+    this.show(warning || (this.pending.size?'Saving…':'Saved'))
+  }
+
+  async finish(){
+    await this.flush()
+    if(this.pending.size)globalThis.ui.notifications.warn(this.message)
+    else this.show('')
+  }
+}

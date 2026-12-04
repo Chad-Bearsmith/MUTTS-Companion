@@ -6,7 +6,7 @@
 .mutts-desk .typed-resource input {width:4.1ch;min-width:50px;max-width:100%;font:500 28px/1.15 var(--serif);padding:1px 3px;border-color:transparent;border-bottom-color:var(--line);border-radius:3px;background:transparent;appearance:textfield}
 :where(.mutts-desk,.mutts-prompt) .typed-resource input::-webkit-inner-spin-button {appearance:none}
 .mutts-desk .typed-resource input:is(:focus,:hover) {border-color:var(--metal);background:var(--paper)}
-.mutts-desk .section-head, :where(.mutts-desk,.mutts-prompt) .adjust-caption, :where(.mutts-desk,.mutts-prompt) .source-row, :where(.mutts-desk,.mutts-prompt) .effect-card>summary, :where(.mutts-desk,.mutts-prompt) .detail-save {display:flex;align-items:center;gap:10px}
+.mutts-desk .section-head, :where(.mutts-desk,.mutts-prompt) .adjust-caption, :where(.mutts-desk,.mutts-prompt) .source-row, :where(.mutts-desk,.mutts-prompt) .effect-card>summary {display:flex;align-items:center;gap:10px}
 .mutts-desk .section-head {justify-content:space-between;margin-bottom:8px}
 .mutts-desk .section-head button {font-size:12px}
 :where(.mutts-desk,.mutts-prompt) .effect-section {margin-bottom:22px}
@@ -36,8 +36,7 @@
 :where(.mutts-desk,.mutts-prompt) .detail-art img {width:100%;height:100%;object-fit:cover}
 .mutts-desk .detail-footer,.mutts-desk .detail-exchange {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .mutts-desk .detail-footer {margin:6px 0 14px}
-.mutts-desk .detail-save {margin-inline-start:auto;justify-content:flex-end}
-.mutts-desk .detail-save [role=status]:empty {display:none}
+.mutts-desk [data-identity-status]:empty {display:none}
 .mutts-desk fieldset.mutts-effect-fields {display:contents;border:0}
 :where(.mutts-desk,.mutts-prompt) .portrait-stage {background:var(--panel);text-align:center;padding:10px;border-radius:6px}
 :where(.mutts-desk,.mutts-prompt) .portrait-stage img {height:125px;max-width:100%;object-fit:contain}
@@ -131,10 +130,9 @@
 .mutts-stunt .stunt-entry:has(:checked)>label :is(b,small:last-child):not(span small){color:var(--accent)}
 .mutts-desk .effect-stepper button[data-effect=minus] {width:auto;min-width:26px;padding-inline:5px;white-space:nowrap}
 
-.mutts-desk .downtime-metrics {display:flex;flex-wrap:wrap;gap:26px;margin:9px 0 13px}
-.mutts-desk .downtime-metrics>div {display:grid;gap:2px}
-.mutts-desk .downtime-metrics strong {font:600 21px/1.1 var(--serif)}
-.mutts-desk .downtime-card .actions {justify-content:flex-start}
+.mutts-desk .downtime-card .section-head {flex-wrap:wrap;gap:8px 16px;margin:0}
+.mutts-desk .downtime-card .actions {justify-content:flex-end;gap:8px;margin:0 0 0 auto}
+.mutts-desk .downtime-card button {min-height:36px;padding:7px 16px;font-size:14px}
 dialog.mutts-downtime .rest-participant {padding:5px 0;border-bottom:1px solid var(--line)}
 dialog.mutts-downtime .rest-participant .pool {border:0;padding:0;font-weight:650}
 dialog.mutts-downtime {border-top:3px solid var(--accent)}

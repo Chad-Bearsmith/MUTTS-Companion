@@ -9,10 +9,11 @@ export function captureSheetState(root) {
   const opened = [...root.querySelectorAll('details[open]:not([data-group])')].map(d => d.querySelector('summary')?.textContent)
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
-  const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-search','data-key'].find(k=>active.hasAttribute(k))
+  const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-identity-field','data-search','data-key'].find(k=>active.hasAttribute(k))
   const focus=key && [key,active.getAttribute(key),Boolean(active.closest('.identity'))]
   const balance=active?.hasAttribute('data-balance') ? {original:active.defaultValue,draft:active.value} : null
-  return {values,opened,label,focus,balance,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
+  const typedName=active?.dataset.identityField==='name'?active.value:null
+  return {values,opened,label,focus,balance,typedName,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
 }
 
 export function restoreSheetState(root,state) {
@@ -26,6 +27,7 @@ export function restoreSheetState(root,state) {
         input.value=state.balance.draft
         if(input.dataset.balance==='wealth')sizeWealth(input)
       }
+      if(state.typedName!=null && input.dataset.identityField==='name' && input.value===state.typedName.trim())input.value=state.typedName
       input.focus({preventScroll:true})
       if (state.caret[0] != null) input.setSelectionRange(...state.caret)
     }

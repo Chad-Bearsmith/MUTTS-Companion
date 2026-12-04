@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.30 simplifies **Details → Downtime** to two larger buttons beside the heading, **Rest** and **Go Without Rest**. Each prompt shows the values needed for that action. Name and Description save automatically on Character, Enemy, and Independent sheets.
+
 Version 0.15.29 adds optional **Train Skills** to **End Session**. Review the total Training Cost before confirming. The character pays from Wealth, and each selected Skill improves alongside previously marked Skills. **Go Without Rest** previews separate cumulative Static Fatigue for the character and each resting Independent, using each participant’s own modifiers. Independents with [Reset] skip the missed Interval. Enemy sheets omit Downtime. Independent tokens and **Open** lead to the gameplay sheet, while **Edit Skill** opens the builder. Details omits Session Notes and still preserves existing notes through character exchange.
 
 Version 0.15.28 adds **Rest** and **Go Without Rest** under **Details → Downtime**. Rest is also available from the Health roll context. Review the Actor and their Independent Skills together. Rest clears all Fatigue on participants before calculating separate Health rolls for those with Damage, and each roll has its own apply-once result. Independents with [Reset] skip Rest. Go Without Rest records one missed Interval on the Actor as cumulative Static Fatigue.

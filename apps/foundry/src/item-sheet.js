@@ -1,3 +1,4 @@
+import { IdentityEditor } from './identity.js'
 import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
 import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
@@ -41,6 +42,13 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   queries = new Map()
   showSummary = false
   editRoot = false
+
+  identityEditor = new IdentityEditor(this)
+
+  async close(options) {
+    await this.identityEditor.finish()
+    return super.close(options)
+  }
 
   editorStates = new Map()
   creating = false
@@ -171,31 +179,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const body = root.querySelector('[data-body]')
     if (this.page === 'Details') {
-      const name=field(body.querySelector('[data-name]'),'Name',this.draft.name)
-      name.parentElement.parentElement.replaceWith(name.parentElement)
-      const description=field(body.querySelector('[data-description]'),'Description',this.draft.description,'textarea')
-      name.disabled=description.disabled=!this.isEditable
-      const actions=body.querySelector('[data-save]'),status=actions.querySelector('[role=status]')
-      status.textContent=this.dirty?'Unsaved changes':''
-      const edited=()=>{this.dirty=true;status.textContent='Unsaved changes'}
-      name.oninput=()=>{this.draft.name=name.value;edited()}
-      description.oninput=()=>{this.draft.description=description.value;edited()}
-      if(this.isEditable){
-        const save=button('Save Changes',async()=>{
-          const baseline=JSON.parse(this.original),latest=readItem(item).entry
-          if(!item.isOwner||latest.name!==baseline.name||latest.description!==baseline.description)throw new Error('The Independent changed. Review your edits before saving.')
-          const stored=JSON.parse(item.system.portable)
-          if(!name.value.trim())throw new Error('Enter a name.')
-          stored.entry.description=description.value
-          await item.update({name:name.value.trim(),'system.portable':JSON.stringify(stored)})
-          this.original=JSON.stringify({...baseline,name:name.value.trim(),description:description.value})
-          this.draft.name=name.value.trim()
-          this.dirty=JSON.stringify(this.draft)!==this.original
-          await this.render()
-          const saved=this.element.querySelector('[data-save] [role=status]');if(saved)saved.textContent='Saved'
-        })
-        save.className='primary';actions.append(save)
-      }
+      this.identityEditor.bind(body)
     } else if (this.page === 'Effects') {
       const controls = el('fieldset')
       controls.dataset.effects = ''
