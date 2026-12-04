@@ -130,3 +130,11 @@
 .mutts-stunt .stunt-figures>div+div {border-inline-start:1px solid var(--line);padding-inline-start:10px}
 .mutts-stunt .stunt-entry:has(:checked)>label :is(b,small:last-child):not(span small){color:var(--accent)}
 .mutts-desk .effect-stepper button[data-effect=minus] {width:auto;min-width:26px;padding-inline:5px;white-space:nowrap}
+
+.mutts-desk .downtime-metrics {display:flex;flex-wrap:wrap;gap:26px;margin:9px 0 13px}
+.mutts-desk .downtime-metrics>div {display:grid;gap:2px}
+.mutts-desk .downtime-metrics strong {font:600 21px/1.1 var(--serif)}
+.mutts-desk .downtime-card .actions {justify-content:flex-start}
+dialog.mutts-downtime .rest-participant {padding:5px 0;border-bottom:1px solid var(--line)}
+dialog.mutts-downtime .rest-participant .pool {border:0;padding:0;font-weight:650}
+dialog.mutts-downtime {border-top:3px solid var(--accent)}

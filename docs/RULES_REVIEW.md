@@ -41,6 +41,7 @@ See the decision log below for current status. Players can use the manual sheet 
 | R26 | For Permanent Flaws with Control, Disable X, Inactivate X, a custom Z Bane, or the generic Compel Tag, which Banes should use a Static Magnitude equal to the Bane's cost? Some use Magnitude only for duration or priority. Compel X and Misfortune have established examples or explicit wording. | [Flaw Tags → Flaw Tags, Permanent](RULES.md#flaw-tags-1) · [Skill Tags → Bane Tags](RULES.md#bane-tags) · [Banes & Boons → Banes](RULES.md#banes) |
 | R27 | Which points are spent first when a Skill qualifies for a dedicated Expertise or Defend budget and the general or earned Flaw BP pool? The same question applies to the general and earned Flaw BP pools on Flexible Basic Characters and Basic Enemies. The designer resolved the priority below. | [Well-Rounded Basic Package](RULES.md#well-rounded-basic-package) · [Flexible Basic Package](RULES.md#flexible-basic-package) · [Basic Enemy Build Points](RULES.md#basic-enemy-build-points) · [Flaw Points](RULES.md#flaw-points) |
 | R28 | Which official Tag definitions may be selected more than once on one Skill or Flaw, and what makes two bindings distinct? The catalog describes parameters and category limits but has no repeatability field. | [Tag Variables](RULES.md#tag-variables) · [Expertise Tags](RULES.md#expertise-tags) · [Flaw Tags](RULES.md#flaw-tags) |
+| R29 | Does Rest clear only the Fatigue from missed Intervals, or all Fatigue before the Health roll? | [Resting](RULES.md#resting) · [Going Without Rest](RULES.md#going-without-rest) |
 
 ## Designer decision log
 
@@ -72,6 +73,7 @@ Initial rulings were recorded November 28, 2026. R25 and R26 were recorded Novem
 | R26 | Confirmed | For a Permanent Flaw, set Static Magnitude equal to the Bane Tag's Flaw Point cost if Magnitude has no numerical impact under Permanent. Ignore duration and priority alone when assessing that impact. |
 | R27 | Confirmed | The more specific or restricted eligible pool pays first. If general BP and earned Flaw BP have the same eligibility, general BP pays first. |
 | R28 | Confirmed | In the Companion and Foundry pickers, fixed Tags and N-only Tags are selected once. An official Tag with X or Z may repeat for different bindings. Changing only the outer N does not distinguish a copy. [Attached To X] is limited to one copy regardless of binding. A Flaw still has one Bane slot and a Skill can have only one Expertise Tag. Existing entries retain their source data. |
+| R29 | Confirmed | Rest clears all Fatigue on each resting entity before any Health rolls, including Static and temporary Fatigue from other sources. This also applies at zero Damage Value. Amplify Fatigue and Reduce Fatigue retain their own Magnitudes. A missed Interval applies 10 cumulative Static Fatigue to the character, adjusted on receipt under R25. |
 
 The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 

@@ -9,6 +9,14 @@
     <div data-description></div>
   </section>
   {{#unless independentDetails}}
+    <section class="detail-card downtime-card">
+      <div class="section-head"><h3>Downtime</h3></div>
+      <div class="downtime-metrics">
+        <div><small>Damage Value</small><strong>{{record.play.root.damage}}</strong></div>
+        <div><small>Effective Fatigue</small><strong>{{fatigue}}</strong></div>
+      </div>
+      {{#if editable}}<div class="actions"><button type="button" class="primary" data-downtime="rest">Rest</button><button type="button" data-downtime="miss">Go Without Rest</button></div>{{/if}}
+    </section>
     <section class="detail-card"><div class="section-head"><h3>Session Notes</h3></div><div data-notes></div></section>
   {{/unless}}
   <footer class="detail-footer">

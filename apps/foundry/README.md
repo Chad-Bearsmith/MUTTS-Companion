@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.28 adds **Rest** and **Go Without Rest** under **Details → Downtime**. Rest is also available from the Health roll context. Review the Actor and their Independent Skills together. Rest clears all Fatigue on participants before calculating separate Health rolls for those with Damage, and each roll has its own apply-once result. Independents with [Reset] skip Rest. Go Without Rest records one missed Interval on the Actor as cumulative Static Fatigue.
+
 Version 0.15.27 keeps ordinary Health and Untrained roll cards compact. Selecting a sidebar condition positions its header about one-third of the way down the Effects pane. Open the Effects tab to manage conditions. Skill and Flaw editors close Tag Selection after an addition and keep selected fixed and N-only Tags visible with **Add** disabled. Use **Add Another** for a different X or Z binding. **Attached To X** is limited to one copy. The picker preserves the single Expertise Tag and Flaw Bane slots.
 
 Version 0.15.26 highlights a chosen stunted Damage Tag and lists it under **Stunted Tags**. Selecting an active Bane or Boon in the sidebar scrolls its card as high as the Effects pane allows and preserves its disclosure state. Skill and Initiative roll dialogs support one-point Difficulty Modifier adjustments with **−** and **+**, alongside direct entry.

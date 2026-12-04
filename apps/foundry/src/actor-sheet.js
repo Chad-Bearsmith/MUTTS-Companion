@@ -1,3 +1,5 @@
+import { effectiveFatigue } from './rest-rules.js'
+import { downtimeDialog } from './downtime.js'
 import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
 import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
@@ -50,6 +52,7 @@ export function actorSheetClass(importButton,exportFile) {
       const model = JSON.parse(actor.system.portable)
       view.buildView = actorBuild(view,this.isEditable)
       view.canEditArt=this.isEditable
+      view.fatigue=effectiveFatigue(view.record.play.root.effects)
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
       bindBuild(this,root,view.buildView,{edit:(type,id)=>{
@@ -100,6 +103,7 @@ export function actorSheetClass(importButton,exportFile) {
             sync()
           }
           if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
+          if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
           if (data.spend) await applyResource(actor,'ap',-1)
           if (data.counter) await adjustTracker(actor,data.counter,Number(data.delta))
           if ('recover' in data) await recover(actor)

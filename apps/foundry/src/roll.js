@@ -1,3 +1,4 @@
+import { downtimeDialog } from './downtime.js'
 import {allowsStunt,damageDeclaration,stuntCost,stuntDialog} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {entryTags,tagChips,tagLabels} from './skill-tags.js'
@@ -45,8 +46,15 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const stamina=profile?.fn==='Universal' && profile.skillId==='stamina'
   const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
   const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
+  const health=profile?.fn==='Universal' && profile.skillId==='health' || profile?.fn==='Independent'
+  if(health && !recovery && !deployment && actor.isOwner)options.push(['rest','Resting'])
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
   const context=!untrained && choose(fields,'Roll Context',options)
+  if(health && context)context.onchange=()=>{
+    if(context.value!=='rest')return
+    try {downtimeDialog(actor,'rest');dialog.close()}
+    catch(error){context.value='ordinary';globalThis.ui.notifications.error(error.message)}
+  }
   const difficulty = difficultyField(form)
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const detail=el('details');detail.className='prompt-modifiers'

@@ -39,7 +39,7 @@ dialog.mutts-prompt :is(select,input:not([type=checkbox]),button) {min-height:28
 dialog.mutts-prompt input[type=number] {text-align:center}
 dialog.mutts-prompt .actions {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;border-top:1px solid var(--line);margin-top:10px;padding-top:9px}
 dialog.mutts-prompt .prompt-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px}
-dialog.mutts-prompt form>.roll-difficulty {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-block:6px}
+dialog.mutts-prompt .roll-difficulty {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-block:6px}
 dialog.mutts-prompt .difficulty-stepper {display:grid;grid-template-columns:auto minmax(0,7ch) auto;align-items:center;gap:4px}
 dialog.mutts-prompt .difficulty-stepper input {width:100%;appearance:textfield}
 dialog.mutts-prompt .difficulty-stepper input::-webkit-inner-spin-button {appearance:none}

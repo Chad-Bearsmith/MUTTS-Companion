@@ -1,3 +1,4 @@
+import { restResult } from './downtime.js'
 import { conditionPicker, conditionBinding, conditionOutlook, openConditionDialog } from './condition-picker.js'
 import {cardRow,receiptInfo,receiptLine} from './card-row.js'
 import {promptData,postPrompt} from './prompt-message.js'
@@ -464,7 +465,9 @@ export function registerCards() {
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }
-      if(r.healthTurn){
+      if(r.rest){
+        card.append(restResult(message,r))
+      }else if(r.healthTurn){
         const t=r.healthTurn
         card.append(taskControl({kind:'recovery',combat:t.combat,doc:t.doc,label:'Recovery Result',success:r.degrees>=0,
           critical:r.critical,degrees:Math.max(0,r.degrees)},t.key,()=>requireTurn(t,true)))
