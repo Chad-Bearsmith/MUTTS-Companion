@@ -47,11 +47,12 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
   const context=!untrained && choose(fields,'Roll Context',options)
+  const difficulty = field(form,'Difficulty Modifier',0,'number')
+  difficulty.removeAttribute('min')
+  difficulty.parentElement.className='roll-difficulty'
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const detail=el('details');detail.className='prompt-modifiers'
   detail.append(el('summary','Roll Modifiers'))
-  const difficulty = field(detail,'Difficulty Modifier',0,'number')
-  difficulty.removeAttribute('min')
   const breakdown=el('div')
   breakdown.className='prompt-roll-breakdown'
   detail.append(breakdown)
