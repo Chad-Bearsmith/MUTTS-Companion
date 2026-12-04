@@ -10,17 +10,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  async function expectSingleLineTitle(name: string) {
-    const title = page.getByRole('heading', { name, level: 1, exact: true })
-    await expect(title).toBeVisible()
-    const textFits = await title.evaluate((heading) => {
-      const range = document.createRange()
-      range.selectNodeContents(heading)
-      return range.getClientRects().length === 1 && range.getBoundingClientRect().width <= heading.clientWidth
-    })
-    expect(textFits).toBe(true)
-  }
-  await expectSingleLineTitle('Reference')
+  await expect(page.getByRole('navigation', { name: 'Reference', exact: true }).getByRole('link', { name: 'Tag Library' })).toBeFocused()
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
@@ -467,7 +457,7 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
 test('old Quick Rules bookmarks open Reference and SRD keeps the sheet destination across reload', async ({ page }) => {
   await page.goto('/#/help')
   await expect(page).toHaveURL(/#\/system$/)
-  await expect(page.getByRole('heading', { name: 'Reference' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Reference', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await page.getByLabel('Character Name', { exact: true }).fill('Reader')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -478,4 +468,28 @@ test('old Quick Rules bookmarks open Reference and SRD keeps the sheet destinati
   await page.reload()
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(page).toHaveURL(details)
+})
+
+test('Reference Changelog opens editions independently and links to the rules offline', async ({ page, context }) => {
+  await page.goto('/#/system')
+  const tabs = page.getByRole('navigation', { name: 'Reference', exact: true })
+  await tabs.getByRole('link', { name: 'Changelog' }).click()
+  await expect(page.getByRole('heading', { name: 'Reference', exact: true })).toHaveCount(0)
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  await page.reload()
+  const editions = page.locator('.changelog-edition')
+  await expect(editions.first()).toHaveAttribute('open', '')
+  const seven = editions.filter({ has: page.locator('summary > span', { hasText: /^Edition 7$/ }) })
+  await expect(seven).not.toHaveAttribute('open', '')
+  await seven.locator(':scope > summary').press('Enter')
+  await expect(editions.first()).toHaveAttribute('open', '')
+  await seven.getByText('Compare wording', { exact: false }).first().click()
+  await expect(seven.getByText('Previous', { exact: true }).first()).toBeVisible()
+  await seven.getByRole('link', { name: '[Reset]', exact: true }).click()
+  await expect(page).toHaveURL(/system\?entry=independent\.reset/)
+  await expect(page.locator('#reference-independent\\.reset')).toHaveAttribute('open', '')
+  await tabs.getByRole('link', { name: 'Changelog' }).click()
+  await editions.first().locator(':scope > summary').click()
+  await expect(editions.first()).not.toHaveAttribute('open', '')
 })

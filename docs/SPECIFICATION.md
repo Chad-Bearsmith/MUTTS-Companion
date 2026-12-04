@@ -56,6 +56,8 @@ Read-only searchable catalog of Tags, Bane/Boon effects and creation packages, w
 
 ### Reference and progression
 
+Reference opens directly to its tabs. The Changelog lists published SRD editions newest first, with publication dates, linked summaries and wording excerpts. Each edition expands independently. Only the newest starts open. The Companion bundles this history for offline reading.
+
 Searchable Tag/effect descriptions, optional rule reference links, Improvement checklist and eventually guided Improvement/Upgrade, Training and Learning. Keep all uncertain or incomplete mechanics manual. Printable sheets and Skill Cards are later features.
 
 ## Proposed data model (conceptual, not a final schema)

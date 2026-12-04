@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { publishedHistory } from './changelog.ts'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
@@ -41,5 +42,6 @@ function offlineShell(version: string): Plugin {
 
 export default defineConfig({
   base: './',
+  define: { __SRD_CHANGELOG__: JSON.stringify(publishedHistory()) },
   plugins: [react(), offlineShell(buildVersion)],
 })

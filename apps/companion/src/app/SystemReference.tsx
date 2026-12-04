@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
@@ -6,9 +6,12 @@ import { ConditionReference } from './ConditionReference'
 import { ReferenceParameters } from './ReferenceParameters'
 import { rankedMatches, ReferenceEntry, ReferenceFilters, ReferenceGroup, singleMatchId, useCatalogView, useReferenceScroll } from './ReferenceGroup'
 
+const Changelog = lazy(() => import('./Changelog'))
+
 export const systemPages = [
   { href: '#/system', label: 'Tag Library' },
   { href: '#/system/conditions', label: 'Banes & Boons' },
+  { href: '#/system/changelog', label: 'Changelog' },
 ] as const
 
 export function SystemReference({ page, entry, params }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] }) {
@@ -29,7 +32,9 @@ export function SystemReference({ page, entry, params }: { entry?: string; param
           <a key={href} className="secondary-button" href={href + originQuery} aria-current={page === href ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      {page === '#/system/conditions' ? <ConditionReference entry={entry} params={params} /> : <TagLibrary entry={entry} params={params} />}
+      {page === '#/system' && <TagLibrary entry={entry} params={params} />}
+      {page === '#/system/conditions' && <ConditionReference entry={entry} params={params} />}
+      {page === '#/system/changelog' && <Suspense fallback={<p role="status">Opening Changelog…</p>}><Changelog /></Suspense>}
     </div>
   )
 }

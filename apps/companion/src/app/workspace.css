@@ -19,7 +19,7 @@
 .app-nav a {padding:.4rem 1rem;border-block-end:3px solid transparent}
 .app-nav a[aria-current],.mode-strip button[aria-pressed=true] {color:var(--accent);border-block-end:3px solid var(--accent)}
 .app-desk {max-width:70rem;background:var(--paper);padding:clamp(1rem,3vw,2.25rem) clamp(.75rem,2.5vw,2rem) 2rem}
-.app-desk h1,.app-desk .reference-page-title {font:500 clamp(1.9rem,4.5vw,3rem)/1.12 var(--serif);margin:0 0 1rem}
+.app-desk h1 {font:500 clamp(1.9rem,4.5vw,3rem)/1.12 var(--serif);margin:0 0 1rem}
 .app-desk :is(h2,h3,h4,.section-heading),.sheet-desk :is(h2,h3,h4) {text-decoration:none}
 .app-desk h2,.app-desk .section-title h2 {font:500 clamp(1.35rem,2.4vw,1.8rem)/1.18 var(--serif);margin:0}
 .app-desk .panel {border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:clamp(.75rem,2vw,1.2rem);min-width:0}
@@ -350,3 +350,21 @@ button:disabled {cursor:default;opacity:.56}
   .rest-reduction {grid-template-columns:minmax(0,1fr)}
   .rest-reduction>.secondary-button {justify-self:start}
 }
+
+.changelog-list {border-top:2px solid var(--metal)}
+.changelog-edition {border-bottom:1px solid var(--line)}
+.changelog-edition>summary {display:flex;align-items:center;gap:.75rem;min-height:48px;padding:.5rem .25rem;color:var(--ink);list-style:none;cursor:pointer}
+.changelog-edition>summary::-webkit-details-marker {display:none}
+.changelog-edition>summary::before {content:"";width:.45rem;height:.45rem;flex:none;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.changelog-edition[open]>summary::before {transform:rotate(45deg)}
+.changelog-edition>summary span {font:500 1.45rem/1.25 var(--serif)}
+.changelog-edition time {margin-left:auto;color:var(--muted);font-size:.82rem}
+.changelog-changes {display:grid;gap:.85rem;max-width:75ch;padding:0 .25rem 1rem 1.6rem}
+.changelog-entry p,.changelog-changes>p {margin:0}
+.changelog-entry a {color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.changelog-entry a:hover {text-decoration-color:currentColor}
+.changelog-wording>summary {width:fit-content;padding:.3rem 0;color:var(--accent);font-size:.85rem;font-weight:650;cursor:pointer}
+.changelog-wording dl {border-left:2px solid var(--line);margin:.3rem 0;padding-left:.75rem}
+.changelog-wording dt {font-size:.8rem;font-weight:650;color:var(--muted)}
+.changelog-wording dd {margin:0 0 .5rem;overflow-wrap:anywhere}
+@media (pointer:coarse) { .changelog-wording>summary {min-height:44px;align-content:center} }

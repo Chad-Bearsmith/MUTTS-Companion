@@ -64,7 +64,6 @@ h1 {
 }
 
 h1:focus:not(:focus-visible) { outline: none; }
-.reference-page-title { font-size: clamp(1rem, 5.8vw, 1.875rem); }
 
 h2 { margin: 0; font-size: 1.3rem; }
 h2, h4, .section-heading, .sheet-group > h3 {

@@ -168,7 +168,7 @@ export function App() {
   useEffect(() => {
     if (ready && atImporter) document.getElementById('txt-files')?.focus()
     else if (srd) document.getElementById('srd-page')?.focus({ preventScroll: true })
-    else if (systemPage) document.getElementById('reference-heading')?.focus({ preventScroll: true })
+    else if (systemPage) document.querySelector<HTMLAnchorElement>('nav[aria-label="Reference"] a[aria-current="page"]')?.focus({ preventScroll: true })
     else if (ready) heading.current?.focus()
   }, [activeId, independentId, systemPage, srd, editing, ready, atImporter, combatList, combatSheet])
 
@@ -290,8 +290,7 @@ export function App() {
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
-      {systemPage && <main className="layout app-desk desktop-page desktop-inset">
-        <h1 id="reference-heading" className="reference-page-title" tabIndex={-1}>Reference</h1>
+      {systemPage && <main aria-label="Reference" className="layout app-desk desktop-page desktop-inset">
         <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} />
       </main>}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
