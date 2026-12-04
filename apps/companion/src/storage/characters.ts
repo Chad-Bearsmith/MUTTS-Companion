@@ -12,7 +12,7 @@ import { isPlayState } from '@mutts/core/domain/play-validation'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
-import { characterStore, combatStore, transact } from './database'
+import { characterStore, combatStore, transact, transactStores } from './database'
 
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
@@ -177,36 +177,52 @@ export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, chan
   return resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
 }
 
+export interface CombatPlayChange {
+  id: string
+  owner?: string
+  revision: number
+  change: (play: PlayState) => PlayState
+}
+
+export type ChangePlay = (change: (play: PlayState) => PlayState, revision?: number, recipient?: CombatPlayChange) => Promise<void>
+
 export function savePlay(
   id: string,
   owner: string | undefined,
   change: (play: PlayState) => PlayState,
   expectedRevision?: number,
   storeName: typeof characterStore | typeof combatStore = characterStore,
+  recipient?: CombatPlayChange,
 ): Promise<Character> {
-  return transact(storeName, 'readwrite', (store, done, abort) => {
-    const request = store.get(id)
-    request.onsuccess = () => {
-      const saved = request.result as Character | undefined
-      if (!saved || (owner && !saved.sheet?.skills.some((skill) => skill.id === owner && skill.function === 'Independent'))) {
-        abort(new CharacterChangedError('This sheet changed in another tab. Reopen it to continue.'))
-        return
-      }
-      if (expectedRevision !== undefined && saved.revision !== expectedRevision) {
-        abort(new CharacterChangedError('This sheet changed in another tab. Review the updated sheet before confirming cleanup.'))
-        return
-      }
-      const record = refreshOfficialRules(saved)
-      const { revision, sheet = emptySheet() } = record
-      try {
-        const character = { ...record, play: applyPlayChange(record.play ?? emptyPlay(), sheet, change, storeName === combatStore),
-          revision: revision + 1, updatedAt: new Date().toISOString() }
-        store.put(character)
-        done(character)
-      } catch (error) {
-        abort(error instanceof Error ? error : new Error('Could not update play state.'))
+  const stores = recipient && storeName !== combatStore ? [storeName, combatStore] : [storeName]
+  return transactStores(stores, 'readwrite', (tx, done, abort) => {
+    function write(store: IDBObjectStore, key: string, entity: string | undefined, revision: number | undefined,
+      update: (play: PlayState) => PlayState, next: (saved: Character) => void) {
+      const read = store.get(key)
+      read.onsuccess = () => {
+        const saved: Character | undefined = read.result
+        if (!saved || (revision !== undefined && saved.revision !== revision) ||
+            (entity && !saved.sheet?.skills.some(skill => skill.id === entity && skill.function === 'Independent'))) {
+          abort(new CharacterChangedError('This sheet changed in another tab. Review the updated sheet before confirming.'))
+          return
+        }
+        try {
+          const record = refreshOfficialRules(saved)
+          const play = applyPlayChange(record.play ?? emptyPlay(), record.sheet ?? emptySheet(), update, store.name === combatStore)
+          const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
+          store.put(updated)
+          next(updated)
+        } catch (error) {
+          abort(error instanceof Error ? error : new Error('Could not update play state.'))
+        }
       }
     }
+    // The recipient effect and the sender receipt must commit together, including across stores.
+    write(tx.objectStore(storeName), id, owner, expectedRevision, change, saved => {
+      if (!recipient) return done(saved)
+      if (storeName === combatStore && id === recipient.id) return abort(new Error('Apply same-sheet effects in one update.'))
+      write(tx.objectStore(combatStore), recipient.id, recipient.owner, recipient.revision, recipient.change, () => done(saved))
+    })
   })
 }
 

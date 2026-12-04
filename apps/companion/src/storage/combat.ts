@@ -82,3 +82,10 @@ export function endCombat(expected: CombatEnemy[]) {
     }
   })
 }
+
+export function notifyCombat() {
+  if (typeof BroadcastChannel !== 'function') return
+  const channel = new BroadcastChannel('mutts-combat')
+  channel.postMessage('changed')
+  channel.close()
+}

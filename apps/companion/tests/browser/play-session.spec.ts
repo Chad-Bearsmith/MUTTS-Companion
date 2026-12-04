@@ -400,7 +400,8 @@ test('each matching source can be adjusted individually offline', async ({ page,
     await form.getByRole('spinbutton', { name: 'Starting Magnitude' }).fill(amount)
     await form.getByRole('button', { name: 'Add Bane' }).click()
   }
-  await expect(page.getByText('2 sources · Effective Magnitude')).toContainText('5')
+  await expect(page.locator('.source-group-head')).toContainText('2 sources · 2 active')
+  await expect(page.locator('.source-total')).toHaveText('5Effective Magnitude')
   await expect(page.getByText('Reduce matching sources')).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Show effects' })).toHaveCount(0)
   for (const [source, value] of [['Travel', '2'], ['Cold', '0']]) {
@@ -408,7 +409,7 @@ test('each matching source can be adjusted individually offline', async ({ page,
     await card.locator('summary').click()
     await card.getByLabel('Current Magnitude', { exact: true }).fill(value)
     if (value === '0') await expect(card).toHaveCount(0)
-    else await expect(card.locator('summary')).toContainText('(2)')
+    else await expect(card.locator('.source-magnitude')).toHaveText('Magnitude 2')
   }
   await expect(page.locator('.condition-card')).toHaveCount(1)
   await expect(page.locator('.condition-card summary')).toContainText('Fatigue (2)')

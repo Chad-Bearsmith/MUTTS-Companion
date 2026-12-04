@@ -1,7 +1,7 @@
 import { isConditionAutomation } from './condition-automation.ts'
 import { isListPlacement } from './sheet-layout.ts'
 import { resetScopes } from './play.ts'
-import type { Effect, EntityPlay, Improvement, PlayState, SkillTracker } from './play.ts'
+import type { Effect, EntityPlay, Improvement, PaidSkillUse, PlayState, SkillTracker } from './play.ts'
 import type { CharacterSheet } from './sheet.ts'
 import { containsOnly, hasShape, isId, isLayoutEntryId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
 
@@ -63,8 +63,24 @@ function isImprovement(value: unknown): value is Improvement {
     isNamed(value.name) && (value.status === 'pending' || value.status === 'resolved')
 }
 
+function isPaidUse(value: unknown): value is PaidSkillUse {
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent']) ||
+      !isId(value.id) || !isList(value.options, isEffect) ||
+      (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
+      (value.result === undefined && !value.options.length) ||
+      !['self', 'others', 'any'].some(range => range === value.range)) return false
+  const result = value.result
+  return result === undefined || (isObject(result) && containsOnly(result, ['title', 'detail', 'recipient', 'magnitude']) &&
+    isNamed(result.title) && (result.detail === undefined || typeof result.detail === 'string') &&
+    (result.recipient === undefined || isNamed(result.recipient)) &&
+    (result.magnitude === undefined || (result.magnitude !== null && isNumberEntry(result.magnitude))))
+}
+
 function isEntityPlay(value: unknown): value is EntityPlay {
-  return hasShape(value, ['damage', 'defeated', 'ap', 'defeatThreshold', 'apThreshold', 'effects', 'trackers', 'improvement']) &&
+  const fields = ['damage', 'defeated', 'ap', 'defeatThreshold', 'apThreshold', 'effects', 'trackers', 'improvement']
+  if (isObject(value) && value.skillUses !== undefined) fields.push('skillUses')
+  return hasShape(value, fields) &&
+    (value.skillUses === undefined || isList(value.skillUses, isPaidUse)) &&
     isNumberEntry(value.damage) && value.damage !== null && typeof value.defeated === 'boolean' &&
     isNumberEntry(value.ap) && isNumberEntry(value.defeatThreshold) && isNumberEntry(value.apThreshold) &&
     isList(value.effects, isEffect) && isList(value.trackers, isTracker) &&

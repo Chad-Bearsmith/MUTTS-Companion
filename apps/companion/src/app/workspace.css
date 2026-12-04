@@ -370,3 +370,61 @@ button:disabled {cursor:default;opacity:.56}
 @media(max-width:540px) {
   .section-band .system-nav a {padding-inline:.4rem;gap:.2rem}
 }
+
+.skill-use {padding:.55rem .7rem}
+.skill-use h4,.skill-use p,.skill-use-terms {margin:0}
+.skill-use-terms>div {display:flex;justify-content:space-between;gap:.6rem;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.skill-use-terms dd {margin:0;font-weight:650}
+.skill-use label:has(input[type=number]) {max-width:8rem}
+/* Compact expanded Skill interior. The summary keeps its production layout. */
+.compact-skill-body {display:grid;gap:.38rem;padding:.5rem .7rem .3rem;border-top:1px solid var(--line);min-width:0}
+.skill-heading-card:has(>.checkbox-row) .compact-skill-body {margin-inline-start:-44px}
+.compact-skill-body .skill-use,.compact-skill-body .skill-quick-counters {margin:0;padding:0}
+.compact-skill-body .skill-use {gap:.3rem}
+.skill-use-tools {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.compact-skill-body .condition-actions {flex-wrap:wrap;gap:.35rem}
+.compact-skill-body .condition-actions .primary-button {flex:0 1 auto}
+.compact-skill-body .skill-use-terms {display:flex;flex-wrap:wrap;gap:.25rem 1.3rem}
+.compact-skill-body .skill-use-terms>div {border:0;gap:.45rem;align-items:baseline}
+.compact-skill-body :is(.skill-use-terms dt,.skill-fact-line p,.compact-counter small) {color:var(--muted)}
+.compact-counter {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-block-start:1px solid var(--line);padding-block-start:.25rem}
+.compact-counter .play-number {display:contents}
+.compact-counter .number-heading {grid-column:1;grid-row:1;align-self:end}
+.compact-counter small {grid-row:2;grid-column:1;align-self:start;font-size:.75rem}
+.compact-counter .play-stepper {grid-column:2;grid-row:1/3;display:grid;grid-template-columns:44px 3rem 44px;gap:2px}
+.compact-counter .play-stepper :is(input,button) {min-height:44px;width:100%;min-width:0;padding:.2rem;text-align:center}
+.compact-skill-body .skill-actions:empty {display:none}
+.skill-fact-line {display:flex;gap:.2rem .95rem;flex-wrap:wrap;align-items:baseline}
+.skill-fact-line p {font-size:.82rem;margin:0}
+.skill-fact-line strong {color:var(--ink)}
+.skill-rule-fold {margin-top:.2rem;border-top:1px solid var(--line)}
+.skill-rule-fold>summary {display:list-item;align-content:center;min-height:44px;color:var(--accent);font-weight:650;font-size:.87rem;cursor:pointer}
+.skill-rule-fold .skill-tag-details {margin-top:0}
+.skill-use-tools .skill-edit {margin-inline-start:auto;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-width:44px;min-height:44px}
+.skill-use-tools:has(+ .skill-result) {border-block-end:1px solid var(--line);padding-block-end:.4rem}
+.skill-result {display:grid;gap:.1rem;padding:.3rem .65rem;border-inline-start:2px solid var(--metal);overflow-wrap:anywhere}
+.skill-result strong {font-size:.94rem;color:var(--ink)}
+.skill-result>span,.skill-result dl {font-size:.86rem}
+.skill-result dl {margin:0;display:flex;gap:.15rem 1rem;flex-wrap:wrap}
+.skill-result dl div {display:flex;align-items:baseline;gap:.35rem}
+.skill-result dt,.skill-result>span {color:var(--muted)}
+.skill-result dd {margin:0;color:var(--ink);font-weight:600}
+.source-group {min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:clip}
+.source-group-head,.source-summary {list-style:none;cursor:pointer}
+.source-group-head::-webkit-details-marker,.source-summary::-webkit-details-marker {display:none}
+.source-group-head {display:grid;grid-template-columns:.7rem minmax(0,1fr) auto;align-items:center;gap:.45rem;padding:.45rem .75rem;min-height:48px;background:var(--wash)}
+.source-group-head::before,.source-summary::before {content:'›';color:var(--muted);font:600 1rem/1 system-ui;justify-self:center}
+.source-group[open]>.source-group-head::before,.source-group details[open]>.source-summary::before {transform:rotate(90deg)}
+.source-group-head strong,.source-group-head small,.source-title small {display:block;overflow-wrap:anywhere}
+.source-group-head strong {font:600 1.12rem/1.2 var(--serif)}
+.source-group-head small,.source-title small {color:var(--muted);font:400 .77rem/1.35 system-ui}
+.source-total,.source-magnitude {text-align:right;font-variant-numeric:tabular-nums}
+.source-total strong {font-size:1.4rem}
+.source-group .condition-card[data-group-source] {padding:0;margin:0;min-width:0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+.source-group .condition-row {grid-template-columns:44px minmax(0,1fr);gap:0}
+.source-group .condition-row>.checkbox-row {margin:0;align-self:start}
+.source-group .condition-row>.sheet-item {min-width:0;background:transparent;border:0;border-radius:0}
+.source-group .sheet-item>.source-summary {display:grid;grid-template-columns:.6rem minmax(0,1fr) auto;align-items:center;gap:.4rem;min-height:44px;padding:.3rem .75rem .3rem 0}
+.source-title strong {font:600 .9rem/1.3 system-ui;overflow-wrap:anywhere}
+.source-magnitude {font:600 1rem/1.3 system-ui}
+.source-group .sheet-item>.sheet-fields {margin-inline-start:-44px;padding:.55rem .75rem}

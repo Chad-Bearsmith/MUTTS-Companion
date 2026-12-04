@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import { emptyPlay } from '@mutts/core/domain/play'
-import type { PlayState } from '@mutts/core/domain/play'
+import type { ChangePlay, CombatPlayChange } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { conditionCatalogKey, resolveCorePlay } from '../library/core'
-import { addToCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
+import { addToCombat, notifyCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
 import type { CombatEnemy } from '../storage/combat'
 import { combatStore } from '../storage/database'
 import { savePlay } from '../storage/characters'
@@ -18,13 +18,6 @@ import { PlayNumber, stepValue } from './PlayNumber'
 
 export const combatHref = '#/library/combat'
 type TrackSave = <T>(operation: () => Promise<T>) => Promise<T>
-
-function notifyCombat() {
-  if (typeof BroadcastChannel !== 'function') return
-  const channel = new BroadcastChannel('mutts-combat')
-  channel.postMessage('changed')
-  channel.close()
-}
 
 export function AddToCombat({ source, disabled, track }: { source: Character; disabled: boolean; track: TrackSave }) {
   const [busy, setBusy] = useState(false)
@@ -42,7 +35,7 @@ export function AddToCombat({ source, disabled, track }: { source: Character; di
   }}>Add to Combat</button>{error && <p role="alert">{error}</p>}</>
 }
 
-type ChangePlay = (change: (state: PlayState) => PlayState, revision?: number) => Promise<void>
+
 
 function CombatRow({ row, change, onRemove, busy }: { row: CombatEnemy; change: ChangePlay; onRemove: () => void; busy: boolean }) {
   const sheet = row.sheet!
@@ -106,8 +99,8 @@ export function CombatTracker({ path, library, track }: { path: string; library:
   const row = rows?.find(enemy => enemy.id === id)
   const independent = section === 'independent' ? row?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === owner && skill.function === 'Independent') : undefined
-  const edit = (enemy: CombatEnemy, change: Parameters<ChangePlay>[0], revision?: number, owner?: string) =>
-    persist(() => savePlay(enemy.id, owner, change, revision, combatStore))
+  const edit = (enemy: CombatEnemy, change: Parameters<ChangePlay>[0], revision?: number, owner?: string, recipient?: CombatPlayChange) =>
+    persist(() => savePlay(enemy.id, owner, change, revision, combatStore, recipient))
   async function remove(enemy: CombatEnemy) {
     if (!await confirmAction('Remove', `Remove ${enemy.name} from combat?`)) return
     setBusy(true)
@@ -121,7 +114,7 @@ export function CombatTracker({ path, library, track }: { path: string; library:
     {!rows ? <p role="status">Opening encounter…</p> : id ?
       row && (section !== 'independent' || independent) ? <PlaySheet temporary key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}
-        screen={independent ? childTab : section} onChange={(change, revision) => edit(row, change, revision, independent?.id)} /> :
+        screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /> :
         <p role="status">This combat sheet is no longer in the encounter.</p> :
       <section className="combat-tracker" aria-label="Combat Tracker">
         <header className="page-heading"><h2>Combat Tracker</h2><button className="primary-button" disabled={!enemies.length || busy}

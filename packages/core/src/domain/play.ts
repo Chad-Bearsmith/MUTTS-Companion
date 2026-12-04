@@ -47,7 +47,24 @@ export interface Improvement {
   status: 'pending' | 'resolved'
 }
 
+export interface SkillResolution {
+  title: string
+  detail?: string
+  recipient?: string
+  magnitude?: number
+}
+
+// A paid use retains the available effects even if the build is edited before resolution.
+export interface PaidSkillUse {
+  id: string
+  options: Effect[]
+  deploymentSpent?: true
+  range: 'self' | 'others' | 'any'
+  result?: SkillResolution
+}
+
 export interface EntityPlay {
+  skillUses?: PaidSkillUse[]
   damage: number
   defeated: boolean
   ap: number | null
@@ -111,8 +128,10 @@ export function conditionResets(effect: Effect, session: boolean) {
 }
 
 export function endScene(state: EntityPlay, hasReset: boolean, session = false): EntityPlay {
+  const cleaned = { ...state }
+  delete cleaned.skillUses
   return {
-    ...state,
+    ...cleaned,
     ap: state.ap === null ? null : 0,
     ...(hasReset ? { damage: 0, defeated: false } : {}),
     effects: state.effects.flatMap((effect) => {

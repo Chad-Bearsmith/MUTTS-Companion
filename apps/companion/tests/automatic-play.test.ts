@@ -182,3 +182,49 @@ test('an unavailable threshold can be confirmed once and a threshold-changing Fl
   assert.equal(isEffectActive(resolved.root.effects[1]), true)
   assert.deepEqual(resolveCorePlay(resolved, circular), resolved)
 })
+
+test('Use Skill respects Independent AP ownership, one-time payment, backup and scene cleanup', async () => {
+  const { paySkill, paymentPools } = await import('../src/library/skill-use.ts')
+  const sheet = emptySheet()
+  const skill = action('Howl', [tag('bane.blind'), tag('restriction.charges', { N: '2' })])
+  assert.ok(skill.function === 'Action')
+  const wolf = { ...action('Wolf', []), total: null, function: 'Independent' as const, tags: [tag('independent.autonomous-n', { N: '2' })],
+    entity: { ...emptyIndependentBuild(), skills: [skill] } }
+  sheet.skills.push(wolf)
+  const play = resolveCorePlay(emptyPlay(), sheet)
+  play.root.ap = 3
+  const own = entityPlay(play, wolf.id)
+  own.ap = 2
+  assert.deepEqual(paymentPools(wolf), ['parent', 'own'])
+  const parentPaid = paySkill(play, skill, wolf, 'ap', 'parent')
+  assert.equal(parentPaid.root.ap, 2)
+  assert.equal(entityPlay(parentPaid, wolf.id).ap, 2)
+  wolf.tags.push(tag('independent.self-directed'))
+  assert.throws(() => paySkill(play, skill, wolf, 'ap', 'parent'))
+  play.root.defeated = true
+  const paid = paySkill(play, skill, wolf, 'ap', 'own')
+  const state = entityPlay(paid, wolf.id)
+  assert.equal(paid.root.ap, 3)
+  assert.equal(state.ap, 1)
+  assert.equal(state.trackers[0].count, 1)
+  assert.equal(state.skillUses?.[0].options[0].name, 'Blind')
+  assert.throws(() => paySkill(paid, skill, wolf, 'ap', 'own'))
+  assert.equal(endScene(state, false).skillUses?.length ?? 0, 0)
+  const now = new Date().toISOString()
+  const backup = createBackup([{ id: crypto.randomUUID(), revision: 1, name: 'Test', sheet, play: paid, createdAt: now, updatedAt: now }])
+  assert.equal(backup.schemaVersion, 20)
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).characters[0].play, paid)
+})
+
+test('Deployment waives AP once per scene and paid uses preserve that limit', async () => {
+  const { paySkill } = await import('../src/library/skill-use.ts')
+  const skill = action('Deploy', [tag('unique.deployment')])
+  const play = emptyPlay()
+  play.root.ap = 1
+  const free = paySkill(play, skill, undefined, 'deployment', 'parent')
+  assert.equal(free.root.ap, 1)
+  const paid = paySkill(free, skill, undefined, 'ap', 'parent')
+  assert.equal(paid.root.ap, 0)
+  assert.throws(() => paySkill(paid, skill, undefined, 'deployment', 'parent'))
+  assert.doesNotThrow(() => paySkill({ ...paid, root: endScene(paid.root, false) }, skill, undefined, 'deployment', 'parent'))
+})

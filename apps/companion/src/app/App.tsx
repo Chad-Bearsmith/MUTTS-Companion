@@ -16,6 +16,7 @@ import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
 import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, getCharacter, listCharacters, saveCharacter, saveIdentity, savePlay, sheetIdentity } from '../storage/characters'
+import { notifyCombat } from '../storage/combat'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
@@ -345,8 +346,9 @@ export function App() {
                       throw failure
                     }
                   }} />}
-                onChange={async (change: (state: PlayState) => PlayState, expectedRevision) => {
-                  updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision))])
+                onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient) => {
+                  updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision, undefined, recipient))])
+                  if (recipient) notifyCombat()
                 }}
               />
             </>

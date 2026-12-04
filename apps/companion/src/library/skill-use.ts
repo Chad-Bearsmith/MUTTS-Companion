@@ -1,0 +1,98 @@
+import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
+import { editEntity, entityPlay } from '@mutts/core/domain/play'
+import type { Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
+import { sourceCondition } from '@mutts/core/library/automatic-play'
+import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
+import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
+import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
+import { tagDisplayName } from '@mutts/core/domain/bound-name'
+
+function linked(skill: Skill) {
+  return skill.tags.map(tag => ({ tag, id: findLinkedTag(coreReference, tag)?.id }))
+}
+
+export function paymentPools(owner?: IndependentSkill) {
+  const autonomous = owner && (owner.entity?.autonomousOverride ?? hasAutonomousTag(coreReference, owner))
+  const ownOnly = owner && linked(owner).some(({ id }) => id === 'independent.self-directed')
+  return [...(ownOnly ? [] : ['parent']), ...(autonomous ? ['own'] : [])]
+}
+
+// Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
+export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string) {
+  const tags = linked(skill)
+  const state = entityPlay(play, owner?.id)
+  const has = (key: string) => tags.some(({ id }) => id === key)
+  const innate = skill.function === 'Reaction' && has('unique.innate')
+  const free = has('unique.n-free')
+  const deployment = skill.function === 'Action' && has('unique.deployment')
+  const deploymentSpent = state.skillUses?.some(use => use.id === skill.id && use.deploymentSpent)
+  const pools = paymentPools(owner)
+  const poolId = pool === 'own' ? owner?.id : undefined
+  const payer = entityPlay(play, poolId)
+  const counters = []
+  const manual = []
+  let damage = 0
+  let points = 1
+  let valid = true
+  for (const { tag, id } of tags) {
+    if (id === 'restriction.exhausting-n' || id === 'restriction.draining-n') {
+      const n = Number(tagVariableValue(tag, 'N'))
+      if (!Number.isSafeInteger(n) || n < 1) valid = false
+      if (id === 'restriction.exhausting-n') points = n
+      else damage = n
+    }
+    if (id === 'restriction.charges' || id === 'reward.uses' || (id === 'unique.n-free' && payment === 'free')) {
+      const tracker = state.trackers.find(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id)
+      if (!tracker || tracker.count < 1) valid = false
+      counters.push({ id: tracker?.id, label: tagDisplayName(tag), count: tracker?.count ?? 0 })
+    }
+    if (id === 'restriction.use-n-x' || id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
+  }
+  if (innate || payment === 'free' || payment === 'deployment') points = 0
+  const canAct = !state.defeated || (innate && has('restriction.automatic'))
+  const parentAvailable = !owner || !play.root.defeated || pool === 'own' || (innate && has('restriction.automatic'))
+  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && parentAvailable && pools.includes(pool) && (payer.ap ?? 0) >= points &&
+    (payment === 'ap' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
+  return { poolId, ap: payer.ap ?? 0, points, damage, counters, manual, free, deployment, deploymentSpent, available }
+}
+
+export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
+  return { ...state, skillUses: [...(state.skillUses ?? []).filter(prior => prior.id !== use.id), use] }
+}
+
+export function skillEffectOptions(skill: Skill): Effect[] {
+  const options: Effect[] = []
+  for (const { tag, id } of linked(skill)) {
+    // Older TXT imports can retain an exact catalog name as an uncategorized manual Tag.
+    const matches = tag.category === null && !tag.reference
+      ? coreConditions.conditions.filter(condition => condition.label.toLowerCase() === tag.label.trim().toLowerCase()) : []
+    const exact = matches.length === 1 ? matches[0] : undefined
+    const kind = exact?.kind ?? tag.category
+    if (kind !== 'Boon' && kind !== 'Bane') continue
+    // Delayed effects have their own timing and stay under table control.
+    if (id?.endsWith('.delayed-n-x')) continue
+    const { name, definition, variable } = exact ? { name: exact.label, definition: exact, variable: undefined }
+      : sourceCondition(tag, kind, coreReference, coreConditions)
+    options.push({ id: tag.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
+      ...(variable && { variable }), ...(definition && { catalog: { ...conditionPin, definitionId: definition.id },
+        ...(definition.automation && { automation: definition.automation }) }) })
+  }
+  return options
+}
+
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string) {
+  const plan = skillCostPlan(skill, play, owner, payment, pool)
+  const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
+  if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
+  const tags = linked(skill)
+  const ranges = tags.filter(({ tag }) => tag.category === 'Range')
+  const self = ranges.length > 0 && ranges.every(({ id }) => id === 'range.self' || id === 'range.self-only')
+  const others = tags.some(({ id }) => id === 'restriction.others') || (ranges.length > 0 && ranges.every(({ id }) => id?.startsWith('range.distance-')))
+  const options = skillEffectOptions(skill)
+  const use: PaidSkillUse = { id: skill.id, range: self ? 'self' : others ? 'others' : 'any', options,
+    ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
+    ...(!options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+  const paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - plan.points })) : play
+  return editEntity(paid, owner?.id, state => replaceUse({ ...state, damage: state.damage + plan.damage,
+    trackers: state.trackers.map(t => plan.counters.some(c => c.id === t.id) ? { ...t, count: t.count - 1 } : t) }, use))
+}

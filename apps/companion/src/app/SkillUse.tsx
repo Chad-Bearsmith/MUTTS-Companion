@@ -1,0 +1,175 @@
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { Character } from '@mutts/core/domain/character'
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
+import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
+import type { PlayState, SkillResolution } from '@mutts/core/domain/play'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
+import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
+import { applyIncomingModifiers } from '@mutts/core/library/skill-totals'
+import { resolveCorePlay } from '../library/core'
+import { paymentPools, paySkill, replaceUse, skillCostPlan, skillEffectOptions } from '../library/skill-use'
+import type { ChangePlay } from '../storage/characters'
+import { listCombat } from '../storage/combat'
+import { conditionTargets } from '../library/condition-targets'
+import { alphabetical } from './alphabetical'
+
+function SkillResult({ result }: { result?: SkillResolution }) {
+  if (!result) return null
+  return <div role="status" className="skill-result"><strong>{result.title}</strong>
+    {result.detail && <span>{result.detail}</span>}
+    {result.recipient && <dl><div><dt>Recipient</dt><dd>{result.recipient}</dd></div>
+      <div><dt>Magnitude</dt><dd>{result.magnitude}</dd></div></dl>}
+  </div>
+}
+
+interface Recipient { key: string; name: string; sheet: Character; owner?: IndependentSkill }
+function recipients(sheet: Character): Recipient[] {
+  return [{ key: sheet.id, name: sheet.name, sheet }, ...(sheet.sheet?.skills ?? []).flatMap(owner => owner.function === 'Independent'
+    ? [{ key: sheet.id + '/' + owner.id, name: sheet.name + ' · ' + owner.name, sheet, owner }] : [])]
+}
+
+interface Props {
+  character: Character
+  play: PlayState
+  owner?: IndependentSkill
+  skill: Skill
+  enabled: boolean
+  editLink: ReactNode
+  onChange: ChangePlay
+}
+
+export function SkillUse(props: Props) {
+  if (!props.enabled || !['Action', 'Reaction'].includes(props.skill.function)) {
+    return props.editLink && <div className="skill-use-tools">{props.editLink}</div>
+  }
+  return <UseAction {...props} />
+}
+
+function UseAction({ character, play, owner, skill, editLink, onChange }: Props) {
+  const [open, setOpen] = useState(false)
+  const [payment, setPayment] = useState('ap')
+  const [pool, setPool] = useState('parent')
+  const [enemies, setEnemies] = useState<Character[]>([])
+  const [recipientKey, setRecipient] = useState('')
+  const [optionId, setOption] = useState('')
+  const [binding, setBinding] = useState('')
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const state = entityPlay(play, owner?.id)
+  const use = state.skillUses?.find(item => item.id === skill.id)
+  const pending = use && !use.result ? use : undefined
+  const plan = skillCostPlan(skill, play, owner, payment, pool)
+  const option = pending?.options.find(item => item.id === optionId) ?? pending?.options[0]
+  const selfKey = character.id + (owner ? '/' + owner.id : '')
+  const choices = !open || !pending ? [] : [...recipients(character), ...enemies.filter(row => row.id !== character.id).flatMap(recipients)]
+    .filter(row => pending?.range === 'self' ? row.key === selfKey : pending?.range !== 'others' || row.key !== selfKey)
+  const preferred = option?.kind === 'Bane' ? choices.find(row => row.sheet.id !== character.id) : choices.find(row => row.key === selfKey)
+  const key = recipientKey || preferred?.key || (pending?.range === 'self' ? selfKey : 'table')
+  const target = choices.find(row => row.key === key)
+  const table = key === 'table'
+  const targetSkills = target ? skillTargets(target.owner ? target.owner.entity?.skills ?? [] : target.sheet.sheet?.skills ?? [], target.owner) : []
+  const coreTarget = conditionTargetKind(option?.catalog?.definitionId)
+  const automation = option?.automation
+  const targetKind = coreTarget || (automation && !automation.incoming && automation.target !== 'all' ? automation.target : undefined)
+  const targets = conditionTargets(targetSkills, automation, coreTarget)
+  const definitionId = skill.tags.find(tag => tag.id === option?.id)?.reference?.definitionId
+  const bound = option?.variable && resolveSkillTarget(option.variable, targets, definitionId)
+  const selected = targets.find(t => t.id === (bound || binding))
+  const needsVariable = !targetKind && option?.name.includes(' X') && !option.variable
+  const valid = (!needsVariable || !!binding.trim()) && Number.isSafeInteger(Number(amount)) && Number(amount) > 0 && !!target && (!targetKind || !!selected)
+  async function commit(action: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    try { await action() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save this Skill use.') }
+    finally { lock.current = false; setBusy(false) }
+  }
+  function start() {
+    void commit(async () => {
+      const rows = await listCombat()
+      setEnemies(alphabetical(rows, row => row.name))
+      setPool(paymentPools(owner).find(key => key === 'own' && play.root.defeated) ?? paymentPools(owner)[0] ?? '')
+      setPayment(plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
+      setAmount('')
+      setBinding('')
+      setOption('')
+      setRecipient('')
+      setOpen(true)
+    })
+  }
+  function pay() {
+    void commit(async () => {
+      await onChange(current => paySkill(current, skill, owner, payment, pool), character.revision)
+      if (!skillEffectOptions(skill).length) setOpen(false)
+    })
+  }
+  function finish(mode: 'apply' | 'table' | 'miss') {
+    if (!pending || !option) return
+    void commit(async () => {
+      let result: SkillResolution = { title: mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.' }
+      let apply: ((p: PlayState) => PlayState) | undefined
+      if (mode === 'apply') {
+        if (!target || !valid) return
+        const targetPlay = target.sheet.id === character.id ? play : resolveCorePlay(target.sheet.play ?? emptyPlay(), target.sheet.sheet ?? emptySheet())
+        const effect = applyIncomingModifiers({ ...option, id: crypto.randomUUID(), current: Number(amount),
+          ...(option.automation?.basis === 'starting' && { startingMagnitude: Number(amount) }),
+          ...(needsVariable && { variable: binding.trim() }),
+          ...(targetKind && selected && { target: selected.id, variable: selected.label }) }, entityPlay(targetPlay, target.owner?.id).effects)
+        apply = current => editEntity(current, target.owner?.id, s => ({ ...s, effects: effect.current ? [...s.effects, effect] : s.effects }))
+        result = { title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: target.name, magnitude: effect.current }
+      }
+      const external = apply && target && target.sheet.id !== character.id
+        ? { id: target.sheet.id, owner: target.owner?.id, revision: target.sheet.revision, change: apply } : undefined
+      await onChange(current => {
+        const saved = entityPlay(current, owner?.id).skillUses?.find(item => item.id === skill.id)
+        if (!saved || saved.result) throw new Error('This Skill use has already been resolved.')
+        const updated = apply && !external ? apply(current) : current
+        return editEntity(updated, owner?.id, s => replaceUse(s, { ...saved, options: [], result }))
+      }, character.revision, external)
+      setOpen(false)
+    })
+  }
+  const button = (label: string, action: () => void, primary = false, disabled = false) =>
+    <button type="button" className={primary ? 'primary-button' : 'secondary-button'} disabled={busy || disabled} onClick={action}>{label}</button>
+  if (!open) return <div className="sheet-fields skill-use"><div className="skill-use-tools">
+    {button(pending ? 'Resolve Effect' : 'Use Skill', start, true)}{editLink}</div>
+    <SkillResult result={pending ? { title: 'Effect Pending', detail: 'Cost paid. Resolve when ready.' } : use?.result} />
+    {error && <p role="alert">{error}</p>}</div>
+  return <section className="condition-prompt sheet-fields skill-use" aria-label={'Use ' + skill.name}>
+    {pending && option ? <>
+      <h4>{effectDisplayName(option)}</h4><p className="sheet-note">Cost Paid</p>
+      {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
+        {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
+      {pending.range === 'self' ? <dl className="skill-use-terms"><div><dt>Recipient</dt><dd>{target?.name} · Self</dd></div></dl> :
+        <label>Recipient<select value={key} onChange={e => { setRecipient(e.target.value); setBinding('') }}>
+          {choices.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}<option value="table">At the Table</option></select></label>}
+      {!table && targetKind && (bound ? <dl className="skill-use-terms"><div><dt>Affected Skills</dt><dd>{selected?.affected.join(' & ') || selected?.label}</dd></div></dl> :
+        <label>Affected Skill{targetKind !== 'skill' && ' or Tag'}<select value={binding} onChange={e => setBinding(e.target.value)}>
+          <option value="">Choose…</option>{targets.map(t => <option key={t.id} value={t.id}>{t.label} · {t.detail}</option>)}</select></label>)}
+      {!table && needsVariable && <label>Variable X<input value={binding} onChange={e => setBinding(e.target.value)} /></label>}
+      {!table && <label>Magnitude<input type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value)} /></label>}
+      <div className="condition-actions">{button(table ? 'Handled at Table' : 'Apply ' + option.kind, () => finish(table ? 'table' : 'apply'), true, !table && !valid)}
+        {button('Resolve Later', () => setOpen(false))}{button('No Effect', () => finish('miss'))}</div>
+    </> : <>
+      <h4>Cost</h4>
+      {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
+        {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
+        <option value="ap">Action Points</option></select></label>}
+      {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool} onChange={e => setPool(e.target.value)}>
+        <option value="parent">{character.name}</option><option value="own">{owner?.name}</option></select></label>}
+      <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{plan.ap} → {plan.points <= plan.ap ? plan.ap - plan.points : 'Insufficient'}</dd></div>
+        {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
+        {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
+      {!!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
+      {!plan.available && <p className="sheet-note">This payment is unavailable.</p>}
+      <div className="condition-actions">{button('Pay Cost', pay, true, !plan.available)}{button('Cancel', () => setOpen(false))}</div>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </section>
+}

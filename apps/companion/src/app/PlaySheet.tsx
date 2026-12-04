@@ -1,3 +1,5 @@
+import { SkillUse } from './SkillUse'
+import type { ChangePlay } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
 import { Downtime } from './Downtime'
 import type { SessionChange } from '../library/session-improvement'
@@ -104,7 +106,7 @@ function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
   total: string
   settings?: NativeFieldSetting[]
 }) {
-  return <div className="sheet-fields">
+  return <div className="skill-facts">
     <NativeFields section="skills" entryId={skill.id} mode="play" settings={settings} views={{
       function: (label) => <p>{label ?? 'Function'} <strong>{skill.function}</strong></p>,
       bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
@@ -115,9 +117,10 @@ function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
         <ModifierNotes value={modifiers} />
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
-      tags: (label) => <TagDetails tags={tags} label={label ?? 'Skill Tags'} />,
+      tags: (label) => tags.length > 0 && <details className="skill-rule-fold"><summary>{label ?? 'Tag Rules'}</summary>
+        <TagDetails tags={tags} label={label ?? 'Skill Tags'} /></details>,
     }} defaults={(draw) => <>
-      <div className="sheet-grid">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
+      <div className="skill-fact-line">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
       {draw('description')}{draw('tags')}
     </>} />
   </div>
@@ -134,7 +137,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   onEndScene?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
-  onChange: (change: (play: PlayState) => PlayState, expectedRevision?: number) => Promise<void>
+  onChange: ChangePlay
 }) {
   const sectionId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -230,7 +233,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   ? `Base ${values.total} · Current ${shown}` : total
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
-                const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} />
+                const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} compact />
                 const blocked = tags.some((tag) => {
                   const id = findLinkedTag(coreReference, tag)?.id
                   return id === 'reward-independent.no-improvement' || id === 'reward-restriction.no-improvement'
@@ -244,14 +247,16 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                           <span className="entry-title">{skill.name}{condition && <small className="passive-condition" id={'condition-' + skill.id}>{condition}</small>}<span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span></span>
                           <span className="entry-stat">{skill.function === 'Passive' ? values.magnitude ?? '—' : shown ?? '—'}<small>{skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}</small></span>
                         </summary>
+                        <div className="compact-skill-body">
+                        <SkillUse enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
                         {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                         <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                         <div className="sheet-fields skill-actions">
                           {entryFields(skill.id)}
-                          {path && !temporary && <a className="secondary-button" href={path + '/build/' + skill.id}>Edit Skill</a>}
                           {!cost.result && (values.total !== null || values.magnitude !== null) &&
                             <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                           {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
+                        </div>
                         </div>
                       </details>
                     </div>

@@ -11,7 +11,9 @@ import { ContentPackError, validateContentPack, versionKey } from '../library/co
 import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
-const schemaVersion = 19
+function backupVersion(rows: readonly { play?: PlayState }[]): 19 | 20 {
+  return rows.some(({ play }) => play && [play.root, ...play.independent.map(e => e.state)].some(s => s.skillUses !== undefined)) ? 20 : 19
+}
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {
   rulesRevision: string | null
@@ -22,7 +24,7 @@ export interface BackupCharacter extends Omit<Character, 'revision'> {
 
 export interface CharacterBackup {
   format: typeof format
-  schemaVersion: typeof schemaVersion
+  schemaVersion: 19 | 20
   exportedAt: string
   characters: BackupCharacter[]
   contentPacks?: ContentPack[]
@@ -71,6 +73,7 @@ function decodeCharacter(value: unknown, index: number, version: number): Backup
   }
   const play = version >= 4 ? value.play : emptyPlay()
   if (!isPlayState(play, sheet)) throw new BackupError(`Character ${index + 1} contains invalid play data.`)
+  if (version < 20 && backupVersion([{ play }]) === 20) throw new BackupError('Skill uses require a version 20 backup.')
   if (selectedPacks !== undefined && (!isSelectedPackList(selectedPacks) || selectedPacks.some((selected) =>
     packLocks.some((linked) => linked.packId === selected.packId && packLockKey(linked) !== packLockKey(selected)),
   ))) {
@@ -133,7 +136,7 @@ function readFolders(value: unknown, characters: BackupCharacter[], calculated: 
 export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[]): CharacterBackup {
   return {
     format,
-    schemaVersion,
+    schemaVersion: backupVersion(characters),
     exportedAt: new Date().toISOString(),
     ...(contentPacks?.length ? { contentPacks } : {}),
     ...(folders && { folders }),
@@ -164,7 +167,7 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > schemaVersion) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 20) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
@@ -201,7 +204,7 @@ export function parseBackup(text: string): CharacterBackup {
   }
   if (value.folders === undefined && characters.some(({ placement }) => placement)) throw new BackupError('Missing library folders.')
   const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18)
-  return { format, schemaVersion, exportedAt: value.exportedAt, characters,
+  return { format, schemaVersion: backupVersion(characters), exportedAt: value.exportedAt, characters,
     ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),
   }

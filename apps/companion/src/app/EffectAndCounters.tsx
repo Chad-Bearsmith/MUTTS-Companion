@@ -1,3 +1,4 @@
+import { conditionTargets } from '../library/condition-targets'
 import { conditionGroups } from '../library/condition-groups'
 import { confirmAction } from './confirm-action'
 import type { PackLock } from '@mutts/core/domain/sheet'
@@ -32,25 +33,6 @@ type Targets = ReturnType<typeof skillTargets>
 type ConditionChoice = { key: string; definition: ConditionDefinition; pin: PackLock }
 export const conditionChoices: ConditionChoice[] = coreConditions.conditions.filter(({ label }) => label !== 'Z')
   .map(definition => ({ key: definition.id, definition, pin: conditionPin }))
-
-function conditionTargets(targets: Targets, automation: Effect['automation'], coreKind: ReturnType<typeof conditionTargetKind>) {
-  if (automation?.target === 'skill') return targets.filter(({ detail }) => detail === 'Skill')
-  if (automation?.target === 'function') return targets.filter(({ detail }) => detail === 'Function')
-  if (automation?.target === 'tag' || automation?.target === 'chosen') {
-    const families = new Map<string, Targets[number]>()
-    for (const option of targets.filter(({ detail }) => detail === 'Tag')) {
-      const id = option.id.split('?')[0]
-      if (id === option.id) continue
-      const family = families.get(id)
-      const label = (option.baseLabel ?? option.label) + ' (any variables)'
-      families.set(id, { ...option, id, label: family?.label ?? label,
-        affected: [...new Set([...(family?.affected ?? []), ...option.affected])] })
-    }
-    return [...(automation.target === 'tag' ? targets.filter(({ detail }) => detail === 'Tag') : targets), ...families.values()]
-  }
-  return coreKind === 'skill'
-    ? targets.filter(({ detail, id }) => detail === 'Skill' && id !== 'skill:health' && id !== 'skill:stamina') : targets
-}
 
 function TargetField({ label, targets, value, empty, onChange }: {
   label: string
@@ -101,6 +83,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
 }) {
   const [editing, setEditing] = useState(false)
   const { kind } = effect
+  const sourceName = effect.source || 'Unspecified source'
   const definition = coreConditions.conditions.find(({ id }) => id === conditionId(effect, conditionCatalogKey))
   const display = effectDisplayName(effect)
   const hasVariable = (definition?.label ?? effect.name).includes(' X')
@@ -138,7 +121,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
     setEditing(!editing)
   }
   const views: FieldViews = {
-    active: (label) => <Check label={`${label ?? 'Active'} · ${display}`} caption={label} checked={effect.active}
+    active: (label) => <Check label={`${label ?? 'Active'} · ${display}${grouped ? ' · ' + sourceName : ''}`} caption={label} checked={effect.active}
       onChange={(active) => update((item) => ({ ...item, active }))} />,
     name: (label) => !effect.catalog && (editing || (mode === 'build' && !!settings?.length)) && <label>{label ?? 'Name'}
       <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
@@ -186,14 +169,18 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   }
   const bindingNote = effect.automatic && targetKind && !effect.target && <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>
   return (
-    <fieldset className="tag-fields condition-card">
-      <legend className="visually-hidden">{display}</legend>
+    <fieldset className="tag-fields condition-card" data-group-source={grouped || undefined}>
+      <legend className="visually-hidden">{grouped ? display + ' · ' + sourceName : display}</legend>
       <div className={customOrder ? undefined : 'condition-row'}>
         {!customOrder && views.active?.()}
         <details className="sheet-item">
-          <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
+          {grouped && !summary ? <summary className="source-summary">
+            <span className="source-title"><strong>{sourceName}</strong>
+              <small>{effect.static ? 'Static' : 'Temporary'}{!isEffectActive(effect) && ' · Inactive'}</small></span>
+            <span className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</span>
+          </summary> : <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
             <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
-          </summary>
+          </summary>}
           <div className="sheet-fields">
             <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
               defaults={(draw) => <>
@@ -403,17 +390,25 @@ export function Conditions({ canAdd, state, edit, targets, bindings, sources, ki
         closePrompt()
       }} />}
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
-    {groupsShown.map(group => <div className="effect-group" key={group.key}>
-      {group.entries.length > 1 && <header className="effect-group-head"><strong>{group.name}</strong>
-        <span>{group.entries.length} sources · {group.entries[0].catalog ? 'Effective Magnitude' : 'Combined Magnitude'} <b>{group.magnitude}</b></span></header>}
-      {group.entries.filter(list.contains).map(effect => <ConditionCard key={effect.id} grouped={group.entries.length > 1} effect={effect}
+    {groupsShown.map(group => {
+      const grouped = group.entries.length > 1
+      const rows = group.entries.filter(list.contains).map(effect => <ConditionCard key={effect.id} grouped={grouped} effect={effect}
         targets={targets} bindings={bindings} sources={sources} mode="play"
-        update={change => update(effect.id, change)} remove={() => edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))} />)}
-    </div>)}
+        update={change => update(effect.id, change)} remove={() => edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))} />)
+      if (!grouped) return <div className="effect-group" key={group.key}>{rows}</div>
+      const active = group.entries.filter(isEffectActive).length
+      return <details className="source-group" key={group.key} open>
+        <summary className="source-group-head">
+          <span><strong>{group.name}</strong><small>{group.entries.length} sources · {active} active</small></span>
+          <span className="source-total"><strong>{group.magnitude}</strong><small>{group.entries[0].catalog ? 'Effective' : 'Combined'} Magnitude</small></span>
+        </summary>
+        {rows}
+      </details>
+    })}
   </section>
 }
 
-export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edit: EditEntity }) {
+export function PlayCounters({ trackers, edit, compact = false }: { trackers: SkillTracker[]; edit: EditEntity; compact?: boolean }) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
       ...current,
@@ -424,7 +419,11 @@ export function PlayCounters({ trackers, edit }: { trackers: SkillTracker[]; edi
   }
 
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
-    <fieldset className="tag-fields sheet-fields" key={tracker.id}>
+    compact ? <div role="group" aria-label={tracker.name} className="compact-counter" key={tracker.id}>
+      <PlayNumber label={tracker.name} value={tracker.count} max={tracker.resetTo}
+        onChange={count => update(tracker.id, () => count)} onStep={delta => update(tracker.id, count => stepValue(count, delta))} />
+      <small>{tracker.scope} · Max {tracker.resetTo}</small>
+    </div> : <fieldset className="tag-fields sheet-fields" key={tracker.id}>
       <legend>{tracker.name}</legend>
       <p className="sheet-note">{tracker.skillName} · {tracker.scope} · Maximum {tracker.resetTo}</p>
       <PlayNumber label="Count" value={tracker.count} max={tracker.resetTo}

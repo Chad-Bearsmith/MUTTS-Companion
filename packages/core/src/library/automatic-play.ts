@@ -80,7 +80,7 @@ function coreId(pack: ReferencePack, tag: ManualTag) {
   return findLinkedTag(pack, tag)?.id
 }
 
-function sourceCondition(tag: ManualTag, kind: Effect['kind'], pack: ReferencePack, catalog: Conditions) {
+export function sourceCondition(tag: ManualTag, kind: Effect['kind'], pack: ReferencePack, catalog: Conditions) {
   const id = coreId(pack, tag)
   if (!id) return { name: tagDisplayName(tag) }
   const prefix = `condition.${kind.toLowerCase()}.`
