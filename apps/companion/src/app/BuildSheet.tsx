@@ -743,7 +743,9 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       </fieldset>
       <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small role="status">{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
         <button className="primary-button" disabled={!dirty || saving || conflict}>{saving ? 'Saving…' : 'Save Sheet'}</button>
-        {(dirty || conflict) && <button type="button" className="secondary-button" disabled={saving} onClick={discard}>Discard Draft</button>}
+        {(entryId || dirty || conflict) && <button type="button" className="secondary-button" disabled={saving} onClick={discard}>
+          {entryId ? 'Cancel' : 'Discard Draft'}
+        </button>}
       </div>
     </form>
     </TagLibrariesContext.Provider>

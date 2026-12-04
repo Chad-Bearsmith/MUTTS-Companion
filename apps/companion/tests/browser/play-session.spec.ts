@@ -371,7 +371,7 @@ test('manual session awards survive offline reload and preserve an open Skill ed
   await staleDialog.getByRole('button', { name: 'Confirm End Session' }).click()
   await expect(staleDialog.getByRole('alert')).toBeVisible()
   await stale.close()
-  await page.getByRole('button', { name: 'Discard Draft', exact: true }).click()
+  await page.locator('.build-savebar').getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('dialog', { name: 'Discard Draft' }).getByRole('button', { name: 'Discard Draft' }).click()
   await expect(page.getByRole('link', { name: 'Combat', exact: true })).toHaveAttribute('aria-current', 'page')
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
