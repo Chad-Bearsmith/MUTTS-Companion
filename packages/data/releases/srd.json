@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 5,
-  "rulesRevision": "sha256:ee599c92fe647d823bc51ee8917aca1343280a68f09c0f1e8871e5d8b138722e",
+  "edition": 6,
+  "rulesRevision": "sha256:1615d810b92d2a12c34d1eb8afdf71aa3d6fc4460e0f8f1bc4c32354835ae7f5",
   "chapters": [
     {
       "id": "introduction",
@@ -73,7 +73,7 @@
       "id": "banes-boons",
       "parent": "combat-rules",
       "title": "Banes & Boons",
-      "body": "# Banes & Boons\n\n• Banes/Boons have a Magnitude equal to the **Final Degrees of Success/5** when applied.\n\n> (This adjustment to the Final Degrees of Success occurs after any other adjustments are applied.)\n\n• When applying a Bane/Boon to a target that already has that Bane/Boon applied, compare the new Magnitude to the current Magnitude.\n\n> If the new Magnitude is higher, replace the current Magnitude with the new Magnitude.\n\n> Otherwise, increase the current Magnitude by 1.\n\n• When the Magnitude of a Bane/Boon reaches **0 or less**, the Bane/Boon is immediately removed.\n\n• Unless otherwise noted, all Magnitudes are **reduced to 0** at the end of combat (or the scene).\n\n• Unless otherwise noted, all **Static Magnitudes are reset** at the end of combat (or the scene).\n\n• Banes & Boons applied **outside of combat** last for the duration of the scene, or as determined by the GM.\n\n• Banes/Boons are always read from the perspective of the entity they are applied to, not the entity who applied them."
+      "body": "# Banes & Boons\n\n• Banes/Boons have a Magnitude equal to the **Final Degrees of Success/5** when applied.\n\n> (This adjustment to the Final Degrees of Success occurs after any other adjustments are applied.)\n\n• When applying a Bane/Boon to a target that already has that Bane/Boon applied, compare the new Magnitude to the current Magnitude.\n\n> • If the new Magnitude is higher, replace the current Magnitude with the new Magnitude.\n\n> • Otherwise, increase the current Magnitude by 1.\n\n• When a Bane/Boon is reduced, for any reason, reduce every Magnitude of that Bane applied, regardless of whether it is Static or non-Static.\n\n• When the Magnitude of a Bane/Boon reaches **0 or less**, the Bane/Boon is immediately removed.\n\n• Unless otherwise noted, all Magnitudes are **reduced to 0** at the end of combat (or the scene).\n\n• Unless otherwise noted, all **Static Magnitudes are reset** at the end of combat (or the scene).\n\n• Banes & Boons applied **outside of combat** last for the duration of the scene, or as determined by the GM.\n\n• Banes/Boons are always read from the perspective of the entity they are applied to, not the entity who applied them."
     },
     {
       "id": "damage-defeat",
@@ -165,7 +165,8 @@
     "sha256:41537957e5d3a39a75e2dcb5d7492683bbb69d9fd2f2fb2c107f332bea49191e",
     "sha256:34e45cf91cd3964e9a5d74766e50eda867122f67a37d9367c8e5111be5633774",
     "sha256:142131e120171eecd537ed6971ca297ca20ddae81d4a032ab38e872b14fac099",
-    "sha256:94e7c68e660c8834f1959062d5fe45279e2ce75c29b33f0b0dd7daa7ba732ccc"
+    "sha256:94e7c68e660c8834f1959062d5fe45279e2ce75c29b33f0b0dd7daa7ba732ccc",
+    "sha256:ee599c92fe647d823bc51ee8917aca1343280a68f09c0f1e8871e5d8b138722e"
   ],
-  "automationReviewed": "sha256:ee599c92fe647d823bc51ee8917aca1343280a68f09c0f1e8871e5d8b138722e"
+  "automationReviewed": "sha256:1615d810b92d2a12c34d1eb8afdf71aa3d6fc4460e0f8f1bc4c32354835ae7f5"
 }
