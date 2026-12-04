@@ -62,10 +62,21 @@ jobs:
           url=$(node -p "require('./$manifest').manifest")
           zip=$(node -p "require('./$manifest').download")
           revision=$(git rev-parse HEAD)
-          curl --fail --retry 5 --retry-all-errors -sSL "$url?revision=$revision" -o "$RUNNER_TEMP/system.json"
-          cmp "$manifest" "$RUNNER_TEMP/system.json"
-          curl --fail --retry 5 --retry-all-errors -sSL "$zip?revision=$revision" -o "$RUNNER_TEMP/foundry.zip"
-          cmp "apps/foundry/releases/${zip##*/}" "$RUNNER_TEMP/foundry.zip"
+          verify_download() {
+            local url=$1 expected=$2 request=$1
+            for attempt in {1..21}; do
+              if curl --fail --silent --show-error --location --max-time 30 "$request" -o "$RUNNER_TEMP/download" &&
+                 cmp -s "$expected" "$RUNNER_TEMP/download"; then
+                return 0
+              fi
+              echo "Public download does not yet match $expected (attempt $attempt)."
+              if [[ $attempt == 21 ]]; then return 1; fi
+              sleep 15
+              request="$url?revision=$revision&run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT&retry=$attempt"
+            done
+          }
+          verify_download "$url" "$manifest"
+          verify_download "$zip" "apps/foundry/releases/${zip##*/}"
       - uses: actions/upload-artifact@v4
         with:
           name: mutts-foundry-system
