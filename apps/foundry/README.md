@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.26 highlights a chosen stunted Damage Tag and lists it under **Stunted Tags**. Selecting an active Bane or Boon in the sidebar scrolls its card as high as the Effects pane allows and preserves its disclosure state. Skill and Initiative roll dialogs support one-point Difficulty Modifier adjustments with **−** and **+**, alongside direct entry.
+
 Version 0.15.24 puts **Difficulty Modifier** below the roll controls. Enter a signed whole number to update the Adjusted Skill Total. Expand **Roll Modifiers** to see how the adjustment contributes.
 
 Version 0.15.23 places the chosen Damage Tag in its usual category position. Hover over a stunted Damage Tag to see its origin. The Effects sidebar opens the tab at its saved position. The group minus button reduces each eligible source by one. Start of Turn lets you apply the Stamina award from either the prompt or the roll card and closes when the final applicable task is complete. **Resolve All Cleanups** runs End Scene/Combat for the remaining participants listed in Combat Ended. Individual review is also available. In the Skill and Flaw editors, **Cancel Changes** discards the current build draft. Skill Totals are displayed in the result panel.

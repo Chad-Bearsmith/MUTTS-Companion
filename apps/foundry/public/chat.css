@@ -95,6 +95,7 @@
 .mutts-chat .mc-recipient-bar button {flex:none}
 .mutts-chat .mc-recipient-effect {display:grid;gap:4px}
 .mutts-chat .mc-recipient-effect+.mc-recipient-effect {border-top:1px solid var(--mc-line);padding-top:5px}
+.mutts-chat .mutts-tag-row .tag.mc-stunted,
 .mutts-chat .mutts-tag-row.mc-stunt-tags .tag {color:var(--mc-loss);background:var(--mc-loss-bg)}
 .mutts-chat .mc-recipient-bar label>small {display:grid;place-items:center;min-width:16px;padding-inline:2px;border:1px solid var(--mc-line);border-radius:4px;font-size:10px}
 .mutts-chat details.mc-with-recipients>summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 7px}

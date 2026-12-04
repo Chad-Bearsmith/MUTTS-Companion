@@ -28,6 +28,32 @@ export function field(parent, label, value, type = 'text') {
   return input
 }
 
+let difficultyFieldId = 0
+
+export function difficultyField(parent) {
+  const row = el('div')
+  row.className = 'roll-difficulty'
+  const input = field(row, 'Difficulty Modifier', 0, 'number')
+  input.removeAttribute('min')
+  input.id = 'mutts-difficulty-' + ++difficultyFieldId
+  input.parentElement.htmlFor = input.id
+  const steps = el('div')
+  steps.className = 'difficulty-stepper'
+  function step(symbol, label, action) {
+    const control = button(symbol, () => {
+      action()
+      input.dispatchEvent(new globalThis.Event('input', {bubbles:true}))
+    })
+    control.title = label + ' Difficulty Modifier'
+    control.setAttribute('aria-label', control.title)
+    return control
+  }
+  steps.append(step('−','Decrease',() => input.stepDown()), input, step('+','Increase',() => input.stepUp()))
+  row.append(steps)
+  parent.append(row)
+  return input
+}
+
 export function numberValue(input) {
   if (!input.validity.valid) throw new Error('Enter a non-negative whole number or leave the value blank.')
   return input.value === '' ? null : Number(input.value)

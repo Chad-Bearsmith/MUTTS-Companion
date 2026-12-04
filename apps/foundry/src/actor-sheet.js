@@ -1,6 +1,6 @@
 import { actorBuild, bindBuild } from './build-tab.js'
 import { adjustTracker, applyResource, conditionControls, recover } from './play.js'
-import { replaceSheet, syncList } from './sheet-state.js'
+import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
@@ -91,7 +91,8 @@ export function actorSheetClass(importButton,exportFile) {
             this.page = data.page ?? data.jump
             if (data.jump) this.showSummary = false
             sync()
-            pane.scrollTop = this.page==='Effects' ? this.effectsScroll : 0
+            if(this.page==='Effects')positionEffectsPane(pane,data.effectSource,this.effectsScroll)
+            else pane.scrollTop=0
           }
           if (data.expand) {
             if (this.expanded.has(data.expand)) this.expanded.delete(data.expand)

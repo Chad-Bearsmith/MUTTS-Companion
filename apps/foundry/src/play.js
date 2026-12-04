@@ -122,7 +122,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
 
 export function conditionGroups(effects) {
   return displayEffectGroups(effects.filter(isEffectActive)).map(({ first, name, sources, value }) => ({
-    kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
+    sourceId:first.id, kind:first.kind, tone:first.kind.toLowerCase(), name, current:value,
     sourceCount:sources.length+' source'+(sources.length === 1 ? '' : 's'),
     source:sources.map(e => e.source).join(' · '),
   }))

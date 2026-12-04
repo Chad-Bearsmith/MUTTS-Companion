@@ -6,7 +6,7 @@ import { preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
-import { el, button, choose, field, promptActions, sheetDialog, showDialog } from './controls.js'
+import { el, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 
 import { setImprovement } from './play.js'
 import { rollView } from './chat-card.js'
@@ -47,9 +47,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
   const context=!untrained && choose(fields,'Roll Context',options)
-  const difficulty = field(form,'Difficulty Modifier',0,'number')
-  difficulty.removeAttribute('min')
-  difficulty.parentElement.className='roll-difficulty'
+  const difficulty = difficultyField(form)
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const detail=el('details');detail.className='prompt-modifiers'
   detail.append(el('summary','Roll Modifiers'))
@@ -183,7 +181,7 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
       mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),
-      ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary.filter(t=>t.category!=='Damage')})}),
+      ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary.filter(t=>t.category!=='Damage' || t.id===live.selected?.id)})}),
       ...(live.selected && {declaredDamageId:live.selected.id,declaredDamage:tagDisplayName(live.selected),damageIndex:shown.indexOf(live.selected),stuntedDamage:temporary.some(t=>t.id===live.selected.id)}),
     }
     // A custom Damage Tag can have no catalog definition. The player has still

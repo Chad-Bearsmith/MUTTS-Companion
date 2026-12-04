@@ -7,7 +7,7 @@ import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { replaceSheet, syncList } from './sheet-state.js'
+import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
 import { skillBase, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
@@ -138,7 +138,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           this.childId = data.open ?? null
           this.editRoot = 'editRoot' in data
           await this.render()
-          if(this.page==='Effects')this.element.querySelector('.mutts-pane').scrollTop=this.effectsScroll
+          if(this.page==='Effects')positionEffectsPane(this.element.querySelector('.mutts-pane'),data.effectSource,this.effectsScroll)
         }
         if ('owner' in data) await item.actor.sheet.render({force:true})
         if ('summary' in data) { this.showSummary = !this.showSummary; sync() }

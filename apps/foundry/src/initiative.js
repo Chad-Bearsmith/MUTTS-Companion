@@ -6,7 +6,7 @@ import { initiativeScore } from './dice.ts'
 import { universalRoll } from './sheet-model.js'
 import { gameplayBackup } from './play.js'
 import { cardData, evaluateSkillRoll, markCritical } from './roll.js'
-import { el, field, choose, button, promptActions, sheetDialog } from './controls.js'
+import { el, field, difficultyField, choose, button, promptActions, sheetDialog } from './controls.js'
 
 function stamina(c) {
   if (!c.actor || c.token?.getFlag('mutts','independentItem')) return null
@@ -45,8 +45,7 @@ async function review(combat, ids, bulk) {
     const fields = el('div')
     fields.className = 'initiative-fields'
     section.append(fields)
-    const difficulty = field(fields,'Difficulty Modifier',0,'number')
-    difficulty.removeAttribute('min')
+    const difficulty = difficultyField(fields)
     const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
     const fortunes=fortuneReview(c.actor,value,mode,section)
     const preview = el('small')

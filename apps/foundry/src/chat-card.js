@@ -127,18 +127,22 @@ export function rollView(r,identity=r.identity) {
     while(damageIndex<labels.length && leadingNames.has(labels[damageIndex]))damageIndex++
     labels.splice(damageIndex,0,r.declaredDamage)
     stuntedDamage=stuntTags.includes(r.declaredDamage)
-    stuntTags=stuntTags.filter(t=>t!==r.declaredDamage)
   }
   const tags=tagChips(r.fn,labels)
   if(stuntedDamage && damageIndex>=0){
     const chip=tags.children[tags.childElementCount-labels.length+damageIndex]
-    if(chip)chip.title='Added by Skill Stunting'
+    if(chip){
+      chip.classList.add('mc-stunted')
+      chip.title='Added by Skill Stunting'
+      // Older snapshots omitted the selected Damage Tag from the stunt list.
+      if(!stuntTags.includes(chip.textContent))stuntTags=[...stuntTags,chip.textContent]
+    }
   }
   if(tags.childElementCount){tags.classList.add('mc-tags');card.append(tags)}
   if(stuntTags.length){
     const stunted=tagChips(null,stuntTags)
     stunted.classList.add('mc-stunt-tags')
-    card.append(el('small','Stunt Tags · This Roll Only'),stunted)
+    card.append(el('small','Stunted Tags'),stunted)
     if(r.declaredDamage && !r.declaredDamageId)card.append(line('Declared Damage',r.declaredDamage))
   }
   const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'

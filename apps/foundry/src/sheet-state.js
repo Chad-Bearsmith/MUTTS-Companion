@@ -55,6 +55,14 @@ export function replaceSheet(content,root,scroll) {
   root.querySelector('.mutts-pane').scrollTop=scroll
 }
 
+export function positionEffectsPane(pane, sourceId, savedScroll) {
+  // The first active source in the sidebar can differ from the group's first source.
+  const card = sourceId && pane.querySelector('[data-enable="'+globalThis.CSS.escape(sourceId)+'"]')?.closest('[data-group]')
+  pane.scrollTop = card
+    ? pane.scrollTop + card.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop
+    : savedScroll
+}
+
 export function syncList(panel, expanded, term) {
   for (const detail of panel.querySelectorAll('[data-detail]')) detail.hidden = !expanded.has(detail.dataset.detail)
   for (const toggle of panel.querySelectorAll('[data-expand]')) toggle.setAttribute('aria-expanded',String(expanded.has(toggle.dataset.expand)))
