@@ -22,7 +22,7 @@ import { restoreBackup } from '../storage/backup-library'
 import { CharacterActions } from './CharacterActions'
 import { AddToCombat, CombatTracker, combatHref } from './CombatTracker'
 import { PlaySheet } from './PlaySheet'
-import { SystemReference, systemPages } from './SystemReference'
+import { ReferenceTabs, SystemReference, systemPages } from './SystemReference'
 import { BuildLoadBoundary } from './BuildLoadBoundary'
 import { useCompanionRoute } from './use-companion-route'
 import { OfflineStatus } from './OfflineStatus'
@@ -270,10 +270,18 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
+  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !combatSheet && (
+    <nav className="system-nav library-tabs" aria-label="Sheet libraries">
+      {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
+        onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && libraryKey === key ? 'page' : undefined}>
+        {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
+      <a className="secondary-button" href={combatHref} aria-current={combatList ? 'page' : undefined}>Combat Tracker</a>
+    </nav>
+  )
   return (
     <>
-      <header className="site-header">
-        <div className="header-inner desktop-page desktop-inset">
+      <header className="site-header desktop-page">
+        <div className="header-inner desktop-inset">
           <a className="brand" aria-label="Sheet Library" href={libraryHref(active ? active.sheet?.sheetType : libraryType)}>
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
@@ -282,7 +290,7 @@ export function App() {
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
-          <div className="desktop-page desktop-inset">{[
+          <div className="desktop-inset">{[
             { href: activeId || combatList || combatSheet || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
             { href: '#/system', label: 'Reference', icon: 'Search', active: !!systemPage },
             { href: srdHref, label: 'Rulebook', icon: 'Expertise', active: srd },
@@ -290,6 +298,11 @@ export function App() {
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
+      {(systemPage || libraryTabs) && (
+        <div className="section-band app-desk desktop-page">
+          {systemPage ? <ReferenceTabs page={systemPage} params={params} /> : libraryTabs}
+        </div>
+      )}
       {systemPage && <main aria-label="Reference" className="layout app-desk desktop-page desktop-inset">
         <SystemReference key={currentRoute.hash} page={systemPage} params={params} entry={params.get('entry') ?? undefined} />
       </main>}
@@ -350,18 +363,7 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
-            <header className="page-heading library-heading">
-              <h1 tabIndex={-1} ref={node => { heading.current = node }}>Sheet Library</h1>
-              {!combatList && localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
-                aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
-                onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
-            </header>
-            <nav className="system-nav library-tabs" aria-label="Sheet libraries">
-              {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
-                onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && libraryKey === key ? 'page' : undefined}>
-                {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
-              <a className="secondary-button" href={combatHref} aria-current={combatList ? 'page' : undefined}>Combat Tracker</a>
-            </nav>
+            <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>Sheet Library</h1>
             {combatList ? <CombatTracker path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
                 <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} onCancel={localSheets ? () => {
@@ -370,6 +372,9 @@ export function App() {
                 } : undefined} />
               </section>}
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders}
+                createButton={localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
+                  aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
+                  onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
                 sheetActions={sheet => <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {

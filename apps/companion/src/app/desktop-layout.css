@@ -17,8 +17,6 @@
 main.layout.desktop-page:not([hidden]) { display: flow-root; }
 
 :root .desktop-inset { padding-inline: var(--desktop-inset); }
-/* Sheet and library surfaces have a 1px border inside their outer edge. */
-:root .layout.desktop-inset { padding-inline: calc(var(--desktop-inset) - 1px); }
 :root .srd-outline { padding-inline: var(--desktop-inset); }
 :root .srd-prose { padding-inline: var(--desktop-column-inset); }
 :root .srd-tools > button:last-child { padding-inline-end: 0; }

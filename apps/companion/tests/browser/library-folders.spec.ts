@@ -34,7 +34,10 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await newFolder(page, 'Empty')
   const library = page.getByRole('region', { name: 'Your Library' })
   const outline = library.locator('.library-outline')
-  await expect(outline).toHaveCSS('border-top-width', '1px')
+  await expect(outline).toHaveCSS('border-top-width', '0px')
+  for (const kind of ['sheet', 'folder']) {
+    await expect(outline.locator(`.library-row[data-kind=${kind}]`).first()).toHaveCSS('border-width', '1px')
+  }
   const outlineBox = (await outline.boundingBox())!
   for (const name of ['New Folder', 'Organize']) {
     expect((await library.getByRole('button', { name, exact: true }).boundingBox())!.y).toBeLessThan(outlineBox.y)

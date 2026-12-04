@@ -13,7 +13,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await expect(link).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('heading', { name: 'Your Library', exact: true })).toHaveCount(0)
     await expect(page.getByText('0 sheets', { exact: true })).toHaveCount(0)
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(54)
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await expect(page.getByRole('heading', { name: tab, exact: true })).toHaveCount(0)
     const library = await page.getByRole('region', { name: 'Your Library' }).boundingBox()
     const create = await page.getByRole('region', { name: `New ${type}` }).boundingBox()

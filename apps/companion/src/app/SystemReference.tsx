@@ -14,9 +14,19 @@ export const systemPages = [
   { href: '#/system/changelog', label: 'Changelog' },
 ] as const
 
-export function SystemReference({ page, entry, params }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] }) {
+export function ReferenceTabs({ page, params }: { page: typeof systemPages[number]['href']; params: URLSearchParams }) {
   const origin = params.get('reader')
   const originQuery = origin ? '?' + new URLSearchParams({ reader: origin }) : ''
+  return (
+    <nav className="system-nav" aria-label="Reference">
+      {systemPages.map(({ href, label }) => (
+        <a key={href} className="secondary-button" href={href + originQuery} aria-current={page === href ? 'page' : undefined}>{label}</a>
+      ))}
+    </nav>
+  )
+}
+
+export function SystemReference({ page, entry, params }: { entry?: string; params: URLSearchParams; page: typeof systemPages[number]['href'] }) {
   useReferenceScroll(page + (params.size ? '?' + params : ''))
   useEffect(() => {
     if (!entry) return
@@ -27,11 +37,6 @@ export function SystemReference({ page, entry, params }: { entry?: string; param
   }, [entry])
   return (
     <div className="sheet-fields reference-pages">
-      <nav className="system-nav" aria-label="Reference">
-        {systemPages.map(({ href, label }) => (
-          <a key={href} className="secondary-button" href={href + originQuery} aria-current={page === href ? 'page' : undefined}>{label}</a>
-        ))}
-      </nav>
       {page === '#/system' && <TagLibrary entry={entry} params={params} />}
       {page === '#/system/conditions' && <ConditionReference entry={entry} params={params} />}
       {page === '#/system/changelog' && <Suspense fallback={<p role="status">Opening Changelog…</p>}><Changelog /></Suspense>}

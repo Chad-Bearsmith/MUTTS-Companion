@@ -10,8 +10,9 @@ type Target = { anchor: string | null; position: DropPosition }
 type Prompt = { action: 'add' | 'rename' | 'delete' | 'keep'; node?: LibraryNode }
 type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<string, number> }
 
-export function LibraryTree({ tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
+export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
   tab: string
+  createButton: ReactNode
   sheetActions: (sheet: Character) => ReactNode
   sheets: Character[]
   folders: LibraryFolder[]
@@ -320,6 +321,7 @@ export function LibraryTree({ tab, sheets, folders, sheetActions, onSave, onDirt
   return <section className="library" aria-label="Your Library" inert={locked}>
     <header className="collection-head"><h2>{draft ? 'Organize Sheets' : 'Saved Sheets'}</h2>
     <div className="inline-actions library-toolbar">
+      {createButton}
       {draft ? <>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })}>Sort A–Z</button>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
