@@ -221,6 +221,22 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   )
 }
 
+const bindingLabels: Record<string, string> = {
+  'condition.bane.compel-x': 'Compulsion',
+  'condition.bane.controlled-by-x': 'Controller',
+  'condition.bane.erase-x': 'Affected Boon',
+  'condition.bane.inactivate-x': 'Affected Boon',
+  'condition.bane.recurring-x': 'Damage Tag',
+  'condition.bane.amplify-x': 'Damage or Bane Tag',
+  'condition.boon.reduce-x': 'Damage or Bane Tag',
+  'condition.bane.reduce-x': 'Boon Tag',
+  'condition.boon.amplify-x': 'Boon Tag',
+  'condition.bane.amplify-remove-x': 'Affected Boon',
+  'condition.boon.reduce-remove-x': 'Affected Boon',
+  'condition.boon.amplify-remove-x': 'Affected Bane',
+  'condition.bane.reduce-remove-x': 'Affected Bane',
+}
+
 function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCancel, catalog }: {
   id: string
   targets: Targets
@@ -238,6 +254,12 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
   const [variable, setVariable] = useState('')
   const [source, setSource] = useState('')
   const [magnitude, setMagnitude] = useState(1)
+  const [picking, setPicking] = useState(true)
+  const [showRule, setShowRule] = useState(false)
+  const [showSource, setShowSource] = useState(false)
+  const [attempted, setAttempted] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const choiceButton = useRef<HTMLButtonElement>(null)
   const selected = options.find(({ key }) => key === choice)
   const definition = selected?.definition
   const parameter = definition?.label.includes(' X')
@@ -246,8 +268,19 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
   const targetKind = coreTarget || (automation && !automation.incoming && automation.target !== 'all' ? automation.target : undefined)
   const candidates = conditionTargets(targets, automation, coreTarget)
 
+  const bindingLabel = bindingLabels[definition?.id ?? ''] ?? 'Variable X'
+  const missingDetail = choice === 'manual' && !name.trim() ? 'Enter a name.' :
+    targetKind && !variable ? (candidates.length ? 'Choose a target from the list.' : 'This sheet has no eligible targets.') :
+    parameter && !variable.trim() ? `Enter a value for ${bindingLabel}.` : ''
+
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (picking || !choice) return
+    setAttempted(true)
+    if (missingDetail) {
+      form.current?.querySelector<HTMLInputElement>('.condition-detail input')?.focus()
+      return
+    }
     const label = definition?.label ?? name.trim()
     if (!label || !choice || !Number.isSafeInteger(magnitude) || magnitude < 1) return
     const target = targetKind ? candidates.find(({ id }) => id === variable) : undefined
@@ -262,41 +295,66 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
     })
   }
 
-  const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    const selector = choice === 'manual' ? 'input' : matchMedia('(pointer: coarse)').matches ? 'h3' : 'input, select'
-    form.current?.querySelector<HTMLElement>(selector)?.focus()
-  }, [choice])
+    if (picking && !matchMedia('(pointer: coarse)').matches) {
+      form.current?.querySelector<HTMLInputElement>('.condition-picker input')?.focus()
+    } else {
+      choiceButton.current?.focus()
+    }
+  }, [picking])
 
   function choose(key: string) {
+    if (key !== choice) setVariable('')
     setChoice(key)
-    setVariable('')
+    setPicking(false)
+    setShowRule(false)
+    setAttempted(false)
   }
 
   return <form data-update-pending ref={form} id={id} aria-label={`Add ${kind}`} onSubmit={add} className="condition-form sheet-fields">
-    {!choice ? <>
-      <div className="condition-choice-head"><h3 tabIndex={-1}>Choose a {kind}</h3>
-        <button type="button" className="secondary-button" onClick={() => choose('manual')}>Custom {kind}</button></div>
-      <SuggestInput label={kind} value="" selectOnly browse placeholder={`Search ${kind === 'Bane' ? 'Banes' : 'Boons'}`}
+    <div className="condition-choice-head"><span>{kind}</span>
+      {!picking && definition && <button type="button" className="text-button" aria-expanded={showRule}
+        aria-controls={id + '-rule'} onClick={() => setShowRule(!showRule)}>{showRule ? 'Hide Rule' : 'View Rule'}</button>}
+    </div>
+    <button type="button" className="secondary-button condition-choice" ref={choiceButton} aria-expanded={picking}
+      aria-controls={picking ? id + '-picker' : undefined} onClick={() => {
+        setPicking(!picking)
+        setShowRule(false)
+      }}>{definition?.label ?? (choice ? 'Custom ' + kind : 'Choose a ' + kind)}</button>
+    {picking ? <div className="condition-picker" id={id + '-picker'}>
+      <SuggestInput label={`Search ${kind}s`} value="" selectOnly browse placeholder={`Search ${kind}s`}
         noResults="No matching conditions" choices={options.map(({ key, definition }) => ({ value: key, label: definition.label }))}
         onChange={choose} />
-    </> : <>
-      <div className="condition-choice-head"><h3 tabIndex={-1}>{definition?.label ?? 'Custom ' + kind}</h3>
-        <button type="button" className="text-button" onClick={() => choose('')}>Change</button></div>
-      {definition && <p className="sheet-note">{definition.ruleText}</p>}
-      {choice === 'manual' && <label>Name<input required value={name} onChange={event => setName(event.target.value)} /></label>}
-      {(parameter || targetKind) && (targetKind ? <TargetField label={targetKind === 'skill' ? 'Affected Skill' : 'Affected Skill, Function, or Tag'} targets={candidates} value={variable}
-        empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={setVariable} /> :
-        <SuggestInput label="Variable X" required value={variable} onChange={setVariable}
-          choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />)}
-      <div className="condition-values"><label>Duration<select value={isStatic ? 'Static' : 'Temporary'} onChange={event => setStatic(event.target.value === 'Static')}>
-        <option>Temporary</option><option>Static</option></select></label>
+      <button type="button" className="text-button" onClick={() => choose('manual')}>Custom {kind}</button>
+    </div> : choice && <>
+      {definition && <p className="sheet-note condition-rule" id={id + '-rule'} hidden={!showRule}>{definition.ruleText}</p>}
+      {(choice === 'manual' || parameter || targetKind) && <div className="condition-detail">
+        {choice === 'manual' ? <label>Name<input value={name} placeholder={`Custom ${kind} name`} onChange={event => setName(event.target.value)} /></label> :
+          targetKind ? <TargetField label={targetKind === 'skill' ? 'Affected Skill' : 'Affected Skill, Function, or Tag'} targets={candidates}
+            value={variable} empty={targetKind === 'skill' ? 'Choose a Skill' : 'Choose a Skill, Function, or Tag'} onChange={setVariable} /> :
+          <SuggestInput label={bindingLabel} value={variable} onChange={setVariable}
+            placeholder={definition?.id === 'condition.bane.compel-x' ? 'Guard the gate' : undefined}
+            choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />}
+        {attempted && missingDetail && <small role="alert">{missingDetail}</small>}
+      </div>}
+      <div className="condition-values">
         <PlayNumber label="Starting Magnitude" min={1} value={magnitude} onChange={setMagnitude}
-          onStep={delta => setMagnitude(value => Math.max(1, stepValue(value, delta)))} /></div>
-      <SuggestInput label="Source (optional)" value={source} choices={textSuggestions(sources)} onChange={setSource} />
+          onStep={delta => setMagnitude(value => Math.max(1, stepValue(value, delta)))} />
+        <fieldset><legend>Duration</legend><div className="condition-duration">
+          {['Temporary', 'Static'].map(duration => <label key={duration}>
+            <input type="radio" name={id + '-duration'} checked={isStatic === (duration === 'Static')}
+              onChange={() => setStatic(duration === 'Static')} /><span>{duration}</span></label>)}
+        </div></fieldset>
+      </div>
+      {showSource ? <SuggestInput label="Source (optional)" placeholder="Skill or source name" value={source}
+        choices={textSuggestions(sources)} onChange={setSource} /> :
+        <button type="button" className="text-button" onClick={() => {
+          setShowSource(true)
+          requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('.condition-values + .suggest-field input')?.focus())
+        }}>+ Add Source</button>}
     </>}
-    <div className="inline-actions"><button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-      {choice && <button type="submit" className="primary-button" disabled={(choice === 'manual' && !name.trim()) || magnitude < 1 || ((parameter || targetKind) && !variable.trim())}>Add {kind}</button>}
+    <div className="condition-actions">{choice && !picking && <button type="submit" className="primary-button">Add {kind}</button>}
+      <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
     </div>
   </form>
 }

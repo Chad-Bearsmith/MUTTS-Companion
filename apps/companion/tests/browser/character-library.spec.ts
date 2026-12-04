@@ -176,7 +176,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
   await page.getByRole('button', { name: 'Add Boon', exact: true }).click()
   const addBoon = page.getByRole('form', { name: 'Add Boon', exact: true })
-  await addBoon.getByLabel('Boon', { exact: true }).fill('Boost X')
+  await addBoon.getByLabel('Search Boons', { exact: true }).fill('Boost X')
   await addBoon.getByRole('option', { name: 'Boost X', exact: true }).click()
   await addBoon.getByLabel('Affected Skill, Function, or Tag', { exact: true }).fill('Strike')
   await addBoon.getByRole('option', { name: /^Strike/ }).click()
