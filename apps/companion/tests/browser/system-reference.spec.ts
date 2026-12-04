@@ -1,6 +1,6 @@
 import { manifest as originalCore, publishedCore } from '@mutts/data'
 import { openSheetActions } from './sheet-actions'
-import { chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
+import { addLibraryTagButton, chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parseBackup } from '@mutts/core/domain/backup'
@@ -145,7 +145,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await chooseLibraryTag(skills, id)
-    await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+    await addLibraryTagButton(skills).click()
   }
 
   const review = skills.locator('.build-warnings')
@@ -153,6 +153,17 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   await expect(review.getByText('[Action] requires Effect.', { exact: true })).toBeVisible()
   await expect(review.getByText('[Action] requires Range.', { exact: true })).toBeVisible()
   await addTag('effect.attack')
+  // R28: a fixed Tag stays browsable while the current Skill already has it.
+  await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await chooseLibraryTag(skills, 'effect.attack')
+  const addAttack = addLibraryTagButton(skills)
+  await expect(addAttack).toBeDisabled()
+  await expect(addAttack).toHaveAccessibleDescription('Already Added')
+  await expect(skills.getByRole('article', { name: 'Attack rule and cost' })).toBeVisible()
+  await skills.getByRole('button', { name: 'Remove Tag', exact: true }).click()
+  await expect(addAttack).toBeEnabled()
+  await expect(skills.getByText('Already Added', { exact: true })).toHaveCount(0)
+  await addAttack.click()
   await expect(review.getByText('[Attack] requires a Damage or Bane Tag.', { exact: true })).toBeVisible()
   await addTag('damage.fire')
   await addTag('damage.acid')
@@ -174,6 +185,46 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   await expect(page.getByText(/Fire Strike.*\[Others\]/)).toBeVisible()
 })
 
+test('Build allows distinct named Tags and limits Attached To X to one parent', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await context.setOffline(true)
+  await page.getByLabel('Character Name', { exact: true }).fill('Tag tester')
+  await page.getByRole('button', { name: 'Create Character' }).click()
+  const skills = page.getByRole('region', { name: 'Skills', exact: true })
+  await skills.getByRole('button', { name: 'Add Skill' }).click()
+  await skills.getByLabel('Skill Name').fill('Shield')
+  async function select(id: string) {
+    await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+    await chooseLibraryTag(skills, id)
+    return addLibraryTagButton(skills)
+  }
+  const addParent = await select('reward-unique.attached-to-x')
+  await addParent.click()
+  await skills.getByLabel('Variable X', { exact: true }).fill('Sword')
+  await expect(await select('reward-unique.attached-to-x')).toBeDisabled()
+  await skills.getByRole('button', { name: 'Close Tag chooser' }).click()
+  const addFirst = await select('restriction.if-x')
+  await addFirst.click()
+  const blank = skills.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText('If X', { exact: true })) })
+  await blank.getByLabel('Variable X', { exact: true }).fill('Blind')
+  const addSecond = await select('restriction.if-x')
+  await addSecond.click()
+  const secondId = await blank.getAttribute('id')
+  const second = skills.locator(`[id="${secondId}"]`).getByLabel('Variable X', { exact: true })
+  const save = page.getByRole('button', { name: 'Save Sheet', exact: true })
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('Choose a distinct value')
+  await second.fill('blind')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('already added to Shield')
+  await second.fill('Fatigue')
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(skills.locator('.tag-editor > summary')).toHaveText(['Attached To Sword', 'If Blind', 'If Fatigue'])
+})
+
 test('Build pins a catalog Tag and restores it offline with its cost preview and manual fallback', async ({ page, context, browser }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
@@ -191,7 +242,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const category = skills.getByRole('combobox', { name: 'Tag Category', exact: true })
   const selection = libraryTagInput(skills)
   const options = libraryTagOptions(skills)
-  const copy = skills.getByRole('button', { name: 'Copy Tag to Build', exact: true })
+  const copy = addLibraryTagButton(skills)
   await expect(category).toHaveValue('')
   await expect(category.getByRole('option', { name: 'Trigger', exact: true })).toHaveCount(0)
   await category.selectOption('Effect')
@@ -230,6 +281,11 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   const charge = publishedCore.tagFiles['tags/restriction.json'].find(tag => tag.id === 'restriction.charges')!
   const chargesCost = -8 * Number(charge.cost.kind === 'formula' && charge.cost.expression?.match(/×(\d+)/)?.[1])
   await charges.selectOption('3')
+  await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
+  await chooseLibraryTag(skills, 'restriction.charges')
+  await expect(addLibraryTagButton(skills)).toBeDisabled()
+  await expect(addLibraryTagButton(skills)).toHaveAccessibleDescription('Already Added')
+  await skills.getByRole('button', { name: 'Close Tag chooser' }).click()
   await expect(skills.getByLabel('Cost', { exact: true })).toHaveText(String(chargesCost))
   const credit = skills.getByRole('checkbox', { name: 'Approved Cost', exact: true })
   const costBox = await skills.getByLabel('Cost', { exact: true }).boundingBox()
@@ -336,7 +392,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   async function addTag(id: string) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await chooseLibraryTag(skills, id)
-    await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+    await addLibraryTagButton(skills).click()
   }
 
   await addTag('reward.uses')
@@ -382,7 +438,7 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await skills.getByLabel('Function').selectOption('Passive')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skills, 'restriction.x-activation')
-  await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await addLibraryTagButton(skills).click()
   const binding = skills.getByRole('combobox', { name: 'Variable X', exact: true })
   await binding.fill('Exhausting 2')
   await expect(skills.getByLabel('Variable N', { exact: true })).toHaveCount(0)

@@ -71,7 +71,7 @@ Initial rulings were recorded November 28, 2026. R25 and R26 were recorded Novem
 | R25 | Confirmed | Amplify Fatigue and Reduce Fatigue adjust each incoming Fatigue application once, as it is applied. Subsequent changes to these effects apply to future Fatigue applications. |
 | R26 | Confirmed | For a Permanent Flaw, set Static Magnitude equal to the Bane Tag's Flaw Point cost if Magnitude has no numerical impact under Permanent. Ignore duration and priority alone when assessing that impact. |
 | R27 | Confirmed | The more specific or restricted eligible pool pays first. If general BP and earned Flaw BP have the same eligibility, general BP pays first. |
-| R28 | Confirmed | In the Foundry picker, fixed Tags and N-only Tags are selected once. An official Tag with X or Z may repeat for different bindings. Changing only the outer N does not distinguish a copy. [Attached To X] is limited to one copy regardless of binding. A Flaw still has one Bane slot and a Skill can have only one Expertise Tag. Existing entries retain their source data. |
+| R28 | Confirmed | In the Companion and Foundry pickers, fixed Tags and N-only Tags are selected once. An official Tag with X or Z may repeat for different bindings. Changing only the outer N does not distinguish a copy. [Attached To X] is limited to one copy regardless of binding. A Flaw still has one Bane slot and a Skill can have only one Expertise Tag. Existing entries retain their source data. |
 
 The original-document edits reported for R09 and R22 are recorded here for traceability. Reconcile the repository copy of the rules with the owner's updated source before shipping a revised rules reference or catalog.
 

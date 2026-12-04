@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
+import { alreadyAddedTag } from './build-tag-duplicates'
 import { rankedMatches } from './ReferenceGroup'
 import { SuggestInput } from './SuggestInput'
 
@@ -16,9 +17,10 @@ const coreTags = coreReference.tags.map((tag) => ({
 }))
 
 export function CatalogTagPicker({
-  categories, functionTag, buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
+  categories, functionTag, existingTags = [], buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
 }: {
   categories: readonly TagCategory[]
+  existingTags?: readonly ManualTag[]
   functionTag?: SkillFunction
   buttonLabel?: string
   customButtonLabel?: string
@@ -50,11 +52,13 @@ export function CatalogTagPicker({
   }
   const selected = candidates.find(({ optionId }) => optionId === selection)
 
+  const alreadyAdded = selected && alreadyAddedTag(selected, existingTags)
+
   const preview = useRef<HTMLElement>(null)
   useEffect(() => { if (selection) preview.current?.focus() }, [selection])
 
-  function copy() {
-    if (!selected || selected.category === 'Function') return
+  function add() {
+    if (!selected || alreadyAdded || selected.category === 'Function') return
     const id = crypto.randomUUID()
     focusNewTag?.(id)
     onCopy({
@@ -81,7 +85,7 @@ export function CatalogTagPicker({
   return <div className="tag-picker">
     {!open && <button type="button" ref={trigger} className="secondary-button icon-button" aria-expanded={false}
       onClick={() => setOpen(true)}><SheetIcon name="Plus" />{buttonLabel}</button>}
-    {open && <section ref={picker} id={section} className="catalog-chooser" aria-label="Copy a Tag from the library"
+    {open && <section ref={picker} id={section} className="catalog-chooser" aria-label="Add a Tag from the library"
       onKeyDown={event => {
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -126,7 +130,9 @@ export function CatalogTagPicker({
         {!!selected.parameters.length && <small>Variables to complete · {selected.parameters.map(parameter => parameter.name).join(', ')}</small>}
       </article>}
       <div className="picker-actions">
-        <button type="button" className="primary-button" disabled={!selected} onClick={copy}>Copy Tag to Build</button>
+        <button type="button" className="primary-button" disabled={!selected || alreadyAdded}
+          aria-describedby={alreadyAdded ? section + '-already-added' : undefined} onClick={add}>Add Tag</button>
+        {alreadyAdded && <small id={section + '-already-added'} className="sheet-note">Already Added</small>}
       </div>
     </section>}
   </div>

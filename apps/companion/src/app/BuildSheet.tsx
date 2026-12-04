@@ -37,6 +37,7 @@ import { coreReference } from '../library/core'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
+import { newDuplicateTag } from './build-tag-duplicates'
 import { CatalogTagPicker } from './CatalogTagPicker'
 import { TagLibrariesContext } from './TagLibraries'
 import { TagParameterInput } from './TagParameterInput'
@@ -212,7 +213,7 @@ function TagList({ tags, categories, functionTag, flaw = false, onChange }: {
   return (
     <section className="editor-section">
       <header className="editor-section-head"><h4>{flaw ? 'Flaw Tags' : 'Tags'} <small>{tags.length}</small></h4></header>
-      <CatalogTagPicker categories={categories} functionTag={functionTag}
+      <CatalogTagPicker categories={categories} functionTag={functionTag} existingTags={tags}
         buttonLabel={flaw ? 'Add Flaw Tag' : undefined} customButtonLabel={flaw ? 'Add Custom Flaw Tag' : undefined}
         onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => { const tag = newTag(); onChange([...tags, tag]); return tag.id }}
       />
@@ -516,6 +517,14 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
         invalidEntry.current = true
       }
       setError(entry ? 'Complete the required fields for ' + (entry.name.trim() || (invalidSkill ? 'the unnamed Skill' : 'the unnamed Flaw')) + '.' : 'Check the sheet fields before saving.')
+      return
+    }
+
+    const originalIndependent = original.skills.find(skill => skill.id === independentId && skill.function === 'Independent')
+    const previousBuild = originalIndependent?.function === 'Independent' ? originalIndependent.entity : original
+    const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [])
+    if (duplicate) {
+      setError(duplicate)
       return
     }
 

@@ -1,11 +1,11 @@
-import { chooseLibraryTag } from './library-tag-picker'
+import { addLibraryTagButton, chooseLibraryTag } from './library-tag-picker'
 import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skill, id)
-  await skill.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await addLibraryTagButton(skill).click()
 }
 
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {
@@ -66,7 +66,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(flaws.getByRole('button', { name: /^Add Custom/ })).toHaveCount(0)
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await chooseLibraryTag(flaws, 'flaw-bane.hinder-initiative')
-  await flaws.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await addLibraryTagButton(flaws).click()
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   const newFlaw = flaws.locator(':scope > details').last()
   await newFlaw.getByLabel('Flaw Name', { exact: true }).pressSequentially('A Manual Flaw')

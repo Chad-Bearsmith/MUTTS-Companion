@@ -1,5 +1,9 @@
 import type { Locator } from '@playwright/test'
 
+export function addLibraryTagButton(scope: Locator) {
+  return scope.getByRole('region', { name: 'Add a Tag from the library' }).getByRole('button', { name: 'Add Tag', exact: true })
+}
+
 export function libraryTagInput(scope: Locator) {
   return scope.getByRole('combobox', { name: 'Search Library Tags', exact: true })
 }

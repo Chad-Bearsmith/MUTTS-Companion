@@ -1,5 +1,5 @@
 import { openSheetActions } from './sheet-actions'
-import { chooseLibraryTag } from './library-tag-picker'
+import { addLibraryTagButton, chooseLibraryTag } from './library-tag-picker'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -132,7 +132,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
   await skills.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('125')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skills, 'independent.autonomous-n')
-  await skills.getByRole('button', { name: 'Copy Tag to Build', exact: true }).click()
+  await addLibraryTagButton(skills).click()
   await skills.getByRole('textbox', { name: 'Variable N', exact: true }).fill('1')
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('60')
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('31')
