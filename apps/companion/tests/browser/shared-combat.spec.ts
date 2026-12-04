@@ -18,7 +18,8 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
     await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
   }
   await seed(gm,'Stone Hound [F Rank]','enemy',['• 50 Health','• 45 Stamina'])
-  await seed(player,'Rowan [F Rank]','character',['• 50 Health','• 55 Stamina','• 55 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [0]'])
+  await seed(player,'Rowan [F Rank]','character',['• 50 Health','• 55 Stamina','• 55 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [0]',
+    '• 45 Sweep [Action] – [Attack] [2 Targets] [0]'])
   const button = (p: Page, name: string) => p.getByRole('button',{name,exact:true})
   await button(gm,'Shared Combat').click()
   await button(gm,'Host Encounter').click()
@@ -61,6 +62,13 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await button(player,'Apply Bane').click()
   await expect(card.getByRole('status')).toContainText('Stone Hound [F Rank] 2')
   await expect(ap).toHaveValue('1')
+  const sweep = player.locator('.skill-card').filter({hasText:'Sweep'})
+  await sweep.locator('.sheet-item > summary').click()
+  await sweep.getByRole('button',{name:'Use Skill',exact:true}).click()
+  for (const n of [1,2]) await sweep.getByRole('checkbox',{name:'Stone Hound [F Rank] ' + n,exact:true}).check()
+  await sweep.getByRole('button',{name:'Pay Cost',exact:true}).click()
+  await expect(sweep.getByRole('status')).toContainText('Stone Hound [F Rank] 1, Stone Hound [F Rank] 2')
+  await expect(ap).toHaveValue('0')
   for (const [n,count] of [[2,1],[1,0]]) {
     await gm.getByRole('link',{name:new RegExp('Stone Hound.*'+n+' Enemy')}).click()
     await gm.getByRole('link',{name:'Effects',exact:true}).click()

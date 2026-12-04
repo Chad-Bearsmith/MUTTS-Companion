@@ -177,7 +177,7 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
         {button('Resolve Later', () => setOpen(false))}{button('No Effect', () => finish('miss'))}</div>
     </> : <>
       <h4>Cost</h4>
-      {shared && skillEffectOptions(skill).length > 0 && <fieldset className="shared-targets"><legend>{targetLimit(skill) > 1 ? 'Targets' : 'Target'}</legend>
+      {shared && <fieldset className="shared-targets"><legend>{targetLimit(skill) > 1 ? 'Targets' : 'Target'}</legend>
         {targetLimit(skill) > 1 ? legal.map(c => <div key={c.key}><input type="checkbox" aria-label={c.name} checked={declared.includes(c.key)}
           disabled={!declared.includes(c.key) && declared.length >= targetLimit(skill)} onChange={e => setDeclared(e.target.checked ? [...declared,c.key] : declared.filter(t => t !== c.key))}/> {c.name}</div>) :
           <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>

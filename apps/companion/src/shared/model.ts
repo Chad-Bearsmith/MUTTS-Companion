@@ -159,7 +159,11 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
-        actor.targets[key] = [...cmd.targets]
+        if (pending?.result && cmd.targets.length) {
+          const names = cmd.targets.map(id => available.find(target => target.key === id)!.name)
+          update(actor, p => editEntity(p, cmd.owner, s => replaceUse(s, {...pending,
+            result: {title: 'Cost Paid', detail: 'Target' + (names.length > 1 ? 's' : '') + ' · ' + names.join(', ') + '. Resolve at the table.'}})))
+        } else if (pending && !pending.result) actor.targets[key] = [...cmd.targets]
       } else {
         const use = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         check(use && !use.result, 'This Skill has already been resolved.')
