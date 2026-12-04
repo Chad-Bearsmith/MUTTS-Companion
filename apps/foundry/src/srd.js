@@ -48,8 +48,8 @@ class MuttsSrd extends foundry.applications.api.ApplicationV2 {
 export function registerSrd() {
   const app = new MuttsSrd()
   globalThis.Hooks.on('renderJournalDirectory', (_directory, element) => {
-    const footer = element.querySelector('.directory-footer')
-    if (!footer || footer.querySelector('[data-mutts-srd]')) return
+    const header = element.querySelector('.directory-header')
+    if (!header || header.querySelector('[data-mutts-srd]')) return
     const button = document.createElement('button')
     button.type = 'button'
     button.dataset.muttsSrd = ''
@@ -64,6 +64,9 @@ export function registerSrd() {
         app.bringToFront()
       }
     })
-    footer.append(button)
+    const row = document.createElement('div')
+    row.className = 'action-buttons flexrow'
+    row.append(button)
+    header.append(row)
   })
 }

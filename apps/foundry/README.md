@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.33 places **Open MUTTS SRD** directly below Journal search. It stays visible while you scroll or filter entries.
+
 Version 0.15.32 adds **Open MUTTS SRD** to the Journal sidebar for every player and GM. The resizable reader includes the Companion Rulebook, Tag Library, and Banes & Boons, bundled with the installed system.
 
 Version 0.15.30 simplifies **Details → Downtime** to two larger buttons beside the heading, **Rest** and **Go Without Rest**. Each prompt shows the values needed for that action. Name and Description save automatically on Character, Enemy, and Independent sheets.
