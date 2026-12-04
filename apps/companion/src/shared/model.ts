@@ -1,0 +1,201 @@
+import type { Character } from '@mutts/core/domain/character'
+import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
+import type { PlayState, SkillResolution } from '@mutts/core/domain/play'
+import { isPlayState } from '@mutts/core/domain/play-validation'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import type { Skill } from '@mutts/core/domain/sheet'
+import { isCharacterSheet, isId } from '@mutts/core/domain/sheet-validation'
+import { isEnemy } from '@mutts/core/domain/sheet-type'
+import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
+import { applyIncomingModifiers, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
+import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core'
+import { conditionTargets } from '../library/condition-targets'
+import { paySkill, replaceUse, skillEffectOptions } from '../library/skill-use'
+import { applyPlayChange } from '../storage/characters'
+
+export interface Participant extends Character {
+  initiative: number
+  surprise: boolean
+  tie: number
+  targets: Record<string, string[]>
+}
+export interface Encounter {
+  revision: number
+  round: number
+  turn: string | null
+  actors: Participant[]
+}
+export interface View extends Encounter { gm: boolean; owned: string[] }
+export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number> }
+export type Command =
+  | { type: 'add'; sheet: Character; initiative: number; quantity: number }
+  | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
+  | { type: 'advance' } | { type: 'end' }
+  | { type: 'remove'; id: string }
+  | { type: 'play'; id: string; play: PlayState }
+  | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
+  | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
+
+function check(value: unknown, message: string): asserts value {
+  if (!value) throw new Error(message)
+}
+export function stamina(actor: Character) {
+  const total = sheetUniversalTotal(actor.sheet ?? emptySheet(), 'stamina')
+  return modifiedTotal(total, { id: 'stamina', universal: true }, actor.play?.root.effects ?? [], conditionCatalogKey).total ?? 0
+}
+export function ordered(room: Encounter) {
+  return [...room.actors].sort((a, b) => b.initiative - a.initiative || stamina(b) - stamina(a) || a.tie - b.tie)
+}
+export function targetLimit(skill: Skill) {
+  let limit = 1
+  for (const tag of skill.tags) {
+    const id = findLinkedTag(coreReference, tag)?.id
+    if (id === 'unique.multitarget-n' || id === 'restriction.automatic') return Infinity
+    if (id === 'unique.n-targets') limit = Math.max(limit, Number(tagVariableValue(tag, 'N')) || 1)
+  }
+  return limit
+}
+export function targetDetails(actors: Character[]) {
+  return actors.flatMap(a => [{key: a.id, name: a.name}, ...(a.sheet?.skills ?? []).flatMap(s => s.function === 'Independent'
+    ? [{key: a.id + '/' + s.id, name: a.name + ' · ' + s.name}] : [])])
+}
+export function skillUseKey(skill: string, owner?: string) { return (owner ?? 'root') + '/' + skill }
+export function publicView(room: Room, key: string): View {
+  const { revision, round, turn, actors } = room
+  return { revision, round, turn, actors, gm: key === room.gmKey, owned: actors.filter(a => room.owners[a.id] === key).map(a => a.id) }
+}
+function update(actor: Participant, change: (p: PlayState) => PlayState) {
+  actor.play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
+  actor.updatedAt = new Date().toISOString()
+  actor.revision++
+}
+function eligible(room: Encounter) {
+  return ordered(room).filter(a => room.round !== 2 || a.surprise)
+}
+function nextRound(room: Room) {
+  room.round++
+  if (room.round === 2 && !eligible(room).length) room.round++
+  room.turn = eligible(room)[0]?.id ?? null
+}
+export function applyCommand(room: Room, key: string, cmd: Command) {
+  const gm = room.gmKey === key
+  if (cmd.type === 'add') {
+    const record = cmd.sheet
+    check(isId(record?.id) && typeof record.name === 'string' && record.name.trim() && record.name.length <= 300 &&
+      isCharacterSheet(record.sheet) && (!record.play || isPlayState(record.play, record.sheet)), 'Choose a valid sheet.')
+    const enemy = isEnemy(record.sheet.sheetType)
+    check(Number.isSafeInteger(cmd.initiative) && Number.isInteger(cmd.quantity) && cmd.quantity >= 1 && cmd.quantity <= 30, 'Check the Initiative and quantity.')
+    check(enemy ? gm : cmd.quantity === 1 && !room.actors.some(a => room.owners[a.id] === key && !isEnemy(a.sheet?.sheetType)), 'Each player joins with one Character. Only the GM adds enemies.')
+    check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
+    const play = structuredClone(record.play ?? emptyPlay())
+    play.notes = ''
+    if (enemy) {
+      delete play.enemyDamageLocked
+      for (const state of [play.root, ...play.independent.map(i => i.state)]) {
+        state.damage = 0
+        state.defeated = false
+        if (state.ap !== null) state.ap = 0
+      }
+    }
+    const now = new Date().toISOString()
+    for (let n = 0; n < cmd.quantity; n++) {
+      const id = crypto.randomUUID()
+      const number = (room.numbers[record.id] ?? 0) + 1
+      if (enemy) room.numbers[record.id] = number
+      room.actors.push({id, name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
+        play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
+        initiative: cmd.initiative, surprise: false, tie: room.actors.length, targets: {}})
+      room.owners[id] = key
+    }
+  } else if (cmd.type === 'advance') {
+    check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
+    const list = eligible(room)
+    const index = list.findIndex(a => a.id === room.turn)
+    if (list[index + 1]) room.turn = list[index + 1].id
+    else nextRound(room)
+  } else if (cmd.type === 'order') {
+    check(gm && Array.isArray(cmd.entries) && cmd.entries.length === room.actors.length, 'Review the current Initiative order.')
+    for (const actor of room.actors) {
+      const entry = cmd.entries.find(e => e.id === actor.id)
+      check(entry && Number.isSafeInteger(entry.initiative) && Number.isSafeInteger(entry.tie) && typeof entry.surprise === 'boolean', 'Check each Initiative entry.')
+      Object.assign(actor, {initiative: entry.initiative, surprise: entry.surprise, tie: entry.tie})
+    }
+    if (room.round === 2 && !eligible(room).some(a => a.id === room.turn)) {
+      room.turn = eligible(room)[0]?.id ?? null
+      if (!room.turn) nextRound(room)
+    }
+  } else if (cmd.type === 'remove') {
+    check(gm || room.owners[cmd.id] === key, 'You can only remove your own combatant.')
+    if (room.turn === cmd.id) {
+      const list = eligible(room)
+      const successor = list[list.findIndex(a => a.id === cmd.id) + 1]
+      room.turn = successor?.id ?? null
+      room.actors = room.actors.filter(a => a.id !== cmd.id)
+      if (!successor && room.actors.length) nextRound(room)
+    } else room.actors = room.actors.filter(a => a.id !== cmd.id)
+    delete room.owners[cmd.id]
+  } else if (cmd.type === 'end') {
+    check(gm, 'Only the GM can end this encounter.')
+  } else {
+    const actor = room.actors.find(a => a.id === cmd.id)
+    check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
+    if (cmd.type === 'play') {
+      check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
+      update(actor, () => cmd.play)
+    } else {
+      const owner = actor.sheet.skills.find(s => s.id === cmd.owner && s.function === 'Independent')
+      check(!cmd.owner || owner?.function === 'Independent', 'Independent Skill is unavailable.')
+      const independent = owner?.function === 'Independent' ? owner : undefined
+      const skill = (independent ? independent.entity?.skills : actor.sheet.skills)?.find(s => s.id === cmd.skill)
+      check(skill && (skill.function === 'Action' || skill.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
+      const key = skillUseKey(skill.id, cmd.owner)
+      if (cmd.type === 'pay') {
+        const available = targetDetails(room.actors)
+        check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
+          cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
+        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool))
+        const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
+        const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
+        check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
+        actor.targets[key] = [...cmd.targets]
+      } else {
+        const use = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
+        check(use && !use.result, 'This Skill has already been resolved.')
+        let result: SkillResolution = {title: cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
+        if (cmd.mode === 'apply') {
+          const remaining = actor.targets[key] ?? []
+          check(remaining.includes(cmd.target) && Number.isSafeInteger(cmd.amount) && cmd.amount > 0, 'Choose a declared target and enter the Magnitude.')
+          const [id, child] = cmd.target.split('/')
+          const dest = room.actors.find(a => a.id === id)
+          const sub = dest?.sheet?.skills.find(s => s.id === child && s.function === 'Independent')
+          check(dest?.sheet && (!child || sub?.function === 'Independent'), 'This target left the encounter.')
+          const option = skillEffectOptions(skill).find(e => e.id === cmd.option)
+          check(option && use.options.some(e => e.id === option.id), 'Choose an effect from this Skill.')
+          const kind = conditionTargetKind(option.catalog?.definitionId)
+          const required = kind || (option.automation && !option.automation.incoming && option.automation.target !== 'all')
+          const independent = sub?.function === 'Independent' ? sub : undefined
+          const choices = conditionTargets(skillTargets(independent ? independent.entity?.skills ?? [] : dest.sheet.skills, independent), option.automation, kind)
+          const tag = skill.tags.find(t => t.id === option.id)
+          const bound = option.variable && resolveSkillTarget(option.variable, choices, tag?.reference?.definitionId)
+          const selected = choices.find(t => t.id === (bound || cmd.binding))
+          check(!required || selected, 'Choose an affected Skill or Tag.')
+          const variable = !required && option.name.includes(' X') && !option.variable
+          check(!variable || cmd.binding.trim(), 'Enter the variable.')
+          const effect = applyIncomingModifiers({...option, id: crypto.randomUUID(), current: cmd.amount,
+            ...(option.automation?.basis === 'starting' && {startingMagnitude: cmd.amount}),
+            ...(required && selected && {target: selected.id, variable: selected.label}), ...(variable && {variable: cmd.binding.trim()})},
+            entityPlay(dest.play!, child).effects)
+          update(dest, p => editEntity(p, child, s => ({...s, effects: effect.current ? [...s.effects, effect] : s.effects})))
+          const name = targetDetails([dest]).find(t => t.key === cmd.target)!.name
+          result = {title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: name, magnitude: effect.current}
+          actor.targets[key] = remaining.filter(t => t !== cmd.target)
+          if (actor.targets[key].length) return
+        } else check(cmd.mode === 'miss' || cmd.mode === 'table', 'Choose a resolution.')
+        delete actor.targets[key]
+        update(actor, p => editEntity(p, cmd.owner, s => replaceUse(s, {...use, options: [], result})))
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react'
+import { SharedCombat } from '../shared/context'
+import { targetLimit, skillUseKey } from '../shared/model'
+import { useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -9,7 +11,7 @@ import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { applyIncomingModifiers } from '@mutts/core/library/skill-totals'
 import { resolveCorePlay } from '../library/core'
-import { paymentPools, paySkill, replaceUse, skillCostPlan, skillEffectOptions } from '../library/skill-use'
+import { paymentPools, paySkill, skillRange, replaceUse, skillCostPlan, skillEffectOptions } from '../library/skill-use'
 import type { ChangePlay } from '../storage/characters'
 import { listCombat } from '../storage/combat'
 import { conditionTargets } from '../library/condition-targets'
@@ -48,6 +50,8 @@ export function SkillUse(props: Props) {
 }
 
 function UseAction({ character, play, owner, skill, editLink, onChange }: Props) {
+  const shared = useContext(SharedCombat)
+  const [declared, setDeclared] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [payment, setPayment] = useState('ap')
   const [pool, setPool] = useState('parent')
@@ -65,12 +69,17 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const option = pending?.options.find(item => item.id === optionId) ?? pending?.options[0]
   const selfKey = character.id + (owner ? '/' + owner.id : '')
-  const choices = !open || !pending ? [] : [...recipients(character), ...enemies.filter(row => row.id !== character.id).flatMap(recipients)]
+  const roster = shared?.view.actors ?? enemies
+  const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)]
+  const range = skillRange(skill)
+  const legal = candidates.filter(row => range === 'self' ? row.key === selfKey : range !== 'others' || row.key !== selfKey)
+  const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id)] ?? []
+  const choices = !open || !pending ? [] : candidates.filter(row => !shared || remaining.includes(row.key))
     .filter(row => pending?.range === 'self' ? row.key === selfKey : pending?.range !== 'others' || row.key !== selfKey)
   const preferred = option?.kind === 'Bane' ? choices.find(row => row.sheet.id !== character.id) : choices.find(row => row.key === selfKey)
-  const key = recipientKey || preferred?.key || (pending?.range === 'self' ? selfKey : 'table')
+  const key = (choices.some(c => c.key === recipientKey) || recipientKey === 'table' ? recipientKey : '') || preferred?.key || (pending?.range === 'self' ? selfKey : 'table')
   const target = choices.find(row => row.key === key)
-  const table = key === 'table'
+  const table = key === 'table' || (!!shared && !choices.length)
   const targetSkills = target ? skillTargets(target.owner ? target.owner.entity?.skills ?? [] : target.sheet.sheet?.skills ?? [], target.owner) : []
   const coreTarget = conditionTargetKind(option?.catalog?.definitionId)
   const automation = option?.automation
@@ -92,7 +101,8 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
   }
   function start() {
     void commit(async () => {
-      const rows = await listCombat()
+      const rows: Character[] = shared ? shared.view.actors : await listCombat()
+      setDeclared(range === 'self' ? [selfKey] : [])
       setEnemies(alphabetical(rows, row => row.name))
       setPool(paymentPools(owner).find(key => key === 'own' && play.root.defeated) ?? paymentPools(owner)[0] ?? '')
       setPayment(plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
@@ -105,13 +115,22 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
   }
   function pay() {
     void commit(async () => {
-      await onChange(current => paySkill(current, skill, owner, payment, pool), character.revision)
+      if (shared) await shared.send({type:'pay', id:character.id, owner:owner?.id, skill:skill.id, payment, pool,
+        targets: declared})
+      else await onChange(current => paySkill(current, skill, owner, payment, pool), character.revision)
       if (!skillEffectOptions(skill).length) setOpen(false)
     })
   }
   function finish(mode: 'apply' | 'table' | 'miss') {
     if (!pending || !option) return
     void commit(async () => {
+      if (shared) {
+        await shared.send({type:'resolve', id:character.id, owner:owner?.id, skill:skill.id, mode,
+          target:key, option:option.id, amount:Number(amount), binding})
+        if (mode === 'apply' && remaining.length > 1) { setRecipient(''); setBinding(''); setAmount('') }
+        else setOpen(false)
+        return
+      }
       let result: SkillResolution = { title: mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.' }
       let apply: ((p: PlayState) => PlayState) | undefined
       if (mode === 'apply') {
@@ -146,7 +165,7 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
       <h4>{effectDisplayName(option)}</h4><p className="sheet-note">Cost Paid</p>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
-      {pending.range === 'self' ? <dl className="skill-use-terms"><div><dt>Recipient</dt><dd>{target?.name} · Self</dd></div></dl> :
+      {pending.range === 'self' && (!shared || remaining.length > 0) ? <dl className="skill-use-terms"><div><dt>Recipient</dt><dd>{target?.name} · Self</dd></div></dl> :
         <label>Recipient<select value={key} onChange={e => { setRecipient(e.target.value); setBinding('') }}>
           {choices.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}<option value="table">At the Table</option></select></label>}
       {!table && targetKind && (bound ? <dl className="skill-use-terms"><div><dt>Affected Skills</dt><dd>{selected?.affected.join(' & ') || selected?.label}</dd></div></dl> :
@@ -158,6 +177,13 @@ function UseAction({ character, play, owner, skill, editLink, onChange }: Props)
         {button('Resolve Later', () => setOpen(false))}{button('No Effect', () => finish('miss'))}</div>
     </> : <>
       <h4>Cost</h4>
+      {shared && skillEffectOptions(skill).length > 0 && <fieldset className="shared-targets"><legend>{targetLimit(skill) > 1 ? 'Targets' : 'Target'}</legend>
+        {targetLimit(skill) > 1 ? legal.map(c => <div key={c.key}><input type="checkbox" aria-label={c.name} checked={declared.includes(c.key)}
+          disabled={!declared.includes(c.key) && declared.length >= targetLimit(skill)} onChange={e => setDeclared(e.target.checked ? [...declared,c.key] : declared.filter(t => t !== c.key))}/> {c.name}</div>) :
+          <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>
+            <option value="">At the Table</option>{legal.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select>}
+        {targetLimit(skill) > 1 && !declared.length && <small>Resolve at the table, or choose targets.</small>}
+      </fieldset>}
       {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
         <option value="ap">Action Points</option></select></label>}

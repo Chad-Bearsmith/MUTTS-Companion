@@ -395,11 +395,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">
       {art && <img src={art} alt="" />}
-      <div><small>{independent ? 'Independent Skill' : temporary ? 'Temporary Enemy Sheet' : sheetTypeName(sheet.sheetType)}</small>
+      <div><small>{independent ? 'Independent Skill' : temporary ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') : sheetTypeName(sheet.sheetType)}</small>
         <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
         {!independent && <>
           <p>{enemy ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>
-          {enemy ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
+          {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
       </div>

@@ -1,0 +1,35 @@
+name: Verify shared combat
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/combat/**
+      - apps/companion/src/shared/**
+      - apps/companion/src/app/SharedTracker.tsx
+      - apps/companion/src/app/SkillUse.tsx
+      - apps/companion/src/library/skill-use.ts
+      - apps/companion/tests/browser/shared-combat.spec.ts
+      - .github/workflows/shared-combat.yml
+permissions:
+  contents: read
+jobs:
+  encounter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Test GM and player seats against the deployed Worker
+        run: npm run test:browser -- shared-combat.spec.ts
+        env:
+          MUTTS_SHARED_TEST_URL: http://127.0.0.1:4173
+          MUTTS_SHARED_TEST_API: https://mutts-combat.neckbearmc.workers.dev

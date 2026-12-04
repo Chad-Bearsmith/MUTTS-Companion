@@ -1,3 +1,5 @@
+import { SharedEntry, SharedTracker } from './SharedTracker'
+import { sharedPath } from '../shared/client'
 import { SheetThumbnail } from './SheetThumbnail'
 import { useEffect, useRef, useState } from 'react'
 import type { Character } from '@mutts/core/domain/character'
@@ -64,6 +66,14 @@ function CombatRow({ row, change, onRemove, busy }: { row: CombatEnemy; change: 
 }
 
 export function CombatTracker({ path, library, track }: { path: string; library: Character[]; track: TrackSave }) {
+  if (path.startsWith(sharedPath)) {
+    const [id, ...segments] = path.slice(sharedPath.length).split('/')
+    return <SharedTracker key={id} id={id} segments={segments} library={library} track={track} />
+  }
+  return <LocalTracker path={path} library={library} track={track} />
+}
+
+function LocalTracker({ path, library, track }: { path: string; library: Character[]; track: TrackSave }) {
   const [rows, setRows] = useState<CombatEnemy[] | null>(null)
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -119,6 +129,7 @@ export function CombatTracker({ path, library, track }: { path: string; library:
       <section className="combat-tracker" aria-label="Combat Tracker">
         <header className="page-heading"><h2>Combat Tracker</h2><button className="primary-button" disabled={!enemies.length || busy}
           aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Add Enemies</button></header>
+        <SharedEntry track={track} />
         {adding && <form className="combat-add panel" onSubmit={async e => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)

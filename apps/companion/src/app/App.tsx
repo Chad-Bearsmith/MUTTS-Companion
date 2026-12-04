@@ -131,6 +131,7 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === pageHash)?.href
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const combatList = hash === combatHref
+  const sharedOverview = /^#\/library\/combat\/shared\/[a-f0-9-]+$/.test(hash)
   const combatSheet = hash.startsWith(combatHref + '/')
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
@@ -271,12 +272,12 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
-  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !combatSheet && (
+  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && (!combatSheet || sharedOverview) && (
     <nav className="system-nav library-tabs" aria-label="Sheet libraries">
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
-        onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && libraryKey === key ? 'page' : undefined}>
+        onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && !sharedOverview && libraryKey === key ? 'page' : undefined}>
         {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
-      <a className="secondary-button" href={combatHref} aria-current={combatList ? 'page' : undefined}>Combat Tracker</a>
+      <a className="secondary-button" href={sharedOverview ? hash : combatHref} aria-current={combatList || sharedOverview ? 'page' : undefined}>Combat Tracker</a>
     </nav>
   )
   return (

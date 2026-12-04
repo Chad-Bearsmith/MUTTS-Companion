@@ -80,16 +80,20 @@ export function skillEffectOptions(skill: Skill): Effect[] {
   return options
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string) {
-  const plan = skillCostPlan(skill, play, owner, payment, pool)
-  const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
-  if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
+export function skillRange(skill: Skill) {
   const tags = linked(skill)
   const ranges = tags.filter(({ tag }) => tag.category === 'Range')
   const self = ranges.length > 0 && ranges.every(({ id }) => id === 'range.self' || id === 'range.self-only')
   const others = tags.some(({ id }) => id === 'restriction.others') || (ranges.length > 0 && ranges.every(({ id }) => id?.startsWith('range.distance-')))
+  return self ? 'self' : others ? 'others' : 'any'
+}
+
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string) {
+  const plan = skillCostPlan(skill, play, owner, payment, pool)
+  const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
+  if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
-  const use: PaidSkillUse = { id: skill.id, range: self ? 'self' : others ? 'others' : 'any', options,
+  const use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(!options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   const paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - plan.points })) : play

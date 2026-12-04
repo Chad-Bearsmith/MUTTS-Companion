@@ -491,3 +491,28 @@ p { line-height: 1.5; }
 
 
 .library-menu-buttons > [aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--accent); }
+
+.shared-actions, .shared-turn, .shared-order-row, .shared-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.shared-actions label, .shared-order-row label { display: grid; gap: .25rem; }
+.shared-actions input, .shared-order-row input[type=number], .shared-targets select { min-height: 2.75rem; max-width: 100%; }
+.shared-entry > section { margin-top: .5rem; }
+.shared-entry, .shared-turn { margin-block: .6rem; }
+.shared-turn { justify-content: space-between; }
+.shared-turn h3, .shared-row small { margin: 0; }
+.shared-order-row { padding-block: .45rem; border-bottom: 1px solid var(--line); }
+.shared-order-row > strong { flex: 1 1 10rem; }
+.shared-order-row input[type=number] { width: 6rem; }
+.shared-row { padding: .6rem; border: 1px solid var(--line); border-radius: .35rem; margin-block: .3rem; }
+.shared-row[data-current] { border-inline-start: 3px solid var(--accent); background: var(--surface); }
+.shared-row > strong { min-width: 2rem; text-align: center; }
+.shared-row .combat-name { flex: 1 1 10rem; }
+.shared-row .combat-name small { display: block; font-weight: normal; }
+.shared-row .combat-name img { width: 2.3rem; height: 2.3rem; object-fit: cover; border-radius: .3rem; }
+.shared-row .play-number { max-width: 12rem; }
+.shared-targets { min-width: 0; border: 1px solid var(--line); border-radius: .3rem; padding: .5rem; }
+.shared-targets div { padding-block: .25rem; }
+@media(max-width: 38rem) {
+  .shared-tracker .page-heading { align-items: flex-start; flex-wrap: wrap; }
+  .shared-row > .combat-name { min-width: 65%; }
+  .shared-actions label { min-width: 0; }
+}

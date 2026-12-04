@@ -1,0 +1,18 @@
+# Shared Combat
+
+The Companion keeps its offline Combat Tracker in IndexedDB. Shared Combat uses one SQLite-backed Cloudflare Durable Object per invite. The room stores encounter copies of joined sheets. The sheet library is local to its device. Anyone with the invite can view the encounter and join with a Character. The host and player credentials stay in their respective browsers. End Shared Encounter removes all copies. Inactive encounters expire seven days after their last change.
+
+From the repository root, run `npm ci` and `npm ci --prefix tools/author` to install the workspace and the repository's pinned Wrangler CLI.
+
+```sh
+tools/author/node_modules/.bin/wrangler dev --local --config tools/combat/wrangler.jsonc --port 8799
+VITE_COMBAT_API=http://127.0.0.1:8799 npm run dev -- --port 4195
+```
+
+With both services running, exercise the two-seat browser test:
+
+```sh
+MUTTS_SHARED_TEST_URL=http://127.0.0.1:4195 npm run test:browser -- shared-combat.spec.ts
+```
+
+Deploy from the repository root with `tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc`. The public Companion defaults to the mutts-combat Worker on neckbearmc.workers.dev. Redeploy the Worker when shared Skill or rule calculations change.
