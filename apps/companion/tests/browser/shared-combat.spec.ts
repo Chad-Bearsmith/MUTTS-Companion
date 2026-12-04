@@ -102,6 +102,7 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   const turns = frames.map(f => JSON.parse(f)).filter(msg => msg.put?.some(([key]: [string]) => key === 'turn'))
   expect(turns.some(msg => msg.put.length === 1 && !msg.remove.length)).toBe(true)
   await player.getByRole('link',{name:/Rowan.*Character/}).click()
+  await expect(player.getByRole('link',{name:'← Shared Encounter',exact:true})).toBeVisible()
   const ap = player.getByLabel('Action Points',{exact:true})
   await ap.fill('3')
   const card = player.locator('.skill-card').filter({hasText:'Wear Down'})
