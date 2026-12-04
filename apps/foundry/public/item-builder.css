@@ -24,8 +24,12 @@
   .builder-metrics>* {display:grid;align-content:center;justify-items:start;gap:2px;padding:8px 12px;min-width:0}
   .builder-metrics>*+* {border-left:1px solid var(--line)}
   .builder-metrics :is(small,label) {font-weight:600}
-  .builder-metrics input {color:var(--ink);width:80px;padding:1px 6px;font-size:18px;font-weight:650}
+  .builder-points {display:flex;align-items:center;gap:3px;max-width:100%;min-width:0}
+  .builder-points input {color:var(--ink);width:5ch;padding:1px 2px;font-size:18px;font-weight:650;text-align:center;appearance:textfield}
+  .builder-points input::-webkit-inner-spin-button {appearance:none}
   .builder-metrics button {border:0;background:none;padding:0;gap:4px}
+  .builder-points button {flex:none;width:24px;min-width:0;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
+  .builder-points button:disabled {opacity:.45}
   .builder-metrics button strong {font-size:19px}
   .builder-subtitle .mutts-function-tag {border:0;padding:2px 7px;border-radius:4px}
   .builder-result {background:var(--soft)}

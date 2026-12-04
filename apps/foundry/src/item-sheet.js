@@ -205,7 +205,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       parentName:child ? root.name : root.function==='Independent' && this.document.actor && !this.creating ? 'Independent Build' : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
       functions:entry.function && skillFunctions.filter(fn => !child || fn !== 'Independent'),
-      pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,points:entry[pointsKey],
+      pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,pointsId:this.id + '-points',points:entry[pointsKey],
       fixed,manual:entry.magnitude
     })
     parent.dataset.entry=entry.id
@@ -223,10 +223,22 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const breakdown=find('[data-cost]'), costButton=find('[data-cost-toggle]')
     disclosure(costButton,breakdown,ui.cost)
     costButton.onclick=()=>{ui.cost=!ui.cost;disclosure(costButton,breakdown,ui.cost)}
+    const pointsInput = find('.builder-points input')
+    const decrease = find('[data-points-down]')
+    if (editable) {
+      const stepPoints = direction => {
+        if (direction > 0) pointsInput.stepUp()
+        else pointsInput.stepDown()
+        pointsInput.dispatchEvent(new globalThis.Event('input', {bubbles: true}))
+      }
+      decrease.onclick = () => stepPoints(-1)
+      find('[data-points-up]').onclick = () => stepPoints(1)
+    }
     const outdated=this.dirty && JSON.stringify(readItem(this.document).entry)!==this.original
     let updateTagRows
     const show = () => {
       const {cost,value,lines,message,approval,calculated} = statistics(entry,backup)
+      if (decrease) decrease.disabled = !(pointsInput.valueAsNumber > 0)
       find('[data-title]').textContent=entry.name || 'Untitled'
       find('[data-description-text]').textContent=entry.description
       find('[data-total-cost]').textContent=(cost ?? '—')+' '+unit

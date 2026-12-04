@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.36 adds one-point decrease and increase buttons to the Build Points and Flaw Points fields, including subordinate editors. Save Changes commits the draft.
+
 Version 0.15.33 places **Open MUTTS SRD** directly below Journal search. It stays visible while you scroll or filter entries.
 
 Version 0.15.32 adds **Open MUTTS SRD** to the Journal sidebar for every player and GM. The resizable reader includes the Companion Rulebook, Tag Library, and Banes & Boons, bundled with the installed system.

@@ -14,7 +14,14 @@
       <div data-remove-item></div>
     </div>
     <div class="builder-metrics">
-      <label>{{pointsLabel}}<input type="number" min="0" step="1" data-key="{{pointsKey}}" value="{{points}}"></label>
+      <div>
+        <label for="{{pointsId}}">{{pointsLabel}}</label>
+        <div class="builder-points">
+          {{#if editable}}<button type="button" data-points-down aria-label="Decrease {{pointsLabel}}" title="Decrease {{pointsLabel}}">−</button>{{/if}}
+          <input id="{{pointsId}}" type="number" min="0" step="1" data-key="{{pointsKey}}" value="{{points}}">
+          {{#if editable}}<button type="button" data-points-up aria-label="Increase {{pointsLabel}}" title="Increase {{pointsLabel}}">+</button>{{/if}}
+        </div>
+      </div>
       <div><small>Tag Cost</small><button type="button" data-cost-toggle aria-label="Cost Breakdown"><strong data-total-cost></strong><span aria-hidden="true">▾</span></button></div>
       <div class="builder-result"><small>{{resultLabel}}</small><strong data-result aria-live="polite"></strong></div>
     </div>
