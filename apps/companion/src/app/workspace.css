@@ -341,10 +341,12 @@ button:disabled {cursor:default;opacity:.56}
 .training-option .checkbox-row,.downtime-row>div {min-width:0;overflow-wrap:anywhere}
 .training-option small,.downtime-row small {color:var(--muted)}
 .downtime-row small {display:block}
-.downtime-row label {flex:0 0 8rem;font-size:.82rem}
-.downtime-row input {width:100%;min-height:44px;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:.4rem}
-
+.downtime-row:has(.rest-reduction) {display:grid;gap:.35rem}
+.rest-reduction {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.25rem .5rem}
+.rest-reduction label {grid-column:1/-1;font-size:.85rem;font-weight:600}
+.rest-reduction input {width:100%;min-width:0;min-height:44px;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:.25rem}
+.rest-reduction>.secondary-button {padding-inline:.5rem}
 @media (max-width:24rem) {
-  .downtime-row {display:grid;gap:.25rem}
-  .downtime-row label {display:grid;grid-template-columns:minmax(0,1fr) 5.75rem;align-items:center;gap:.5rem}
+  .rest-reduction {grid-template-columns:minmax(0,1fr)}
+  .rest-reduction>.secondary-button {justify-self:start}
 }
