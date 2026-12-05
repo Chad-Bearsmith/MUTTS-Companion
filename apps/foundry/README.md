@@ -1,5 +1,7 @@
 # MUTTS for Foundry VTT
 
+Version 0.15.50 implements SRD edition 14 Skill Stunting. Apply a penalty of 10 plus the combined cost of temporary Tags once per roll. Existing and imported Skills keep their invested BP when the official [Stunt] Tag is retired. If another Tag used it as a binding, choose a replacement in the Skill Editor.
+
 Version 0.15.40 resolves [Boost Universal] to the [Universal] Function Tag. Applying [Cumulative Boost Universal] from a chat card increases both Health and Stamina Skill Totals on the recipient.
 
 Version 0.15.39 shows costs, available uses, ranges, Damage alternatives and active modifiers in expanded Skill rows. Resolve payments and effects on the roll card. A Skill with [Self Only], or [Self] as its sole Range, uses its roller as the recipient. A mixed [Self] Range keeps manual recipient selection.

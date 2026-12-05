@@ -14,7 +14,7 @@ export function allowsStunt(entry){
 export function stuntOption(def,fn){
   return def.contexts.includes('Skill') && canUseTagDefinition(def,categoryOrder[fn]??[],fn) &&
     !['Function','Trigger','Restriction','Independent','Expertise'].includes(def.category) &&
-    def.id!=='unique.stunt' && (def.category!=='Range'||def.id==='range.any')
+    (def.category!=='Range'||def.id==='range.any')
 }
 function complete(tag){
   const def=findLinkedTag(reference,tag)
@@ -22,8 +22,7 @@ function complete(tag){
   return def && def.parameters.every(p=>hasTagBinding(tagVariableValue(tag,p.name),p)) && (!tag.nestedTag || complete(tag.nestedTag))
 }
 export function stuntCost(entry,tags){
-  const reduced=entry.tags.some(t=>findLinkedTag(reference,t)?.id==='unique.stunt')
-  const base=tags.length&&!reduced?25:0
+  const base=tags.length?10:0
   let cost=0
   for(const tag of tags){
     const def=findLinkedTag(reference,tag)

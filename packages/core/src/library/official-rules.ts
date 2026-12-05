@@ -22,11 +22,29 @@ function needsRefresh(saved: PackLock, current: PackLock) {
   return saved.contentVersion.localeCompare(current.contentVersion, 'en', { numeric: true }) < 0
 }
 
+// SRD edition 14 retired the purchasable [Stunt] Tag. Unlinked and third-party Tags keep their identity.
+function isRetiredStunt(tag: ManualTag | undefined) {
+  const ref = tag?.reference
+  return ref?.packId === corePin.packId && ref.definitionId === 'unique.stunt' && !definitions.has(ref.definitionId)
+}
+
 // Mutate detached records only. Keep the instance identity, bindings, overrides and custom Tags.
 export function refreshSheetRules(sheet: CharacterSheet) {
   let changed = false
-  for (const { tag } of sheetTagUses(sheet)) {
+  for (const { tag, owner, baneSlot } of sheetTagUses(sheet)) {
+    if (!baneSlot && isRetiredStunt(tag)) {
+      owner.tags = owner.tags.filter(original => original !== tag)
+      changed = true
+      continue
+    }
     for (let item: ManualTag | undefined = tag; item; item = item.nestedTag) {
+      if (isRetiredStunt(item.nestedTag)) {
+        // Keep the parent (e.g. [On X]) so the player can choose a replacement binding.
+        delete item.nestedTag
+        const binding = item.variables.find(v => v.name === 'X')
+        if (binding) binding.value = ''
+        changed = true
+      }
       const ref = item.reference
       if (!ref || !needsRefresh(ref, corePin)) continue
       const definition = definitions.get(ref.definitionId)

@@ -7,17 +7,28 @@ import {definitions, tagInstance} from '../src/tag-editor.js'
 const tag=id=>tagInstance(definitions.find(option=>option.def.id===id))
 const skill=(fn,...tags)=>({id:'signal',name:'Signal Flare',function:fn,tags})
 
-test('Skill Stunting · allowed Skills, prohibited Tags, and the innate Stunt reduction',()=>{
+test('Skill Stunting · allowed Skills, prohibited Tags, and no penalty without temporary Tags',()=>{
   const fire=tag('damage.fire')
   for(const fn of ['Action','Reaction']){
     const entry=skill(fn)
     assert.deepEqual(stuntCost(entry,[]),{base:0,cost:0,penalty:0})
-    assert.deepEqual(stuntCost(entry,[fire,tag('bane.immobile')]),{base:25,cost:20,penalty:45})
-    assert.deepEqual(stuntCost(skill(fn,tag('unique.stunt')),[fire]),{base:0,cost:10,penalty:10})
+    assert.deepEqual(stuntCost(entry,[fire,tag('bane.immobile')]),{base:10,cost:20,penalty:30})
+    assert.equal(definitions.some(({def})=>def.id==='unique.stunt'),false)
     for(const blocked of ['restriction.automatic','reward-restriction.no-stunt'])assert.equal(allowsStunt(skill(fn,tag(blocked))),false)
-    for(const {def} of definitions.filter(({def})=>['Function','Trigger','Restriction','Independent','Expertise'].includes(def.category) || def.id==='unique.stunt' || (def.category==='Range'&&def.id!=='range.any')))assert.equal(stuntOption(def,fn),false,def.id)
+    for(const {def} of definitions.filter(({def})=>['Function','Trigger','Restriction','Independent','Expertise'].includes(def.category) || (def.category==='Range'&&def.id!=='range.any')))assert.equal(stuntOption(def,fn),false,def.id)
   }
   for(const fn of ['Expertise','Independent','Passive','Universal'])assert.equal(stuntCost(skill(fn),[fire]),null)
+})
+
+test('SRD edition 14 · the four Skill Stunting examples charge the base once per roll',()=>{
+  const explosive=tag('unique.explosive-n')
+  explosive.variables[0].value='1'
+  for(const [fn,total,tags,expected] of [
+    ['Action',70,[tag('effect.move')],55],
+    ['Action',60,[explosive],40],
+    ['Action',80,[tag('effect.attack'),tag('damage.bludgeoning')],55],
+    ['Reaction',70,[tag('bane.immobile')],50]
+  ])assert.equal(total-stuntCost(skill(fn),tags).penalty,expected)
 })
 
 test('Skill Stunting · validate bound Tags and calculate the N Targets cost',()=>{
@@ -31,7 +42,7 @@ test('Skill Stunting · validate bound Tags and calculate the N Targets cost',()
   assert.equal(stuntCost(entry,[hinder]),null)
   hinder.nestedTag=tag('damage.fire')
   hinder.variables[0].value='Fire'
-  assert.deepEqual(stuntCost(entry,[hinder,targets]),{base:25,cost:25,penalty:50})
+  assert.deepEqual(stuntCost(entry,[hinder,targets]),{base:10,cost:25,penalty:35})
 })
 
 test('Skill Stunting · only the declared Damage and temporary condition reach resolution',()=>{

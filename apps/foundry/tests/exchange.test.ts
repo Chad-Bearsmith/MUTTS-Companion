@@ -184,3 +184,44 @@ test('a legacy world, standalone Item and restored Companion library use the sam
   assert.deepEqual(exportActor(previewImport(JSON.stringify(first)).actor).characters,first.characters)
   assert.deepEqual(native,unchanged)
 })
+
+test('edition 14 retires official Stunt on existing and imported Skills while preserving BP, custom Tags and Independent ownership', () => {
+  const backup = parseBackup(file)
+  const record = backup.characters[0]
+  const partner = record.sheet.skills[0]
+  assert.ok(partner.function === 'Independent' && partner.entity)
+  const pin = record.packLocks[0]
+  const legacy = { id: crypto.randomUUID(), label: 'Stunt', category: 'Unique' as const, variables: [],
+    reference: { ...pin, definitionId: 'unique.stunt', snapshot: { label: 'Stunt', section: 'Unique Tags',
+      printedCost: '15 BP', description: 'Reduces the Stunting penalty by 25.', attribution: 'MUTTS' } } }
+  const custom = { id: crypto.randomUUID(), label: 'Stunt', category: 'Unique' as const, variables: [], cost: 5 }
+  const strike = { id: crypto.randomUUID(), name: 'Strike', function: 'Action' as const, buildPoints: 90, total: null,
+    description: '', tags: [legacy, custom] }
+  record.sheet.skills.push(strike)
+  partner.entity.skills.push({ ...structuredClone(strike), id: crypto.randomUUID() })
+  const rawActor = actorSource(record)
+  const imported = previewImport(JSON.stringify(backup))
+  assert.deepEqual(imported.warnings, [])
+  for (const actor of [rawActor, imported.actor]) {
+    const exported = exportActor(actor).characters[0]
+    const owner = exported.sheet.skills[0]
+    assert.ok(owner.function === 'Independent' && owner.entity)
+    assert.equal(owner.id, partner.id)
+    for (const s of [exported.sheet.skills.at(-1)!, owner.entity.skills.at(-1)!]) {
+      assert.equal(s.buildPoints, 90)
+      assert.deepEqual(s.tags, [custom])
+      assert.equal(skillCost(reference, s).skillTotal, 75)
+    }
+    assert.deepEqual(readItem(actor.items.find(i => i.name === 'Strike')!).entry.tags, [custom])
+    assert.deepEqual(previewImport(JSON.stringify(exportActor(actor))).record.sheet, exported.sheet)
+  }
+
+  const trigger = { ...structuredClone(legacy), id: crypto.randomUUID(), label: 'On X', category: 'Trigger' as const,
+    reference: { ...legacy.reference, definitionId: 'trigger.on-x' }, variables: [{ name: 'X', value: 'Stunt' }],
+    nestedTag: structuredClone(legacy) }
+  const reaction = { ...strike, function: 'Reaction' as const, tags: [trigger] }
+  const { entry } = readItem(itemSource(reaction, 0))
+  assert.equal(entry.tags[0].id, trigger.id)
+  assert.equal(entry.tags[0].nestedTag, undefined)
+  assert.deepEqual(entry.tags[0].variables, [{ name: 'X', value: '' }])
+})
