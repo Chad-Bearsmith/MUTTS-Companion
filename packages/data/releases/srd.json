@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "edition": 10,
-  "rulesRevision": "sha256:d42c6314ab491898920fe0e91fb9f6a552b8f0b751d881160442e1c115148fcc",
+  "edition": 11,
+  "rulesRevision": "sha256:da0cfe7a86bf4710a37e6eb1c4bf3ad92951a8880e3c1dc19ccc2a24f19268d6",
   "chapters": [
     {
       "id": "introduction",
       "parent": null,
       "title": "Introduction",
-      "body": "# MUTTS - Modular Universal Tag-based Tabletop System\n\nMUTTS is a setting & genre-agnostic TTRPG System that uses a simple D100 engine to simulate any game that you can imagine. With flexible class-less character building that allows for players to build any character that they can imagine.\n\nMUTTS utilizes modular Tags to allow GMs and players the flexibility to choose how complex, or simple, their gameplay will be. Allowing for you to simulate anything from the most mundane interactions to the most complex. Each player is given the tools to choose their own individual level of optional complexity, without being bogged down by complicated rules and mechanics being forced upon them.\n\nMUTTS is a descriptive system, not a prescriptive system. MUTTS will not, under any circumstances, attempt to define narrative elements through rules or mechanics. Instead, it will provide a modular framework of mechanics and rules that you can use to simulate your world and your narrative, without attempting to define it for you. MUTTS is designed to provide the tools for gameplay, not the limitations for creativity.\n\n## License & Distribution\n\nMUTTS - Modular Universal Tag-based Tabletop System and its rules are free under the terms of the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License].\n\n**Under the aforementioned license, you are free to:**\n\n• **Share** — copy and redistribute the material in any medium or format.\n\n• **Adapt** — remix, transform, and build upon the material.\n\nThe licensor cannot revoke these freedoms as long as you follow the license terms.\n\n**Under the following terms:**\n\n• **Attribution** — You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use.\n\n• **NonCommercial** — You may not use the material for commercial purposes.\n\n• **ShareAlike** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.\n\n• **No additional restrictions** — You may not apply legal terms or technological measures that legally restrict others from doing anything the license permits."
+      "body": "# MUTTS - Modular Universal Tag-based Tabletop System\n\nMUTTS is a setting & genre-agnostic TTRPG System that uses a simple D100 engine. Utilizing modular Tags, mechanically defined functions, that act as building blocks for GMs and players to build upon a robust framework. The rules are designed to allow the flexibility to choose your own level of complexity and depth of mechanics.\n\nMUTTS doesn't attempt to define narrative elements through rules or mechanics. Instead, it provides a modular framework for you to simulate your world and your narrative with.\n\n## License & Distribution\n\nMUTTS - Modular Universal Tag-based Tabletop System and its rules are free under the terms of the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License].\n\n**Under the aforementioned license, you are free to:**\n\n• **Share** — copy and redistribute the material in any medium or format.\n\n• **Adapt** — remix, transform, and build upon the material.\n\nThe licensor cannot revoke these freedoms as long as you follow the license terms.\n\n**Under the following terms:**\n\n• **Attribution** — You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use.\n\n• **NonCommercial** — You may not use the material for commercial purposes.\n\n• **ShareAlike** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.\n\n• **No additional restrictions** — You may not apply legal terms or technological measures that legally restrict others from doing anything the license permits."
     },
     {
       "id": "basics-dice-rules",
@@ -216,7 +216,8 @@
     "sha256:1615d810b92d2a12c34d1eb8afdf71aa3d6fc4460e0f8f1bc4c32354835ae7f5",
     "sha256:4d3b25bb593496a7fa1ea475af93267a9e765430641b57bc0fb09e83b296bd9f",
     "sha256:08a5e8bfe6f88ad1aeeb6846606b83273d52b46b27714bb75f4ecc8f53a04c9a",
-    "sha256:50e1b0b81cd50a9fd9d3d97a3fcfdbf887afae5e7737a8660361c2a286d117f4"
+    "sha256:50e1b0b81cd50a9fd9d3d97a3fcfdbf887afae5e7737a8660361c2a286d117f4",
+    "sha256:d42c6314ab491898920fe0e91fb9f6a552b8f0b751d881160442e1c115148fcc"
   ],
-  "automationReviewed": "sha256:d42c6314ab491898920fe0e91fb9f6a552b8f0b751d881160442e1c115148fcc"
+  "automationReviewed": "sha256:da0cfe7a86bf4710a37e6eb1c4bf3ad92951a8880e3c1dc19ccc2a24f19268d6"
 }
