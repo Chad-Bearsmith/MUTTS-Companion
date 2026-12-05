@@ -222,22 +222,39 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
       {inTracker&&damages.length>1&&<label>Damage Tag<select aria-label="Damage Tag" value={damage?.id??''} onChange={e=>setDamageId(e.target.value)}>
         <option value="">Choose a Damage Tag…</option>{damages.map(t=><option key={t.id} value={t.id}>[{tagDisplayName(t)}]</option>)}</select></label>}
       {inTracker&&damages.length===1&&<dl className="skill-use-terms"><div><dt>Damage Tag</dt><dd>[{tagDisplayName(damages[0])}]</dd></div></dl>}
+      {inTracker && (capacity > 1 ? (
+        <details className="combat-target-picker">
+          <summary>
+            <strong>Targets</strong>
+            <span className="combat-target-names">
+              {declared.length ? declared.map(k => legal.find(row => row.key === k)?.name).filter(Boolean).join(', ') : 'At the Table'}
+            </span>
+            <small aria-label={declared.length + ' selected' + (Number.isFinite(capacity) ? ' of ' + capacity : '')}>
+              {declared.length}{Number.isFinite(capacity) ? ' / ' + capacity : ' selected'}
+            </small>
+          </summary>
+          <div className="combat-target-list" role="group" aria-label="Eligible Targets">
+            {legal.map(row => {
+              const checked = declared.includes(row.key)
+              return <div className="combat-target-row" key={row.key}>
+                <input type="checkbox" aria-label={row.name} checked={checked}
+                  disabled={!checked && declared.length >= capacity}
+                  onChange={() => setDeclared(current => checked ? current.filter(k => k !== row.key) : [...current, row.key])} />
+                <span>{row.name}</span>
+              </div>
+            })}
+            {!legal.length && <small>No eligible targets.</small>}
+          </div>
+        </details>
+      ) : (
+        <fieldset className="shared-targets">
+          <legend>Target</legend>
+          <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>
+            <option value="">At the Table</option>{legal.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}
+          </select>
+        </fieldset>
+      ))}
       <h4>Cost</h4>
-      {inTracker && <fieldset className="shared-targets">
-        <legend>{capacity>1?'Targets':'Target'}</legend>
-        {capacity>1 ? <>
-          <small className="sheet-note">{declared.length} selected{Number.isFinite(capacity)?' · Up to '+capacity+' targets':''}</small>
-          <div className="combat-target-choices">{legal.map(c=><div key={c.key}>
-            <input type="checkbox" aria-label={c.name} checked={declared.includes(c.key)}
-              disabled={!declared.includes(c.key)&&declared.length>=capacity}
-              onChange={e=>setDeclared(e.target.checked?[...declared,c.key]:declared.filter(k=>k!==c.key))}/>
-            <span>{c.name}</span>
-          </div>)}</div>
-          {!declared.length&&<small className="sheet-note">Choose eligible recipients or resolve at the table.</small>}
-        </>:<select aria-label="Target" value={declared[0]??''} onChange={e=>setDeclared(e.target.value?[e.target.value]:[])}>
-          <option value="">At the Table</option>{legal.map(c=><option key={c.key} value={c.key}>{c.name}</option>)}
-        </select>}
-      </fieldset>}
       {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
         <option value="ap">Action Points</option></select></label>}
