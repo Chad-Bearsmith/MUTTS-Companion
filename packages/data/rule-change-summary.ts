@@ -65,7 +65,10 @@ export function suggestedSummary(change: Change): string {
   if (old && next && old[1] === next[1] && old[2] === next[2] && old[3] !== next[3]) {
     return next[1] + ' now uses ' + next[3] + ' times the ' + next[2] + ' Skill Total (previously ' + old[3] + ' times).'
   }
-  return changedTerm(before, after) ?? change.summary
+  // Raw comparisons also identify existing draft notes. Shorten only the display fallback.
+  const fallback = change.summary.startsWith('“') && change.summary.includes('” → “') && change.summary.endsWith('”')
+    ? 'Text edited.' : change.summary
+  return changedTerm(before, after) ?? fallback
 }
 
 // Keep the original comparison intact: saved draft notes are keyed to its source
@@ -73,7 +76,7 @@ export function suggestedSummary(change: Change): string {
 export function reviewChange(change: Change, override?: string): Change {
   if (change.editorial && /cross-reference/i.test(change.summary) &&
       /\bSee [^.!?\n]*(?:[;:]|\b(?:unless|except|only if|must|may|should|instead|otherwise)\b)/i.test([change.before, change.after].join('\n'))) {
-    const wording = [change.before, change.after].filter(Boolean).map(s => '“' + s + '”').join(' → ')
+    const wording = change.before && change.after ? 'Text edited.' : '“' + (change.before || change.after) + '”'
     return { ...change, editorial:false, summary:override ?? wording }
   }
   return { ...change, summary:override ?? suggestedSummary(change) }

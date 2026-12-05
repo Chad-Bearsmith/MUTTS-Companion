@@ -87,6 +87,17 @@ test('a qualified rule inside a reference sentence stays in the rules comparison
     snapshot('Choose a target. See Range; you may choose after rolling.'))
   const reviewed = reviewChange(change)
   assert.ok(!reviewed.editorial)
-  assert.match(reviewed.summary, /after rolling/)
+  assert.equal(reviewed.summary, 'Text edited.')
+  assert.match(reviewed.after!, /after rolling/)
   assert.equal(reviewChange(change, 'My existing note.').summary,'My existing note.')
+})
+
+test('wording-only replacements keep the full comparison and any author summary', () => {
+  const snapshot = (body: string) => ({...baseline, chapters:[{...page,body}]})
+  const previous = 'The system uses a D100 engine.'
+  const published = 'MUTTS uses a D100 engine for resolution.'
+  const [raw] = comparePublications(snapshot(previous), snapshot(published))
+  assert.deepEqual(reviewChange(raw), {...raw, summary:'Text edited.', before:previous, after:published})
+  const author = '“Old wording” → “My wording”'
+  assert.equal(reviewChange(raw, author).summary, author)
 })

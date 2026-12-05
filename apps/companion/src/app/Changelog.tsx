@@ -18,7 +18,7 @@ function Wording({ change }: { change: Change }) {
   if (!before && !after) return null
   const diff = open ? diffWordsWithSpace(before ?? '', after ?? '') : []
   return <details className="changelog-wording" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>{before && after ? 'Compare wording' : 'View wording'}<span className="visually-hidden"> for {change.section || change.title}</span></summary>
+    <summary>{before && after ? 'Review Changes' : 'View wording'}<span className="visually-hidden"> for {change.section || change.title}</span></summary>
     {open && <dl>
       {before && <><dt>Previous</dt><dd>{diff.map((p, i) => p.added ? null : p.removed ? <del key={i}>{p.value}</del> : p.value)}</dd></>}
       {after && <><dt>Published</dt><dd>{diff.map((p, i) => p.removed ? null : p.added ? <ins key={i}>{p.value}</ins> : p.value)}</dd></>}
