@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 14,
-  "rulesRevision": "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1",
+  "edition": 15,
+  "rulesRevision": "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405",
   "chapters": [
     {
       "id": "introduction",
@@ -103,19 +103,19 @@
       "id": "gm-guidelines",
       "parent": null,
       "title": "GM Guidelines",
-      "body": "# GM Guidelines\n\nXXX"
+      "body": "# GM Guidelines\n\nThe following rules and guidelines provide GMs with additional tools for creating challenges, handling consequences, managing downtime, and rewarding their players. Use or adapt these rules as appropriate for the tone, style, and complexity of your game."
     },
     {
       "id": "death-consequences",
       "parent": "gm-guidelines",
       "title": "Death & Consequences",
-      "body": "# Death & Consequences\n\nThe following rules dictate ways you can handle consequences from combat, narrative encounters, and decisions that your players make during the game. Not all consequences have or need strict mechanical rules, instead you may opt to handle most consequences narratively.\n\n## Consequences of Defeat\n\nAs noted in Damage & Defeat, a Defeated character can be captured, killed, etc. at the GM’s discretion.\n\n## Death\n\nThere are no strict rules for when or how a character dies. Character death should be dictated by the tone and style of the game, and more directly by the narrative.\n\n::example For example, a GM may decide to kill a Defeated character in combat if it suits the narrative and expectations of the game.\n\nHowever, you can use the following optional rules for games where character death is frequent or expected:\n\n• **Coup de Grâce:** If Damage is applied to a Defeated character, the entity (or GM) resolving the damage may choose to kill the Defeated character.\n\n• **Excess Damage:** If Damage is applied to a Defeated character whose Damage Value is already equal to their Defeat Threshold, they are killed.\n\n• **Overkill:** If Damage is applied to a character and that Damage is equal to or greater than the character's Defeat Threshold, they are killed.\n\nGMs should determine and communicate any optional rules or expectations for character death.\n\n## Gaining Flaws\n\nCharacters may gain Flaws during gameplay as a consequence of the narrative, their decisions, or the circumstances of their Defeat.\n\n• Follow the normal rules for creating Flaws.\n\n• The GM determines the Tags and Static Magnitude of the Flaw based on the circumstances.\n\n• Flaws gained during gameplay don’t grant any additional Build Points.\n\nThe same guidelines can be used to worsen an existing Flaw by increasing its Static Magnitude or altering its Tags. Increasing the Flaw Points of an existing Flaw doesn’t grant any additional Build Points.\n\nNot all lasting consequences need to be represented by Flaws, and being Defeated doesn’t inherently result in gaining a Flaw.\n\nGMs should determine and communicate the expectations and possibilities of gaining Flaws.\n\n## Removing Flaws\n\nCharacters may overcome their Flaws through various means, as determined by the GM.\n\nSome ways to overcome Flaws include:\n\n• Accomplishing Objectives.\n\n• Pursuing Downtime Objectives.\n\n• Spending Wealth ¤.\n\n• Receiving the removal of a Flaw as a Reward.\n\n• Any combination of the above.\n\nConsider the Flaw Points of a Flaw when determining the requirements for overcoming it.\n\nRather than removing a Flaw entirely, a character may gradually overcome a Flaw by permanently reducing its Static Magnitude or altering its Tags.\n\nEven Flaws with the [Permanent] Tag can be altered or removed in this way.\n\nReducing the Flaw Points of a Flaw or removing a Flaw entirely doesn’t require forfeiting any Build Points previously gained from it."
+      "body": "# Death & Consequences\n\nThe following rules dictate ways you can handle consequences from combat, narrative encounters, and decisions that your players make during the game. Not all consequences have or need strict mechanical rules, instead you may opt to handle most consequences narratively.\n\n## Consequences of Defeat\n\nBeing Defeated doesn’t inherently dictate the narrative consequences of that Defeat. Consequences should be determined by the GM based on the circumstances of the conflict, the motivations of the opposing combatants, and the tone and style of the game.\n\nSome potential consequences of Defeat include:\n\n• Failing to accomplish an Objective.\n\n• Losing Wealth ¤ or other resources.\n\n• Being captured or otherwise detained.\n\n• Gaining or worsening a Flaw.\n\n• Death.\n\nNot all instances of Defeat need to result in lasting consequences. Consider what is appropriate for the circumstances rather than imposing consequences simply because a character was Defeated.\n\n## Death\n\nThere are no strict rules for when or how a character dies. Character death should be dictated by the tone and style of the game, and more directly by the narrative.\n\n::example For example, a GM may decide to kill a Defeated character in combat if it suits the narrative and expectations of the game.\n\nHowever, you can use the following optional rules for games where character death is frequent or expected:\n\n• **Coup de Grâce:** If Damage is applied to a Defeated character, the entity (or GM) resolving the damage may choose to kill the Defeated character.\n\n• **Excess Damage:** If Damage is applied to a Defeated character whose Damage Value is already equal to their Defeat Threshold, they are killed.\n\n• **Overkill:** If Damage is applied to a character and that Damage is equal to or greater than the character's Defeat Threshold, they are killed.\n\nGMs should determine and communicate any optional rules or expectations for character death.\n\n## Gaining Flaws\n\nCharacters may gain Flaws during gameplay as a consequence of the narrative, their decisions, or the circumstances of their Defeat.\n\n• Follow the normal rules for creating Flaws.\n\n• The GM determines the Tags and Static Magnitude of the Flaw based on the circumstances.\n\n• Flaws gained during gameplay don’t grant any additional Build Points.\n\nThe same guidelines can be used to worsen an existing Flaw by increasing its Static Magnitude or altering its Tags. Increasing the Flaw Points of an existing Flaw doesn’t grant any additional Build Points.\n\nNot all lasting consequences need to be represented by Flaws, and being Defeated doesn’t inherently result in gaining a Flaw.\n\nGMs should determine and communicate the expectations and possibilities of gaining Flaws.\n\n## Removing Flaws\n\nCharacters may overcome their Flaws through various means, as determined by the GM.\n\nSome ways to overcome Flaws include:\n\n• Accomplishing Objectives.\n\n• Pursuing Downtime Objectives.\n\n• Spending Wealth ¤.\n\n• Receiving the removal of a Flaw as a Reward.\n\n• Any combination of the above.\n\nConsider the Flaw Points of a Flaw when determining the requirements for overcoming it.\n\nRather than removing a Flaw entirely, a character may gradually overcome a Flaw by permanently reducing its Static Magnitude or altering its Tags.\n\nEven Flaws with the [Permanent] Tag can be altered or removed in this way.\n\nReducing the Flaw Points of a Flaw or removing a Flaw entirely doesn’t require forfeiting any Build Points previously gained from it."
     },
     {
       "id": "environmental-effects",
       "parent": "gm-guidelines",
       "title": "Environmental Effects",
-      "body": "# Environmental Effects\n\nThe following rules provide guidelines for representing the Environment and its impact on gameplay, both in and out of combat. Environmental Effects can be used to introduce hazards, create challenges, and provide opportunities for your players to take advantage of their surroundings.\n\nEnvironmental Effects aren’t entities and can’t be targeted by Skills, unless otherwise noted.\n\n## In Combat\n\nEnvironmental Effects in combat are usually Environmental Zones that apply Banes/Boons to anyone in specific Combat Zones. See Environmental Zones below.\n\n## Out of Combat\n\nEnvironmental Effects outside of combat are usually Environmental Hazards, difficulty modifiers, challenges to overcome, etc. See Environmental Hazards below. & See Objectives & Obstacles for use of Environmental Effects as an Obstacle.\n\n## Environmental Zones\n\nAn Environmental Zone is a type of Environmental Effect that applies Environmental Banes/Boons in certain Combat Zones.\n\n• An Environmental Zone has one set Magnitude for each Environmental Bane/Boon it applies, regardless of how many Combat Zones it affects.\n\n• Environmental Banes/Boons are applied to any entity occupying a Combat Zone affected by the Environmental Zone.\n\n• Environmental Zones can affect any number of Combat Zones and can overlap with other Environmental Zones.\n\n• Environmental Banes/Boons are immediately applied upon entering an affected Combat Zone and immediately removed upon leaving it.\n\n> • Moving between Combat Zones affected by the same Environmental Zone doesn’t remove or reapply its Environmental Banes/Boons.\n\n• Applying or removing an Environmental Bane/Boon doesn’t create a trigger event or resolve any effects that would normally resolve upon its application or removal.\n\n> ::example For example: Environmental Recurring Fire doesn’t apply Fire Damage to you when you enter an affected Combat Zone. However, it still applies Fire Damage to you at the beginning of each of your turns while you occupy an affected Combat Zone.\n\n• Environmental Banes/Boons are tracked independently of non-Environmental Banes/Boons and those applied by other Environmental Zones. Follow the normal rules for determining the effective Magnitude when multiple Magnitudes of the same Bane/Boon are applied.\n\n• An Environmental Bane/Boon’s Magnitude is always equal to the Magnitude being applied by the Environmental Zone.\n\n• Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone. \n\n### Interacting with Environmental Zones:\n\nSome Environmental Zones may be interacted with through the use of Environmental Tags.\n\n• An Environmental Zone is considered to occupy every Combat Zone that it affects for the purposes of targeting.\n\n• Any adjustments to the Magnitudes of an Environmental Zone’s Banes/Boons apply across all Combat Zones affected by the Environmental Zone.\n\n• Whenever an Environmental Bane/Boon’s Magnitude is reduced to 0 or less, it is removed from the Environmental Zone.\n\n### Sample Environmental Magnitudes:\n\nThe Magnitudes of Environmental Banes/Boons should be determined based on the severity or intensity of the Environmental Zone and its intended impact on gameplay.\n\n**• 5 Magnitude:** Minimal.\n\n**• 10 Magnitude:** Minor.\n\n**• 15 Magnitude:** Moderate.\n\n**• 20 Magnitude:** Major.\n\n**• 25 Magnitude:** Extreme.\n\n### Environmental Tags\n\nEnvironmental Tags determine additional rules and properties of an Environmental Zone.\n\n• **[Interactible]**\n\n> An Environmental Zone with this Tag can be targeted by [Remove], [Remove Bane], [Remove Boon], and [Remove X] Skills to reduce the Magnitudes of its Environmental Banes/Boons.\n\n## Creating Environmental Zones:\n\n• Determine what the Environmental Zone represents narratively.\n\n• Determine which Combat Zones are affected by the Environmental Zone.\n\n• Select any number of Banes and/or Boons to be applied by the Environmental Zone.\n\n• Determine the Magnitude of each Environmental Bane/Boon.\n\n• Select any relevant Environmental Tags.\n\n**Environmental Zones are labeled in a specific order:**\n\nName [Environmental Tags] – Magnitude X [Bane/Boon] – Combat Zones: XYZ\n\n---\n\n**When creating Environmental Zones, consider the following:**\n\n• **Magnitude:** Consider how impactful each Environmental Bane/Boon will be. Some Banes/Boons can have a significant impact on gameplay regardless of their Magnitude.\n\n• **Coverage:** Consider how many Combat Zones are affected and how occupying those Combat Zones may benefit or hinder combatants.\n\n• **Complexity:** Consider the number of Environmental Zones, the number of Environmental Banes/Boons they apply, and how they interact with each other and the Skills of the combatants.\n\n• **Interaction:** Consider whether combatants should be able to avoid, overcome, or otherwise interact with an Environmental Zone.\n\nEnvironmental Zones can be used to encourage or discourage combatants from occupying specific Combat Zones, create additional challenges during combat, or provide opportunities for combatants to take advantage of their Environment.\n\n### Example Environmental Zones:\n\n---\n\n• **Burning Ground** – Magnitude 20 [Recurring Fire] – Combat Zones: 45\n\nThis Environmental Zone applies Environmental Recurring Fire with a Magnitude of 20 to anyone occupying Combat Zones 4 or 5.\n\n---\n\n• **Cursed Ground** [Interactible] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234\n\nThis Environmental Zone applies Environmental Amplify Void with a Magnitude of 20 and Environmental Reduce Recover with a Magnitude of 10 to anyone occupying Combat Zones 2, 3, or 4. The Magnitudes of these Environmental Banes can be reduced through the use of appropriate [Remove] Skills.\n\n---\n\n• **Extreme Heat** – Magnitude 10 [Fatigue] – Combat Zones: 12345\n\nThis Environmental Zone applies Environmental Fatigue with a Magnitude of 10 to anyone occupying any Combat Zone.\n\n---\n\n• **Healing Spring** – Magnitude 15 [Regenerate] – Combat Zones: 3\n\nThis Environmental Zone applies Environmental Regenerate with a Magnitude of 15 to anyone occupying Combat Zone 3.\n\n---\n\n• **Overwhelming Magic** – Magnitude 15 [Boost Attack] – Magnitude 15 [Amplify Bane] – Combat Zones: 3\n\nThis Environmental Zone applies Environmental Boost Attack and Environmental Amplify Bane, each with a Magnitude of 15, to anyone occupying Combat Zone 3.\n\n---\n\n• **Thick Fog** – Magnitude 15 [Blind] – Combat Zones: 234\n\nThis Environmental Zone applies Environmental Blind with a Magnitude of 15 to anyone occupying Combat Zones 2, 3, or 4.\n\n## Environmental Hazards:\n\nSome Environmental Effects, known as **Environmental Hazards**, can apply Damage or Banes to a character outside of combat.\n\nWhen presented with an Environmental Hazard, a character must roll a relevant [Expertise] Skill to overcome it. If a character doesn’t have a relevant [Expertise] Skill to roll, they must make an Untrained Skill Roll.\n\nReplace [X] with an appropriate Damage or Bane Tag for the hazard.\n\n**Roll your relevant [Expertise] Skill against the Environmental Hazard:**\n\n• **Success:** You’ve overcome the hazard.\n\n• **Critical Success:** You’ve overcome the hazard and may ignore any additional Environmental Effects from the current Environment.\n\n• **Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure.\n\n• **Critical Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure ×2."
+      "body": "# Environmental Effects\n\nThe following rules provide guidelines for representing the Environment and its impact on gameplay, both in and out of combat. Environmental Effects can be used to introduce hazards, create challenges, and provide opportunities for your players to take advantage of their surroundings.\n\nEnvironmental Effects aren’t entities and can’t be targeted by Skills, unless otherwise noted.\n\n## In Combat\n\nEnvironmental Effects in combat are usually Environmental Zones that apply Banes/Boons to anyone in specific Combat Zones. See Environmental Zones below.\n\n## Out of Combat\n\nEnvironmental Effects outside of combat are usually Environmental Hazards, Obstacles, difficulty modifiers, etc. See Environmental Hazards below, and Objectives & Obstacles.\n\n## Environmental Zones\n\nAn Environmental Zone is a type of Environmental Effect that applies Environmental Banes/Boons in certain Combat Zones.\n\n• An Environmental Zone has one set Magnitude for each Environmental Bane/Boon it applies, regardless of how many Combat Zones it affects.\n\n• Environmental Banes/Boons are applied to any entity occupying a Combat Zone affected by the Environmental Zone.\n\n• Environmental Zones can affect any number of Combat Zones and can overlap with other Environmental Zones.\n\n• Environmental Banes/Boons are immediately applied upon entering an affected Combat Zone and immediately removed upon leaving it.\n\n> • Moving between Combat Zones affected by the same Environmental Zone doesn’t remove or reapply its Environmental Banes/Boons.\n\n• Applying or removing an Environmental Bane/Boon doesn’t create a trigger event or resolve any effects that would normally resolve upon its application or removal.\n\n> ::example For example: Environmental Recurring Fire doesn’t apply Fire Damage to you when you enter an affected Combat Zone. However, it still applies Fire Damage to you at the beginning of each of your turns while you occupy an affected Combat Zone.\n\n• Environmental Banes/Boons are tracked independently of non-Environmental Banes/Boons and those applied by other Environmental Zones. Follow the normal rules for determining the effective Magnitude when multiple Magnitudes of the same Bane/Boon are applied.\n\n• An Environmental Bane/Boon’s Magnitude is always equal to the Magnitude being applied by the Environmental Zone.\n\n• Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone. \n\n### Interacting with Environmental Zones:\n\nSome Environmental Zones may be interacted with through the use of Environmental Tags.\n\n• An Environmental Zone is considered to occupy every Combat Zone that it affects for the purposes of targeting.\n\n• Any adjustments to the Magnitudes of an Environmental Zone’s Banes/Boons apply across all Combat Zones affected by the Environmental Zone.\n\n• Whenever an Environmental Bane/Boon’s Magnitude is reduced to 0 or less, it is removed from the Environmental Zone.\n\n### Sample Environmental Magnitudes:\n\nThe Magnitudes of Environmental Banes/Boons should be determined based on the severity or intensity of the Environmental Zone and its intended impact on gameplay.\n\n**• 5 Magnitude:** Minimal.\n\n**• 10 Magnitude:** Minor.\n\n**• 15 Magnitude:** Moderate.\n\n**• 20 Magnitude:** Major.\n\n**• 25 Magnitude:** Extreme.\n\n### Environmental Tags\n\nEnvironmental Tags determine additional rules and properties of an Environmental Zone.\n\n• **[Interactible]**\n\n> An Environmental Zone with this Tag can be targeted by [Remove], [Remove Bane], [Remove Boon], and [Remove X] Skills to reduce the Magnitudes of its Environmental Banes/Boons.\n\n## Creating Environmental Zones:\n\n• Determine what the Environmental Zone represents narratively.\n\n• Determine which Combat Zones are affected by the Environmental Zone.\n\n• Select any number of Banes and/or Boons to be applied by the Environmental Zone.\n\n• Determine the Magnitude of each Environmental Bane/Boon.\n\n• Select any relevant Environmental Tags.\n\n**Environmental Zones are labeled in a specific order:**\n\nName [Environmental Tags] – Magnitude X [Bane/Boon] – Combat Zones: XYZ\n\n---\n\n**When creating Environmental Zones, consider the following:**\n\n• **Magnitude:** Consider how impactful each Environmental Bane/Boon will be. Some Banes/Boons can have a significant impact on gameplay regardless of their Magnitude.\n\n• **Coverage:** Consider how many Combat Zones are affected and how occupying those Combat Zones may benefit or hinder combatants.\n\n• **Complexity:** Consider the number of Environmental Zones, the number of Environmental Banes/Boons they apply, and how they interact with each other and the Skills of the combatants.\n\n• **Interaction:** Consider whether combatants should be able to avoid, overcome, or otherwise interact with an Environmental Zone.\n\nEnvironmental Zones can be used to encourage or discourage combatants from occupying specific Combat Zones, create additional challenges during combat, or provide opportunities for combatants to take advantage of their Environment.\n\n### Example Environmental Zones:\n\n---\n\n• **Burning Ground** – Magnitude 20 [Recurring Fire] – Combat Zones: 45\n\nThis Environmental Zone applies Environmental Recurring Fire with a Magnitude of 20 to anyone occupying Combat Zones 4 or 5.\n\n---\n\n• **Cursed Ground** [Interactible] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234\n\nThis Environmental Zone applies Environmental Amplify Void with a Magnitude of 20 and Environmental Reduce Recover with a Magnitude of 10 to anyone occupying Combat Zones 2, 3, or 4. The Magnitudes of these Environmental Banes can be reduced through the use of appropriate [Remove] Skills.\n\n---\n\n• **Extreme Heat** – Magnitude 10 [Fatigue] – Combat Zones: 12345\n\nThis Environmental Zone applies Environmental Fatigue with a Magnitude of 10 to anyone occupying any Combat Zone.\n\n---\n\n• **Healing Spring** – Magnitude 15 [Regenerate] – Combat Zones: 3\n\nThis Environmental Zone applies Environmental Regenerate with a Magnitude of 15 to anyone occupying Combat Zone 3.\n\n---\n\n• **Overwhelming Magic** – Magnitude 15 [Boost Attack] – Magnitude 15 [Amplify Bane] – Combat Zones: 3\n\nThis Environmental Zone applies Environmental Boost Attack and Environmental Amplify Bane, each with a Magnitude of 15, to anyone occupying Combat Zone 3.\n\n---\n\n• **Thick Fog** – Magnitude 15 [Blind] – Combat Zones: 234\n\nThis Environmental Zone applies Environmental Blind with a Magnitude of 15 to anyone occupying Combat Zones 2, 3, or 4.\n\n## Environmental Hazards:\n\nSome Environmental Effects, known as **Environmental Hazards**, can apply Damage or Banes to a character outside of combat.\n\nWhen presented with an Environmental Hazard, a character must roll a relevant [Expertise] Skill to overcome it. If a character doesn’t have a relevant [Expertise] Skill to roll, they must make an Untrained Skill Roll.\n\nReplace [X] with an appropriate Damage or Bane Tag for the hazard.\n\n**Roll your relevant [Expertise] Skill against the Environmental Hazard:**\n\n• **Success:** You’ve overcome the hazard.\n\n• **Critical Success:** You’ve overcome the hazard and may ignore any additional Environmental Effects from the current Environment.\n\n• **Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure.\n\n• **Critical Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure ×2."
     },
     {
       "id": "objectives-obstacles",
@@ -384,6 +384,104 @@
     "unique.stunt": null
   },
   "conditions": {},
+  "changelog": {
+    "from": "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1",
+    "to": "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405",
+    "changes": [
+      {
+        "kind": "chapter",
+        "id": "gm-guidelines",
+        "title": "GM Guidelines",
+        "section": "",
+        "summary": "Added “The following rules and guidelines provide GMs with additional tools for creating challenges, handling consequences, managing downtime, and rewarding…”",
+        "before": "XXX",
+        "after": "The following rules and guidelines provide GMs with additional tools for creating challenges, handling consequences, managing downtime, and rewarding their players. Use or adapt these rules as appropriate for the tone, style, and complexity of your game."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Text edited.",
+        "before": "As noted in Damage & Defeat, a Defeated character can be captured, killed, etc. at the GM’s discretion.",
+        "after": "Being Defeated doesn’t inherently dictate the narrative consequences of that Defeat. Consequences should be determined by the GM based on the circumstances of the conflict, the motivations of the opposing combatants, and the tone and style of the game."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Some potential consequences of Defeat include:”",
+        "after": "Some potential consequences of Defeat include:"
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Failing to accomplish an Objective.”",
+        "after": "Failing to accomplish an Objective."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Losing Wealth ¤ or other resources.”",
+        "after": "Losing Wealth ¤ or other resources."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Being captured or otherwise detained.”",
+        "after": "Being captured or otherwise detained."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Gaining or worsening a Flaw.”",
+        "after": "Gaining or worsening a Flaw."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Death.”",
+        "after": "Death."
+      },
+      {
+        "kind": "chapter",
+        "id": "death-consequences",
+        "title": "Death & Consequences",
+        "section": "Consequences of Defeat",
+        "summary": "Added “Not all instances of Defeat need to result in lasting consequences. Consider what is appropriate for the circumstances rather than imposing consequences…”",
+        "after": "Not all instances of Defeat need to result in lasting consequences. Consider what is appropriate for the circumstances rather than imposing consequences simply because a character was Defeated."
+      },
+      {
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Out of Combat",
+        "summary": "Text edited.",
+        "before": "Environmental Effects outside of combat are usually Environmental Hazards, difficulty modifiers, challenges to overcome, etc.",
+        "after": "Environmental Effects outside of combat are usually Environmental Hazards, Obstacles, difficulty modifiers, etc."
+      },
+      {
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Out of Combat",
+        "summary": "Text edited.",
+        "before": "See Environmental Hazards below. & See Objectives & Obstacles for use of Environmental Effects as an Obstacle.",
+        "after": "See Environmental Hazards below, and Objectives & Obstacles."
+      }
+    ]
+  },
   "previousRulesRevisions": [
     "sha256:41537957e5d3a39a75e2dcb5d7492683bbb69d9fd2f2fb2c107f332bea49191e",
     "sha256:34e45cf91cd3964e9a5d74766e50eda867122f67a37d9367c8e5111be5633774",
@@ -397,7 +495,8 @@
     "sha256:d42c6314ab491898920fe0e91fb9f6a552b8f0b751d881160442e1c115148fcc",
     "sha256:da0cfe7a86bf4710a37e6eb1c4bf3ad92951a8880e3c1dc19ccc2a24f19268d6",
     "sha256:8e66c773145af0cdb0f63f67d9b9ef0a4459fd668bd683356f85110cf0f8e6ea",
-    "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4"
+    "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4",
+    "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1"
   ],
-  "automationReviewed": "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1"
+  "automationReviewed": "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405"
 }
