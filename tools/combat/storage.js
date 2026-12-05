@@ -15,16 +15,21 @@ function chunks(value) {
 }
 
 // Keep credentials out of the sections used for public WebSocket updates.
-export function privatePart({ gmKey, owners, numbers }) { return { gmKey, owners, numbers } }
+export function privatePart({ gmKey, owners, numbers, instance }) { return { gmKey, owners, numbers, ...(instance && { instance }) } }
 
 export class EncounterStorage {
   constructor(storage) {
     this.storage = storage
     this.sql = storage.sql
-    this.sql.exec('CREATE TABLE IF NOT EXISTS sections (name TEXT, n INTEGER, body TEXT NOT NULL, touched INTEGER, PRIMARY KEY(name,n)) WITHOUT ROWID')
     this.size = 0
   }
+  createTable() {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS sections (name TEXT, n INTEGER, body TEXT NOT NULL, touched INTEGER, PRIMARY KEY(name,n)) WITHOUT ROWID')
+  }
   load() {
+    const tables = this.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sections','version')").toArray()
+    if (!tables.length) return null
+    if (!tables.some(t => t.name === 'sections')) this.createTable()
     const parts = new Map()
     const buffers = new Map()
     this.size = 0
@@ -71,7 +76,10 @@ export class EncounterStorage {
     return size
   }
   commit(change, now) {
-    this.size = this.storage.transactionSync(() => this.write(change, now))
+    this.size = this.storage.transactionSync(() => {
+      if (!this.size) this.createTable()
+      return this.write(change, now)
+    })
   }
   lastChange() { return this.sql.exec("SELECT touched FROM sections WHERE name='turn' AND n=0").toArray()[0]?.touched }
   clear() {

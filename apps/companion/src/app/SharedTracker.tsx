@@ -6,7 +6,8 @@ import { emptySheet } from '@mutts/core/domain/sheet'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isId } from '@mutts/core/domain/sheet-validation'
 import { resolveCorePlay } from '../library/core'
-import { subscribeRoom, createRoom, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath, watchRecentRoom } from '../shared/client'
+import { subscribeRoom, cacheView, openByCode, forgetRoom, readRoom, recentRoom, rememberRoom, sendCommand, sharedPath, watchRecentRoom } from '../shared/client'
+import { encounterCode, codeHint } from '../shared/encounter-code'
 import { applyUpdate } from '../shared/parts'
 import type { Update } from '../shared/parts'
 import { SharedCombat } from '../shared/context'
@@ -19,12 +20,13 @@ import { alphabetical } from './alphabetical'
 
 const tracker = '#/library/combat'
 type Track = <T>(operation: () => Promise<T>) => Promise<T>
-export type TrackerPanel = 'enemies' | 'join' | null
+export type TrackerPanel = 'enemies' | 'host' | 'join' | null
 export function TrackerHeader({track, canAdd, panel, onPanel}: {
   track: Track; canAdd: boolean; panel: TrackerPanel; onPanel: (panel: TrackerPanel) => void
 }) {
   const [hosting, setHosting] = useState(false)
   const [error, setError] = useState('')
+  const hostButton = useRef<HTMLButtonElement>(null)
   const joinButton = useRef<HTMLButtonElement>(null)
   const room = useSyncExternalStore(watchRecentRoom, recentRoom)
   useEffect(() => {
@@ -34,6 +36,7 @@ export function TrackerHeader({track, canAdd, panel, onPanel}: {
     return subscribeRoom(room, {
       revision: () => revision,
       snapshot: view => {
+        cacheView(room, view)
         revision = view.revision
         gm = view.gm
         if (!gm && !view.owned.length) forgetRoom(room)
@@ -48,46 +51,47 @@ export function TrackerHeader({track, canAdd, panel, onPanel}: {
       status: () => {}, ended: () => forgetRoom(room),
     })
   }, [room])
-  function cancelJoin() {
+  function cancelEntry() {
+    if (hosting) return
     onPanel(null)
     setError('')
-    joinButton.current?.focus()
+    const trigger = panel === 'host' ? hostButton : joinButton
+    trigger.current?.focus()
   }
-  async function host() {
+  async function enter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
     if (hosting || recentRoom()) return
+    const input = String(new FormData(e.currentTarget).get('room') ?? '').trim()
+    const creating = panel === 'host'
+    // Existing rooms can still be joined with the identifier from their original invitation.
+    if (!creating && isId(input)) { window.location.hash = sharedPath + input; return }
+    const code = encounterCode(input)
+    if (!code) { setError(codeHint); return }
     setHosting(true)
     setError('')
-    onPanel(null)
-    try { window.location.hash = sharedPath + await track(createRoom) }
+    try { window.location.hash = sharedPath + await track(() => openByCode(code, creating)) }
     catch (e) { setError((e as Error).message) } finally { setHosting(false) }
-  }
-  function join(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (recentRoom()) return
-    const value = String(new FormData(e.currentTarget).get('room')).trim()
-    const id = value.includes(sharedPath) ? value.split(sharedPath)[1]?.split('/')[0] : value
-    if (isId(id)) window.location.hash = sharedPath + id
-    else setError('Enter a valid encounter link or code.')
   }
   return <>
     <header className="page-heading tracker-header"><h2>Combat Tracker</h2>
       <div className="encounter-actions">{room ?
         <button type="button" className="secondary-button" onClick={() => { window.location.hash = sharedPath + room }}>Resume Encounter</button> :
         <>
-          <button type="button" className="secondary-button" disabled={hosting} onClick={host}>Host Encounter</button>
+          <button type="button" className="secondary-button" disabled={hosting} ref={hostButton} aria-expanded={panel === 'host'}
+            onClick={() => { setError(''); onPanel(panel === 'host' ? null : 'host') }}>Host Encounter</button>
           <button type="button" className="secondary-button" ref={joinButton} disabled={hosting}
             aria-expanded={panel === 'join'} onClick={() => { setError(''); onPanel(panel === 'join' ? null : 'join') }}>Join Encounter</button>
         </>}
-        <button className="primary-button" disabled={!canAdd} aria-expanded={panel === 'enemies'}
+        <button className="primary-button" disabled={!canAdd || hosting} aria-expanded={panel === 'enemies'}
           onClick={() => { setError(''); onPanel(panel === 'enemies' ? null : 'enemies') }}>Add Enemies</button>
       </div>
     </header>
-    {panel === 'join' && !room && <form className="panel sheet-fields encounter-join" aria-label="Join Encounter" onSubmit={join}
-      onKeyDown={e => { if (e.key === 'Escape') cancelJoin() }}>
-      <label>Encounter Link or Code<input name="room" autoFocus required autoCapitalize="none" spellCheck={false}
+    {(panel === 'host' || panel === 'join') && !room && <form key={panel} className="panel sheet-fields encounter-join" aria-label={panel === 'host' ? 'Host Encounter' : 'Join Encounter'} onSubmit={enter}
+      onKeyDown={e => { if (e.key === 'Escape') cancelEntry() }}>
+      <label>Encounter Code<input name="room" autoFocus required readOnly={hosting} autoComplete="off" autoCapitalize="characters" spellCheck={false}
         onChange={() => setError('')} /></label>
-      <div className="encounter-actions"><button className="primary-button">Join</button>
-        <button type="button" className="secondary-button" onClick={cancelJoin}>Cancel</button></div>
+      <div className="encounter-actions"><button className="primary-button" disabled={hosting}>{panel === 'host' ? 'Create Encounter' : 'Join'}</button>
+        <button type="button" className="secondary-button" disabled={hosting} onClick={cancelEntry}>Cancel</button></div>
     </form>}
     {error && <p className="notice" role="alert">{error}</p>}
   </>
@@ -107,6 +111,7 @@ function InitiativeForm({view, save, cancel, busy}: {view: View; save: (cmd: Com
 
 export function SharedTracker({id, segments, library, track}: {id: string; segments: string[]; library: Character[]; track: Track}) {
   const base = sharedPath + id
+  const inviteCode = id.split('~')[0]
   const [view, setView] = useState<View | null>(null)
   const latest = useRef<View | null>(null)
   const ended = useRef(false)
@@ -119,6 +124,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
   const accept = useCallback((data: View) => {
     if (!ended.current && (latest.current?.revision ?? 0) <= data.revision) {
       const wasMember = latest.current?.gm || latest.current?.owned.length
+      cacheView(id, data)
       latest.current = data
       setView(data)
       if (!data.gm && !data.owned.length) forgetRoom(id)
@@ -135,7 +141,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
   }, [accept])
   useEffect(() => subscribeRoom(id, {
     revision: () => latest.current?.revision ?? 0, update: receive, snapshot: accept, status: setConnection,
-    ended: () => { ended.current = true; latest.current = null; setView(null); forgetRoom(id); setConnection('This encounter has ended or its invite link is invalid.') },
+    ended: () => { ended.current = true; latest.current = null; setView(null); forgetRoom(id); setConnection('This encounter has ended or is unavailable.') },
   }), [id, accept, receive])
   async function send(command: Command) {
     if (!view || lock.current) throw new Error('Wait for the current update.')
@@ -189,9 +195,9 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
         </> : !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType)) &&
           <button className="secondary-button" onClick={() => toggle('character')}>Join</button>}
       </div></header>
-      {panel === 'invite' && <div className="panel shared-actions"><label>Player Invite Link<input readOnly value={location.href.split('#')[0] + base} onFocus={e => e.currentTarget.select()} /></label>
-        <button className="secondary-button" onClick={async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0] + base); setCopied(true) }
-          catch {setError('Select and copy the invite link.')} }}>{copied ? 'Copied' : 'Copy Link'}</button></div>}
+      {panel === 'invite' && <div className="panel shared-actions"><label>Encounter Code<input readOnly value={inviteCode} onFocus={e => e.currentTarget.select()} /></label>
+        <button className="secondary-button" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
+          catch {setError('Select and copy the encounter code.')} }}>{copied ? 'Copied' : 'Copy Code'}</button></div>}
       {(panel === 'character' || panel === 'enemy') && <form className="combat-add panel" onSubmit={add}>
         <label>{panel === 'enemy' ? 'Enemy Sheet' : 'Character'}<select name="sheet" required>{choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>

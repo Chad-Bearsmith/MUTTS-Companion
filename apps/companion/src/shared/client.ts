@@ -42,9 +42,15 @@ async function request<T>(path: string, post: boolean, body?: unknown): Promise<
   if (!response.ok) throw new Error(data.message || 'Could not open the encounter.')
   return data
 }
-export async function createRoom() {
-  const {id} = await request<{id: string}>('', true)
-  rememberRoom(id)
+// One seat-specific snapshot per tab. Only use it after the socket confirms its revision.
+let cached: { id: string; seat: string; view: View } | undefined
+export function cacheView(id: string, view: View) {
+  cached = { id, seat: token(), view }
+}
+export async function openByCode(code: string, create: boolean) {
+  const {id, view} = await request<{id: string; view: View}>('/by-code/' + code, create)
+  cacheView(id, view)
+  if (create) rememberRoom(id)
   return id
 }
 export function readRoom(id: string, revision: number) {
@@ -79,6 +85,7 @@ export function subscribeRoom(id: string, listener: Subscription) {
   function end() {
     stopped = true
     disconnect()
+    if (cached?.id === id) cached = undefined
     listener.ended()
   }
   function connect() {
@@ -94,7 +101,8 @@ export function subscribeRoom(id: string, listener: Subscription) {
       fetching = true
       try {
         while (ws === socket && listener.revision() < needed) {
-          const state = await readRoom(id, listener.revision())
+          const state = cached?.id === id && cached.seat === token() && cached.view.revision === needed
+            ? cached.view : await readRoom(id, listener.revision())
           if (ws !== socket) return
           if (state) listener.snapshot(state)
           else if (listener.revision() < needed) throw new Error('The encounter is reconnecting.')

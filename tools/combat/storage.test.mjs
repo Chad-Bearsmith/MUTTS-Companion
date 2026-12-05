@@ -61,3 +61,15 @@ test('migrate an existing room once and write only changed combat sections', () 
   records.clear()
   assert.equal(new EncounterStorage(db).load(),null)
 })
+
+test('unknown codes leave no tables and a hosted instance survives hibernation', () => {
+  const db = database()
+  const records = new EncounterStorage(db)
+  assert.equal(records.load(),null)
+  assert.deepEqual([...db.sql.exec("SELECT name FROM sqlite_master WHERE type='table'")],[])
+  const room = {actors:[], turn:null, round:1, revision:1, gmKey:'seat', owners:{}, numbers:{}, instance:'first'}
+  const sections = encounterParts(room)
+  sections.set('private', privatePart(room))
+  records.commit({put:[...sections],remove:[]},1000)
+  assert.deepEqual(new EncounterStorage(db).load(),room)
+})

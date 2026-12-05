@@ -1,3 +1,4 @@
+import { encounterCode, codeHint } from '../../apps/companion/src/shared/encounter-code.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { applyCommand, publicView } from '../../apps/companion/src/shared/model.ts'
 
@@ -20,7 +21,7 @@ export class CombatRoom extends DurableObject {
     const socket = pair[1]
     this.ctx.acceptWebSocket(socket)
     socket.serializeAttachment(request.headers.get('X-Seat'))
-    if (this.room) socket.send(JSON.stringify({ready:this.room.revision}))
+    if (this.room && (this.room.instance ?? '') === (request.headers.get('X-Instance') ?? '')) socket.send(JSON.stringify({ready:this.room.revision}))
     else socket.close(4004, 'Encounter ended')
     return new Response(null, { status:101, webSocket:pair[0], headers:{'Sec-WebSocket-Protocol':'mutts-combat-v1'} })
   }
@@ -34,19 +35,33 @@ export class CombatRoom extends DurableObject {
       try { socket.close(4004, 'Encounter ended') } catch { /* already disconnected */ }
     }
   }
-  async handle(key, method, expected, command, wantsChanges = false) {
+  async createRoom(key, instance) {
+    const room = {revision: 1, round: 1, turn: null, actors: [], instance, gmKey: key, owners: {}, numbers: {}}
+    const parts = encounterParts(room)
+    parts.set('private', privatePart(room))
+    const now = Date.now()
+    this.records.commit({put:[...parts],remove:[]}, now)
+    this.room = room
+    await this.ctx.storage.setAlarm(now + lifetime)
+    return publicView(room, key)
+  }
+  async accessCode(code, key, create) {
+    if (this.room && this.records.lastChange() + lifetime <= Date.now()) this.finish()
+    if (!this.room) {
+      if (!create) return reject('No active encounter uses that code.', 404)
+      const instance = crypto.randomUUID()
+      return Response.json({id: code + '~' + instance, view: await this.createRoom(key, instance)})
+    }
+    if (create && this.room.gmKey !== key) return reject('That code is already in use. Choose another.', 409)
+    return Response.json({id: code + '~' + this.room.instance, view: publicView(this.room, key)})
+  }
+  async handle(key, method, expected, command, wantsChanges = false, instance) {
     const previous = this.room
     if (method === 'create') {
       if (previous) return reject('Encounter already exists.', 409)
-      const room = {revision: 1, round: 1, turn: null, actors: [], gmKey: key, owners: {}, numbers: {}}
-      const parts = encounterParts(room)
-      parts.set('private', privatePart(room))
-      this.records.commit({put:[...parts],remove:[]}, Date.now())
-      this.room = room
-      await this.ctx.storage.setAlarm(Date.now() + lifetime)
-      return Response.json(publicView(room, key))
+      return Response.json(await this.createRoom(key))
     }
-    if (!previous) return reject('This encounter has ended or its invite link is invalid.', 404)
+    if (!previous || previous.instance !== instance) return reject('This encounter is no longer active.', 404)
     if (method === 'GET') return expected === previous.revision ? new Response(null, {status:204}) : Response.json(publicView(previous, key))
     if (expected !== previous.revision) return reject('The encounter changed. Review the current state and try again.', 409)
     // Commands replace play state and mutate actor metadata, ownership, numbering and target selections.
@@ -98,16 +113,25 @@ async function route(request, env) {
   const token = upgrade && protocols[0] === 'mutts-combat-v1' ? protocols[1] : request.headers.get('Authorization')?.replace(/^Bearer /, '')
   if (!uuid.test(token ?? '')) return reject('This device needs an encounter key.', 401)
   const create = url.pathname === '/rooms' && request.method === 'POST'
-  const id = create ? crypto.randomUUID() : url.pathname.split('/')[2]
-  if (!uuid.test(id ?? '') || (!create && url.pathname !== '/rooms/' + id)) return reject('Unknown encounter.', 404)
   const key = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), b => b.toString(16).padStart(2, '0')).join('')
-  const room = env.ROOMS.getByName(id)
-  if (upgrade) return room.fetch(new Request('https://encounter/socket', {headers:{Upgrade:'websocket', 'X-Seat':key, 'Sec-WebSocket-Protocol':'mutts-combat-v1'}}))
+  const byCode = /^\/rooms\/by-code\/([^/]+)$/.exec(url.pathname)
+  if (byCode) {
+    const code = encounterCode(byCode[1])
+    if (!code) return reject(codeHint)
+    if (upgrade || !['GET','POST'].includes(request.method)) return reject('Unsupported request.', 405)
+    return env.ROOMS.getByName('code:' + code).accessCode(code, key, request.method === 'POST')
+  }
+  const id = create ? crypto.randomUUID() : url.pathname.split('/')[2]
+  const [code, instance, extra] = (id ?? '').split('~')
+  if (extra !== undefined || !(instance === undefined ? uuid.test(code) : encounterCode(code) === code && uuid.test(instance)) ||
+      (!create && url.pathname !== '/rooms/' + id)) return reject('Unknown encounter.', 404)
+  const room = env.ROOMS.getByName(instance ? 'code:' + code : id)
+  if (upgrade) return room.fetch(new Request('https://encounter/socket', {headers:{Upgrade:'websocket', 'X-Seat':key, 'X-Instance':instance ?? '', 'Sec-WebSocket-Protocol':'mutts-combat-v1'}}))
   if (create) {
     const response = await room.handle(key, 'create')
     return Response.json({id, view: await response.json()}, {status: response.status})
   }
-  if (request.method === 'GET') return room.handle(key, 'GET', Number(url.searchParams.get('since')))
+  if (request.method === 'GET') return room.handle(key, 'GET', Number(url.searchParams.get('since')), undefined, false, instance)
   if (request.method !== 'POST') return reject('Unsupported request.', 405)
   const reader = request.body?.getReader()
   if (!reader) return reject('Missing command.')
@@ -122,7 +146,7 @@ async function route(request, env) {
   }
   let body
   try { body = JSON.parse(text + decoder.decode()) } catch { return reject('Invalid command.') }
-  return room.handle(key, 'POST', body?.revision, body?.command, url.searchParams.get('changes') === '1')
+  return room.handle(key, 'POST', body?.revision, body?.command, url.searchParams.get('changes') === '1', instance)
 }
 
 export default {
