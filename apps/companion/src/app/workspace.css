@@ -350,16 +350,34 @@ button:disabled {cursor:default;opacity:.56}
 .changelog-edition>summary span {font:500 1.45rem/1.25 var(--serif)}
 .changelog-edition time {margin-left:auto;color:var(--muted);font-size:.82rem}
 .changelog-changes {display:grid;gap:.5rem;padding:0 0 .8rem}
-.changelog-entry {background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:.55rem .8rem}
-.changelog-entry p,.changelog-entry dl {max-width:75ch}
-.changelog-entry p,.changelog-changes>p {margin:0}
+.changelog-entry {background:var(--surface);border:1px solid var(--line);border-radius:7px}
+.changelog-changes>p {margin:0}
 .changelog-entry a {color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .changelog-entry a:hover {text-decoration-color:currentColor}
-.changelog-wording>summary {width:fit-content;padding:.3rem 0;color:var(--accent);font-size:.85rem;font-weight:650;cursor:pointer}
-.changelog-wording dl {border-left:2px solid var(--line);margin:.3rem 0;padding-left:.75rem}
-.changelog-wording dt {font-size:.8rem;font-weight:650;color:var(--muted)}
-.changelog-wording dd {margin:0 0 .5rem;overflow-wrap:anywhere}
-@media (pointer:coarse) { .changelog-wording>summary {min-height:44px;align-content:center} }
+.changelog-reading + .changelog-reading {margin-top:.75rem}
+.changelog-reading {margin:.15rem 0;padding:0 0 0 .7rem;border-inline-start:2px solid var(--line);max-width:75ch}
+.changelog-reading dt {margin:0;color:var(--muted);font:650 .8rem/1.4 system-ui}
+.changelog-reading dd {margin:0;white-space:pre-line;line-height:1.4;overflow-wrap:anywhere}
+.changelog-reading dd + dt {margin-top:.35rem}
+.changelog-list {--diff-removed:#f3d6d9;--diff-added:#d5e9d9}
+:root[data-theme=dark] .changelog-list {--diff-removed:#624044;--diff-added:#374f40}
+.changelog-reading :is(del,ins) {font-weight:inherit;color:inherit;text-decoration:none;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.changelog-reading del {background-color:var(--diff-removed);text-decoration:line-through}
+.changelog-reading ins {background-color:var(--diff-added)}
+@media(forced-colors:active){.changelog-reading del{text-decoration:line-through}.changelog-reading ins{text-decoration:underline}}
+.changelog-toggle {display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;margin-inline-start:.12rem;padding:0;width:1.6rem;height:1.6rem;min-height:0;border:0;border-radius:4px;background:transparent;color:var(--accent)}
+.changelog-toggle::after {content:'';width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.12rem) rotate(45deg)}
+.changelog-toggle[aria-expanded=true]::after {transform:translateY(.12rem) rotate(225deg)}
+.changelog-toggle:hover {background:var(--wash)}
+@media(pointer:coarse){.changelog-toggle{width:44px;height:44px}}
+.changelog-entry>summary {display:flex;align-items:center;gap:.6rem;min-height:40px;padding:.45rem .8rem;list-style:none;cursor:pointer;overflow-wrap:anywhere}
+.changelog-entry>summary::-webkit-details-marker {display:none}
+.changelog-entry>summary::before {content:'';flex:none;width:.38rem;height:.38rem;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.changelog-entry[open]>summary::before {transform:rotate(45deg)}
+.changelog-body {padding:0 .8rem .65rem}
+.changelog-body>.changelog-reading:first-child {margin-top:0}
+.changelog-source {margin-top:.45rem;font-size:.85rem;color:var(--muted)}
+@media(pointer:coarse){.changelog-entry>summary,.changelog-source a{min-height:44px}.changelog-source a{display:inline-flex;align-items:center}}
 
 .site-header:has(+ :is(.section-band,#srd-page)) {border-bottom-color:transparent;background-clip:padding-box}
 .site-header + :is(.section-band,#srd-page) {margin-block-start:8px}
@@ -481,11 +499,3 @@ button:disabled {cursor:default;opacity:.56}
 .fdos-progress{font-size:.85rem;color:var(--muted)}
 .fdos-progress summary{cursor:pointer;font-weight:650}
 .fdos-progress ul{padding-inline-start:1.3rem;margin:.3rem 0}
-
-.changelog-entry ul {margin:.25rem 0 0;padding-inline-start:1.15rem;max-width:80ch}
-.changelog-entry li {overflow-wrap:anywhere}
-.changelog-entry li+li {margin-top:.4rem}
-.changelog-editorial>summary {cursor:pointer;min-height:44px;align-content:center;font-weight:650;color:var(--muted)}
-.changelog-editorial .changelog-entry {margin-block:.35rem}
-.changelog-wording dd {white-space:pre-line}
-.changelog-wording :is(del,ins) {background:var(--wash);color:var(--ink);font-weight:650}

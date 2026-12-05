@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { diffWordsWithSpace } from '@mutts/data/changelog'
+import { useId, useState } from 'react'
+import { changePassages, compactParts, type Passage } from './changelog-passages'
 import { chapters } from '@mutts/data/rulebook'
 import { coreConditions, coreReference } from '../library/core'
 import type { Change, Edition } from '../../config/changelog'
@@ -12,18 +12,21 @@ const destinations = new Map([
   ...coreConditions.conditions.map(c => [c.id, '#/system/conditions?entry=' + encodeURIComponent(c.id)] as const),
 ])
 
-function Wording({ change }: { change: Change }) {
-  const [open, setOpen] = useState(false)
-  const { before, after } = change
-  if (!before && !after) return null
-  const diff = open ? diffWordsWithSpace(before ?? '', after ?? '') : []
-  return <details className="changelog-wording" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>{before && after ? 'Review Changes' : 'View wording'}<span className="visually-hidden"> for {change.section || change.title}</span></summary>
-    {open && <dl>
-      {before && <><dt>Previous</dt><dd>{diff.map((p, i) => p.added ? null : p.removed ? <del key={i}>{p.value}</del> : p.value)}</dd></>}
-      {after && <><dt>Published</dt><dd>{diff.map((p, i) => p.removed ? null : p.added ? <ins key={i}>{p.value}</ins> : p.value)}</dd></>}
-    </dl>}
-  </details>
+function PassageField({ label, parts }: Passage) {
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  const compact = compactParts(parts)
+  return <><dt>{label}</dt><dd>
+    <span id={id}>{(expanded ? parts : compact).map((part, i) => {
+      if (!part.value) return null
+      if (part.added) return <ins key={i}>{part.value}</ins>
+      if (part.removed) return <del key={i}>{part.value}</del>
+      return part.value
+    })}</span>
+    {compact !== parts && <>{'\u2060'}<button type="button" className="changelog-toggle"
+      aria-label={(expanded ? 'Collapse ' : 'Expand ') + label.toLowerCase() + ' text'}
+      aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}/></>}
+  </dd></>
 }
 
 function Entries({ changes }: { changes: Change[] }) {
@@ -37,24 +40,28 @@ function Entries({ changes }: { changes: Change[] }) {
   return [...groups].map(([key, rows]) => {
     const { title, section, id } = rows[0]
     const href = destinations.get(id)
-    return <div className="changelog-entry" key={key}>
-      <strong>{href ? <a href={href}>{title}</a> : title}{section && ' · ' + section}</strong>
-      <ul>{rows.map((change, i) => <li key={i}>{change.summary}<Wording change={change}/></li>)}</ul>
-    </div>
+    return <details className="changelog-entry" key={key}>
+      <summary><strong>{title}{section && ' · ' + section}</strong></summary>
+      <div className="changelog-body">
+        {rows.map((change, i) => <dl className="changelog-reading" key={i}>
+          {changePassages(change).map(passage => <PassageField {...passage} key={passage.label}/>)}
+        </dl>)}
+        {href && <div className="changelog-source"><a href={href}>
+          {rows[0].kind === 'chapter' ? 'Open in Rulebook' : 'Open in Reference'}
+        </a></div>}
+      </div>
+    </details>
   })
 }
 
 function EditionEntry({ entry }: { entry: Edition }) {
   const [open, setOpen] = useState(false)
   const { edition, date, changes } = entry
-  const editorial = changes.filter(c => c.editorial)
   return <details className="changelog-edition" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary><span>{edition ? 'Edition ' + edition : 'Initial Publication'}</span>
       <time dateTime={date}>{dates.format(new Date(date + 'T00:00:00Z'))}</time></summary>
     {open && <div className="changelog-changes">
-      <Entries changes={changes.filter(c => !c.editorial)}/>
-      {!!editorial.length && <details className="changelog-editorial"><summary>Editorial Changes ({editorial.length})</summary>
-        <Entries changes={editorial}/></details>}
+      <Entries changes={changes}/>
       {!changes.length && <p>Republished this edition with the same rules and definitions.</p>}
     </div>}
   </details>
