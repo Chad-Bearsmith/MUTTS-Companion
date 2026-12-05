@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parseBackup } from '@mutts/core/domain/backup'
 
+const publishedTagCount = Object.values(publishedCore.tagFiles).flat().length
+
 test('System searches and filters the versioned Tag reference offline at phone width', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
@@ -17,7 +19,7 @@ test('System searches and filters the versioned Tag reference offline at phone w
   await expect(page.getByText(`MUTTS Core ${publishedCore.manifest.contentVersion}`, { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'MUTTS — Modular Universal Tag-based Tabletop System' })).toHaveCount(0)
   await expect(page.getByText(/by Chad Bearsmith/)).toHaveCount(0)
-  await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
+  await expect(page.getByText(`${publishedTagCount} Tags found`, { exact: true })).toBeVisible()
   const library = page.getByRole('region', { name: 'Tag Library', exact: true })
   expect(await library.getByRole('heading', { level: 3 }).evaluateAll(items => items.map(item => item.firstChild?.firstChild?.textContent ?? item.textContent))).toEqual([
     'Function Tags', 'Trigger Tags', 'Opposition Tags', 'Effect Tags', 'Damage Tags',
@@ -119,7 +121,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
   await referenceNav.getByRole('link', { name: 'Tag Library', exact: true }).click()
-  await expect(page.getByText('220 Tags found', { exact: true })).toBeVisible()
+  await expect(page.getByText(`${publishedTagCount} Tags found`, { exact: true })).toBeVisible()
 })
 
 test('Build Review updates offline and a warning still allows saving', async ({ page, context }) => {

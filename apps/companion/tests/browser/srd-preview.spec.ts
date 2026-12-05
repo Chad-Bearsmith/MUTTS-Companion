@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { chapters } from '@mutts/data/rulebook'
-import chapter from './damage-and-defeat.fixture.json' with { type: 'json' }
 
 test('mobile SRD preview searches, follows an official entry, and returns to the passage offline', async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/#/srd-preview')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
-  const expected = chapter.flatMap(section => [section.title, ...section.paragraphs.map(text => text.replaceAll('**', ''))])
+  const chapter = chapters.find(chapter => chapter.id === 'damage-defeat')!
+  const expected = chapter.body.replace(/^#{1,3} |^> |^::(?:formula|example) |^---$/gm, '')
+    .replaceAll('**', '').replace(/\s+/g, ' ').trim()
   const article = page.locator('article.srd-prose')
   await expect(article).toBeVisible()
   const prose = await article.evaluate(element => {
@@ -18,7 +19,7 @@ test('mobile SRD preview searches, follows an official entry, and returns to the
     }
     return copy.textContent?.replace(/\s+/g, ' ').trim()
   })
-  expect(prose).toBe(expected.join(' ').replace(/\s+/g, ' ').trim())
+  expect(prose).toBe(expected)
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Contents' }).click()
   const contents = page.getByRole('dialog').getByRole('navigation', { name: 'Rulebook Pages' })
