@@ -104,7 +104,7 @@ test('private preview renders the Companion chapter and resolves unpublished tex
         const { x, y, width, height } = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         const offset = width ? x - node.getBoundingClientRect().x : 0;
-        return [offset, y, width, height, style.font, style.color, style.backgroundColor,
+        return [offset, height ? y - node.getBoundingClientRect().y : 0, width, height, style.font, style.color, style.backgroundColor,
           style.stroke, style.borderRadius, style.clipPath];
       });
       assert.deepEqual(await editor.locator('.appearance').evaluate(themeControl),
@@ -145,9 +145,9 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       assert.equal(await editor.locator('h1:visible').count(), 0);
       assert.equal(await companion.title(), 'MUTTS Companion');
       if (width > 860) {
-        for (const label of ['Sheets', 'Reference & Tools']) {
+        for (const label of ['Sheets', 'Reference']) {
           await companion.getByRole('link', { name: label, exact: true }).click();
-          await companion.getByRole('heading', { name: label === 'Sheets' ? 'Sheet Library' : label, exact: true }).waitFor();
+          await companion.getByRole('navigation', { name: label === 'Sheets' ? 'Sheet libraries' : 'Reference', exact: true }).waitFor();
           const page = await companion.locator('main.app-desk:visible').boundingBox();
           assert.equal(page.x, editPage.x);
           assert.equal(page.width, editPage.width);
@@ -256,10 +256,11 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
           draft = route.request().postDataJSON().draft;
           return route.fulfill({json:{revision:++revision}});
         }
-        return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test'}}});
+        return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test',edition:13,rulesRevision:release.rulesRevision}}});
       }
-      const file = { '/':'editor.html', '/author.js':'generated/author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt' }[path];
-      return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
+      const file = { '/':'editor.html', '/author.js':'generated/author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt',
+        '/preview':'reader.html', '/preview.js':'generated/reader.js.txt', '/preview.css':'generated/reader.css.txt' }[path];
+      return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'||path==='/preview'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
     });
     await page.goto('https://editor.test/');
     for (const [key, item, kind] of [
@@ -286,6 +287,12 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
       await page.getByText(kind+' Removed · '+item.label,{exact:true}).waitFor();
       const caption = kind === 'Tag' ? '['+item.label+']' : item.label+' · '+kind;
+      const preview = page.frameLocator('#readerFrame');
+      await preview.getByText('Edition 14', {exact:true}).click();
+      const topic = preview.locator('.changelog-entry').filter({has:preview.getByText(caption,{exact:true})});
+      await topic.locator('summary').click();
+      await topic.getByText('Removed from Library',{exact:true}).waitFor();
+      await page.getByText('Edit Summaries',{exact:true}).click();
       const row = page.getByRole('region',{name:caption,exact:true});
       const summary = row.getByRole('textbox',{name:caption,exact:true});
       assert.equal(await page.locator('.change-note textarea').count(),0);
@@ -295,6 +302,7 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'), summary.fill('Retired '+item.label+'.')]);
       await page.reload();
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
+      await page.getByText('Edit Summaries',{exact:true}).click();
       assert.equal(await row.locator('p').innerText(),'Retired '+item.label+'.');
       await row.getByRole('button',{name:'Edit Summary'}).click();
       assert.equal(await summary.inputValue(),'Retired '+item.label+'.');

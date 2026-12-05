@@ -67,8 +67,12 @@ function EditionEntry({ entry }: { entry: Edition }) {
   </details>
 }
 
-export default function Changelog() {
+export function ChangelogList({ editions }: { editions: Edition[] }) {
   return <section className="changelog-list" aria-label="SRD Changelog">
-    {__SRD_CHANGELOG__.map(entry => <EditionEntry entry={entry} key={entry.edition}/>)}
+    {editions.map(entry => <EditionEntry entry={entry} key={entry.edition}/>)}
   </section>
+}
+
+export default function Changelog() {
+  return <ChangelogList editions={__SRD_CHANGELOG__}/>
 }

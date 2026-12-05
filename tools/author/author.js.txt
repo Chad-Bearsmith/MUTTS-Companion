@@ -155,10 +155,10 @@ function field(box, caption, value, update, { multiline = false, choices, id, ro
   input.oninput = () => update(input.value, input);
   label.append(input); box.append(label); return input;
 }
-function chapterPreview(box, item) {
+function privatePreview(box, hash, getEdition) {
   const frame = el('iframe');
   frame.id = 'readerFrame';
-  frame.title = 'SRD Preview';
+  frame.title = getEdition ? 'Changelog Preview' : 'SRD Preview';
   frame.onload = () => {
     if (!frame.isConnected) return;
     const win = frame.contentWindow, doc = frame.contentDocument;
@@ -170,6 +170,16 @@ function chapterPreview(box, item) {
     // This private window receives the in-memory draft, including edits awaiting autosave.
     win.draftRelease = { ...structuredClone(draft), schemaVersion: 1,
       edition: published.edition, rulesRevision: published.rulesRevision };
+    if (getEdition) {
+      win.draftEdition = getEdition();
+      // Size the changelog to its contents so editions expand in the Review page.
+      const fit = () => {
+        if (win.location.hash !== '#/system/changelog') { frame.style.height = ''; return; }
+        frame.style.height = Math.ceil(doc.getElementById('root').getBoundingClientRect().height) + 'px';
+      };
+      new win.ResizeObserver(fit).observe(doc.getElementById('root'));
+      win.addEventListener('hashchange', fit);
+    }
     win.addEventListener('hashchange', () => {
       const chapterId = win.location.hash.match(/^#\/srd\/([a-z0-9-]+)/)?.[1];
       if (chapterId && draft.chapters.some(c => c.id === chapterId)) { selected = chapterId; nav(); }
@@ -184,8 +194,9 @@ function chapterPreview(box, item) {
     script.src = '/preview.js'; script.onerror = failed;
     doc.body.append(script);
   };
-  frame.src = '/preview#/srd/' + item.id;
+  frame.src = '/preview' + hash;
   box.append(frame);
+  return frame;
 }
 new MutationObserver(() => {
   const doc = by('readerFrame')?.contentDocument;
@@ -350,11 +361,22 @@ function review(box) {
   const rows=changes();
   if(!rows.length){box.append(el('p','Your draft matches the published rulebook.'));return;}
   box.append(el('h2','Changelog'));
+  const edits = draftChanges(published.draft, draft, catalog);
+  const getEdition = () => ({
+    edition: published.edition + 1,
+    date: new Date().toISOString().slice(0, 10),
+    changes: edits.map(change => reviewChange(change, draft.changeNotes?.[noteKey(change)])),
+  });
+  const frame = privatePreview(box, '#/system/changelog', getEdition);
+  frame.className = 'changelog-preview';
+  const notes = el('details');
+  notes.append(el('summary','Edit Summaries'));
+  if (edits.length) box.append(notes);
   let closeActive;
-  for (const change of draftChanges(published.draft, draft, catalog)) {
+  for (const change of edits) {
     const key = noteKey(change), item = reviewChange(change), suggestion = item.summary;
     const value = () => draft.changeNotes?.[key] ?? suggestion;
-    const caption = [item.title, item.section, item.editorial && 'Editorial'].filter(Boolean).join(' · ');
+    const caption = [item.title, item.section].filter(Boolean).join(' · ');
     const row = el('section'), head = el('div'), body = el('div'), title = el('strong', caption);
     row.className = 'change-note';
     row.setAttribute('aria-label', caption);
@@ -383,6 +405,11 @@ function review(box) {
           delete draft.changeNotes[key];
           if (!Object.keys(draft.changeNotes).length) delete draft.changeNotes;
         }
+        const win = frame.contentWindow;
+        if (win?.draftEdition) {
+          win.draftEdition = getEdition();
+          win.dispatchEvent(new win.Event('draft-changelog'));
+        }
         changed();
       };
       body.append(input);
@@ -397,7 +424,7 @@ function review(box) {
     close();
     head.append(title, edit);
     row.append(head, body);
-    box.append(row);
+    notes.append(row);
   }
   box.append(el('h2','Source Changes'));
   for(const [name,left,right] of rows) {
@@ -416,6 +443,7 @@ function review(box) {
 }
 function render(){
   by('group').value=group;
+  by('layout').classList.toggle('review-mode', mode === 'review');
   by('layout').classList.toggle('reader-mode', group === 'chapters' && mode === 'preview');
   by('outlineToggle').hidden = mode !== 'edit';
   by('draftTools').hidden = mode !== 'review';
@@ -429,7 +457,7 @@ function render(){
   if(mode==='review')return review(box);
   if(!item){box.append(el('p',group==='tags'?'No Tags in this draft.':'No Banes or Boons in this draft.'));return;}
   if(mode==='preview'){
-    if(group==='chapters')return chapterPreview(box,item);
+    if(group==='chapters')return privatePreview(box,'#/srd/' + item.id);
     if(item.cost)box.append(el('p',item.cost.kind==='inherent'?'Inherent':String(item.cost.amount??item.cost.expression)+' '+item.cost.unit));
     preview(box,item.body||item.ruleText);
     const rate=item.id==='restriction.charges' && /^-\(\(11-N\)×(\d+)\)$/.exec(item.cost?.expression||'');
