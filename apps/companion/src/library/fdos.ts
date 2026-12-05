@@ -1,0 +1,283 @@
+import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
+import {
+  applyIncomingModifiers,
+  conditionId,
+  effectiveThresholds,
+  groupMagnitude,
+  isEffectActive,
+  modifiedTotal,
+  sheetUniversalTotal,
+  skillBase,
+} from '@mutts/core/library/skill-totals'
+import { skillCost } from '@mutts/core/library/build-cost'
+import { conditionCatalogKey, coreReference, resolveCorePlay } from './core.ts'
+import { replaceUse, skillEffectOptions } from './skill-use.ts'
+import { emptyPlay, editEntity, entityPlay } from '@mutts/core/domain/play'
+import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
+import type { Character } from '@mutts/core/domain/character'
+import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
+import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
+import { conditionTargets } from './condition-targets.ts'
+import { checkedDraft, effective, receipt } from './stunting.ts'
+import type { StuntDraft } from './stunting.ts'
+
+type Output = Effect | { kind: 'Damage'; name: string; id: string }
+export const outputName = (e: Output) => (e.kind === 'Damage' ? e.name : effectDisplayName(e))
+export interface Recipient {
+  key: string
+  name: string
+  sheet: Character
+  owner?: IndependentSkill
+}
+export interface ResolutionInput {
+  target: string
+  fdos: number
+  bindings: Record<string, string>
+  mode: 'apply' | 'table' | 'miss'
+}
+type Modifier = { label: string; value: number }
+
+const norm = (s = '') => bareName(s).toLowerCase()
+export function damageTags(skill: Skill) {
+  if (!skill.tags.some((t) => t.reference?.definitionId === 'effect.attack' || norm(t.label) === 'attack'))
+    return []
+  return skill.tags.filter((t) => t.category === 'Damage')
+}
+function adjustment(source: Effect, effect: Output, self: boolean) {
+  const id = conditionId(source, conditionCatalogKey)
+  const kind = effect.kind
+  if (id === 'condition.boon.hidden' && !self) return -1
+  if (
+    (id === 'condition.bane.amplify-bane' && kind === 'Bane') ||
+    (id === 'condition.boon.amplify-boon' && kind === 'Boon')
+  )
+    return 1
+  if (
+    (id === 'condition.boon.reduce-bane' && kind === 'Bane') ||
+    (id === 'condition.bane.reduce-boon' && kind === 'Boon')
+  )
+    return -1
+  if (
+    !source.variable ||
+    ![outputName(effect), effect.name].some((n) =>
+      [norm(n), norm(n) + ' ' + kind.toLowerCase()].includes(norm(source.variable)),
+    )
+  )
+    return 0
+  if (id === (kind === 'Boon' ? 'condition.boon.amplify-x' : 'condition.bane.amplify-x')) return 1
+  if (id === (kind === 'Boon' ? 'condition.bane.reduce-x' : 'condition.boon.reduce-x')) return -1
+  return 0
+}
+function lines(active: Effect[], direction: (source: Effect) => number) {
+  const groups = new Map<string, { sign: number; items: Effect[] }>()
+  for (const source of active.filter(isEffectActive)) {
+    const sign = direction(source)
+    if (!sign) continue
+    const key = [source.catalog?.definitionId, norm(source.variable), sign].join('/')
+    if (!groups.has(key)) groups.set(key, { sign, items: [] })
+    groups.get(key)!.items.push(source)
+  }
+  return [...groups.values()].map(({ sign, items }) => ({
+    label: effectDisplayName(items[0]),
+    value: sign * groupMagnitude(items),
+  }))
+}
+export function damageLimit(target: Recipient, state: EntityPlay) {
+  const { sheet: actor, owner } = target,
+    sheet = actor.sheet!
+  const base = owner
+    ? skillBase(owner, skillCost(coreReference, owner), sheet).total
+    : sheetUniversalTotal(sheet, 'health')
+  const health = modifiedTotal(
+    base,
+    { id: 'health', universal: true, tags: owner?.tags },
+    state.effects,
+    conditionCatalogKey,
+  )
+  return effectiveThresholds(state, health, undefined, owner ? undefined : sheet).defeat
+}
+function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean) {
+  const modifiers = lines(state.effects, (s) => {
+    const sign = adjustment(s, effect, self)
+    return sign < 0 && locked ? 0 : sign
+  })
+  const fdos = modifiers.reduce((v, m) => v + m.value, input)
+  const failed = fdos < 0
+  let value = failed ? 0 : effect.kind === 'Damage' ? fdos : Math.ceil(fdos / 5)
+  const magnitudeLines: Modifier[] = []
+  if (!failed && effect.kind !== 'Damage') {
+    if (effect.catalog?.definitionId === 'condition.bane.fatigue') {
+      magnitudeLines.push(
+        ...lines(state.effects, (s) => {
+          const id = conditionId(s, conditionCatalogKey)
+          return id === 'condition.bane.amplify-fatigue' ? 1 : id === 'condition.boon.reduce-fatigue' ? -1 : 0
+        }),
+      )
+      value = Math.max(0, value + magnitudeLines.reduce((n, m) => n + m.value, 0))
+    }
+    const final = applyIncomingModifiers({ ...effect, current: value }, state.effects).current
+    if (final !== value) magnitudeLines.push({ label: 'Incoming Magnitude', value: final - value })
+    value = final
+  }
+  return { effect, modifiers, fdos, value, failed, magnitudeLines }
+}
+function applyOutcomes(state: EntityPlay, rows: ReturnType<typeof calculate>[], limit: number | null) {
+  let damage = state.damage
+  const effects = [...state.effects]
+  for (const { effect, value } of rows) {
+    if (value <= 0) continue
+    if (effect.kind === 'Damage') {
+      damage = Math.min(limit ?? Number.MAX_SAFE_INTEGER, damage + value)
+      continue
+    }
+    const duplicate = effects.findIndex(
+      (e) =>
+        !e.static &&
+        e.kind === effect.kind &&
+        norm(effectDisplayName(e)) === norm(effectDisplayName(effect)) &&
+        e.target === effect.target &&
+        e.source === effect.source,
+    )
+    if (duplicate < 0)
+      effects.push({
+        ...effect,
+        id: crypto.randomUUID(),
+        current: value,
+        ...(effect.automation?.basis === 'starting' && { startingMagnitude: value }),
+      })
+    else {
+      const prior = effects[duplicate],
+        current = value > prior.current ? value : prior.current + 1
+      effects[duplicate] = {
+        ...prior,
+        current,
+        ...(effect.automation?.basis === 'starting' && { startingMagnitude: current }),
+      }
+    }
+  }
+  return { ...state, effects, damage }
+}
+
+function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fields: Record<string, string>) {
+  const effect = row.effect
+  if (effect.kind === 'Damage') return { row }
+  const auto = effect.automation
+  const kind =
+    conditionTargetKind(effect.catalog?.definitionId) ||
+    (auto && !auto.incoming && auto.target !== 'all' ? auto.target : '')
+  const value = fields[effect.id] ?? ''
+  const choices = kind
+    ? conditionTargets(
+        skillTargets(recipient.owner?.entity?.skills ?? recipient.sheet.sheet!.skills, recipient.owner),
+        auto,
+        conditionTargetKind(effect.catalog?.definitionId),
+      )
+    : []
+  const definition = effect.catalog?.definitionId?.replace(/^condition\./, '')
+  const bound = effect.variable && resolveSkillTarget(effect.variable, choices, definition)
+  const selected = choices.find((c) => c.id === (bound || value))
+  const newVariable = !kind && effect.name.includes(' X') && !effect.variable
+  const needed = row.value > 0 && ((kind && !selected) || (newVariable && !value.trim()))
+  return {
+    row: {
+      ...row,
+      effect: {
+        ...effect,
+        ...(selected && { target: selected.id, variable: selected.label }),
+        ...(newVariable && { variable: value.trim() }),
+      },
+    },
+    choices,
+    field: row.value > 0 && (kind && !bound ? 'Affected Skill or Tag' : newVariable ? 'Variable X' : ''),
+    needed,
+  }
+}
+
+// All effects read the same pre-application state (Skill Rules, Order of Operations).
+export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string, input: ResolutionInput) {
+  const combat = use.combat!
+  const play = resolveCorePlay(recipient.sheet.play ?? emptyPlay(), recipient.sheet.sheet!)
+  const state = entityPlay(play, recipient.owner?.id)
+  const outputs: Output[] = [
+    ...(combat.damage ? [{ kind: 'Damage' as const, id: 'damage', name: combat.damage }] : []),
+    ...use.options,
+  ]
+  const results = outputs.map((effect) =>
+    bindEffect(
+      calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key),
+      recipient,
+      input.bindings,
+    ),
+  )
+  return { state, cap: damageLimit(recipient, state), results }
+}
+
+export function resolveUse(
+  use: PaidSkillUse,
+  recipient: Recipient | undefined,
+  self: string,
+  input: ResolutionInput,
+) {
+  const combat = use.combat
+  if (use.result || !combat?.remaining.includes(input.target)) throw new Error('This target is no longer pending.')
+  const { mode } = input
+  let summary = mode === 'miss' ? 'No Effect' : 'Resolved at the Table'
+  let apply: ((p: PlayState) => PlayState) | undefined
+  if (mode === 'apply') {
+    if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
+    const { results, cap } = previewUse(use, recipient, self, input)
+    if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
+      throw new Error('Check the FDoS and effect selections.')
+    const rows = results.map((r) => r.row)
+    summary = rows
+      .map(
+        (r) =>
+          outputName(r.effect) +
+          ' · ' +
+          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : ' Magnitude')),
+      )
+      .join(', ')
+    apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, rows, cap))
+  } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
+  const history = [...combat.history, (recipient ? recipient.name + ' · ' : '') + summary]
+  const remaining = combat.remaining.filter((t) => t !== input.target)
+  const next = {
+    ...use,
+    combat: { ...combat, remaining, history },
+    ...(!remaining.length && { options: [], result: { title: 'Resolved', detail: history.join(' / ') } }),
+  }
+  return {
+    apply,
+    acknowledge: (p: PlayState, owner?: string) => editEntity(p, owner, (state) => replaceUse(state, next)),
+  }
+}
+
+export function prepareCombatUse(
+  printed: Skill,
+  draft: StuntDraft,
+  damageId: string,
+  base: number | null,
+  targets: string[],
+) {
+  const checked = checkedDraft(printed, draft)
+  const skill = effective(printed, checked)
+  const options = damageTags(skill)
+  const selected = options.find((t) => t.id === damageId)
+  if (options.length && !selected) throw new Error('Declare one Damage Tag.')
+  if (base !== null && !Number.isSafeInteger(base)) throw new Error('Invalid Skill Total.')
+  const info = receipt(printed, checked, base ?? 0)
+  const hasOutputs = Boolean(selected || skillEffectOptions(skill).length)
+  let combat: CombatDeclaration | undefined
+  if (hasOutputs || info.names.length || info.omissions.length) {
+    if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
+    combat = {
+      remaining: hasOutputs ? (targets.length ? [...targets] : ['table']) : [],
+      ...(selected && { damage: tagDisplayName(selected) }),
+      total: base === null ? null : info.total,
+      tags: info.names,
+      unreducable: skill.tags.some((t) => norm(t.label) === 'unreducable'),
+      history: [],
+    }
+  }
+  return { skill, combat }
+}

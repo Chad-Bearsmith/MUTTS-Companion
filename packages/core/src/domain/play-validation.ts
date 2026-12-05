@@ -63,11 +63,20 @@ function isImprovement(value: unknown): value is Improvement {
     isNamed(value.name) && (value.status === 'pending' || value.status === 'resolved')
 }
 
+function isCombatDeclaration(value: unknown) {
+  return isObject(value) && containsOnly(value, ['remaining','damage','total','tags','unreducable','history']) &&
+    Array.isArray(value.remaining) && value.remaining.every(isNamed) && new Set(value.remaining).size === value.remaining.length &&
+    (value.damage === undefined || isNamed(value.damage)) && (value.total === null || Number.isSafeInteger(value.total)) &&
+    typeof value.unreducable === 'boolean' && Array.isArray(value.tags) && value.tags.every(isNamed) &&
+    Array.isArray(value.history) && value.history.every(isNamed)
+}
+
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent']) ||
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat']) ||
       !isId(value.id) || !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
-      (value.result === undefined && !value.options.length) ||
+      (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
+      (value.result === undefined && !value.options.length && !value.combat) ||
       !['self', 'others', 'any'].some(range => range === value.range)) return false
   const result = value.result
   return result === undefined || (isObject(result) && containsOnly(result, ['title', 'detail', 'recipient', 'magnitude']) &&

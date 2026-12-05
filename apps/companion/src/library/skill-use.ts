@@ -1,6 +1,6 @@
 import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
-import type { Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
+import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { sourceCondition } from '@mutts/core/library/automatic-play'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
@@ -88,14 +88,15 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
   if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
   const use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
-    ...(!options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+    ...(combat && {combat}),
+    ...(!combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   const paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - plan.points })) : play
   return editEntity(paid, owner?.id, state => replaceUse({ ...state, damage: state.damage + plan.damage,
     trackers: state.trackers.map(t => plan.counters.some(c => c.id === t.id) ? { ...t, count: t.count - 1 } : t) }, use))

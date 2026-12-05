@@ -55,7 +55,16 @@ export interface SkillResolution {
 }
 
 // A paid use retains the available effects even if the build is edited before resolution.
+export interface CombatDeclaration {
+  remaining: string[]
+  damage?: string
+  total: number | null
+  tags: string[]
+  unreducable: boolean
+  history: string[]
+}
 export interface PaidSkillUse {
+  combat?: CombatDeclaration
   id: string
   options: Effect[]
   deploymentSpent?: true

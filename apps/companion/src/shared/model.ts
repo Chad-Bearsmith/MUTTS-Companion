@@ -1,3 +1,7 @@
+import {skillCost} from '@mutts/core/library/build-cost'
+import type {StuntDraft} from '../library/stunting.ts'
+import {prepareCombatUse,resolveUse} from '../library/fdos.ts'
+import type {ResolutionInput} from '../library/fdos.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { PlayState, SkillResolution } from '@mutts/core/domain/play'
@@ -8,7 +12,7 @@ import { isCharacterSheet, isId } from '@mutts/core/domain/sheet-validation'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { applyIncomingModifiers, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core'
 import { conditionTargets } from '../library/condition-targets'
@@ -36,6 +40,8 @@ export type Command =
   | { type: 'remove'; id: string }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
+  | { type:'combat-pay'; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-resolve';id:string;owner?:string;skill:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
 function check(value: unknown, message: string): asserts value {
@@ -52,7 +58,7 @@ export function targetLimit(skill: Skill) {
   let limit = 1
   for (const tag of skill.tags) {
     const id = findLinkedTag(coreReference, tag)?.id
-    if (id === 'unique.multitarget-n' || id === 'restriction.automatic') return Infinity
+    if (id === 'unique.explosive-n' || id === 'unique.multitarget-n' || id === 'restriction.automatic') return Infinity
     if (id === 'unique.n-targets') limit = Math.max(limit, Number(tagVariableValue(tag, 'N')) || 1)
   }
   return limit
@@ -93,6 +99,9 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
     const play = structuredClone(record.play ?? emptyPlay())
     play.notes = ''
+    for(const state of [play.root,...play.independent.map(row=>row.state)]){
+      if(state.skillUses)state.skillUses=state.skillUses.filter(use=>!use.combat)
+    }
     if (enemy) {
       delete play.enemyDamageLocked
       for (const state of [play.root, ...play.independent.map(i => i.state)]) {
@@ -145,19 +154,34 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
     if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
+      // Generic sheet edits cannot create or rewrite a paid combat declaration.
+      for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
+        const previous=entityPlay(actor.play??emptyPlay(),owner)
+        for(const paid of state.skillUses??[]) if(paid.combat){
+          check(JSON.stringify(previous.skillUses?.find(u=>u.id===paid.id))===JSON.stringify(paid),'Pay and resolve through Use Skill.')
+        }
+      }
       update(actor, () => cmd.play)
     } else {
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner && s.function === 'Independent')
       check(!cmd.owner || owner?.function === 'Independent', 'Independent Skill is unavailable.')
       const independent = owner?.function === 'Independent' ? owner : undefined
-      const skill = (independent ? independent.entity?.skills : actor.sheet.skills)?.find(s => s.id === cmd.skill)
-      check(skill && (skill.function === 'Action' || skill.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
+      const printed = (independent ? independent.entity?.skills : actor.sheet.skills)?.find(s => s.id === cmd.skill)
+      check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
+      let prepared
+      if (cmd.type === 'combat-pay') {
+        const base = skillBase(printed, skillCost(coreReference, printed), actor.sheet, 'display').total
+        const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
+        const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
+        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets)
+      }
+      const skill=prepared?.skill??printed
       const key = skillUseKey(skill.id, cmd.owner)
-      if (cmd.type === 'pay') {
+      if (cmd.type === 'pay'||cmd.type==='combat-pay') {
         const available = targetDetails(room.actors)
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
-        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool))
+        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
@@ -169,7 +193,23 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
       } else {
         const use = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         check(use && !use.result, 'This Skill has already been resolved.')
-        let result: SkillResolution = {title: cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
+        let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
+        if(cmd.type==='combat-resolve'){
+          check(use.combat,'This use needs the original resolution.')
+          const input=cmd.input
+          check(input.target==='table'||(actor.targets[key]??[]).includes(input.target),'Choose a declared target.')
+          const [targetId,child]=input.target.split('/')
+          const dest=room.actors.find(a=>a.id===targetId)
+          const sub=dest?.sheet?.skills.find(s=>s.id===child&&s.function==='Independent')
+          const recipient=dest&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
+          const {apply,acknowledge}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input)
+          if(apply&&dest&&dest!==actor)update(dest,apply)
+          update(actor,p=>acknowledge(apply&&dest===actor?apply(p):p,cmd.owner))
+          actor.targets[key]=(actor.targets[key]??[]).filter(k=>k!==input.target)
+          if(!actor.targets[key].length)delete actor.targets[key]
+          return
+        }
+        check(cmd.type==='resolve'&&!use.combat,'Resolve this use with FDoS.')
         if (cmd.mode === 'apply') {
           const remaining = actor.targets[key] ?? []
           check(remaining.includes(cmd.target) && Number.isSafeInteger(cmd.amount) && cmd.amount > 0, 'Choose a declared target and enter the Magnitude.')

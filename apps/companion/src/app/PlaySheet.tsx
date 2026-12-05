@@ -278,7 +278,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
                       mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
-                      <SkillUse enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
+                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">
