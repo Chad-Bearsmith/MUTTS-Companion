@@ -98,7 +98,7 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await page.getByRole('button',{name:'Add to Combat'}).click()
   await expect(page.getByRole('link',{name:'Hound 2',exact:true})).toBeVisible()
   await page.getByRole('link',{name:'Hound 1',exact:true}).click()
-  const ap=page.getByRole('spinbutton',{name:'Action Points',exact:true})
+  const ap=page.locator('.play-sheet').getByRole('spinbutton',{name:'Action Points',exact:true})
   await ap.fill('2')
   const card=page.locator('.skill-card').filter({has:page.locator('.entry-title',{hasText:'Strike'})})
   const button=(name:string)=>card.getByRole('button',{name,exact:true})
