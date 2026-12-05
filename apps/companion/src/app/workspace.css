@@ -481,3 +481,11 @@ button:disabled {cursor:default;opacity:.56}
 .fdos-progress{font-size:.85rem;color:var(--muted)}
 .fdos-progress summary{cursor:pointer;font-weight:650}
 .fdos-progress ul{padding-inline-start:1.3rem;margin:.3rem 0}
+
+.changelog-entry ul {margin:.25rem 0 0;padding-inline-start:1.15rem;max-width:80ch}
+.changelog-entry li {overflow-wrap:anywhere}
+.changelog-entry li+li {margin-top:.4rem}
+.changelog-editorial>summary {cursor:pointer;min-height:44px;align-content:center;font-weight:650;color:var(--muted)}
+.changelog-editorial .changelog-entry {margin-block:.35rem}
+.changelog-wording dd {white-space:pre-line}
+.changelog-wording :is(del,ins) {background:var(--wash);color:var(--ink);font-weight:650}

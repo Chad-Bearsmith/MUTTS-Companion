@@ -1,3 +1,4 @@
+import { draftChanges, noteKey } from './change-notes.js';
 // The embedded reader scrolls inside its own viewport. Align both header rows with its content.
 function alignReaderHeader() {
   const scrollbar = window.innerWidth - document.documentElement.clientWidth;
@@ -348,6 +349,24 @@ function changes() {
 function review(box) {
   const rows=changes();
   if(!rows.length){box.append(el('p','Your draft matches the published rulebook.'));return;}
+  box.append(el('h2','Changelog'));
+  for (const item of draftChanges(published.draft, draft, catalog)) {
+    const key = noteKey(item);
+    const caption = [item.title, item.section, item.editorial && 'Editorial'].filter(Boolean).join(' · ');
+    const input = field(box, caption, draft.changeNotes?.[key] ?? item.summary, text => {
+      if (text.trim() && text.trim() !== item.summary) (draft.changeNotes ??= {})[key] = text.trim();
+      else if (draft.changeNotes) {
+        delete draft.changeNotes[key];
+        if (!Object.keys(draft.changeNotes).length) delete draft.changeNotes;
+      }
+      changed();
+    }, { multiline:true, rows:2 });
+    input.parentElement.className = 'change-note';
+    input.maxLength = 800;
+    input.placeholder = item.summary;
+    input.onblur = () => { if (!input.value.trim()) input.value = item.summary; };
+  }
+  box.append(el('h2','Source Changes'));
   for(const [name,left,right] of rows) {
     const details=el('details');details.append(el('summary',name));
     for(const [label,value] of [['Published',left],['Draft',right]])details.append(el('b',label),el('pre',typeof value==='string'?value:JSON.stringify(value,null,2)||'—'));

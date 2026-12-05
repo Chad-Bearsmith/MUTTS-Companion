@@ -1,30 +1,18 @@
 import { execFileSync } from 'node:child_process'
-import { isDeepStrictEqual } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import type { Chapter } from '../../../packages/data/rulebook.ts'
+import { comparePublications } from '../../../packages/data/changelog.ts'
+import type { Snapshot, Definition, Change } from '../../../packages/data/changelog.ts'
 import { chargesCatalog } from '../../../packages/data/charges.ts'
+export { comparePublications }
+export type { Change }
 
-type Kind = 'chapter' | 'tag' | 'condition'
-export interface Change {
-  kind: Kind
-  id: string
-  title: string
-  summary: string
-  before?: string
-  after?: string
-}
 export interface Edition { edition: number; date: string; changes: Change[] }
-type Definition = { id: string; label: string; ruleText?: string; summary?: string } & Record<string, unknown>
-interface Snapshot {
-  edition: number
-  chapters: Chapter[]
-  tags: Record<string, Definition>
-  conditions: Record<string, Definition>
-}
 
 // Reviewed summaries for the recent editions used in the approved design.
 // Future publications use their actual changed passages and definition fields.
 const reviewed: Record<string, Record<string, string>> = {
+  '8a79497': { 'enemy-rules': 'The GM may declare an Enemy Defeated when it can no longer meaningfully engage in combat. Consider whether it can reasonably recover.' },
+  '02393bb': { 'skill-advancement': 'Moved Skill Improvement, Training, and Learning New Skills from Skill Rules to this page.' },
   '805099c': { 'skill-rules': 'Reformatted the Skill labeling examples by Function.' },
   aae7a85: { 'banes-boons': 'Added guidance on reducing Static and non-Static Magnitudes together. Split the two outcomes for reapplying a Bane or Boon into separate bullets.' },
   a846587: {
@@ -41,88 +29,6 @@ const reviewed: Record<string, Record<string, string>> = {
   },
 }
 
-function plain(text: string) {
-  return text.replace(/^(?:> |#{1,3} |• |::(?:formula|example) )+/gm, '')
-    .replace(/^---$/gm, '').replace(/\*\*/g, '').replace(/(\[[^\]]+\])\(tag:[\w.-]+\)/g, '$1').trim()
-}
-
-function excerpt(text: string, limit = 320, difference = 0) {
-  if (text.length <= limit) return text
-  const start = Math.max(0, Math.min(text.length - limit, difference - Math.floor(limit / 3)))
-  const end = start + limit
-  const passage = text.slice(start, end)
-  const trimmed = start ? '…' + passage.replace(/^\S*\s+/, '') : passage
-  return end < text.length ? trimmed.replace(/\s+\S*$/, '') + '…' : trimmed
-}
-
-function wording(previous: string, current: string) {
-  const lines = (body: string) => body.split(/\n\s*\n/).map(plain).filter(Boolean)
-  const a = lines(previous), b = lines(current)
-  let start = 0, endA = a.length, endB = b.length
-  while (start < endA && start < endB && a[start] === b[start]) start++
-  while (start < endA && start < endB && a[endA - 1] === b[endB - 1]) { endA--; endB-- }
-  if (start === endA && start === endB) return { summary: 'Updated formatting.' }
-  const old = a.slice(start, endA).join(' '), next = b.slice(start, endB).join(' ')
-  let pos = 0
-  while (pos < old.length && pos < next.length && old[pos] === next[pos]) pos++
-  const verb = !old ? 'Added' : !next ? 'Removed' : 'Revised'
-  return {
-    summary: verb + ' wording — “' + excerpt(next || old, 150, pos) + '”',
-    before: old ? excerpt(old, 320, pos) : undefined,
-    after: next ? excerpt(next, 320, pos) : undefined,
-  }
-}
-
-export function comparePublications(previous: Snapshot, current: Snapshot): Change[] {
-  const changes: Change[] = []
-  const oldPages = new Map(previous.chapters.map(c => [c.id, c]))
-  const newPages = new Map(current.chapters.map(c => [c.id, c]))
-  for (const id of new Set([...newPages.keys(), ...oldPages.keys()])) {
-    const old = oldPages.get(id), page = newPages.get(id)
-    const change = { kind: 'chapter' as const, id, title: (page ?? old)!.title }
-    if (!page || !old) {
-      changes.push({ ...change, summary: page ? 'Added this Rulebook page.' : 'Removed this Rulebook page.' })
-      continue
-    }
-    const notes: string[] = []
-    if (old.title !== page.title) notes.push('Renamed from “' + old.title + '”.')
-    if (old.parent !== page.parent) notes.push(page.parent ? 'Moved under ' + newPages.get(page.parent)?.title + '.' : 'Moved to the top level of Contents.')
-    const body = old.body !== page.body ? wording(old.body, page.body) : undefined
-    if (body || notes.length) changes.push({ ...change, ...body, summary: [...notes, body?.summary].filter(Boolean).join(' ') })
-  }
-  // Compare surviving siblings, so inserting or removing a page does not report every later page as moved.
-  for (const parent of new Set(current.chapters.map(c => c.parent))) {
-    const siblings = (pages: Chapter[], other: Map<string, Chapter>) => pages.filter(c => c.parent === parent && other.get(c.id)?.parent === parent).map(c => c.id)
-    const old = siblings(previous.chapters, newPages), next = siblings(current.chapters, oldPages)
-    if (!isDeepStrictEqual(old, next)) {
-      const id = next.find((id, i) => id !== old[i])!
-      changes.push({ kind: 'chapter', id, title: 'Contents', summary: 'Reordered pages under ' + (parent ? newPages.get(parent)?.title : 'the Rulebook root') + '.' })
-    }
-  }
-  for (const kind of ['tag', 'condition'] as const) {
-    const key = kind === 'tag' ? 'tags' : 'conditions'
-    const oldEntries = previous[key], newEntries = current[key]
-    for (const id of new Set([...Object.keys(newEntries), ...Object.keys(oldEntries)])) {
-      const old = oldEntries[id], entry = newEntries[id]
-      if (isDeepStrictEqual(old, entry)) continue
-      const def = entry ?? old
-      const title = kind === 'tag' ? '[' + def.label + ']' : def.label + ' · ' + def.kind
-      const change = { kind, id, title }
-      if (!old || !entry) {
-        changes.push({ ...change, summary: old ? 'Removed from the library.' : 'Added to the library.', after: entry && excerpt(entry.ruleText ?? entry.summary ?? '') })
-        continue
-      }
-      const fields = [...new Set([...Object.keys(old), ...Object.keys(entry)])].filter(k => !isDeepStrictEqual(old[k], entry[k]))
-      const text = fields.includes('ruleText') || fields.includes('summary')
-        ? wording(old.ruleText ?? old.summary ?? '', entry.ruleText ?? entry.summary ?? '') : undefined
-      const settings = fields.filter(k => k !== 'ruleText' && k !== 'summary').map(k => k.replace(/[A-Z]/g, c => ' ' + c.toLowerCase()))
-      const summary = [text?.summary, settings.length ? 'Updated ' + settings.join(', ') + '.' : ''].filter(Boolean).join(' ')
-      changes.push({ ...change, ...text, summary })
-    }
-  }
-  return changes
-}
-
 const data = 'packages/data/'
 const releasePath = data + 'releases/srd.json'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -135,7 +41,7 @@ export function publishedHistory(): Edition[] {
   const commits = git('log', '--first-parent', '--reverse', '--format=%H %cs', '--', ...paths).split('\n')
   const editions = new Map<number, Edition>()
   const blobs = new Map<string, string>()
-  let previous: Snapshot | undefined
+  let previous: (Snapshot & { rulesRevision: string }) | undefined
   for (const line of commits) {
     const [commit, date] = line.split(' ')
     const tree = git('ls-tree', '-r', '--format=%(objectname) %(path)', commit, '--', ...paths)
@@ -146,7 +52,7 @@ export function publishedHistory(): Edition[] {
       if (!blobs.has(hash)) blobs.set(hash, git('cat-file', 'blob', hash))
       return JSON.parse(blobs.get(hash)!)
     }
-    const release = read<Omit<Snapshot, 'tags' | 'conditions'> & { tags: Record<string, { definition: Definition } | null>; conditions: Record<string, Definition | null> }>(releasePath)
+    const release = read<Omit<Snapshot, 'tags' | 'conditions'> & { edition: number; rulesRevision: string; changelog?: { from: string; to: string; changes: Change[] }; tags: Record<string, { definition: Definition } | null>; conditions: Record<string, Definition | null> }>(releasePath)
     if (!previous && release.edition !== 0) throw Error('The SRD changelog needs Git history back to the initial publication. Fetch the full main branch history.')
     const tags: Snapshot['tags'] = {}
     for (const path of files.keys()) {
@@ -165,13 +71,20 @@ export function publishedHistory(): Edition[] {
       else delete effectiveConditions[id]
     }
     const next = { ...release, tags, conditions: effectiveConditions }
-    const changes: Change[] = previous ? comparePublications(previous, next) : [{
+    const published = release.changelog
+    const recorded = previous && release.edition !== previous.edition && published?.from === previous.rulesRevision &&
+      published?.to === release.rulesRevision ? published.changes : undefined
+    const changes: Change[] = recorded ?? (previous ? comparePublications(previous, next) : [{
       kind: 'chapter', id: 'introduction', title: 'Introduction', summary: 'Published the initial Rulebook with ' + next.chapters.length + ' pages.',
-    }]
+    }])
     if (changes.length || !editions.has(next.edition)) {
       const entry = editions.get(next.edition) ?? { edition: next.edition, date, changes: [] }
+      const historyNotes = { ...reviewed[commit.slice(0, 7)] }
       for (const change of changes) {
-        change.summary = reviewed[commit.slice(0, 7)]?.[change.id] ?? change.summary
+        if (!recorded && historyNotes[change.id]) {
+          change.summary = historyNotes[change.id]
+          delete historyNotes[change.id]
+        }
         entry.changes.push(change)
       }
       editions.set(next.edition, entry)

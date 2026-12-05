@@ -40,7 +40,7 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       draft.conditions[id] = { ...condition, ruleText: 'Private condition definition.' };
       await ctx.route('https://editor.test/**', async route => {
         const path = new URL(route.request().url()).pathname;
-        const files = { '/': ['editor.html','text/html'], '/author.js': ['author.js.txt','text/javascript'],
+        const files = { '/': ['editor.html','text/html'], '/author.js': ['generated/author.js.txt','text/javascript'],
           '/desktop-layout.css': ['generated/desktop-layout.css.txt','text/css'],
           '/icons/author-192.png': ['icons/author-192.png','image/png'],
           '/preview': ['reader.html','text/html'], '/preview.js': ['generated/reader.js.txt','text/javascript'], '/preview.css': ['generated/reader.css.txt','text/css'] };
@@ -258,7 +258,7 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
         }
         return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test'}}});
       }
-      const file = { '/':'editor.html', '/author.js':'author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt' }[path];
+      const file = { '/':'editor.html', '/author.js':'generated/author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt' }[path];
       return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
     });
     await page.goto('https://editor.test/');
@@ -285,6 +285,12 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       assert.equal(await entry.count(),0);
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
       await page.getByText(kind+' Removed · '+item.label,{exact:true}).waitFor();
+      const summary = page.getByLabel(kind === 'Tag' ? '['+item.label+']' : item.label+' · '+kind, {exact:true});
+      assert.equal(await summary.inputValue(), 'Removed from the library.');
+      await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'), summary.fill('Retired '+item.label+'.')]);
+      await page.reload();
+      await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
+      assert.equal(await summary.inputValue(), 'Retired '+item.label+'.');
       await page.reload();
     }
   } finally { await browser.close(); }

@@ -10,10 +10,11 @@ const baseline = { edition: 1, chapters: [page], tags: { free: tag }, conditions
 test('a new publication summarizes chapters, catalog edits and removals using stable IDs', () => {
   const next = { edition: 2, chapters: [{ ...page, title: 'Resting', body: '# Rest\n\nTwo Intervals.' }],
     tags: { free: { ...tag, cost: 2 } }, conditions: {} }
-  const [chapter, editedTag, removedCondition] = comparePublications(baseline, next)
-  assert.match(chapter.summary, /Renamed from “Rest”.*Two Intervals/)
+  const [renamed, chapter, editedTag, removedCondition] = comparePublications(baseline, next)
+  assert.match(renamed.summary, /Renamed from “Rest”/)
+  assert.match(chapter.summary, /Two Intervals/)
   assert.deepEqual([chapter.before, chapter.after], ['One Interval.', 'Two Intervals.'])
-  assert.equal(editedTag.summary, 'Updated cost.')
+  assert.equal(editedTag.summary, 'Cost changed from 1 to 2.')
   assert.equal(removedCondition.id, 'fatigue')
   assert.match(removedCondition.summary, /Removed/)
 })
@@ -36,4 +37,24 @@ test('long passage summaries retain the specific words that changed', () => {
   const [change] = comparePublications(revise('10 BP.'), revise('15 BP.'))
   assert.match(change.summary, /15 BP/)
   assert.match(change.before!, /10 BP/)
+})
+
+test('independent edits under one heading stay separate and references are editorial', () => {
+  const compare = (body: string) => ({...baseline, chapters:[{...page, body}]})
+  const [a, b, c] = comparePublications(compare('## Recovery\nRestore 5 BP.\nKeep this.\nTake 2 turns.\n## Reference\nChoose a target. See Range in Skill Rules.'),
+    compare('## Recovery\nRestore 7 BP.\nKeep this.\nTake 3 turns.\n## Reference\nChoose a target.'))
+  assert.equal(a.section,'Recovery')
+  assert.match(a.summary,/5 BP.*7 BP/)
+  assert.match(b.summary,/2 turns.*3 turns/)
+  assert.ok(c.editorial)
+  assert.match(c.summary,/Removed the cross-reference/)
+})
+
+test('moving a rule to a new page keeps its destination and any simultaneous numeric edit', () => {
+  const old = { ...baseline, chapters:[{...page, body:'# Rest\n\n## Training\n\nSpend 2 BP.'}] }
+  const next = { ...baseline, chapters:[{...page, body:'# Rest'}, {id:'advancement', parent:null, title:'Advancement', body:'# Advancement\n\n## Training\n\nSpend 4 BP.'}] }
+  const changes = comparePublications(old, next)
+  assert.ok(changes.some(c => c.id === 'advancement' && c.section === 'Training' && c.summary === 'Moved here from Rest.'))
+  assert.ok(changes.some(c => c.id === 'advancement' && c.before === 'Spend 2 BP.' && c.after === 'Spend 4 BP.'))
+  assert.ok(!changes.some(c => c.summary.includes('Removed')))
 })

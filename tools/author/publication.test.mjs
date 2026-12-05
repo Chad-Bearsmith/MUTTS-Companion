@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { comparePublications, noteKey } from '../../packages/data/changelog.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -107,7 +108,12 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal((await post('/api/book', 'PUT', state, 'https://example.org')).status, 403);
       state.draft.tags['effect.recover'] = null;
       state.draft.conditions['condition.boon.regenerate'] = null;
+      const snapshots = chapters => ({ chapters, tags:{}, conditions:{} });
+      const change = comparePublications(snapshots(state.published.draft.chapters), snapshots(state.draft.chapters))[0];
+      const key = noteKey(change);
+      state.draft.changeNotes = { [key]:'Author-reviewed paragraph.', 'chapter/stale/abc':'Outdated private note.' };
       const saved = await (await post('/api/book','PUT',state)).json();
+      assert.deepEqual((await (await get('/api/book',session)).json()).draft.changeNotes, state.draft.changeNotes);
       assert.equal(saved.revision, state.revision + 1);
       assert.equal((await post('/api/book','PUT',state)).status, 409);
       assert.equal(edition, 0);
@@ -116,6 +122,11 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal((await post('/api/publish','POST',{...saved,automationReviewed:true})).status, 200);
       assert.equal(book.automationReviewed, book.rulesRevision);
       assert.equal(edition, 1);
+      assert.ok(book.changelog.changes.some(c => c.summary === 'Author-reviewed paragraph.'));
+      assert.equal(book.changelog.to,book.rulesRevision);
+      assert.equal(book.changelog.from,state.published.rulesRevision);
+      assert.ok(!JSON.stringify(book).includes('Outdated private note.'));
+      assert.equal((await (await get('/api/book',session)).json()).draft.changeNotes, undefined);
       assert.equal(book.tags['effect.recover'],null);
       assert.equal(book.conditions['condition.boon.regenerate'],null);
       assert.equal(book.chapters[0].body, state.draft.chapters[0].body);

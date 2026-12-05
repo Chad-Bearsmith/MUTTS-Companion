@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.107]`**
+**Current Build: `MUTTS Companion [v.108]`**
 
 The Companion app contains the official MUTTS SRD and a personal Character/Enemy Library.
 

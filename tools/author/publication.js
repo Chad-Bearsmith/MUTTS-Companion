@@ -1,3 +1,4 @@
+import { draftChanges, noteKey } from './change-notes.js';
 import { github, repository } from './github.js';
 import { baselineTagFiles } from '../../packages/data/index.ts';
 import baseConditions from '../../packages/data/conditions/reference.json';
@@ -13,7 +14,9 @@ export const catalog = {
 function parts({ chapters, tags, conditions }) { return { chapters, tags, conditions }; }
 export function validate(draft) {
   const plain = value => value && typeof value === 'object' && !Array.isArray(value);
-  if (!plain(draft) || Object.keys(draft).sort().join() !== 'chapters,conditions,tags' || !Array.isArray(draft.chapters) || !draft.chapters.length || !plain(draft.tags) || !plain(draft.conditions)) throw Error('Choose a valid MUTTS rulebook draft.');
+  if (!plain(draft) || Object.keys(draft).filter(k => k !== 'changeNotes').sort().join() !== 'chapters,conditions,tags' || !Array.isArray(draft.chapters) || !draft.chapters.length || !plain(draft.tags) || !plain(draft.conditions)) throw Error('Choose a valid MUTTS rulebook draft.');
+  if (draft.changeNotes !== undefined && (!plain(draft.changeNotes) || Object.entries(draft.changeNotes).some(([k,v]) =>
+    !/^(chapter|tag|condition)\/[\w.-]+\/[a-z0-9]+$/.test(k) || typeof v !== 'string' || !v.trim() || v.length > 800))) throw Error('Check the Changelog summaries (800 characters each).');
   const ids = new Set();
   const roots = new Set(draft.chapters.filter(c => c?.parent === null).map(c => c.id));
   for (const c of draft.chapters) {
@@ -116,11 +119,18 @@ export function mergeEditorialBodies(draft, previous, updated) {
 export async function commitRelease(token, state) {
   const current = await openRelease(token);
   validate(state.draft);
-  const text = JSON.stringify(state.draft);
+  const rules = parts(state.draft);
+  const text = JSON.stringify(rules);
   if (JSON.stringify(current.draft) === text) return current;
   if (current.sha !== state.sha) throw Error('The repository changed. Export your draft and review the latest publication before publishing.');
   const edition = current.edition + 1;
-  const book = { schemaVersion: 1, edition, rulesRevision: await rulesDigest(state.draft), ...state.draft };
+  const book = { schemaVersion: 1, edition, rulesRevision: await rulesDigest(rules), ...rules };
+  const changes = draftChanges(current.draft, rules, catalog);
+  for (const change of changes) {
+    const summary = state.draft.changeNotes?.[noteKey(change)];
+    if (summary) change.summary = summary;
+  }
+  book.changelog = { from: current.rulesRevision, to: book.rulesRevision, changes };
   book.previousRulesRevisions = [...new Set([...current.previousRulesRevisions, current.rulesRevision].filter(Boolean))];
   book.automationReviewed = book.rulesRevision;
   const bytes = new TextEncoder().encode(JSON.stringify(book, null, 2) + '\n');
@@ -128,5 +138,5 @@ export async function commitRelease(token, state) {
   const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
   const result = await github(path, token, { method: 'PUT', body: JSON.stringify({ branch: 'main', sha: current.sha, message: 'Publish MUTTS rulebook revision ' + edition, content }) });
   return { sha: result.content.sha, edition, rulesRevision: book.rulesRevision,
-    previousRulesRevisions: book.previousRulesRevisions, draft: state.draft };
+    previousRulesRevisions: book.previousRulesRevisions, draft: rules };
 }

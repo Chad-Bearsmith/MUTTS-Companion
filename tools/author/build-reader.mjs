@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { mkdir, copyFile, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, writeFile, readFile } from 'node:fs/promises';
 
 const data = fileURLToPath(new URL('../../packages/data', import.meta.url));
 const output = new URL('./generated/', import.meta.url);
@@ -28,3 +28,12 @@ for (const file of result.outputFiles) {
 }
 
 await copyFile(new URL('../../apps/companion/src/app/desktop-layout.css', import.meta.url), new URL('desktop-layout.css.txt', output));
+
+
+// Build the private Editor with the same changelog generator used by the public reader.
+const editor = await build({
+  stdin: {contents: await readFile(new URL('./author.js.txt', import.meta.url), 'utf8'),
+    resolveDir: fileURLToPath(new URL('./', import.meta.url))},
+  bundle: true, minify: true, format: 'esm', write: false,
+});
+await writeFile(new URL('author.js.txt', output), editor.outputFiles[0].contents);

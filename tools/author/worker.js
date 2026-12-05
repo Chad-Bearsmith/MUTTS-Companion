@@ -7,7 +7,7 @@ import desktopLayout from './generated/desktop-layout.css.txt';
 import readerPage from './reader.html';
 import readerScript from './generated/reader.js.txt';
 import readerStyles from './generated/reader.css.txt';
-import client from './author.js.txt';
+import client from './generated/author.js.txt';
 
 export class ChargesDraft extends DurableObject {
   getApp() { return this.ctx.storage.kv.get('github-app') || null; }
@@ -78,9 +78,12 @@ export class ChargesDraft extends DurableObject {
     if (this.ctx.storage.kv.get('book:state')?.sha !== sha) return null;
     return this.writeBook(revision, sha, draft);
   }
-  publishedBook(previousSha, nextSha) {
+  publishedBook(previousSha, nextSha, publishedRevision) {
     const state = this.readBook();
-    if (state?.sha === previousSha) this.writeBook(state.revision, nextSha, state.draft);
+    if (state?.sha === previousSha) {
+      if (state.revision === publishedRevision) delete state.draft.changeNotes;
+      this.writeBook(state.revision, nextSha, state.draft);
+    }
     return this.readBook();
   }
 }
@@ -152,7 +155,7 @@ export default {
         if (!state || state.revision !== body.revision) return json({ error: 'The saved draft changed. Reload and review it.' }, 409);
         if (body.automationReviewed !== true) return json({ error: 'Review gameplay automation before publishing this revision.' }, 409);
         const published = await commitRelease(session.token, state);
-        const next = await store.publishedBook(state.sha, published.sha);
+        const next = await store.publishedBook(state.sha, published.sha, state.revision);
         return json({ ...next, published });
       } else return json({ error: 'Page not found.' }, 404);
       return revision === null ? json({ error: 'A newer draft exists. Export your edits before reloading.' }, 409) : json({ revision });

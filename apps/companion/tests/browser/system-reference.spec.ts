@@ -516,6 +516,7 @@ test('Reference Changelog opens editions independently and links to the rules of
   await expect(seven.locator('.changelog-wording[open]')).toHaveCount(0)
   await seven.getByText('Compare wording', { exact: false }).first().click()
   await expect(seven.getByText('Previous', { exact: true }).first()).toBeVisible()
+  await expect(seven.locator('ins:visible').first()).toBeVisible()
   await seven.getByRole('link', { name: '[Reset]', exact: true }).click()
   await expect(page).toHaveURL(/system\?entry=independent\.reset/)
   await expect(page.locator('#reference-independent\\.reset')).toHaveAttribute('open', '')
