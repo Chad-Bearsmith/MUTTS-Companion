@@ -1,4 +1,4 @@
-import { draftChanges, noteKey } from './change-notes.js';
+import { draftChanges, noteKey, reviewChange } from './change-notes.js';
 // The embedded reader scrolls inside its own viewport. Align both header rows with its content.
 function alignReaderHeader() {
   const scrollbar = window.innerWidth - document.documentElement.clientWidth;
@@ -350,21 +350,54 @@ function review(box) {
   const rows=changes();
   if(!rows.length){box.append(el('p','Your draft matches the published rulebook.'));return;}
   box.append(el('h2','Changelog'));
-  for (const item of draftChanges(published.draft, draft, catalog)) {
-    const key = noteKey(item);
+  let closeActive;
+  for (const change of draftChanges(published.draft, draft, catalog)) {
+    const key = noteKey(change), item = reviewChange(change), suggestion = item.summary;
+    const value = () => draft.changeNotes?.[key] ?? suggestion;
     const caption = [item.title, item.section, item.editorial && 'Editorial'].filter(Boolean).join(' · ');
-    const input = field(box, caption, draft.changeNotes?.[key] ?? item.summary, text => {
-      if (text.trim() && text.trim() !== item.summary) (draft.changeNotes ??= {})[key] = text.trim();
-      else if (draft.changeNotes) {
-        delete draft.changeNotes[key];
-        if (!Object.keys(draft.changeNotes).length) delete draft.changeNotes;
+    const row = el('section'), head = el('div'), body = el('div'), title = el('strong', caption);
+    row.className = 'change-note';
+    row.setAttribute('aria-label', caption);
+    head.className = 'change-note-head';
+    const edit = action('Edit Summary', () => {
+      if (closeActive === close) {
+        close();
+        edit.focus();
+        return;
       }
-      changed();
-    }, { multiline:true, rows:2 });
-    input.parentElement.className = 'change-note';
-    input.maxLength = 800;
-    input.placeholder = item.summary;
-    input.onblur = () => { if (!input.value.trim()) input.value = item.summary; };
+      closeActive?.();
+      closeActive = close;
+      edit.textContent = 'Done';
+      edit.setAttribute('aria-expanded','true');
+      body.replaceChildren();
+      const input = el('textarea');
+      input.setAttribute('aria-label', caption);
+      input.rows = 2;
+      input.maxLength = 800;
+      input.value = value();
+      input.placeholder = suggestion;
+      input.oninput = () => {
+        const text = input.value.trim();
+        if (text && text !== suggestion) (draft.changeNotes ??= {})[key] = text;
+        else if (draft.changeNotes) {
+          delete draft.changeNotes[key];
+          if (!Object.keys(draft.changeNotes).length) delete draft.changeNotes;
+        }
+        changed();
+      };
+      body.append(input);
+      input.focus();
+    });
+    function close() {
+      closeActive = undefined;
+      edit.textContent = 'Edit Summary';
+      edit.setAttribute('aria-expanded','false');
+      body.replaceChildren(el('p', value()));
+    }
+    close();
+    head.append(title, edit);
+    row.append(head, body);
+    box.append(row);
   }
   box.append(el('h2','Source Changes'));
   for(const [name,left,right] of rows) {

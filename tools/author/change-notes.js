@@ -1,4 +1,5 @@
 import { comparePublications } from '../../packages/data/changelog.ts';
+export { reviewChange } from '../../packages/data/rule-change-summary.ts';
 export { noteKey } from '../../packages/data/changelog.ts';
 
 function snapshot(draft, catalog) {

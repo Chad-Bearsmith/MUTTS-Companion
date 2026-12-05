@@ -116,7 +116,11 @@ html{overflow-y:scroll}
 #state{font-size:.81rem;color:var(--muted);margin-left:auto}
 #bodyText{min-height:38vh}.workspace details{margin:.25rem 0}.workspace .operations{margin-top:1.5rem;border-top:1px solid var(--line)}
 #content article{max-width:66ch;overflow-wrap:anywhere}#content article p{white-space:pre-line}
-#content .change-note{display:block;max-width:75ch;font-size:.9rem}
+#content .change-note{max-width:75ch;padding:.4rem .65rem;margin:.4rem 0;border:1px solid var(--line);border-radius:5px;overflow-wrap:anywhere}
+.change-note-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.change-note-head strong{font-size:.9rem}
+.change-note-head button{flex:none;padding:.2rem .5rem;font-size:.8rem}
+#content .change-note p{margin:.15rem 0 .3rem}
 #content .change-note textarea{display:block;font-weight:400}
 #content pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--wash);padding:.65rem}
 #notice:not(:empty){padding:.65rem;border-left:3px solid var(--gold);background:var(--wash)}

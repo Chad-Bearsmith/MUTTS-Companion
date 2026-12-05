@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { reviewChange, suggestedSummary } from '../../../packages/data/rule-change-summary.ts'
 import { comparePublications } from '../config/changelog.ts'
 
 const page = { id: 'rest', parent: null, title: 'Rest', body: '# Rest\n\nOne Interval.' }
@@ -57,4 +58,35 @@ test('moving a rule to a new page keeps its destination and any simultaneous num
   assert.ok(changes.some(c => c.id === 'advancement' && c.section === 'Training' && c.summary === 'Moved here from Rest.'))
   assert.ok(changes.some(c => c.id === 'advancement' && c.before === 'Spend 2 BP.' && c.after === 'Spend 4 BP.'))
   assert.ok(!changes.some(c => c.summary.includes('Removed')))
+})
+
+test('rule-aware summaries report verified values and preserve qualifiers', () => {
+  const suggest = (before:string,after:string,id='skill-rules',section='Skill Stunting') =>
+    suggestedSummary({kind:'chapter',id,title:'Rules',section,summary:'Factual wording comparison',before,after})
+  const formula = (n:number,tags:string) => 'To do so you must accept a Skill Total Penalty on that roll equal to -('+n+' + '+tags+' you are temporarily applying).'
+  const old = formula(25,'the costs of all Tags'), next = formula(10,'the total cost of the Tags')
+  assert.equal(suggest(old,next),'The base Skill Stunt penalty decreased from 25 to 10. Temporary Tag costs still apply.')
+  assert.equal(suggest(next,old),'The base Skill Stunt penalty increased from 10 to 25. Temporary Tag costs still apply.')
+  for (const unsafe of [next.replace(' + ',' - '),next.replace('the Tags','some Tags'),next+' Only when Wounded.']) {
+    assert.equal(suggest(old,unsafe),'Factual wording comparison')
+  }
+  assert.equal(suggest('Defeat Threshold = Health Skill Total ×3','Defeat Threshold = Health Skill Total ×2'),
+    'Defeat Threshold now uses 2 times the Health Skill Total (previously 3 times).')
+  assert.equal(suggest('This Skill costs 1 Action Point to use in combat.','This Skill costs 2 Action Points to use in combat.'),
+    'This Skill costs 2 Action Points (previously 1 Action Point) to use in combat.')
+  assert.equal(suggest('If Damage Value is at least 10, apply Fatigue.','If Damage Value is at least 20, apply Fatigue.'),
+    'If Damage Value is at least 20 (previously 10), apply Fatigue.')
+  assert.equal(suggest('Recover at the start of each turn.','Recover at the end of each turn.'),'Recover at the end of each turn (previously “at the start of each turn”).')
+  assert.equal(suggest('This Skill costs 2 BP.','This Skill costs 2 AP.'),'Factual wording comparison')
+  assert.equal(suggest('This Skill costs 1 AP.','This Skill costs 2 AP while Wounded.'),'Factual wording comparison')
+})
+
+test('a qualified rule inside a reference sentence stays in the rules comparison', () => {
+  const snapshot = (body: string) => ({...baseline, chapters: [{...page,body}]})
+  const [change] = comparePublications(snapshot('Choose a target. See Range; you must choose before rolling.'),
+    snapshot('Choose a target. See Range; you may choose after rolling.'))
+  const reviewed = reviewChange(change)
+  assert.ok(!reviewed.editorial)
+  assert.match(reviewed.summary, /after rolling/)
+  assert.equal(reviewChange(change, 'My existing note.').summary,'My existing note.')
 })

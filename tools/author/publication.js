@@ -1,4 +1,4 @@
-import { draftChanges, noteKey } from './change-notes.js';
+import { draftChanges, noteKey, reviewChange } from './change-notes.js';
 import { github, repository } from './github.js';
 import { baselineTagFiles } from '../../packages/data/index.ts';
 import baseConditions from '../../packages/data/conditions/reference.json';
@@ -125,11 +125,8 @@ export async function commitRelease(token, state) {
   if (current.sha !== state.sha) throw Error('The repository changed. Export your draft and review the latest publication before publishing.');
   const edition = current.edition + 1;
   const book = { schemaVersion: 1, edition, rulesRevision: await rulesDigest(rules), ...rules };
-  const changes = draftChanges(current.draft, rules, catalog);
-  for (const change of changes) {
-    const summary = state.draft.changeNotes?.[noteKey(change)];
-    if (summary) change.summary = summary;
-  }
+  const changes = draftChanges(current.draft, rules, catalog)
+    .map(change => reviewChange(change, state.draft.changeNotes?.[noteKey(change)]));
   book.changelog = { from: current.rulesRevision, to: book.rulesRevision, changes };
   book.previousRulesRevisions = [...new Set([...current.previousRulesRevisions, current.rulesRevision].filter(Boolean))];
   book.automationReviewed = book.rulesRevision;

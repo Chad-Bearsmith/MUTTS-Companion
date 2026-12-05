@@ -11,6 +11,7 @@ const source = new URL('../../packages/data/releases/srd.json', import.meta.url)
 const origin = 'https://mutts-author.neckbearmc.workers.dev';
 test('private drafts use optimistic concurrency and publish the reviewed SRD and catalog together', async () => {
   let book = JSON.parse(readFileSync(source, 'utf8')), edition = 0;
+  book.chapters.push({id:'fixture-threshold',title:'Threshold Fixture',parent:null,body:'Defeat Threshold = Health Skill Total ×3'});
   const blobs = new Map();
   let beforeBlob;
   function remember() {
@@ -104,6 +105,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       });
       const state = await (await get('/api/book', session)).json();
       state.draft.chapters[0].body += '\n\nPrivate test paragraph.';
+      state.draft.chapters.find(c => c.id === 'fixture-threshold').body = 'Defeat Threshold = Health Skill Total ×2';
       state.draft.conditions['condition.boon.fixture'] = { id:'condition.boon.fixture',kind:'Boon',label:'Fixture',ruleText:'Private test condition.' };
       assert.equal((await post('/api/book', 'PUT', state, 'https://example.org')).status, 403);
       state.draft.tags['effect.recover'] = null;
@@ -123,6 +125,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal(book.automationReviewed, book.rulesRevision);
       assert.equal(edition, 1);
       assert.ok(book.changelog.changes.some(c => c.summary === 'Author-reviewed paragraph.'));
+      assert.ok(book.changelog.changes.some(c => c.summary === 'Defeat Threshold now uses 2 times the Health Skill Total (previously 3 times).'));
       assert.equal(book.changelog.to,book.rulesRevision);
       assert.equal(book.changelog.from,state.published.rulesRevision);
       assert.ok(!JSON.stringify(book).includes('Outdated private note.'));

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { reviewChange } from '../../../packages/data/rule-change-summary.ts'
 import { comparePublications } from '../../../packages/data/changelog.ts'
 import type { Snapshot, Definition, Change } from '../../../packages/data/changelog.ts'
 import { chargesCatalog } from '../../../packages/data/charges.ts'
@@ -11,7 +12,6 @@ export interface Edition { edition: number; date: string; changes: Change[] }
 // Reviewed summaries for the recent editions used in the approved design.
 // Future publications use their actual changed passages and definition fields.
 const reviewed: Record<string, Record<string, string>> = {
-  '8a79497': { 'enemy-rules': 'The GM may declare an Enemy Defeated when it can no longer meaningfully engage in combat. Consider whether it can reasonably recover.' },
   '02393bb': { 'skill-advancement': 'Moved Skill Improvement, Training, and Learning New Skills from Skill Rules to this page.' },
   '805099c': { 'skill-rules': 'Reformatted the Skill labeling examples by Function.' },
   aae7a85: { 'banes-boons': 'Added guidance on reducing Static and non-Static Magnitudes together. Split the two outcomes for reapplying a Bane or Boon into separate bullets.' },
@@ -81,11 +81,8 @@ export function publishedHistory(): Edition[] {
       const entry = editions.get(next.edition) ?? { edition: next.edition, date, changes: [] }
       const historyNotes = { ...reviewed[commit.slice(0, 7)] }
       for (const change of changes) {
-        if (!recorded && historyNotes[change.id]) {
-          change.summary = historyNotes[change.id]
-          delete historyNotes[change.id]
-        }
-        entry.changes.push(change)
+        entry.changes.push(recorded ? change : reviewChange(change, historyNotes[change.id]))
+        delete historyNotes[change.id]
       }
       editions.set(next.edition, entry)
     }

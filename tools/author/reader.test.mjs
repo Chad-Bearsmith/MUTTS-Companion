@@ -285,12 +285,26 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       assert.equal(await entry.count(),0);
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
       await page.getByText(kind+' Removed · '+item.label,{exact:true}).waitFor();
-      const summary = page.getByLabel(kind === 'Tag' ? '['+item.label+']' : item.label+' · '+kind, {exact:true});
+      const caption = kind === 'Tag' ? '['+item.label+']' : item.label+' · '+kind;
+      const row = page.getByRole('region',{name:caption,exact:true});
+      const summary = row.getByRole('textbox',{name:caption,exact:true});
+      assert.equal(await page.locator('.change-note textarea').count(),0);
+      assert.equal(await row.locator('p').innerText(),'Removed from the library.');
+      await row.getByRole('button',{name:'Edit Summary'}).click();
       assert.equal(await summary.inputValue(), 'Removed from the library.');
       await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'), summary.fill('Retired '+item.label+'.')]);
       await page.reload();
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
-      assert.equal(await summary.inputValue(), 'Retired '+item.label+'.');
+      assert.equal(await row.locator('p').innerText(),'Retired '+item.label+'.');
+      await row.getByRole('button',{name:'Edit Summary'}).click();
+      assert.equal(await summary.inputValue(),'Retired '+item.label+'.');
+      const other = page.locator('.change-note').filter({hasNot:page.getByRole('textbox')}).first();
+      if (await other.count()) {
+        await other.getByRole('button',{name:'Edit Summary'}).click();
+        assert.equal(await summary.count(),0);
+        await page.getByRole('button',{name:'Done',exact:true}).click();
+      } else await row.getByRole('button',{name:'Done'}).click();
+      assert.equal(await page.locator('.change-note textarea').count(),0);
       await page.reload();
     }
   } finally { await browser.close(); }
