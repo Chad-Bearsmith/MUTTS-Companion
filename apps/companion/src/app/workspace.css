@@ -454,3 +454,9 @@ button:disabled {cursor:default;opacity:.56}
 .fdos-title b{font-variant-numeric:tabular-nums}.fdos-title strong{font-weight:650}
 .fdos-resolve .condition-actions{margin-top:.25rem}.fdos-recipient{padding:.3rem 0}
 .skill-use .fdos-input{width:8rem;max-width:100%}
+
+.combat-target-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.2rem .65rem}
+.combat-target-choices>div{display:flex;align-items:center;gap:.45rem;min-height:2.4rem;overflow-wrap:anywhere}
+.fdos-progress{font-size:.85rem;color:var(--muted)}
+.fdos-progress summary{cursor:pointer;font-weight:650}
+.fdos-progress ul{padding-inline-start:1.3rem;margin:.3rem 0}

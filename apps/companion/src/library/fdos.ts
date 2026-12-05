@@ -243,7 +243,7 @@ export function resolveUse(
   const remaining = combat.remaining.filter((t) => t !== input.target)
   const next = {
     ...use,
-    combat: { ...combat, remaining, history },
+    combat: { ...combat, remaining, history, ...(mode === 'apply' && { lastFdos: input.fdos }) },
     ...(!remaining.length && { options: [], result: { title: 'Resolved', detail: history.join(' / ') } }),
   }
   return {

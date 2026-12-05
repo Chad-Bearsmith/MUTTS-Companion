@@ -64,7 +64,8 @@ function isImprovement(value: unknown): value is Improvement {
 }
 
 function isCombatDeclaration(value: unknown) {
-  return isObject(value) && containsOnly(value, ['remaining','damage','total','tags','unreducable','history']) &&
+  return isObject(value) && containsOnly(value, ['remaining','damage','total','tags','unreducable','history','lastFdos']) &&
+    (value.lastFdos === undefined || Number.isSafeInteger(value.lastFdos)) &&
     Array.isArray(value.remaining) && value.remaining.every(isNamed) && new Set(value.remaining).size === value.remaining.length &&
     (value.damage === undefined || isNamed(value.damage)) && (value.total === null || Number.isSafeInteger(value.total)) &&
     typeof value.unreducable === 'boolean' && Array.isArray(value.tags) && value.tags.every(isNamed) &&

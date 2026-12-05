@@ -63,6 +63,8 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const skill=effective(printed,draft)
   const damages=damageTags(skill)
   const damage=damages.length===1?damages[0]:damages.find(t=>t.id===damageId)
+  const [fdosDrafts,setFdosDrafts]=useState<Record<string,string>>({})
+  const capacity=targetLimit(skill)
   const [declared, setDeclared] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [payment, setPayment] = useState('ap')
@@ -119,7 +121,8 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
       setEnemies(alphabetical(rows, row => row.name))
       setPool(paymentPools(owner).find(key => key === 'own' && play.root.defeated) ?? paymentPools(owner)[0] ?? '')
       setPayment(plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
-      if(!pending?.combat)setAmount('')
+      setAmount('')
+      if(!pending?.combat)setFdosDrafts({})
       setBinding('')
       setOption('')
       setRecipient('')
@@ -196,7 +199,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
     <SkillResult result={pending ? { title: 'Effect Pending', detail: 'Cost paid. Resolve when ready.' } : use?.result} />
     {error && <p role="alert">{error}</p>}</div>
   return <section className="condition-prompt sheet-fields skill-use" aria-label={'Use ' + skill.name}>
-    {pending?.combat ? <ResolveAttack raw={amount} setRaw={setAmount} paid={pending} skillName={skill.name} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+    {pending?.combat ? <ResolveAttack drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} skillName={skill.name} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4><p className="sheet-note">Cost Paid</p>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -220,12 +223,20 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         <option value="">Choose a Damage Tag…</option>{damages.map(t=><option key={t.id} value={t.id}>[{tagDisplayName(t)}]</option>)}</select></label>}
       {inTracker&&damages.length===1&&<dl className="skill-use-terms"><div><dt>Damage Tag</dt><dd>[{tagDisplayName(damages[0])}]</dd></div></dl>}
       <h4>Cost</h4>
-      {inTracker && <fieldset className="shared-targets"><legend>{targetLimit(skill) > 1 ? 'Targets' : 'Target'}</legend>
-        {targetLimit(skill) > 1 ? legal.map(c => <div key={c.key}><input type="checkbox" aria-label={c.name} checked={declared.includes(c.key)}
-          disabled={!declared.includes(c.key) && declared.length >= targetLimit(skill)} onChange={e => setDeclared(e.target.checked ? [...declared,c.key] : declared.filter(t => t !== c.key))}/> {c.name}</div>) :
-          <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>
-            <option value="">At the Table</option>{legal.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select>}
-        {targetLimit(skill) > 1 && !declared.length && <small>Resolve at the table, or choose targets.</small>}
+      {inTracker && <fieldset className="shared-targets">
+        <legend>{capacity>1?'Targets':'Target'}</legend>
+        {capacity>1 ? <>
+          <small className="sheet-note">{declared.length} selected{Number.isFinite(capacity)?' · Up to '+capacity+' targets':''}</small>
+          <div className="combat-target-choices">{legal.map(c=><div key={c.key}>
+            <input type="checkbox" aria-label={c.name} checked={declared.includes(c.key)}
+              disabled={!declared.includes(c.key)&&declared.length>=capacity}
+              onChange={e=>setDeclared(e.target.checked?[...declared,c.key]:declared.filter(k=>k!==c.key))}/>
+            <span>{c.name}</span>
+          </div>)}</div>
+          {!declared.length&&<small className="sheet-note">Choose eligible recipients or resolve at the table.</small>}
+        </>:<select aria-label="Target" value={declared[0]??''} onChange={e=>setDeclared(e.target.value?[e.target.value]:[])}>
+          <option value="">At the Table</option>{legal.map(c=><option key={c.key} value={c.key}>{c.name}</option>)}
+        </select>}
       </fieldset>}
       {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}

@@ -5,8 +5,8 @@ import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
   paid,
-  raw,
-  setRaw,
+  drafts,
+  setDrafts,
   skillName,
   candidates,
   self,
@@ -14,8 +14,8 @@ export function ResolveAttack({
   onLater,
   busy,
 }: {
-  raw: string
-  setRaw: (s: string) => void
+  drafts: Record<string, string>
+  setDrafts: (drafts: Record<string, string>) => void
   paid: PaidSkillUse
   skillName: string
   candidates: Recipient[]
@@ -28,6 +28,8 @@ export function ResolveAttack({
   const [selected, select] = useState('')
   const [fields, bind] = useState<Record<string, Record<string, string>>>({})
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
+  const raw = drafts[key] ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
+  const count = use.remaining.length + use.history.length
   const target = candidates.find((c) => c.key === key)
   const bindings = fields[key] ?? {}
   const entered = /^[+-]?\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
@@ -42,7 +44,7 @@ export function ResolveAttack({
   function setBinding(id: string, value: string) {
     bind({ ...fields, [key]: { ...bindings, [id]: value } })
   }
-  const title = target?.name ?? 'At the Table'
+  const title = target?.name ?? (key === 'table' ? 'At the Table' : 'Left Encounter')
   return (
     <div className="sheet-fields fdos-resolve">
       <h4>Resolve {skillName}</h4>
@@ -50,13 +52,31 @@ export function ResolveAttack({
         Cost Paid{use.total != null ? ' · Skill Total ' + use.total : ''}
         {use.damage ? ' · [' + use.damage + ']' : ''}
       </small>
+      {count > 1 && (
+        <div className="fdos-progress">
+          {use.history.length ? (
+            <details>
+              <summary>
+                {use.history.length} of {count} Recipients Resolved
+              </summary>
+              <ul>
+                {use.history.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <small>0 of {count} Recipients Resolved</small>
+          )}
+        </div>
+      )}
       {use.remaining.length > 1 ? (
         <label>
           Recipient
           <select aria-label="Recipient" value={key} onChange={(e) => select(e.target.value)}>
             {use.remaining.map((k) => (
               <option value={k} key={k}>
-                {candidates.find((c) => c.key === k)?.name ?? 'At the Table'}
+                {candidates.find((c) => c.key === k)?.name ?? (k === 'table' ? 'At the Table' : 'Left Encounter')}
               </option>
             ))}
           </select>
@@ -76,7 +96,7 @@ export function ResolveAttack({
               step="1"
               placeholder="0"
               value={raw}
-              onChange={(e) => setRaw(e.target.value)}
+              onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
             />
           </label>
           {results.length > 0 && (
