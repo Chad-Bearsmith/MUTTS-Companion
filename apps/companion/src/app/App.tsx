@@ -284,10 +284,10 @@ export function App() {
     <>
       <header className="site-header desktop-page">
         <div className="header-inner desktop-inset">
-          <a className="brand" aria-label="Sheet Library" href={libraryHref(active ? active.sheet?.sheetType : libraryType)}>
+          <div className="brand">
             <img src="./icon-192.png" width="40" height="40" alt="" />
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
-          </a>
+          </div>
           <AppearanceControl />
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
@@ -304,7 +304,7 @@ export function App() {
       {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
       <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
-        {activeId && (isIndependentRoute || !canOpen) && (
+        {activeId && ready && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>

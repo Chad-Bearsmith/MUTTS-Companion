@@ -15,7 +15,6 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
       buffer:Buffer.from([name, ...lines].join('\n'))})
     await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption(type)
     await page.getByRole('button',{name:'Import 1 Sheet',exact:true}).click()
-    await page.getByRole('link',{name:'Sheet Library',exact:true}).click()
     await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
   }
   await seed(gm,'Stone Hound [F Rank]','enemy',['• 50 Health','• 45 Stamina'])

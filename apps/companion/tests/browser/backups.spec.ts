@@ -19,7 +19,7 @@ async function create(page: Page, name: string) {
 }
 
 async function library(page: Page) {
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
 }
 
 async function download(page: Page, label: string) {

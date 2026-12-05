@@ -24,7 +24,7 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await expect(name).toHaveValue('Navigation')
   await expect(name).toBeFocused()
   page.once('dialog', dialog => dialog.dismiss())
-  await page.getByRole('link', { name: 'Expertise', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
   await expect(name).toHaveValue('Navigation')
   await page.getByRole('button', { name: 'Save Sheet' }).click()
   await expect(page.getByRole('link', { name: 'Expertise', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -32,7 +32,7 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await expect(page.locator('details[open] > summary').filter({ hasText: 'Navigation' })).toBeFocused()
 })
 
-test('a bookmarked Build identity editor opens Details and leaves the header icon available', async ({ page }) => {
+test('a bookmarked Build identity editor returns from Details to Characters and protects unsaved edits', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Scout')
   await page.getByRole('button', { name: 'Create Character' }).click()
@@ -40,7 +40,16 @@ test('a bookmarked Build identity editor opens Details and leaves the header ico
   await page.goto(page.url() + '/profile')
   await expect(page).toHaveURL(/\/details$/)
   await expect(page.getByRole('form', { name: 'Identity' }).getByLabel('Character Name')).toHaveValue('Scout')
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await expect(page.locator('.site-header .brand')).toHaveText('MUTTS Companion')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sheet Library' })).toHaveCount(0)
+  const back = page.getByRole('link', { name: '← Characters', exact: true })
+  const name = page.getByLabel('Character Name', { exact: true })
+  await name.fill('Unsaved Scout')
+  page.once('dialog', dialog => dialog.dismiss())
+  await back.click()
+  await expect(name).toHaveValue('Unsaved Scout')
+  page.once('dialog', dialog => dialog.accept())
+  await back.click()
   await expect(page.getByRole('link', { name: 'Scout', exact: true })).toBeVisible()
 })
 

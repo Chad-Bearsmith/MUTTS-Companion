@@ -65,10 +65,10 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await page.getByRole('button', { name: 'Save Sheet' }).click()
   await rename(page, 'Rowan Vale')
   const rowanUrl = page.url()
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
   await create(page, 'Aster')
   await rename(page, 'Aster Reed')
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
 
   await context.setOffline(true)
   const response = await page.reload()

@@ -17,7 +17,6 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
   await page.getByRole('button', { name: 'Import 2 Sheets' }).click()
   const link = (name: string) => page.getByRole('link', { name, exact: true })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await link('Sheet Library').click()
   await link('Enemies').click()
   await link('Hound [F Rank]').click()
   const template = page.url()

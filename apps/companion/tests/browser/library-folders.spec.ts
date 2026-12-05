@@ -8,7 +8,7 @@ async function makeSheet(page: Page, name: string, type = 'Character') {
   if (await newSheet.isVisible()) await newSheet.click()
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
   await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: type === 'Enemy' ? '← Enemies' : '← Characters', exact: true }).click()
 }
 
 async function newFolder(page: Page, name: string, parent?: string) {
@@ -169,7 +169,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await scoutMenu.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await scoutMenu.getByRole('button', { name: 'Confirm Duplication' }).click()
   await expect(page.getByRole('heading', { name: 'Scout (copy)', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Sheet Library', exact: true }).click()
+  await page.getByRole('link', { name: '← Characters', exact: true }).click()
   await library.getByRole('button', { name: 'Actions for Scout (copy)', exact: true }).click()
   const copyMenu = library.getByRole('group', { name: 'Actions for Scout (copy)', exact: true })
   await copyMenu.getByRole('button', { name: 'Delete', exact: true }).click()
