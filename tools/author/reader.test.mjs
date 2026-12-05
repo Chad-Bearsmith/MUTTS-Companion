@@ -236,3 +236,56 @@ test('chapter draft preserves unfinished bold and offers context-specific catalo
     assert.equal(await page.getByRole('combobox', {name:'Context', exact:true}).inputValue(), 'Skill');
   } finally { await browser.close(); }
 });
+
+test('catalog removals can be canceled, saved, reopened and reviewed', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage({viewport:{width:1024,height:768}});
+    const tags = json('../../packages/data/tags/unique.json');
+    const conditions = json('../../packages/data/conditions/reference.json').conditions;
+    const catalog = { tagCategories:['Unique'], conditionKinds:['Bane','Boon'],
+      tags:Object.fromEntries(tags.map(definition => [definition.id,{definition,file:'tags/unique.json'}])),
+      conditions:Object.fromEntries(conditions.map(c => [c.id,c])) };
+    const original = { chapters, tags:{}, conditions:{} };
+    let draft = structuredClone(original), revision = 1;
+    await page.route('https://editor.test/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/catalog') return route.fulfill({json:catalog});
+      if (path === '/api/book') {
+        if (route.request().method() === 'PUT') {
+          draft = route.request().postDataJSON().draft;
+          return route.fulfill({json:{revision:++revision}});
+        }
+        return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test'}}});
+      }
+      const file = { '/':'editor.html', '/author.js':'author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt' }[path];
+      return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
+    });
+    await page.goto('https://editor.test/');
+    for (const [key, item, kind] of [
+      ['tags',tags.find(t => t.id === 'unique.stunt'),'Tag'],
+      ...['Bane','Boon'].map(kind => ['conditions',conditions.find(c => c.kind === kind),kind]),
+    ]) {
+      await page.locator('#bodyText').waitFor();
+      await page.locator('#group').selectOption(key);
+      await page.locator('#find').fill(item.label);
+      const entry = page.locator('#entries').getByRole('button',{name:item.label,exact:true});
+      await entry.click();
+      const remove = page.getByRole('button',{name:'Remove '+kind,exact:true});
+      page.once('dialog',d => d.dismiss());
+      await remove.click();
+      assert.equal(await entry.count(),1);
+      page.once('dialog',d => d.accept());
+      await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'),remove.click()]);
+      assert.equal(draft[key][item.id],null);
+      assert.equal(await entry.count(),0);
+      await page.reload();
+      await page.locator('#bodyText').waitFor();
+      await page.locator('#group').selectOption(key);
+      assert.equal(await entry.count(),0);
+      await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
+      await page.getByText(kind+' Removed · '+item.label,{exact:true}).waitFor();
+      await page.reload();
+    }
+  } finally { await browser.close(); }
+});

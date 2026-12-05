@@ -20,8 +20,8 @@ test('the published rulebook shares valid catalog definitions and uniquely addre
   }
   const tags = loadReferencePack(publishedCore.manifest, publishedCore.tagFiles)
   const conditions = loadConditionReference(publishedConditions)
-  for (const id of Object.keys(release.tags)) assert.ok(tags.tags.some(tag => tag.id === id))
-  for (const id of Object.keys(release.conditions)) assert.ok(conditions.conditions.some(c => c.id === id))
+  for (const [id, edit] of Object.entries(release.tags)) assert.equal(tags.tags.some(tag => tag.id === id), edit !== null)
+  for (const [id, edit] of Object.entries(release.conditions)) assert.equal(conditions.conditions.some(c => c.id === id), edit !== null)
   if (release.edition) {
     const { chapters, tags, conditions } = release
     assert.equal(release.rulesRevision, 'sha256:' + createHash('sha256').update(JSON.stringify({ chapters, tags, conditions })).digest('hex'))

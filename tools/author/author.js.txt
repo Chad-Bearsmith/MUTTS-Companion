@@ -26,7 +26,7 @@ function accept(state) {
   saved = structuredClone(draft);
   conflict = sha !== published.sha;
   note(conflict ? 'The repository has a newer publication. Export your work before restoring the published version.' :
-    state.kept?.length ? 'Published formatting was updated. Kept your private chapter text and formatting for ' + state.kept.join(', ') + '.' : '');
+    state.kept?.length ? 'Updated to the published edition. Kept your private edits to ' + state.kept.join(', ') + '.' : '');
   status(conflict ? 'Review needed' : 'Saved');
 }
 function changed() {
@@ -59,7 +59,7 @@ const sectionOrder = () => group === 'tags' ? catalog.tagCategories : catalog.co
 function entries() {
   if (group === 'chapters') return draft.chapters;
   const order = sectionOrder();
-  return Object.values({ ...catalog[group], ...draft[group] }).map(v => v.definition || v)
+  return Object.values({ ...catalog[group], ...draft[group] }).filter(Boolean).map(v => v.definition || v)
     .sort((a, b) => order.indexOf(sectionOf(a)) - order.indexOf(sectionOf(b)) || a.label.localeCompare(b.label));
 }
 const entry = () => entries().find(item => item.id === selected);
@@ -283,7 +283,10 @@ function chapterSettings() {
 }
 by('chapterSettings').onclick = chapterSettings;
 by('cancelSettings').onclick = () => by('settings').close();
-function sourceRecord() { return draft[group][selected] || catalog[group][selected]; }
+function catalogRecord(book, key, id) {
+  return Object.hasOwn(book[key], id) ? book[key][id] : catalog[key][id];
+}
+function sourceRecord() { return catalogRecord(draft, group, selected); }
 function store(record) {
   if (same(record,catalog[group][selected])) delete draft[group][selected];
   else draft[group][selected] = record;
@@ -311,6 +314,16 @@ function libraryEditor(box) {
     },{multiline:true,rows:14});
     details.ontoggle=()=>{if(details.open && !advancedInvalid)raw.value=JSON.stringify(record.definition,null,2);else if(!details.open && !advancedInvalid && record.definition!==item)render();};
   }
+  const kind = record.definition ? 'Tag' : item.kind;
+  const remove = action('Remove ' + kind, () => {
+    if (!confirm('Remove “' + item.label + '” from your private draft?')) return;
+    if (Object.hasOwn(catalog[group], selected)) draft[group][selected] = null;
+    else delete draft[group][selected];
+    advancedInvalid = false;
+    selected = entries().find(other => sectionOf(other) === sectionOf(item))?.id;
+    render(); changed();
+  });
+  box.append(remove);
 }
 function changes() {
   const rows=[], old=published.draft;
@@ -321,7 +334,12 @@ function changes() {
     for(const k of ['title','parent','body'])if(before?.[k]!==after?.[k])rows.push([(after?.title||before.title)+' · '+({title:'Title',parent:'Parent',body:'Text'})[k],before?.[k],after?.[k]]);
   }
   for(const key of ['tags','conditions']) for(const id of new Set([...Object.keys(old[key]),...Object.keys(draft[key])])){
-    const before=old[key][id]||catalog[key][id],after=draft[key][id]||catalog[key][id];
+    const before=catalogRecord(old,key,id),after=catalogRecord(draft,key,id);
+    if (before && !after) {
+      const item = before.definition || before;
+      rows.push([(before.definition ? 'Tag' : item.kind) + ' Removed · ' + item.label, item.ruleText, 'Removed']);
+      continue;
+    }
     const left=before?.definition||before||{},right=after?.definition||after||{};
     for(const k of new Set([...Object.keys(left),...Object.keys(right)]))if(!same(left[k],right[k]))rows.push([(right.label||left.label)+' · '+k,left[k],right[k]]);
   }
@@ -354,10 +372,10 @@ function render(){
   nav();
   const item=entry(),box=by('content');box.replaceChildren();
   by('crumb').textContent=mode==='review'?'Author Workspace':by('group').selectedOptions[0].text;
-  by('title').textContent=mode==='review'?'Review Changes':item?.title||item?.label||'Rulebook';
+  by('title').textContent=mode==='review'?'Review Changes':item?.title||item?.label||by('group').selectedOptions[0].text;
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   if(mode==='review')return review(box);
-  if(!item)return;
+  if(!item){box.append(el('p',group==='tags'?'No Tags in this draft.':'No Banes or Boons in this draft.'));return;}
   if(mode==='preview'){
     if(group==='chapters')return chapterPreview(box,item);
     if(item.cost)box.append(el('p',item.cost.kind==='inherent'?'Inherent':String(item.cost.amount??item.cost.expression)+' '+item.cost.unit));
@@ -433,7 +451,7 @@ by('create').onclose=()=>{
       parameters:[],cost:base.cost.kind==='inherent'?{kind:'inherent'}:{kind:'fixed',unit:base.cost.unit,amount:0}}};
   }else if(group==='conditions'){prefix='condition.'+chosen.toLowerCase()+'.';record={kind:chosen};}
   const stem=prefix+(/^[a-z]/.test(slug)||group==='chapters'?slug:'entry-'+slug);
-  let id=stem;for(let n=2;entries().some(c=>c.id===id);n++)id=stem+'-'+n;
+  let id=stem;for(let n=2;(entries().some(c=>c.id===id) || (group !== 'chapters' && Object.hasOwn(catalog[group], id)));n++)id=stem+'-'+n;
   if(group==='chapters')draft.chapters.push({id,title:label,parent:null,body:'# '+label});
   else{Object.assign(record.definition||record,{id,label,ruleText:''});draft[group][id]=record;}
   if (group !== 'chapters') librarySectionOpen[group].set(sectionOf(record.definition || record), true);

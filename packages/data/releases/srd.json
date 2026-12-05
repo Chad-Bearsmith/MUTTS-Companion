@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 13,
-  "rulesRevision": "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4",
+  "edition": 14,
+  "rulesRevision": "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1",
   "chapters": [
     {
       "id": "introduction",
@@ -380,7 +380,8 @@
         "ruleText": "A [Remove], [Remove Bane] or [Remove Boon] Skill with this Tag can select multiple Banes/Boons to reduce the Magnitude of, on a target. You must declare all selected Banes/Boons before rolling. Incompatible with [Automatic].",
         "section": "Unique Tags"
       }
-    }
+    },
+    "unique.stunt": null
   },
   "conditions": {},
   "previousRulesRevisions": [
@@ -395,7 +396,8 @@
     "sha256:50e1b0b81cd50a9fd9d3d97a3fcfdbf887afae5e7737a8660361c2a286d117f4",
     "sha256:d42c6314ab491898920fe0e91fb9f6a552b8f0b751d881160442e1c115148fcc",
     "sha256:da0cfe7a86bf4710a37e6eb1c4bf3ad92951a8880e3c1dc19ccc2a24f19268d6",
-    "sha256:8e66c773145af0cdb0f63f67d9b9ef0a4459fd668bd683356f85110cf0f8e6ea"
+    "sha256:8e66c773145af0cdb0f63f67d9b9ef0a4459fd668bd683356f85110cf0f8e6ea",
+    "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4"
   ],
-  "automationReviewed": "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4"
+  "automationReviewed": "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1"
 }

@@ -269,7 +269,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(charges).toHaveAccessibleDescription(/Whole number from 1 to 10/)
   await expect(charges.locator('option')).toHaveText(['Select a value', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
   const charge = publishedCore.tagFiles['tags/restriction.json'].find(tag => tag.id === 'restriction.charges')!
-  const chargesCost = -8 * Number(charge.cost.kind === 'formula' && charge.cost.expression?.match(/×(\d+)/)?.[1])
+  const chargesCost = -8 * Number('expression' in charge.cost && charge.cost.expression?.match(/×(\d+)/)?.[1])
   await charges.selectOption('3')
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skills, 'restriction.charges')

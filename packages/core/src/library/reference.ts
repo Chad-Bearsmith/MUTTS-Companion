@@ -132,7 +132,7 @@ export function loadReferencePack(manifest: unknown, files: Record<string, unkno
   const seen = new Set<string>()
   for (const path of manifest.files) {
     const records = files[path]
-    if (!Array.isArray(records) || !records.length) throw new Error(`Missing Tag reference file: ${path}`)
+    if (!Array.isArray(records)) throw new Error(`Missing Tag reference file: ${path}`)
     for (const record of records) {
       if (!isReferenceTag(record, manifest.schemaVersion)) throw new Error(`Invalid Tag definition in ${path}.`)
       if (seen.has(record.id)) throw new Error(`Duplicate Tag definition: ${record.id}`)

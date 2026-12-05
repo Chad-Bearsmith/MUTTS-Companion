@@ -146,7 +146,7 @@ export function publishedHistory(): Edition[] {
       if (!blobs.has(hash)) blobs.set(hash, git('cat-file', 'blob', hash))
       return JSON.parse(blobs.get(hash)!)
     }
-    const release = read<Omit<Snapshot, 'tags'> & { tags: Record<string, { definition: Definition }> }>(releasePath)
+    const release = read<Omit<Snapshot, 'tags' | 'conditions'> & { tags: Record<string, { definition: Definition } | null>; conditions: Record<string, Definition | null> }>(releasePath)
     if (!previous && release.edition !== 0) throw Error('The SRD changelog needs Git history back to the initial publication. Fetch the full main branch history.')
     const tags: Snapshot['tags'] = {}
     for (const path of files.keys()) {
@@ -154,9 +154,17 @@ export function publishedHistory(): Edition[] {
     }
     const charges = chargesCatalog(read(data + 'releases/charges.json')).definition
     tags[charges.id] = charges
-    for (const [id, entry] of Object.entries(release.tags)) tags[id] = entry.definition
+    for (const [id, entry] of Object.entries(release.tags)) {
+      if (entry) tags[id] = entry.definition
+      else delete tags[id]
+    }
     const conditions = read<{conditions: Definition[]}>(data + 'conditions/reference.json').conditions
-    const next = { ...release, tags, conditions: { ...Object.fromEntries(conditions.map(c => [c.id, c])), ...release.conditions } }
+    const effectiveConditions = Object.fromEntries(conditions.map(c => [c.id, c]))
+    for (const [id, entry] of Object.entries(release.conditions)) {
+      if (entry) effectiveConditions[id] = entry
+      else delete effectiveConditions[id]
+    }
+    const next = { ...release, tags, conditions: effectiveConditions }
     const changes: Change[] = previous ? comparePublications(previous, next) : [{
       kind: 'chapter', id: 'introduction', title: 'Introduction', summary: 'Published the initial Rulebook with ' + next.chapters.length + ' pages.',
     }]

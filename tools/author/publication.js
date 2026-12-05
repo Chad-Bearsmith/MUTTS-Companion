@@ -21,10 +21,12 @@ export function validate(draft) {
     ids.add(c.id);
   }
   for (const [id, entry] of Object.entries(draft.tags)) {
+    if (entry === null && Object.hasOwn(catalog.tags, id)) continue;
     if (!isReferenceTag(entry?.definition, 3) || entry.definition.id !== id || !Object.hasOwn(baselineTagFiles, entry.file) ||
         (catalog.tags[id] && catalog.tags[id].file !== entry.file)) throw Error('Check the Tag definition for ' + id + '.');
   }
   for (const [id, entry] of Object.entries(draft.conditions)) {
+    if (entry === null && Object.hasOwn(catalog.conditions, id)) continue;
     if (!isConditionDefinition(entry) || entry.id !== id) throw Error('Check the condition definition for ' + id + '.');
   }
 }
@@ -69,8 +71,13 @@ export async function hasEditorialUpdate(base, next) {
   if (next.edition !== base.edition + 1 || next.previousRulesRevisions.at(-1) !== base.rulesRevision) return false;
   if (await rulesDigest(base.draft) !== base.rulesRevision || await rulesDigest(next.draft) !== next.rulesRevision) return false;
   const previous = base.draft, updated = next.draft;
-  if (JSON.stringify(previous.tags) !== JSON.stringify(updated.tags) ||
-      JSON.stringify(previous.conditions) !== JSON.stringify(updated.conditions) || previous.chapters.length !== updated.chapters.length) return false;
+  // Pull published removals as well as formatting updates; other catalog edits require review.
+  for (const key of ['tags', 'conditions']) {
+    for (const id of new Set([...Object.keys(previous[key]), ...Object.keys(updated[key])])) {
+      if (JSON.stringify(previous[key][id]) !== JSON.stringify(updated[key][id]) && updated[key][id] !== null) return false;
+    }
+  }
+  if (previous.chapters.length !== updated.chapters.length) return false;
   return previous.chapters.every(({ body, ...metadata }, index) => {
     const { body: edited, ...updatedMetadata } = updated.chapters[index];
     return JSON.stringify(metadata) === JSON.stringify(updatedMetadata) && chapterWording(body) === chapterWording(edited);
@@ -95,7 +102,16 @@ export function mergeEditorialBodies(draft, previous, updated) {
     kept.push(chapter.title);
     return chapter;
   });
-  return { draft: { ...draft, chapters }, kept };
+  const next = { ...draft, chapters };
+  for (const key of ['tags', 'conditions']) {
+    next[key] = { ...draft[key] };
+    for (const [id, entry] of Object.entries(updated[key])) {
+      if (entry !== null || previous[key][id] === null || draft[key][id] === null) continue;
+      if (JSON.stringify(draft[key][id]) === JSON.stringify(previous[key][id])) next[key][id] = null;
+      else kept.push(id);
+    }
+  }
+  return { draft: next, kept };
 }
 export async function commitRelease(token, state) {
   const current = await openRelease(token);

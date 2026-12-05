@@ -33,8 +33,7 @@ export function loadConditionReference(value: unknown) {
       typeof contentVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(contentVersion) ||
       typeof rulesRevision !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(rulesRevision) ||
       !Array.isArray(rules) || !rules.every(isNamed) ||
-      !Array.isArray(conditions) || !conditions.every((condition): condition is ConditionDefinition => isConditionDefinition(condition)) ||
-      !conditionKinds.every((kind) => conditions.some((condition) => condition.kind === kind))) {
+      !Array.isArray(conditions) || !conditions.every((condition): condition is ConditionDefinition => isConditionDefinition(condition))) {
     throw new Error('The condition reference file is invalid.')
   }
   if (new Set(conditions.map(({ id: conditionId }) => conditionId)).size !== conditions.length) {

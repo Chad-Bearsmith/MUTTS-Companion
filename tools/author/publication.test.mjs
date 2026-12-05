@@ -105,6 +105,8 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       state.draft.chapters[0].body += '\n\nPrivate test paragraph.';
       state.draft.conditions['condition.boon.fixture'] = { id:'condition.boon.fixture',kind:'Boon',label:'Fixture',ruleText:'Private test condition.' };
       assert.equal((await post('/api/book', 'PUT', state, 'https://example.org')).status, 403);
+      state.draft.tags['effect.recover'] = null;
+      state.draft.conditions['condition.boon.regenerate'] = null;
       const saved = await (await post('/api/book','PUT',state)).json();
       assert.equal(saved.revision, state.revision + 1);
       assert.equal((await post('/api/book','PUT',state)).status, 409);
@@ -114,6 +116,8 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal((await post('/api/publish','POST',{...saved,automationReviewed:true})).status, 200);
       assert.equal(book.automationReviewed, book.rulesRevision);
       assert.equal(edition, 1);
+      assert.equal(book.tags['effect.recover'],null);
+      assert.equal(book.conditions['condition.boon.regenerate'],null);
       assert.equal(book.chapters[0].body, state.draft.chapters[0].body);
       assert.ok(book.conditions['condition.boon.fixture']);
       const before = await (await get('/api/book', session)).json();
@@ -123,11 +127,11 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       before.draft.chapters = before.draft.chapters.filter(c => c.id !== removed.id).reverse();
       before.draft.chapters.push({id:'private-page', title:'Private',parent:null,body:'Private chapter'});
       before.draft.conditions['condition.boon.fixture'].ruleText = 'Private condition wording';
-      const tag = Object.values(before.draft.tags)[0];
+      const tag = Object.values(before.draft.tags).find(tag => tag && tag.definition.id !== 'restriction.charges');
       if (tag) tag.definition.ruleText = 'Private Tag wording.';
       const privateSave = await (await post('/api/book', 'PUT', before)).json();
       const format = text => text.replace(/^# ([^\n]+)/, '## **$1**') + '\n\n---';
-      externalRelease(b => { for (const c of b.chapters) c.body = format(c.body); });
+      externalRelease(b => { for (const c of b.chapters) c.body = format(c.body); b.tags['restriction.charges'] = null; });
       beforeBlob = async () => {
         before.draft.chapters.at(-1).body = 'Another tab saved this while the release was loading.';
         const late = await post('/api/book','PUT',{...before,...privateSave});
@@ -144,7 +148,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.deepEqual(aligned.draft.chapters.map(c => c.id), before.draft.chapters.map(c => c.id));
       assert.equal(aligned.draft.chapters.at(-1).body, before.draft.chapters.at(-1).body);
       assert.equal(aligned.draft.conditions['condition.boon.fixture'].ruleText, 'Private condition wording');
-      assert.deepEqual(aligned.draft.tags, before.draft.tags);
+      assert.deepEqual(aligned.draft.tags, {...before.draft.tags, 'restriction.charges': null});
       assert.equal((await post('/api/book','PUT',{...before,...privateSave})).status,409);
       assert.equal((await (await get('/api/book',session)).json()).revision,aligned.revision);
       assert.equal(edition,1);

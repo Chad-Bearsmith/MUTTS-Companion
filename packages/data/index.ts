@@ -51,8 +51,8 @@ export const baselineTagFiles = {
   'tags/restriction.json': restrictionTags.map(tag => tag.id === 'restriction.charges' ? officialCharges.definition : tag),
 }
 
-const editedTags = release.tags as Record<string, { file: string; definition: ReferenceTag }>
-const editedConditions = release.conditions as Record<string, ConditionDefinition>
+const editedTags = release.tags as Record<string, { file: string; definition: ReferenceTag } | null>
+const editedConditions = release.conditions as Record<string, ConditionDefinition | null>
 
 // Catalog consumers display these excerpts as plain text, including outside the Companion.
 function catalogParagraph(text: string) {
@@ -75,14 +75,14 @@ for (const chapter of chapters.filter(c => ['skill-tags', 'flaw-tags', 'wealth-r
 export const publishedCore = {
   manifest: { ...officialCharges.manifest, ...releasePin, sections },
   tagFiles: Object.fromEntries(Object.entries(baselineTagFiles).map(([file, records]) => [file, [
-    ...records.map(tag => editedTags[tag.id]?.definition ?? tag),
-    ...Object.values(editedTags).filter(tag => tag.file === file && !records.some(r => r.id === tag.definition.id)).map(tag => tag.definition),
+    ...records.filter(tag => editedTags[tag.id] !== null).map(tag => editedTags[tag.id]?.definition ?? tag),
+    ...Object.values(editedTags).filter(tag => tag !== null).filter(tag => tag.file === file && !records.some(r => r.id === tag.definition.id)).map(tag => tag.definition),
   ]])),
 }
 const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.filter(p => p !== '---').map(p => catalogParagraph(p).replace(/^• /, ''))
 export { baselineConditions as conditions }
 export const publishedConditions = {
   ...baselineConditions, ...releasePin, rules: guidance ?? [],
-  conditions: [...baselineConditions.conditions.map(c => editedConditions[c.id] ?? c),
-    ...Object.values(editedConditions).filter(c => !baselineConditions.conditions.some(old => old.id === c.id))],
+  conditions: [...baselineConditions.conditions.filter(c => editedConditions[c.id] !== null).map(c => editedConditions[c.id] ?? c),
+    ...Object.values(editedConditions).filter(c => c !== null).filter(c => !baselineConditions.conditions.some(old => old.id === c.id))],
 }
