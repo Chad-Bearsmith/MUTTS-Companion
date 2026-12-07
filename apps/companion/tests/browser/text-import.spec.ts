@@ -66,7 +66,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await page.getByRole('link', { name: 'Minotaur [D Rank] 1', exact: true }).click()
   const charge = page.locator('.skill-card').filter({ has: page.getByLabel(/Charge \[Action\]/) })
   const summary = charge.locator('.sheet-item > summary')
-  const labels = ['[Attack]', '[Move]', '[2 Free]', '[3 Charges]', '[0]']
+  const labels = ['[Action]', '[Attack]', '[Move]', '[2 Free]', '[3 Charges]', '[0]']
   await expect(summary.locator('.tag-chips small')).toHaveText(labels)
   await summary.click()
   const free = charge.getByRole('group', { name: '2 Free', exact: true })
@@ -76,6 +76,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
   await expect(free).toBeHidden()
   await expect(summary.locator('.tag-chips small')).toHaveText(labels)
   const row = page.locator('summary').filter({ hasText: 'Blood-Fueled Rampage' })
+  await expect(row.locator('.tag-chips small').first()).toHaveText('[Passive]')
   await expect(row).toContainText('Inactive · Damage ≥ 50% of 270')
   const damage = page.getByRole('spinbutton', { name: 'Damage Value', exact: true })
   await damage.fill('135')

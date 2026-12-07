@@ -21,7 +21,7 @@ import type { EditEntity } from './EffectAndCounters'
 import { CleanupButton, PlayControls } from './PlayControls'
 import { PlayNumber, stepValue } from './PlayNumber'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions } from '@mutts/core/domain/sheet'
-import type { IndependentSkill, ManualTag, Skill } from '@mutts/core/domain/sheet'
+import type { Flaw, IndependentSkill, ManualTag, Skill } from '@mutts/core/domain/sheet'
 import type { Character } from '@mutts/core/domain/character'
 import { isEnemy, sheetTypeName } from '@mutts/core/domain/sheet-type'
 import { SheetLayoutView } from './SheetLayoutView'
@@ -58,7 +58,7 @@ function TagRules({ tags, label, listLabel }: { tags: ManualTag[]; label?: strin
 }
 
 function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, children }: {
-  entry: { id: string; name: string }
+  entry: Skill | Flaw
   label: string
   condition?: string
   tags: ManualTag[]
@@ -72,9 +72,13 @@ function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, c
     {mark}
     <details className="sheet-item" id={'play-entry-' + entry.id}>
       <summary aria-describedby={conditionId} aria-label={label}>
-        <span className="entry-title">{entry.name}
+        <span className="entry-title">
+          <span>{entry.name}</span>
           {condition && <small className="passive-condition" id={conditionId}>{condition}</small>}
-          <span className="tag-chips">{tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}</span>
+          <span className="tag-chips">
+            {'function' in entry && <small className="function-tag">[{entry.function}]</small>}
+            {tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
+          </span>
         </span>
         <span className="entry-stat">{stat ?? '—'}<small>{statLabel}</small></span>
       </summary>
@@ -141,7 +145,6 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
 }) {
   return <div className="skill-facts">
     <NativeFields section="skills" entryId={skill.id} mode="play" settings={settings} views={{
-      function: (label) => <p>{label ?? 'Function'} <strong>{skill.function}</strong></p>,
       bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
       magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
       remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
@@ -151,7 +154,7 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
     }} defaults={(draw) => <>
-      <div className="skill-fact-line">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
+      <div className="skill-fact-line">{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
       {draw('description')}
     </>} />
   </div>
