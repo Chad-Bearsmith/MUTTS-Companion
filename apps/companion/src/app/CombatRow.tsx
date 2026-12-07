@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import type { Character } from '@mutts/core/domain/character'
 import type { ChangePlay } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -27,8 +28,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
       {href ? <a className="combat-name" href={href}>{identity}</a> : <div className="combat-name">{identity}</div>}
       <div className="combat-row-actions">
         <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
-        {onRemove && <button type="button" className="secondary-button" disabled={busy} onClick={onRemove}
-          aria-label={initiative ? 'Remove ' + row.name : undefined}>Remove</button>}
+        {onRemove && <ActionButton icon="Trash" label={'Remove ' + row.name} disabled={busy} onClick={onRemove} />}
       </div>
     </header>
     <div><PlayNumber label="Damage Value" value={root.damage} disabled={busy || !change} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}

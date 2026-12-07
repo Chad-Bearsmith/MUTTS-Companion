@@ -50,11 +50,16 @@ test('a bookmarked Build identity editor returns from Details to Characters and 
   const back = page.getByRole('link', { name: '← Characters', exact: true })
   const name = page.getByLabel('Character Name', { exact: true })
   await name.fill('Unsaved Scout')
-  page.once('dialog', dialog => dialog.dismiss())
-  await back.click()
+  await Promise.all([
+    page.waitForEvent('dialog').then(dialog => dialog.dismiss()),
+    back.click(),
+  ])
+  await expect(page).toHaveURL(/\/details$/)
   await expect(name).toHaveValue('Unsaved Scout')
-  page.once('dialog', dialog => dialog.accept())
-  await back.click()
+  await Promise.all([
+    page.waitForEvent('dialog').then(dialog => dialog.accept()),
+    back.click(),
+  ])
   await expect(page.getByRole('link', { name: 'Scout', exact: true })).toBeVisible()
 })
 
@@ -76,7 +81,7 @@ test('Skill and Flaw editors cancel back to their cards offline and preserve sav
     const origin = page.url()
     const card = page.locator('details[id^="play-entry-"] > summary').filter({ hasText: name })
     await card.click()
-    const edit = page.getByRole('link', { name: 'Edit ' + kind, exact: true })
+    const edit = page.getByRole('link', { name: 'Edit ' + kind + ' · ' + name, exact: true })
     await edit.click()
     const cancel = page.locator('.build-savebar').getByRole('button', { name: 'Cancel', exact: true })
     await cancel.click()

@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { SheetIcon } from './SheetIcon'
 import { useState } from 'react'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
@@ -50,7 +51,7 @@ export function PortraitField({ art, alt, label, onChange, onLoading }: {
       <input type="file" aria-label={label} accept="image/png,image/jpeg,image/webp,image/gif" disabled={loading}
         onChange={event => void select(event.currentTarget)} />
     </label>
-    {art && <button className="text-button" type="button" disabled={loading} onClick={() => onChange()}>Remove Art</button>}
+    {art && <ActionButton icon="Trash" label={'Remove ' + alt} disabled={loading} onClick={() => onChange()} />}
     {error && <p className="notice" role="alert">{error}</p>}
   </div>
 }

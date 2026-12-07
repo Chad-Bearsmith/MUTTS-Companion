@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { useRef, useState } from 'react'
 import { categoryOrder } from '@mutts/core/domain/sheet'
 import { orderedTags, tagLabel } from './sheet-display'
@@ -144,13 +145,12 @@ export function TextImport({ onImport }: TextImportProps) {
           focusFile.current = null
           heading.focus()
         }
-      }}>{file.name}</h4><button type="button" className="secondary-button" disabled={busy}
-        aria-label={'Remove ' + file.name} onClick={() => {
+      }}>{file.name}</h4><ActionButton icon="Close" disabled={busy} label={'Remove ' + file.name} onClick={() => {
           if (reviewing === file.id) setReviewing(null)
           focusFile.current = (files[index + 1] ?? files[index - 1])?.id ?? null
           if (!focusFile.current) document.getElementById('txt-files')?.focus({ preventScroll: true })
           setFiles(current => current.filter(f => f.id !== file.id))
-        }}>Remove</button></header>
+        }} /></header>
       {file.messages.map((message, i) => <p className="notice" key={i}>{message}</p>)}
       {file.source.some(line => line.trim()) && (reviewing === file.id ? <TextLineReview source={file.source} choices={file.choices}
         first={file.firstReview} readings={file.readings}

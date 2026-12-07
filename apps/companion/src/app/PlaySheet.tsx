@@ -278,7 +278,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
                       mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
-                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit" aria-label="Edit Skill" href={path + '/build/' + skill.id}>Edit</a>} skill={skill} character={character} onChange={onChange} />
+                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={path + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">
@@ -320,7 +320,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
             <PlayEntryCard key={flaw.id} entry={flaw} tags={allTags} condition={condition} stat={magnitude} statLabel="Static Mag."
               label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
               {path && !temporary && <div className="skill-use-tools">
-                <a className="secondary-button skill-edit" aria-label="Edit Flaw" href={path + '/build/' + flaw.id}>Edit</a>
+                <a className="secondary-button skill-edit icon-action" aria-label={'Edit Flaw · ' + flaw.name} title={'Edit Flaw · ' + flaw.name} href={path + '/build/' + flaw.id}><SheetIcon name="Build" /></a>
               </div>}
               <div className="skill-facts">
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{

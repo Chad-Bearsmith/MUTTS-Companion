@@ -439,12 +439,12 @@ p { line-height: 1.5; }
   .compact-play-grid .play-stepper button { min-width: 1.85rem; padding-inline: .25rem; }
   .compact-play-grid .play-stepper input { padding-inline: .2rem; }
   .sheet-edit .universal-build-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .flaw-editor .tag-add-actions, .condition-card .inline-actions {
+  .flaw-editor .tag-add-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .45rem;
   }
-  .flaw-editor .tag-add-actions > button, .condition-card .inline-actions > button {
+  .flaw-editor .tag-add-actions > button {
     justify-self: stretch;
     min-width: 0;
     padding-inline: .35rem;

@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { SheetThumbnail } from './SheetThumbnail'
 import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
@@ -327,12 +328,12 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
     <div className="inline-actions library-toolbar">
       {createButton}
       {draft ? <>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })}>Sort A–Z</button>
+        <ActionButton icon="SortAZ" label="Sort A–Z" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })} />
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { finishOrganizing(); setError('') }}>Cancel</button>
       </> : <>
-        <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
-          onClick={event => togglePrompt({ action: 'add' }, event.currentTarget)}>New Folder</button>
+        <ActionButton icon="NewFolder" label="New Folder" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
+          onClick={event => togglePrompt({ action: 'add' }, event.currentTarget)} />
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
           setMenu(null); setPrompt(null); setError(''); onOrganizingChange(true)
           setDraft({ before: current, nodes: current, revisions: revisions() })
