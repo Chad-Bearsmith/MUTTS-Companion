@@ -320,10 +320,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
                   magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,
                   description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
-                  tags: (label) => <>
-                    {!flaw.bane && <p>No Bane Tag entered.</p>}
-                    <TagRules tags={allTags} label={label} listLabel="Flaw Tags" />
-                  </>,
+                  tags: () => !flaw.bane && <p>No Bane Tag entered.</p>,
                 }} defaults={(draw) => <>
                   <div className="skill-fact-line">{draw('function')}{draw('points')}{draw('magnitude')}</div>
                   {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
