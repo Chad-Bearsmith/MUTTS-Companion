@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 17,
-  "rulesRevision": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e",
+  "edition": 18,
+  "rulesRevision": "sha256:bc73dd11fb7ae22d4eb8479c904ff149ac55659485d5640a112a047bbf67c510",
   "chapters": [
     {
       "id": "introduction",
@@ -398,23 +398,50 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Move To] Skill with this Tag can only be used if you are in the same Combat Zone, or are able to move into the same Combat Zone, as your target. If anything would prevent you from moving into the target’s Combat Zone, you are unable to use this Skill. If anything would prevent you from moving into the target’s Combat Zone after this Skill is used but before it's resolved, this Skill and all of its effects will fail to resolve against that target. Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves.",
+        "ruleText": "A [Move To] Skill with this Tag can only be used if you are in the same Combat Zone, or are able to move into the same Combat Zone, as your target. If anything would prevent you from moving into the target’s Combat Zone, you are unable to use this Skill. If anything would prevent you from moving into the target’s Combat Zone after this Skill is used but before it's resolved, this Skill and all of its effects will fail to resolve against that target.",
         "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "unique.move-to": {
+      "file": "tags/unique.json",
+      "definition": {
+        "id": "unique.move-to",
+        "label": "Move To",
+        "category": "Unique",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": 10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A Skill with this Tag moves you to your target's Combat Zone. This is a separate trigger event from the Skill, with you as the initiator and the target. Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves.",
+        "section": "Unique Tags",
+        "decisionNote": "Designer ruling R16 confirms that a successful 0 Final DoS still moves the user and triggers movement."
       }
     }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083",
-    "to": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e",
+    "from": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e",
+    "to": "sha256:bc73dd11fb7ae22d4eb8479c904ff149ac55659485d5640a112a047bbf67c510",
     "changes": [
+      {
+        "kind": "tag",
+        "id": "unique.move-to",
+        "title": "[Move To]",
+        "summary": "Added “Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the…”",
+        "after": "Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves."
+      },
       {
         "kind": "tag",
         "id": "restriction.reachable",
         "title": "[Reachable]",
-        "summary": "Text edited.",
-        "before": "The target’s Combat Zone is determined when this Skill is used, regardless of which Combat Zone the target is in when the Skill resolves.",
-        "after": "Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves."
+        "summary": "Removed “Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the…”",
+        "before": "Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves."
       }
     ]
   },
@@ -434,7 +461,8 @@
     "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4",
     "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1",
     "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405",
-    "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083"
+    "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083",
+    "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e"
   ],
-  "automationReviewed": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e"
+  "automationReviewed": "sha256:bc73dd11fb7ae22d4eb8479c904ff149ac55659485d5640a112a047bbf67c510"
 }
