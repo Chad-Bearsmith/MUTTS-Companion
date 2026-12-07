@@ -18,10 +18,10 @@ export function registerPromptVisibility(){
     }
   }
 }
-export async function postPrompt(doc,id,kind,payload,assignee){
+export async function postPrompt(doc,id,kind,payload,assignee,whisper=[]){
   await globalThis.foundry.documents.modifyBatch([
     documentUpdate(doc,{['flags.mutts.cardPrompts.'+id]:payload}),
-    {action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:{alias:'MUTTS'},
+    {action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,whisper,speaker:{alias:'MUTTS'},
       content:'',flags:{mutts:{promptSource:{uuid:doc.uuid,kind,assignee}}}}]}
   ])
 }

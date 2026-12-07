@@ -24,7 +24,7 @@ export async function openCardPrompt(message,automatic=false){
   const previous=panels.get(message.id)
   if(previous?.dialog.open){previous.dialog.focus();return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
-  const title=roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
+  const title=message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const dialog=sheetDialog(title),body=el('div')
   const panel={dialog,body,revision:0}
   panels.set(message.id,panel)

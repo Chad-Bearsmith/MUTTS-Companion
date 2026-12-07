@@ -43,3 +43,15 @@ export function skillOutcome(roll,results,complete){
   const outcomes=new Set(results.map(r=>r.info?.effectOutcome))
   if(outcomes.size===1)return outcomes.values().next().value
 }
+
+// Preserve each row's position and its applied history when later effects qualify.
+export function flawCardEntries(previous=[],matching,recorded){
+  const remaining=new Map(matching.map(row=>[row.key,row]))
+  const entries=[]
+  for(const old of previous){
+    const current=remaining.get(old.key)
+    if(current || recorded(old.key))entries.push(current??old)
+    remaining.delete(old.key)
+  }
+  return entries.concat([...remaining.values()])
+}

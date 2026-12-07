@@ -151,7 +151,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   return {node:form,refresh:updateRow}
 }
 
-function applicationHistory(message,recipients) {
+export function applicationHistory(message,recipients) {
   const records=[],local=new Set(),prefix=message.id+'_'
   for(const {doc} of receiptRecipients(recipients)){
     for(const key of Object.keys(doc.getFlag('mutts','appliedCards')??{})){

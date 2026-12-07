@@ -77,6 +77,39 @@ export function flawEvents(doc){
   return section
 }
 
+export async function matchingFlawEvents(message,roll,history,complete){
+  const rows=[]
+  const results=history.filter(r=>effectIndex(message.id,r.key,roll)!==undefined)
+  const outcome=skillOutcome(roll,results,complete)
+  const roller=globalThis.fromUuidSync(roll.roller)
+  if(roller?.isOwner && roll.flawUses?.length){
+    for(const option of options(roller,false)){
+      if(!matchesUse(tagId(option.tag),tagVariableValue(option.tag,'X'),roll,outcome))continue
+      if(roll.flawUses.includes(await stableId(signature(option))))rows.push({doc:roller,option,event:message.id,label:roll.skillName??roll.name})
+    }
+  }
+  for(const {doc,info,key} of results){
+    if(!doc?.isOwner || !info?.incomingFlaws?.length)continue
+    for(const option of options(doc,false)){
+      if(info.incomingFlaws.includes(signature(option)))rows.push({doc,option,event:key,label:roll.effects[effectIndex(message.id,key,roll)].label})
+    }
+  }
+  for(const row of rows)row.key=row.event+'_flaw_'+await stableId(row.option.tag.id)
+  return rows
+}
+
+export function describeFlawEvent(row){
+  return {key:row.key,signature:signature(row.option),name:row.option.flaw.name,trigger:tagDisplayName(row.option.tag),label:row.label}
+}
+
+export function liveFlaw(doc,entry){
+  return options(doc,false).find(option=>signature(option)===entry.signature)
+}
+
+export function confirmFlaw(doc,option,entry,validate){
+  return record(doc,option,entry.key,entry.label,validate,false)
+}
+
 const confirming=new Set()
 
 export function cardFlawEvents(message,roll,getHistory,complete){
@@ -87,23 +120,8 @@ export function cardFlawEvents(message,roll,getHistory,complete){
   host.dataset.sceneRecipients=''
   let revision=0,displayed
   async function candidates(){
-    const history=getHistory(), rows=[]
-    const results=history.filter(r=>effectIndex(message.id,r.key,roll)!==undefined)
-    const outcome=skillOutcome(roll,results,complete())
-    const roller=globalThis.fromUuidSync(roll.roller)
-    if(roller?.isOwner && roll.flawUses?.length){
-      for(const option of options(roller,false)){
-        if(!matchesUse(tagId(option.tag),tagVariableValue(option.tag,'X'),roll,outcome))continue
-        if(roll.flawUses.includes(await stableId(signature(option))))rows.push({doc:roller,option,event:message.id,label:roll.skillName??roll.name})
-      }
-    }
-    for(const {doc,info,key} of results){
-      if(!doc?.isOwner || !info?.incomingFlaws?.length)continue
-      for(const option of options(doc,false)){
-        if(info.incomingFlaws.includes(signature(option)))rows.push({doc,option,event:key,label:roll.effects[effectIndex(message.id,key,roll)].label})
-      }
-    }
-    for(const row of rows)row.key=row.event+'_flaw_'+await stableId(row.option.tag.id)
+    const history=getHistory()
+    const rows=await matchingFlawEvents(message,roll,history,complete())
     return {rows:rows.filter(r=>!r.doc.getFlag('mutts','appliedCards')?.[r.key]),history}
   }
   async function render(){

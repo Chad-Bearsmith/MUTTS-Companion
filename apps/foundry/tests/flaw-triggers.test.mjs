@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {effectIndex,matchesIncoming,matchesUse,skillOutcome} from '../src/flaw-triggers.js'
+import {flawCardEntries,effectIndex,matchesIncoming,matchesUse,skillOutcome} from '../src/flaw-triggers.js'
 
 // SRD, Flaw Tags, and Skill Rules → Final Degrees of Success.
 test('5 On Damage belongs only to the recipient of successfully resolved Damage, including success at zero',()=>{
@@ -35,4 +35,12 @@ test('Flaw and follow-up receipts never become new primary effect occurrences',(
   assert.equal(effectIndex('card','card_0',roll),0)
   assert.equal(effectIndex('card','card_1_1234567890abcdef',roll),1)
   for(const key of ['card_0_flaw_1234567890abcdef','card_0_event','card_1_1234567890abcdef_flaw_1234567890abcdef','card_22','other_0'])assert.equal(effectIndex('card',key,roll),undefined)
+})
+
+test('A grouped Flaw card keeps confirmed rows, drops ineligible pending rows and adds a later occurrence once',()=>{
+  const old=['resolved','stale','still pending'].map(key=>({key}))
+  const recent=[{key:'still pending',label:'Piercing Damage'},{key:'later'},{key:'later'}]
+  const rows=flawCardEntries(old,recent,key=>key==='resolved')
+  assert.deepEqual(rows,[old[0],recent[0],recent[1]])
+  assert.deepEqual(flawCardEntries(rows,recent,key=>key==='resolved'),rows)
 })

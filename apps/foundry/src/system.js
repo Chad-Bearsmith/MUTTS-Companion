@@ -1,4 +1,5 @@
 import {registerRecipientRequests} from './recipient-request.js'
+import {registerFlawCards} from './flaw-cards.js'
 import {registerCardPrompts} from './card-prompt.js'
 import { registerSrd } from './srd.js'
 import { actorBar, registerTokenBars } from './token-bars.js'
@@ -77,6 +78,7 @@ Hooks.once('init', () => {
   registerTurns()
   registerEnemyDefeat()
   registerDeployment()
+  registerFlawCards()
   registerCardPrompts()
   registerRecipientRequests()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {

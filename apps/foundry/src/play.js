@@ -407,7 +407,7 @@ export function registerCards() {
       const card=el('article');card.className='mutts-chat'
       card.append(el('strong',restriction.name),el('h3',restriction.title),el('p',restriction.printed.join(' · ')),costSection(message,restriction))
       const summon=message.getFlag('mutts','summon')
-      if(summon)card.append(rollFlawEvents(message,summon,card))
+      if(summon && !message.getFlag('mutts','groupFlaws'))card.append(rollFlawEvents(message,summon,card))
       content.replaceChildren(card)
     }
     const task=promptData(message,'effectTask')
@@ -474,7 +474,7 @@ export function registerCards() {
         })
         card.append(pane)
       }
-      card.append(rollFlawEvents(message,r,card))
+      if(!message.getFlag('mutts','groupFlaws'))card.append(rollFlawEvents(message,r,card))
       normalizeNumbers(card)
       content.replaceChildren(card)
     } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))
