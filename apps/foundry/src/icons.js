@@ -1,6 +1,7 @@
 const paths = {
   combat:'M13 2 4 14h7l-1 8 10-13h-8z', expertise:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
   independent:'M4 5h7v7H4z M13 13h7v7h-7z M7 12v5h6', flaws:'m13 2-4 8 5 3-4 9 M4 3h16v18H4z', effects:'m12 2 2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z',
+  trash:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',
   build:'m3 19 1-5L16 2l5 5L9 19l-6 1z M13 5l5 5', details:'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h7',
   health:'M12 21 3 12C-2 4 7 0 12 7c5-7 14-3 9 5z', stamina:'M2 13h5l3-9 4 16 3-8h5',
   chevron:'m9 5 7 7-7 7', die:'m12 2 10 7-3 10-7 3-8-4L2 8z M2 8l10 2 10-1 M12 10v12',

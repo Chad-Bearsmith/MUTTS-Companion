@@ -1,3 +1,4 @@
+import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, packLockKey, tagCategories } from '@mutts/core/domain/sheet'
 import { canUseTagDefinition, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -21,9 +22,9 @@ function sortedDefinitions(options, categories) {
   return sortedTags(options, categories, option => option.def.label, option => option.def.category)
 }
 
-export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
+export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=false) {
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
-  const available = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
+  const catalog = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
   const unit = entry.function ? 'BP' : 'FP'
   const rows = new Map()
   let lines = []
@@ -183,11 +184,13 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable) {
   }
   function library(){
     heading.append(button('Close Tag Selection',()=>switchTo('tags')))
+    const available=catalog.filter(({def})=>!entry.function || buildTagChoice(def,entry.function,entry.tags,subordinate))
+    const availableCategories=categories.filter(category=>available.some(({def})=>def.category===category))
     const filters=el('div');filters.className='builder-filters'
     const search=field(filters,'Search Tags',ui.search??'','search')
     search.placeholder='Name or Rule Text'
-    const filter=choose(filters,'Category',[['','All Categories'],...categories.map(c=>[c,c])])
-    filter.value=categories.includes(ui.filter)?ui.filter:''
+    const filter=choose(filters,'Category',[['','All Categories'],...availableCategories.map(c=>[c,c])])
+    filter.value=availableCategories.includes(ui.filter)?ui.filter:''
     const results=el('div');results.className='builder-options'
     const custom=button('+ Custom Tag',()=>switchTo('custom'))
     custom.className='builder-link'

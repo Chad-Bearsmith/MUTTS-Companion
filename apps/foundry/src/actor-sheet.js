@@ -49,7 +49,7 @@ export function actorSheetClass(importButton,exportFile) {
       view.showDowntime=this.isEditable && actor.type==='character'
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
-      bindBuild(this,root,view.buildView,{edit:(type,id)=>{
+      bindBuild(this,root,view.buildView,{remove:id=>actor.items.get(id,{strict:true}).sheet.removeEntry(),edit:(type,id)=>{
         if(id) {
           const item=actor.items.get(id)
           if(!item) throw new Error('This Item has been removed.')

@@ -11,7 +11,7 @@
       <label>Name<input type="text" data-key="name" value="{{entry.name}}" required></label>
       {{#if functions}}<label>Function Tag<select data-function>{{#each functions}}<option>{{this}}</option>{{/each}}</select></label>{{/if}}
       <label class="full">Description<textarea data-key="description" rows="2">{{entry.description}}</textarea></label>
-      <div data-remove-item></div>
+      <div data-transfer></div>
     </div>
     <div class="builder-metrics">
       <div>
@@ -31,5 +31,5 @@
     <section data-tags></section>
     <section data-independent-build></section>
   </main>
-  <footer><span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
+  <footer>{{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}<span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
 </div>

@@ -49,7 +49,7 @@ function enqueue(doc,run) {
   return job
 }
 
-export function bindBuild(app,root,view,{edit,markOwner}) {
+export function bindBuild(app,root,view,{edit,remove,markOwner}) {
   const doc=app.document
   const build=root.querySelector('.build-study')
   const state=app.buildState ??= {list:'Skills',search:''}
@@ -83,6 +83,11 @@ export function bindBuild(app,root,view,{edit,markOwner}) {
     build.addEventListener('click',async e=>{
       const b=e.target.closest('button')
       if(b?.dataset.ledger){state.list=b.dataset.ledger;state.search='';sync()}
+      if(b?.dataset.buildRemove && app.isEditable){
+        b.disabled=true
+        try {await remove(b.dataset.buildRemove)} catch(error){globalThis.ui.notifications.error(error.message)}
+        finally {b.disabled=false}
+      }
       if(b?.dataset.buildEdit || b?.hasAttribute('data-build-add') && app.isEditable) {
         b.disabled=true
         try {await edit(state.list==='Skills'?'skill':'flaw',b.dataset.buildEdit)} catch(error){globalThis.ui.notifications.error(error.message)}

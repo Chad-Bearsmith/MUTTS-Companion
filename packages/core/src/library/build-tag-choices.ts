@@ -1,7 +1,7 @@
-import { categoryOrder, type ManualTag, type SkillFunction } from '@mutts/core/domain/sheet'
-import { requiredTags } from '@mutts/core/library/core-build-rules'
-import { requiredFunctions } from '@mutts/core/library/build-warnings'
-import type { ReferenceTag } from '@mutts/core/library/reference'
+import { categoryOrder, type ManualTag, type SkillFunction } from '../domain/sheet.ts'
+import { requiredTags } from './core-build-rules.ts'
+import { requiredFunctions } from './build-warnings.ts'
+import type { ReferenceTag } from './reference.ts'
 
 // Skill Rules → Passive Skills. Only continuous effects, ownership and activation
 // restrictions apply directly. X Activation's nested cost uses its own picker.

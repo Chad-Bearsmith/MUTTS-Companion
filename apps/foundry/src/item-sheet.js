@@ -64,6 +64,49 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     return this.openBuilder(child.id)
   }
 
+  async removeEntry(childId=null) {
+    const item=this.document
+    const permitted=()=>!this.creating && this.isEditable && item.canUserModify(globalThis.game.user,childId?'update':'delete')
+    if(!permitted())throw new Error('You do not have permission to remove this entry.')
+    const root=readItem(item).entry
+    const group=childId && ['skills','flaws'].find(key=>root.entity?.[key]?.some(e=>e.id===childId))
+    const entry=childId?root.entity?.[group]?.find(e=>e.id===childId):root
+    if(!entry)throw new Error('This entry has already been removed.')
+    const action=entry.function?'Remove Skill':'Remove Flaw'
+    const message=entry.function==='Independent'
+      ? 'Removing this Independent Skill also removes all of its subordinate Skills and Flaws.'
+      : 'This permanently removes the selected '+(entry.function?'Skill.':'Flaw.')
+    if(!await confirmPrompt(action+' · '+entry.name,childId?root.name:item.actor?.name,message,action))return
+    if(!permitted())throw new Error('You do not have permission to remove this entry.')
+    const latest=readItem(item).entry
+    const target=childId?latest.entity?.[group]?.find(e=>e.id===childId):latest
+    if(JSON.stringify(entry)!==JSON.stringify(target))throw new Error('The entry changed. Review it before removing it.')
+    if(!childId)return item.delete()
+
+    // Children share a portable record. Preserve sibling entries and unrelated session changes.
+    const stored=JSON.parse(item.system.portable)
+    const omit=parent=>{
+      if(parent?.entity?.[group])parent.entity[group]=parent.entity[group].filter(e=>e.id!==childId)
+    }
+    omit(stored.entry)
+    const state=stored.session?.state
+    if(state){
+      state.improvement=state.improvement.filter(mark=>mark.skillId!==childId)
+      state.trackers=state.trackers.filter(t=>t.skillId!==childId || (!t.automatic && t.id!==childId))
+    }
+    await item.update({'system.portable':JSON.stringify(stored)})
+    if(this.dirty){
+      const original=JSON.parse(this.original)
+      omit(original)
+      omit(this.draft)
+      this.original=JSON.stringify(original)
+      this.dirty=JSON.stringify(this.draft)!==this.original
+    }
+    this.editorStates.delete(childId)
+    if(this.childId===childId){this.childId=null;this.editRoot=!item.actor || this.dirty}
+    await this.render()
+  }
+
   openPlay() {
     const leavingEditor=this.editRoot || Boolean(this.childId)
     if(leavingEditor)this.page='Combat'
@@ -91,6 +134,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if (!this.dirty) {
       this.draft = globalThis.structuredClone(entry)
       this.original = JSON.stringify(entry)
+      if(this.childId && ![...(entry.entity?.skills??[]),...(entry.entity?.flaws??[])].some(e=>e.id===this.childId)){
+        this.childId=null
+        this.editRoot=false
+      }
     }
     const independent = entry.function === 'Independent'
     const playable = independent && item.actor
@@ -138,6 +185,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     })
     if(playable) bindPlaySheet(this,root)
     bindBuild(this,root,buildView,{markOwner:id=>id===entry.id || shared.some(s=>s.id===id) ? item.actor : item,
+      remove:id=>this.removeEntry(id),
       edit:(type,id)=>id ? this.openBuilder(id) : this.isEditable && this.addChild(type)})
     const sync = () => {
       for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
@@ -203,8 +251,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const editable = this.isEditable
     const ui = this.editorStates.get(entry.id) ?? {info:this.creating || !entry.name || entry.name==='New Skill' || entry.name==='New Flaw',cost:false}
     this.editorStates.set(entry.id,ui)
+    const savedChild=child && JSON.parse(this.original).entity?.[entry.function?'skills':'flaws']?.some(s=>s.id===entry.id)
+    const removable=editable && !this.creating && (!child || savedChild) &&
+      this.document.canUserModify(globalThis.game.user,child?'update':'delete')
     const parent = await sheetElement('builder',{
-      entry,editable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
+      entry,editable,removable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
       parentName:child ? root.name : root.function==='Independent' && this.document.actor && !this.creating ? 'Independent Build' : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
       functions:entry.function && skillFunctions.filter(fn => !child || fn !== 'Independent'),
@@ -289,7 +340,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
     }
     const bindings = skillTargets(root.entity?.skills ?? backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined)
-    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable)
+    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
     if (entry.function === 'Independent') {
       const sub = find('[data-independent-build]')
       entry.entity ??= emptyIndependentBuild()
@@ -316,11 +367,14 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }))
     }
     if(this.document.actor && editable && !this.creating && hasRule(entry,'reward-unique.transferable')){
-      find('[data-remove-item]').append(button('Transfer Skill',()=>transferDialog(entry===root?this.document.actor:this.document,entry.id)))
+      find('[data-transfer]').append(button('Transfer Skill',()=>transferDialog(entry===root?this.document.actor:this.document,entry.id)))
     }
-    if (entry === root && this.document.actor && editable && !this.creating) find('[data-remove-item]').append(button('Remove Item',async()=>{
-      if (await confirmPrompt('Remove '+this.document.name+'?',this.document.actor?.name,'This removes the Item and any subordinate Skills and Flaws.','Remove Item')) await this.document.delete()
-    }))
+    const remove=find('[data-remove-entry]')
+    if(remove)remove.onclick=async()=>{
+      remove.disabled=true
+      try {await this.removeEntry(child?entry.id:null)} catch(error){globalThis.ui.notifications.error(error.message)}
+      finally {remove.disabled=false}
+    }
     if(!editable)for(const control of parent.querySelectorAll('input,textarea,select'))control.disabled=true
     const cancel=find('[data-cancel]')
     if(cancel)cancel.onclick=async()=>{

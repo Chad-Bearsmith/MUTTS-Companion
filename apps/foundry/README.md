@@ -86,7 +86,7 @@ For a new public version, update the package and manifest versions and the manif
 
 ## Characters and Items
 
-Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws.
+Create a Character or Enemy from the Actors directory. Enter Health and Stamina BP and optionally choose a creation package or enemy profile. Add a Skill or Flaw, open its Item sheet and save its values. The sheet displays shared cost calculations and base Skill Totals or Static Magnitudes. The Tag picker uses the same Skill prerequisites as Companion. For example, adding Attack makes Damage Tags available. Choose an official Tag to add it to the draft. Edit its bindings or remove it before saving. Use the Tag controls to edit custom Tags and Flaw Banes. Open an Independent’s Build tab to manage its subordinate Skills and Flaws. To remove a saved entry, use the trash icon beside Edit in the Build tab or choose **Remove Skill** or **Remove Flaw** at the bottom left of its editor. The confirmation names the entry and identifies when an Independent and its subordinate entries will be removed together.
 
 ## Exchange a Companion library
 
