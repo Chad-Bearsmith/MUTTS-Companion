@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {activeTurn,awardKey,cleanupParticipants,rememberDefeatedParticipants,requireTurn} from '../src/turns.js'
+import {activeTurn,awardKey,cleanupParticipants,rememberDefeatedParticipants,registerTurns,requireTurn} from '../src/turns.js'
+import {registerInitiative} from '../src/initiative.js'
 import {newActor} from '../src/exchange.ts'
 
 test('Combat Rules · Deployment, granted Surprise turns, normal rounds, and stale AP reminders',t=>{
@@ -122,4 +123,29 @@ test('Damage & Defeat · removed participants belong to their encounter and clea
   assert.deepEqual(cleanupParticipants({...combat, getFlag:() => ({})}), [])
   docs.delete(synthetic.uuid)
   assert.deepEqual(cleanupParticipants(combat), [])
+})
+
+test('Defeated participant flags are written by a GM after a player removes a combatant',async t=>{
+  const saved={game:globalThis.game,Hooks:globalThis.Hooks,CONFIG:globalThis.CONFIG,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,saved))
+  const gm={id:'gm',isGM:true,isActiveGM:true}, player={id:'player'}, game={user:player,users:new Map([['gm',gm],['player',player]])}
+  const hooks={},writes=[]
+  const combat={started:true,combatants:[],update:changes=>writes.push([game.user.id,changes])}
+  const actor={uuid:'Actor.guard'}
+  const member={parent:combat,id:'guard',isDefeated:true,actor}
+  const CONFIG={Combat:{documentClass:class {}},Combatant:{documentClass:class {static _preDeleteOperation(){}}}}
+  Object.assign(globalThis,{game,Hooks:{on:(key,fn)=>hooks[key]=fn},CONFIG,fromUuidSync:()=>actor})
+  registerInitiative()
+  registerTurns()
+  const before=user=>CONFIG.Combatant.documentClass._preDeleteOperation([member],{parent:combat},user)
+  await before(player)
+  await hooks.deleteCombatant(member,{},player.id)
+  assert.deepEqual(writes,[])
+  game.user=gm
+  await hooks.deleteCombatant(member,{},player.id)
+  assert.deepEqual(writes,[['gm',{'flags.mutts.defeatedParticipants.guard':actor.uuid}]])
+  // GM-initiated removals retain the pre-delete snapshot without a duplicate post-delete write.
+  await before(gm)
+  await hooks.deleteCombatant(member,{},gm.id)
+  assert.equal(writes.length,2)
 })

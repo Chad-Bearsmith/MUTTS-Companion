@@ -325,8 +325,10 @@ export function registerTurns(){
       await releaseControlled(combat,actor,'defeat')
   })
   Hooks.on('deleteCombat', reviewCombatEnd)
-  Hooks.on('deleteCombatant',async c=>{
+  Hooks.on('deleteCombatant',async (c,_options,userId)=>{
     if(game.user.isActiveGM && c.parent?.started && c.actor){
+      // Player removals cannot write bookkeeping flags on the parent Combat.
+      if (!game.users.get(userId)?.isGM) await rememberDefeatedParticipants(c.parent,[c])
       const doc=globalThis.fromUuidSync(c.token?.getFlag('mutts','independentItem')??c.actor.uuid)
       if(doc)await releaseControlled(c.parent,doc,'removed')
     }

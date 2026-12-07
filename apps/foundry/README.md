@@ -169,6 +169,8 @@ The Effects tab checks named conditions, Wounded, Defeated, and inclusive Over/U
 
 Choose **Start Combat** in the tracker. Round 1 is Deployment. Answer **No** to begin Normal rounds in Round 2. Answer **Yes** and select the combatants granted a Surprise turn to begin Normal rounds in Round 3. The tracker remembers the schedule when reloading or rewinding. A combatant without a Surprise turn can still react.
 
+When a player ends the final Deployment turn, the active GM’s client checks the entire encounter for unused [Deployment] Skills. If none remain, the turn advances immediately. Otherwise, owners can use or pass their Skills, and the GM chooses when to continue. If the GM is offline, Deployment stays open until a GM returns.
+
 The active player owner receives **Roll Stamina for AP**. An Enemy or a character without an online owner prompts the active GM. The roll card lets the recipient review the award and apply it once. During that turn the sheet offers the same **Turn Action Points** roll, alongside ordinary Stamina checks. Independents act on their parent’s turn.
 
 When the outgoing combatant has excess AP, the owner can review the balance, threshold and excess, then choose **Remove** or **Later**. The turn card remains available in chat after closing the prompt. A new turn for the same combatant expires the prior reminder. Rewinding the tracker preserves existing receipts.

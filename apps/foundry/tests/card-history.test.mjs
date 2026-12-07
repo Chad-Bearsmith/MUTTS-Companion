@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {historyEntry} from '../src/card-history.js'
-import {appliedReceipt} from '../src/card-receipt.js'
+import {historyEntry,registerCardHistory} from '../src/card-history.js'
+import {appliedReceipt,commitReceipt} from '../src/card-receipt.js'
 
 test('A private recipient leaves only an application marker on the originating message', t=>{
   const saved={game:globalThis.game,CONST:globalThis.CONST}
@@ -25,4 +25,34 @@ test('An unlinked token does not inherit a completed application from its base A
   assert.equal(appliedReceipt(token,'roll_0'),true)
   delete flags.cardReceipts.roll_0
   assert.equal(appliedReceipt(token,'roll_0'),true,'older saves retain their duplicate guard')
+})
+
+test('A restricted chat flag cannot reject an owned recipient update; the active GM indexes the receipt',async t=>{
+  const saved={game:globalThis.game,CONST:globalThis.CONST,Hooks:globalThis.Hooks,foundry:globalThis.foundry}
+  t.after(()=>Object.assign(globalThis,saved))
+  const gm={id:'gm',isActiveGM:true,isGM:true}, player={id:'player'}
+  const users=[gm,player]
+  users.activeGM=gm
+  users.get=id=>users.find(user=>user.id===id)
+  const game={user:player,users,messages:new Map()}, receipts={}, archive=[], hooks={}
+  const actor={uuid:'Actor.a',id:'a',name:'A',documentName:'Actor',effects:new Map(),isOwner:true,
+    getFlag:(_,key)=>key==='cardReceipts'?receipts:undefined}
+  const message={id:'roll',documentName:'ChatMessage',getFlag:()=>undefined,
+    canUserModify:(user,action,changes)=>action==='update' && (!changes?.flags || user===gm),
+    update:changes=>archive.push(changes)}
+  game.messages.set(message.id,message)
+  Object.assign(globalThis,{game,CONST:{DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3}},Hooks:{on:(name,fn)=>hooks[name]=fn},
+    foundry:{utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch:async operations=>{
+      assert.equal(operations.some(op=>op.documentName==='ChatMessage'),false)
+      const op=operations.find(op=>op.documentName==='Actor')
+      receipts.roll_0=op.updates[0]['flags.mutts.cardReceipts.roll_0']
+    }}}})
+  registerCardHistory()
+  await commitReceipt(actor,'roll_0','Apply Damage',()=>({changes:{}}))
+  const change={flags:{mutts:{cardReceipts:receipts}}}
+  await hooks.updateActor(actor,change,{},player.id)
+  assert.deepEqual(archive,[])
+  game.user=gm
+  await hooks.updateActor(actor,change,{},player.id)
+  assert.deepEqual(archive,[{flags:{mutts:{history:{[receipts.roll_0.transaction]:{key:'roll_0'}}}}}])
 })

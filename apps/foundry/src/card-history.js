@@ -7,6 +7,10 @@ export function historyEntry(doc,key,record){
   return {key,...(publicValues && {name:record.name,label:record.label,details:record.details,review:record.review})}
 }
 
+export function historyUpdate(doc,key,record){
+  return {flags:{mutts:{history:{[record.transaction]:historyEntry(doc,key,record)}}}}
+}
+
 // A scene token can disappear while its chat card remains. Keep a copy on its base
 // Actor only when both documents have the same access policy.
 export function historyOwner(doc){
@@ -25,9 +29,10 @@ export function registerCardHistory(){
     for(const [key,record] of Object.entries(records)){
       const message=game.messages.get(key.split('_')[0])
       if(!message || !record?.transaction || message.getFlag('mutts','history')?.[record.transaction])continue
-      if(message.canUserModify(game.users.get(userId),'update'))continue
       if(!(game.user.isActiveGM || (!game.users.activeGM && message.isAuthor)))continue
-      await message.update({['flags.mutts.history.'+record.transaction]:historyEntry(doc,key,record)},{notify:false})
+      const changes=historyUpdate(doc,key,record), author=game.users.get(userId)
+      if(author && message.canUserModify(author,'update',changes))continue
+      if(message.canUserModify(game.user,'update',changes))await message.update(changes,{notify:false})
     }
   }
   Hooks.on('updateActor',archive)

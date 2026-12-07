@@ -1,4 +1,4 @@
-import {historyEntry,historyOwner} from './card-history.js'
+import {historyOwner,historyUpdate} from './card-history.js'
 import { documentUpdate } from './cleanup.js'
 
 export async function stableId(key){
@@ -58,8 +58,10 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   const message=globalThis.game.messages.get(key.split('_')[0])
   const owner=message && historyOwner(doc)
   if(owner)operations.push(documentUpdate(owner,{['flags.mutts.tokenHistory.'+transaction]:{key,...record}}))
-  if(message?.canUserModify(globalThis.game.user,'update'))
-    operations.push(documentUpdate(message,{['flags.mutts.history.'+transaction]:historyEntry(doc,key,record)}))
+  if(message){
+    const history=historyUpdate(doc,key,record)
+    if(message.canUserModify(globalThis.game.user,'update',history))operations.push(documentUpdate(message,history))
+  }
   await globalThis.foundry.documents.modifyBatch([...guard.operations,documentUpdate(doc,update),...operations])
   if(doc.getFlag('mutts','cardReceipts')?.[key]?.transaction!==transaction)throw new Error('The application was not committed. Review the current values.')
 }

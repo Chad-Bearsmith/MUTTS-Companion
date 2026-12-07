@@ -13,6 +13,8 @@ import {phaseAt} from './combat-phases.js'
 
 const panels = new Map()
 const opening = new Map()
+const advancing = new WeakMap()
+const reviewQuery = 'mutts.reviewDeployment'
 const state = combat => combat.getFlag('mutts','deploymentReview')
 const inDeployment = combat => combat.started && phaseAt(combat,combat.round).mode === 'deployment'
 const eligible = skill => skill.function === 'Action' && skill.tags.some(t => findLinkedTag(reference,t)?.id === 'unique.deployment')
@@ -155,23 +157,90 @@ async function refresh(combat,force=false) {
   }
 }
 
-export async function reviewDeployment(combat) {
-  if (!globalThis.game.user.isGM || !inDeployment(combat) || state(combat)==='complete') return false
+function sameTurn(combat,step) {
+  return inDeployment(combat) && combat.round===step.round && combat.turn===step.turn && combat.combatant?.id===step.combatant
+}
+
+function currentStep(combat) {
+  return {combat:combat.id,round:combat.round,turn:combat.turn,combatant:combat.combatant?.id}
+}
+
+// Only a GM can see all outstanding uses, including those belonging to hidden combatants.
+async function reviewAsGM(combat,step) {
   if (!opening.has(combat.id)) opening.set(combat.id,(async () => {
     if (state(combat)!=='open') {
-      if (!(await remaining(combat)).length) return false
+      const rows=await remaining(combat)
+      if (!sameTurn(combat,step) || state(combat)==='complete') return 'stale'
+      if (!rows.length) return 'clear'
       await combat.setFlag('mutts','deploymentReview','open')
     }
     await refresh(combat,true)
-    return true
+    return 'open'
   })().finally(() => opening.delete(combat.id)))
   return opening.get(combat.id)
 }
 
+function finalOwnedTurn(combat,user) {
+  return combat.combatant?.actor?.testUserPermission(user,'OWNER') &&
+    combat.turns.slice(combat.turn+1).every(c=>combat.settings.skipDefeated && c.isDefeated)
+}
+
+async function handleReviewRequest(step,{user}) {
+  const {game}=globalThis
+  const combat=game.combats.get(step?.combat)
+  if (!game.user.isActiveGM || !user?.active || !combat || !sameTurn(combat,step) ||
+      !finalOwnedTurn(combat,user) || state(combat)==='complete') return 'stale'
+  return reviewAsGM(combat,step)
+}
+
+async function requestPlayerReview(combat,step) {
+  const {game,ui}=globalThis
+  if (!finalOwnedTurn(combat,game.user)) return false
+  const gm=game.users.activeGM
+  if (!gm) {
+    ui.notifications.warn('An active GM is needed to review the end of Deployment.')
+    return false
+  }
+  let result
+  try { result=await gm.query(reviewQuery,step) }
+  catch {
+    ui.notifications.warn('The Deployment review request did not finish. Try ending your turn again.')
+    return false
+  }
+  if (result==='open') {
+    ui.notifications.info('End of Deployment is awaiting GM review.')
+    if (sameTurn(combat,step)) await refresh(combat,true)
+  }
+  return result==='clear' && state(combat)!=='open' && gm.id===game.users.activeGM?.id && finalOwnedTurn(combat,game.user)
+}
+
+export function advanceDeploymentRound(combat,finish,advance) {
+  if (!inDeployment(combat) || state(combat)==='complete') return advance()
+  if (advancing.has(combat)) return advancing.get(combat)
+  const step=currentStep(combat)
+  const pending=(async () => {
+    if (globalThis.game.user.isGM) {
+      const confirmed=finish && state(combat)==='open'
+      if (!confirmed && await reviewAsGM(combat,step)!=='clear') return combat
+    } else if (!await requestPlayerReview(combat,step)) return combat
+    // Foundry checks the native round/turn update on the initiating client.
+    return sameTurn(combat,step) ? advance() : combat
+  })().finally(()=>advancing.delete(combat))
+  advancing.set(combat,pending)
+  return pending
+}
+
 export function registerDeployment() {
-  const {Hooks,game} = globalThis
+  const {Hooks,game,CONFIG} = globalThis
+  CONFIG.queries[reviewQuery]=handleReviewRequest
   Hooks.on('combatRound',(combat,data) => {
-    if (inDeployment(combat) && data.round>combat.round) data['flags.mutts.deploymentReview']='complete'
+    if (game.user.isGM && inDeployment(combat) && data.round>combat.round) data['flags.mutts.deploymentReview']='complete'
+  })
+  Hooks.on('combatTurnChange',async(combat,previous,next)=>{
+    if (game.user.isActiveGM && combat.started && previous?.round>0 && next?.round>previous.round &&
+        phaseAt(combat,previous.round).mode==='deployment' && state(combat)!=='complete') {
+      await combat.setFlag('mutts','deploymentReview','complete')
+    }
   })
   Hooks.on('updateCombat',(combat,change) => refresh(combat,change.flags?.mutts?.deploymentReview==='open'))
   Hooks.on('deleteCombat',combat => panels.get(combat.id)?.close())

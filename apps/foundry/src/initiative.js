@@ -1,5 +1,5 @@
 import { rememberDefeatedParticipants } from './turns.js'
-import { reviewDeployment } from './deployment.js'
+import { advanceDeploymentRound } from './deployment.js'
 import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
 import { initiativeScore } from './dice.ts'
@@ -124,8 +124,7 @@ export function registerInitiative() {
     startCombat(){return startWithSchedule(this,()=>super.startCombat())}
 
     async nextRound({finishDeployment = false} = {}) {
-      if (!finishDeployment && await reviewDeployment(this)) return this
-      return super.nextRound()
+      return advanceDeploymentRound(this,finishDeployment,()=>super.nextRound())
     }
 
     _sortCombatants(a,b) {
@@ -176,7 +175,7 @@ export function registerInitiative() {
     static async _preDeleteOperation(documents, operation, user) {
       const allowed = await super._preDeleteOperation(documents, operation, user)
       if (allowed === false) return false
-      await rememberDefeatedParticipants(operation.parent, documents)
+      if (user.isGM) await rememberDefeatedParticipants(operation.parent, documents)
     }
 
     async rollInitiative() {
