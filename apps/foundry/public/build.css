@@ -5,6 +5,8 @@
 .build-study .build-cap {justify-content:space-between;margin-bottom:10px}
 .build-study .build-cap h3 {margin:0}
 .build-study .build-cap select {width:auto;max-width:65%}
+.build-study .build-budget .build-cap {justify-content:flex-start}
+.build-study .build-budget .build-cap h3 {margin-right:auto}
 .build-pools {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
 .build-pools>div+div {border-left:1px solid var(--line);padding-left:12px}
 .budget-figure {color:var(--muted);font-size:12px}
