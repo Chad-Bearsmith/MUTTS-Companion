@@ -266,7 +266,7 @@ button:disabled {cursor:default;opacity:.56}
   padding:6px 10px;border:1px solid var(--line);border-radius:4px;color:var(--accent);background:var(--wash);font:600 14px/1.3 system-ui}
 .transfer-export button {position:relative}
 .transfer-export button::after {content:'';position:absolute;inset:-6px 0}
-.text-import .ledger-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.text-import .ledger-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
 .import-file h4,.import-preview {min-width:0;overflow-wrap:anywhere}
 .import-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.5rem}
 .import-row>input {appearance:none;display:grid;place-items:center;width:44px;height:44px;margin:0;border:0;background:transparent;cursor:pointer}
@@ -445,7 +445,7 @@ button:disabled {cursor:default;opacity:.56}
 .source-group .condition-card[data-group-source] {padding:0;margin:0;min-width:0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
 .source-group .condition-row {grid-template-columns:44px minmax(0,1fr);gap:0}
 .source-group .condition-row>.checkbox-row {margin:0;align-self:start}
-.source-group .condition-row>.sheet-item {min-width:0;background:transparent;border:0;border-radius:0}
+.source-group .effect-entry>.sheet-item {min-width:0;background:transparent;border:0;border-radius:0}
 .source-group .sheet-item>.source-summary {display:grid;grid-template-columns:.6rem minmax(0,1fr) auto;align-items:center;gap:.4rem;min-height:44px;padding:.3rem .75rem .3rem 0}
 .source-title strong {font:600 .9rem/1.3 system-ui;overflow-wrap:anywhere}
 .source-magnitude {font:600 1rem/1.3 system-ui}
@@ -511,3 +511,18 @@ button:disabled {cursor:default;opacity:.56}
 }
 .icon-action .sheet-icon {width:18px;height:18px;flex:none}
 :root .icon-action:focus-visible {outline:2px solid var(--metal);outline-offset:-3px}
+
+.effect-entry {position:relative;min-width:0}
+.effect-entry:has(.effect-header-actions)>.sheet-item>summary {min-height:50px;padding-inline-end:var(--effect-actions-space,50px);overflow-wrap:anywhere}
+.effect-entry:has(.effect-header-actions>button:nth-child(2)) {--effect-actions-space:98px}
+.effect-header-actions {position:absolute;inset:.18rem .18rem auto auto;display:flex;gap:.25rem}
+@supports (grid-template-rows:subgrid) and selector(details::details-content) {
+  .effect-entry:has(.effect-header-actions) {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}
+  .effect-entry:has(.effect-header-actions)>.sheet-item {grid-area:1/1/3/3;display:grid;grid-template:subgrid/subgrid}
+  .effect-entry:has(.effect-header-actions)>.sheet-item>summary {grid-area:1/1;padding-inline-end:.35rem;align-content:center}
+  .effect-entry:has(.effect-header-actions)>.sheet-item::details-content {grid-area:2/1/3/3;min-width:0}
+  .effect-header-actions {position:relative;inset:auto;grid-area:1/2;align-self:center;margin:.18rem;z-index:1}
+}
+.text-import,.text-import .import-file,.text-import .import-correction {min-width:0;grid-template-columns:minmax(0,1fr)}
+.import-file>.ledger-head h4 {flex:1 1 9rem;margin:0}
+.import-file-actions {display:flex;gap:.35rem;align-items:center;margin-inline-start:auto}

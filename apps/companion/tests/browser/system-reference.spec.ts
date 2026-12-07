@@ -312,11 +312,8 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(playSkills.getByText('Skill Total —', { exact: true })).toBeVisible()
   await expect(playSkills.getByText('Build Points 75', { exact: true })).toBeVisible()
   await expect(playSkills.getByText('A test of a limited Skill.', { exact: true })).toBeVisible()
-  await playSkills.getByText('Tag Rules', { exact: true }).click()
-  const tags = playSkills.getByRole('list', { name: 'Skill Tags', exact: true })
-  await expect(tags.getByText('[3 Charges] · N = 3', { exact: true })).toBeVisible()
-  await expect(tags.getByText('Restriction', { exact: true })).toBeVisible()
-  await expect(tags.getByText(/can only be used N time/)).toBeVisible()
+  await expect(playSkills.getByText('Tag Rules', { exact: true })).toHaveCount(0)
+  await expect(playSkills.locator('.tag-chips').getByText('[3 Charges]', { exact: true })).toBeVisible()
 
   const download = page.waitForEvent('download')
   await openSheetActions(page)
@@ -431,8 +428,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByText(/Variable Skill.*10 Uses/).click()
-  await page.getByText('Tag Rules', { exact: true }).filter({ visible: true }).click()
-  await expect(page.getByRole('list', { name: 'Skill Tags' }).getByText('[Remove Custom Boon] · X = Custom Boon')).toBeVisible()
+  await expect(page.locator('.tag-chips').getByText('[Remove Custom Boon]', { exact: true })).toBeVisible()
 })
 
 test('X Activation prices a nested Tag and keeps its binding after save', async ({ page, context }) => {

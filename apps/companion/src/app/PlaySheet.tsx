@@ -132,9 +132,8 @@ function ContextualTotal({ skill, base, state, label = 'Modifier context' }: { s
   </div>
 }
 
-function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
+function SkillDetails({ skill, values, modifiers, total, settings }: {
   skill: Skill
-  tags: ManualTag[]
   values: ReturnType<typeof skillBase>
   modifiers: ModifiedTotal
   total: string
@@ -151,10 +150,9 @@ function SkillDetails({ skill, tags, values, modifiers, total, settings }: {
         <ModifierNotes value={modifiers} />
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
-      tags: (label) => <TagRules tags={tags} label={label} listLabel="Skill Tags" />,
     }} defaults={(draw) => <>
       <div className="skill-fact-line">{draw('function')}{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
-      {draw('description')}{draw('tags')}
+      {draw('description')}
     </>} />
   </div>
 }
@@ -280,7 +278,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
                       <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={path + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
-                      <SkillDetails skill={skill} tags={tags} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
+                      <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">
                         {entryFields(skill.id)}
                         {!cost.result && (values.total !== null || values.magnitude !== null) &&

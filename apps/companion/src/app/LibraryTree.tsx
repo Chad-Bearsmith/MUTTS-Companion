@@ -328,11 +328,11 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
     <div className="inline-actions library-toolbar">
       {createButton}
       {draft ? <>
-        <ActionButton icon="SortAZ" label="Sort A–Z" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })} />
+        <ActionButton showLabel icon="SortAZ" label="Sort A–Z" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })} />
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { finishOrganizing(); setError('') }}>Cancel</button>
       </> : <>
-        <ActionButton icon="NewFolder" label="New Folder" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
+        <ActionButton showLabel icon="NewFolder" label="New Folder" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
           onClick={event => togglePrompt({ action: 'add' }, event.currentTarget)} />
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
           setMenu(null); setPrompt(null); setError(''); onOrganizingChange(true)

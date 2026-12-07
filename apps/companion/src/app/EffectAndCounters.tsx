@@ -68,8 +68,10 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
+function ConditionCard({ effect, editing, setEditing, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
   effect: Effect
+  editing: boolean
+  setEditing: (value: boolean) => void
   targets: Targets
   bindings: BindingOptions
   sources: readonly string[]
@@ -82,7 +84,8 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   grouped?: boolean
   arranged?: boolean
 }) {
-  const [editing, setEditing] = useState(false)
+  const details = useRef<HTMLDetailsElement>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
   const { kind } = effect
   const sourceName = effect.source || 'Unspecified source'
   const definition = coreConditions.conditions.find(({ id }) => id === conditionId(effect, conditionCatalogKey))
@@ -107,6 +110,15 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
       return next
     })
   }
+  // Unlinking can move this source to a different group and remount its card.
+  useEffect(() => {
+    if (editing && !effect.catalog && details.current) {
+      details.current.open = true
+      const target = nameInput.current ?? details.current.querySelector('summary')
+      target?.focus({ preventScroll: true })
+    }
+  }, [editing, effect.catalog])
+
   async function edit() {
     if (effect.catalog) {
       if (!await confirmAction('Unlink condition', 'Unlink this entry from the condition library to edit it manually?')) return
@@ -120,13 +132,14 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
         return manual
       })
     }
+    if (editing) details.current?.querySelector('summary')?.focus({ preventScroll: true })
     setEditing(!editing)
   }
   const views: FieldViews = {
     active: (label) => <Check label={`${label ?? 'Active'} · ${display}${grouped ? ' · ' + sourceName : ''}`} caption={label} checked={effect.active}
       onChange={(active) => update((item) => ({ ...item, active }))} />,
     name: (label) => !effect.catalog && (editing || (mode === 'build' && !!settings?.length)) && <label>{label ?? 'Name'}
-      <input key={effect.name} defaultValue={effect.name} onBlur={(event) => {
+      <input ref={nameInput} key={effect.name} defaultValue={effect.name} onBlur={(event) => {
         const name = event.target.value.trim()
         if (name && name !== effect.name) update((item) => ({ ...item, name }))
         else event.currentTarget.value = effect.name
@@ -175,38 +188,40 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
       <legend className="visually-hidden">{grouped ? display + ' · ' + sourceName : display}</legend>
       <div className={customOrder ? undefined : 'condition-row'}>
         {!customOrder && views.active?.()}
-        <details className="sheet-item">
-          {grouped && !summary ? <summary className="source-summary">
-            <span className="source-title"><strong>{sourceName}</strong>
-              <small>{effect.static ? 'Static' : 'Temporary'}{!isEffectActive(effect) && ' · Inactive'}</small></span>
-            <span className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</span>
-          </summary> : <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
-            <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
-          </summary>}
-          <div className="sheet-fields">
-            <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
-              defaults={(draw) => <>
-                <div className="sheet-grid play-grid effect-amounts">
-                  {draw('current')}{draw('baseline')}
-                </div>
-                {draw('keep')}{draw('name')}{draw('source')}{draw('variable')}{bindingNote}
-                {draw('affected')}{draw('confirmation')}{draw('modifier')}
-              </>} />
-            {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
-            {effect.automation && <p className="sheet-note">Modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
-              effect.automation.basis === 'fixed' ? 'Fixed amount' : 'Magnitude based'}</p>}
-            {!!settings?.length && bindingNote}
-            {entryFields}
-            {!effect.automatic && <div className="inline-actions">
-              {editing || effect.catalog
-                ? <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : 'Unlink to customize'}</button>
-                : <ActionButton icon="Build" label={`Edit ${kind} · ${sourceLabel}`} onClick={edit} />}
-              <ActionButton icon="Trash" label={`Remove ${kind} · ${sourceLabel}`} onClick={async () => {
-                if (await confirmAction('Remove ' + kind, `Remove ${display}${effect.source ? ' from ' + effect.source : ''}?`)) remove()
-              }} />
-            </div>}
-          </div>
-        </details>
+        <div className="effect-entry">
+          <details className="sheet-item" ref={details}>
+            {grouped && !summary ? <summary className="source-summary">
+              <span className="source-title"><strong>{sourceName}</strong>
+                <small>{effect.static ? 'Static' : 'Temporary'}{!isEffectActive(effect) && ' · Inactive'}</small></span>
+              <span className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</span>
+            </summary> : <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
+              <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
+            </summary>}
+            <div className="sheet-fields">
+              <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
+                defaults={(draw) => <>
+                  <div className="sheet-grid play-grid effect-amounts">
+                    {draw('current')}{draw('baseline')}
+                  </div>
+                  {draw('keep')}{draw('name')}{draw('source')}{draw('variable')}{bindingNote}
+                  {draw('affected')}{draw('confirmation')}{draw('modifier')}
+                </>} />
+              {(definition?.ruleText || effect.ruleText) && <p className="sheet-note">{definition?.ruleText || effect.ruleText}</p>}
+              {effect.automation && <p className="sheet-note">Modifier · {effect.automation.incoming ? 'Incoming Magnitude' :
+                effect.automation.basis === 'fixed' ? 'Fixed amount' : 'Magnitude based'}</p>}
+              {!!settings?.length && bindingNote}
+              {entryFields}
+              {!effect.automatic && (editing || effect.catalog) &&
+                <div className="inline-actions"><button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : 'Unlink'}</button></div>}
+            </div>
+          </details>
+          {!effect.automatic && <div className="effect-header-actions">
+            {!editing && !effect.catalog && <ActionButton icon="Build" label={`Edit ${kind} · ${sourceLabel}`} onClick={edit} />}
+            <ActionButton icon="Trash" label={`Remove ${kind} · ${sourceLabel}`} onClick={async () => {
+              if (await confirmAction('Remove ' + kind, `Remove ${display}${effect.source ? ' from ' + effect.source : ''}?`)) remove()
+            }} />
+          </div>}
+        </div>
       </div>
     </fieldset>
   )
@@ -355,6 +370,10 @@ export function Conditions({ canAdd, state, edit, targets, bindings, sources, ki
   kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
 }) {
   const [adding, setAdding] = useState(false)
+  const [editedSources, setEditedSources] = useState<string[]>([])
+  function editSource(id: string, value: boolean) {
+    setEditedSources(ids => value ? [...ids, id] : ids.filter(source => source !== id))
+  }
   const promptId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   function closePrompt() {
@@ -397,9 +416,13 @@ export function Conditions({ canAdd, state, edit, targets, bindings, sources, ki
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1
       const rows = group.entries.filter(list.contains).map(effect => <ConditionCard key={effect.id} grouped={grouped} effect={effect}
+        editing={editedSources.includes(effect.id)} setEditing={value => editSource(effect.id, value)}
         targets={targets} bindings={bindings} sources={sources} mode="play"
-        update={change => update(effect.id, change)} remove={() => edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))} />)
-      if (!grouped) return <div className="effect-group" key={group.key}>{rows}</div>
+        update={change => update(effect.id, change)} remove={() => {
+          editSource(effect.id, false)
+          edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))
+        }} />)
+      if (!grouped) return <div className="effect-group" key={group.entries[0].id}>{rows}</div>
       const active = group.entries.filter(isEffectActive).length
       return <details className="source-group" key={group.key} open>
         <summary className="source-group-head">

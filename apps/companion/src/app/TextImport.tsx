@@ -145,14 +145,20 @@ export function TextImport({ onImport }: TextImportProps) {
           focusFile.current = null
           heading.focus()
         }
-      }}>{file.name}</h4><ActionButton icon="Close" disabled={busy} label={'Remove ' + file.name} onClick={() => {
-          if (reviewing === file.id) setReviewing(null)
-          focusFile.current = (files[index + 1] ?? files[index - 1])?.id ?? null
-          if (!focusFile.current) document.getElementById('txt-files')?.focus({ preventScroll: true })
-          setFiles(current => current.filter(f => f.id !== file.id))
-        }} /></header>
+      }}>{file.name}</h4>
+        <div className="import-file-actions">
+          {reviewing !== file.id && file.source.some(line => line.trim()) && <button type="button" className="secondary-button"
+            disabled={busy || !!reviewing} onClick={() => setReviewing(file.id)}>Review Lines</button>}
+          <ActionButton icon="Close" disabled={busy} label={'Remove ' + file.name} onClick={() => {
+            if (reviewing === file.id) setReviewing(null)
+            focusFile.current = (files[index + 1] ?? files[index - 1])?.id ?? null
+            if (!focusFile.current) document.getElementById('txt-files')?.focus({ preventScroll: true })
+            setFiles(current => current.filter(f => f.id !== file.id))
+          }} />
+        </div>
+      </header>
       {file.messages.map((message, i) => <p className="notice" key={i}>{message}</p>)}
-      {file.source.some(line => line.trim()) && (reviewing === file.id ? <TextLineReview source={file.source} choices={file.choices}
+      {reviewing === file.id && <TextLineReview source={file.source} choices={file.choices}
         first={file.firstReview} readings={file.readings}
         onClose={() => setReviewing(null)} onApply={(line, choice) => {
           const choices = { ...file.choices }
@@ -162,7 +168,7 @@ export function TextImport({ onImport }: TextImportProps) {
           for (const draft of next.sheets) draft.id = file.sheets.find(s => s.startLine === draft.startLine)?.id ?? draft.id
           setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
           setReviewing(null)
-        }} /> : <button type="button" className="secondary-button" disabled={busy || !!reviewing} onClick={() => setReviewing(file.id)}>Review Lines</button>)}
+        }} />}
       {!!file.sheets.length && <><label>Sheet Type<select value={file.type} disabled={busy} onChange={e => {
         const type = e.currentTarget.value
         if (type === '' || type === 'character' || type === 'enemy') setFiles(current => current.map(f => f.id === file.id ? { ...f, type } : f))

@@ -402,6 +402,13 @@ test('each matching source can be adjusted individually offline', async ({ page,
     await form.getByRole('button', { name: 'Add Bane' }).click()
   }
   await expect(page.locator('.source-group-head')).toContainText('2 sources · 2 active')
+  const coldRemove = page.getByRole('button', { name: 'Remove Bane · Fatigue · Cold' })
+  await coldRemove.click()
+  const removal = page.getByRole('dialog', { name: 'Remove Bane' })
+  await expect(removal).toContainText('from Cold')
+  await removal.getByRole('button', { name: 'Cancel' }).click()
+  await expect(coldRemove).toBeFocused()
+  await expect(page.locator('.source-group-head button')).toHaveCount(0)
   await expect(page.locator('.source-total')).toHaveText('5Effective Magnitude')
   await expect(page.getByText('Reduce matching sources')).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Show effects' })).toHaveCount(0)

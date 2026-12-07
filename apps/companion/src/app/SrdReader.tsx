@@ -185,7 +185,7 @@ export default function SrdReader({ hash }: { hash: string }) {
     <div className="srd-tools desktop-inset">
       <span><SheetIcon name="Expertise" /> Rulebook</span>
       <button className="srd-menu" onClick={() => setPanel('contents')}><SheetIcon name="Library" /> Contents</button>
-      <ActionButton icon="Search" label="Search Rules" onClick={() => setPanel('search')} />
+      <ActionButton showLabel icon="Search" label="Search Rules" onClick={() => setPanel('search')} />
     </div>
     <div className="srd-spread">
       <aside className="srd-outline"><h2>Contents</h2>{outline}</aside>
