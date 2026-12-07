@@ -53,8 +53,6 @@
 .entry-stat small,.budget-pools small {font:normal .75rem/1.3 system-ui;color:var(--muted)}
 .tag-chips {display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .tag-chips small {font:normal .74rem/1.4 system-ui;color:var(--muted)}
-.tag-chips .function-tag {padding-inline:.3rem;border-radius:4px;background:#efdfbf;color:#603e11;font-weight:700}
-:root[data-theme=dark] .tag-chips .function-tag {background:#483c2c;color:#f4d7a6}
 .build-ledger-tools,.budget-pools>div,.session-dialog form,.award-row>span {display:grid;gap:.35rem}
 .budget-pools {display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr));gap:.65rem}
 .budget-pools>div {border-left:2px solid var(--line);padding-left:.5rem}
