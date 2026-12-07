@@ -40,6 +40,19 @@ test('Skill Total Modifiers/Penalties uses the largest ordinary bonus and penalt
   assert.deepEqual(other.modifiers[0].sources, ['Test source', 'Charm'])
 })
 
+test('Delay and Delayed N freeze targeting penalties, but ignore targeting bonuses for deferred targets', () => {
+  const targeting = (kind: Effect['kind'], amount: number) => effect('Sight', kind, amount, {
+    catalog: { ...pin, packId: 'table', definitionId: 'sight-' + kind },
+    automation: { target: 'all', context: 'other-target', basis: 'current', factor: 1, offset: 0, stacking: 'normal', cleanup: 'standard' },
+  })
+  const common = [effect('Boost', 'Boon', 6), effect('Fatigue', 'Bane', 1), effect('Blind', 'Bane', 4)]
+  const effects = [...common, targeting('Boon', 20), targeting('Bane', 7)]
+  assert.equal(modifiedTotal(40, stamina, common, key, 'deferred').total, 41)
+  assert.equal(modifiedTotal(40, stamina, effects, key, 'deferred').total, 38)
+  assert.equal(modifiedTotal(40, stamina, effects, key, 'other-target').total, 52)
+  assert.equal(modifiedTotal(40, stamina, effects, key, 'ordinary').total, 45)
+})
+
 test('R03, R09 and R14 use adjusted Universal Skills for thresholds and preserve Defeated when a threshold rises', () => {
   const effects = [effect('Hinder', 'Bane', 16)]
   const state = { ...emptyEntityPlay(3), damage: 22 }

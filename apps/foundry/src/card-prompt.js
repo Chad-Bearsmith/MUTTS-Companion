@@ -105,13 +105,5 @@ export function registerCardPrompts(){
     if(panel)void populate(message,panel)
     else if(!options?.muttsRecoveredCritical && message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openPending(message)
   })
-  Hooks.on('updateCombat',(combat,changes)=>{
-    if(!changes.flags?.mutts?.effectClock)return
-    for(const message of game.messages){
-      const delay=message.getFlag('mutts','rollCard')?.delay
-      if(message.isAuthor && !delay?.released && delay?.combat===combat.id && changes.flags.mutts.effectClock[delay.caster]?.count===delay.due)
-        void openCardPrompt(message)
-    }
-  })
   Hooks.on('deleteChatMessage',message=>panels.get(message.id)?.dialog.close())
 }

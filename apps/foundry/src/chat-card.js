@@ -21,7 +21,6 @@ export function rollProfile(entry, state, sheetType) {
     const first=effects.length
     if (def.category === 'Damage') effects.push({label:label+' Damage',action:'damage'})
     if (def.category === 'Opposition' || def.id === 'effect.support' || def.id==='effect.move') effects.push({label,action:def.id==='effect.move'?'move':'degrees'})
-    if (def.id==='unique.move-to') effects.push({label,action:'moveTo'})
     if (def.id === 'effect.recover') effects.push({label:'Recovery',action:'heal'})
     if(def.id==='effect.remove' || def.id.startsWith('effect.remove-'))
       effects.push({label,action:'remove',removeKind:({'effect.remove-bane':'Bane','effect.remove-boon':'Boon'})[def.id],
@@ -53,7 +52,7 @@ export function rollProfile(entry, state, sheetType) {
     flawSkillTags:[...new Set([...tags.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
       ...effects.filter(e=>e.action.startsWith('condition.')).flatMap(e=>[e.tagName,e.conditionName].filter(Boolean))])],
     selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
-    reachable:defs.some(d=>d?.id==='restriction.reachable'),weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
+    weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),
     resuscitate:defs.some(d=>d?.id==='unique.resuscitate'),innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),

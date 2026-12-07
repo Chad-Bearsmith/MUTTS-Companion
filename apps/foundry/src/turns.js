@@ -1,4 +1,4 @@
-import {addResolutionButton} from './card-prompt.js'
+import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
@@ -187,6 +187,37 @@ function openRollCard(id) {
   if (row) row.scrollIntoView({block:'center'})
   else new CONFIG.ChatMessage.popoutClass({message}).render({force:true})
 }
+// Delay / Delayed N. The original roll owns the release and its frozen Skill Total.
+function pendingDelays(combat,member,through=Infinity){
+  const rollers=new Set(entities(member.actor).map(entity=>entity.uuid))
+  return globalThis.game.messages.filter(message=>{
+    if(message.timestamp>through || !message.visible || !message.isContentVisible)return false
+    const roll=message.getFlag('mutts','rollCard'),delay=roll?.delay
+    return delay && !delay.released && rollers.has(roll.roller) &&
+      (!delay.combat || delay.combat===combat.id && delay.caster===member.id)
+  })
+}
+function appendDelayedActions(card,t,member,through){
+  const pending=pendingDelays(member.parent,member,through)
+  if(!pending.length)return
+  const row=cardRow(awardKey(t)+'/delays','Delayed Actions',false,String(pending.length))
+  row.node.dataset.delayReminders=''
+  const count=member.parent.getFlag('mutts','effectClock')?.[member.id]?.count??0
+  for(const message of pending){
+    const {name,roller,delay}=message.getFlag('mutts','rollCard')
+    const remaining=Number.isSafeInteger(delay.due)?Math.max(0,delay.due-count):null
+    const status=remaining===null?delay.when:remaining===0?'Due Now':remaining+' Turn'+(remaining===1?'':'s')+' Remaining'
+    if(remaining===0)row.node.dataset.turnPending=''
+    const source=globalThis.fromUuidSync(roller)
+    const line=el('div'),caption=el('div')
+    line.className='prompt-row'
+    caption.className='mc-inline-receipt'
+    caption.append(el('strong',name),el('small',(source?.documentName==='Item'?source.name+' · ':'')+status))
+    line.append(caption,button('Open Roll',()=>openCardPrompt(message)))
+    row.body.append(line)
+  }
+  card.append(row.node)
+}
 function reminder(t,dialog,message){
   const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
   const c=current(t), actor=c?.actor??globalThis.fromUuidSync(t.actor), start=t.type==='start'
@@ -202,7 +233,7 @@ function reminder(t,dialog,message){
     const next=reminder(t,dialog,message)
     if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
-    if(dialog && !next.querySelector('[data-turn-pending]'))dialog.close()
+    if(dialog && !next.querySelector('[data-turn-pending]') && (card.querySelector('[data-turn-pending]') || !next.querySelector('[data-delay-reminders]')))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
   card.addEventListener('mutts-turn-refresh',refresh)
@@ -247,6 +278,7 @@ function reminder(t,dialog,message){
     const doc=globalThis.fromUuidSync(task.doc)
     if(doc?.isOwner){card.append(el('small',doc.name),taskControl(task,message.id+'_event',()=>{},refresh))}
   }
+  if(start && c && message)appendDelayedActions(card,t,c,message.timestamp)
   const saved=actor.getFlag('mutts','appliedCards')?.[key]
   if(saved){
     const applied=cardRow(key,start?'Stamina · Action Points':'Excess Action Points',true)
@@ -297,7 +329,7 @@ function reminder(t,dialog,message){
 async function send(combat,c,round,type){
   if(!participates(combat,c,round))return
   const tasks=entities(c.actor).flatMap(doc=>turnTasks(doc,type))
-  if(!tasks.length && (type==='start'?(c.isDefeated||currentScope(c.actor).state.defeated):!balance(c.actor).excess))return
+  if(!tasks.length && (type==='start'?(c.isDefeated||currentScope(c.actor).state.defeated) && !pendingDelays(combat,c).length:!balance(c.actor).excess))return
   const owner=assignee(c.actor)
   if(!owner)return
   const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id,tasks}
@@ -317,6 +349,7 @@ export function registerTurns(){
     })
   }
   for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
+  for(const event of ['updateChatMessage','deleteChatMessage'])Hooks.on(event,message=>{if(message.getFlag('mutts','rollCard')?.delay)refresh()})
   for(const event of ['updateActor','updateItem','updateCombatant'])Hooks.on(event,async doc=>{
     if(!game.user.isActiveGM)return
     const link=doc.documentName==='Combatant'&&doc.token?.getFlag('mutts','independentItem')
@@ -364,8 +397,8 @@ export function registerTurns(){
     const t=promptData(message,'turnPrompt')
     if(!t || game.user.id!==t.assignee || !current(t))return
     const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
-    const review=reminder(t,dialog)
-    if(!review.querySelector('[data-turn-pending]'))return
+    const review=reminder(t,dialog,message)
+    if(!review.querySelector('[data-turn-pending],[data-delay-reminders]'))return
     dialog.append(review,button('Later',()=>dialog.close()))
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){

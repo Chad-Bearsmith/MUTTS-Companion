@@ -52,7 +52,9 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
 
 test('Payment preselects a remaining Free Use before the first affordable AP pool',()=>{
   const ap={id:'ap/Actor.a',doc:{}},free={id:'free'},paid={id:'paid'}
-  const stuntFree={id:'stuntFree'}
+  const stuntFree={id:'stuntFree'},critical={id:'critical'}
+  assert.equal(defaultPayment([critical],'free'),critical)
+  assert.equal(defaultPayment([critical,free,ap]),free)
   assert.equal(defaultPayment([ap,free,stuntFree,paid]),stuntFree)
   assert.equal(defaultPayment([ap,free,paid]),free)
   assert.equal(defaultPayment([{...ap,disabled:true},free,paid]),free)

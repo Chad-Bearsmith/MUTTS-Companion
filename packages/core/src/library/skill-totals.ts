@@ -55,7 +55,7 @@ interface ModifierLine {
   additive: boolean
 }
 
-type RollContext = 'ordinary' | 'other-target' | 'initiative'
+type RollContext = 'ordinary' | 'other-target' | 'deferred' | 'initiative'
 
 function targets(effect: Effect, skill: ModifierSkill) {
   return effect.target === `skill:${skill.id}` || (skill.universal && effect.target === 'function:Universal') ||
@@ -99,7 +99,10 @@ function authoredAmount(effect: Effect) {
 
 export function authoredModifier(effect: Effect, skill: ModifierSkill, context: RollContext) {
   const automation = effect.automation
-  if (!automation || automation.incoming || (automation.context !== 'any' && automation.context !== context)) return
+  if (!automation || automation.incoming) return
+  // Delay and Delayed N apply targeting penalties at use when targets will be chosen on resolution.
+  const deferredPenalty = context === 'deferred' && automation.context === 'other-target' && effect.kind === 'Bane'
+  if (automation.context !== 'any' && automation.context !== context && !deferredPenalty) return
   if (automation.target !== 'all' && !targets(effect, skill)) return
   return authoredAmount(effect)
 }
@@ -151,7 +154,7 @@ export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill,
     const global = id === 'condition.bane.hinder' || id === 'condition.boon.boost' || id === 'condition.bane.fatigue'
     const blind = id === 'condition.bane.blind'
     const manual = !effect.catalog && effect.manualModifier && (!effect.target || targets(effect, skill))
-    if (!global && !(targeted && targets(effect, skill)) && !(blind && context === 'other-target') &&
+    if (!global && !(targeted && targets(effect, skill)) && !(blind && (context === 'other-target' || context === 'deferred')) &&
         !(initiative && context === 'initiative' && skill.id === 'stamina') && !manual) continue
     const key = id ? `${id}/${targeted ? effect.target : ''}` : effect.id
     const group = groups.get(key) ?? { effects: [], additive: initiative || id === 'condition.bane.fatigue' }

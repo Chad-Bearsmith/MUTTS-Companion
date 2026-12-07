@@ -51,7 +51,7 @@ export function rollTiming(parent,entry,roller){
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
   function isDelayed(effective){return delayed && hasRule(effective,'restriction.delayed-n') || hasRule(effective,'unique.delay') && mode?.value==='later'}
-  function timingData(effective,reachable){
+  function timingData(effective){
     const c=encounter(),data={}
     if(cooldown && c && effective?.tags.some(t=>tagId(t)?.startsWith('restriction.cooldown-')))data.cooldown={round:c.round,combat:c.id}
     const mandatory=delayed && hasRule(effective,'restriction.delayed-n')
@@ -60,17 +60,17 @@ export function rollTiming(parent,entry,roller){
       const caster=c?.combatants.find(member=>member.actor?.uuid===(roller.actor??roller).uuid && !member.token?.getFlag('mutts','independentItem'))
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
-      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:reachable?'now':targets.value,
-        ...(mandatory && caster && {combat:c.id,caster:caster.id,due:(clock?.count??0)+n})}
+      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:targets.value,
+        ...(caster && {combat:c.id,caster:caster.id,...(mandatory && {due:(clock?.count??0)+n})})}
     }
     return data
   }
   timingData.isDelayed=isDelayed
-  timingData.deferTargets=(effective,reachable)=>{
+  timingData.deferTargets=effective=>{
     const active=isDelayed(effective)
-    if(targets)targets.parentElement.hidden=reachable || !active
+    if(targets)targets.parentElement.hidden=!active
     if(timing)timing.parentElement.hidden=!active
-    return active && !reachable && targets.value==='later'
+    return active && targets.value==='later'
   }
   return timingData
 }
@@ -82,7 +82,7 @@ export function delayControl(message,roll){
   if(message.isAuthor || globalThis.game.user.isGM){
     section.append(button('Release Skill',async()=>{
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
-      if(c?.started && (c.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
+      if(c?.started && Number.isSafeInteger(delay.due) && (c.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
         throw new Error('The declared turn has not begun.')
       await message.setFlag('mutts','rollCard.delay.released',true)
     }))

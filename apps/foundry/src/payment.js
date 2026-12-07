@@ -112,7 +112,8 @@ export async function postDeploymentRoll(user,roll,id,data,combatId){
   return globalThis.game.messages.get(id)
 }
 
-export function defaultPayment(choices){
+export function defaultPayment(choices,criticalChoice){
+  if(criticalChoice==='free')return choices.find(choice=>choice.id==='critical' && !choice.disabled)
   const free=choices.find(choice=>choice.id==='stuntFree')??choices.find(choice=>choice.id==='free' && !choice.disabled)
   return free ?? choices.find(choice=>choice.doc && !choice.disabled)
 }
@@ -141,7 +142,7 @@ export function paymentView(message,roll){
     const select=choose(area,'Payment',[['','Choose Payment'],...choices.map(c=>[c.id,c.label])])
     select.options[0].disabled=true
     for(const [i,c] of choices.entries())select.options[i+1].disabled=!!c.disabled
-    const selected=preferred===undefined ? defaultPayment(choices) : choices.find(c=>c.id===preferred && !c.disabled)
+    const selected=preferred===undefined ? defaultPayment(choices,roll.criticalChoice) : choices.find(c=>c.id===preferred && !c.disabled)
     select.value=selected?.id??''
     const confirm=button('Confirm Payment',async()=>{
       const choice=choices.find(c=>c.id===select.value)

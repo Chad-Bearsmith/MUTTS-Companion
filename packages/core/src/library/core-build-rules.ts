@@ -7,7 +7,6 @@ export const requiredTags: readonly (readonly [string, ...string[][]])[] = [
   ['unique.resuscitate', ['effect.recover']],
   // Skill Tags → Restriction Tags.
   ['restriction.self-destructive', ['effect.attack'], ['unique.explosive-n']],
-  ['restriction.reachable', ['unique.move-to']],
   ['restriction.x-activation', ['unique.activated']],
   // Skill Tags → Independent Tags.
   ['independent.revive', ['independent.reset'], ['independent.summon']],

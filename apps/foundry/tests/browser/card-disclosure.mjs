@@ -93,56 +93,28 @@ test('Targeting · native targets seed the review once and a lost target must be
     const controls=rollTargets(actor,()=>{})
     document.body.append(controls.area)
     const skill={fn:'Action',tags:['Range Self','Range 0'],effects:[]}
-    controls.render(skill)
+    const othersContext=controls.render(skill)
     globalThis.game.user.targets.clear()
     const declared=controls.read(skill).targets.map(row=>row.target)
     sighted.object.isVisible=false
     let notice
     try{controls.read(skill)}catch(error){notice=error.message}
-    const deferred=controls.read(skill,true)
+    const deferredContext=controls.render(skill,true),deferred=controls.read(skill,true)
     globalThis.fromUuidSync=()=>actor
     actor.documentName='Actor'
     const self=controls.read({...skill,tags:['Range Self']}).targets[0].target
+    const selfContext=controls.render({...skill,selfTarget:true})
+    const emptyContext=controls.render(skill)
     controls.render({fn:'Expertise'})
-    return {declared,notice,deferred,self,hidden:controls.area.hidden}
+    return {declared,notice,deferred,self,othersContext,deferredContext,selfContext,emptyContext,hidden:controls.area.hidden}
   })
   assert.deepEqual(states.declared,['Scene.s.Token.sentry'])
   assert.match(states.notice,/no longer visible/)
   assert.equal(states.deferred,undefined)
   assert.equal(states.self,'Actor.roller')
   assert.equal(states.hidden,true)
-})
-
-test('Move To · record one origin and each destination at use, including the origin of a delayed move',async t=>{
-  const page=await cardPage(t)
-  const states=await page.evaluate(async()=>{
-    const {rollTargets}=await import('/roll-targets.js')
-    const roller={uuid:'Actor.courier',name:'Courier'}
-    const tokens=['Scout','Sentry'].map(name=>({name,uuid:'Token.'+name,actorId:name,getFlag:()=>null,object:{isVisible:true}}))
-    globalThis.canvas={scene:{tokens}}
-    globalThis.game={user:{isGM:false,targets:new Set(tokens.map(document=>({document})))}}
-    const profile={fn:'Action',effects:[{action:'moveTo'}]}
-    const controls=rollTargets(roller,()=>{})
-    controls.render(profile)
-    const select=label=>controls.area.querySelector('[aria-label="'+label+'"]')
-    function set(label,value){
-      select(label).value=value
-      select(label).dispatchEvent(new globalThis.Event('change'))
-    }
-    function review(){
-      try{return controls.read(profile)}catch(error){return error.message}
-    }
-    const missingOrigin=review()
-    set('Your Zone at Use','2')
-    set('Scout · Zone at Use','5')
-    const missingTarget=review()
-    set('Sentry · Zone at Use','1')
-    const declared=review(),delayed=controls.read(profile,true,true)
-    return {missingOrigin,missingTarget,origin:declared.originZone,zones:declared.targets.map(r=>r.zone),delayed}
-  })
-  assert.match(states.missingOrigin,/your Combat Zone/)
-  assert.match(states.missingTarget,/target’s Combat Zone/)
-  assert.equal(states.origin,2)
-  assert.deepEqual(states.zones,[5,1])
-  assert.deepEqual(states.delayed,{originZone:2,targets:[]})
+  assert.equal(states.othersContext,'other-target')
+  assert.equal(states.selfContext,'ordinary')
+  assert.equal(states.deferredContext,'deferred')
+  assert.equal(states.emptyContext,undefined)
 })

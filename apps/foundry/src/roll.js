@@ -87,10 +87,10 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   let damage=damageDeclaration(initialEntry)
   let displayedChoices,displayedValues,rolling=false
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
-  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.reachable,value.profile?.tags])
+  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.tags])
   const combat=allowsStunt(initialEntry)
   const stuntLabels=el('div'),damageArea=el('div')
-  const rollContext=()=>context?.value==='other-target'?'other-target':'ordinary'
+  const rollContext=()=>['other-target','deferred'].includes(context?.value)?context.value:'ordinary'
   function damageChoices(){
     displayedChoices=choiceSignature(damage.options)
     damageArea.replaceChildren()
@@ -167,16 +167,20 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     return {...value,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
   const declarations=rollTargets(roller,preview)
-  const reachable=p=>Boolean(p?.reachable && p.effects.some(e=>e.action==='moveTo'))
-  const deferred=value=>timing.deferTargets?.(value.entry,reachable(value.profile))
-  let manualContext=false
-  if(context)context.addEventListener('input',()=>{manualContext=true})
+  const deferred=value=>timing.deferTargets?.(value.entry)
+  let manualContext=context?.value
+  if(context)context.addEventListener('input',()=>{if(!context.disabled)manualContext=context.value})
   function preview() {
     let value=values()
-    declarations.render(value.profile,deferred(value),timing.isDelayed?.(value.entry))
-    if(context && !manualContext && ['ordinary','other-target'].includes(context.value)){
-      const suggested=declarations.targetsOthers()?'other-target':'ordinary'
-      if(context.value!==suggested){context.value=suggested;reviewFortune();value=values()}
+    const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(value.entry))
+    if(context){
+      const previous=context.value
+      const option=context.querySelector('option[value="deferred"]')
+      if(required==='deferred' && !option)context.add(new globalThis.Option('Deferred Targets','deferred'))
+      if(required!=='deferred')option?.remove()
+      context.disabled=Boolean(required)
+      context.value=required??manualContext
+      if(context.value!==previous){reviewFortune();value=values()}
     }
     displayedValues=valueSignature(value)
     const {base,total,contextTotal,modifiers,penalty}=value
@@ -218,8 +222,12 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
     const targetsDeferred=deferred(value)
     const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(entry))
+    if(context && declaration && context.value!==(declaration.context??manualContext)){
+      preview()
+      throw new Error('The targets changed. Review the Roll Context before rolling.')
+    }
     const inputs = {
-      ...timing(entry,reachable(profile)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      ...timing(entry),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),
@@ -240,15 +248,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
-    if(declaration){
-      const ids=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
-      if(!targetsDeferred)inputs.declaredTargets=ids
-      if(declaration.originZone){
-        inputs.originZone=declaration.originZone
-        if(ids.length)inputs.declaredZones=Object.fromEntries(ids.map((key,i)=>[key,String(declaration.targets[i].zone)]))
-        if(declaration.tableZone)inputs.tableZone=declaration.tableZone
-      }
-    }
+    if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
     if(recovery){
       recovery.validate()
       if(globalThis.game.messages.has(id))throw new Error('Health has already been rolled for this turn.')
