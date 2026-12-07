@@ -95,15 +95,16 @@ export function CatalogTagPicker({
         }
       }}>
       <header><h4 tabIndex={-1}><SheetIcon name="Tag" />{buttonLabel}</h4>
-        <button type="button" className="secondary-button close-picker" aria-label="Close Tag chooser"
-          onClick={() => { close(); requestAnimationFrame(() => trigger.current?.focus()) }}>×</button></header>
-      <div className="picker-custom">
-        <button type="button" className="secondary-button" onClick={() => {
-          const id = onAddCustom()
-          focusNewTag?.(id)
-          close()
-        }}>{customButtonLabel}</button>
-      </div>
+        <div className="picker-header-actions">
+          <button type="button" className="secondary-button" onClick={() => {
+            const id = onAddCustom()
+            focusNewTag?.(id)
+            close()
+          }}>{customButtonLabel}</button>
+          <button type="button" className="secondary-button close-picker" aria-label="Close Tag chooser"
+            onClick={() => { close(); requestAnimationFrame(() => trigger.current?.focus()) }}>×</button>
+        </div>
+      </header>
       <div className="catalog-inputs">
         {availableCategories.length > 1 && <label>Tag Category
           <select value={activeCategory} onChange={event => {

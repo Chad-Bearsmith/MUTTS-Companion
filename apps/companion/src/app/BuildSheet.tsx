@@ -30,7 +30,7 @@ import type { Character } from '@mutts/core/domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
-import { skillCost, flawCost, editableTagCost, usesNestedCost } from '@mutts/core/library/build-cost'
+import { skillCost, flawCost, editableTagCost, usesNestedCost, type CostBreakdown } from '@mutts/core/library/build-cost'
 import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
 import { foundryTokenSettings } from '../library/foundry-token'
 import { coreReference } from '../library/core'
@@ -86,12 +86,20 @@ function focusVisible(control: HTMLElement | null | undefined) {
   control?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
+function tagNeedsValue(tag: ManualTag, definition = findLinkedTag(coreReference, tag)): boolean {
+  const missing = definition
+    ? definition.parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
+    : tag.variables.some(variable => !variable.value.trim())
+  return missing || Boolean(tag.nestedTag && tagNeedsValue(tag.nestedTag))
+}
+
+function TagFields({ tag, categories, onChange, onRemove, draftEvents, reviewSelfOnly = false }: {
   tag: ManualTag
   categories?: readonly TagCategory[]
   onChange: Change<ManualTag>
   onRemove: () => void
   draftEvents?: DraftEvents
+  reviewSelfOnly?: boolean
 }) {
   const { reference } = tag
   const { bindings } = useContext(TagLibrariesContext)
@@ -100,15 +108,14 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   const cost = editableTagCost(coreReference, tag)
   const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Approved Cost'
   const confirmCredit = definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
-    definition.id === 'range.self-only')
+    (definition.id === 'range.self-only' && (reviewSelfOnly || tag.creditConfirmed)))
   // A backup can omit a binding. Show an empty field until the player enters a value.
   const variables = [...tag.variables, ...parameters
     .filter((parameter) => !tag.variables.some(({ name }) => name === parameter.name))
     .map(({ name }) => ({ name, value: '' }))]
 
-  const needsValue = definition
-    ? parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
-    : variables.some(variable => !variable.value.trim())
+  const hint = [tagNeedsValue(tag, definition) && 'Needs Value', confirmCredit && !tag.creditConfirmed && 'Needs Approval']
+    .filter(Boolean).join(' · ')
 
   function changeVariable(index: number, variable: ManualTag['variables'][number]) {
     const next = [...tag.variables]
@@ -119,14 +126,26 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
 
   return (
     <div className="tag-card"><details id={'build-tag-' + tag.id} className="sheet-item tag-editor" {...draftEvents}>
-      <summary aria-description={needsValue ? 'Needs value' : undefined}
-        data-needs-value={needsValue || undefined}>{tagDisplayName(tag) || 'New Tag'}</summary>
+      <summary aria-description={hint || undefined} data-hint={hint || undefined}>{tagDisplayName(tag) || 'New Tag'}</summary>
       <fieldset className="tag-fields sheet-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
-        {reference ? <div className="linked-facts">
-          <span className="tag-origin"><SheetIcon name="Library" />Library · {tag.category ?? 'Tag'}</span>
-          <span>Cost <output aria-label="Cost">{cost ?? reference.snapshot.printedCost}</output></span>
-        </div> : <>
+        {reference ? <>
+          <div className="linked-facts">
+            <div className="linked-origin">
+              <span className="tag-origin"><SheetIcon name="Library" />Library · {tag.category ?? 'Tag'}</span>
+              <button type="button" className="secondary-button unlink-tag" onClick={async () => {
+                if (!await confirmAction('Unlink Tag', 'Make this a custom Tag on this sheet? Its label, category, cost, and variables will be kept.')) return
+                const { id, label, category, variables } = tag
+                onChange({ id, label, category, variables: tag.nestedTag
+                  ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
+                  : variables, cost })
+                requestAnimationFrame(() => focusVisible(document.getElementById('build-tag-' + tag.id)?.querySelector('summary')))
+              }}>Unlink Tag</button>
+            </div>
+            <span>Cost <output aria-label="Cost">{cost ?? reference.snapshot.printedCost}</output></span>
+          </div>
+          <p className="tag-rule">{reference.snapshot.description}</p>
+        </> : <>
           <div className="editor-identity">
             <label>Name<input required value={tag.label} onChange={event => onChange({ ...tag, label: event.target.value })} /></label>
             {categories && <label>Category<select value={tag.category ?? ''} onChange={event => {
@@ -170,26 +189,8 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
             </fieldset>
           )
         })}
-        {confirmCredit && cost !== null && <Check label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
+        {confirmCredit && <Check disabled={cost === null && !tag.creditConfirmed} label={creditCaption} caption={creditCaption} checked={tag.creditConfirmed ?? false}
           onChange={(creditConfirmed) => onChange({ ...tag, creditConfirmed })} />}
-        {reference && (
-          <details className="linked-tag">
-            <summary>Linked Tag</summary>
-            <div className="sheet-fields">
-              <p>{reference.snapshot.description}</p>
-              <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
-              <p className="sheet-note">{reference.snapshot.section}</p>
-              <button type="button" className="secondary-button" onClick={async () => {
-                if (!await confirmAction('Unlink Tag', 'Make this a custom Tag on this sheet? Its label, category, cost, and variables will be kept.')) return
-                const { id, label, category, variables } = tag
-                onChange({ id, label, category, variables: tag.nestedTag
-                  ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
-                  : variables, cost })
-                requestAnimationFrame(() => focusVisible(document.getElementById('build-tag-' + tag.id)?.querySelector('summary')))
-              }}>Unlink Tag</button>
-            </div>
-          </details>
-        )}
         {!reference && <div className="backup-actions">
             <button type="button" className="secondary-button" onClick={() =>
               onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
@@ -216,10 +217,11 @@ function BuildEntryHeading({ name, kind, points, tags }: {
     <span className="entry-stat">{points ?? '—'}<small>{kind === 'Flaw' ? 'FP' : 'BP'}</small></span></>
 }
 
-function TagList({ tags, categories, functionTag, subordinate = false, flaw = false, onChange }: {
+function TagList({ tags, categories, functionTag, cost, subordinate = false, flaw = false, onChange }: {
   tags: ManualTag[]
   categories: readonly TagCategory[]
   functionTag?: SkillFunction
+  cost?: CostBreakdown
   flaw?: boolean
   subordinate?: boolean
   onChange: Change<ManualTag[]>
@@ -233,7 +235,7 @@ function TagList({ tags, categories, functionTag, subordinate = false, flaw = fa
         onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => { const tag = newTag(); onChange([...tags, tag]); return tag.id }}
       />
       {orderedTags(tags, functionTag ? categoryOrder[functionTag] : categories, drafts.sortKey).map((tag) => (
-        <TagFields key={tag.id} tag={tag} categories={categories} draftEvents={drafts.events(tag)}
+        <TagFields key={tag.id} tag={tag} categories={categories} reviewSelfOnly={cost?.lines.some(line => line.id === tag.id && line.needsCreditApproval)} draftEvents={drafts.events(tag)}
           onChange={(value) => onChange(updateEntry(tags, value))}
           onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
         />
@@ -299,7 +301,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
     </label>,
     tags: (label) => <>
       {label && <h3>{label}</h3>}
-      <TagList tags={skill.tags} categories={categories} subordinate={subordinate} functionTag={skill.function} onChange={(tags) => {
+      <TagList tags={skill.tags} categories={categories} cost={cost} subordinate={subordinate} functionTag={skill.function} onChange={(tags) => {
         const next = { ...skill, tags }
         delete next.gmApprovedNegativeCost
         onChange(next)
