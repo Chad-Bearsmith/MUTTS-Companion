@@ -1,6 +1,7 @@
+import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
-import { categoryOrder, packLockKey, tagCategories } from '@mutts/core/domain/sheet'
-import { canUseTagDefinition, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
+import { categoryOrder, tagCategories } from '@mutts/core/domain/sheet'
+import { canUseTagDefinition, findLinkedTag, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { button, choose, el, field } from './controls.js'
 import { repeatBinding } from './build-review.js'
@@ -27,6 +28,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   const catalog = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
   const unit = entry.function ? 'BP' : 'FP'
   const rows = new Map()
+  const approvalFields = new Map()
   let lines = []
   const content=el('div'),heading=el('div'),title=el('h3')
   heading.className='builder-section-heading'
@@ -46,22 +48,42 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   }
   function updateRows(costs) {
     lines=costs
-    for(const [tag,{name,amount}] of rows){
-      name.textContent=tagDisplayName(tag)
+    for(const [tag,{name,hint,amount}] of rows){
       const cost=lines.find(line=>line.id===tag.id)
-      amount.textContent=(cost?.amount??'—')+' '+unit
-      amount.title=cost?.note??''
+      name.textContent=tagDisplayName(tag)
+      const approval=canApproveTagCost(findLinkedTag(reference,tag),tag,cost?.needsCreditApproval)
+      hint.textContent=[tagNeedsValue(reference,tag) && 'Needs Value', approval && !tag.creditConfirmed && 'Needs Approval'].filter(Boolean).join(' · ')
+      if(amount){
+        amount.textContent=(cost?.amount??'—')+' '+unit
+        amount.title=cost?.note??''
+      }
+    }
+    for(const [tag,control] of approvalFields){
+      control.parentElement.hidden=!canApproveTagCost(findLinkedTag(reference,tag),tag,lines.some(line=>line.id===tag.id && line.needsCreditApproval))
+      control.disabled=!editable || (!tag.creditConfirmed && editableTagCost(reference,tag)===null)
     }
   }
+  function tagHeading(tag,amount) {
+    const group=el('span'),name=el('strong'),hint=el('small')
+    group.className='builder-tag-name'
+    group.append(name,hint)
+    rows.set(tag,{name,hint,amount})
+    return group
+  }
   function tagFields(article,tag,remove,depth=0) {
-    const definition = tag.reference && definitions.find(o => o.def.id === tag.reference.definitionId && packLockKey(o.pin) === packLockKey(tag.reference))?.def
+    const definition=findLinkedTag(reference,tag)
     if (tag.reference) {
       article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
       if (!definition) article.append(el('p','Review this saved Tag. Its official definition is unavailable in this release.'))
-      if (tag.creditConfirmed || definition?.contexts.includes('Reward') || definition?.category === 'Restriction' || definition?.id === 'range.self-only') {
-        const credit = choose(article,'Cost Credit',[['no','Unconfirmed'],['yes','Confirmed']])
-        credit.value = tag.creditConfirmed ? 'yes' : 'no'
-        credit.onchange = () => { tag.creditConfirmed = credit.value === 'yes'; refresh() }
+      if (canApproveTagCost(definition,tag,true)) {
+        const label=el('label'),credit=el('input')
+        label.className='builder-tag-approval'
+        credit.type='checkbox'
+        credit.checked=Boolean(tag.creditConfirmed)
+        credit.onchange=()=>{tag.creditConfirmed=credit.checked;refresh()}
+        label.append(credit,'Approved Cost')
+        article.append(label)
+        approvalFields.set(tag,credit)
       }
     } else {
       const label = field(article,'Custom Tag Name',tag.label)
@@ -83,7 +105,8 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         rebuild(); refresh()
       }))
     }
-    for (const variable of tag.variables) {
+    const missing=(definition?.parameters??[]).filter(p=>!tag.variables.some(v=>v.name===p.name))
+    for (const variable of [...tag.variables,...missing.map(p=>({name:p.name,value:''}))]) {
       const param=definition?.parameters.find(p=>p.name===variable.name)
       const numeric=param?.kind==='integer'
       const nested=param?.kind==='tag' && depth<8
@@ -116,6 +139,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         article.append(list)
       }
       input.oninput=()=>{
+        if(!tag.variables.includes(variable))tag.variables.push(variable)
         const match=choices.get(input.value)
         if(match) {
           if(tag.nestedTag?.reference?.definitionId!==match.def.id)tag.nestedTag=tagInstance(match)
@@ -141,7 +165,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       article.append(removeTag)
     }
     if (tag.nestedTag) {
-      const nested=el('div');nested.className='builder-nested';nested.append(el('strong',tagDisplayName(tag.nestedTag)))
+      const nested=el('div');nested.className='builder-nested';nested.append(tagHeading(tag.nestedTag))
       article.append(nested)
       tagFields(nested,tag.nestedTag,()=>{delete tag.nestedTag;const binding=tag.variables.find(v=>v.name==='X');if(binding)binding.value=''},depth+1)
     }
@@ -153,22 +177,24 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     if(editable)heading.append(button('+ Add Tag',()=>switchTo('library')))
     let category
     for(const tag of tags) {
-      const name=el('strong'),amount=el('small'),arrow=el('span','›')
+      const amount=el('small'),arrow=el('span','›')
       arrow.className='builder-chevron'
       const summary=el('button')
       summary.type='button';summary.className='builder-tag'
-      summary.append(el('small',category===tag.category?'':tag.category),name,amount,arrow)
+      summary.append(el('small',category===tag.category?'':tag.category),tagHeading(tag,amount),amount,arrow)
       category=tag.category
-      rows.set(tag,{name,amount})
       const detail=el('div');detail.className='builder-tag-fields'
       content.append(summary,detail)
       function toggle(open){
         summary.setAttribute('aria-expanded',String(open))
         detail.hidden=!open
-        if(open && !detail.childElementCount)tagFields(detail,tag,()=>{
-          if(entry.bane===tag)entry.bane=null
-          else entry.tags=entry.tags.filter(t=>t!==tag)
-        })
+        if(open && !detail.childElementCount){
+          tagFields(detail,tag,()=>{
+            if(entry.bane===tag)entry.bane=null
+            else entry.tags=entry.tags.filter(t=>t!==tag)
+          })
+          updateRows(lines)
+        }
       }
       toggle(ui.open===tag.id)
       summary.onclick=()=>{
@@ -243,7 +269,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     }))
   }
   function rebuild(){
-    rows.clear();heading.replaceChildren(title);content.replaceChildren()
+    rows.clear();approvalFields.clear();heading.replaceChildren(title);content.replaceChildren()
     title.textContent=ui.view==='library'?'Tag Library':ui.view==='custom'?'Custom Tag':'Selected Tags'
     if(editable && ui.view==='library')library()
     else if(editable && ui.view==='custom')custom()

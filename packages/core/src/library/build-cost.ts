@@ -142,6 +142,19 @@ function pinnedCostDefinition(pack: ReferencePack, tag: ManualTag, installed: re
   return pinned?.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
 }
 
+export function tagNeedsValue(pack: ReferencePack, tag: ManualTag): boolean {
+  const definition = findLinkedTag(pack, tag)
+  const missing = definition
+    ? definition.parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
+    : tag.variables.some(variable => !variable.value.trim())
+  return missing || Boolean(tag.nestedTag && tagNeedsValue(pack, tag.nestedTag))
+}
+
+export function canApproveTagCost(definition: ReferenceTag | undefined, tag: ManualTag, reviewSelfOnly = false) {
+  return Boolean(definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
+    (definition.id === 'range.self-only' && (reviewSelfOnly || tag.creditConfirmed))))
+}
+
 export function editableTagCost(pack: ReferencePack, tag: ManualTag, installed: readonly ContentPack[] = []) {
   if (!tag.reference) return tag.cost ?? null
   const definition = pinnedCostDefinition(pack, tag, installed)

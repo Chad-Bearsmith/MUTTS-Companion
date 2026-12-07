@@ -30,6 +30,26 @@ test('Tag Selection closes on add and offers additional copies only for variable
   await page.getByRole('button',{name:'Remove Tag'}).click()
   await open()
   assert.equal(await option('Fire').count(),0)
+  // Skill Tags → Restriction Tags. Missing N and table approval are independent.
+  await page.evaluate(()=>{
+    const panel=globalThis.document.querySelector('main')
+    panel.replaceChildren()
+    const tag=globalThis.tagUI.tagInstance(globalThis.tagUI.definitions.find(({def})=>def.id==='restriction.charges'))
+    tag.variables=[] // An older imported Tag can omit its variable entirely.
+    const update=globalThis.tagUI.tagEditor(panel,{function:'Action',tags:[tag]},()=>update([]),[],{open:tag.id},true)
+  })
+  const summary=page.locator('.builder-tag'),approval=page.getByRole('checkbox',{name:'Approved Cost'})
+  assert.match(await summary.innerText(),/Needs Value · Needs Approval/)
+  assert.equal(await approval.isDisabled(),true)
+  await page.getByLabel('N · Whole Number').fill('3')
+  assert.doesNotMatch(await summary.innerText(),/Needs Value/)
+  await approval.check()
+  assert.doesNotMatch(await summary.innerText(),/Needs Approval/)
+  await summary.click()
+  await summary.click()
+  assert.equal(await approval.isChecked(),true)
+  await approval.uncheck()
+  assert.match(await summary.innerText(),/Needs Approval/)
   for(const [fn,fixed,variable] of [['Action','N Free','Use N X'],['Flaw','Inherited','N On X']]){
     await page.evaluate(fn=>{
       const panel=globalThis.document.querySelector('main')

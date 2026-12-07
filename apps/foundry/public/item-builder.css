@@ -50,6 +50,10 @@
   .builder-tag small:nth-child(3) {font-weight:650}
   .builder-tag:first-child {border-top:1px solid var(--line)}
   .builder-tag small {font-weight:500}
+  .builder-tag-name {display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0}
+  .builder-tag-name small:empty {display:none}
+  .builder-tag-fields label.builder-tag-approval {display:inline-flex;align-items:center;gap:6px;width:auto}
+  .builder-tag-fields label.builder-tag-approval[hidden] {display:none}
   .builder-tag strong {overflow-wrap:anywhere}
   .builder-tag[aria-expanded=true] .builder-chevron {transform:rotate(90deg)}
   .builder-tag-fields {display:grid;gap:7px;justify-items:start}

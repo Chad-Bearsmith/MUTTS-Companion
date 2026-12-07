@@ -30,11 +30,11 @@ import type { Character } from '@mutts/core/domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
-import { skillCost, flawCost, editableTagCost, usesNestedCost, type CostBreakdown } from '@mutts/core/library/build-cost'
+import { skillCost, flawCost, editableTagCost, tagNeedsValue, canApproveTagCost, usesNestedCost, type CostBreakdown } from '@mutts/core/library/build-cost'
 import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
 import { foundryTokenSettings } from '../library/foundry-token'
 import { coreReference } from '../library/core'
-import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
+import { findLinkedTag } from '@mutts/core/library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { newDuplicateTag } from './build-tag-duplicates'
@@ -86,13 +86,6 @@ function focusVisible(control: HTMLElement | null | undefined) {
   control?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-function tagNeedsValue(tag: ManualTag, definition = findLinkedTag(coreReference, tag)): boolean {
-  const missing = definition
-    ? definition.parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
-    : tag.variables.some(variable => !variable.value.trim())
-  return missing || Boolean(tag.nestedTag && tagNeedsValue(tag.nestedTag))
-}
-
 function TagFields({ tag, categories, onChange, onRemove, draftEvents, reviewSelfOnly = false }: {
   tag: ManualTag
   categories?: readonly TagCategory[]
@@ -107,14 +100,13 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents, reviewSel
   const parameters = definition?.parameters ?? []
   const cost = editableTagCost(coreReference, tag)
   const creditCaption = definition?.contexts.includes('Reward') ? 'GM approved this Tag' : 'Approved Cost'
-  const confirmCredit = definition && (definition.category === 'Restriction' || definition.contexts.includes('Reward') ||
-    (definition.id === 'range.self-only' && (reviewSelfOnly || tag.creditConfirmed)))
+  const confirmCredit = canApproveTagCost(definition, tag, reviewSelfOnly)
   // A backup can omit a binding. Show an empty field until the player enters a value.
   const variables = [...tag.variables, ...parameters
     .filter((parameter) => !tag.variables.some(({ name }) => name === parameter.name))
     .map(({ name }) => ({ name, value: '' }))]
 
-  const hint = [tagNeedsValue(tag, definition) && 'Needs Value', confirmCredit && !tag.creditConfirmed && 'Needs Approval']
+  const hint = [tagNeedsValue(coreReference, tag) && 'Needs Value', confirmCredit && !tag.creditConfirmed && 'Needs Approval']
     .filter(Boolean).join(' · ')
 
   function changeVariable(index: number, variable: ManualTag['variables'][number]) {
