@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 16,
-  "rulesRevision": "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083",
+  "edition": 17,
+  "rulesRevision": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e",
   "chapters": [
     {
       "id": "introduction",
@@ -381,95 +381,40 @@
         "section": "Unique Tags"
       }
     },
-    "unique.stunt": null
+    "unique.stunt": null,
+    "restriction.reachable": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.reachable",
+        "label": "Reachable",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": -5,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Move To] Skill with this Tag can only be used if you are in the same Combat Zone, or are able to move into the same Combat Zone, as your target. If anything would prevent you from moving into the target’s Combat Zone, you are unable to use this Skill. If anything would prevent you from moving into the target’s Combat Zone after this Skill is used but before it's resolved, this Skill and all of its effects will fail to resolve against that target. Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves.",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405",
-    "to": "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083",
+    "from": "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083",
+    "to": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "introduction",
-        "title": "Introduction",
-        "section": "",
+        "kind": "tag",
+        "id": "restriction.reachable",
+        "title": "[Reachable]",
         "summary": "Text edited.",
-        "before": "MUTTS is a setting & genre-agnostic TTRPG that uses a simple D100 engine for resolution.",
-        "after": "MUTTS is a setting & genre-agnostic TTRPG built around a simple D100 engine, with an emphasis on flexibility and a sliding scale of complexity."
-      },
-      {
-        "kind": "chapter",
-        "id": "introduction",
-        "title": "Introduction",
-        "section": "",
-        "summary": "Text edited.",
-        "before": "With a system designed around flexibility and a sliding scale of complexity, using modular Tags as building blocks for you to build your own framework with.",
-        "after": "Its modular Tags serve as building blocks, allowing you to combine and customize mechanics to suit the needs of your game."
-      },
-      {
-        "kind": "chapter",
-        "id": "introduction",
-        "title": "Introduction",
-        "section": "",
-        "summary": "Text edited.",
-        "before": "MUTTS provides the tools for you to simulate your world and your narrative, without trying to define them for you. Build any world, any game, and any character you can imagine.",
-        "after": "MUTTS gives both GMs & players the freedom to choose how they engage with the mechanics, providing the tools to simulate their world, their characters, and their narrative without trying to define them for you."
-      },
-      {
-        "kind": "chapter",
-        "id": "introduction",
-        "title": "Introduction",
-        "section": "",
-        "summary": "Added “Build any world, any game, and any character you can imagine.”",
-        "after": "Build any world, any game, and any character you can imagine."
-      },
-      {
-        "kind": "chapter",
-        "id": "basics-dice-rules",
-        "title": "Basics & Dice Rules",
-        "section": "Criticals",
-        "summary": "Removed “(11,22,33,44,55,66,77,88,99,100)” after “the D100 indicates a Critical.”",
-        "before": "Rolling Doubles on the D100 indicates a Critical. (11,22,33,44,55,66,77,88,99,100)",
-        "after": "Rolling Doubles on the D100 indicates a Critical."
-      },
-      {
-        "kind": "chapter",
-        "id": "basics-dice-rules",
-        "title": "Basics & Dice Rules",
-        "section": "Criticals",
-        "summary": "Added “11, 22, 33, 44, 55, 66, 77, 88, 99, 100”",
-        "after": "11, 22, 33, 44, 55, 66, 77, 88, 99, 100"
-      },
-      {
-        "kind": "chapter",
-        "id": "gm-guidelines",
-        "title": "GM Guidelines",
-        "section": "Establishing Expectations",
-        "summary": "Added “Before starting a game, GMs should establish and communicate the expectations for their game. Consider the following:”",
-        "after": "Before starting a game, GMs should establish and communicate the expectations for their game. Consider the following:\n\nGenre & Setting: What kind of world does the game take place in, and what kinds of characters are appropriate for it?\n\nTone & Style: What themes, atmosphere, and style of gameplay are expected?\n\nPower Level: How capable are characters expected to be, both individually and relative to the world around them?\n\nComplexity: What optional rules are being utilized, and what level of mechanical complexity is appropriate for the game?\n\nConsequences: What are the expectations for failure, Defeat, character death, and other lasting consequences?\n\nNot all players need to engage with the mechanics to the same degree of complexity. Some players may prefer straightforward Skills, while others may prefer more complex Skills that interact with each other in various ways.\n\nMechanical complexity should be a matter of player preference, rather than a requirement for character effectiveness. Encourage your players to engage with the mechanics to whatever degree of complexity they enjoy, while ensuring that their choices don't negatively impact the gameplay of the rest of the group."
-      },
-      {
-        "kind": "chapter",
-        "id": "gm-guidelines",
-        "title": "GM Guidelines",
-        "section": "Evaluating Character Builds",
-        "summary": "Added “When evaluating a character build, consider the character as a whole rather than evaluating each Skill in isolation. Sometimes an otherwise reasonable…”",
-        "after": "When evaluating a character build, consider the character as a whole rather than evaluating each Skill in isolation. Sometimes an otherwise reasonable combination of Skills can create a character that is too effective for the intended power level of the game.\n\nLikewise, a mechanically sound character build can still result in gameplay that is repetitive, frustrating, or otherwise unfun for the player or the rest of the group."
-      },
-      {
-        "kind": "chapter",
-        "id": "gm-guidelines",
-        "title": "GM Guidelines",
-        "section": "Risky Build Options:",
-        "summary": "Added “The following build options warrant additional scrutiny from the GM:”",
-        "after": "The following build options warrant additional scrutiny from the GM:\n\nAction Economy:\n\nThese build options have the potential to allow a character to act, react, or resolve effects disproportionately often without a comparable expenditure of Action Points. They may also significantly increase the number of Skill Rolls and effects that need to be resolved during combat.\n\n[Innate] [Defend], [Oppose], or [Support] Skills with a Skill Total greater than half the number of Build Points spent to build it.\n\n[Automatic] [Innate] Skills.\n\nExcessive [N Free] Skills.\n\nExcessive [Independent] Skills, particularly those utilizing [Autonomous N] or benefiting from [Shared] or [Shared Only] Skills.\n\nExcessive use of [Delay] to prepare and resolve multiple Skills simultaneously.\n\nBane/Boon Interactions:\n\nThese build options have the potential to disproportionately increase the effectiveness of Skills, create increasingly powerful combinations of effects, or introduce excessive bookkeeping during gameplay.\n\nExcessive Banes/Boons, or excessive fluctuating Magnitudes.\n\nExcessive use of [Cumulative X] or [Stackable] Tags.\n\nSkills that increase the effectiveness of themselves or each other through Banes/Boons.\n\nFortune Boons that apply to most or all of a character’s Skills.\n\nBuild Point Economy:\n\nThese build options have the potential to provide mechanical benefits disproportionate to the number of Build Points spent or the limitations imposed on a Skill.\n\nSkills with a negative total Tag cost (which already requires explicit GM Approval).\n\nExcessive or redundant Restriction Tags.\n\nRestriction Tags that are circumvented by other Skills or don't meaningfully restrict their effects.\n\nCounterplay:\n\nThese build options have the potential to limit the opportunities for opposing combatants to act, react, or otherwise overcome the effects of a character's Skills. This can result in combat that is repetitive, frustrating, or lacking in meaningful decisions.\n\nSkills that repeatedly prevent opponents from meaningfully engaging in combat.\n\nSkills that excessively circumvent opposition or other means of mitigating their effects.\n\nMechanical Complexity:\n\nThese build options have the potential to slow down gameplay by introducing excessive bookkeeping, conditional effects, additional Skill Rolls, or complicated interactions that need to be resolved.\n\nExcessive Banes/Boons, or excessive fluctuating Magnitudes.\n\nExcessive [Independent] Skills.\n\nExcessive [Automatic] [Reaction] Skills.\n\nSkills with numerous conditional effects or Restrictions that need to be frequently reevaluated.\n\nMultiple [Reaction] Skills that frequently trigger one another.\n\nThese build options aren’t inherently problematic and shouldn’t be prohibited outright. However, each has the potential to undermine balance or negatively impact gameplay if not carefully considered. Be especially cautious when a character utilizes multiple risky build options, as their interactions can result in unintended outcomes.\n\nPlayers should be prepared to provide both mechanical and narrative justification for their character builds.\n\nAs the GM, don’t hesitate to ask a player to revise their character build or reject a build entirely if it isn’t appropriate for your game."
-      },
-      {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "summary": "Updated formatting.",
-        "editorial": true
+        "before": "The target’s Combat Zone is determined when this Skill is used, regardless of which Combat Zone the target is in when the Skill resolves.",
+        "after": "Your Combat Zone and the target’s Combat Zone are determined when this Skill is used, regardless of which Combat Zones you and the target are in when the Skill resolves."
       }
     ]
   },
@@ -488,7 +433,8 @@
     "sha256:8e66c773145af0cdb0f63f67d9b9ef0a4459fd668bd683356f85110cf0f8e6ea",
     "sha256:941dfa645b4887d86eb9edb6114c352952ddda71a9b9486428818c8d8713eca4",
     "sha256:310ab679f31ac45e407b77d892e444b07c924b1b7d0ffc125494a4f4bfc7d3d1",
-    "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405"
+    "sha256:4a6a4e1191b5371078f5944a5d3773eed7f105c5e7619c9caec57b625d957405",
+    "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083"
   ],
-  "automationReviewed": "sha256:c2e209294e35b37029167ce0b9a28d142ef35205e6ec3236a8416d503f8cb083"
+  "automationReviewed": "sha256:cd9d38f2b53cef563b856cf830d3f59777c5fda2919ed04c5fba5e8feddf029e"
 }
