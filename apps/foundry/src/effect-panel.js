@@ -42,25 +42,26 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   function reduceMatching(effect,amount){
     for(const other of [...effects])if(sameCondition(effect,other)&&reducible(other))reduceSource(other,amount)
   }
-  function step(operation,symbol,id,hint,enabled){
-    return `<button type="button" data-effect="${operation}" data-source="${esc(id)}" title="${esc(hint)}" aria-label="${esc(hint)}" ${enabled?'':'disabled'}>${symbol}</button>`
+  function actionButton(operation,content,id,hint,enabled=true){
+    return `<button type="button" data-effect="${operation}" data-source="${esc(id)}" title="${esc(hint)}" aria-label="${esc(hint)}" ${enabled?'':'disabled'}>${content}</button>`
   }
   function sourceRow(e){
     const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
     const missing = e.catalog?.packId === catalog.id && (!ruleOf(e) || !catalog.conditions.some(c => c.id === e.catalog.definitionId))
-    const actions = e.automatic ? '' : `<div class="source-actions">${button('edit-source','Edit Source',e.id)}${button('remove-source','Remove Source',e.id)}</div>`
+    const sourceName=e.source || 'Unnamed Source'
+    const actions = e.automatic ? '' : `<div class="source-actions">${actionButton('edit-source',icon('build'),e.id,'Edit Source: '+sourceName)}${actionButton('remove-source',icon('trash'),e.id,'Remove Source: '+sourceName)}</div>`
     return `<div class="source-row"><input class="source-enabled" type="checkbox" data-enable="${id}" aria-label="Enable ${name}" title="${hint}" ${enabled?'checked':''}>
       <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${missing ? '<small>Review this source. Its official condition is unavailable in this release.</small>' : ''}${actions}</div>
-      <span class="stepper effect-stepper">${step('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${step('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
+      <span class="stepper effect-stepper">${actionButton('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${actionButton('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
       </div>`
   }
   function stepper(group){
     return '<span class="total"><span class="stepper effect-stepper">'+
-      step('minus','−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
+      actionButton('minus','−',group.first.id,'Reduce '+group.name+' by 1 on Each Eligible Source',group.sources.some(reducible))+
       '<strong>'+group.value+'</strong>'+
-      step('plus','+',group.first.id,'Increase '+group.name+' by 1',group.sources.some(increasable))+'</span><small>Effective Magnitude</small></span>'
+      actionButton('plus','+',group.first.id,'Increase '+group.name+' by 1',group.sources.some(increasable))+'</span><small>Effective Magnitude</small></span>'
   }
   function render(){
     const display = displayEffectGroups(effects)

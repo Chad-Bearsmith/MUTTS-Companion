@@ -132,7 +132,12 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       const numeric=param?.kind==='integer'
       const nested=param?.kind==='tag' && depth<8
       const label=numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
-      const input=field(article,label,variable.value,numeric?'number':'text')
+      const row=tag.reference?article:el('div')
+      if(!tag.reference){
+        row.className='builder-variable'
+        article.append(row)
+      }
+      const input=field(row,label,variable.value,numeric?'number':'text')
       if(numeric) {
         if(param.minimum==null)input.removeAttribute('min');else input.min=String(param.minimum)
         if(param.maximum!=null)input.max=String(param.maximum)
@@ -176,9 +181,22 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       }
       // Updating nested controls on change keeps typing and native suggestion navigation intact.
       if(nested)input.onchange=()=>{rebuild();refresh()}
-      if (!tag.reference) article.append(button('Remove '+variable.name,() => {
-        tag.variables = tag.variables.filter(v => v !== variable); rebuild(); refresh()
-      }))
+      if (!tag.reference && editable) {
+        const remove=button('',()=>{
+          const index=tag.variables.indexOf(variable)
+          tag.variables.splice(index,1)
+          rebuild()
+          refresh()
+          const inputs=content.querySelectorAll('.builder-tag-fields:not([hidden]) .builder-variable input')
+          const focus=inputs[Math.min(index,inputs.length-1)]??content.querySelector('.builder-tag[aria-expanded=true]')
+          focus?.focus()
+        })
+        remove.title='Remove Variable: '+variable.name
+        remove.setAttribute('aria-label',remove.title)
+        remove.className='builder-icon-button'
+        remove.innerHTML=icon('trash')
+        row.append(remove)
+      }
     }
     if (tag.nestedTag) {
       const nested=el('div'),header=el('div')

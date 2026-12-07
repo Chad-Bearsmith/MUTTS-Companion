@@ -49,9 +49,9 @@
   .builder-tag-row {display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--line)}
   .builder-tag-row:first-child {border-top:1px solid var(--line)}
   .builder-tag-row>:first-child {flex:1;min-width:0}
-  .builder-remove-tag {flex:none;display:grid;place-items:center;width:28px;height:28px;min-height:0;padding:4px;color:var(--muted)}
-  .builder-remove-tag:is(:hover,:focus-visible) {color:var(--accent)}
-  .builder-remove-tag svg {width:15px;height:15px}
+  .builder-remove-tag,.builder-icon-button {flex:none;display:grid;place-items:center;width:28px;height:28px;min-height:0;padding:4px;color:var(--muted)}
+  :is(.builder-remove-tag,.builder-icon-button):is(:hover,:focus-visible) {color:var(--accent)}
+  :is(.builder-remove-tag,.builder-icon-button) svg {width:15px;height:15px}
   .builder-tag {display:grid;grid-template-columns:85px minmax(0,1fr) auto 12px;justify-content:stretch;align-items:center;text-align:left;gap:8px;min-height:37px;width:100%;border:0;border-radius:0;background:none;padding:5px 2px}
   .builder-tag small:nth-child(3) {font-weight:650}
   .builder-tag small {font-weight:500}
@@ -63,6 +63,8 @@
   .builder-tag[aria-expanded=true] .builder-chevron {transform:rotate(90deg)}
   .builder-tag-fields {display:grid;gap:7px;justify-items:start}
   .builder-tag-fields label {width:min(100%,280px)}
+  .builder-variable {display:flex;align-items:flex-end;gap:6px;width:min(100%,314px)}
+  .builder-variable label {flex:1;min-width:0}
   .builder-nested {padding-left:10px;border-left:2px solid var(--line)}
   .builder-option {align-items:center;border-bottom:1px solid var(--line);padding:7px 0}
   .builder-option p,.builder-tag-fields p {font-size:13px;margin:2px 0}
