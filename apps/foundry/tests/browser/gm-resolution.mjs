@@ -19,7 +19,7 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
     await page.goto('https://resolution.test/')
     await page.addScriptTag({content:assets[0].output[0].code})
     await page.evaluate(isGM=>{
-      const requests={},selected={},history={},hooks={},roll={roller:'Actor.pc',name:'Strike',degrees:10,fn:'Action',effects:[{action:'damage',label:'Fire Damage'}]}
+      const requests={},selected={},history={},reactions={},hooks={},roll={roller:'Actor.pc',name:'Strike',degrees:10,fn:'Action',effects:[{action:'damage',label:'Fire Damage'}]}
       const actor={name:'Secret GM Sheet Name',uuid:'Actor.enemy',isOwner:isGM,visible:isGM,
         testUserPermission:()=>isGM,getFlag:()=>undefined}
       const token={id:'t',uuid:'Scene.s.Token.t',documentName:'Token',name:'Sentry',actor,object:{isVisible:true},getFlag:()=>undefined}
@@ -31,8 +31,14 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
       globalThis.canvas={scene:{tokens:isGM?[]:[token]}}
       globalThis.fromUuidSync=id=>id===token.uuid?token:id===actor.uuid?actor:undefined
       const message={id:'message',author:{id:'p'},flags:{mutts:{}},isAuthor:!isGM,visible:true,isContentVisible:true,
-        getFlag:(_,k)=>k==='rollCard'?roll:k==='requestedTokens'?requests:k==='selectedRecipients'?selected:k==='history'?history:undefined,
-        update:async changes=>{for(const key of Object.keys(changes))selected[key.split('.').pop()]=true},
+        getFlag:(_,k)=>k==='rollCard'?roll:k==='requestedTokens'?requests:k==='selectedRecipients'?selected:k==='reactionValues'?reactions:k==='history'?history:undefined,
+        update:async changes=>{
+          for(const [key,value] of Object.entries(changes)){
+            const [, ,flag,id,field]=key.split('.')
+            if(flag==='selectedRecipients')selected[id]=value
+            if(flag==='reactionValues')(reactions[id]??={})[field]=value
+          }
+        },
         setFlag:(_,key,value)=>{requests[key.split('.')[1]]=value},
         renderHTML:async()=>{
           const element=globalThis.document.createElement('article'),content=globalThis.document.createElement('div')

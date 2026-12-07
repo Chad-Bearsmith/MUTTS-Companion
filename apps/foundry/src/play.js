@@ -451,10 +451,9 @@ export function registerCards() {
           review={...review,notes:resolvedEffect=>effectReview(globalThis.fromUuidSync(uuid),{...effect,...resolvedEffect},outcome,notes)}
           let key=message.id+'_'+index
           if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
-          if(review?.outcome || effect?.action==='moveTo'){
-            const doc=globalThis.fromUuidSync(review.uuid)
-            const label=review.outcome??'Move to Recipient’s Combat Zone'
-            await commitReceipt(doc,key,label,()=>{review.validate();return {changes:{},value:label,details:label,review:review.notes}})
+          if(review.outcome && !(effect.action==='move' && review.outcome==='Success · 0')){
+            const doc=globalThis.fromUuidSync(uuid)
+            await commitReceipt(doc,key,outcome,()=>{review.validate();return {changes:{},value:outcome,details:outcome,review:review.notes}})
             return
           }
           if(effect?.action==='degrees'){
@@ -462,12 +461,24 @@ export function registerCards() {
             await commitReceipt(doc,key,effect.label,()=>{review.validate();return {changes:{},details:'Final DoS '+amount,review:review.notes}})
             return
           }
-          if(effect?.action==='move'){
-            const doc=globalThis.fromUuidSync(review.uuid)
-            if(review.move.prevented){
-              const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
-              await reduceCondition(doc,group,review.move.prevented,key,review.validate,'Move '+review.move.moved+' Combat Zones · '+review.move.prevented+' Prevented',review.notes)
-            }else await commitReceipt(doc,key,'Move '+review.move.moved+' Combat Zones',()=>{review.validate();return {changes:{},review:review.notes}})
+          if(effect.action==='move' || effect.action==='moveTo'){
+            const doc=globalThis.fromUuidSync(uuid),to=effect.action==='moveTo'
+            const mover=to?globalThis.fromUuidSync(review.roller):doc
+            const {attempted,prevented,moved,end}=review.move
+            const movement=to?mover.name+' → '+doc.name+' · Zone '+review.start+' toward '+review.end+' · Ends in Zone '+end:doc.name+' · Move'
+            const details=movement+' · '+attempted+' attempted · '+prevented+' prevented · '+moved+' moved'+(to?' · Move To trigger: '+mover.name+' is initiator and target.':'')
+            await commitReceipt(doc,key,effect.label,()=>{
+              review.validate()
+              if(!mover?.isOwner)throw new Error('A GM or owner of the mover must confirm movement.')
+              if(!prevented)return {changes:{},details,review:review.notes}
+              const group=groupsOf(currentScope(mover).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
+              const reduction=conditionReduction(mover,group,prevented,true)
+              if(doc!==mover){
+                reduction.operations.push(documentUpdate(mover,reduction.changes))
+                reduction.changes={}
+              }
+              return {...reduction,details:details+' · '+reduction.details,review:review.notes}
+            },prevented?mover.uuid:doc.uuid)
             return
           }
           return resolveFromRoll(rolled,effect,amount,key,row,review)
@@ -563,21 +574,25 @@ export function conditionControls(parent, doc, independent) {
   if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))
 }
 
+function conditionReduction(doc,group,n,movement=false){
+  const {state,record}=currentScope(doc)
+  const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
+  const sources=state.effects.filter(e=>sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))
+  if(!sources.length && !movement)throw new Error('There are no active, reducible sources.')
+  const magnitude=effects=>groupsOf(effects).find(g=>sameCondition(g.first,group.first))?.value??0
+  const before=magnitude(state.effects)
+  for(const source of sources)source.current=Math.max(0,source.current-n)
+  const effects=state.effects.filter(e=>e.static||e.current||!sources.includes(e))
+  const stored=JSON.parse(doc.system.portable)
+  storedState(doc,stored).effects=[]
+  return {changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(effects)),details:group.name+' · Magnitude '+before+' → '+magnitude(effects)+(movement?'':' · Reduction '+n)}
+}
+
 async function reduceCondition(doc,group,n,key,validate,label,review){
   if(!Number.isSafeInteger(n)||n<1)throw new Error('Enter a positive whole Magnitude reduction.')
   await commitReceipt(doc,key,label??('Reduce '+group.name+' by '+n),()=>{
     validate()
-    const {state,record}=currentScope(doc)
-    const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
-    const sources=state.effects.filter(e=>sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))
-    if(!sources.length)throw new Error('There are no active, reducible sources.')
-    const magnitude=effects=>groupsOf(effects).find(g=>sameCondition(g.first,group.first))?.value??0
-    const before=magnitude(state.effects)
-    for(const source of sources)source.current=Math.max(0,source.current-n)
-    const effects=state.effects.filter(e=>e.static||e.current||!sources.includes(e))
-    const stored=JSON.parse(doc.system.portable)
-    storedState(doc,stored).effects=[]
-    return {changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(effects)),review,details:group.name+' · Magnitude '+before+' → '+magnitude(effects)+' · Reduction '+n}
+    return {...conditionReduction(doc,group,n),review}
   })
   await enforceThreshold(doc)
 }

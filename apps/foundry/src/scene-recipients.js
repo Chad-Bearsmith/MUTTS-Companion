@@ -2,7 +2,8 @@
 // carries a synthetic copy of the parent Actor.
 export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user.isGM, resolve=globalThis.fromUuidSync) {
   const recipients=new Map()
-  for(const token of board?.scene?.tokens??[]){
+  const scene=board?.scene??(gm && board===globalThis.canvas && (globalThis.game.scenes?.viewed??globalThis.game.scenes?.active))
+  for(const token of scene?.tokens??[]){
     if(!gm && (token.hidden || !token.object?.isVisible))continue
     const link=token.getFlag('mutts','independentItem')
     let doc=link?resolve(link):token.actor
@@ -37,7 +38,7 @@ export function targetsSelf(roll){
 
 export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user.isGM, resolve=globalThis.fromUuidSync){
   let rows=sceneRecipients(board,gm,resolve)
-  if(roll?.delay?.targets==='now' && Array.isArray(roll.delay.tokens))rows=rows.filter(r=>roll.delay.tokens.includes(r.token))
+  if(!roll?.declaredZones && roll?.delay?.targets==='now' && Array.isArray(roll.delay.tokens))rows=rows.filter(r=>roll.delay.tokens.includes(r.token))
   if(!targetsSelf(roll))return rows
   const uuid=roll.roller
   if(!uuid)return []

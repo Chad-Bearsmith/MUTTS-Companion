@@ -53,7 +53,7 @@ export function rollTiming(parent,entry,roller){
   if(recipients){recipients.multiple=true;recipients.selectedIndex=-1;targets.onchange=()=>{recipients.parentElement.hidden=targets.value!=='now'}}
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
-  return effective=>{
+  function timingData(effective,declared){
     const c=encounter(),data={}
     if(cooldown && c && effective?.tags.some(t=>tagId(t)?.startsWith('restriction.cooldown-')))data.cooldown={round:c.round,combat:c.id}
     const mandatory=delayed && hasRule(effective,'restriction.delayed-n')
@@ -63,14 +63,20 @@ export function rollTiming(parent,entry,roller){
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       const self=selfRange(effective.tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t)))
       const available=sceneRecipients()
-      const tokens=self?available.filter(r=>r.doc.uuid===roller.uuid).map(r=>r.token).filter(Boolean):Array.from(recipients.selectedOptions,o=>o.value)
+      const tokens=declared?[]:self?available.filter(r=>r.doc.uuid===roller.uuid).map(r=>r.token).filter(Boolean):Array.from(recipients.selectedOptions,o=>o.value)
       if(targets.value==='now' && tokens.some(id=>!available.some(r=>r.token===id)))throw new Error('A declared target is no longer visible.')
-      if(!self && targets.value==='now' && !tokens.length)throw new Error('Declare the target tokens or choose targets on resolution.')
-      data.delay={tokens,when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:targets.value,
+      if(!declared && !self && targets.value==='now' && !tokens.length)throw new Error('Declare the target tokens or choose targets on resolution.')
+      data.delay={tokens,when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:declared?'now':targets.value,
         ...(mandatory && caster && {combat:c.id,caster:caster.id,due:(clock?.count??0)+n})}
     }
     return data
   }
+  timingData.declaredDestinations=enabled=>{
+    if(!targets)return
+    targets.parentElement.hidden=enabled
+    recipients.parentElement.hidden=enabled || targets.value!=='now'
+  }
+  return timingData
 }
 
 export function delayControl(message,roll){

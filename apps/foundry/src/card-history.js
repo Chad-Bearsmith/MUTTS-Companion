@@ -34,6 +34,7 @@ export async function historyUpdate(doc,key,record,message){
       if((token.getFlag('mutts','independentItem')??token.actor?.uuid)===doc.uuid)tokens.add(token.uuid)
     }
     const ids=await Promise.all([...tokens].map(uuid=>selectionId(message,uuid)))
+    if(message.getFlag('mutts','rollCard')?.roller===doc.uuid)ids.push(await selectionId(message,doc.uuid))
     entry.selectionIds=ids.filter(id=>selected[id])
   }
   return {flags:{mutts:{history:{[record.transaction]:entry}}}}

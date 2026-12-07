@@ -26,10 +26,12 @@ async function receiptGuard(doc){
 export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orderEffects=false){
   if(!doc.isOwner)throw new Error('An owner or GM must apply this change.')
   const guard=await receiptGuard(doc)
+  const primaryPool=identity!==doc.uuid && globalThis.fromUuidSync(identity)
+  const poolGuard=primaryPool?.isOwner?await receiptGuard(primaryPool):null
   const sequence=doc.getFlag('mutts','effectSequence')??0
   const legacy=await stableId(orderEffects?doc.uuid+'/effect-sequence/'+sequence:identity+'/'+key)
   if(appliedReceipt(doc,key) || globalThis.game.messages.has(legacy) || (orderEffects && globalThis.game.messages.has(await stableId(identity+'/'+key))))throw new Error('Already applied.')
-  const {changes,operations=[],value=true,task,details,review,flawEvent}=prepare()
+  const {changes,operations=[],value=true,task,details,review,flawEvent,relatedKeys=[]}=prepare()
   if(orderEffects)changes['flags.mutts.effectSequence']=sequence+1
   // An Independent may spend a different document's AP or Free Uses. Guard both pools.
   const secondary=new Set()
@@ -45,25 +47,32 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   secondary.delete(doc)
   for(const pool of secondary){
     if(!pool?.isOwner)throw new Error('Ownership of both resource pools is required.')
-    const other=await receiptGuard(pool)
+    const other=pool===primaryPool && poolGuard?poolGuard:await receiptGuard(pool)
     guard.operations.push(...other.operations)
     operations.push(documentUpdate(pool,{'flags.mutts.receiptCursor':other.cursor}))
   }
   const transaction=crypto.randomUUID()
   const evidence=typeof review==='function'?review():null
   const record={transaction,recipient:doc.uuid,name:doc.name,label,...(details && {details}),...(evidence??(review && {review})),...(flawEvent && {flawEvent:true}),...(task && {task})}
-  const update={...changes,['flags.mutts.appliedCards.'+key]:value,['flags.mutts.cardReceipts.'+key]:record,'flags.mutts.receiptCursor':guard.cursor}
+  const update={...changes,'flags.mutts.receiptCursor':guard.cursor}
   const message=globalThis.game.messages.get(key.split('_')[0])
-  const owner=message && historyOwner(doc)
-  if(owner)operations.push(documentUpdate(owner,{['flags.mutts.tokenHistory.'+transaction]:{key,...record}}))
-  if(message){
-    const history=await historyUpdate(doc,key,record,message)
+  const owner=message && historyOwner(doc),archive={}
+  for(const occurrence of [key,...relatedKeys]){
+    if(appliedReceipt(doc,occurrence))throw new Error('Already applied.')
+    const entry=occurrence===key?record:{...record,transaction:crypto.randomUUID()}
+    update['flags.mutts.appliedCards.'+occurrence]=value
+    update['flags.mutts.cardReceipts.'+occurrence]=entry
+    if(owner)archive['flags.mutts.tokenHistory.'+entry.transaction]={key:occurrence,...entry}
+    if(!message)continue
+    const history=await historyUpdate(doc,occurrence,entry,message)
     if(message.canUserModify(globalThis.game.user,'update',history)){
       const existing=operations.filter(op=>op.documentName==='ChatMessage' && op.action==='update').flatMap(op=>op.updates).find(u=>u._id===message.id)
-      if(existing)existing['flags.mutts.history.'+transaction]=history.flags.mutts.history[transaction]
+      if(existing?.flags?.mutts?.history)Object.assign(existing.flags.mutts.history,history.flags.mutts.history)
+      else if(existing)existing['flags.mutts.history.'+entry.transaction]=history.flags.mutts.history[entry.transaction]
       else operations.push(documentUpdate(message,history))
     }
   }
+  if(owner)operations.push(documentUpdate(owner,archive))
   await globalThis.foundry.documents.modifyBatch([...guard.operations,documentUpdate(doc,update),...operations])
   if(doc.getFlag('mutts','cardReceipts')?.[key]?.transaction!==transaction)throw new Error('The application was not committed. Review the current values.')
 }

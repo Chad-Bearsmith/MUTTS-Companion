@@ -44,7 +44,7 @@ export async function openCardPrompt(message,automatic=false){
 }
 
 export function addResolutionButton(message,card){
-  if(!card.querySelector('button:enabled,select:enabled,input:enabled') || card.querySelector('[data-open-card]'))return
+  if(!card.querySelector('button:enabled,select:enabled,input:enabled,[data-declared-destinations]') || card.querySelector('[data-open-card]'))return
   const launch=button('',()=>openCardPrompt(message))
   launch.innerHTML=icon('popout')
   launch.title='Open Resolution'
@@ -74,7 +74,7 @@ export function registerCardPrompts(){
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     if(!message.visible || !message.isContentVisible)return
     const content=element.querySelector('.message-content')
-    if(!message.flags.mutts || !content?.querySelector('button,select,input') || content.querySelector('[data-open-card]'))return
+    if(!message.flags.mutts || !content?.querySelector('button,select,input,[data-declared-destinations]') || content.querySelector('[data-open-card]'))return
     let card=content.querySelector('.mutts-chat')
     if(!card){
       card=el('article')
