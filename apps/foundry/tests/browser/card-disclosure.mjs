@@ -80,3 +80,35 @@ test('Confirmation keeps the receipt in view and a second chat view keeps its ow
   })
   assert.deepEqual(result.after,result.before)
 })
+
+test('Targeting · native targets seed the review once and a lost target must be reviewed before rolling',async t=>{
+  const page=await cardPage(t)
+  const states=await page.evaluate(async()=>{
+    const {document}=globalThis
+    const {rollTargets}=await import('/roll-targets.js')
+    const actor={uuid:'Actor.roller',name:'Courier',isOwner:true}
+    const sighted={uuid:'Scene.s.Token.sentry',name:'Sentry',actorId:'enemy',object:{isVisible:true},getFlag:()=>null}
+    globalThis.game={user:{isGM:false,targets:new Set([{document:sighted}])}}
+    globalThis.canvas={scene:{tokens:[sighted]}}
+    const controls=rollTargets(actor,()=>{})
+    document.body.append(controls.area)
+    const skill={fn:'Action',tags:['Range Self','Range 0'],effects:[]}
+    controls.render(skill)
+    globalThis.game.user.targets.clear()
+    const declared=controls.read(skill).targets.map(row=>row.target)
+    sighted.object.isVisible=false
+    let notice
+    try{controls.read(skill)}catch(error){notice=error.message}
+    const deferred=controls.read(skill,true)
+    globalThis.fromUuidSync=()=>actor
+    actor.documentName='Actor'
+    const self=controls.read({...skill,tags:['Range Self']}).targets[0].target
+    controls.render({fn:'Expertise'})
+    return {declared,notice,deferred,self,hidden:controls.area.hidden}
+  })
+  assert.deepEqual(states.declared,['Scene.s.Token.sentry'])
+  assert.match(states.notice,/no longer visible/)
+  assert.equal(states.deferred,undefined)
+  assert.equal(states.self,'Actor.roller')
+  assert.equal(states.hidden,true)
+})

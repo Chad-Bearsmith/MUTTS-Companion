@@ -4,8 +4,8 @@ import {rollRecipients,targetsSelf} from './scene-recipients.js'
 
 const query='mutts.requestResolution'
 
-export function resolutionRecipients(roll,message){
-  const rows=rollRecipients(roll)
+export function resolutionRecipients(roll,message,prefer){
+  const rows=rollRecipients(roll,undefined,undefined,undefined,prefer)
   if(!globalThis.game.user.isGM || !message)return rows
   const included=new Set()
   // A GM may be viewing a different scene from the requester.

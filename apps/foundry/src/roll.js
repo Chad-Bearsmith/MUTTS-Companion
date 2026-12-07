@@ -1,4 +1,4 @@
-import {reachableDeclaration} from './movement.js'
+import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {snapshotUses} from './flaw-events.js'
 import {rollTiming,tagChoices,ignorePenalty} from './declarations.js'
@@ -43,7 +43,7 @@ export async function markCritical(document,snapshot) {
 
 export function cardData(snapshot,speaker,roller) {
   snapshot.identity=snapshotIdentity(roller,speaker.alias)
-  return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot,...(snapshot.declaredZones && {selectedRecipients:Object.fromEntries(Object.keys(snapshot.declaredZones).map(k=>[k,true]))})}}}
+  return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot,...(snapshot.declaredTargets?.length && {selectedRecipients:Object.fromEntries(snapshot.declaredTargets.map(k=>[k,true]))})}}}
 }
 
 export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
@@ -87,7 +87,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   let damage=damageDeclaration(initialEntry)
   let displayedChoices,displayedValues,rolling=false
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
-  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects])
+  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.reachable,value.profile?.tags])
   const combat=allowsStunt(initialEntry)
   const stuntLabels=el('div'),damageArea=el('div')
   const rollContext=()=>context?.value==='other-target'?'other-target':'ordinary'
@@ -166,11 +166,18 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const delta = Number(difficulty.value) - (penalty??NaN)
     return {...value,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
-  const destinations=reachableDeclaration(form,roller)
+  const declarations=rollTargets(roller,preview)
+  const reachable=p=>Boolean(p?.reachable && p.effects.some(e=>e.action==='moveTo'))
+  const deferred=value=>timing.deferTargets?.(value.entry,reachable(value.profile))
+  let manualContext=false
+  if(context)context.addEventListener('input',()=>{manualContext=true})
   function preview() {
-    const value=values()
-    destinations.render(value.profile)
-    timing.declaredDestinations?.(Boolean(value.profile?.reachable && value.profile.effects.some(e=>e.action==='moveTo')))
+    let value=values()
+    declarations.render(value.profile,deferred(value),timing.isDelayed?.(value.entry))
+    if(context && !manualContext && ['ordinary','other-target'].includes(context.value)){
+      const suggested=declarations.targetsOthers()?'other-target':'ordinary'
+      if(context.value!==suggested){context.value=suggested;reviewFortune();value=values()}
+    }
     displayedValues=valueSignature(value)
     const {base,total,contextTotal,modifiers,penalty}=value
     breakdown.replaceChildren()
@@ -209,9 +216,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
-    const declared=destinations.read(profile)
+    const declaration=declarations.read(profile,deferred(value),timing.isDelayed?.(value.entry))
     const inputs = {
-      ...timing(entry,declared),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      ...timing(entry,reachable(profile)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),
@@ -231,8 +238,15 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const turn=context?.value==='turn' && offeredTurn
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
-    const id=key?await stableId(key+'/roll'):declared?globalThis.foundry.utils.randomID():undefined
-    if(declared)inputs.declaredZones=Object.fromEntries(await Promise.all(declared.map(async d=>[await selectionId({id},d.target),d.zone])))
+    const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
+    if(declaration){
+      const ids=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+      inputs.declaredTargets=ids
+      if(reachable(profile)){
+        if(ids.length)inputs.declaredZones=Object.fromEntries(ids.map((key,i)=>[key,String(declaration.targets[i].zone)]))
+        if(declaration.tableZone)inputs.tableZone=declaration.tableZone
+      }
+    }
     if(recovery){
       recovery.validate()
       if(globalThis.game.messages.has(id))throw new Error('Health has already been rolled for this turn.')
@@ -270,7 +284,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     dialog.close()
   }
   preview()
-  form.append(detail,rows,promptActions(dialog,submit))
+  form.append(detail,rows)
+  form.append(declarations.area,promptActions(dialog,submit))
   form.onsubmit=async event=>{
     event.preventDefault()
     if(submit.disabled || rolling || !form.reportValidity())return

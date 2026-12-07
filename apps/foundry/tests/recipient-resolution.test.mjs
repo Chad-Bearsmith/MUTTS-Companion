@@ -76,3 +76,15 @@ test('Range Tags · Self Only and sole Self pin the roller, including owned off-
   assert.equal(targetsSelf({...roll,tags:['Self']}),false)
   assert.equal(targetsSelf({...roll,fn:'Independent'}),false)
 })
+
+test('Targeting · a native declaration on the second linked token keeps its token identity for the GM',()=>{
+  const actor={uuid:'Actor.sentry',isOwner:true}
+  const token=id=>({name:id,uuid:'Scene.s.Token.'+id,actor,getFlag:()=>null})
+  const a=token('North'),b=token('South'),board={scene:{tokens:[a,b]}}
+  const roll={fn:'Action',declaredTargets:['opaque selection']}
+  const [row]=rollRecipients(roll,board,true,()=>actor,id=>id===b.uuid)
+  assert.equal(row.label,'South')
+  assert.equal(row.token,b.uuid)
+  assert.deepEqual(row.aliasTokens,[a.uuid])
+  assert.equal(rollRecipients(roll,board,true,()=>actor).length,1)
+})

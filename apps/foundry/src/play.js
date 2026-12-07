@@ -1,5 +1,6 @@
 import {restrictionAction} from './restriction-action.js'
 import {flawEvents,effectReview} from './flaw-events.js'
+import {displayDeclaredTargets} from './roll-targets.js'
 import {delayControl} from './declarations.js'
 import {criticalControl,consumeRollModes,reviewedCritical} from './critical.js'
 import {resolutionRecipients} from './recipient-request.js'
@@ -421,6 +422,7 @@ export function registerCards() {
     if (r && typeof rolled === 'string') {
       const identity=visibleIdentity(r,message)
       const card = rollView(r,identity)
+      displayDeclaredTargets(message,r,card)
       if(identity.name)element.classList.add('mutts-identified-roll')
       if(r.initiative!==undefined){
         const history=cardRow(message.id+'/initiative','Initiative Assigned',true,String(r.initiative))

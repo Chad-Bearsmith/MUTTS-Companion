@@ -3,7 +3,6 @@ import {skillCost} from '@mutts/core/library/build-cost'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {reference} from './exchange.ts'
 import {button,choose,el,field} from './controls.js'
-import {sceneRecipients,selfRange} from './scene-recipients.js'
 import {casterCombats} from './turns.js'
 
 export const tagId=tag=>findLinkedTag(reference,tag)?.id
@@ -49,32 +48,29 @@ export function rollTiming(parent,entry,roller){
   const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','After a Declared Delay']])
   const timing=flexible && field(section,'When to Resolve','')
   const targets=(delayed||flexible) && choose(section,'Declare Targets',[['now','On Use'],['later','On Resolution']])
-  const recipients=targets && choose(section,'Targets on Use',sceneRecipients().map(r=>[r.token,r.label]).filter(([id])=>id))
-  if(recipients){recipients.multiple=true;recipients.selectedIndex=-1;targets.onchange=()=>{recipients.parentElement.hidden=targets.value!=='now'}}
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
-  function timingData(effective,declared){
+  function isDelayed(effective){return delayed && hasRule(effective,'restriction.delayed-n') || hasRule(effective,'unique.delay') && mode?.value==='later'}
+  function timingData(effective,reachable){
     const c=encounter(),data={}
     if(cooldown && c && effective?.tags.some(t=>tagId(t)?.startsWith('restriction.cooldown-')))data.cooldown={round:c.round,combat:c.id}
     const mandatory=delayed && hasRule(effective,'restriction.delayed-n')
-    if(mandatory || (hasRule(effective,'unique.delay') && mode?.value==='later')){
+    if(isDelayed(effective)){
       if(!mandatory && !timing.value.trim())throw new Error('Declare when the delayed Skill will resolve.')
       const caster=c?.combatants.find(member=>member.actor?.uuid===(roller.actor??roller).uuid && !member.token?.getFlag('mutts','independentItem'))
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
-      const self=selfRange(effective.tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t)))
-      const available=sceneRecipients()
-      const tokens=declared?[]:self?available.filter(r=>r.doc.uuid===roller.uuid).map(r=>r.token).filter(Boolean):Array.from(recipients.selectedOptions,o=>o.value)
-      if(targets.value==='now' && tokens.some(id=>!available.some(r=>r.token===id)))throw new Error('A declared target is no longer visible.')
-      if(!declared && !self && targets.value==='now' && !tokens.length)throw new Error('Declare the target tokens or choose targets on resolution.')
-      data.delay={tokens,when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:declared?'now':targets.value,
+      // New cards use the same private selection IDs as immediate rolls.
+      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:reachable?'now':targets.value,
         ...(mandatory && caster && {combat:c.id,caster:caster.id,due:(clock?.count??0)+n})}
     }
     return data
   }
-  timingData.declaredDestinations=enabled=>{
-    if(!targets)return
-    targets.parentElement.hidden=enabled
-    recipients.parentElement.hidden=enabled || targets.value!=='now'
+  timingData.isDelayed=isDelayed
+  timingData.deferTargets=(effective,reachable)=>{
+    const active=isDelayed(effective)
+    if(targets)targets.parentElement.hidden=reachable || !active
+    if(timing)timing.parentElement.hidden=!active
+    return active && !reachable && targets.value==='later'
   }
   return timingData
 }

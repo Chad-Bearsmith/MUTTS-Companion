@@ -171,6 +171,11 @@ export function rollView(r,identity=r.identity) {
   if (r.stunt) detail.append(line('Skill Stunting',signed(r.stunt)))
   detail.append(line('Adjusted Skill Total',r.total))
   card.append(detail)
+  if(r.declaredTargets){
+    const targets=line('Targets at Roll',r.declaredTargets.length || 'Declared at Table',r.tableZone?'Destination Zone '+r.tableZone:undefined)
+    targets.dataset.targetsAtRoll=''
+    detail.append(targets)
+  }
   if(r.omittedTags?.length)detail.append(line('Omitted Tags',r.omittedTags.join(', ')))
   if (r.improvement) card.append(block('small','mc-mark','Improvement at Roll · '+r.improvement))
   return card

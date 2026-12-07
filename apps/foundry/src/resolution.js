@@ -241,7 +241,7 @@ export function resolutionView(message,roll,scope,open){
   const toggle=el('button');toggle.type='button';toggle.className='mc-recipient-toggle'
   toggle.dataset.cardAnchor=message.id+'/recipients'
   toggle.append(el('strong',self?'Recipient':'Recipients'),count);bar.append(toggle)
-  if(!self && !roll.declaredZones)bar.append(button('Add',pickRecipients))
+  if(!self && !roll.declaredZones)bar.append(button(roll.declaredTargets?.length?'Edit Targets':'Add',pickRecipients))
   const notify=()=>{for(const other of document.querySelectorAll('[data-recipient-message]'))if(other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))}
   const reactions=recipientValues(message,state,notify)
   reactions.host.id='mutts-recipient-values-'+ ++disclosureId
@@ -268,6 +268,7 @@ export function resolutionView(message,roll,scope,open){
     return history.some(r=>(r.uuid===uuid || r.aliases?.includes(uuid)) && (isManual(r)||groups.some(g=>relevant(g,r))))
   }
   const selectionIds=state.selectionIds??=new Map()
+  function preferSelected(token){return Boolean(message.getFlag('mutts','selectedRecipients')?.[selectionIds.get(token)])}
   function enrolled(uuid){
     if(self)return uuid===roll.roller
     if(locked(uuid) || state.added.has(uuid))return true
@@ -279,13 +280,13 @@ export function resolutionView(message,roll,scope,open){
   }
   function refresh(){
     const restore=captureCardPosition(pane)
-    recipients=resolutionRecipients(roll,message)
+    recipients=resolutionRecipients(roll,message,preferSelected)
     history=applicationHistory(message,recipients)
     const shared=message.getFlag('mutts','selectedRecipients')??{}
     const selected=Object.keys(shared).filter(id=>shared[id])
     // Resolve only tokens already visible to this viewer. Unseen selections still keep the card pending.
     requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
-    const missing=recipients.filter(r=>selected.length || self || state.added.has(r.doc.uuid) || requested.includes(r.token) || roll.delay?.tokens?.includes(r.token) || locked(r.doc.uuid)).map(r=>self?roll.roller:r.token??r.doc.uuid).filter(key=>!selectionIds.has(key))
+    const missing=recipients.filter(r=>selected.length || self || state.added.has(r.doc.uuid) || requested.includes(r.token) || roll.delay?.tokens?.includes(r.token) || locked(r.doc.uuid)).flatMap(r=>self?[roll.roller]:[r.token??r.doc.uuid,...r.aliasTokens??[]]).filter(key=>!selectionIds.has(key))
     if(missing.length){
       Promise.all(missing.map(async key=>selectionIds.set(key,await selectionId(message,key)))).then(refresh)
     }
@@ -346,7 +347,7 @@ export function resolutionView(message,roll,scope,open){
           state.drafts.set(id,draft)
           const key=selectionIds.get(self?roll.roller:token??uuid)
           if(!key)continue
-          const declared=roll.declaredZones?.[key]
+          const declared=roll.declaredZones?.[key]??(roll.tableZone && String(roll.tableZone))
           const blocked=()=>doc.isOwner && appliedReceipt(doc,message.id+'_blocked')
           const canResolve=()=>!blocked() && (!declared || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
           if(declared && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
@@ -388,7 +389,7 @@ export function resolutionView(message,roll,scope,open){
     dialog.dataset.sceneRecipients=''
     const list=el('div'),edits=new Map()
     list.className='mutts-recipient-list'
-    const visibleRows=()=>rollRecipients(roll)
+    const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,preferSelected)
     let rendered
     function populate(){
       refresh()
