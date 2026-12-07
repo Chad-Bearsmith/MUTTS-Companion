@@ -24,23 +24,23 @@ if (srd.edition > 0) {
     throw new Error('The published SRD needs a gameplay automation review for this revision. Confirm the reviewed content in the author editor before releasing.')
   }
 }
-// Compare the actual reader shipped to users. This covers transitive imports, styles,
-// and the generated changelog without releasing for unrelated Companion screens.
-const readerDirectory = 'apps/foundry/dist/reader'
+// Compare the entire Foundry package shipped to users.
+// Avoid releasing for unrelated Companion changes.
+const packageDirectory = 'apps/foundry/dist'
 const archive = 'apps/foundry/releases/mutts-' + manifest.version + '.zip'
-function readerMatchesRelease() {
-  const files = readdirSync(readerDirectory, { recursive: true, withFileTypes: true })
+function packageMatchesRelease() {
+  const files = readdirSync(packageDirectory, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => entry.parentPath + '/' + entry.name)
-  if (!files.length) throw new Error('Build the Foundry reader before checking the release.')
+  if (!files.length) throw new Error('Build the Foundry system before checking the release.')
   const released = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).split('\n')
-    .filter(path => path.startsWith('reader/') && !path.endsWith('/'))
+    .filter(path => path && !path.endsWith('/'))
   return files.length === released.length && files.every(file => {
     const path = file.replace('apps/foundry/dist/', '')
     return released.includes(path) && execFileSync('unzip', ['-p', archive, path], { maxBuffer: 32 * 1024 * 1024 }).equals(readFileSync(file))
   })
 }
-if (existsSync(stamp) && read(stamp).fingerprint === fingerprint && readerMatchesRelease()) {
-  console.log('The released Foundry package already includes these shared inputs.')
+if (existsSync(stamp) && read(stamp).fingerprint === fingerprint && packageMatchesRelease()) {
+  console.log('The released Foundry package is already up to date.')
 } else {
   const pkg = read(pkgPath)
   if (pkg.version !== manifest.version) throw new Error('Foundry package and manifest versions differ.')
