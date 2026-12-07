@@ -1,14 +1,17 @@
 // A row follows the persisted receipt. Shared cards and pop-ups retain independent disclosure choices.
+import {captureCardPosition} from './card-scroll.js'
 import {el} from './controls.js'
 
 const choices=new Map()
 export function cardRow(key,label,applied,status='',pendingOpen=true){
   const node=el('details'),summary=el('summary'),title=el('strong',label),badge=el('small'),body=el('div')
   node.className='mc-action';body.className='mc-action-body'
+  summary.dataset.cardAnchor=key
   summary.append(title,badge);node.append(summary,body)
   let prior
   function update(done,hint=''){
     done=Boolean(done)
+    const restore=prior!==undefined && prior!==done?captureCardPosition(node):null
     if(prior!==done){
       const saved=choices.get(key)
       node.open=saved?.done===done?saved.open:!done&&pendingOpen
@@ -18,6 +21,7 @@ export function cardRow(key,label,applied,status='',pendingOpen=true){
     node.toggleAttribute('data-resolution-pending',!done)
     node.classList.toggle('mc-applied',done)
     badge.textContent=done?'✓ '+(hint||'Applied'):hint
+    if(restore)restore(node.closest('.mutts-chat'))
   }
   function setOpen(open){
     node.open=open

@@ -1,6 +1,7 @@
 // Render the same ChatMessage again so inline and floating controls use the same receipts.
 import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
+import {captureCardPosition,preserveMessageReplacement,trackCardAction} from './card-scroll.js'
 const panels=new Map()
 
 // A completed row can still contain Add, receipt disclosure, or optional Flaw controls.
@@ -16,13 +17,17 @@ async function populate(message,panel){
   if(!panel.dialog.open || revision!==panel.revision)return
   const content=element.querySelector('.message-content')
   content?.querySelector('[data-open-card]')?.remove()
-  if(content)panel.body.replaceChildren(...content.childNodes)
+  if(content){
+    const restore=captureCardPosition(panel.body)
+    panel.body.replaceChildren(...content.childNodes)
+    restore?.(panel.body)
+  }
 }
 
 export async function openCardPrompt(message,automatic=false){
   if(!message.visible || !message.isContentVisible)return
   const previous=panels.get(message.id)
-  if(previous?.dialog.open){previous.dialog.focus();return populate(message,previous)}
+  if(previous?.dialog.open){previous.dialog.focus({preventScroll:true});return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
   const title=message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const dialog=sheetDialog(title),body=el('div')
@@ -82,6 +87,8 @@ export function registerCardPrompts(){
       card.append(...content.childNodes)
       content.append(card)
     }
+    trackCardAction(card)
+    preserveMessageReplacement(message,element)
     addResolutionButton(message,card)
   })
   Hooks.on('createChatMessage',async message=>{

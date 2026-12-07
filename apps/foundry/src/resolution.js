@@ -1,3 +1,4 @@
+import {captureCardPosition} from './card-scroll.js'
 import {zones,moveTo} from './movement.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
@@ -16,6 +17,7 @@ import { groupsOf } from './effect-panel.js'
 import { matchesBinding } from './conditions.js'
 
 const draftByMessage=new WeakMap()
+let disclosureId=0
 
 function groupKey(group){
   return JSON.stringify([group.first.kind,group.name,group.first.target??null,group.first.catalog?.definitionId??null])
@@ -206,8 +208,10 @@ export function applicationHistory(message,recipients) {
 
 function showReceipt(record,body,follow){
   const {doc,key,name,info}=record
-  body.append(doc?receiptLine(doc,key):el('small',[name,info?.details??info?.label??'Applied',info?.review].filter(Boolean).join(' · ')))
+  const line=doc?receiptLine(doc,key):el('small',[name,info?.details??info?.label??'Applied',info?.review].filter(Boolean).join(' · '))
+  body.append(line)
   if(doc && info?.task)follow.append(taskControl(info.task,key+'_event'))
+  return line
 }
 
 export function rollFlawEvents(message,roll,card){
@@ -234,10 +238,21 @@ export function resolutionView(message,roll,scope,open){
   pane.dataset.recipientMessage=message.id
   bar.className='mc-recipient-bar'
   const self=targetsSelf(roll)
-  bar.append(el('strong',self?'Recipient':'Recipients'),count)
+  const toggle=el('button');toggle.type='button';toggle.className='mc-recipient-toggle'
+  toggle.dataset.cardAnchor=message.id+'/recipients'
+  toggle.append(el('strong',self?'Recipient':'Recipients'),count);bar.append(toggle)
   if(!self && !roll.declaredZones)bar.append(button('Add',pickRecipients))
   const notify=()=>{for(const other of document.querySelectorAll('[data-recipient-message]'))if(other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))}
   const reactions=recipientValues(message,state,notify)
+  reactions.host.id='mutts-recipient-values-'+ ++disclosureId
+  toggle.setAttribute('aria-controls',reactions.host.id)
+  const disclosure=state.disclosure??={open:false,targets:new Set(),done:false}
+  function displayDisclosure(){
+    reactions.host.hidden=!disclosure.open
+    toggle.setAttribute('aria-expanded',String(disclosure.open))
+  }
+  toggle.onclick=()=>{disclosure.open=!disclosure.open;notify()}
+  displayDisclosure()
   pane.append(bar,reactions.host)
   let recipients=[],history=[],requested=[]
   const groups=roll.effects.map((effect,index)=>{
@@ -252,7 +267,7 @@ export function resolutionView(message,roll,scope,open){
   function locked(uuid){
     return history.some(r=>(r.uuid===uuid || r.aliases?.includes(uuid)) && (isManual(r)||groups.some(g=>relevant(g,r))))
   }
-  const selectionIds=new Map()
+  const selectionIds=state.selectionIds??=new Map()
   function enrolled(uuid){
     if(self)return uuid===roll.roller
     if(locked(uuid) || state.added.has(uuid))return true
@@ -263,6 +278,7 @@ export function resolutionView(message,roll,scope,open){
     return requested.includes(token) || (shared ?? (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
   }
   function refresh(){
+    const restore=captureCardPosition(pane)
     recipients=resolutionRecipients(roll,message)
     history=applicationHistory(message,recipients)
     const shared=message.getFlag('mutts','selectedRecipients')??{}
@@ -271,7 +287,6 @@ export function resolutionView(message,roll,scope,open){
     requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
     const missing=recipients.filter(r=>selected.length || self || state.added.has(r.doc.uuid) || requested.includes(r.token) || roll.delay?.tokens?.includes(r.token) || locked(r.doc.uuid)).map(r=>self?roll.roller:r.token??r.doc.uuid).filter(key=>!selectionIds.has(key))
     if(missing.length){
-      for(const key of missing)selectionIds.set(key,null)
       Promise.all(missing.map(async key=>selectionIds.set(key,await selectionId(message,key)))).then(refresh)
     }
     for(const record of history){
@@ -308,11 +323,15 @@ export function resolutionView(message,roll,scope,open){
         g.signature=signature
         g.body.replaceChildren()
         g.follow.replaceChildren()
-        for(const record of records)showReceipt(record,g.body,g.follow)
+        for(const record of records){
+          const line=showReceipt(record,g.body,g.follow)
+          if(record.uuid)line.dataset.cardAnchor=g.key+'/'+record.uuid
+        }
         g.editors.clear()
         for(const {doc,label,token} of added){
           if(!pending.some(r=>r.doc.uuid===doc.uuid) && !(roll.multiremoval&&g.effect.action==='remove'))continue
           const uuid=doc.uuid,section=el('div')
+          section.dataset.cardAnchor=g.key+'/'+uuid
           section.className='mc-recipient-effect';section.append(el('strong',label))
           g.body.append(section)
           if(!doc.isOwner){
@@ -351,6 +370,17 @@ export function resolutionView(message,roll,scope,open){
       }
       for(const editor of g.editors.values())editor.refresh()
     }
+    if(!missing.length){
+      const targets=new Set(addedRows.map(r=>r.doc.uuid))
+      const done=groups.every(g=>g.node.classList.contains('mc-applied'))
+      if(!targets.size || done && !disclosure.done)disclosure.open=false
+      else if(!done && (disclosure.done || [...targets].some(id=>!disclosure.targets.has(id))))disclosure.open=true
+      Object.assign(disclosure,{targets,done})
+    }
+    toggle.disabled=!addedRows.length
+    displayDisclosure()
+    const card=pane.closest('.mutts-chat')
+    if(card)restore?.(card)
     pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
   function pickRecipients(){

@@ -99,7 +99,11 @@
 .mutts-chat .mc-with-recipients>summary small {grid-column:2;text-align:start;overflow-wrap:anywhere}
 
 .mutts-chat [data-scene-recipients]:has(.mc-recipient-bar) {border-top:1px solid var(--mc-line);padding-top:6px}
-.mutts-chat .mc-recipient-bar button {margin-inline-start:auto}
+.mutts-chat .mc-recipient-bar button:last-child:not(.mc-recipient-toggle) {margin-inline-start:auto}
+.mutts-chat .mc-recipient-bar .mc-recipient-toggle {display:flex;align-items:center;gap:4px;border:0;background:transparent;color:inherit;padding:2px;min-width:0}
+.mutts-chat .mc-recipient-toggle::before {content:'›';font-weight:bold;line-height:1}
+.mutts-chat .mc-recipient-toggle[aria-expanded=true]::before {transform:rotate(90deg)}
+.mutts-chat .mc-resolved-recipient {display:block;margin:2px 6px}
 .mutts-chat .mc-resolution-line {display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:auto;align-items:center;column-gap:6px}
 .mutts-chat button[data-open-card] {flex:none;justify-self:end;display:grid;place-items:center;width:26px;height:26px;min-height:0;padding:4px;color:var(--mc-muted)}
 .mutts-chat:not(:has(:is(button:not([data-open-card]),input,select):enabled)) [data-open-card] {display:none}

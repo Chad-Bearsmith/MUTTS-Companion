@@ -5,7 +5,7 @@ import {test} from 'node:test'
 import {URL} from 'node:url'
 import {chromium} from 'playwright'
 
-test('Only resolved rows collapse and reopened receipts survive a chat rerender',async t=>{
+async function cardPage(t){
   const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
   t.after(()=>browser.close())
   const page=await browser.newPage()
@@ -16,6 +16,11 @@ test('Only resolved rows collapse and reopened receipts survive a chat rerender'
     return route.fulfill({contentType:'text/javascript',body})
   })
   await page.goto('http://cards.test/')
+  return page
+}
+
+test('Only resolved rows collapse and reopened receipts survive a chat rerender',async t=>{
+  const page=await cardPage(t)
   const states=await page.evaluate(async()=>{
     const {cardRow}=await import('/card-row.js')
     const first=cardRow('receipt','Damage'),second=cardRow('pending','Recovery',false)
@@ -37,4 +42,41 @@ test('Only resolved rows collapse and reopened receipts survive a chat rerender'
     return {opened,settled,reopened:replaced.node.open,manualClosed,manualReopened:remounted.node.open}
   })
   assert.deepEqual(states,{opened:[true,true],settled:[false,true],reopened:true,manualClosed:true,manualReopened:true})
+})
+
+test('Confirmation keeps the receipt in view and a second chat view keeps its own position',async t=>{
+  const page=await cardPage(t)
+  const result=await page.evaluate(async()=>{
+    const {captureCardPosition,trackCardAction,preserveMessageReplacement}=await import('/card-scroll.js')
+    const {document}=globalThis
+    function mount(){
+      const root=document.createElement('div')
+      root.style.cssText='overflow:auto;height:240px;width:280px;overflow-anchor:none'
+      const message=document.createElement('article')
+      message.className='message';message.dataset.messageId='roll'
+      message.innerHTML='<div class="mutts-chat"><div style="height:310px"></div><details class="mc-action" open><summary data-card-anchor="effect">Effect</summary><section data-card-anchor="target"><button>Confirm</button></section></details><p data-card-anchor="next">Next effect</p><div style="height:600px"></div></div>'
+      const card=message.firstChild
+      card.querySelector('section').style.height='140px'
+      root.append(message);document.body.append(root)
+      return {root,message,card}
+    }
+    const chat=mount(),panel=mount()
+    const top=(view,key)=>view.card.querySelector('[data-card-anchor="'+key+'"]').getBoundingClientRect().top-view.root.getBoundingClientRect().top
+    // The sidebar reader is looking ahead at the next effect.
+    chat.root.scrollTop=top(chat,'next')-24
+    panel.root.scrollTop=top(panel,'target')-65
+    const before=[top(chat,'next'),top(panel,'target')]
+    trackCardAction(panel.card)
+    panel.card.querySelector('button').click()
+    const restore=captureCardPosition(panel.card)
+    const replacement=chat.message.cloneNode(true)
+    replacement.querySelector('details').open=false
+    preserveMessageReplacement({id:'roll'},replacement)
+    chat.message.replaceWith(replacement);chat.card=replacement.firstChild
+    panel.card.querySelector('details').open=false
+    restore(panel.card)
+    await new Promise(resolve=>globalThis.requestAnimationFrame(resolve))
+    return {before,after:[top(chat,'next'),top(panel,'effect')]}
+  })
+  assert.deepEqual(result.after,result.before)
 })

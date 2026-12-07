@@ -51,8 +51,13 @@ export function recipientValues(message,state,notify){
         }
       }
       const shared=rows.length>1
-      if(shared)pair('shared','All Recipients',rows.some(r=>r.editable&&r.pending))
-      for(const r of rows)if(r.pending)pair(r.key,r.label,r.editable)
+      if(shared && rows.some(r=>r.pending))pair('shared','All Recipients',rows.some(r=>r.editable&&r.pending))
+      for(const r of rows){
+        if(r.pending)pair(r.key,r.label,r.editable)
+        else{
+          const line=el('small',r.label+' · Resolved');line.className='mc-resolved-recipient';host.append(line)
+        }
+      }
     }
     for(const {key,kind,input,hint} of controls){
       if(input!==document.activeElement)input.value=get(key,kind)
