@@ -69,6 +69,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     try {downtimeDialog(actor,'rest');dialog.close()}
     catch(error){context.value='ordinary';globalThis.ui.notifications.error(error.message)}
   }
+  const fortuneArea=el('div')
+  fortuneArea.className='mutts-roll-context'
+  form.append(fortuneArea)
   const difficulty = difficultyField(form)
   if(deployment)form.append(el('p','Deployment · 0 AP. Confirming this roll uses this Skill’s free Deployment use.'))
   const detail=el('details');detail.className='prompt-modifiers'
@@ -82,7 +85,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
   const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects])
   const combat=allowsStunt(initialEntry)
-  const stuntLabels=el('div'),damageArea=el('div'),fortuneArea=el('div')
+  const stuntLabels=el('div'),damageArea=el('div')
   const rollContext=()=>context?.value==='other-target'?'other-target':'ordinary'
   function damageChoices(){
     displayedChoices=choiceSignature(damage.options)
@@ -142,7 +145,6 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
   }
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
-  form.append(fortuneArea)
   let fortunes
   function reviewFortune(){
     fortuneArea.replaceChildren()

@@ -49,8 +49,9 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
       return message.renderHTML().then(node=>globalThis.document.body.querySelector('main').append(node))
     },page===gm)
   }
-  await player.getByLabel('Recipient',{exact:true}).selectOption('Scene.s.Token.t')
   await player.getByRole('button',{name:'Add',exact:true}).click()
+  await player.getByRole('checkbox',{name:'Sentry'}).check()
+  await player.getByRole('button',{name:'Apply Selection'}).click()
   assert.equal(await player.getByText('Secret GM Sheet Name').count(),0)
   await player.getByRole('button',{name:'Request GM Resolution'}).first().click()
   const prompt=gm.getByRole('dialog',{name:'Strike'})
@@ -71,14 +72,18 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
     await page.evaluate(isGM=>{
       const roller={uuid:'Actor.pc',id:'pc',documentName:'Actor',isOwner:true,effects:new Map(),flags:{},getFlag:(_,k)=>roller.flags[k]}
       const msg={id:'criticalCard',documentName:'ChatMessage',isAuthor:!isGM,
-        getFlag:()=>({}),canUserModify:()=>false}
+        getFlag:()=>({}),canUserModify:()=>true}
       globalThis.fromUuidSync=()=>roller
       globalThis.game.messages.set(msg.id,msg)
       globalThis.CONST={DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3}}
       globalThis.foundry={utils:{randomID:()=>globalThis.crypto.randomUUID().slice(0,16)},documents:{modifyBatch:async operations=>{
         for(const op of operations.filter(o=>o.action==='update'))for(const data of op.updates){
           for(const [key,value] of Object.entries(data)){
-            if(key==='flags.mutts.rollCard.criticalChoice')globalThis.savedChoice=value
+            if(key==='flags.mutts.rollCard.criticalChoice'){
+              // A nested flags object would replace this dotted choice during Foundry expansion.
+              if(Object.hasOwn(data,'flags') || !Object.keys(data).some(k=>k.startsWith('flags.mutts.history.')))throw Error('Critical and history must survive the same update')
+              globalThis.savedChoice=value
+            }
             const [,namespace,flag,id]=key.split('.')
             if(op.documentName==='Actor' && namespace==='mutts' && id)(roller.flags[flag]??={})[id]=value
           }

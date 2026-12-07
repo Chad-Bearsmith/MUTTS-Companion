@@ -455,7 +455,7 @@ async function begin(combat,c,round){
   }
 }
 
-export async function scheduleDelayed(doc,roller,turns,application,key,validate,combatId){
+export async function scheduleDelayed(doc,roller,turns,application,key,validate,combatId,review){
   const combat=casterCombats(roller).find(c=>c.id===combatId),source=globalThis.fromUuidSync(roller)
   const caster=combat?.combatants.find(c=>c.actor?.uuid===(source?.actor??source)?.uuid && !c.token?.getFlag('mutts','independentItem'))
   if(!combat?.started||!caster)throw new Error('A delayed condition needs its Skill user in an active combat.')
@@ -465,6 +465,6 @@ export async function scheduleDelayed(doc,roller,turns,application,key,validate,
     const clock=combat.getFlag('mutts','effectClock')?.[caster.id]
     const beforeStart=caster===combat.combatant && participates(combat,caster,combat.round) && (!clock||clock.round<combat.round)
     const due=(clock?.count??0)+turns+Number(beforeStart)
-    return {changes:{['flags.mutts.delayedEffects.'+key]:{combat:combat.id,caster:caster.id,application,due,label:application.source}}}
+    return {review,changes:{['flags.mutts.delayedEffects.'+key]:{combat:combat.id,caster:caster.id,application,due,label:application.source}}}
   })
 }

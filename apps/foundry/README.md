@@ -147,7 +147,8 @@ Roll cards show the roller’s name above the Skill and their portrait when avai
 
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
-On a combat roll, choose a scene token under **Recipient** and click **Add**. Repeat for additional recipients. Each proposed effect has its own inputs for each recipient’s Opposing Final DoS and Effect DoS Adjustment. Critical choices are entered before opposition. Damage and Recovery use Final DoS, while condition Magnitudes use Final DoS divided by five, rounded up. Confirm the displayed amount, or use **Adjust Application…** to review an override. Applied effects are recorded per recipient. An effect collapses after its last pending recipient is resolved. The sheet continues to handle Improvement marking. Older rolls retain their original result and manual resolution control.
+On a combat roll, review Action Point and additional costs above **Recipients**. Use **Add** to check or uncheck visible scene tokens and confirm with **Apply Selection**. Each effect has its own opposing Final DoS and manual adjustment for each recipient. The preview and receipt show the total adjustment, including applicable condition modifiers. Confirm the calculated amount directly on the card or use its bottom-right **Open Resolution** icon. Recipients with recorded results stay selected. Previous manual applications remain visible on older cards.
+
 
 ### Initiative in the Combat Tracker
 

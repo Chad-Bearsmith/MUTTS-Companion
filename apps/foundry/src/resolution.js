@@ -4,10 +4,10 @@ import {appliedReceipt} from './card-receipt.js'
 import {cardRow,receiptLine,receiptInfo} from './card-row.js'
 import {taskControl} from './effect-actions.js'
 import { movement, ruleOf, effectIdentity } from './effect-rules.js'
-import { button, choose, el, field } from './controls.js'
+import { button, choose, el, field, sheetDialog, showDialog, promptActions } from './controls.js'
 import { finalDegrees } from './final-degrees.ts'
 import { recipientAdjustments } from './incoming-degrees.js'
-import { targetsSelf, sceneRecipients } from './scene-recipients.js'
+import { targetsSelf, sceneRecipients, rollRecipients } from './scene-recipients.js'
 import { groupsOf } from './effect-panel.js'
 import { matchesBinding } from './conditions.js'
 
@@ -60,9 +60,9 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   const pair=el('div');pair.className='mc-pair'
   form.append(pair);pair.append(opposing.parentElement)
   const adjustment=field(pair,'Effect DoS Adjustment',draft.adjustment??0,'number');adjustment.removeAttribute('min')
-  const final=el('div'),amountLine=el('div')
-  final.className=amountLine.className='mc-line'
-  const preview=el('div');preview.className='mc-live-values';preview.append(final);form.append(preview)
+  const totalLine=el('div'),final=el('div'),amountLine=el('div')
+  totalLine.className=final.className=amountLine.className='mc-line'
+  const preview=el('div');preview.className='mc-live-values';preview.append(totalLine,final);form.append(preview)
   const condition=effect.action.startsWith('condition.')||Boolean(removal)
   const unit=removal?'Magnitude Reduction':condition?'Magnitude':attempted?'Maximum Combat Zones':effect.action==='heal'?'Damage Recovered':'Damage'
   if(!['degrees','moveTo'].includes(effect.action))preview.append(amountLine)
@@ -73,13 +73,13 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     const result=state.readable && opposing.validity.valid && (!removal || removed) && finalDegrees(initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1),opposing.valueAsNumber,delta,critical,condition,roll)
     const immobile=attempted && state.groups.find(g=>g.value && ruleOf(g.first)==='immobile')
     const move=attempted&&result?movement(result.degrees,attempted.valueAsNumber,immobile?.value??0):null
-    return {removed,lines,result,move,immobile}
+    return {removed,lines,delta,result,move,immobile}
   }
   let displayed
   function signature(state,calc){
-    return JSON.stringify([state.doc?.uuid,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
+    return JSON.stringify([state.doc?.uuid,opposing.value,adjustment.value,initial?.value,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
   }
-  const resolve=async(direct)=>{
+  const resolve=async()=>{
     const state=snapshot(),calc=calculate(state),reviewed=displayed
     function validate(){
       const latest=snapshot()
@@ -92,12 +92,17 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     const degrees=calc.result.degrees
     const failed=degrees<0 || critical==='failure'
     const outcome=failed?'Failed':degrees===0 && effect.action!=='moveTo'?'Success · 0':undefined
-    await open(effect,effect.action==='degrees'?calc.result.degrees:calc.result.amount,index,row,{direct,roll,message,outcome,notes:'Final DoS '+calc.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+adjustment.value,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+    const signed=n=>n>0?'+'+n:String(n)
+    const components=calc.lines.map(line=>line.name+' '+(line.ignored?'(Ignored)':signed(line.amount)))
+    if(adjustment.valueAsNumber)components.push('Manual '+signed(adjustment.valueAsNumber))
+    const start=initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1)
+    const notes=['Initial '+start,'Opposing '+opposing.value,'Total Adjustment '+signed(calc.delta),
+      ...(components.length?[components.join(', ')]:[]),...(roll.weak?['Weak']:[]),...(roll.minimal?['Minimal']:[]),'Final DoS '+degrees].join(' · ')
+    await open(effect,effect.action==='degrees'?degrees:calc.result.amount,index,row,{direct:true,roll,message,outcome,notes,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
   }
-  const apply=button(effect.action==='degrees'?'Record Opposition':'Confirm '+effect.label,()=>resolve(true))
+  const apply=button(effect.action==='degrees'?'Record Opposition':'Confirm '+effect.label,resolve)
   form.append(apply)
-  const override=button('Adjust Application…',()=>resolve(false))
-  if(!['degrees','move'].includes(effect.action))form.append(override)
+
   function updateRow(){
     const state=snapshot()
     if(removal)options(removal,[['','Choose a Condition'],...selectableGroups(effect,state.groups).map(g=>[groupKey(g),g.first.kind+' · '+g.name])])
@@ -112,6 +117,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
       line.append(el('span',l.name),el('b',l.ignored?'Ignored':(l.amount>0?'+':'')+l.amount),el('small',[l.ignored,...l.sources].filter(Boolean).join(' · ')))
       sources.append(line)
     }
+    totalLine.replaceChildren(el('span','Total Adjustment'),el('b',state.readable && Number.isFinite(calc.delta)?(calc.delta>0?'+':'')+calc.delta:'—'))
     final.replaceChildren(el('span','Final DoS'),el('b',result?.degrees??'—'))
     amountLine.replaceChildren(el('span',unit),el('b',result?.amount??'—'))
     if(attempted && calc.move){
@@ -122,7 +128,6 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     }
     if(result && effect.action==='moveTo')apply.textContent='Confirm Move To'
     apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
-    override.disabled=apply.disabled
     if(effect.action==='damage' && roll.declaredDamageId && result){
       apply.textContent='Apply '+result.amount+' '+effect.label
 
@@ -131,7 +136,6 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
       const failed=result.degrees<0 || critical==='failure'
       apply.textContent=failed?'Confirm Failure':effect.action==='moveTo'?'Confirm Move To':'Confirm Success · 0'
       apply.disabled=!state.doc?.isOwner
-      override.disabled=true
     }
     if(!form.hidden && state.readable && result && ['heal','damage'].includes(effect.action)){
       const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
@@ -178,53 +182,44 @@ function showReceipt(record,body,follow){
 }
 
 export function resolutionView(message,roll,scope,open){
-  // Independent Skill sheets roll their own Health using the Independent profile.
-  const plainCheck=roll.fn==='Untrained' || roll.fn==='Independent' || (roll.fn==='Universal' && roll.skillId==='health')
-  if(plainCheck && !roll.effects.length){
-    const history=el('div')
-    for(const receipt of applicationHistory(message,sceneRecipients())){
-      const manual=message.id+'_manual'
-      if(receipt.key===manual || receipt.key.startsWith(manual+'_'))showReceipt(receipt,history,history)
-    }
-    return history
-  }
-  const state=draftByMessage.get(message)??{selected:'',added:new Set(),drafts:new Map()}
+  const manual=message.id+'_manual'
+  const isManual=r=>r.key===manual || r.key.startsWith(manual+'_')
+  const archived=el('div')
+  for(const receipt of applicationHistory(message,sceneRecipients()).filter(isManual))showReceipt(receipt,archived,archived)
+  if(!roll.effects.length)return archived
+
+  const state=draftByMessage.get(message)??{added:new Set(),drafts:new Map(),excluded:new Set()}
   draftByMessage.set(message,state)
   const pane=el('div'),bar=el('div'),count=el('small')
   pane.dataset.sceneRecipients=''
   pane.dataset.recipientMessage=message.id
   bar.className='mc-recipient-bar'
   const self=targetsSelf(roll)
-  const target=self?null:choose(bar,'Recipient',[])
-  const action=self?null:el('button')
-  const selfName=self?el('strong'):null
-  if(self)bar.append(el('small','Recipient'),selfName)
-  else {target.before(count);action.type='button';bar.append(action)}
+  bar.append(el('strong',self?'Recipient':'Recipients'),count)
+  if(!self)bar.append(button('Add',pickRecipients))
   pane.append(bar)
-  let recipients=[],history=[]
-  const groups=[...roll.effects,null].map((effect,index)=>{
-    const key=message.id+'_'+(effect?index:'manual')
-    const group=cardRow(key,effect?.label??'Resolve Another Effect',undefined,'',Boolean(effect))
+  let recipients=[],history=[],requested=[]
+  const groups=roll.effects.map((effect,index)=>{
+    const key=message.id+'_'+index
+    const group=cardRow(key,effect.label)
     const follow=el('div');pane.append(group.node,follow)
     return {...group,follow,key,index,effect,editors:new Map(),signature:null}
   })
+  if(archived.childElementCount)pane.append(archived)
   function relevant(group,record){return record.key===group.key || record.key.startsWith(group.key+'_')}
-  function enrolled(uuid){return self?uuid===roll.roller:state.added.has(uuid)||history.some(r=>r.uuid===uuid && groups.some(g=>relevant(g,r)))}
-  function controls(){
-    if(self){selfName.textContent=recipients[0]?.label??'Unavailable';return}
-    options(target,[['','Choose a Scene Token'],...recipients.map(r=>[r.doc.uuid,(enrolled(r.doc.uuid)?'✓ ':'')+r.label])])
-    target.value=recipients.some(r=>r.doc.uuid===state.selected)?state.selected:''
-    const id=target.value,hasReceipt=history.some(r=>r.uuid===id&&groups.some(g=>relevant(g,r)))
-    count.textContent=String(recipients.filter(r=>enrolled(r.doc.uuid)).length)
-    count.title='Recipients added to effects'
-    action.disabled=!id||hasReceipt
-    action.textContent=hasReceipt?'✓ Added':enrolled(id)?'Remove':'Add'
+  function locked(uuid){
+    return history.some(r=>(r.uuid===uuid || r.aliases?.includes(uuid)) && (isManual(r)||groups.some(g=>relevant(g,r))))
+  }
+  function enrolled(uuid){
+    if(self)return uuid===roll.roller
+    if(locked(uuid) || state.added.has(uuid))return true
+    const token=recipients.find(r=>r.doc.uuid===uuid)?.token
+    return !state.excluded.has(uuid) && (requested.includes(token) || (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
   }
   function refresh(){
     recipients=resolutionRecipients(roll,message)
     history=applicationHistory(message,recipients)
-    const requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
-    for(const r of recipients)if(requested.includes(r.token) || roll.delay?.targets==='now' && roll.delay.tokens?.includes(r.token))state.added.add(r.doc.uuid)
+    requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
     for(const record of history){
       if(!record.uuid && record.info?.token){
         const matches=recipients.filter(r=>(record.info.tokens??[record.info.token]).includes(r.token))
@@ -232,7 +227,7 @@ export function resolutionView(message,roll,scope,open){
         record.aliases=matches.map(r=>r.doc.uuid)
       }
     }
-    controls()
+    count.textContent=self?(recipients[0]?.label??'Unavailable'):recipients.filter(r=>enrolled(r.doc.uuid)).length+' selected'
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
       const added=recipients.filter(r=>enrolled(r.doc.uuid))
@@ -241,14 +236,7 @@ export function resolutionView(message,roll,scope,open){
       const names=[...new Set(records.map(r=>r.name).filter(Boolean))]
       g.update(done,records.length?(records.every(r=>r.info?.label==='Failed')?'Failed':'Resolved')+(names.length?' · '+names.join(', '):'')+(pending.length?' · '+pending.length+' Pending':''):added.length?added.length+' Recipient'+(added.length===1?'':'s'):'')
       g.node.classList.toggle('mc-with-recipients',names.length>0)
-      if(!g.effect){
-        const applications=new Set(records.map(r=>r.info?.transaction??r.key))
-        if(state.manualRecords && [...applications].some(id=>!state.manualRecords.has(id)))g.setOpen(false)
-        state.manualRecords=applications
-      }
-      const damageGroup=!g.effect && roll.declaredDamageId && groups.find(group=>group.effect?.action==='damage')
-      const damageRecipients=damageGroup && history.filter(r=>relevant(damageGroup,r)).map(r=>r.uuid)
-      const signature=JSON.stringify([damageRecipients,added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed)]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
+      const signature=JSON.stringify([added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed)]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
       if(g.signature!==signature){
         g.signature=signature
         g.body.replaceChildren()
@@ -256,7 +244,7 @@ export function resolutionView(message,roll,scope,open){
         for(const record of records)showReceipt(record,g.body,g.follow)
         g.editors.clear()
         for(const {doc,label} of added){
-          if(g.effect && !pending.some(r=>r.doc.uuid===doc.uuid) && !(roll.multiremoval&&g.effect.action==='remove'))continue
+          if(!pending.some(r=>r.doc.uuid===doc.uuid) && !(roll.multiremoval&&g.effect.action==='remove'))continue
           const uuid=doc.uuid,section=el('div')
           section.className='mc-recipient-effect';section.append(el('strong',label))
           g.body.append(section)
@@ -265,17 +253,9 @@ export function resolutionView(message,roll,scope,open){
             const sent=requested.includes(recipient.token)
             if(sent || !message.isAuthor)section.append(el('small',sent?'Awaiting GM Resolution':'The roller or GM can request resolution.'))
             else section.append(button('Request GM Resolution',()=>requestResolution(message,recipient)))
-            if(!g.effect || !recipient.observed)continue
+            if(!recipient.observed)continue
           }
           const isAdded=()=>enrolled(uuid)
-          if(!g.effect){
-            if(damageGroup)section.append(el('small',damageRecipients.includes(uuid)
-              ?roll.declaredDamage+' Damage Already Applied':'Use the '+roll.declaredDamage+' Damage section above.'))
-            const launch=button('Choose an Effect…',()=>open(undefined,undefined,undefined,g.node,{roll,uuid,message,validate:()=>{
-              if(!isAdded())throw new Error('Add the recipient to this card first.')
-            }}))
-            launch.disabled=!doc.isOwner;section.append(launch);continue
-          }
           const id=g.key+'/'+uuid,draft=state.drafts.get(id)??{}
           state.drafts.set(id,draft)
           const editor=proposalForm({roll,effect:g.effect,index:g.index,row:g.node,uuid,draft,scope,open,isAdded,message})
@@ -286,22 +266,62 @@ export function resolutionView(message,roll,scope,open){
       for(const editor of g.editors.values())editor.refresh()
     }
   }
-  if(target)target.onchange=()=>{state.selected=target.value;controls()}
-  if(action)action.onclick=()=>{
-    const uuid=target.value
-    if(!uuid||!sceneRecipients().some(r=>r.doc.uuid===uuid))return refresh()
-    if(history.some(r=>r.uuid===uuid&&groups.some(g=>relevant(g,r))))return refresh()
-    const adding=!state.added.has(uuid)
-    if(adding)state.added.add(uuid)
-    else {
-      state.added.delete(uuid)
-      for(const group of groups)state.drafts.delete(group.key+'/'+uuid)
+  function pickRecipients(){
+    const dialog=sheetDialog('Select Recipients',roll.name)
+    dialog.dataset.sceneRecipients=''
+    const list=el('div'),edits=new Map()
+    list.className='mutts-recipient-list'
+    const visibleRows=()=>rollRecipients(roll)
+    let rendered
+    function populate(){
+      refresh()
+      const rows=visibleRows()
+      const signature=JSON.stringify(rows.map(({doc,label})=>[doc.uuid,label,locked(doc.uuid),enrolled(doc.uuid)]))
+      if(rendered===signature)return
+      rendered=signature
+      const focused=list.contains(document.activeElement)?document.activeElement.value:null
+      list.replaceChildren()
+      for(const {doc,label} of rows){
+        const line=el('label'),box=el('input')
+        box.type='checkbox';box.value=doc.uuid
+        box.disabled=locked(doc.uuid)
+        box.checked=box.disabled || (edits.get(doc.uuid)??enrolled(doc.uuid))
+        box.onchange=()=>edits.set(doc.uuid,box.checked)
+        line.append(box,el('span',label))
+        if(box.disabled)line.append(el('small','Resolved'))
+        list.append(line)
+        if(doc.uuid===focused && !box.disabled)box.focus()
+      }
+      if(!list.childElementCount)list.append(el('small','No visible recipients in this scene.'))
     }
-    refresh()
-    if(adding)for(const group of groups)if(group.effect)group.setOpen(true)
-    for(const other of document.querySelectorAll('[data-recipient-message]')){
-      if(other!==pane && other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
-    }
+    const apply=button('Apply Selection',async()=>{
+      refresh()
+      const rows=visibleRows().filter(r=>edits.has(r.doc.uuid) && !locked(r.doc.uuid))
+      const withdrawals={}
+      for(const {doc,token} of rows){
+        if(edits.get(doc.uuid) || (!message.isAuthor && !globalThis.game.user.isGM))continue
+        for(const [key,value] of Object.entries(message.getFlag('mutts','requestedTokens')??{})){
+          if(token===value)withdrawals['flags.mutts.requestedTokens.-='+key]=null
+        }
+      }
+      if(Object.keys(withdrawals).length)await message.update(withdrawals)
+      for(const {doc} of rows){
+        const id=doc.uuid
+        if(edits.get(id)){state.added.add(id);state.excluded.delete(id)}
+        else {
+          state.added.delete(id);state.excluded.add(id)
+          for(const group of groups)state.drafts.delete(group.key+'/'+id)
+        }
+      }
+      for(const other of document.querySelectorAll('[data-recipient-message]')){
+        if(other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
+      }
+      dialog.close()
+    })
+    dialog.append(list,promptActions(dialog,apply))
+    dialog.addEventListener('mutts-recipients-changed',populate)
+    populate()
+    showDialog(dialog)
   }
   pane.addEventListener('mutts-recipients-changed',refresh)
   pane.addEventListener('mutts-turn-refresh',refresh)

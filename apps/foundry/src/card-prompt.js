@@ -1,5 +1,6 @@
 // Render the same ChatMessage again so inline and floating controls use the same receipts.
 import {button,el,sheetDialog} from './controls.js'
+import {icon} from './icons.js'
 const panels=new Map()
 
 async function populate(message,panel){
@@ -34,9 +35,19 @@ export function registerCardPrompts(){
     if(!message.visible || !message.isContentVisible)return
     const content=element.querySelector('.message-content')
     if(!message.flags.mutts || !content?.querySelector('button,select,input') || content.querySelector('[data-open-card]'))return
-    const launch=button('Open Resolution',()=>openCardPrompt(message))
+    let card=content.querySelector('.mutts-chat')
+    if(!card){
+      card=el('article')
+      card.className='mutts-chat'
+      card.append(...content.childNodes)
+      content.append(card)
+    }
+    const launch=button('',()=>openCardPrompt(message))
+    launch.innerHTML=icon('popout')
+    launch.title='Open Resolution'
+    launch.setAttribute('aria-label',launch.title)
     launch.dataset.openCard=''
-    content.append(launch)
+    card.append(launch)
   })
   Hooks.on('createChatMessage',async message=>{
     if(!message.visible || !message.isContentVisible || !message.flags.mutts)return
@@ -48,10 +59,10 @@ export function registerCardPrompts(){
     const element=await message.renderHTML()
     if(element.querySelector('[data-open-card]'))await openCardPrompt(message)
   })
-  Hooks.on('updateChatMessage',(message,changes)=>{
+  Hooks.on('updateChatMessage',(message,changes,options)=>{
     const panel=panels.get(message.id)
     if(panel)void populate(message,panel)
-    else if(message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openCardPrompt(message)
+    else if(!options?.muttsRecoveredCritical && message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openCardPrompt(message)
   })
   Hooks.on('updateCombat',(combat,changes)=>{
     if(!changes.flags?.mutts?.effectClock)return

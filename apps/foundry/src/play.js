@@ -1,7 +1,7 @@
 import {restrictionAction} from './restriction-action.js'
 import {flawEvents} from './flaw-events.js'
 import {delayControl} from './declarations.js'
-import {criticalControl,consumeRollModes} from './critical.js'
+import {criticalControl,consumeRollModes,reviewedCritical} from './critical.js'
 import {resolutionRecipients} from './recipient-request.js'
 import { restResult } from './downtime.js'
 import { conditionPicker, conditionBinding, conditionOutlook, openConditionDialog } from './condition-picker.js'
@@ -13,8 +13,6 @@ import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
 import { awardKey, requireTurn, scheduleDelayed, casterCombats, recoveryFlag } from './turns.js'
-import { finalDegrees } from './final-degrees.ts'
-import { recipientAdjustments } from './incoming-degrees.js'
 import { appliedReceipt, commitReceipt, stableId } from './card-receipt.js'
 import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
@@ -167,6 +165,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     ...combats.map(c=>[c.id,(c.scene?.name??'Global Combat')+' · Round '+c.round+' · '+c.id.slice(-4)])])
   const amount = field(dialog,proposal?.action.startsWith('condition.')?'Magnitude':proposal?'Amount to Apply':'Amount',estimate ?? 1,'number')
   amount.removeAttribute('min')
+  amount.readOnly=Boolean(proposal)
   const details=el('details');details.append(el('summary','Application Details'));dialog.append(details)
   const source = field(details,'Effect Source',name)
   const duration = choose(details,'Duration',[['temporary','Temporary'],['static','Static']])
@@ -175,28 +174,6 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const outlookPanel=el('div');dialog.append(outlookPanel)
   const outlook=conditionOutlook(outlookPanel)
   let lastOutlook
-  const manual=review?.roll && !proposal
-  const opposing=manual && field(dialog,'Opposing Final DoS',0,'number')
-  const initial=manual && review.roll.critical && !review.roll.criticalChoiceRequired && field(dialog,'Degrees After Critical Choice',review.roll.degrees,'number')
-  if(initial)initial.removeAttribute('min')
-  const damageTag=manual && field(dialog,'Damage Tag','')
-  const modifier=manual && field(dialog,'Effect DoS Adjustment',0,'number')
-  const breakdown=el('small')
-  if(manual){modifier.removeAttribute('min');dialog.insertBefore(breakdown,amount.parentElement)}
-  let lastPreview
-  function manualPreview(){
-    const doc=recipient(),roll=review.roll,kind=actionId()
-    if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER') || ['ap','recover','Bane','Boon'].includes(kind))return null
-    const tagName=kind==='damage'?damageTag.value:definition?.label
-    let variable
-    try{variable=readBinding().variable}catch{ /* Prompt for the missing binding in the form. */ }
-    const effect={action:kind,tagName,label:tagName??kind,variable}
-    const roller=roll.roller??roll.costRecipient
-    const lines=recipientAdjustments(groupsOf(currentScope(doc).state.effects),effect,{own:roller?roller===doc.uuid:null,unreducable:roll.unreducable})
-    const delta=lines.reduce((n,l)=>n+l.amount,modifier.valueAsNumber)
-    const result=opposing.validity.valid && finalDegrees(initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1),opposing.valueAsNumber,delta,roll.critical?(roll.degrees<0?'failure':'success'):null,kind.startsWith('condition.'),roll)
-    return {lines,result}
-  }
   function application(){
     if(!definition)return null
     return {definitionId:definition.id,source:source.value.trim(),magnitude:amount.valueAsNumber,
@@ -208,17 +185,6 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     try{model=conditionProjection(recipient(),application()).preview}catch{ /* Missing input. */ }
     outlook(model);lastOutlook=JSON.stringify(model)
   }
-  function refreshManual(){
-    if(!manual)return
-    const preview=manualPreview()
-    lastPreview=JSON.stringify(preview)
-    damageTag.parentElement.hidden=actionId()!=='damage'
-    for(const field of [opposing,initial,modifier].filter(Boolean))field.parentElement.hidden=!preview
-    breakdown.textContent=preview?[...preview.lines.map(l=>l.name+' '+(l.ignored?'(Ignored)':l.amount)), 'Final DoS '+(preview.result?.degrees??'—')].join(' · '):''
-    amount.value=preview?preview.result?.amount??'':1
-    refreshOutlook()
-  }
-  if(manual)for(const input of [modifier,damageTag,bindingPanel,opposing,initial].filter(Boolean))input.addEventListener('input',refreshManual)
   for(const input of [source,duration,amount,bindingPanel])input.addEventListener('input',refreshOutlook)
   function receiptKey() {
     if (!cardKey) return undefined
@@ -253,7 +219,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const scheduled=doc?.getFlag('mutts','delayedEffects')?.[receiptId]
     submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':type?'Apply '+type.kind:'Apply to Recipient'
     outlookPanel.hidden=!type || Boolean(proposal) || !doc?.isOwner
-    refreshManual();refreshOutlook()
+    refreshOutlook()
   }
   action.onchange=()=>{
     definition=null
@@ -276,24 +242,12 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
         refreshOutlook();throw new Error('Sources changed. Review the current Magnitude.')
       }
       try {review?.validate?.()}catch(error){dialog.close();throw error}
-      if(manual && JSON.stringify(manualPreview())!==lastPreview){
-        refreshManual()
-        throw new Error('Recipient conditions changed. Review the current amount.')
-      }
     }
     validate()
     requireOwner(doc)
     if (receiptId && appliedReceipt(doc,receiptId)) throw new Error('Already applied to this recipient.')
     const n = amount.valueAsNumber
-    const evaluated=manual && manualPreview()
-    if(evaluated?.result && (evaluated.result.degrees<=0 || (review.roll.critical && review.roll.degrees<0))){
-      const failed=evaluated.result.degrees<0 || review.roll.critical && review.roll.degrees<0
-      const label=failed?'Failed':'Success · 0'
-      await commitReceipt(doc,receiptId,label,()=>{validate();return {changes:{},value:label,details:label,review:'Final DoS '+evaluated.result.degrees}})
-      dialog.close();return
-    }
-    if(evaluated && !evaluated.result)throw new Error('Review the Degrees of Success inputs.')
-    const notes=evaluated?'Final DoS '+evaluated.result.degrees+' · Opposing '+opposing.value+' · Adjustment '+modifier.value:review?.notes
+    const notes=review?.notes
     if(actionId()==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate,undefined,review.notes)
     else if (actionId() === 'recover') await recover(doc,receiptId,validate)
     else if (['damage','heal','ap'].includes(actionId())) {
@@ -304,7 +258,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
       if(!data)throw new Error('Choose a condition.')
       if(data.definitionId==='condition.bane.controlled-by-x' && !(proposal?.controller && globalThis.fromUuidSync(review.roller)?.uuid===data.target) && !sceneRecipients().some(r=>r.doc.uuid===data.target))
         throw new Error('Choose a visible controller.')
-      if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,data,receiptId,validate,encounter.value)
+      if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,data,receiptId,validate,encounter.value,notes)
       else await applyCondition(doc,data,receiptId,validate,notes)
       await enforceThreshold(doc)
     }
@@ -326,7 +280,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   })
   update()
   dialog.append(promptActions(dialog,submit))
-  // Simple proposals can be confirmed on the card; keep the full editor for overrides and bindings.
+  // Ask for a binding or encounter only when the proposed effect needs it.
   if(review?.direct && proposal && !proposal.delay && bindingPanel.hidden && !submit.disabled && amount.valueAsNumber>0){
     return applyReviewed()
   }
@@ -460,7 +414,8 @@ export function registerCards() {
       card.append(taskControl(task,message.id+'_event'));content.replaceChildren(card)
     }
     const rolled = message.getFlag('mutts','rolledSkill')
-    const r = message.getFlag('mutts','rollCard')
+    const snapshot = message.getFlag('mutts','rollCard')
+    const r = snapshot && reviewedCritical(message,snapshot)
     if (r && typeof rolled === 'string') {
       const identity=visibleIdentity(r,message)
       const card = rollView(r,identity)
@@ -474,6 +429,7 @@ export function registerCards() {
         if(!r.criticalChoice){content.replaceChildren(card);return}
       }
       if(r.payment)card.append(paymentView(message,r))
+      if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }
@@ -488,7 +444,7 @@ export function registerCards() {
         card.append(staminaAward(message,r))
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
         const pane = resolutionView(message,r,currentScope,async(effect,amount,index,row,review)=>{
-          let key=effect ? message.id+'_'+index : message.id+'_manual'
+          let key=message.id+'_'+index
           if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
           if(review?.outcome || effect?.action==='moveTo'){
             const doc=globalThis.fromUuidSync(review.uuid)
@@ -505,8 +461,8 @@ export function registerCards() {
             const doc=globalThis.fromUuidSync(review.uuid)
             if(review.move.prevented){
               const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
-              await reduceCondition(doc,group,review.move.prevented,key,review.validate,'Move '+review.move.moved+' Combat Zones · '+review.move.prevented+' Prevented')
-            }else await commitReceipt(doc,key,'Move '+review.move.moved+' Combat Zones',()=>{review.validate();return {changes:{}}})
+              await reduceCondition(doc,group,review.move.prevented,key,review.validate,'Move '+review.move.moved+' Combat Zones · '+review.move.prevented+' Prevented',review.notes)
+            }else await commitReceipt(doc,key,'Move '+review.move.moved+' Combat Zones',()=>{review.validate();return {changes:{},review:review.notes}})
             return
           }
           return resolveFromRoll(rolled,effect,amount,key,row,review)
@@ -515,7 +471,6 @@ export function registerCards() {
       }
       const events=flawEvents(globalThis.fromUuidSync(r.roller),message.id)
       if(events)card.append(events)
-      if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
       normalizeNumbers(card)
       content.replaceChildren(card)
     } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))

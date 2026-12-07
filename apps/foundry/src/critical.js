@@ -10,6 +10,25 @@ export function nextModes(doc){
   const modes=doc?.getFlag?.('mutts','nextRollModes')??{}
   return {ids:Object.keys(modes),nextAdvantage:Object.values(modes).includes('advantage'),nextDisadvantage:Object.values(modes).includes('disadvantage')}
 }
+// Older cards can have an applied Actor receipt but lack the corresponding message flag.
+const repairing=new WeakSet()
+export function reviewedCritical(message,roll){
+  if(!roll.criticalChoiceRequired || roll.criticalChoice)return roll
+  const doc=globalThis.fromUuidSync(roll.roller)
+  const key=message.id+'_critical'
+  const receipt=doc?.getFlag('mutts','cardReceipts')?.[key]
+  if(!receipt?.label || receipt.recipient!==roll.roller || !doc.getFlag('mutts','appliedCards')?.[key] ||
+     message.getFlag('mutts','history')?.[receipt.transaction]?.key!==key)return roll
+  const options=roll.degrees<0?failure:success
+  const choice=Object.keys(options).find(key=>options[key]===receipt.label)
+  if(!choice)return roll
+  if(!repairing.has(message) && (globalThis.game.user.isActiveGM || (!globalThis.game.users.activeGM && message.isAuthor))){
+    repairing.add(message)
+    message.update({'flags.mutts.rollCard.criticalChoice':choice},{muttsRecoveredCritical:true}).catch(error=>globalThis.console.warn('MUTTS Critical choice recovery:',error)).finally(()=>repairing.delete(message))
+  }
+  return {...roll,criticalChoice:choice}
+}
+
 export function criticalControl(message,roll){
   const doc=globalThis.fromUuidSync(roll.roller)
   const options=roll.degrees<0?failure:success

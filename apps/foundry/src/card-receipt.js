@@ -62,7 +62,7 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
     const history=historyUpdate(doc,key,record,message)
     if(message.canUserModify(globalThis.game.user,'update',history)){
       const existing=operations.filter(op=>op.documentName==='ChatMessage' && op.action==='update').flatMap(op=>op.updates).find(u=>u._id===message.id)
-      if(existing)Object.assign(existing,history)
+      if(existing)existing['flags.mutts.history.'+transaction]=history.flags.mutts.history[transaction]
       else operations.push(documentUpdate(message,history))
     }
   }
