@@ -156,7 +156,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   const third = page.getByRole('article', { name: 'Watcher 3', exact: true })
   await third.getByRole('button', { name: 'Increase Action Points' }).click()
   await expect(third.getByLabel('Action Points', { exact: true })).toHaveValue('1')
-  const remove = second.getByRole('button', { name: 'Remove', exact: true })
+  const remove = second.getByRole('button', { name: 'Remove Watcher 2', exact: true })
   const confirmation = page.getByRole('dialog', { name: 'Remove', exact: true })
   await remove.click()
   await expect(confirmation).toHaveText(/Remove Watcher 2 from combat\?/)

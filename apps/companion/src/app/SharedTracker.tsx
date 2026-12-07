@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { Character } from '@mutts/core/domain/character'
@@ -196,8 +197,8 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
           <button className="secondary-button" onClick={() => toggle('character')}>Join</button>}
       </div></header>
       {panel === 'invite' && <div className="panel shared-actions"><label>Encounter Code<input readOnly value={inviteCode} onFocus={e => e.currentTarget.select()} /></label>
-        <button className="secondary-button" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
-          catch {setError('Select and copy the encounter code.')} }}>{copied ? 'Copied' : 'Copy Code'}</button></div>}
+        <ActionButton icon={copied ? 'Check' : 'Copy'} label="Copy Code" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
+          catch {setError('Select and copy the encounter code.')} }} /><span role="status">{copied ? 'Copied' : ''}</span></div>}
       {(panel === 'character' || panel === 'enemy') && <form className="combat-add panel" onSubmit={add}>
         <label>{panel === 'enemy' ? 'Enemy Sheet' : 'Character'}<select name="sheet" required>{choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>
@@ -208,7 +209,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
       <section className="panel shared-turn"><div><small>Round {view.round} · {view.round === 1 ? 'Deployment' : view.round === 2 ? 'Surprise' : 'Normal Round'}</small>
         <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
         {view.gm && <button className="primary-button" disabled={!view.actors.length || busy} onClick={() => void send({type:'advance'}).catch(() => {})}>{current ? 'Next Turn' : 'Start Combat'}</button>}</section>
-      <header className="page-heading"><h3>Initiative Order</h3>{view.gm && !!view.actors.length && <button className="secondary-button" onClick={() => toggle('order')}>Edit Initiative</button>}</header>
+      <header className="page-heading"><h3>Initiative Order</h3>{view.gm && !!view.actors.length && <ActionButton icon="Build" label="Edit Initiative" aria-expanded={panel === 'order'} onClick={() => toggle('order')} />}</header>
       {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} view={view} save={send} busy={busy} cancel={() => setPanel('')} />}
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)

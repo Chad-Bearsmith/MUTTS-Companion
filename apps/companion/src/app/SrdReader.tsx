@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SheetIcon } from './SheetIcon'
 import { exampleEntry, indexRulebook, searchRulebook } from './srd-entry-index'
@@ -184,7 +185,7 @@ export default function SrdReader({ hash }: { hash: string }) {
     <div className="srd-tools desktop-inset">
       <span><SheetIcon name="Expertise" /> Rulebook</span>
       <button className="srd-menu" onClick={() => setPanel('contents')}><SheetIcon name="Library" /> Contents</button>
-      <button onClick={() => setPanel('search')}><SheetIcon name="Search" /> Search Rules</button>
+      <ActionButton icon="Search" label="Search Rules" onClick={() => setPanel('search')} />
     </div>
     <div className="srd-spread">
       <aside className="srd-outline"><h2>Contents</h2>{outline}</aside>
@@ -197,7 +198,7 @@ export default function SrdReader({ hash }: { hash: string }) {
     </div>
     <dialog ref={dialog} className="srd-dialog" aria-label={panel === 'search' ? 'Search Rules' : 'Contents'} onClose={() => setPanel(null)}>
       <div className="srd-dialog-controls">
-        <header><h2>{panel === 'search' ? 'Search Rules' : 'Contents'}</h2><button onClick={() => setPanel(null)}>Close</button></header>
+        <header><h2>{panel === 'search' ? 'Search Rules' : 'Contents'}</h2><ActionButton icon="Close" label={panel === 'search' ? 'Close Search Rules' : 'Close Contents'} onClick={() => setPanel(null)} /></header>
         {panel === 'search' && <label>Search the Rulebook<input ref={field} type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>}
         {panel === 'search' && term && <p role="status">{hits.length ? hits.length + (hits.length === 1 ? ' result' : ' results') : 'No matching results'}</p>}
       </div>

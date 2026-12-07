@@ -249,6 +249,8 @@ button:disabled {cursor:default;opacity:.56}
 .condition-duration span {display:grid;place-items:center;min-height:42px;padding-inline:2px;font-size:.8rem}
 .condition-duration input:checked+span {background:var(--accent);color:var(--on-accent)}
 .condition-duration input:focus-visible+span {outline:2px solid currentColor;outline-offset:-4px}
+.condition-card .inline-actions {flex-wrap:nowrap;align-items:stretch}
+.condition-card .inline-actions>button:not(.icon-action) {min-width:0;white-space:normal}
 .condition-actions {display:flex;gap:.5rem}
 .condition-actions .primary-button {flex:1}
 
@@ -501,3 +503,11 @@ button:disabled {cursor:default;opacity:.56}
 .fdos-progress{font-size:.85rem;color:var(--muted)}
 .fdos-progress summary{cursor:pointer;font-weight:650}
 .fdos-progress ul{padding-inline-start:1.3rem;margin:.3rem 0}
+
+/* Keep row actions compact without shrinking their touch targets. */
+:root .icon-action {
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  width:44px;min-width:44px;min-height:44px;padding:0;flex:none
+}
+.icon-action .sheet-icon {width:18px;height:18px;flex:none}
+:root .icon-action:focus-visible {outline:2px solid var(--metal);outline-offset:-3px}

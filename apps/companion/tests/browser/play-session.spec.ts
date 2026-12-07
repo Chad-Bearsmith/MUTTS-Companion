@@ -348,7 +348,7 @@ test('manual session awards survive offline reload and preserve an open Skill ed
     await expect(mark).toBeChecked()
   }
   await page.locator('.entry-title').getByText('Traverse', { exact: true }).click()
-  await page.getByRole('link', { name: 'Edit Skill', exact: true }).click()
+  await page.getByRole('link', { name: 'Edit Skill · Traverse', exact: true }).click()
   await expect(skills.getByLabel('Skill Name', { exact: true })).toHaveValue('Traverse')
   const stale = await context.newPage()
   await stale.goto(page.url())
@@ -380,7 +380,7 @@ test('manual session awards survive offline reload and preserve an open Skill ed
   await expect(damage).toHaveValue('0')
   await expect(page.getByLabel('Mark Traverse for Improvement', { exact: true })).not.toBeChecked()
   await page.locator('.entry-title').getByText('Traverse', { exact: true }).click()
-  await page.getByRole('link', { name: 'Edit Skill', exact: true }).click()
+  await page.getByRole('link', { name: 'Edit Skill · Traverse', exact: true }).click()
   await expect(skills.getByLabel('Build Points', { exact: true })).toHaveValue('64')
   await expect(skills.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue('')
 })

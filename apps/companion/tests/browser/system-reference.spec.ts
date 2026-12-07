@@ -152,7 +152,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   await expect(addAttack).toBeDisabled()
   await expect(addAttack).toHaveAccessibleDescription('Already Added')
   await expect(skills.getByRole('article', { name: 'Attack rule and cost' })).toBeVisible()
-  await skills.getByRole('button', { name: 'Remove Tag', exact: true }).click()
+  await skills.getByRole('button', { name: 'Remove Tag · Attack', exact: true }).click()
   await expect(addAttack).toBeEnabled()
   await expect(skills.getByText('Already Added', { exact: true })).toHaveCount(0)
   await addAttack.click()

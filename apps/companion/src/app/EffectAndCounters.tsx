@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { conditionTargets } from '../library/condition-targets'
 import { conditionGroups } from '../library/condition-groups'
 import { confirmAction } from './confirm-action'
@@ -91,6 +92,7 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
   const targetKind = coreTarget || (effect.automation && !effect.automation.incoming && effect.automation.target !== 'all' ? effect.automation.target : undefined)
   const candidates = conditionTargets(targets, effect.automation, coreTarget)
   const affected = candidates.find(({ id }) => id === effect.target)?.affected
+  const sourceLabel = effect.source ? display + ' · ' + effect.source : display
   const customOrder = !!settings?.length || arranged
   function targetChange(target: string) {
     update((item) => {
@@ -196,10 +198,12 @@ function ConditionCard({ effect, targets, bindings, sources, update, remove, ent
             {!!settings?.length && bindingNote}
             {entryFields}
             {!effect.automatic && <div className="inline-actions">
-              <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : effect.catalog ? 'Unlink to customize' : `Edit ${kind}`}</button>
-              <button className="secondary-button" type="button" onClick={async () => {
+              {editing || effect.catalog
+                ? <button className="secondary-button" type="button" onClick={edit}>{editing ? 'Done' : 'Unlink to customize'}</button>
+                : <ActionButton icon="Build" label={`Edit ${kind} · ${sourceLabel}`} onClick={edit} />}
+              <ActionButton icon="Trash" label={`Remove ${kind} · ${sourceLabel}`} onClick={async () => {
                 if (await confirmAction('Remove ' + kind, `Remove ${display}${effect.source ? ' from ' + effect.source : ''}?`)) remove()
-              }}>Remove {kind}</button>
+              }} />
             </div>}
           </div>
         </details>

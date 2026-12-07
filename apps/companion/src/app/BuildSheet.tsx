@@ -1,3 +1,4 @@
+import { ActionButton } from './ActionButton'
 import { SheetIcon } from './SheetIcon'
 import { confirmAction } from './confirm-action'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
@@ -182,10 +183,10 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents, reviewSel
                 <SuggestInput label="Variable Value" value={variable.value}
                   choices={textSuggestions(manualBindingNames(variable.name, bindings))}
                   onChange={(value) => changeVariable(index, { ...variable, value })} />
+                {!reference && <ActionButton icon="Trash" label={'Remove Variable · ' + (variable.name || index + 1)} onClick={() =>
+                  onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
+                } />}
               </div>
-              {!reference && <button type="button" className="secondary-button" onClick={() =>
-                onChange({ ...tag, variables: tag.variables.filter((_, i) => i !== index) })
-              }>Remove Variable</button>}
             </fieldset>
           )
         })}
@@ -198,14 +199,14 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents, reviewSel
         </div>}
       </fieldset>
     </details>
-    <button type="button" className="secondary-button remove-tag" onClick={event => {
+    <ActionButton icon="Trash" label={'Remove Tag · ' + (tagDisplayName(tag) || 'New Tag')} className="remove-tag" onClick={event => {
       const section = event.currentTarget.closest('.editor-section')
       const rows = Array.from(section?.querySelectorAll<HTMLElement>('.tag-editor > summary') ?? [])
       const index = rows.findIndex(row => row.parentElement?.id === 'build-tag-' + tag.id)
       const next = rows[index + 1] ?? rows[index - 1]
       onRemove()
       requestAnimationFrame(() => focusVisible(next ?? section?.querySelector<HTMLElement>('.tag-picker button')))
-    }}>Remove Tag</button></div>
+    }} /></div>
   )
 }
 
@@ -325,7 +326,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
     () => <hr className="sheet-divider" />
   views.review = () => review
   return (
-    <Container id={"build-skill-" + skill.id} className="sheet-item ledger-entry" {...draftEvents}>
+    <><Container id={"build-skill-" + skill.id} className="sheet-item ledger-entry" {...draftEvents}>
       <Heading className="ledger-summary" tabIndex={focused ? -1 : undefined} aria-label={skillLabel(skill, tags, displayedTotal(values.total), values.magnitude, summary)}>
         <BuildEntryHeading name={skill.name} kind={skill.function} points={skill.buildPoints} tags={tags.length} />
       </Heading>
@@ -339,13 +340,13 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
         {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>{dirty ? 'Save & edit Independent' : 'Edit Independent'}</button>}
-        <button type="button" className="secondary-button remove-entry" onClick={async () => {
-          const name = skill.name.trim() || 'this unnamed Skill'
-          const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
-          if (await confirmAction('Remove Skill', `Remove ${name} from the sheet?${detail} Saving applies this removal.`)) onRemove()
-        }}>Remove Skill</button>
       </div>
     </Container>
+    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} className="remove-entry" onClick={async () => {
+      const name = skill.name.trim() || 'this unnamed Skill'
+      const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
+      if (await confirmAction('Remove Skill', `Remove ${name} from the sheet?${detail} Saving applies this removal.`)) onRemove()
+    }} /></>
   )
 }
 
@@ -389,7 +390,7 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
     <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
   </>
   return (
-    <Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
+    <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
       <Heading className="ledger-summary" tabIndex={focused ? -1 : undefined} aria-label={flawLabel(flaw, tags, magnitude, summary)}>
         <BuildEntryHeading name={flaw.name} kind="Flaw" points={flaw.flawPoints} tags={tags.length + Number(Boolean(flaw.bane))} />
       </Heading>
@@ -400,9 +401,11 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
           {draw('description')}{draw('tags')}{draw('review')}
         </>} />
         {entryFields}
-        <button type="button" className="text-button remove-entry" onClick={onRemove}>Remove Flaw</button>
       </div>
     </Container>
+    <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} className="remove-entry" onClick={async () => {
+      if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet? Saving applies this removal.`)) onRemove()
+    }} /></div>
   )
 }
 
