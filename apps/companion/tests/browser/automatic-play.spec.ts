@@ -6,6 +6,7 @@ async function addTag(skill: Locator, id: string) {
   await skill.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skill, id)
   await addLibraryTagButton(skill).click()
+  await skill.locator('.tag-editor > summary:focus').press('Enter')
 }
 
 test('portrait Play derives Static sources and linked counters, with checkbox-only controls', async ({ page, context }) => {

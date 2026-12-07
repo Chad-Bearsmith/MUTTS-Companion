@@ -138,14 +138,19 @@ export function TextImport({ onImport }: TextImportProps) {
     <TransferFilePicker id="txt-files" label="Import TXT Sheets" accept=".txt,text/plain" multiple disabled={busy}
       selection={files.length > 1 ? files.length + ' Files Chosen' : files[0]?.name}
       onChoose={read} />
-    {files.map(file => <section key={file.id} className="panel sheet-fields import-file" aria-label={file.name}>
+    {files.map((file, index) => <section key={file.id} className="panel sheet-fields import-file" aria-label={file.name}>
       <header className="ledger-head"><h4 tabIndex={-1} ref={heading => {
         if (heading && focusFile.current === file.id) {
           focusFile.current = null
           heading.focus()
         }
       }}>{file.name}</h4><button type="button" className="secondary-button" disabled={busy}
-        aria-label={'Remove ' + file.name} onClick={() => { if (reviewing === file.id) setReviewing(null); setFiles(current => current.filter(f => f.id !== file.id)) }}>Remove</button></header>
+        aria-label={'Remove ' + file.name} onClick={() => {
+          if (reviewing === file.id) setReviewing(null)
+          focusFile.current = (files[index + 1] ?? files[index - 1])?.id ?? null
+          if (!focusFile.current) document.getElementById('txt-files')?.focus({ preventScroll: true })
+          setFiles(current => current.filter(f => f.id !== file.id))
+        }}>Remove</button></header>
       {file.messages.map((message, i) => <p className="notice" key={i}>{message}</p>)}
       {file.source.some(line => line.trim()) && (reviewing === file.id ? <TextLineReview source={file.source} choices={file.choices}
         first={file.firstReview} readings={file.readings}

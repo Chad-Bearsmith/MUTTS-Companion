@@ -225,7 +225,7 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 .sheet-fields .editor-section {display:grid;gap:.4rem;margin:0;border-top:1px solid var(--line);padding-top:.6rem}
 .editor-section h4,.identity-editor h3 {margin:0;font:600 1.08rem/1.3 var(--serif);color:var(--ink)}
 .editor-section h4 small {vertical-align:middle}
-.sheet-desk .remove-entry {color:var(--accent);border-top:1px solid var(--line);padding:.4rem 0;min-height:44px}
+.sheet-desk .text-button.remove-entry {color:var(--accent);border-top:1px solid var(--line);padding:.4rem 0;min-height:44px}
 .sheet-form[data-focused-entry] .sheet-edit>section {background:transparent;border:0;padding:0}
 .sheet-form[data-focused-entry] .ledger-entry summary:focus:not(:focus-visible) {outline:none}
 .build-savebar {box-shadow:0 -3px 12px #20190f0b}
@@ -283,7 +283,7 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 .build-ledger-tools:has(>label:nth-last-of-type(2)) {grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr)}
 
 .sheet-fields .editor-section:has(>.tag-picker) {grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.editor-section>.tag-editor,.editor-section:has(.catalog-chooser)>.tag-picker {grid-column:1/-1}
+.editor-section>.tag-card,.editor-section:has(.catalog-chooser)>.tag-picker {grid-column:1/-1}
 .linked-facts {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.35rem .8rem;color:var(--muted);font-size:.84rem}
 .tag-origin {display:inline-flex;align-items:center;gap:.35rem}
 .tag-origin svg {color:var(--metal)}
@@ -345,3 +345,8 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 .passive-condition {display:block;color:var(--muted);font-size:.78rem;font-weight:normal;margin-block:.15rem}
 
 .foundry-token-settings p {margin:0.375rem 0 0;color:var(--muted);font-size:0.8rem}
+
+.tag-card {position:relative;min-width:0}
+.tag-card .tag-editor>summary {box-sizing:border-box;min-height:3.1rem;padding-inline-end:8.5rem;align-content:center;overflow-wrap:anywhere}
+.tag-card summary[data-needs-value]::after {content:"Needs value";margin-inline-start:.5rem;color:var(--muted);font-size:.8rem;font-weight:500}
+.tag-card>.remove-tag {position:absolute;inset:.22rem .28rem auto auto;min-height:2.65rem;padding:.3rem .6rem}

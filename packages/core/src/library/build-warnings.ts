@@ -98,7 +98,7 @@ const requiredCategories: Record<SkillFunction, readonly (readonly TagCategory[]
 }
 
 // Additional constraints stated in the individual Unique, Restriction and Reward rules.
-const requiredFunctions = new Map<string, SkillFunction>([
+export const requiredFunctions = new Map<string, SkillFunction>([
   ['unique.deployment', 'Action'],
   ['unique.activated', 'Passive'],
   ['unique.permanent', 'Passive'],

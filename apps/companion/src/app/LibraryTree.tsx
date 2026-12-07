@@ -46,6 +46,7 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
       return []
     }
   })
+  const promptTrigger = useRef<HTMLButtonElement>(null)
   const promptForm = useRef<HTMLFormElement>(null)
   const gesture = useRef<{ id: string; x: number; y: number; moved: boolean; clientX: number; clientY: number; frame?: number } | null>(null)
   const current = libraryNodes(folders, sheets, tab)
@@ -66,9 +67,11 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
   const subtreeSheets = subtree.filter(({ kind }) => kind === 'sheet').length
   const subtreeFolders = subtree.length - subtreeSheets
 
+  const promptKind = prompt?.action === 'keep' ? 'delete' : prompt?.action
+  const promptNode = prompt?.node?.id
   useEffect(() => {
-    if (prompt) (promptForm.current?.querySelector('input') ?? promptForm.current)?.focus()
-  }, [prompt])
+    if (promptKind) (promptForm.current?.querySelector('input') ?? promptForm.current)?.focus()
+  }, [promptKind, promptNode])
 
   useEffect(() => {
     try { localStorage.setItem(openKey, JSON.stringify(open)) } catch { /* Expansion remains available for this visit. */ }
@@ -114,12 +117,13 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
     select(selection === id ? null : id)
   }
 
-  function togglePrompt(next: Prompt) {
+  function togglePrompt(next: Prompt, trigger: HTMLButtonElement) {
     setError('')
     if ((prompt?.action === next.action || (next.action === 'keep' && prompt?.action === 'delete')) && prompt?.node?.id === next.node?.id) {
       setPrompt(null)
       return
     }
+    promptTrigger.current = trigger
     setMenu(next.node?.id ?? null)
     setName(next.action === 'rename' ? next.node?.name ?? '' : '')
     setPrompt(next)
@@ -248,7 +252,7 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
           <option value="delete">Permanently delete contents</option>
         </select></label>}
       <div className="inline-actions">
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => setPrompt(null)}>Cancel</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPrompt(null); promptTrigger.current?.focus({ preventScroll: true }) }}>Cancel</button>
         <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
       </div>
     </form>
@@ -305,11 +309,11 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
         </div>}
         {menu === id && !draft && <div className="library-menu" role="group" data-menu={kind} aria-label={`Actions for ${name}`}>
           {isFolder ? <div className="library-menu-buttons">
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={() => togglePrompt({ action: 'add', node })}>New Folder</button>
-            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={() => togglePrompt({ action: 'rename', node })}>Rename</button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'add'} onClick={event => togglePrompt({ action: 'add', node }, event.currentTarget)}>New Folder</button>
+            <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.node?.id === id && prompt.action === 'rename'} onClick={event => togglePrompt({ action: 'rename', node }, event.currentTarget)}>Rename</button>
             <button type="button" className="secondary-button" disabled={busy}
               aria-expanded={prompt?.node?.id === id && (prompt.action === 'keep' || prompt.action === 'delete')}
-              onClick={() => togglePrompt({ action: 'keep', node })}>Delete Folder</button>
+              onClick={event => togglePrompt({ action: 'keep', node }, event.currentTarget)}>Delete Folder</button>
           </div> : sheet && sheetActions(sheet)}
           {prompt?.node?.id === id && renderPrompt()}
         </div>}
@@ -328,7 +332,7 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { finishOrganizing(); setError('') }}>Cancel</button>
       </> : <>
         <button type="button" className="secondary-button" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
-          onClick={() => togglePrompt({ action: 'add' })}>New Folder</button>
+          onClick={event => togglePrompt({ action: 'add' }, event.currentTarget)}>New Folder</button>
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
           setMenu(null); setPrompt(null); setError(''); onOrganizingChange(true)
           setDraft({ before: current, nodes: current, revisions: revisions() })
