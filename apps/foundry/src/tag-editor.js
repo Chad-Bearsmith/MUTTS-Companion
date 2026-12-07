@@ -3,6 +3,7 @@ import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, tagCategories } from '@mutts/core/domain/sheet'
 import { canUseTagDefinition, findLinkedTag, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { icon } from './icons.js'
 import { button, choose, el, field } from './controls.js'
 import { repeatBinding } from './build-review.js'
 import { entryTags, sortedTags } from './skill-tags.js'
@@ -48,9 +49,13 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   }
   function updateRows(costs) {
     lines=costs
-    for(const [tag,{name,hint,amount}] of rows){
+    for(const [tag,{name,hint,amount,removeButton}] of rows){
       const cost=lines.find(line=>line.id===tag.id)
       name.textContent=tagDisplayName(tag)
+      if(removeButton){
+        removeButton.title='Remove Tag: '+name.textContent
+        removeButton.setAttribute('aria-label',removeButton.title)
+      }
       const approval=canApproveTagCost(findLinkedTag(reference,tag),tag,cost?.needsCreditApproval)
       hint.textContent=[tagNeedsValue(reference,tag) && 'Needs Value', approval && !tag.creditConfirmed && 'Needs Approval'].filter(Boolean).join(' · ')
       if(amount){
@@ -70,7 +75,23 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     rows.set(tag,{name,hint,amount})
     return group
   }
-  function tagFields(article,tag,remove,depth=0) {
+  function removeControl(tag,remove) {
+    const control=button('',()=>{
+      const toggles=[...content.querySelectorAll('.builder-tag')]
+      const index=toggles.indexOf(control.closest('.builder-tag-row')?.querySelector('.builder-tag'))
+      remove()
+      rebuild()
+      refresh()
+      const remaining=content.querySelectorAll('.builder-tag')
+      const focus=remaining[Math.min(index,remaining.length-1)]??content.querySelector('.builder-tag[aria-expanded=true]')??heading.querySelector('button')
+      focus?.focus()
+    })
+    control.className='builder-remove-tag'
+    control.innerHTML=icon('trash')
+    rows.get(tag).removeButton=control
+    return control
+  }
+  function tagFields(article,tag,depth=0) {
     const definition=findLinkedTag(reference,tag)
     if (tag.reference) {
       article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
@@ -159,15 +180,19 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         tag.variables = tag.variables.filter(v => v !== variable); rebuild(); refresh()
       }))
     }
-    if(editable) {
-      const removeTag=button('Remove Tag',() => { remove(); rebuild(); refresh() })
-      removeTag.className='builder-link'
-      article.append(removeTag)
-    }
     if (tag.nestedTag) {
-      const nested=el('div');nested.className='builder-nested';nested.append(tagHeading(tag.nestedTag))
+      const nested=el('div'),header=el('div')
+      nested.className='builder-nested'
+      header.className='builder-tag-row'
+      header.append(tagHeading(tag.nestedTag))
+      if(editable)header.append(removeControl(tag.nestedTag,()=>{
+        delete tag.nestedTag
+        const binding=tag.variables.find(v=>v.name==='X')
+        if(binding)binding.value=''
+      }))
+      nested.append(header)
       article.append(nested)
-      tagFields(nested,tag.nestedTag,()=>{delete tag.nestedTag;const binding=tag.variables.find(v=>v.name==='X');if(binding)binding.value=''},depth+1)
+      tagFields(nested,tag.nestedTag,depth+1)
     }
     if(!editable)for(const field of article.querySelectorAll('input,select,button'))field.disabled=true
   }
@@ -184,15 +209,20 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       summary.append(el('small',category===tag.category?'':tag.category),tagHeading(tag,amount),amount,arrow)
       category=tag.category
       const detail=el('div');detail.className='builder-tag-fields'
-      content.append(summary,detail)
+      const row=el('div')
+      row.className='builder-tag-row'
+      row.append(summary)
+      if(editable)row.append(removeControl(tag,()=>{
+        if(entry.bane===tag)entry.bane=null
+        else entry.tags=entry.tags.filter(t=>t!==tag)
+        if(ui.open===tag.id)ui.open=null
+      }))
+      content.append(row,detail)
       function toggle(open){
         summary.setAttribute('aria-expanded',String(open))
         detail.hidden=!open
         if(open && !detail.childElementCount){
-          tagFields(detail,tag,()=>{
-            if(entry.bane===tag)entry.bane=null
-            else entry.tags=entry.tags.filter(t=>t!==tag)
-          })
+          tagFields(detail,tag)
           updateRows(lines)
         }
       }
@@ -200,7 +230,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       summary.onclick=()=>{
         ui.open=ui.open===tag.id?null:tag.id
         for(const sibling of content.querySelectorAll('.builder-tag[aria-expanded=true]')){
-          sibling.setAttribute('aria-expanded','false');sibling.nextElementSibling.hidden=true
+          sibling.setAttribute('aria-expanded','false');sibling.parentElement.nextElementSibling.hidden=true
         }
         toggle(ui.open===tag.id)
       }

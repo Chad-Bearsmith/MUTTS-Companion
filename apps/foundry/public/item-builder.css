@@ -46,9 +46,14 @@
   h3 {font:650 17px/1.25 system-ui !important}
   h3 small {margin-left:6px;font-weight:500}
   button {font-size:13px}
-  .builder-tag {display:grid;grid-template-columns:85px minmax(0,1fr) auto 12px;justify-content:stretch;align-items:center;text-align:left;gap:8px;min-height:37px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:5px 2px}
+  .builder-tag-row {display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--line)}
+  .builder-tag-row:first-child {border-top:1px solid var(--line)}
+  .builder-tag-row>:first-child {flex:1;min-width:0}
+  .builder-remove-tag {flex:none;display:grid;place-items:center;width:28px;height:28px;min-height:0;padding:4px;color:var(--muted)}
+  .builder-remove-tag:is(:hover,:focus-visible) {color:var(--accent)}
+  .builder-remove-tag svg {width:15px;height:15px}
+  .builder-tag {display:grid;grid-template-columns:85px minmax(0,1fr) auto 12px;justify-content:stretch;align-items:center;text-align:left;gap:8px;min-height:37px;width:100%;border:0;border-radius:0;background:none;padding:5px 2px}
   .builder-tag small:nth-child(3) {font-weight:650}
-  .builder-tag:first-child {border-top:1px solid var(--line)}
   .builder-tag small {font-weight:500}
   .builder-tag-name {display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0}
   .builder-tag-name small:empty {display:none}
