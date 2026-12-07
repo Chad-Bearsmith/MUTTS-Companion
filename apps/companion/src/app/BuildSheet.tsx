@@ -34,7 +34,7 @@ import { skillCost, flawCost, editableTagCost, usesNestedCost } from '@mutts/cor
 import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
 import { foundryTokenSettings } from '../library/foundry-token'
 import { coreReference } from '../library/core'
-import { findLinkedTag } from '@mutts/core/library/reference'
+import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { newDuplicateTag } from './build-tag-duplicates'
@@ -81,6 +81,11 @@ function PointField({ label, value, onChange }: { label: string; value: number |
     onStep={(delta) => onChange(stepValue(value ?? 0, delta))} />
 }
 
+function focusVisible(control: HTMLElement | null | undefined) {
+  control?.focus({ preventScroll: true })
+  control?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   tag: ManualTag
   categories?: readonly TagCategory[]
@@ -101,6 +106,10 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
     .filter((parameter) => !tag.variables.some(({ name }) => name === parameter.name))
     .map(({ name }) => ({ name, value: '' }))]
 
+  const needsValue = definition
+    ? parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
+    : variables.some(variable => !variable.value.trim())
+
   function changeVariable(index: number, variable: ManualTag['variables'][number]) {
     const next = [...tag.variables]
     if (index < next.length) next[index] = variable
@@ -109,8 +118,9 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
   }
 
   return (
-    <details id={'build-tag-' + tag.id} className="sheet-item tag-editor" {...draftEvents}>
-      <summary>{tagDisplayName(tag) || 'New Tag'}</summary>
+    <div className="tag-card"><details id={'build-tag-' + tag.id} className="sheet-item tag-editor" {...draftEvents}>
+      <summary aria-description={needsValue ? 'Needs value' : undefined}
+        data-needs-value={needsValue || undefined}>{tagDisplayName(tag) || 'New Tag'}</summary>
       <fieldset className="tag-fields sheet-fields">
         <legend>{tag.category === 'Bane' && !categories ? 'Bane Tag' : 'Tag'}</legend>
         {reference ? <div className="linked-facts">
@@ -166,31 +176,35 @@ function TagFields({ tag, categories, onChange, onRemove, draftEvents }: {
           <details className="linked-tag">
             <summary>Linked Tag</summary>
             <div className="sheet-fields">
-              <p className="sheet-note">{reference.packId} {reference.contentVersion}</p>
               <p>{reference.snapshot.description}</p>
               <p className="sheet-note">Reference cost · {reference.snapshot.printedCost}</p>
               <p className="sheet-note">{reference.snapshot.section}</p>
+              <button type="button" className="secondary-button" onClick={async () => {
+                if (!await confirmAction('Unlink Tag', 'Make this a custom Tag on this sheet? Its label, category, cost, and variables will be kept.')) return
+                const { id, label, category, variables } = tag
+                onChange({ id, label, category, variables: tag.nestedTag
+                  ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
+                  : variables, cost })
+                requestAnimationFrame(() => focusVisible(document.getElementById('build-tag-' + tag.id)?.querySelector('summary')))
+              }}>Unlink Tag</button>
             </div>
           </details>
         )}
-        <div className="backup-actions">
-          {reference ? (
-            <button type="button" className="secondary-button" onClick={async () => {
-              if (!await confirmAction('Unlink Tag', 'Make this a custom Tag on this sheet? Its label, category, cost, and variables will be kept.')) return
-              const { id, label, category, variables } = tag
-              onChange({ id, label, category, variables: tag.nestedTag
-                ? [...variables.filter(({ name }) => name !== 'X'), { name: 'X', value: tagDisplayName(tag.nestedTag) }]
-                : variables, cost })
-            }}>Unlink Tag</button>
-          ) : (
+        {!reference && <div className="backup-actions">
             <button type="button" className="secondary-button" onClick={() =>
               onChange({ ...tag, variables: [...tag.variables, { name: '', value: '' }] })
             }>Add Variable</button>
-          )}
-          <button type="button" className="secondary-button" onClick={onRemove}>Remove Tag</button>
-        </div>
+        </div>}
       </fieldset>
     </details>
+    <button type="button" className="secondary-button remove-tag" onClick={event => {
+      const section = event.currentTarget.closest('.editor-section')
+      const rows = Array.from(section?.querySelectorAll<HTMLElement>('.tag-editor > summary') ?? [])
+      const index = rows.findIndex(row => row.parentElement?.id === 'build-tag-' + tag.id)
+      const next = rows[index + 1] ?? rows[index - 1]
+      onRemove()
+      requestAnimationFrame(() => focusVisible(next ?? section?.querySelector<HTMLElement>('.tag-picker button')))
+    }}>Remove Tag</button></div>
   )
 }
 
@@ -202,18 +216,19 @@ function BuildEntryHeading({ name, kind, points, tags }: {
     <span className="entry-stat">{points ?? '—'}<small>{kind === 'Flaw' ? 'FP' : 'BP'}</small></span></>
 }
 
-function TagList({ tags, categories, functionTag, flaw = false, onChange }: {
+function TagList({ tags, categories, functionTag, subordinate = false, flaw = false, onChange }: {
   tags: ManualTag[]
   categories: readonly TagCategory[]
   functionTag?: SkillFunction
   flaw?: boolean
+  subordinate?: boolean
   onChange: Change<ManualTag[]>
 }) {
   const drafts = useDraftOrder<ManualTag>()
   return (
     <section className="editor-section">
       <header className="editor-section-head"><h4>{flaw ? 'Flaw Tags' : 'Tags'} <small>{tags.length}</small></h4></header>
-      <CatalogTagPicker categories={categories} functionTag={functionTag} existingTags={tags}
+      <CatalogTagPicker categories={categories} functionTag={functionTag} subordinate={subordinate} existingTags={tags}
         buttonLabel={flaw ? 'Add Flaw Tag' : undefined} customButtonLabel={flaw ? 'Add Custom Flaw Tag' : undefined}
         onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => { const tag = newTag(); onChange([...tags, tag]); return tag.id }}
       />
@@ -284,7 +299,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
     </label>,
     tags: (label) => <>
       {label && <h3>{label}</h3>}
-      <TagList tags={skill.tags} categories={categories} functionTag={skill.function} onChange={(tags) => {
+      <TagList tags={skill.tags} categories={categories} subordinate={subordinate} functionTag={skill.function} onChange={(tags) => {
         const next = { ...skill, tags }
         delete next.gmApprovedNegativeCost
         onChange(next)
@@ -322,8 +337,10 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
         {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>{dirty ? 'Save & edit Independent' : 'Edit Independent'}</button>}
-        <button type="button" className="text-button remove-entry" onClick={async () => {
-          if (await confirmRemoveIndependentBuild(skill, hasPlayState)) onRemove()
+        <button type="button" className="secondary-button remove-entry" onClick={async () => {
+          const name = skill.name.trim() || 'this unnamed Skill'
+          const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
+          if (await confirmAction('Remove Skill', `Remove ${name} from the sheet?${detail} Saving applies this removal.`)) onRemove()
         }}>Remove Skill</button>
       </div>
     </Container>
@@ -424,13 +441,16 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     const entry = document.getElementById(newEntry.current)
     newEntry.current = null
     if (entry instanceof HTMLDetailsElement) {
+      if (entry.classList.contains('tag-editor')) {
+        focusVisible(entry.querySelector('summary'))
+        return
+      }
       entry.open = true
       const invalid = invalidEntry.current && [...entry.querySelectorAll<HTMLInputElement>('input[required]')].find(input => !input.disabled && !input.value.trim())
       invalidEntry.current = false
       const target = invalid || entry.querySelector<HTMLElement>('input[required]:not(:disabled), .tag-variable input:not([readonly]), .suggest-control input, .tag-fields select:not(:disabled)') || entry.querySelector('summary')
       for (let parent = target?.closest('details'); parent; parent = parent.parentElement?.closest('details')) parent.open = true
-      target?.focus({ preventScroll: true })
-      if (target) target.scrollIntoView({ block: 'center' })
+      focusVisible(target)
     }
   })
   const [functionFilter, setFunctionFilter] = useState('')
@@ -607,10 +627,18 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       updateFlaws([...flaws, { ...entry, flawPoints: null, magnitude: null, bane: null }])
     }
   }
+  function focusAfterRemoval(rows: { id: string }[], id: string, kind: 'skill' | 'flaw', headingId: string) {
+    const index = rows.findIndex(entry => entry.id === id)
+    const next = rows[index + 1] ?? rows[index - 1]
+    requestAnimationFrame(() => {
+      const header = next && document.getElementById(`build-${kind}-${next.id}`)?.querySelector<HTMLElement>('.ledger-summary')
+      focusVisible(header || document.getElementById(headingId)?.closest('section')?.querySelector<HTMLElement>('[data-add-entry]'))
+    })
+  }
   function ledgerHead(title: string, headingId: string, kind: 'skills' | 'flaws', listKey?: string) {
     if (focusedKind) return <h3 id={headingId} className="visually-hidden">{title}</h3>
     return <><header className="ledger-head"><h2 className="visually-hidden" id={headingId}>{title}</h2>{ledgerSwitch}
-      <button type="button" className="secondary-button icon-button" onClick={() => addEntry(kind, listKey)}>
+      <button type="button" className="secondary-button icon-button" data-add-entry={kind} onClick={() => addEntry(kind, listKey)}>
         <SheetIcon name="Plus" />{kind === 'skills' ? 'Add Skill' : 'Add Flaw'}</button></header>
       <div id="build-entries" tabIndex={-1}>{searchList}</div></>
   }
@@ -630,7 +658,10 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           }}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
-          onRemove={() => updateSkills(skills.filter(({ id }) => id !== skill.id))}
+          onRemove={() => {
+            focusAfterRemoval(names.sort(visibleSkills.filter(contains)), skill.id, 'skill', headingId)
+            updateSkills(skills.filter(({ id }) => id !== skill.id))
+          }}
           entryFields={entryFields(skill.id)} summary={summaryFields?.(skill.id)} nativeFields={nativeFields} arranged={arranged}
         /></div>
       ))}
@@ -641,7 +672,10 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       {names.sort((focusedKind ? flaws.filter(entry => entry.id === entryId) : visibleFlaws).filter(contains)).map((flaw) => (
         <FlawFields key={flaw.id} flaw={flaw} sheet={sheet} focused={Boolean(focusedKind)} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
-          onRemove={() => updateFlaws(flaws.filter(({ id }) => id !== flaw.id))}
+          onRemove={() => {
+            focusAfterRemoval(names.sort(visibleFlaws.filter(contains)), flaw.id, 'flaw', headingId)
+            updateFlaws(flaws.filter(({ id }) => id !== flaw.id))
+          }}
           entryFields={entryFields(flaw.id)} summary={summaryFields?.(flaw.id)} nativeFields={nativeFields}
         />
       ))}

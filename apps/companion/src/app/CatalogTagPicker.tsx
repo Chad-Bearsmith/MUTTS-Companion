@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { ManualTag, SkillFunction, TagCategory } from '@mutts/core/domain/sheet'
 import { coreReference } from '../library/core'
 import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
+import { buildTagChoice } from './build-tag-choices'
 import { alreadyAddedTag } from './build-tag-duplicates'
 import { rankedMatches } from './ReferenceGroup'
 import { SuggestInput } from './SuggestInput'
@@ -17,10 +18,11 @@ const coreTags = coreReference.tags.map((tag) => ({
 }))
 
 export function CatalogTagPicker({
-  categories, functionTag, existingTags = [], buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
+  categories, functionTag, subordinate = false, existingTags = [], buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
 }: {
   categories: readonly TagCategory[]
   existingTags?: readonly ManualTag[]
+  subordinate?: boolean
   functionTag?: SkillFunction
   buttonLabel?: string
   customButtonLabel?: string
@@ -42,7 +44,8 @@ export function CatalogTagPicker({
     }
   }, [open])
 
-  const eligible = coreTags.filter((tag) => canUseTagDefinition(tag, categories, functionTag))
+  const eligible = coreTags.filter((tag) => canUseTagDefinition(tag, categories, functionTag) &&
+    (!functionTag || buildTagChoice(tag, functionTag, existingTags, subordinate)))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''
   const candidates = rankedMatches(findTags(eligible, query, activeCategory, ''), query)
@@ -53,9 +56,6 @@ export function CatalogTagPicker({
   const selected = candidates.find(({ optionId }) => optionId === selection)
 
   const alreadyAdded = selected && alreadyAddedTag(selected, existingTags)
-
-  const preview = useRef<HTMLElement>(null)
-  useEffect(() => { if (selection) preview.current?.focus() }, [selection])
 
   function add() {
     if (!selected || alreadyAdded || selected.category === 'Function') return
@@ -124,7 +124,7 @@ export function CatalogTagPicker({
             if (tag) { setQuery(tag.label); setSelection(optionId) }
           }} />
       </div>
-      {selected && <article ref={preview} className="tag-preview" tabIndex={-1} aria-label={selected.label + ' rule and cost'}>
+      {selected && <article className="tag-preview" aria-label={selected.label + ' rule and cost'}>
         <header><strong>{selected.label}</strong><b>{referenceCost(selected)}</b></header>
         <p>{selected.ruleText ?? selected.summary}</p>
         {!!selected.parameters.length && <small>Variables to complete · {selected.parameters.map(parameter => parameter.name).join(', ')}</small>}

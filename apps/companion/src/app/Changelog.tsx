@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { changePassages, compactParts, type Passage } from './changelog-passages'
 import { chapters } from '@mutts/data/rulebook'
 import { coreConditions, coreReference } from '../library/core'
@@ -12,8 +12,35 @@ const destinations = new Map([
   ...coreConditions.conditions.map(c => [c.id, '#/system/conditions?entry=' + encodeURIComponent(c.id)] as const),
 ])
 
-function PassageField({ label, parts }: Passage) {
-  const [expanded, setExpanded] = useState(false)
+const readings = new WeakMap<Change, Passage[]>()
+function passages(change: Change) {
+  let value = readings.get(change)
+  if (!value) { value = changePassages(change); readings.set(change, value) }
+  return value
+}
+
+function searchText(value: string) {
+  return value.toLowerCase().replace(/\u2060/g, '').replace(/\s+/g, ' ').trim()
+}
+
+function passageMatches(passage: Passage, term: string) {
+  return searchText(passage.parts.map(part => part.value).join('')).includes(term)
+}
+
+function searchEditions(editions: Edition[], term: string) {
+  const number = /^(?:edition\s+)?(\d+)$/.exec(term)
+  return editions.flatMap(entry => {
+    if (number && term.startsWith('edition ')) return String(entry.edition) === number[1] ? [entry] : []
+    if (String(entry.edition) === term || (!entry.edition && 'initial publication'.includes(term))) return [entry]
+    const changes = entry.changes.filter(change =>
+      [change.title, change.section].some(text => text && searchText(text).includes(term)) ||
+      passages(change).some(passage => passageMatches(passage, term)))
+    return changes.length ? [{ ...entry, changes }] : []
+  })
+}
+
+function PassageField({ label, parts, reveal }: Passage & { reveal: boolean }) {
+  const [expanded, setExpanded] = useState(reveal)
   const id = useId()
   const compact = compactParts(parts)
   return <><dt>{label}</dt><dd>
@@ -29,7 +56,7 @@ function PassageField({ label, parts }: Passage) {
   </dd></>
 }
 
-function Entries({ changes }: { changes: Change[] }) {
+function Entries({ changes, term }: { changes: Change[]; term: string }) {
   const groups = new Map<string, Change[]>()
   for (const change of changes) {
     const key = JSON.stringify([change.kind, change.id, change.title, change.section])
@@ -40,11 +67,11 @@ function Entries({ changes }: { changes: Change[] }) {
   return [...groups].map(([key, rows]) => {
     const { title, section, id } = rows[0]
     const href = destinations.get(id)
-    return <details className="changelog-entry" key={key}>
+    return <details className="changelog-entry" key={key} open={!!term}>
       <summary><strong>{title}{section && ' · ' + section}</strong></summary>
       <div className="changelog-body">
         {rows.map((change, i) => <dl className="changelog-reading" key={i}>
-          {changePassages(change).map(passage => <PassageField {...passage} key={passage.label}/>)}
+          {passages(change).map(passage => <PassageField {...passage} reveal={!!term && passageMatches(passage, term)} key={passage.label}/>)}
         </dl>)}
         {href && <div className="changelog-source"><a href={href}>
           {rows[0].kind === 'chapter' ? 'Open in Rulebook' : 'Open in Reference'}
@@ -54,22 +81,30 @@ function Entries({ changes }: { changes: Change[] }) {
   })
 }
 
-function EditionEntry({ entry }: { entry: Edition }) {
-  const [open, setOpen] = useState(false)
+function EditionEntry({ entry, term = '' }: { entry: Edition; term?: string }) {
+  const [open, setOpen] = useState(!!term)
   const { edition, date, changes } = entry
-  return <details className="changelog-edition" onToggle={e => setOpen(e.currentTarget.open)}>
+  return <details className="changelog-edition" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
     <summary><span>{edition ? 'Edition ' + edition : 'Initial Publication'}</span>
       <time dateTime={date}>{dates.format(new Date(date + 'T00:00:00Z'))}</time></summary>
     {open && <div className="changelog-changes">
-      <Entries changes={changes}/>
+      <Entries changes={changes} term={term}/>
       {!changes.length && <p>Republished this edition with the same rules and definitions.</p>}
     </div>}
   </details>
 }
 
 export function ChangelogList({ editions }: { editions: Edition[] }) {
+  const [query, setQuery] = useState('')
+  const term = searchText(query)
+  const results = useMemo(() => term ? searchEditions(editions, term) : [], [term, editions])
   return <section className="changelog-list" aria-label="SRD Changelog">
-    {editions.map(entry => <EditionEntry entry={entry} key={entry.edition}/>)}
+    <label className="changelog-search">Search Changelog<input type="search" value={query}
+      onChange={event => setQuery(event.target.value)} /></label>
+    <div hidden={!!term}>{editions.map(entry => <EditionEntry entry={entry} key={entry.edition}/>)}</div>
+    {term && <div key={term}>{results.map(entry => <EditionEntry entry={entry} term={term} key={entry.edition}/>)}
+      {!results.length && <p role="status">No matching changes.</p>}
+    </div>}
   </section>
 }
 

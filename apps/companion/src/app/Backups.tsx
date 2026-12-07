@@ -238,6 +238,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
               onClick={() => {
                 setPreview(null)
                 setError('')
+                fileInput.current?.focus({ preventScroll: true })
               }}
             >Cancel Preview</button>
           </div>

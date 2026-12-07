@@ -292,6 +292,12 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       const topic = preview.locator('.changelog-entry').filter({has:preview.getByText(caption,{exact:true})});
       await topic.locator('summary').click();
       await topic.getByText('Removed from Library',{exact:true}).waitFor();
+      const search = preview.getByRole('searchbox',{name:'Search Changelog'});
+      await search.fill(item.label);
+      await preview.locator('.changelog-entry[open]:visible').getByText(caption,{exact:true}).first().waitFor();
+      assert.equal(await search.evaluate(node => node === document.activeElement),true);
+      await search.fill('');
+      assert.equal(await topic.getAttribute('open'),'');
       await page.getByText('Edit Summaries',{exact:true}).click();
       const row = page.getByRole('region',{name:caption,exact:true});
       const summary = row.getByRole('textbox',{name:caption,exact:true});

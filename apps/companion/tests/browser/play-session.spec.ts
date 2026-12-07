@@ -133,6 +133,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
   await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await chooseLibraryTag(skills, 'independent.autonomous-n')
   await addLibraryTagButton(skills).click()
+  await skills.locator('.tag-editor > summary:focus').press('Enter')
   await skills.getByRole('textbox', { name: 'Variable N', exact: true }).fill('1')
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('60')
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('31')

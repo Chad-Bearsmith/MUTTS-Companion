@@ -46,6 +46,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   for (const [label, category] of [['Attack', 'Effect'], ['Bludgeoning', 'Damage'], ['0', 'Range']]) {
     await strike.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await strike.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
+    await strike.locator('.tag-editor > summary:focus').press('Enter')
     const tagByName = (name: string) => strike.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText(name, { exact: true })) })
     await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
     const tag = tagByName(label)
@@ -65,6 +66,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('75')
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
+  await flaws.locator('.tag-editor > summary:focus').press('Enter')
   await flaws.getByLabel('Name', { exact: true }).fill('Amplify Fatigue')
   await flaws.getByLabel('Cost', { exact: true }).fill('25')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)

@@ -62,17 +62,28 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
     if (location.hash && sheetLocation(location.hash) !== location.hash) history.replaceState(history.state, '', sheetLocation(location.hash))
   }, [])
 
-  const lastField = useRef<HTMLElement | undefined>(undefined)
+  const lookupOrigin = useRef<HTMLElement | undefined>(undefined)
 
   useEffect(() => {
-    function rememberField(event: FocusEvent) {
-      const field = event.target
-      if (field instanceof HTMLElement && field.matches('main.sheet-desk input, main.sheet-desk textarea, main.sheet-desk select')) {
-        lastField.current = field
+    function sheetControl(node: EventTarget | null) {
+      return node instanceof HTMLElement && node.closest('main.sheet-desk') &&
+        node.matches('a[href], button, summary, input, textarea, select, [tabindex]') ? node : undefined
+    }
+    function rememberFocus(event: FocusEvent) {
+      const link = event.target instanceof HTMLAnchorElement && isLookup(event.target.hash)
+      lookupOrigin.current = sheetControl(event.target) || (link ? sheetControl(event.relatedTarget) : undefined)
+    }
+    function clearOnBackground(event: PointerEvent) {
+      if (event.target instanceof Element && !event.target.closest('a, button, input, select, textarea, summary, label')) {
+        lookupOrigin.current = undefined
       }
     }
-    document.addEventListener('focusin', rememberField)
-    return () => document.removeEventListener('focusin', rememberField)
+    document.addEventListener('focusin', rememberFocus)
+    document.addEventListener('pointerdown', clearOnBackground)
+    return () => {
+      document.removeEventListener('focusin', rememberFocus)
+      document.removeEventListener('pointerdown', clearOnBackground)
+    }
   }, [])
 
   useEffect(() => {
@@ -95,7 +106,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       if (lookup) {
         const page = referencePage(hash)
         if (page) setLastReferencePage(page)
-        const lookupFrom = route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lastField.current })
+        const lookupFrom = route.lookupFrom ?? (isLookup(from) ? undefined : { ...place, field: lookupOrigin.current })
         if (lookupFrom) history.replaceState({ ...history.state, sheetLookupFrom: { hash: lookupFrom.hash, scroll: lookupFrom.scroll } }, '')
         setRoute({ hash, lookupFrom, editFrom: route.editFrom })
         return
@@ -116,7 +127,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       } else if (editor && hash === route.editFrom?.hash) {
         editFrom = route.editFrom.parent
       }
-      lastField.current = undefined
+      lookupOrigin.current = undefined
       setRoute({ hash, editFrom, restore: route.editFrom?.hash === hash ? route.editFrom : undefined })
     }
 
@@ -137,9 +148,10 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       } else if (place.field?.isConnected && place.field.getClientRects().length) {
         window.scrollTo(0, place.scroll)
         place.field.focus({ preventScroll: true })
-        place.field.scrollIntoView({ block: 'nearest' })
-      } else if (!editorPath(route.hash)?.[2]) {
-        document.querySelector<HTMLElement>('main:not([hidden]) h1')?.focus({ preventScroll: true })
+      } else {
+        const heading = document.querySelector<HTMLElement>('main:not([hidden]) [data-focused-entry] .ledger-summary') ??
+          document.querySelector<HTMLElement>('main:not([hidden]) h1')
+        heading?.focus({ preventScroll: true })
         window.scrollTo(0, place.scroll)
       }
     })

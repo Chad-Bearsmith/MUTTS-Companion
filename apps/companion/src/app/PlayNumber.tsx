@@ -55,7 +55,7 @@ function NumberInput({ label, value, onChange, onClear, onStep, disabled, min = 
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              event.currentTarget.blur()
+              if (event.currentTarget.validity.valid) setDraft(null)
             }
           }}
           onBlur={(event) => {

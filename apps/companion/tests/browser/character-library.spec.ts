@@ -46,6 +46,7 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
     if (kind === 'Reaction') {
       await card.getByRole('button', { name: 'Add Tag', exact: true }).click()
       await card.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
+      await card.locator('.tag-editor > summary:focus').press('Enter')
       const tag = card.locator('.tag-editor')
       await tag.getByLabel('Name', { exact: true }).fill('Defend')
       await tag.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Opposition')
@@ -125,6 +126,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   for (const [label, category, cost] of [['0', 'Range', '-10'], ['Fire', 'Damage', '8'], ['Attack', 'Effect', '5'], ['Homebrew', '', '1']]) {
     await skills.getByRole('button', { name: 'Add Tag', exact: true }).click()
     await skills.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
+    await skills.locator('.tag-editor > summary:focus').press('Enter')
     const tagByName = (name: string) => skills.locator('.tag-editor').filter({ has: page.locator('summary').and(page.getByText(name, { exact: true })) })
     await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
     const tag = tagByName(label)
@@ -143,6 +145,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await passive.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('63')
   await passive.getByRole('button', { name: 'Add Tag', exact: true }).click()
   await passive.getByRole('button', { name: 'Add Custom Tag', exact: true }).click()
+  await passive.locator('.tag-editor > summary:focus').press('Enter')
   await passive.getByLabel('Name', { exact: true }).fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
   await passive.getByLabel('Cost').fill('0')
@@ -154,6 +157,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByRole('spinbutton', { name: 'Flaw Points', exact: true }).fill('55')
   await flaws.getByRole('button', { name: 'Add Bane Tag', exact: true }).click()
   await flaws.getByRole('button', { name: 'Add Custom Bane Tag', exact: true }).click()
+  await flaws.locator('.tag-editor > summary:focus').press('Enter')
   await flaws.getByLabel('Name', { exact: true }).fill('Hinder Initiative')
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
