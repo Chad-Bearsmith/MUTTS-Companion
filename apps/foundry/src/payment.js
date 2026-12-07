@@ -66,9 +66,9 @@ function paymentChoices(user,roll){
     options.push({id:'deploy/'+claim,claim,label:'Deployment · End of Round'+(p.deployments.length>1?' · '+encounter.name:''),
       receipt:'Used Deployment · 0 AP'})
   }
-  if(roll.critical && roll.degrees>=0)options.push({id:'critical',label:'No Effort · Critical Success',receipt:'No Effort · 0 AP'})
+  if(roll.critical && roll.degrees>=0 && (!roll.criticalChoiceRequired || roll.criticalChoice==='free'))options.push({id:'critical',label:'No Effort · Critical Success',receipt:'No Effort · 0 AP'})
   options.push({id:'paid',label:'Already Paid',receipt:'Already Paid'})
-  return options
+  return roll.criticalChoice==='free'?options.filter(o=>o.id==='critical'):options
 }
 
 async function settle(user,roll,key,choice,extraOperations=[]){

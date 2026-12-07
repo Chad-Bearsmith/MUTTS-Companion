@@ -52,7 +52,7 @@ async function review(combat, ids, bulk) {
     section.append(preview)
     const refresh = () => {
       const total = value.total + difficulty.valueAsNumber
-      heading.textContent=[c.name,'Stamina '+(Number.isSafeInteger(total)?total:'—'),mode.value==='ordinary'?null:mode.selectedOptions[0]?.text].filter(Boolean).join(' · ')
+      heading.textContent=[c.name,'Stamina '+(Number.isSafeInteger(total)?total:'—'),fortunes.mode()==='ordinary'?null:fortunes.mode()].filter(Boolean).join(' · ')
       preview.textContent = ['Base Stamina '+value.base,
         ...value.modifiers.map(m => m.name+' '+m.amount+' ('+m.sources.join(', ')+')')].join(' · ')
     }
@@ -66,9 +66,9 @@ async function review(combat, ids, bulk) {
   }
   let selections = []
   dialog.append(promptActions(dialog,button(bulk?'Roll Initiative ('+entries.length+')':'Roll Initiative',() => {
-    selections = entries.map(({id,fortunes,mode,difficulty,initiative,oldRoll}) => {
+    selections = entries.map(({id,fortunes,difficulty,initiative,oldRoll}) => {
       if (!Number.isSafeInteger(difficulty.valueAsNumber)) throw new Error('Enter a whole-number difficulty for each combatant.')
-      return {id,fortune:fortunes(),mode:mode.value,difficulty:difficulty.valueAsNumber,initiative,oldRoll}
+      return {id,fortune:fortunes(),usedNextModes:fortunes.nextModes,mode:fortunes.mode(),difficulty:difficulty.valueAsNumber,initiative,oldRoll}
     })
     dialog.close()
   })))
@@ -151,7 +151,7 @@ export function registerInitiative() {
         if (value?.total == null) continue
         const total = value.total + choice.difficulty
         if (!Number.isSafeInteger(total)) throw new Error('The adjusted Stamina total is out of range.')
-        const {roll,snapshot} = await evaluateSkillRoll({...value,total,roller:c.actor.uuid,fortune:choice.fortune,name:'Stamina Initiative',context:'Initiative',
+        const {roll,snapshot} = await evaluateSkillRoll({...value,total,roller:c.actor.uuid,fortune:choice.fortune,usedNextModes:choice.usedNextModes,name:'Stamina Initiative',context:'Initiative',
           mode:choice.mode,difficulty:choice.difficulty,stunt:0})
         await markCritical(c.actor,snapshot)
         snapshot.initiative = initiativeScore(snapshot)

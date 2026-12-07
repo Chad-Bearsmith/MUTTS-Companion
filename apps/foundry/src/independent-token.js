@@ -1,3 +1,8 @@
+import {restrictionAction} from './restriction-action.js'
+import {currentScope,storedState} from './play.js'
+import {locked} from './effect-actions.js'
+import {documentUpdate} from './cleanup.js'
+import {hasRule} from './declarations.js'
 import { readItem } from './exchange.ts'
 
 export function independentLink(actor) {
@@ -16,7 +21,17 @@ export async function placeIndependent(item, board, point) {
     ...position, name: item.name, actorLink: false,
     texture: { src: item.img }, flags: { mutts: { independentItem: item.uuid } }
   })
-  return board.scene.createEmbeddedDocuments('Token', [token.toObject()])
+  const scene=board.scene, entry=readItem(item).entry
+  const actions=await restrictionAction(entry,'independent.x-summon',owner,'Deploy Independent')
+  if(!actions)return
+  if(!item.isOwner || !owner.items.has(item.id) || board.scene!==scene)throw new Error('Review this deployment again.')
+  if(hasRule(entry,'independent.revive')){
+    if(locked(item))throw new Error('Recovery is locked until combat ends.')
+    const data=JSON.parse(item.system.portable),state=storedState(item,data)
+    if(currentScope(item).state.damage || state.defeated){state.damage=0;state.defeated=false;actions.push(documentUpdate(item,{'system.portable':JSON.stringify(data)}))}
+  }
+  actions.push({action:'create',documentName:'Token',parent:board.scene,data:[token.toObject()]})
+  return globalThis.foundry.documents.modifyBatch(actions)
 }
 
 export function registerIndependentDrops() {

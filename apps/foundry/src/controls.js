@@ -76,6 +76,21 @@ export function sheetDialog(title,context) {
   if (theme === 'dark' || (!theme && globalThis.matchMedia('(prefers-color-scheme: dark)').matches)) dialog.classList.add('theme-dark')
   const heading = el('div')
   heading.className = 'heading'
+  heading.addEventListener('pointerdown',event=>{
+    if(event.button!==0 || event.target.closest('button'))return
+    const box=dialog.getBoundingClientRect()
+    const x=event.clientX-box.left,y=event.clientY-box.top
+    // Turn prompts initially live inside a centered, transformed stack.
+    if(dialog.parentElement?.classList.contains('mutts-turn-prompts'))document.body.append(dialog)
+    function move(e){
+      dialog.style.position='fixed';dialog.style.margin='0';dialog.style.inset='auto'
+      dialog.style.left=Math.max(0,Math.min(globalThis.innerWidth-box.width,e.clientX-x))+'px'
+      dialog.style.top=Math.max(0,Math.min(globalThis.innerHeight-heading.offsetHeight,e.clientY-y))+'px'
+    }
+    move(event);heading.setPointerCapture(event.pointerId)
+    heading.addEventListener('pointermove',move)
+    heading.addEventListener('lostpointercapture',()=>heading.removeEventListener('pointermove',move),{once:true})
+  })
   const close = button('',() => dialog.close())
   close.innerHTML = icon('close')
   close.title = 'Close Dialog'

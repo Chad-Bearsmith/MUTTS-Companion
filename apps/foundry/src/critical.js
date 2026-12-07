@@ -1,0 +1,62 @@
+// Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
+import {commitReceipt} from './card-receipt.js'
+import {documentUpdate} from './cleanup.js'
+import {currentScope,storedState} from './play.js'
+import {button,choose,el} from './controls.js'
+
+const success={double:'Double the Outcome',free:'No Effort',flair:'Flair · Advantage on Next Roll',unhindered:'Without Hindrance'}
+const failure={double:'Double the Failure',effort:'Overextended Effort · Lose 1 AP',misery:'Fail Miserably · Disadvantage on Next Roll',complication:'Narrative Complication'}
+export function nextModes(doc){
+  const modes=doc?.getFlag?.('mutts','nextRollModes')??{}
+  return {ids:Object.keys(modes),nextAdvantage:Object.values(modes).includes('advantage'),nextDisadvantage:Object.values(modes).includes('disadvantage')}
+}
+export function criticalControl(message,roll){
+  const doc=globalThis.fromUuidSync(roll.roller)
+  const options=roll.degrees<0?failure:success
+  const section=el('section')
+  section.className='mc-action-body'
+  section.append(el('strong','Critical Choice'))
+  if(roll.criticalChoice){
+    section.append(el('div',options[roll.criticalChoice]))
+    if(roll.criticalChoice==='double')section.append(el('small','Degrees after Critical choice · '+2*roll.degrees))
+    if(roll.criticalChoice==='unhindered')section.append(el('small','Disregard negative consequences of this outcome.'))
+    if(roll.criticalChoice==='complication')section.append(el('small','The GM determines the narrative complication.'))
+    return section
+  }
+  const allowed=()=>doc?.isOwner && (roll.degrees<0?globalThis.game.user.isGM:message.isAuthor || (message.blind && globalThis.game.user.isGM))
+  if(!allowed()){section.append(el('p',roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
+  const select=choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
+  section.append(button('Confirm Critical Choice',async()=>{
+    const choice=select.value
+    if(!Object.hasOwn(options,choice))throw new Error('Choose a Critical outcome.')
+    await commitReceipt(doc,message.id+'_critical',options[choice],()=>{
+      if(!allowed() || message.getFlag('mutts','rollCard')?.criticalChoice)throw new Error('This choice is already resolved.')
+      const changes={}, operations=[documentUpdate(message,{'flags.mutts.rollCard.criticalChoice':choice})]
+      if(choice==='misery'||choice==='flair')changes['flags.mutts.nextRollModes.'+message.id]=choice==='flair'?'advantage':'disadvantage'
+      if(choice==='effort'){
+        const payer=currentScope(doc).state.ap==null?doc.actor:doc
+        if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
+        if(payer){
+          const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
+          state.ap=Math.max(0,(state.ap??0)-1)
+          const update={'system.portable':JSON.stringify(stored)}
+          if(payer===doc)Object.assign(changes,update)
+          else operations.push(documentUpdate(payer,update))
+        }
+      }
+      return {changes,operations}
+    })
+  }))
+  return section
+}
+
+export function consumeRollModes(message){
+  const roll=message.getFlag('mutts','rollCard')
+  if(!message.isAuthor || !roll?.roller || (!roll.usedNextModes?.length && !(roll.apRecipient && roll.critical && roll.degrees<0)))return
+  const doc=globalThis.fromUuidSync(roll.roller)
+  if(!doc?.isOwner)return
+  const ids=nextModes(doc).ids.filter(id=>roll.usedNextModes?.includes(id))
+  const changes=Object.fromEntries(ids.map(id=>['flags.mutts.nextRollModes.-='+id,null]))
+  if(roll.apRecipient && roll.critical && roll.degrees<0)changes['flags.mutts.nextRollModes.'+message.id]='disadvantage'
+  if(Object.keys(changes).length)return doc.update(changes)
+}

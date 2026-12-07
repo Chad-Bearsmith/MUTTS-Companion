@@ -1,0 +1,65 @@
+// Render the same ChatMessage again so inline and floating controls use the same receipts.
+import {button,el,sheetDialog} from './controls.js'
+const panels=new Map()
+
+async function populate(message,panel){
+  const revision=++panel.revision
+  if(!message.visible || !message.isContentVisible){panel.dialog.close();return}
+  const element=await message.renderHTML()
+  if(!panel.dialog.open || revision!==panel.revision)return
+  const content=element.querySelector('.message-content')
+  content?.querySelector('[data-open-card]')?.remove()
+  if(content)panel.body.replaceChildren(...content.childNodes)
+}
+
+export async function openCardPrompt(message){
+  if(!message.visible || !message.isContentVisible)return
+  const previous=panels.get(message.id)
+  if(previous){previous.dialog.focus();return populate(message,previous)}
+  const roll=message.getFlag('mutts','rollCard')
+  const title=roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
+  const dialog=sheetDialog(title),body=el('div')
+  const panel={dialog,body,revision:0}
+  panels.set(message.id,panel)
+  dialog.dataset.muttsCard=message.id
+  dialog.append(body)
+  dialog.onclose=()=>{panels.delete(message.id);dialog.remove()}
+  document.body.append(dialog);dialog.show()
+  await populate(message,panel)
+}
+
+export function registerCardPrompts(){
+  const {Hooks,game}=globalThis
+  Hooks.on('renderChatMessageHTML',(message,element)=>{
+    if(!message.visible || !message.isContentVisible)return
+    const content=element.querySelector('.message-content')
+    if(!message.flags.mutts || !content?.querySelector('button,select,input') || content.querySelector('[data-open-card]'))return
+    const launch=button('Open Resolution',()=>openCardPrompt(message))
+    launch.dataset.openCard=''
+    content.append(launch)
+  })
+  Hooks.on('createChatMessage',async message=>{
+    if(!message.visible || !message.isContentVisible || !message.flags.mutts)return
+    const source=message.getFlag('mutts','promptSource')
+    if(source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
+    const roll=message.getFlag('mutts','rollCard')
+    const gmChoice=roll?.criticalChoiceRequired && (roll.degrees<0 || message.blind) && game.user.isActiveGM
+    if(!gmChoice && !(source?source.assignee===game.user.id:message.isAuthor))return
+    const element=await message.renderHTML()
+    if(element.querySelector('[data-open-card]'))await openCardPrompt(message)
+  })
+  Hooks.on('updateChatMessage',(message,changes)=>{
+    const panel=panels.get(message.id)
+    if(panel)void populate(message,panel)
+    else if(message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openCardPrompt(message)
+  })
+  Hooks.on('updateCombat',(combat,changes)=>{
+    if(!changes.flags?.mutts?.effectClock)return
+    for(const message of game.messages){
+      const delay=message.getFlag('mutts','rollCard')?.delay
+      if(message.isAuthor && !delay?.released && delay?.combat===combat.id && changes.flags.mutts.effectClock[delay.caster]?.count===delay.due)
+        void openCardPrompt(message)
+    }
+  })
+  Hooks.on('deleteChatMessage',message=>panels.get(message.id)?.dialog.close())
+}

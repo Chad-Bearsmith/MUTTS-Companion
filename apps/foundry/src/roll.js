@@ -1,3 +1,5 @@
+import {rollTiming,tagChoices,ignorePenalty} from './declarations.js'
+import {nextModes} from './critical.js'
 import { downtimeDialog } from './downtime.js'
 import {allowsStunt,damageDeclaration,stuntCost,stuntDialog} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
@@ -14,9 +16,13 @@ import { rollView } from './chat-card.js'
 import { reverseDie, resolveRoll } from './dice.ts'
 
 export async function evaluateSkillRoll(inputs) {
+  const usedNextModes=inputs.usedNextModes??[]
+  const validate=()=>{if(JSON.stringify(usedNextModes)!==JSON.stringify(nextModes(globalThis.fromUuidSync?.(inputs.roller)).ids))throw new Error('Next-roll modifiers changed. Review the roll again.')}
+  validate()
   const roll = await new globalThis.Roll('1d100').evaluate()
+  validate()
   const snapshot = {
-    ...inputs, die:roll.total, reverse:reverseDie(roll.total),
+    ...inputs, usedNextModes, die:roll.total, reverse:reverseDie(roll.total),
     ...resolveRoll(roll.total,inputs.total,inputs.mode),
     floor:inputs.total-inputs.base-inputs.modifiers.reduce((sum,m)=>sum+m.amount,0)-inputs.difficulty-inputs.stunt,
   }
@@ -36,8 +42,16 @@ export function cardData(snapshot,speaker,roller) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot}}}
 }
 
-export function rollDialog(actor, name, inspect, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
-  const {entry:initialEntry,profile}=inspect('ordinary')
+export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
+  const omitted=new Set()
+  const {entry:initialEntry,profile}=inspectRaw('ordinary')
+  function inspect(context,extra,damageId){
+    const value=inspectRaw(context,extra,damageId,omitted)
+    if(!omitted.size)return value
+    const full=inspectRaw(context).entry
+    const delta=ignorePenalty(full,omitted)
+    return delta?{...value,total:value.total==null?null:value.total+delta,modifiers:[...value.modifiers,{name:'Ignore',amount:delta,sources:full.tags.filter(t=>t.category==='Restriction'&&omitted.has(t.id)).map(tagDisplayName)}]}:value
+  }
   const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
   dialog.append(form)
@@ -98,6 +112,11 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     }
     damageArea.append(heading,choices)
   }
+  const timing=rollTiming(form,initialEntry,roller)
+  tagChoices(form,initialEntry,omitted,()=>{
+    damage=damageDeclaration(inspect(rollContext()).entry,temporary,selection)
+    selection=damage.selected?.id;damageChoices();reviewFortune();preview()
+  })
   form.append(damageArea)
   damageChoices()
   if(combat){
@@ -124,13 +143,10 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
   }
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   form.append(fortuneArea)
-  let fortunes,manualMode=false
-  mode.onchange=()=>{manualMode=true}
+  let fortunes
   function reviewFortune(){
-    const previous=mode.value
     fortuneArea.replaceChildren()
     fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,fortuneArea)
-    if(manualMode)mode.value=previous
   }
   reviewFortune()
   const rows=el('div');rows.className='prompt-summary';rows.setAttribute('aria-live','polite')
@@ -185,8 +201,8 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
     const inputs = {
-      fortune:fortunes(),roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
-      mode:mode.value, context:context?.selectedOptions?.[0].text ?? 'Ordinary',
+      ...timing(entry),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),
       ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary.filter(t=>t.category!=='Damage' || t.id===live.selected?.id)})}),
@@ -218,8 +234,9 @@ export function rollDialog(actor, name, inspect, untrained = false, markTarget=a
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
     else if(stamina)snapshot.skipAP=true
     const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
+    if(snapshot.critical && !recovery && !snapshot.apRecipient)snapshot.criticalChoiceRequired=true
     await preparePayment(snapshot,combats)
-    if(snapshot.costs?.length)snapshot.costRecipient=markTarget.uuid
+    if(snapshot.costs?.length)snapshot.costRecipient=roller.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor,...(roller.documentName==='Item' && {alias:roller.name})})
     if(turn||recovery||deployment){
       const combatant=turn?requireTurn(turn):(deployment??recovery).validate()

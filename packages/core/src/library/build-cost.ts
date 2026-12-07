@@ -90,6 +90,13 @@ function legacyNestedTag(pack: ReferencePack, value: string, categories: readonl
   return candidates.length === 1 ? candidates[0] : undefined
 }
 
+export function boundRestriction(pack: ReferencePack, wrapper: ManualTag) {
+  if (!restrictionWrappers.includes(findLinkedTag(pack, wrapper)?.id ?? '')) return
+  if (wrapper.nestedTag) return wrapper.nestedTag
+  const binding = legacyNestedTag(pack, tagVariableValue(wrapper, 'X'), ['Restriction'], true)
+  return binding && { ...binding, id: wrapper.id }
+}
+
 function printedCost(tag: ManualTag, definition: ReferenceTag, pack: ReferencePack, installed: readonly ContentPack[], depth = 0): number | null {
   const { cost, id } = definition
   if (cost.kind === 'fixed') return cost.amount

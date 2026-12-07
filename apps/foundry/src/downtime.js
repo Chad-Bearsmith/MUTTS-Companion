@@ -14,7 +14,9 @@ import { appliedReceipt, commitReceipt, stableId } from './card-receipt.js'
 import { cardRow, receiptLine } from './card-row.js'
 import { button, choose, difficultyField, el, promptActions, sheetDialog, showDialog } from './controls.js'
 import { groupsOf } from './effect-panel.js'
-import { effectIdentity, fortuneGroups, fortuneMode } from './effect-rules.js'
+import {nextModes} from './critical.js'
+import {fortuneTasks,rollMode} from './fortune.js'
+import { fortuneGroups } from './effect-rules.js'
 import { effectiveFatigue, fatigue, missedInterval, restedEffects, restingDamage } from './rest-rules.js'
 
 const resets=entry=>entry?.tags.some(t=>findLinkedTag(reference,t)?.id==='independent.reset')
@@ -101,7 +103,8 @@ export function downtimeDialog(actor,action){
       const options=el('details');options.append(el('summary','Roll Modes'));dialog.append(options)
       for(const row of rolls){
         row.mode=choose(options,row.doc.name+' · Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
-        row.mode.value=fortuneMode(row.groups)
+        row.value.profile={...row.value.profile,...nextModes(row.doc)}
+        row.mode.value='ordinary'
         if(row.groups.length)options.append(el('small',row.groups.map(g=>g.name+' '+g.value).join(' · ')))
       }
       function preview(){
@@ -141,10 +144,10 @@ export function downtimeDialog(actor,action){
     for(const {doc,value,groups,mode,damage} of rolls){
       const total=value.total+difficulty
       if(value.total==null || !Number.isSafeInteger(total))throw new Error('Set a Health Skill Total for '+doc.name+' before Resting.')
-      const fortune=groups.filter(g=>mode.value===(g.first.kind==='Boon'?'advantage':'disadvantage')).map(g=>({
-        doc:doc.uuid,kind:'fortune',label:'Reduce '+g.name,group:effectIdentity(g.first),sources:g.sources.map(e=>e.id)}))
+      const effectiveMode=rollMode(groups,value.profile,mode.value)
+      const fortune=fortuneTasks(doc,groups,effectiveMode)
       const {snapshot:rollCard,roll}=await evaluateSkillRoll({...value.profile,base:value.base,modifiers:value.modifiers,total,
-        name:'Resting Health Roll',context:'Resting',roller:doc.uuid,rest:{damage},stunt:0,difficulty,mode:mode.value,fortune})
+        name:'Resting Health Roll',context:'Resting',roller:doc.uuid,rest:{damage},stunt:0,difficulty,mode:effectiveMode,fortune,usedNextModes:value.profile.ids})
       if(rollCard.critical && rollCard.improvement==='Unmarked'){
         rootState.improvement=rootState.improvement.filter(m=>m.skillId!==rollCard.skillId)
         rootState.improvement.push({skillId:rollCard.skillId,name:rollCard.skillName??'Health',status:'pending'})

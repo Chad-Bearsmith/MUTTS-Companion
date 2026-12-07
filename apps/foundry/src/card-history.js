@@ -7,8 +7,18 @@ export function historyEntry(doc,key,record){
   return {key,...(publicValues && {name:record.name,label:record.label,details:record.details,review:record.review})}
 }
 
-export function historyUpdate(doc,key,record){
-  return {flags:{mutts:{history:{[record.transaction]:historyEntry(doc,key,record)}}}}
+export function historyUpdate(doc,key,record,message){
+  const entry=historyEntry(doc,key,record)
+  for(const tokenId of Object.values(message?.getFlag('mutts','requestedTokens')??{})){
+    const token=globalThis.fromUuidSync(tokenId)
+    if(token && (token.getFlag('mutts','independentItem')??token.actor?.uuid)===doc.uuid){
+      entry.token??=tokenId
+      entry.tokens??=[]
+      entry.tokens.push(tokenId)
+      entry.label=record.label==='Failed'?'Failed':'Resolved'
+    }
+  }
+  return {flags:{mutts:{history:{[record.transaction]:entry}}}}
 }
 
 // A scene token can disappear while its chat card remains. Keep a copy on its base
@@ -30,7 +40,7 @@ export function registerCardHistory(){
       const message=game.messages.get(key.split('_')[0])
       if(!message || !record?.transaction || message.getFlag('mutts','history')?.[record.transaction])continue
       if(!(game.user.isActiveGM || (!game.users.activeGM && message.isAuthor)))continue
-      const changes=historyUpdate(doc,key,record), author=game.users.get(userId)
+      const changes=historyUpdate(doc,key,record,message), author=game.users.get(userId)
       if(author && message.canUserModify(author,'update',changes))continue
       if(message.canUserModify(game.user,'update',changes))await message.update(changes,{notify:false})
     }

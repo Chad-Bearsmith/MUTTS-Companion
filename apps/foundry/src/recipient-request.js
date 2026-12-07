@@ -1,0 +1,49 @@
+import {openCardPrompt} from './card-prompt.js'
+import {rollRecipients,targetsSelf} from './scene-recipients.js'
+
+const query='mutts.requestResolution'
+
+export function resolutionRecipients(roll,message){
+  const rows=rollRecipients(roll)
+  if(!globalThis.game.user.isGM || !message)return rows
+  const included=new Set()
+  // A GM may be viewing a different scene from the requester.
+  for(const uuid of Object.values(message.getFlag('mutts','requestedTokens')??{})){
+    const token=globalThis.fromUuidSync(uuid)
+    if(token?.documentName!=='Token' || !token.parent?.tokens.has(token.id))continue
+    const row=rollRecipients(roll,{scene:{tokens:[token]}},true).find(r=>r.token===uuid)
+    if(!row || included.has(row.doc.uuid))continue
+    const index=rows.findIndex(r=>r.doc.uuid===row.doc.uuid)
+    if(index<0)rows.push(row)
+    else rows[index]=row
+    included.add(row.doc.uuid)
+  }
+  return rows
+}
+
+export async function requestResolution(message,row){
+  const gm=globalThis.game.users.activeGM
+  if(!gm)throw new Error('A GM must be online to receive this request.')
+  if(!row.token || !rollRecipients(message.getFlag('mutts','rollCard')).some(r=>r.token===row.token))
+    throw new Error('Select a visible token in the current scene.')
+  await gm.query(query,{message:message.id,token:row.token})
+}
+
+export function registerRecipientRequests(){
+  globalThis.CONFIG.queries[query]=async(data,{user})=>{
+    const {game}=globalThis
+    const message=game.messages.get(data?.message)
+    const roll=message?.getFlag('mutts','rollCard')
+    const token=typeof data?.token==='string' && globalThis.fromUuidSync(data.token)
+    if(!game.user.isActiveGM || !user?.active || !roll || message.author?.id!==user.id ||
+       message.blind || !message.visible || !message.isContentVisible || token?.documentName!=='Token' ||
+       token.hidden || user.viewedScene!==token.parent.id || !token.parent.tokens.has(token.id))
+      throw new Error('This resolution request is unavailable.')
+    const row=rollRecipients(roll,{scene:{tokens:[token]}},true).find(r=>r.token===token.uuid)
+    if(!row || (targetsSelf(roll) && row.doc.uuid!==roll.roller))throw new Error('Invalid recipient.')
+    const key=token.parent.id+'_'+token.id
+    if(!message.getFlag('mutts','requestedTokens')?.[key])await message.setFlag('mutts','requestedTokens.'+key,token.uuid)
+    await openCardPrompt(message)
+    return true
+  }
+}

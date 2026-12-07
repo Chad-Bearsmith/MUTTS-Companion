@@ -199,3 +199,11 @@ The turn owner can resolve each entry separately and in any order. An Enemy or a
 - **Erase X** offers to reduce the named Boon and clear Erase. **Inactivate X** freezes the matching Boon. **Control** records the Skill user, and **Compel** accepts the compulsion on use. **Cumulative X** adds the incoming Magnitude. **Delayed N X** schedules a declared condition on the selected recipient and offers it on the caster’s due turn. Choose the encounter if the caster participates in more than one.
 
 [Condition rules](../../docs/RULES.md#banes--boons) · [Combat rules](../../docs/RULES.md#combat-rules)
+
+### Resolving a roll with the GM
+
+Choose a visible token in the current scene and select **Add**. For an enemy you do not own, choose **Request GM Resolution**. The active GM receives the card and reviews opposition, adjustments and the application. Players can see the resolution status without receiving access to the enemy sheet. Negative Final DoS can be confirmed as a failure. Zero Final DoS is a success and can trigger applicable rules.
+
+Actionable cards also open in movable prompts. Drag the heading to move a prompt, or use **Open Resolution** on the original card to reopen it. Both controls use the same application receipts. On rolls with the ordinary Critical options, the roller chooses a Critical Success and a GM chooses a Critical Failure. Initiative, Resting, turn Stamina and Defeated Health keep their specific result tables.
+
+Lucky, Unlucky, matching Fortune and Misfortune, and the declared roll mode contribute to Advantage and Disadvantage. When Fortune and Misfortune cancel, both reductions are recorded together. Weak changes the degrees before opposition. Minimal caps the final positive result for each effect. Use the roll declarations for Versatile, Ignore and delayed Skills. Use **Record Flaw Event** when the table identifies a qualifying trigger.

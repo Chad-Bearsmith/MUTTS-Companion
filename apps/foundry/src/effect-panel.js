@@ -34,7 +34,7 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
   const reducible=e=>isEffectActive(e)&&!protectedIds.has(e.id)
-  const increasable=e=>Number.isSafeInteger(e.current+1)&&isEffectActive(e.current===0&&e.static?{...e,current:1}:e)
+  const increasable=e=>!(e.noReset && e.baseline===0) && Number.isSafeInteger(e.current+1)&&isEffectActive(e.current===0&&e.static?{...e,current:1}:e)
   function reduceSource(source,amount){
     source.current=Math.max(0,source.current-amount)
     if(!source.current&&!source.static)effects.splice(effects.indexOf(source),1)

@@ -83,8 +83,9 @@ export function fortuneGroups(groups,profile){
     return names.includes(name(g.first.variable)) && Boolean(g.first.variable)
   })
 }
-export function fortuneMode(groups){
-  const advantage=groups.some(g=>g.first.kind==='Boon'), disadvantage=groups.some(g=>g.first.kind==='Bane')
+export function fortuneMode(groups,profile={}){
+  const advantage=Boolean(profile.lucky || profile.nextAdvantage || groups.some(g=>g.first.kind==='Boon'))
+  const disadvantage=Boolean(profile.unlucky || profile.nextDisadvantage || groups.some(g=>g.first.kind==='Bane'))
   return advantage===disadvantage?'ordinary':advantage?'advantage':'disadvantage'
 }
 export function numberTag(tags,id){

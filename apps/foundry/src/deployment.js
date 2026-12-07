@@ -1,4 +1,6 @@
 // Skill Tags → Deployment. Players decide whether the Skill and its target are appropriate.
+import {hasRule} from './declarations.js'
+import {spentSkill} from './spent-skill.js'
 import {findLinkedTag} from '@mutts/core/library/reference'
 import {readItem, reference} from './exchange.ts'
 import {assignee} from './turns.js'
@@ -22,16 +24,22 @@ const eligible = skill => skill.function === 'Action' && skill.tags.some(t => fi
 async function remaining(combat) {
   const entries = new Map()
   const {game} = globalThis
-  function add(c,roller,getEntry) {
+  function add(c,roller,getEntry,markOwner=roller) {
     const actor = roller.actor ?? roller
     const owner = assignee(actor)
     if (!owner || (!game.user.isGM && owner.id !== game.user.id) || actor.getFlag('mutts','deploymentPassed')?.[combat.id]) return
     const entry = getEntry()
-    if (!entry || !eligible(entry)) return
+    if (!entry || !eligible(entry) || (hasRule(entry,'reward.uses') && spentSkill(entry,currentScope(roller).state))) return
     const key = [combat.id,roller.uuid,entry.id].join('/')
-    if (!entries.has(key)) entries.set(key,{c,roller,actor,owner,getEntry,key,name:entry.name})
+    if (!entries.has(key)) entries.set(key,{c,roller,actor,owner,getEntry,markOwner,key,name:entry.name})
   }
   function subordinate(c,item) {
+    for(const source of item.actor.items){
+      if(source.type!=='skill' || !source.system.portable)continue
+      const shared=readItem(source).entry
+      if(shared.function==='Action' && (hasRule(shared,'unique.shared') || hasRule(shared,'unique.shared-only')))
+        add(c,item,()=>item.actor.items.has(source.id)?readItem(source).entry:undefined,item.actor)
+    }
     for (const child of readItem(item).entry.entity?.skills ?? []) {
       add(c,item,() => readItem(item).entry.entity?.skills.find(s => s.id === child.id))
     }
@@ -48,7 +56,7 @@ async function remaining(combat) {
       if (item.type !== 'skill' || !item.system.portable) continue
       const entry = readItem(item).entry
       if (entry.function === 'Independent') subordinate(c,item)
-      else add(c,c.actor,() => c.actor.items.has(item.id) ? readItem(c.actor.items.get(item.id)).entry : undefined)
+      else if(!hasRule(entry,'unique.shared-only'))add(c,c.actor,() => c.actor.items.has(item.id) ? readItem(c.actor.items.get(item.id)).entry : undefined)
     }
   }
   const rows = await Promise.all([...entries.values()].map(async row => ({...row,claim:await stableId(row.key)})))
@@ -70,8 +78,8 @@ function openRoll(combat,row) {
     validate()
     const {record,state} = currentScope(row.roller)
     const entry = row.getEntry()
-    return entryCard(entry,entry.id,{sheet:record.sheet,state,editable:true}).inspect(...args)
-  },false,row.roller,undefined,row.roller,undefined,{combat,claim:row.claim,validate})
+    return entryCard(entry,entry.id,{sheet:record.sheet,state:row.markOwner===row.roller?state:{...state,improvement:record.play.root.improvement},editable:true}).inspect(...args)
+  },false,row.markOwner,undefined,row.roller,undefined,{combat,claim:row.claim,validate})
 }
 
 function skillCount(skills) {

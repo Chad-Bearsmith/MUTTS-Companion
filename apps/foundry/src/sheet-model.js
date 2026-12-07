@@ -1,3 +1,5 @@
+import {spentSkill} from './spent-skill.js'
+import {activeEntry,hasRule} from './declarations.js'
 import {skillInspection} from './stunting.js'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {alphabetical,entryTags} from './skill-tags.js'
@@ -57,18 +59,21 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
   const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
-  const inspect = (context,extra,damageId) => {
-    const effective=skillInspection(entry,extra,damageId)
-    return {entry,profile:rollProfile(effective,state,sheet.sheetType),base,...adjusted(base,
+  const inspect = (context,extra,damageId,omitted) => {
+    const declared=activeEntry(entry,omitted)
+    const effective=skillInspection(declared,extra,damageId)
+    return {entry:declared,profile:rollProfile(effective,state,sheet.sheetType),base,...adjusted(base,
       independent?{id:'health',universal:true,tags:entry.tags}:effective,independent?independentEffects:state.effects,context)}
   }
   const result = fixed ? null : inspect()
+  const spent=spentSkill(entry,state)
   const facts=flaw?[]:skillFacts(entry,result?.profile??rollProfile(entry,state,sheet.sheetType),state)
+  if(spent)facts.unshift({label:'Status',value:'Expended'})
   if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
   const modifiers=result?.modifiers.map(m=>({label:m.name,value:(m.amount>0?'+':'')+m.amount,source:m.sources.join(', ')}))??[]
   const showImprovement = !isEnemy(sheet.sheetType)
   const mark = state.improvement.find(m => m.skillId === entry.id)
-  return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
+  return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent && !spent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
@@ -122,7 +127,8 @@ export function actorView(actor, editable) {
   const cards = alphabetical(actor.items).map(item => {
     const {entry} = readItem(item)
     const card = entryCard(entry,item.id,{sheet,state,editable},play.independent.find(s=>s.id===entry.id)?.state.effects)
-    rollInputs.set(item.id,card.inspect)
+    if(spentSkill(entry,state) || hasRule(entry,'unique.shared-only'))card.rollable=false
+    else rollInputs.set(item.id,card.inspect)
     return card
   })
   const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,cards,editable))

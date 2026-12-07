@@ -110,3 +110,5 @@ Check all fixtures directly against RULES.md before turning them into executable
 - Test that changing a core Tag cost in a new pack version does not change existing characters until explicit migration; migration must preview changes and preserve an exportable pre-migration state.
 
 **Foundry round numbering.** The owner approved skipping the empty Surprise Round when starting combat without surprise. In that case Round 2 is the first Normal round. When surprise is declared, use the printed schedule and grant turns to the combatants selected by the GM. [Combat Rounds](RULES.md#rounds)
+
+**Fortune and Misfortune on the same roll.** When applicable Fortune and Misfortune cancel each other, the roll is Ordinary and both spend one Magnitude. This owner ruling also applies to matching bound variants. A different source of Advantage or Disadvantage alone does not spend a canceled condition. [Banes and Boons](RULES.md#banes--boons)

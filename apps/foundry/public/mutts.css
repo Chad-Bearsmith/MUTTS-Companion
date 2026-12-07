@@ -106,3 +106,6 @@ dialog.mutts-prompt .training-options input[type=checkbox] {width:17px;height:17
 
 #mutts-srd .window-content { padding: 0; overflow: hidden; }
 #mutts-srd iframe { display: block; width: 100%; height: 100%; flex: 1; min-height: 0; border: 0; }
+
+dialog.mutts-prompt>.heading {cursor:move;touch-action:none;user-select:none}
+dialog.mutts-prompt[data-mutts-card][open] {position:fixed;inset:0;margin:auto;height:fit-content;z-index:100000}

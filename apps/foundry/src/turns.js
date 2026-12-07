@@ -73,7 +73,7 @@ export function cleanupParticipants(combat) {
 function reviewCombatEnd(combat) {
   if (!combat.started) return
   const { game } = globalThis
-  for (const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')) {
+  for (const dialog of document.querySelectorAll('dialog[data-prompt]')) {
     if (promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')?.combat === combat.id) dialog.close()
   }
 
@@ -345,7 +345,7 @@ export function registerTurns(){
     header.append(label)
   })
   Hooks.on('combatTurnChange',async(combat,previous,next)=>{
-    for(const dialog of document.querySelectorAll('.mutts-turn-prompts [data-prompt]')){
+    for(const dialog of document.querySelectorAll('dialog[data-prompt]')){
       const prompt=promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')
       if(prompt && !current(prompt))dialog.close()
     }

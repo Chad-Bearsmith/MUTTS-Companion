@@ -1,3 +1,5 @@
+import {registerRecipientRequests} from './recipient-request.js'
+import {registerCardPrompts} from './card-prompt.js'
 import { registerSrd } from './srd.js'
 import { actorBar, registerTokenBars } from './token-bars.js'
 import { registerFitName } from './fit-name.js'
@@ -75,6 +77,8 @@ Hooks.once('init', () => {
   registerTurns()
   registerEnemyDefeat()
   registerDeployment()
+  registerCardPrompts()
+  registerRecipientRequests()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
     const Model = key === 'Actor' ? ActorModel : PortableModel
     for (const type of types) CONFIG[key].dataModels[type] = class extends Model {}

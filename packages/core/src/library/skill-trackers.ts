@@ -1,3 +1,4 @@
+import { boundRestriction } from './build-cost.ts'
 import { tagDisplayName } from '../domain/bound-name.ts'
 import type { SkillTracker } from '../domain/play.ts'
 import type { IndependentSkill, Skill } from '../domain/sheet.ts'
@@ -14,7 +15,8 @@ export function automaticCounters(skills: readonly Skill[], trackers: readonly S
   const prior = new Map(trackers.filter(({ automatic }) => automatic).map((tracker) => [tracker.id, tracker]))
   const counters = trackers.filter(({ automatic }) => !automatic)
   for (const skill of skills) {
-    for (const tag of skill.tags) {
+    const nested = skill.tags.flatMap(tag => boundRestriction(pack, tag) ?? [])
+    for (const tag of [...skill.tags, ...nested]) {
       const linked = findLinkedTag(pack, tag)
       const definition = linked?.id
       const free = definition === 'unique.n-free'

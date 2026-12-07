@@ -12,6 +12,9 @@ import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
 import { skillBase, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
+import {spentSkill} from './spent-skill.js'
+import {transferDialog} from './reward-transfer.js'
+import {activeEntry,hasRule} from './declarations.js'
 import { entryCard, railView, skillList } from './sheet-model.js'
 import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
@@ -102,35 +105,39 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
-    const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? [])])
-    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state,editable:this.isEditable})) : []
+    const shared=record?.sheet.skills.filter(s=>['Action','Reaction','Expertise'].includes(s.function) && (hasRule(s,'unique.shared')||hasRule(s,'unique.shared-only')))??[]
+    const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
+    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
     const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
     const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
     const base = playable ? statistics(entry,backup).value : null
     function roll(skill) {
-      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId) => {
+      const parentMark=skill.universal || shared.some(s=>s.id===skill.id)
+      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId,omitted) => {
         const current = gameplayBackup(item.actor)
         const currentEntry = readItem(item).entry
-        const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id)
+        const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id) ?? current.characters[0].sheet.skills.find(s=>s.id===skill.id && (hasRule(s,'unique.shared')||hasRule(s,'unique.shared-only')))
         if (!now) throw new Error('This Skill has changed.')
         const base = statistics(now,current).value
-        const effective=skillInspection(now,extra,damageId)
+        const declared=activeEntry(now,omitted)
+        const effective=skillInspection(declared,extra,damageId)
         const recipient = skill.universal ? {...health,tags:now.tags} : effective
         const state = entityPlay(current.characters[0].play,currentEntry.id)
-        return {entry:now,base,profile:rollProfile(effective,skill.universal?current.characters[0].play.root:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
-      },false,skill.universal?item.actor:item,undefined,item)
+        if(!skill.universal && spentSkill(now,state))throw new Error('This Skill is expended.')
+        return {entry:declared,base,profile:rollProfile(effective,parentMark?current.characters[0].play.root:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
+      },false,parentMark?item.actor:item,undefined,item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
     const buildView=playable && independentBuild(entry,independentHealth,
       entryCard(entry,item.id,{sheet:record.sheet,state:record.play.root,editable:this.isEditable},state.effects),
-      cards,state,this.isEditable)
+      cards.filter(c=>!shared.some(s=>s.id===c.id)),state,this.isEditable)
     const root = await sheetElement('item',{
       independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : null,
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
     if(playable) bindPlaySheet(this,root)
-    bindBuild(this,root,buildView,{markOwner:id=>id===entry.id ? item.actor : item,
+    bindBuild(this,root,buildView,{markOwner:id=>id===entry.id || shared.some(s=>s.id===id) ? item.actor : item,
       edit:(type,id)=>id ? this.openBuilder(id) : this.isEditable && this.addChild(type)})
     const sync = () => {
       for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
@@ -147,6 +154,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       if (!control) return
       const data = control.dataset
       try {
+        if(data.open && shared.some(s=>s.id===data.open))return item.actor.items.find(i=>readItem(i).entry.id===data.open)?.sheet.openBuilder()
         if (data.page || data.jump || data.open || 'editRoot' in data) {
           if(this.page==='Effects')this.effectsScroll=root.querySelector('.mutts-pane').scrollTop
           this.page = data.page ?? data.jump ?? 'Build'
@@ -306,6 +314,9 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       if(editable)for (const type of ['skill','flaw']) sub.append(button('Add Subordinate '+(type==='skill'?'Skill':'Flaw'),() => {
         return this.addChild(type)
       }))
+    }
+    if(this.document.actor && editable && !this.creating && hasRule(entry,'reward-unique.transferable')){
+      find('[data-remove-item]').append(button('Transfer Skill',()=>transferDialog(entry===root?this.document.actor:this.document,entry.id)))
     }
     if (entry === root && this.document.actor && editable && !this.creating) find('[data-remove-item]').append(button('Remove Item',async()=>{
       if (await confirmPrompt('Remove '+this.document.name+'?',this.document.actor?.name,'This removes the Item and any subordinate Skills and Flaws.','Remove Item')) await this.document.delete()

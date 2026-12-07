@@ -5,10 +5,13 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
   for(const token of board?.scene?.tokens??[]){
     if(!gm && (token.hidden || !token.object?.isVisible))continue
     const link=token.getFlag('mutts','independentItem')
-    const doc=link?resolve(link):token.actor
-    if(!doc || (!gm && !doc.visible))continue
-    if(link && (doc.documentName!=='Item' || doc.type!=='skill' || JSON.parse(doc.system.portable).entry.function!=='Independent'))continue
-    if(!recipients.has(doc.uuid))recipients.set(doc.uuid,{doc,label:token.name??doc.name})
+    let doc=link?resolve(link):token.actor
+    const observed=!gm && !doc?.isOwner && doc?.testUserPermission?.(globalThis.game?.user,'OBSERVER') ? doc : null
+    // Use only the public token identity for non-owned recipients, including linked copies.
+    if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
+    if(!doc)continue
+    if(link && (gm || doc.isOwner || doc.visible) && (doc.documentName!=='Item' || doc.type!=='skill' || JSON.parse(doc.system.portable).entry.function!=='Independent'))continue
+    if(!recipients.has(doc.uuid))recipients.set(doc.uuid,{doc,label:token.name??doc.name,...(observed && {observed}),...(token.uuid && {token:token.uuid})})
   }
   const rows=[...recipients.values()].sort((a,b)=>a.label.localeCompare(b.label))
   const counts=new Map()
@@ -33,7 +36,8 @@ export function targetsSelf(roll){
 }
 
 export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user.isGM, resolve=globalThis.fromUuidSync){
-  const rows=sceneRecipients(board,gm,resolve)
+  let rows=sceneRecipients(board,gm,resolve)
+  if(roll?.delay?.targets==='now' && Array.isArray(roll.delay.tokens))rows=rows.filter(r=>roll.delay.tokens.includes(r.token))
   if(!targetsSelf(roll))return rows
   const uuid=roll.roller
   if(!uuid)return []

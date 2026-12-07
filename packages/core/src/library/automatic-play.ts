@@ -164,7 +164,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
     for (const flaw of appliedFlaws) {
       if (!flaw.bane) continue
       const baseline = sheetFlawMagnitude(flaw, flawCost(pack, flaw, installed), sheet)
-      if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline })
+      const growth = state.trackers.find(t => t.id === flaw.id && t.skillId === flaw.id)?.count ?? 0
+      if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline: baseline + growth })
     }
 
     const targets = skillTargets(skills, owner)
@@ -185,11 +186,11 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const bindingDefinition = tagId?.endsWith('.cumulative-x') ? definition?.id : tagId
       const target = variable && conditionTargetKind(definition?.id)
         ? resolveSkillTarget(variable, targets, bindingDefinition) : undefined
-      const staysSpent = old?.noReset && old.current === 0
+      const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
       effects.push({
-        id, automatic: true, name, source: owner.name, kind, baseline, static: true,
-        current: !old || (old.current === old.baseline && !staysSpent) ? baseline : old.current,
-        active: old?.active ?? true,
+        id, automatic: true, name, source: owner.name, kind, baseline: noReset ? Math.min(baseline, old.baseline ?? baseline, old.current) : baseline, static: true,
+        current: noReset ? old.current : !old || old.current === old.baseline ? baseline : old.current,
+        active: old?.active ?? !ids.has('restriction.x-activation'),
         ...(definition && { catalog: { ...pin, definitionId: definition.id } }),
         ...(variable && { variable }), ...(target && { target }), ...(eligibility && { eligibility }),
         ...(eligibility === 'table' && old?.conditionConfirmed && { conditionConfirmed: true }),
@@ -198,7 +199,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         ...(kind === 'Boon' && (ids.has('unique.stackable') || coreId(pack, tag) === 'boon.cumulative-x') && { stackable: true }),
       })
     }
-    const next = { ...state, effects, trackers: automaticCounters(skills, state.trackers, pack) }
+    const next = { ...state, effects, trackers: automaticCounters(owner ? [...skills, ...sheet.skills.filter(s => (s.function === 'Action' || s.function === 'Reaction' || s.function === 'Expertise') &&
+      (hasTag(s, 'unique.shared') || hasTag(s, 'unique.shared-only')))] : skills, state.trackers, pack) }
     return resolveConditions ? resolveConditions(next, [...passiveSkills.filter(skill => skill.function === 'Passive'), ...appliedFlaws], previous, owner) : next
   }
 

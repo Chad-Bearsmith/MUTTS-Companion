@@ -59,8 +59,12 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   const owner=message && historyOwner(doc)
   if(owner)operations.push(documentUpdate(owner,{['flags.mutts.tokenHistory.'+transaction]:{key,...record}}))
   if(message){
-    const history=historyUpdate(doc,key,record)
-    if(message.canUserModify(globalThis.game.user,'update',history))operations.push(documentUpdate(message,history))
+    const history=historyUpdate(doc,key,record,message)
+    if(message.canUserModify(globalThis.game.user,'update',history)){
+      const existing=operations.filter(op=>op.documentName==='ChatMessage' && op.action==='update').flatMap(op=>op.updates).find(u=>u._id===message.id)
+      if(existing)Object.assign(existing,history)
+      else operations.push(documentUpdate(message,history))
+    }
   }
   await globalThis.foundry.documents.modifyBatch([...guard.operations,documentUpdate(doc,update),...operations])
   if(doc.getFlag('mutts','cardReceipts')?.[key]?.transaction!==transaction)throw new Error('The application was not committed. Review the current values.')

@@ -49,7 +49,7 @@ export function turnTasks(doc,type){
   return tasks.map(t=>({...t,doc:doc.uuid}))
 }
 
-function prepare(doc,task,opposing=0,adjustment=0){
+export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   const data=currentScope(doc),{state,record}=data,groups=groupsOf(state.effects)
   const group=groups.find(g=>effectIdentity(g.first)===task.group && g.value && (!task.sources||g.sources.some(e=>task.sources.includes(e.id)&&isEffectActive(e))))
   const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored),operations=[]
@@ -58,7 +58,7 @@ function prepare(doc,task,opposing=0,adjustment=0){
   let details,breakdown,changedEffects=false
   function reduce(predicate,n){
     for(const e of state.effects.filter(e=>predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
-      if(protectedIds.has(e.id))continue
+      if(protectedIds.has(e.id) && !(['fortune','fortune-cancel'].includes(task.kind) && e.kind==='Boon'))continue
       e.current=Math.max(0,e.current-n)
       changedEffects=true
     }
@@ -76,6 +76,7 @@ function prepare(doc,task,opposing=0,adjustment=0){
       const lines=recipientAdjustments(groups,incoming,{own:true})
       const result=finalDegrees(base,opposing,adjustment+lines.reduce((total,line)=>total+line.amount,0),null,false)
       if(!result||opposing<0)return null
+      if(result.degrees<=0)return {changes:{},details:(result.degrees<0?'Failed':'Success · 0')+' · Final DoS '+result.degrees,breakdown:{base,lines,degrees:result.degrees,before:state.damage,after:state.damage}}
       const amount=result.amount
       const next=withDamage(doc,Math.max(0,state.damage+(heal?-amount:amount)))
       if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(next.damage))throw new Error('Damage out of range.')
@@ -83,6 +84,19 @@ function prepare(doc,task,opposing=0,adjustment=0){
       Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated && !(heal&&state.damage>0&&next.damage===0)})
       breakdown={base,lines,degrees:result.degrees,before:state.damage,after:next.damage}
       details=[base+' DoS','Opposing '+opposing,'Adjustment '+adjustment,...lines.map(l=>l.name+' '+l.amount),'Final DoS '+result.degrees,'Damage Value '+state.damage+' → '+next.damage].join(' · ')
+      break
+    }
+    case 'fortune-cancel': {
+      const changes=[]
+      for(const match of task.groups){
+        const sourceGroup=groups.find(g=>effectIdentity(g.first)===match.group)
+        if(!sourceGroup)continue
+        const before=sourceGroup.value
+        reduce(e=>match.sources.includes(e.id) && effectIdentity(e)===match.group,1)
+        const after=groupsOf(state.effects).find(g=>effectIdentity(g.first)===match.group)?.value??0
+        changes.push(sourceGroup.name+' '+before+' → '+after)
+      }
+      details=changes.join(' · ')||'Recorded sources have expired'
       break
     }
     case 'erase-x': {
@@ -103,7 +117,7 @@ function prepare(doc,task,opposing=0,adjustment=0){
       }else{
         const n=task.kind==='release'?Number.MAX_SAFE_INTEGER:task.amount??1
         details=group.name+' '+group.value+(task.kind==='release'?' · Clear':' · Reduce by '+n)
-        reduce(e=>inGroup(e)&&(task.kind!=='release'||task.sources.includes(e.id)),n)
+        reduce(e=>inGroup(e)&&(!['release','fortune'].includes(task.kind)||task.sources.includes(e.id)),n)
       }
       if(!changedEffects)return null
       if(task.kind==='spend-disable'){
@@ -161,6 +175,23 @@ function prepare(doc,task,opposing=0,adjustment=0){
   return {changes,operations,details,breakdown}
 }
 
+export async function settleCancelledFortune(message){
+  if(!message.isAuthor)return
+  const tasks=message.getFlag('mutts','rollCard')?.fortune??[]
+  for(const [index,task] of tasks.entries()){
+    if(task.kind!=='fortune-cancel')continue
+    const doc=globalThis.fromUuidSync(task.doc),key=message.id+'_fortune_'+index
+    if(!doc?.isOwner || doc.getFlag('mutts','appliedCards')?.[key])continue
+    try{
+      await commitReceipt(doc,key,task.label,()=>{
+        const result=prepareEffectTask(doc,task)
+        if(!result)throw new Error(task.label+' needs review.')
+        return result
+      })
+    }catch(error){globalThis.ui.notifications.warn(error.message)}
+  }
+}
+
 const drafts=new Map()
 export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false){
   const doc=globalThis.fromUuidSync(task.doc)
@@ -179,17 +210,17 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   if(adjustment)adjustment.removeAttribute('min')
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
   function calculate(){
-    return prepare(doc,degrees?{...task,degrees:degrees.valueAsNumber}:task,adjustable?Number(opposing.value):0,adjustable?Number(adjustment.value):0)
+    return prepareEffectTask(doc,degrees?{...task,degrees:degrees.valueAsNumber}:task,adjustable?Number(opposing.value):0,adjustable?Number(adjustment.value):0)
   }
   function preview(){
     proposal=calculate()
-    node.toggleAttribute('data-turn-pending',Boolean(proposal || adjustable && prepare(doc,task)))
+    node.toggleAttribute('data-turn-pending',Boolean(proposal || adjustable && prepareEffectTask(doc,task)))
     base.replaceChildren();review.replaceChildren()
     if(!proposal){review.append(el('small','No applicable change'));confirm.disabled=true;return}
     if(proposal.breakdown){
       const b=proposal.breakdown
       const delta=b.after-b.before
-      update(false,Math.abs(delta)+(task.kind==='regenerate'?' Recovery':' Damage'))
+      update(false,b.degrees<0?'Failed':Math.abs(delta)+(task.kind==='regenerate'?' Recovery':' Damage'))
       base.append(el('span','Total Magnitude '+b.base),...b.lines.map(l=>el('span',l.name+' '+l.amount)))
       for(const [name,value] of [['Final DoS',b.degrees],['Damage Value',b.before+' → '+b.after]]){
         const line=el('div');line.append(el('small',name),el('strong',value));review.append(line)
