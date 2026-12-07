@@ -49,14 +49,6 @@ function TagDetails({ tags, label }: { tags: ManualTag[]; label: string }) {
   )
 }
 
-function TagRules({ tags, label, listLabel }: { tags: ManualTag[]; label?: string; listLabel: string }) {
-  if (!tags.length) return null
-  return <details className="skill-rule-fold">
-    <summary>{label ?? 'Tag Rules'}</summary>
-    <TagDetails tags={tags} label={label ?? listLabel} />
-  </details>
-}
-
 function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, children }: {
   entry: Skill | Flaw
   label: string
