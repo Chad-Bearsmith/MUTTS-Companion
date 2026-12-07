@@ -60,7 +60,7 @@ export function conditionProposal(tag){
       }
     }
     if(!selected)return
-    return {action:selected.id,label:tagDisplayName(tag),tagName:bareName(bound),...(variable&&{variable}),cumulative,delay:turns}
+    return {action:selected.id,label:tagDisplayName(tag),tagName:bareName(bound),...(selected.id.endsWith('.z') && {conditionName:variable}),...(variable&&{variable}),cumulative,delay:turns}
   }
   const z=def.id.endsWith('.z-bane')||def.id.endsWith('.z-boon')
   const id=z?def.category.toLowerCase()+'.z':({'bane.control':'bane.controlled-by-x','bane.compel':'bane.compel-x'})[def.id]??
@@ -70,7 +70,7 @@ export function conditionProposal(tag){
   const variable=bareName(tagVariableValue(tag,z?'Z':'X'))
   const label=tagDisplayName(tag)
   const bound=variable && ['condition.boon.boost-x','condition.bane.hinder-x'].includes(c.id)
-  return {action:c.id,...(bound && {bindingDefinition:def.id,boundTarget:specifiedTarget(tag,def,variable)}),label:c.kind+' · '+(z&&variable?variable:label),tagName:label,...(variable&&{variable}),...(def.id==='bane.control'&&{controller:true})}
+  return {action:c.id,...(z && variable && {conditionName:variable}),...(bound && {bindingDefinition:def.id,boundTarget:specifiedTarget(tag,def,variable)}),label:c.kind+' · '+(z&&variable?variable:label),tagName:label,...(variable&&{variable}),...(def.id==='bane.control'&&{controller:true})}
 }
 export function fortuneGroups(groups,profile){
   const names=[profile.skillName,profile.skillId,profile.fn,...(profile.tags??[])].map(name)

@@ -50,6 +50,8 @@ export function rollProfile(entry, state, sheetType) {
   // Keep the original binding names for Fortune/Misfortune and older roll snapshots.
   const bindingNames = tags.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,
+    flawSkillTags:[...new Set([...tags.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
+      ...effects.filter(e=>e.action.startsWith('condition.')).flatMap(e=>[e.tagName,e.conditionName].filter(Boolean))])],
     selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
     weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),

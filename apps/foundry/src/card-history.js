@@ -13,7 +13,7 @@ export function historyEntry(doc,key,record){
   const actor=doc.actor??doc
   const publicValues=!actor.isToken && (actor.ownership?.default??0)>=globalThis.CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER &&
     globalThis.game.users.every(user=>user.isGM || actor.testUserPermission(user,'OWNER'))
-  return {key,...(publicValues && {name:record.name,label:record.label,details:record.details,review:record.review})}
+  return {key,...(record.effectOutcome && {effectOutcome:record.effectOutcome}),...(record.flawEvent && {flawEvent:true}),...(publicValues && {name:record.name,label:record.label,details:record.details,review:record.review})}
 }
 
 export async function historyUpdate(doc,key,record,message){

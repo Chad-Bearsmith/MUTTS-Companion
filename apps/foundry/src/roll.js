@@ -1,3 +1,4 @@
+import {snapshotUses} from './flaw-events.js'
 import {rollTiming,tagChoices,ignorePenalty} from './declarations.js'
 import {nextModes} from './critical.js'
 import { downtimeDialog } from './downtime.js'
@@ -26,6 +27,7 @@ export async function evaluateSkillRoll(inputs) {
     ...resolveRoll(roll.total,inputs.total,inputs.mode),
     floor:inputs.total-inputs.base-inputs.modifiers.reduce((sum,m)=>sum+m.amount,0)-inputs.difficulty-inputs.stunt,
   }
+  snapshot.flawUses=await snapshotUses(globalThis.fromUuidSync?.(inputs.roller),snapshot)
   return {roll,snapshot}
 }
 

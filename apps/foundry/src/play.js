@@ -1,5 +1,5 @@
 import {restrictionAction} from './restriction-action.js'
-import {flawEvents} from './flaw-events.js'
+import {flawEvents,effectReview} from './flaw-events.js'
 import {delayControl} from './declarations.js'
 import {criticalControl,consumeRollModes,reviewedCritical} from './critical.js'
 import {resolutionRecipients} from './recipient-request.js'
@@ -19,7 +19,7 @@ import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
-import { resolutionView } from './resolution.js'
+import { resolutionView,rollFlawEvents } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
@@ -406,6 +406,8 @@ export function registerCards() {
     if(restriction){
       const card=el('article');card.className='mutts-chat'
       card.append(el('strong',restriction.name),el('h3',restriction.title),el('p',restriction.printed.join(' · ')),costSection(message,restriction))
+      const summon=message.getFlag('mutts','summon')
+      if(summon)card.append(rollFlawEvents(message,summon,card))
       content.replaceChildren(card)
     }
     const task=promptData(message,'effectTask')
@@ -444,6 +446,9 @@ export function registerCards() {
         card.append(staminaAward(message,r))
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
         const pane = resolutionView(message,r,currentScope,async(effect,amount,index,row,review)=>{
+          const {notes}=review
+          const {uuid,outcome}=review
+          review={...review,notes:resolvedEffect=>effectReview(globalThis.fromUuidSync(uuid),{...effect,...resolvedEffect},outcome,notes)}
           let key=message.id+'_'+index
           if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
           if(review?.outcome || effect?.action==='moveTo'){
@@ -469,8 +474,7 @@ export function registerCards() {
         })
         card.append(pane)
       }
-      const events=flawEvents(globalThis.fromUuidSync(r.roller),message.id)
-      if(events)card.append(events)
+      card.append(rollFlawEvents(message,r,card))
       normalizeNumbers(card)
       content.replaceChildren(card)
     } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))
@@ -625,7 +629,7 @@ export async function applyCondition(doc,data,key,validate,review) {
     const kind=ruleOf(value)
     const task=['recurring-x','regenerate','erase-x'].includes(kind)&&value.current>0?
       {kind,doc:doc.uuid,label:effectDisplayName(value),group:effectIdentity(value),variable:value.variable,incoming:magnitude,sources:[previous?.id??value.id]}:undefined
-    return {changes:{'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
+    return {changes:{'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review:typeof review==='function'?()=>review({conditionName:effectDisplayName(value)}):review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
   }
   const receiptKey=key??crypto.randomUUID()
   await commitReceipt(doc,receiptKey,d.kind+' · '+(data.variable && d.id.endsWith('.z')?data.variable:d.label),prepare)

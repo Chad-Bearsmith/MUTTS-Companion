@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {effectIndex,matchesIncoming,matchesUse,skillOutcome} from '../src/flaw-triggers.js'
+
+// SRD, Flaw Tags, and Skill Rules → Final Degrees of Success.
+test('5 On Damage belongs only to the recipient of successfully resolved Damage, including success at zero',()=>{
+  const damage={action:'damage',tagName:'Piercing'}
+  assert.ok(matchesIncoming('flaw.n-on-damage','',damage,true))
+  assert.equal(matchesIncoming('flaw.n-on-damage','',{action:'move'},true),false)
+  assert.equal(matchesIncoming('flaw.n-on-damage','',damage,false),false)
+  assert.ok(matchesIncoming('flaw.n-on-x','Piercing',damage,true,'Damage'))
+  assert.equal(matchesIncoming('flaw.n-on-x','Piercing',damage,true,'Bane'),false)
+  assert.ok(matchesIncoming('flaw.n-on-x','Sustenance',{action:'condition.boon.z',tagName:'Sustenance Boon',conditionName:'Sustenance'},true,'Boon'))
+})
+test('When checks the declared Skill or exact bound Tag, the roller’s outcome, and actual Summon deployment',()=>{
+  const roll={name:'Lunge',flawSkillTags:['Move To']}
+  assert.ok(matchesUse('flaw.n-when-x','Move To',roll))
+  assert.equal(matchesUse('flaw.n-when-x','Move',roll),false)
+  assert.equal(matchesUse('flaw.n-when-x-success','Move To',roll,undefined),false)
+  assert.ok(matchesUse('flaw.n-when-x-failure','Lunge',roll,'failure'))
+  assert.equal(matchesUse('flaw.n-when-failure','',roll,'success'),false)
+  assert.equal(matchesUse('flaw.n-when-summon','',roll),false)
+  assert.ok(matchesUse('flaw.n-when-summon-x','Hound',{summoned:true,skillName:'Hound'}))
+})
+test('Partial, mixed, and unknown effect results do not establish Skill-wide success or failure',()=>{
+  const roll={degrees:10,effects:[{},{}]}, ok={info:{effectOutcome:'success'}},fail={info:{effectOutcome:'failure'}}
+  assert.equal(skillOutcome(roll,[ok],false),undefined)
+  assert.equal(skillOutcome(roll,[ok,{}],true),undefined)
+  assert.equal(skillOutcome(roll,[ok,fail],true),undefined)
+  assert.equal(skillOutcome(roll,[fail,fail],true),'failure')
+  assert.equal(skillOutcome({degrees:0,effects:[]},[],true),'success')
+})
+test('Flaw and follow-up receipts never become new primary effect occurrences',()=>{
+  const roll={multiremoval:true,effects:[{action:'damage'},{action:'remove'}]}
+  assert.equal(effectIndex('card','card_0',roll),0)
+  assert.equal(effectIndex('card','card_1_1234567890abcdef',roll),1)
+  for(const key of ['card_0_flaw_1234567890abcdef','card_0_event','card_1_1234567890abcdef_flaw_1234567890abcdef','card_22','other_0'])assert.equal(effectIndex('card',key,roll),undefined)
+})

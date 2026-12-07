@@ -1,3 +1,4 @@
+import {snapshotUses} from './flaw-events.js'
 import {restrictionAction} from './restriction-action.js'
 import {currentScope,storedState} from './play.js'
 import {locked} from './effect-actions.js'
@@ -29,6 +30,13 @@ export async function placeIndependent(item, board, point) {
     if(locked(item))throw new Error('Recovery is locked until combat ends.')
     const data=JSON.parse(item.system.portable),state=storedState(item,data)
     if(currentScope(item).state.damage || state.defeated){state.damage=0;state.defeated=false;actions.push(documentUpdate(item,{'system.portable':JSON.stringify(data)}))}
+  }
+  // Placement alone can be scene setup. Only a confirmed deployment establishes a Summon event.
+  const declaration=actions.find(op=>op.documentName==='ChatMessage')
+  if(declaration && hasRule(entry,'independent.summon')){
+    const summon={roller:owner.uuid,skillName:entry.name,name:entry.name,summoned:true,effects:[]}
+    summon.flawUses=await snapshotUses(owner,summon)
+    if(summon.flawUses.length)declaration.data[0].flags.mutts.summon=summon
   }
   actions.push({action:'create',documentName:'Token',parent:board.scene,data:[token.toObject()]})
   return globalThis.foundry.documents.modifyBatch(actions)

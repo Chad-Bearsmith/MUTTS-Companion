@@ -1,5 +1,6 @@
 import {selectionId} from './card-history.js'
-import {flawEvents} from './flaw-events.js'
+import {cardFlawEvents} from './flaw-events.js'
+import {effectIndex} from './flaw-triggers.js'
 import {requestResolution,resolutionRecipients} from './recipient-request.js'
 import {appliedReceipt} from './card-receipt.js'
 import {cardRow,receiptLine,receiptInfo} from './card-row.js'
@@ -175,16 +176,21 @@ function applicationHistory(message,recipients) {
 function showReceipt(record,body,follow){
   const {doc,key,name,info}=record
   body.append(doc?receiptLine(doc,key):el('small',[name,info?.details??info?.label??'Applied',info?.review].filter(Boolean).join(' · ')))
-  if(doc){
-    const events=flawEvents(doc,key)
-    if(events)follow.append(events)
-  }
   if(doc && info?.task)follow.append(taskControl(info.task,key+'_event'))
+}
+
+export function rollFlawEvents(message,roll,card){
+  const history=()=>applicationHistory(message,resolutionRecipients(roll,message))
+  const complete=()=>{
+    const groups=card.querySelectorAll('[data-roll-effect]')
+    return groups.length===roll.effects?.length && [...groups].every(node=>node.classList.contains('mc-applied'))
+  }
+  return cardFlawEvents(message,roll,history,complete)
 }
 
 export function resolutionView(message,roll,scope,open){
   const manual=message.id+'_manual'
-  const isManual=r=>r.key===manual || r.key.startsWith(manual+'_')
+  const isManual=r=>!r.key.includes('_flaw_') && (r.key===manual || r.key.startsWith(manual+'_'))
   const archived=el('div')
   for(const receipt of applicationHistory(message,sceneRecipients()).filter(isManual))showReceipt(receipt,archived,archived)
   if(!roll.effects.length)return archived
@@ -203,11 +209,12 @@ export function resolutionView(message,roll,scope,open){
   const groups=roll.effects.map((effect,index)=>{
     const key=message.id+'_'+index
     const group=cardRow(key,effect.label)
+    group.node.dataset.rollEffect=''
     const follow=el('div');pane.append(group.node,follow)
     return {...group,follow,key,index,effect,editors:new Map(),signature:null}
   })
   if(archived.childElementCount)pane.append(archived)
-  function relevant(group,record){return record.key===group.key || record.key.startsWith(group.key+'_')}
+  function relevant(group,record){return effectIndex(message.id,record.key,roll)===group.index}
   function locked(uuid){
     return history.some(r=>(r.uuid===uuid || r.aliases?.includes(uuid)) && (isManual(r)||groups.some(g=>relevant(g,r))))
   }
@@ -285,6 +292,7 @@ export function resolutionView(message,roll,scope,open){
       }
       for(const editor of g.editors.values())editor.refresh()
     }
+    pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
   function pickRecipients(){
     const dialog=sheetDialog('Select Recipients',roll.name)

@@ -29,7 +29,7 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   const sequence=doc.getFlag('mutts','effectSequence')??0
   const legacy=await stableId(orderEffects?doc.uuid+'/effect-sequence/'+sequence:identity+'/'+key)
   if(appliedReceipt(doc,key) || globalThis.game.messages.has(legacy) || (orderEffects && globalThis.game.messages.has(await stableId(identity+'/'+key))))throw new Error('Already applied.')
-  const {changes,operations=[],value=true,task,details,review}=prepare()
+  const {changes,operations=[],value=true,task,details,review,flawEvent}=prepare()
   if(orderEffects)changes['flags.mutts.effectSequence']=sequence+1
   // An Independent may spend a different document's AP or Free Uses. Guard both pools.
   const secondary=new Set()
@@ -50,7 +50,8 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
     operations.push(documentUpdate(pool,{'flags.mutts.receiptCursor':other.cursor}))
   }
   const transaction=crypto.randomUUID()
-  const record={transaction,recipient:doc.uuid,name:doc.name,label,...(details && {details}),...(review && {review}),...(task && {task})}
+  const evidence=typeof review==='function'?review():null
+  const record={transaction,recipient:doc.uuid,name:doc.name,label,...(details && {details}),...(evidence??(review && {review})),...(flawEvent && {flawEvent:true}),...(task && {task})}
   const update={...changes,['flags.mutts.appliedCards.'+key]:value,['flags.mutts.cardReceipts.'+key]:record,'flags.mutts.receiptCursor':guard.cursor}
   const message=globalThis.game.messages.get(key.split('_')[0])
   const owner=message && historyOwner(doc)

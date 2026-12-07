@@ -70,3 +70,25 @@ test('A restricted chat flag cannot reject an owned recipient update; the active
   await hooks.updateActor(actor,change,{},player.id)
   assert.deepEqual(archive,[{flags:{mutts:{history:{[receipts.roll_0.transaction]:{key:'roll_0'}}}}}])
 })
+
+test('A confirmed Flaw occurrence retains its applied entry and a retry cannot apply it again',async t=>{
+  const saved={game:globalThis.game,foundry:globalThis.foundry}
+  t.after(()=>Object.assign(globalThis,saved))
+  const records={},applied={},key='roll_0_flaw_0123456789abcdef'
+  const actor={id:'wolf',uuid:'Actor.wolf',name:'Warwolf',documentName:'Actor',isOwner:true,effects:new Map(),
+    getFlag:(_,flag)=>({appliedCards:applied,cardReceipts:records})[flag]}
+  let writes=0
+  globalThis.game={messages:new Map()}
+  globalThis.foundry={utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch:async operations=>{
+    const [update]=operations.find(op=>op.documentName==='Actor').updates
+    records[key]=update['flags.mutts.cardReceipts.'+key]
+    applied[key]=update['flags.mutts.appliedCards.'+key]
+    writes++
+  }}}
+  const confirm=()=>commitReceipt(actor,key,'Wounded Pride',()=>({changes:{},flawEvent:true,details:'Static Magnitude 0 → 5'}))
+  await confirm()
+  assert.equal(records[key].flawEvent,true)
+  assert.equal(records[key].details,'Static Magnitude 0 → 5')
+  await assert.rejects(confirm(),/Already applied/)
+  assert.equal(writes,1)
+})
