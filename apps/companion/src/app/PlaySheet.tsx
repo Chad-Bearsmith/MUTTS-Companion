@@ -179,7 +179,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     }
   }, [path])
   const [error, setError] = useState('')
-  const [rosterSearch, setRosterSearch] = useState({ section: '', query: '' })
   const sheet = character.sheet ?? emptySheet()
   const enemy = isEnemy(sheet.sheetType)
   const showWealth = !independent && !enemy
@@ -229,22 +228,17 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
-  const filter = rosterSearch.section === tab ? rosterSearch.query : ''
-  const searchText = filter.trim().toLocaleLowerCase()
   const conditions = { canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(skill => !path ||
         (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
-      const searchable = roster.length >= 8
-      const listed = searchable && searchText ? roster.filter(skill => [skill.name, skill.description, ...skill.tags.map(tagLabel)].some(text => text.toLocaleLowerCase().includes(searchText))) : roster
       return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
-        {searchable && <label>Find a Skill<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
-        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Skills.' : temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
+        {!roster.length && <p className="sheet-note">{temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
         {skillFunctions.map((kind) => {
-          const group = listed.filter((skill) => skill.function === kind)
+          const group = roster.filter((skill) => skill.function === kind)
           if (!group.length) return null
           return (
             <section className="sheet-group" key={kind}>
@@ -301,14 +295,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     },
     flaws: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = flaws.filter(contains)
-      const searchable = roster.length >= 8
-      const listed = searchable && searchText ? roster.filter(flaw => [flaw.name, flaw.description, ...flaw.tags.map(tagLabel), flaw.bane && tagLabel(flaw.bane)].some(text => text?.toLocaleLowerCase().includes(searchText))) : roster
       return <section className="sheet-fields standard-skills" aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
-        {searchable && <label>Find a Flaw<input type="search" value={filter} onChange={event => setRosterSearch({ section: tab, query: event.target.value })} /></label>}
         {fields}
-        {!listed.length && <p className="sheet-note">{roster.length ? 'No matching Flaws.' : temporary ? 'No Flaws on this sheet.' : 'Add Flaws in Build.'}</p>}
-        {alphabetical(listed, ({ name }) => name).map((flaw) => {
+        {!roster.length && <p className="sheet-note">{temporary ? 'No Flaws on this sheet.' : 'Add Flaws in Build.'}</p>}
+        {alphabetical(roster, ({ name }) => name).map((flaw) => {
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw)
           const condition = conditionSummaries.get(flaw.id)
