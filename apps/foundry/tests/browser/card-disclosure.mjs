@@ -112,3 +112,37 @@ test('Targeting · native targets seed the review once and a lost target must be
   assert.equal(states.self,'Actor.roller')
   assert.equal(states.hidden,true)
 })
+
+test('Move To · record one origin and each destination at use, including the origin of a delayed move',async t=>{
+  const page=await cardPage(t)
+  const states=await page.evaluate(async()=>{
+    const {rollTargets}=await import('/roll-targets.js')
+    const roller={uuid:'Actor.courier',name:'Courier'}
+    const tokens=['Scout','Sentry'].map(name=>({name,uuid:'Token.'+name,actorId:name,getFlag:()=>null,object:{isVisible:true}}))
+    globalThis.canvas={scene:{tokens}}
+    globalThis.game={user:{isGM:false,targets:new Set(tokens.map(document=>({document})))}}
+    const profile={fn:'Action',effects:[{action:'moveTo'}]}
+    const controls=rollTargets(roller,()=>{})
+    controls.render(profile)
+    const select=label=>controls.area.querySelector('[aria-label="'+label+'"]')
+    function set(label,value){
+      select(label).value=value
+      select(label).dispatchEvent(new globalThis.Event('change'))
+    }
+    function review(){
+      try{return controls.read(profile)}catch(error){return error.message}
+    }
+    const missingOrigin=review()
+    set('Your Zone at Use','2')
+    set('Scout · Zone at Use','5')
+    const missingTarget=review()
+    set('Sentry · Zone at Use','1')
+    const declared=review(),delayed=controls.read(profile,true,true)
+    return {missingOrigin,missingTarget,origin:declared.originZone,zones:declared.targets.map(r=>r.zone),delayed}
+  })
+  assert.match(states.missingOrigin,/your Combat Zone/)
+  assert.match(states.missingTarget,/target’s Combat Zone/)
+  assert.equal(states.origin,2)
+  assert.deepEqual(states.zones,[5,1])
+  assert.deepEqual(states.delayed,{originZone:2,targets:[]})
+})

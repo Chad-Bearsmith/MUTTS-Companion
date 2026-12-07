@@ -216,7 +216,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
-    const declaration=declarations.read(profile,deferred(value),timing.isDelayed?.(value.entry))
+    const targetsDeferred=deferred(value)
+    const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(entry))
     const inputs = {
       ...timing(entry,reachable(profile)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
@@ -241,8 +242,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(declaration){
       const ids=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
-      inputs.declaredTargets=ids
-      if(reachable(profile)){
+      if(!targetsDeferred)inputs.declaredTargets=ids
+      if(declaration.originZone){
+        inputs.originZone=declaration.originZone
         if(ids.length)inputs.declaredZones=Object.fromEntries(ids.map((key,i)=>[key,String(declaration.targets[i].zone)]))
         if(declaration.tableZone)inputs.tableZone=declaration.tableZone
       }

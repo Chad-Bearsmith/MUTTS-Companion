@@ -11,20 +11,26 @@ export function rollTargets(roller,onChange){
   const chooseTargets=button('Choose Targets',pick)
   const caption=el('div')
   caption.append(el('strong','Targets'),summary)
-  header.append(caption,chooseTargets);area.append(header,fields)
+  header.append(caption,chooseTargets);area.append(header)
+  const origin=choose(area,'Your Zone at Use',[['','Choose Zone'],...zones])
+  area.append(fields)
   const native=new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
   const destinations=new Map()
   let selected,profile,signature,otherTarget=false
   function rows(){return rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id))}
   function chosen(available){
-    if(targetsSelf(profile))return [{target:roller.uuid,label:roller.name}]
-    return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label}))
+    if(targetsSelf(profile))return [{target:roller.uuid,label:roller.name,isMover:true}]
+    return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label,isMover:r.doc.uuid===roller.uuid}))
   }
-  function reachable(){return profile?.reachable && profile.effects.some(e=>e.action==='moveTo')}
+  function movesTo(){return profile?.effects?.some(e=>e.action==='moveTo')}
   function render(value,deferred=false,timed=false){
     profile=value
-    area.hidden=deferred || !(timed || ['Action','Reaction'].includes(profile?.fn))
-    if(area.hidden){otherTarget=false;return}
+    const moving=movesTo()
+    origin.parentElement.hidden=!moving
+    header.hidden=Boolean(deferred)
+    fields.hidden=Boolean(deferred)
+    area.hidden=!(moving || !deferred && (timed || ['Action','Reaction'].includes(profile?.fn)))
+    if(area.hidden || deferred){otherTarget=false;return}
     const available=rows()
     if(!targetsSelf(profile))selected??=new Set(available.filter(r=>native.has(r.token)).map(r=>r.token))
     const targets=chosen(available)
@@ -32,12 +38,12 @@ export function rollTargets(roller,onChange){
     otherTarget=!self && available.some(r=>selected.has(r.token) && r.doc.uuid!==roller.uuid)
     chooseTargets.hidden=self
     summary.textContent=self?roller.name+' · Self':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':'Declared at Table'
-    const places=reachable()?(targets.length?targets:[{target:'table',label:'Table Target'}]):[]
+    const places=moving?(targets.length?targets.filter(r=>!r.isMover):[{target:'table',label:'Table Target'}]):[]
     const next=JSON.stringify(places)
     if(next===signature)return
     signature=next;fields.replaceChildren()
     for(const {target,label} of places){
-      const input=choose(fields,label+' · Destination Zone',[['','Choose Zone'],...zones])
+      const input=choose(fields,label+' · Zone at Use',[['','Choose Zone'],...zones])
       input.value=destinations.get(target)??''
       input.onchange=()=>destinations.set(target,input.value)
     }
@@ -72,12 +78,17 @@ export function rollTargets(roller,onChange){
   function read(value,deferred,timed){
     render(value,deferred,timed)
     if(area.hidden)return
+    const originZone=movesTo()?zone(origin.value):undefined
+    if(movesTo() && !originZone)throw new Error('Choose your Combat Zone at use before rolling.')
+    if(deferred)return {originZone,targets:[]}
     const available=rows()
     if(!targetsSelf(profile) && [...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible. Choose Targets to review the selection.')
     const targets=chosen(available)
-    if(reachable() && !(targets.length?targets.map(r=>r.target):['table']).every(id=>zone(destinations.get(id))))throw new Error('Declare a destination zone for each target before rolling.')
-    return {targets:targets.map(r=>({...r,zone:reachable()?zone(destinations.get(r.target)):undefined})),
-      ...(reachable() && !targets.length && {tableZone:zone(destinations.get('table'))})}
+    if(!originZone)return {targets}
+    const declared=targets.map(r=>({...r,zone:r.isMover?originZone:zone(destinations.get(r.target))}))
+    const tableZone=targets.length?undefined:zone(destinations.get('table'))
+    if(declared.some(r=>!r.zone) || !targets.length && !tableZone)throw new Error('Choose each target’s Combat Zone at use before rolling.')
+    return {targets:declared,originZone,tableZone}
   }
   return {area,render,read,targetsOthers:()=>otherTarget}
 }

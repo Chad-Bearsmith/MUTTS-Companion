@@ -1,5 +1,5 @@
 import {captureCardPosition} from './card-scroll.js'
-import {zones,moveTo} from './movement.js'
+import {zones,zone,moveTo} from './movement.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
 import {cardFlawEvents} from './flaw-events.js'
@@ -51,7 +51,8 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   form.className='mc-action-form'
   const roller=roll.roller??roll.costRecipient
   const critical=roll.critical?(roll.degrees<0?'failure':'success'):null
-  const mover=effect.action==='moveTo' && globalThis.fromUuidSync(roller)
+  const movingTo=effect.action==='moveTo'
+  const mover=movingTo && globalThis.fromUuidSync(roller)
   const initial=roll.critical && !roll.criticalChoiceRequired?field(form,'Degrees After Critical Choice',draft.initial??roll.degrees,'number'):null
   initial?.removeAttribute('min')
   function snapshot(){
@@ -63,12 +64,15 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   if(removal)form.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
   const attempted=effect.action==='move'?choose(form,'Distance to Move',[['','Choose Distance']]):null
   let start,end
-  if(effect.action==='moveTo'){
+  const startZone=()=>zone(roll.originZone)??zone(start?.value)
+  const endZone=()=>zone(declared)??zone(end?.value)
+  if(movingTo){
     form.append(el('small','Mover · '+(mover?.name??roll.identity?.name??'Skill User')+' · Destination · '+(resolutionRecipients(roll,message).find(r=>r.doc.uuid===uuid)?.label??'Target')))
-    const pair=el('div');pair.className='mc-pair';form.append(pair)
-    start=choose(pair,'Mover’s Current Zone',[['','Choose Zone'],...zones]);start.value=draft.start??''
-    end=choose(pair,'Destination Zone',[['','Choose Zone'],...zones]);end.value=declared??draft.end??''
-    end.disabled=Boolean(declared)
+    if(!startZone() || !endZone()){
+      const pair=el('div');pair.className='mc-pair';form.append(pair)
+      if(!startZone())start=choose(pair,'Your Zone at Use',[['','Choose Zone'],...zones])
+      if(!endZone())end=choose(pair,'Target’s Zone at Use',[['','Choose Zone'],...zones])
+    }
   }
   const sources=el('div');sources.className='mc-adjustments';form.append(sources)
   const totalLine=el('div'),final=el('div'),amountLine=el('div')
@@ -87,7 +91,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     const effects=attempted?state.groups:mover?.isOwner?groupsOf(scope(mover).state.effects):[]
     const immobile=moving && effects.find(g=>g.value && ruleOf(g.first)==='immobile')
     let move
-    if(start)move=moveTo(start.value,end.value,immobile?.value??0)
+    if(movingTo)move=moveTo(startZone(),endZone(),immobile?.value??0)
     if(attempted && result){
       const max=Math.min(4,movement(result.degrees,0,0).max)
       const choices=Array.from({length:max+1},(_,i)=>[String(i),String(i)])
@@ -101,7 +105,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   }
   let displayed
   function signature(state,calc){
-    return JSON.stringify([state.doc?.uuid,calc.opposing,calc.support,start?.value,end?.value,initial?.value,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
+    return JSON.stringify([state.doc?.uuid,calc.opposing,calc.support,startZone(),endZone(),initial?.value,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
   }
   const resolve=async()=>{
     const state=snapshot(),calc=calculate(state),reviewed=displayed
@@ -113,8 +117,8 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
       }
     }
     validate()
-    if((attempted || start) && calc.result.degrees>=0 && critical!=='failure' &&
-      (calc.move?.prevented===undefined || start && (!mover?.isOwner || declared && calc.move.prevented)))throw new Error('Review the movement before confirming.')
+    if((attempted || movingTo) && calc.result.degrees>=0 && critical!=='failure' &&
+      (calc.move?.prevented===undefined || movingTo && (!mover?.isOwner || roll.reachable && calc.move.prevented)))throw new Error('Review the movement before confirming.')
     const degrees=calc.result.degrees
     const failed=degrees<0 || critical==='failure'
     const outcome=failed?'Failed':degrees===0 && effect.action!=='moveTo'?'Success · 0':undefined
@@ -124,17 +128,15 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     const initialDegrees=initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1)
     const notes=['Initial '+initialDegrees,'Opposing '+calc.opposing,'Total Adjustment '+signed(calc.delta),
       ...(components.length?[components.join(', ')]:[]),...(roll.weak?['Weak']:[]),...(roll.minimal?['Minimal']:[]),'Final DoS '+degrees].join(' · ')
-    await open(effect,effect.action==='degrees'?degrees:calc.result.amount,index,row,{direct:true,roll,message,outcome,notes,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,start:start?.value,end:end?.value,move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+    await open(effect,effect.action==='degrees'?degrees:calc.result.amount,index,row,{direct:true,roll,message,outcome,notes,uuid:state.doc.uuid,roller,validate,removed:calc.removed,selection:removal?.value,start:startZone(),end:endZone(),move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
   }
   const apply=button(effect.action==='degrees'?(effect.tagName==='Support'?'Record Support':'Record Opposition'):'Confirm '+effect.label,resolve)
   form.append(apply)
 
   function updateRow(){
     const state=snapshot()
-    if(start){
-      start.value=draft.start??''
-      end.value=declared??draft.end??''
-    }
+    if(start)start.value=draft.start??''
+    if(end)end.value=draft.end??''
     if(removal)options(removal,[['','Choose a Condition'],...selectableGroups(effect,state.groups).map(g=>[groupKey(g),g.first.kind+' · '+g.name])])
     if(removal && draft.selection && [...removal.options].some(o=>o.value===draft.selection))removal.value=draft.selection
     const calc=calculate(state),result=calc.result
@@ -156,8 +158,9 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
       sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'))
       apply.textContent='Confirm Movement'
     }
-    if(result && start){
+    if(movingTo){
       apply.textContent='Confirm Move To'
+      sources.append(el('small','At Use · Zone '+(startZone()??'—')+' → Zone '+(endZone()??'—')))
       if(calc.move)sources.append(el('small',calc.move.attempted+' attempted · '+calc.move.prevented+' prevented · Ends in Zone '+calc.move.end))
     }
     apply.disabled=!state.doc?.isOwner||!result||Boolean(attempted && calc.move?.prevented===undefined)
@@ -170,7 +173,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
       apply.textContent=failed?'Confirm Failure':effect.action==='moveTo'?'Confirm Move To':'Confirm Success · 0'
       apply.disabled=!state.doc?.isOwner
     }
-    if(!canResolve() || start && result?.degrees>=0 && critical!=='failure' && (!mover?.isOwner || !calc.move || declared && calc.move.prevented))apply.disabled=true
+    if(!canResolve() || movingTo && result?.degrees>=0 && critical!=='failure' && (!mover?.isOwner || !calc.move || roll.reachable && calc.move.prevented))apply.disabled=true
     if(!form.hidden && state.readable && result && ['heal','damage'].includes(effect.action)){
       const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
       amountLine.replaceChildren(el('span','Damage Value'),el('b',before+' → '+after))
@@ -179,7 +182,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
   form.addEventListener('input',()=>{
     Object.assign(draft,{initial:initial?.value,start:start?.value,end:end?.value,attempted:attempted?.value,selection:removal?.value})
     updateRow()
-    if(start || attempted)notify()
+    if(movingTo || attempted)notify()
   })
   return {node:form,refresh:updateRow}
 }
@@ -241,7 +244,7 @@ export function resolutionView(message,roll,scope,open){
   const toggle=el('button');toggle.type='button';toggle.className='mc-recipient-toggle'
   toggle.dataset.cardAnchor=message.id+'/recipients'
   toggle.append(el('strong',self?'Recipient':'Recipients'),count);bar.append(toggle)
-  if(!self && !roll.declaredZones)bar.append(button(roll.declaredTargets?.length?'Edit Targets':'Add',pickRecipients))
+  if(!self && !(roll.reachable && roll.declaredZones))bar.append(button(roll.declaredTargets?.length?'Edit Targets':'Add',pickRecipients))
   const notify=()=>{for(const other of document.querySelectorAll('[data-recipient-message]'))if(other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))}
   const reactions=recipientValues(message,state,notify)
   reactions.host.id='mutts-recipient-values-'+ ++disclosureId
@@ -349,18 +352,19 @@ export function resolutionView(message,roll,scope,open){
           if(!key)continue
           const declared=roll.declaredZones?.[key]??(roll.tableZone && String(roll.tableZone))
           const blocked=()=>doc.isOwner && appliedReceipt(doc,message.id+'_blocked')
-          const canResolve=()=>!blocked() && (!declared || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
-          if(declared && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
+          const needsReachability=roll.reachable && roll.effects.some(e=>e.action==='moveTo')
+          const canResolve=()=>!blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
+          if(needsReachability && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
             if(!canResolve())section.append(button('Confirm Destination Reachable',()=>commitReceipt(doc,message.id+'_reachable','Destination Reachable',()=>{
               if(!isAdded() || blocked())throw new Error('Review the current recipient.')
-              return {changes:{},details:'Declared Zone '+declared+' remains reachable.'}
+              return {changes:{},details:(declared?'Declared Zone '+declared:'Destination')+' remains reachable.'}
             })))
             section.append(button('Destination Became Unreachable',()=>commitReceipt(doc,message.id+'_blocked','Failed',()=>{
               if(!isAdded())throw new Error('Review the current recipient.')
               const receipts=Object.keys(doc.getFlag('mutts','cardReceipts')??{}).filter(k=>appliedReceipt(doc,k))
               const relatedKeys=groups.filter(group=>!receipts.some(k=>effectIndex(message.id,k,roll)===group.index)).map(group=>group.key)
               if(!relatedKeys.length)throw new Error('All effects have been resolved.')
-              return {changes:{},relatedKeys,value:'Failed',details:'Declared Zone '+declared+' became unreachable.',review:()=>({effectOutcome:'failure'})}
+              return {changes:{},relatedKeys,value:'Failed',details:(declared?'Declared Zone '+declared:'Destination')+' became unreachable.',review:()=>({effectOutcome:'failure'})}
             })))
           }
           const values=()=>({opposing:reactions.get(key,'opposing'),support:reactions.get(key,'support')})

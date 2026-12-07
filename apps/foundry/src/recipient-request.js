@@ -42,7 +42,7 @@ export function registerRecipientRequests(){
       throw new Error('This resolution request is unavailable.')
     const row=rollRecipients(roll,{scene:{tokens:[token]}},true).find(r=>r.token===token.uuid)
     if(!row || (targetsSelf(roll) && row.doc.uuid!==roll.roller))throw new Error('Invalid recipient.')
-    if(roll.declaredZones && !roll.declaredZones[await selectionId(message,targetsSelf(roll)?roll.roller:token.uuid)])throw new Error('Choose a declared target.')
+    if(roll.reachable && roll.declaredZones && !roll.declaredZones[await selectionId(message,targetsSelf(roll)?roll.roller:token.uuid)])throw new Error('Choose a declared target.')
     const key=token.parent.id+'_'+token.id
     if(!message.getFlag('mutts','requestedTokens')?.[key])await message.setFlag('mutts','requestedTokens.'+key,token.uuid)
     await openCardPrompt(message)
