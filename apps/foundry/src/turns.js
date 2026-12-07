@@ -1,3 +1,4 @@
+import {addResolutionButton} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
@@ -186,7 +187,7 @@ function openRollCard(id) {
   if (row) row.scrollIntoView({block:'center'})
   else new CONFIG.ChatMessage.popoutClass({message}).render({force:true})
 }
-function reminder(t,dialog){
+function reminder(t,dialog,message){
   const card=el('article');card.className='mutts-chat';card.dataset.turnReview=''
   const c=current(t), actor=c?.actor??globalThis.fromUuidSync(t.actor), start=t.type==='start'
   const key=awardKey(t)+(start?'':'_end')
@@ -198,7 +199,8 @@ function reminder(t,dialog){
     const active=document.activeElement
     const focused=card.contains(active) && active.matches('input')?active:null
     const inputs=[...card.querySelectorAll('input')]
-    const next=reminder(t,dialog)
+    const next=reminder(t,dialog,message)
+    if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
     if(start && dialog && !next.querySelector('[data-turn-pending]'))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
@@ -282,7 +284,7 @@ function reminder(t,dialog){
       await applyResource(actor,'ap',-excess,key,true,()=>{
         requireTurn(t)
         if(balance(actor).excess!==excess){
-          card.replaceWith(reminder(t,dialog))
+          refresh()
           throw new Error('Action Points or the threshold changed. Review the current excess.')
         }
       })
@@ -376,7 +378,7 @@ export function registerTurns(){
   })
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const t=promptData(message,'turnPrompt')
-    if(t && message.isContentVisible)element.querySelector('.message-content')?.replaceChildren(reminder(t))
+    if(t && message.isContentVisible)element.querySelector('.message-content')?.replaceChildren(reminder(t,undefined,message))
   })
 }
 

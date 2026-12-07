@@ -29,6 +29,28 @@ export async function openCardPrompt(message){
   await populate(message,panel)
 }
 
+export function addResolutionButton(message,card){
+  if(!card.querySelector('button:enabled,select:enabled,input:enabled') || card.querySelector('[data-open-card]'))return
+  const launch=button('',()=>openCardPrompt(message))
+  launch.innerHTML=icon('popout')
+  launch.title='Open Resolution'
+  launch.setAttribute('aria-label',launch.title)
+  launch.dataset.openCard=''
+  const result=card.querySelector(':scope > .mc-metrics') ?? card.querySelector(':scope > .mc-outcome') ?? card.querySelector(':scope > h3')
+  const summary=!result && card.querySelector('summary')
+  if(summary){
+    // Standalone effect tasks use their disclosure summary as the heading.
+    launch.addEventListener('click',event=>{event.preventDefault();event.stopPropagation()})
+    summary.append(launch)
+  }else{
+    const anchor=result ?? card.firstElementChild
+    const row=el('div')
+    row.className='mc-resolution-line'
+    anchor.before(row)
+    row.append(anchor,launch)
+  }
+}
+
 export function registerCardPrompts(){
   const {Hooks,game}=globalThis
   Hooks.on('renderChatMessageHTML',(message,element)=>{
@@ -42,12 +64,7 @@ export function registerCardPrompts(){
       card.append(...content.childNodes)
       content.append(card)
     }
-    const launch=button('',()=>openCardPrompt(message))
-    launch.innerHTML=icon('popout')
-    launch.title='Open Resolution'
-    launch.setAttribute('aria-label',launch.title)
-    launch.dataset.openCard=''
-    card.append(launch)
+    addResolutionButton(message,card)
   })
   Hooks.on('createChatMessage',async message=>{
     if(!message.visible || !message.isContentVisible || !message.flags.mutts)return

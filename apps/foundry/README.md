@@ -147,7 +147,7 @@ Roll cards show the roller’s name above the Skill and their portrait when avai
 
 New rolls record the Skill, Tags, Improvement status, dice and modifier sources at roll time. Expand **Modifier Breakdown** to inspect how the adjusted total was calculated. Advantage and Disadvantage show both digit orders. Ordinary Expertise rolls end with the result.
 
-On a combat roll, review Action Point and additional costs above **Recipients**. Use **Add** to check or uncheck visible scene tokens and confirm with **Apply Selection**. Each effect has its own opposing Final DoS and manual adjustment for each recipient. The preview and receipt show the total adjustment, including applicable condition modifiers. Confirm the calculated amount directly on the card or use its bottom-right **Open Resolution** icon. Recipients with recorded results stay selected. Previous manual applications remain visible on older cards.
+On a combat roll, review Action Point and additional costs above **Recipients**. Use **Add** to check or uncheck visible scene tokens and confirm with **Apply Selection**. Each effect has its own opposing Final DoS and manual adjustment for each recipient. The preview and receipt show the total adjustment, including applicable condition modifiers. Confirm the calculated amount directly on the card or use the **Open Resolution** icon beside the D100 result. Recipients with recorded results stay selected. Previous manual applications remain visible on older cards.
 
 
 ### Initiative in the Combat Tracker
@@ -205,6 +205,6 @@ The turn owner can resolve each entry separately and in any order. An Enemy or a
 
 Choose a visible token in the current scene and select **Add**. For an enemy you do not own, choose **Request GM Resolution**. The active GM receives the card and reviews opposition, adjustments and the application. Players can see the resolution status without receiving access to the enemy sheet. Negative Final DoS can be confirmed as a failure. Zero Final DoS is a success and can trigger applicable rules.
 
-Actionable cards also open in movable prompts. Drag the heading to move a prompt, or use **Open Resolution** on the original card to reopen it. Both controls use the same application receipts. On rolls with the ordinary Critical options, the roller chooses a Critical Success and a GM chooses a Critical Failure. Initiative, Resting, turn Stamina and Defeated Health keep their specific result tables.
+Actionable cards also open in movable prompts. Drag the heading to move a prompt, or use **Open Resolution** beside the die result, resource change, or task heading to reopen it. Both controls use the same application receipts. On rolls with the ordinary Critical options, the roller chooses a Critical Success and a GM chooses a Critical Failure. Initiative, Resting, turn Stamina and Defeated Health keep their specific result tables.
 
 Lucky, Unlucky, matching Fortune and Misfortune, and the declared roll mode contribute to Advantage and Disadvantage. When Fortune and Misfortune cancel, both reductions are recorded together. Weak changes the degrees before opposition. Minimal caps the final positive result for each effect. Use the roll declarations for Versatile, Ignore and delayed Skills. Use **Record Flaw Event** when the table identifies a qualifying trigger.
