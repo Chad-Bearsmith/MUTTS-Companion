@@ -384,8 +384,6 @@ p { line-height: 1.5; }
 .tag-editor > fieldset { padding: .65rem; border: 0; }
 .tag-editor > fieldset > :is(.tag-parameter-field, .tag-variable, .backup-actions),
 .nested-binding > .tag-parameter-field { margin-top: 0; }
-.linked-tag > summary { padding: .4rem .25rem; color: var(--muted); cursor: pointer; font-size: .875rem; font-weight: 650; }
-.linked-tag > .sheet-fields { padding: .15rem .25rem .55rem; }
 .tag-editor > fieldset > legend, .visually-hidden {
   position: absolute;
   width: 1px;
