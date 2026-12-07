@@ -17,7 +17,15 @@ test('tablet Contents preserves the reading width and names the current collapse
 test('ranked search keeps its controls in reach and lands on the named example', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/#/srd')
-  await page.getByRole('button', { name: 'Search Rules' }).click()
+  const searchButton = page.getByRole('button', { name: 'Search Rules' })
+  const bounds = await searchButton.boundingBox()
+  const icon = await searchButton.locator('svg').boundingBox()
+  const label = await searchButton.getByText('Search Rules', { exact: true }).boundingBox()
+  expect(bounds!.height).toBeGreaterThanOrEqual(44)
+  const leftSpace = icon!.x - bounds!.x
+  const rightSpace = bounds!.x + bounds!.width - (label!.x + label!.width)
+  expect(Math.abs(leftSpace - rightSpace)).toBeLessThan(1)
+  await searchButton.click()
   const dialog = page.getByRole('dialog', { name: 'Search Rules' })
   const search = dialog.getByRole('searchbox')
   await search.fill('skill')
