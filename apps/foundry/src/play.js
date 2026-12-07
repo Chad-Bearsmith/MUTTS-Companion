@@ -5,7 +5,7 @@ import {criticalControl,consumeRollModes,reviewedCritical} from './critical.js'
 import {resolutionRecipients} from './recipient-request.js'
 import { restResult } from './downtime.js'
 import { conditionPicker, conditionBinding, conditionOutlook, openConditionDialog } from './condition-picker.js'
-import {cardRow,receiptInfo,receiptLine} from './card-row.js'
+import {cardRow,receiptInfo,receiptLine,recordedOnCard} from './card-row.js'
 import {promptData,postPrompt} from './prompt-message.js'
 import { effectDisclosures } from './effect-disclosures.js'
 import {visibleIdentity} from './roll-identity.js'
@@ -295,7 +295,7 @@ function costSection(message,r) {
   for(const [index,cost] of r.costs.entries()){
     const doc=user?.documentName==='Item' && cost.kind==='ap' && currentScope(user).state.ap===null ? user.actor : user
     const key=message.id+'_cost_'+index
-    const applied=[user,user?.actor].some(owner=>owner?.getFlag('mutts','appliedCards')?.[key])
+    const applied=[user,user?.actor].some(owner=>owner?.getFlag('mutts','appliedCards')?.[key]) || recordedOnCard(message,key)
     const {node,body:row,update}=cardRow(key,cost.label,applied)
     row.append(el('small',doc?.visible?doc.name:'Skill user'))
     if(applied && doc?.isOwner)row.append(receiptLine(doc,key))

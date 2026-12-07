@@ -202,7 +202,7 @@ function reminder(t,dialog,message){
     const next=reminder(t,dialog,message)
     if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
-    if(start && dialog && !next.querySelector('[data-turn-pending]'))dialog.close()
+    if(dialog && !next.querySelector('[data-turn-pending]'))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
   card.addEventListener('mutts-turn-refresh',refresh)
@@ -277,7 +277,8 @@ function reminder(t,dialog,message){
   }else{
     if((c.parent?.getFlag('mutts','latestTurn')?.[c.id]??0)>t.round)return card
     const {ap,threshold,excess}=balance(actor)
-    const limit=cardRow(key,'Excess Action Points',false,excess+' AP')
+    const limit=cardRow(key,'Excess Action Points',!excess,excess+' AP')
+    limit.node.toggleAttribute('data-turn-pending',excess>0)
     card.append(limit.node)
     limit.body.append(el('p',ap+' AP · Threshold '+threshold+' · '+excess+' Excess'))
     if(excess)limit.body.append(button('Remove '+excess+' AP',async()=>{
@@ -364,7 +365,7 @@ export function registerTurns(){
     if(!t || game.user.id!==t.assignee || !current(t))return
     const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
     const review=reminder(t,dialog)
-    if(t.type==='start' && !review.querySelector('[data-turn-pending]'))return
+    if(!review.querySelector('[data-turn-pending]'))return
     dialog.append(review,button('Later',()=>dialog.close()))
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){

@@ -42,6 +42,7 @@ export function criticalControl(message,roll){
     if(roll.criticalChoice==='complication')section.append(el('small','The GM determines the narrative complication.'))
     return section
   }
+  section.dataset.resolutionPending=''
   const allowed=()=>doc?.isOwner && (roll.degrees<0?globalThis.game.user.isGM:message.isAuthor || (message.blind && globalThis.game.user.isGM))
   if(!allowed()){section.append(el('p',roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
   const select=choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])

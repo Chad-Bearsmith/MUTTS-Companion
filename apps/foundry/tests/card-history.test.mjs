@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {historyEntry,registerCardHistory} from '../src/card-history.js'
+import {historyEntry,historyUpdate,selectionId,registerCardHistory} from '../src/card-history.js'
 import {appliedReceipt,commitReceipt} from '../src/card-receipt.js'
 
 test('A private recipient leaves only an application marker on the originating message', t=>{
@@ -15,6 +15,20 @@ test('A private recipient leaves only an application marker on the originating m
   assert.deepEqual(historyEntry(actor,key,record),{key,...record})
   actor.isToken=true
   assert.deepEqual(historyEntry(actor,key,record),{key})
+})
+
+test('Multi-recipient progress indexes only the applied selection without disclosing private identities',async t=>{
+  const saved={canvas:globalThis.canvas,CONST:globalThis.CONST}
+  t.after(()=>Object.assign(globalThis,saved))
+  const doc={uuid:'Actor.private',ownership:{default:0}}
+  const token={uuid:'Scene.scene.Token.sentry',actor:doc,getFlag:()=>undefined}
+  const other={...token,uuid:'Scene.scene.Token.other',actor:{uuid:'Actor.other'}}
+  globalThis.canvas={scene:{tokens:[token,other]}}
+  globalThis.CONST={DOCUMENT_OWNERSHIP_LEVELS:{OWNER:3}}
+  const message={id:'roll',getFlag:(_,flag)=>flag==='selectedRecipients'?selected:undefined}
+  const id=await selectionId(message,token.uuid),selected={[id]:true,[await selectionId(message,other.uuid)]:true}
+  const result=await historyUpdate(doc,'roll_1',{transaction:'receipt',label:'Failed'},message)
+  assert.deepEqual(result.flags.mutts.history.receipt,{key:'roll_1',selectionIds:[id]})
 })
 
 test('An unlinked token does not inherit a completed application from its base Actor',()=>{

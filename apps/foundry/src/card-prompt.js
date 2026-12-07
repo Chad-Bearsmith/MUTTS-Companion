@@ -3,6 +3,12 @@ import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
 const panels=new Map()
 
+// A completed row can still contain Add, receipt disclosure, or optional Flaw controls.
+function hasPending(content){
+  if(content.querySelector('[data-turn-review]'))return !!content.querySelector('[data-turn-pending]')
+  return !!content.querySelector('[data-turn-pending],[data-resolution-pending]:not([data-effect-review])')
+}
+
 async function populate(message,panel){
   const revision=++panel.revision
   if(!message.visible || !message.isContentVisible){panel.dialog.close();return}
@@ -13,18 +19,26 @@ async function populate(message,panel){
   if(content)panel.body.replaceChildren(...content.childNodes)
 }
 
-export async function openCardPrompt(message){
+export async function openCardPrompt(message,automatic=false){
   if(!message.visible || !message.isContentVisible)return
   const previous=panels.get(message.id)
-  if(previous){previous.dialog.focus();return populate(message,previous)}
+  if(previous?.dialog.open){previous.dialog.focus();return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
   const title=roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const dialog=sheetDialog(title),body=el('div')
   const panel={dialog,body,revision:0}
   panels.set(message.id,panel)
+  // Rows can settle from either surface, including Actor updates with no ChatMessage edit.
+  let wasPending=automatic
+  const observer=new globalThis.MutationObserver(()=>{
+    const pending=hasPending(body)
+    if(!pending && wasPending && dialog.open)dialog.close()
+    wasPending=pending
+  })
+  observer.observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-resolution-pending','data-turn-pending']})
   dialog.dataset.muttsCard=message.id
   dialog.append(body)
-  dialog.onclose=()=>{panels.delete(message.id);dialog.remove()}
+  dialog.onclose=()=>{observer.disconnect();if(panels.get(message.id)===panel)panels.delete(message.id);dialog.remove()}
   document.body.append(dialog);dialog.show()
   await populate(message,panel)
 }
@@ -52,6 +66,10 @@ export function addResolutionButton(message,card){
 }
 
 export function registerCardPrompts(){
+  async function openPending(message){
+    const element=await message.renderHTML()
+    if(hasPending(element) && element.querySelector('[data-open-card]'))await openCardPrompt(message,true)
+  }
   const {Hooks,game}=globalThis
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     if(!message.visible || !message.isContentVisible)return
@@ -73,13 +91,12 @@ export function registerCardPrompts(){
     const roll=message.getFlag('mutts','rollCard')
     const gmChoice=roll?.criticalChoiceRequired && (roll.degrees<0 || message.blind) && game.user.isActiveGM
     if(!gmChoice && !(source?source.assignee===game.user.id:message.isAuthor))return
-    const element=await message.renderHTML()
-    if(element.querySelector('[data-open-card]'))await openCardPrompt(message)
+    await openPending(message)
   })
   Hooks.on('updateChatMessage',(message,changes,options)=>{
     const panel=panels.get(message.id)
     if(panel)void populate(message,panel)
-    else if(!options?.muttsRecoveredCritical && message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openCardPrompt(message)
+    else if(!options?.muttsRecoveredCritical && message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openPending(message)
   })
   Hooks.on('updateCombat',(combat,changes)=>{
     if(!changes.flags?.mutts?.effectClock)return

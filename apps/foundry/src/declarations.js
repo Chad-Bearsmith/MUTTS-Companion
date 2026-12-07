@@ -75,6 +75,7 @@ export function rollTiming(parent,entry,roller){
 
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
+  section.dataset.resolutionPending=''
   section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   if(message.isAuthor || globalThis.game.user.isGM){
     section.append(button('Release Skill',async()=>{

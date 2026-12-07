@@ -1,10 +1,7 @@
-import {historyOwner,historyUpdate} from './card-history.js'
+import {historyOwner,historyUpdate,stableId} from './card-history.js'
 import { documentUpdate } from './cleanup.js'
 
-export async function stableId(key){
-  const bytes=await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(key))
-  return Array.from(new Uint8Array(bytes).slice(0,8),n=>n.toString(16).padStart(2,'0')).join('')
-}
+export {stableId} from './card-history.js'
 
 export function appliedReceipt(doc,key){
   const recipient=doc?.getFlag('mutts','cardReceipts')?.[key]?.recipient
@@ -59,7 +56,7 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   const owner=message && historyOwner(doc)
   if(owner)operations.push(documentUpdate(owner,{['flags.mutts.tokenHistory.'+transaction]:{key,...record}}))
   if(message){
-    const history=historyUpdate(doc,key,record,message)
+    const history=await historyUpdate(doc,key,record,message)
     if(message.canUserModify(globalThis.game.user,'update',history)){
       const existing=operations.filter(op=>op.documentName==='ChatMessage' && op.action==='update').flatMap(op=>op.updates).find(u=>u._id===message.id)
       if(existing)existing['flags.mutts.history.'+transaction]=history.flags.mutts.history[transaction]

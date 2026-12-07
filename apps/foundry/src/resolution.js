@@ -1,3 +1,4 @@
+import {selectionId} from './card-history.js'
 import {flawEvents} from './flaw-events.js'
 import {requestResolution,resolutionRecipients} from './recipient-request.js'
 import {appliedReceipt} from './card-receipt.js'
@@ -210,19 +211,32 @@ export function resolutionView(message,roll,scope,open){
   function locked(uuid){
     return history.some(r=>(r.uuid===uuid || r.aliases?.includes(uuid)) && (isManual(r)||groups.some(g=>relevant(g,r))))
   }
+  const selectionIds=new Map()
   function enrolled(uuid){
     if(self)return uuid===roll.roller
     if(locked(uuid) || state.added.has(uuid))return true
     const token=recipients.find(r=>r.doc.uuid===uuid)?.token
-    return !state.excluded.has(uuid) && (requested.includes(token) || (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
+    const selected=message.getFlag('mutts','selectedRecipients')??{}
+    if(state.excluded.has(uuid))return false
+    const shared=selected[selectionIds.get(token)]
+    return requested.includes(token) || (shared ?? (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
   }
   function refresh(){
     recipients=resolutionRecipients(roll,message)
+    const shared=message.getFlag('mutts','selectedRecipients')??{}
+    const selected=Object.keys(shared).filter(id=>shared[id])
+    // Resolve only tokens already visible to this viewer. Unseen selections still keep the card pending.
+    const missing=Object.keys(shared).length ? recipients.filter(r=>r.token && !selectionIds.has(r.token)) : []
+    if(missing.length){
+      for(const {token} of missing)selectionIds.set(token,null)
+      Promise.all(missing.map(async({token})=>selectionIds.set(token,await selectionId(message,token)))).then(refresh)
+    }
     history=applicationHistory(message,recipients)
     requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
     for(const record of history){
-      if(!record.uuid && record.info?.token){
-        const matches=recipients.filter(r=>(record.info.tokens??[record.info.token]).includes(r.token))
+      if(!record.uuid && (record.info?.token || record.info?.selectionIds?.length)){
+        const matches=recipients.filter(r=>(record.info.tokens??[record.info.token]).includes(r.token) || record.info.selectionIds?.includes(selectionIds.get(r.token)))
+        record.name??=matches[0]?.label
         record.uuid=matches[0]?.doc.uuid
         record.aliases=matches.map(r=>r.doc.uuid)
       }
@@ -232,9 +246,15 @@ export function resolutionView(message,roll,scope,open){
       const records=history.filter(r=>relevant(g,r))
       const added=recipients.filter(r=>enrolled(r.doc.uuid))
       const pending=added.filter(r=>!records.some(record=>(record.uuid===r.doc.uuid || record.aliases?.includes(r.doc.uuid))))
-      const done=records.length>0&&!pending.length
+      const covered=new Set(added.filter(r=>!pending.includes(r)).map(r=>selectionIds.get(r.token)))
+      // Private Actor receipts take precedence for display. The public index carries selection IDs.
+      for(const receipt of Object.values(message.getFlag('mutts','history')??{})){
+        if(relevant(g,receipt))for(const id of receipt.selectionIds??[])covered.add(id)
+      }
+      const outstanding=selected.some(id=>!covered.has(id))
+      const done=records.length>0 && !pending.length && !outstanding
       const names=[...new Set(records.map(r=>r.name).filter(Boolean))]
-      g.update(done,records.length?(records.every(r=>r.info?.label==='Failed')?'Failed':'Resolved')+(names.length?' · '+names.join(', '):'')+(pending.length?' · '+pending.length+' Pending':''):added.length?added.length+' Recipient'+(added.length===1?'':'s'):'')
+      g.update(done,records.length?(records.every(r=>r.info?.label==='Failed')?'Failed':'Resolved')+(names.length?' · '+names.join(', '):'')+(pending.length?' · '+pending.length+' Pending':outstanding?' · Awaiting Other Recipients':''):added.length?added.length+' Recipient'+(added.length===1?'':'s'):'')
       g.node.classList.toggle('mc-with-recipients',names.length>0)
       const signature=JSON.stringify([added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed)]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
       if(g.signature!==signature){
@@ -297,19 +317,29 @@ export function resolutionView(message,roll,scope,open){
     const apply=button('Apply Selection',async()=>{
       refresh()
       const rows=visibleRows().filter(r=>edits.has(r.doc.uuid) && !locked(r.doc.uuid))
-      const withdrawals={}
+      const changes={}
+      const shared=message.isAuthor || globalThis.game.user.isGM
       for(const {doc,token} of rows){
-        if(edits.get(doc.uuid) || (!message.isAuthor && !globalThis.game.user.isGM))continue
+        if(!shared || !token)continue
+        const id=await selectionId(message,token)
+        selectionIds.set(token,id)
+        const checked=edits.get(doc.uuid)
+        // A delayed Skill can have preselected tokens outside the shared checklist.
+        const keep=checked || roll.delay?.tokens?.includes(token)
+        changes['flags.mutts.selectedRecipients.'+(keep?id:'-='+id)]=keep?checked:null
+        if(checked)continue
         for(const [key,value] of Object.entries(message.getFlag('mutts','requestedTokens')??{})){
-          if(token===value)withdrawals['flags.mutts.requestedTokens.-='+key]=null
+          if(token===value)changes['flags.mutts.requestedTokens.-='+key]=null
         }
       }
-      if(Object.keys(withdrawals).length)await message.update(withdrawals)
-      for(const {doc} of rows){
-        const id=doc.uuid
-        if(edits.get(id)){state.added.add(id);state.excluded.delete(id)}
-        else {
-          state.added.delete(id);state.excluded.add(id)
+      if(Object.keys(changes).length)await message.update(changes)
+      for(const {doc,token} of rows){
+        const id=doc.uuid,checked=edits.get(id)
+        if(!token || !shared){
+          if(checked){state.added.add(id);state.excluded.delete(id)}
+          else{state.added.delete(id);state.excluded.add(id)}
+        }
+        if(!checked){
           for(const group of groups)state.drafts.delete(group.key+'/'+id)
         }
       }

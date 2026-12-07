@@ -1,5 +1,5 @@
 // Combat Rules → Action Points, Independent Tags, and Basics & Dice Rules → Criticals.
-import {cardRow,receiptLine} from './card-row.js'
+import {cardRow,receiptLine,recordedOnCard} from './card-row.js'
 import {button, choose, el} from './controls.js'
 import {commitReceipt, stableId} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
@@ -124,7 +124,7 @@ export function paymentView(message,roll){
   node.dataset.paymentReview=''
   let preferred,previous
   function refresh(){
-    const settled=root?.getFlag('mutts','appliedCards')?.[key]
+    const settled=root?.getFlag('mutts','appliedCards')?.[key] || recordedOnCard(message,key)
     const choices=roll.payment.innate || settled || !user?.isOwner || !root?.isOwner?[]:paymentChoices(user,roll)
     const signature=JSON.stringify([settled,choices.map(c=>[c.id,c.label,c.disabled])])
     if(signature===previous)return
@@ -132,7 +132,7 @@ export function paymentView(message,roll){
     area.replaceChildren()
     update(settled||roll.payment.innate,settled?'Applied':roll.payment.innate?'Innate · 0 AP':roll.payment.amount==null?'Review Cost':roll.payment.amount+' AP')
     if(roll.payment.innate || settled){
-      if(settled && root.isOwner)area.append(receiptLine(root,key,settled))
+      if(settled && root?.isOwner)area.append(receiptLine(root,key,settled))
       else area.append(el('span',roll.payment.innate?'Innate Reaction · 0 AP':'Applied'))
       return
     }

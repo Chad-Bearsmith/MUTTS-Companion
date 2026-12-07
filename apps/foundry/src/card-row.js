@@ -15,6 +15,7 @@ export function cardRow(key,label,applied,status='',pendingOpen=true){
       choices.set(key,{done,open:node.open})
     }
     prior=done
+    node.toggleAttribute('data-resolution-pending',!done)
     node.classList.toggle('mc-applied',done)
     badge.textContent=done?'✓ '+(hint||'Applied'):hint
   }
@@ -26,6 +27,10 @@ export function cardRow(key,label,applied,status='',pendingOpen=true){
   if(applied!==undefined)update(applied,status)
   else node.open=pendingOpen
   return {node,body,update,setOpen}
+}
+
+export function recordedOnCard(message,key){
+  return Object.values(message.getFlag('mutts','history')??{}).some(entry=>entry.key===key)
 }
 
 export function receiptInfo(doc,key){
