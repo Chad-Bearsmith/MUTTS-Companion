@@ -30,25 +30,6 @@ import { CharacterChangedError } from '../storage/characters'
 import { alphabetical } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
 
-function tagVariables({ variables }: ManualTag) {
-  return variables.map(({ name, value }) => `${name} = ${value || '—'}`).join(', ')
-}
-
-function TagDetails({ tags, label }: { tags: ManualTag[]; label: string }) {
-  if (!tags.length) return null
-  return (
-    <ul className="skill-tag-details" aria-label={label}>
-      {tags.map((tag) => (
-        <li key={tag.id}>
-          <p><strong>{tagLabel(tag)}</strong>{tag.variables.length > 0 && ` · ${tagVariables(tag)}`}</p>
-          {tag.category && <p className="sheet-note">{tag.category}</p>}
-          {tag.reference && <p className="sheet-description">{tag.reference.snapshot.description}</p>}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, children }: {
   entry: Skill | Flaw
   label: string
