@@ -49,7 +49,7 @@ function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, c
           <span>{entry.name}</span>
           {condition && <small className="passive-condition" id={conditionId}>{condition}</small>}
           <span className="tag-chips">
-            {'function' in entry && <small className="function-tag">[{entry.function}]</small>}
+            <small className="function-tag">[{'function' in entry ? entry.function : 'Flaw'}]</small>
             {tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
           </span>
         </span>
@@ -289,13 +289,12 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
               </div>}
               <div className="skill-facts">
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
-                  function: (label) => <p>{label ?? 'Function'} <strong>Flaw</strong></p>,
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
                   magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,
                   description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
                   tags: () => !flaw.bane && <p>No Bane Tag entered.</p>,
                 }} defaults={(draw) => <>
-                  <div className="skill-fact-line">{draw('function')}{draw('points')}{draw('magnitude')}</div>
+                  <div className="skill-fact-line">{draw('points')}{draw('magnitude')}</div>
                   {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
                   {draw('description')}{draw('tags')}
                 </>} />
