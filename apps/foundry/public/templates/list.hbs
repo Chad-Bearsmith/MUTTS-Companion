@@ -43,7 +43,9 @@
       </div>
       <div class="skill-info" data-detail="{{id}}" hidden>
         {{#if description}}<p>{{description}}</p>{{/if}}
-        <div class="skill-facts">{{#each facts}}<span><small>{{label}}</small>{{value}}</span>{{/each}}
+        <div class="skill-facts">
+            <span><small>Build Points</small>{{points}}</span>
+            <span><small>{{label}}</small>{{value}}</span>
           <button type="button" class="skill-edit" data-open="{{id}}"><span aria-hidden="true">✎</span>{{../openLabel}}</button>
         </div>
         {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}
