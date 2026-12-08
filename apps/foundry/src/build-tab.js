@@ -25,7 +25,9 @@ export function actorBuild(view,editable) {
   const pools=b ? [
     pool('Universal',b.universal,b.caps.universal),
     ...['expertise','defend','general'].filter(k=>b.caps[k]).map(k=>
-      pool(k[0].toUpperCase()+k.slice(1),b.pools.spent[k],b.pools.spent[k]+b.pools.remaining[k])),
+      pool(k[0].toUpperCase()+k.slice(1),
+        b.pools.spent[k]+(k==='general'?b.pools.uncovered:0),
+        b.caps[k])),
     {
        ...pool('Flaw BP',b.pools.spent.flaws+b.pools.remaining.flaws,b.caps.flaws),
        left:b.pools.remaining.flaws,
