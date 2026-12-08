@@ -54,3 +54,17 @@
   border-top:1px solid var(--line);
   color:var(--accent);
 }
+
+.mutts-desk .budget-figure .budget-input {
+  width:5ch;
+  max-width:100%;
+  padding:1px 4px;
+  font:600 26px/1.15 Georgia,serif;
+  color:var(--ink);
+  text-align:center;
+  appearance:textfield;
+}
+
+.mutts-desk .budget-input::-webkit-inner-spin-button {
+  appearance:none;
+}
