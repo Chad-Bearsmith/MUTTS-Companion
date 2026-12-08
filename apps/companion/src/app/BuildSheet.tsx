@@ -593,7 +593,11 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     } finally { setSaving(false) }
   }
   const enemy = isEnemy(sheet.sheetType)
-  const marks = pendingImprovements(sheet, playDraft).filter(mark => !independent || mark.owner === independent.id)
+  const marks = pendingImprovements(sheet, playDraft).filter(mark =>
+    !independent ||
+    mark.owner === independent.id ||
+    (!mark.owner && mark.skillId === independent.id)
+  )
   const matches = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase())
   const visibleSkills = skills.filter(skill => names.editingId === skill.id || (matches(skill.name) && (!functionFilter || skill.function === functionFilter)))
   const visibleFlaws = flaws.filter(flaw => names.editingId === flaw.id || matches(flaw.name))
