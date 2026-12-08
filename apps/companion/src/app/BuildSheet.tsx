@@ -753,6 +753,9 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
               const sheetType = sheetTypes.get(event.target.value)
               if (sheetType) next.sheetType = sheetType
               else delete next.sheetType
+              if (isEnemy(sheetType) && !next.enemyProfile) {
+                next.enemyProfile = { tier: 'Basic', threat: 'Foe' }
+              }
               setSheet(next)
             }}>
               {[...sheetTypes].map(([key, type]) => <option key={key} value={key}>
