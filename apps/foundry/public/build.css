@@ -46,3 +46,11 @@
 
 .mutts-desk .build-study input::placeholder {color:var(--muted);opacity:1}
 .build-entry .entry-name .mutts-tag-row {display:flex;margin-top:2px}
+
+.mutts-desk .build-budget [data-build-status]:not(:empty) {
+  display:block;
+  margin-top:8px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+  color:var(--accent);
+}
