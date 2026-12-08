@@ -373,3 +373,5 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
   .linked-origin {gap:.25rem}
   .linked-facts .unlink-tag {padding-inline:.3rem}
 }
+
+.sheet-note.budget-warning {color:var(--accent)}
