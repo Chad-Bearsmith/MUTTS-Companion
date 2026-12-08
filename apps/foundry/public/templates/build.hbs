@@ -3,7 +3,21 @@
   <section class="build-budget"><div class="build-cap"><h3>BP Budget</h3>
     {{#each selectors}}<select aria-label="{{label}}" data-build-path="{{path}}" {{#unless ../editable}}disabled{{/unless}}>{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{text}}</option>{{/each}}</select>{{/each}}
     {{#if independent}}<button type="button" data-edit-root>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}</div>
-    <div class="build-pools">{{#each pools}}<div><small>{{name}}</small><div class="budget-figure"><strong>{{left}}</strong> {{caption}}</div>{{#if meter}}<progress max="{{max}}" value="{{spent}}"></progress><small>{{spent}} / {{cap}} BP {{#if earned}}earned{{else}}used{{/if}}</small>{{/if}}</div>{{else}}<small>No calculated budget for this selection.</small>{{/each}}</div>
+    <div class="build-pools">{{#each pools}}<div><small>{{name}}</small><div class="budget-figure">{{#if path}}
+  {{#if ../editable}}
+    <input type="number" min="0" step="1"
+      class="budget-input"
+      aria-label="{{name}}"
+      data-build-path="{{path}}"
+      value="{{inputValue}}"
+      placeholder="—">
+  {{else}}
+    <strong>{{left}}</strong>
+  {{/if}}
+{{else}}
+  <strong>{{left}}</strong>
+{{/if}}
+{{caption}}</div>{{#if meter}}<progress max="{{max}}" value="{{spent}}"></progress><small>{{spent}} / {{cap}} BP {{#if earned}}earned{{else}}used{{/if}}</small>{{/if}}</div>{{else}}<small>No calculated budget for this selection.</small>{{/each}}</div>
     <small data-build-status role="status">{{#if over}}{{over}} BP over budget{{/if}}</small>
   </section>
   <section class="build-universals"><div class="build-cap"><h3>Universal Skills</h3></div>
