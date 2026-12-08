@@ -708,21 +708,25 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           })} />,
         universal: (nativeFields) => independent && entity ? (
           <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
-            <div className="panel sheet-fields">
-              <h3>Health</h3>
-              <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
-              <p className="sheet-note">Health comes from the parent Build.</p>
-            </div>
-            <div className="panel sheet-fields">
-              <h3>Independent</h3>
-              <PointField label="Creation Flaw BP" value={entity.flawAllowance} onChange={(flawAllowance) =>
-                updateEntity({ ...entity, flawAllowance })
-              } />
-              {independent.tags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">
-                {orderedTags(independent.tags, categoryOrder.Independent).map(tagLabel).join(' ')}
-              </p>}
-            </div>
-          </section>
+  <div className="panel sheet-fields">
+    <h3>Health</h3>
+    <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
+    <PointField label="Build Points" value={independent.buildPoints}
+      onChange={(buildPoints) => setSheet({
+        ...sheet,
+        skills: updateEntry(sheet.skills, { ...independent, buildPoints })
+      })}
+    />
+  </div>
+  <div className="panel sheet-fields">
+    <h3>Independent</h3>
+    <p>Subordinate BP <strong>{entity.skills.reduce((sum, skill) => sum + (skill.buildPoints ?? 0), 0)}</strong></p>
+    <p>Flaw Points <strong>{entity.flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0)}</strong></p>
+    <PointField label="Creation Flaw BP" value={entity.flawAllowance}
+      onChange={(flawAllowance) => updateEntity({ ...entity, flawAllowance })}
+    />
+  </div>
+</section>
         ) : (
           <>
             <section className="panel sheet-fields" aria-labelledby="universal-edit">
