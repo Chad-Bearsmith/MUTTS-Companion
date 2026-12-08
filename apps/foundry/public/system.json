@@ -2,7 +2,7 @@
   "id": "mutts",
   "title": "MUTTS",
   "description": "Modular Universal Tag-based Tabletop System",
-  "version": "0.15.109",
+  "version": "0.15.110",
   "authors": [{"name": "Chad Bearsmith"}],
   "compatibility": {"minimum": "14", "verified": "14.370", "maximum": "14"},
   "primaryTokenAttribute": "damageValue",
@@ -15,6 +15,6 @@
   },
   "languages": [{"lang": "en", "name": "English", "path": "en.json"}],
   "manifest": "https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/public/system.json",
-  "download": "https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/releases/mutts-0.15.109.zip",
+  "download": "https://raw.githubusercontent.com/Chad-Bearsmith/MUTTS-Companion/main/apps/foundry/releases/mutts-0.15.110.zip",
   "url": "https://github.com/Chad-Bearsmith/MUTTS-Companion"
 }
