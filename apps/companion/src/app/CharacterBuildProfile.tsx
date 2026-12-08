@@ -28,7 +28,7 @@ export function CharacterBuildProfile({ sheet, settings, onChange }: {
           {label && <h3>{label}</h3>}
           {/* Character Creation Packages → Flexible Basic Package and Well-Rounded Basic Package. */}
           <BudgetPools budget={budget} />
-          {budget.overBudget > 0 && <p className="sheet-note">
+          {budget.overBudget > 0 && <p className="sheet-note budget-warning">
             {budget.overBudget} BP over budget
           </p>}
         </>
