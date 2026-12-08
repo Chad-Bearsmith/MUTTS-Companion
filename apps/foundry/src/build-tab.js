@@ -22,8 +22,17 @@ export function actorBuild(view,editable) {
     selector('Threat','sheet.enemyProfile.threat',enemyThreats,sheet.enemyProfile?.threat ?? 'Foe'),
   ] : [selector('Creation Package','sheet.creationPackage',['',...creationPackages],sheet.creationPackage)]
   const b=view.budget
-  const pools=b ? [pool('Universal',b.universal,b.caps.universal),...['expertise','defend','general','flaws'].filter(k=>b.caps[k]).map(k=>
-    pool(k==='flaws'?'Earned Flaw':k[0].toUpperCase()+k.slice(1),b.pools.spent[k],b.pools.spent[k]+b.pools.remaining[k]))] : []
+  const pools=b ? [
+    pool('Universal',b.universal,b.caps.universal),
+    ...['expertise','defend','general'].filter(k=>b.caps[k]).map(k=>
+      pool(k[0].toUpperCase()+k.slice(1),b.pools.spent[k],b.pools.spent[k]+b.pools.remaining[k])),
+    {
+       ...pool('Flaw BP',b.pools.spent.flaws+b.pools.remaining.flaws,b.caps.flaws),
+       left:b.pools.remaining.flaws,
+      caption:'available',
+      earned:true
+    }
+  ] : []
   const skills=view.universals.map(stat=>{
     const mark=play.root.improvement.find(m=>m.skillId===stat.id)
     return {...stat,rollId:stat.id,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
