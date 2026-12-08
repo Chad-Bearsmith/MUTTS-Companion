@@ -326,11 +326,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           </div>
           {independent && <PlayCounters trackers={play.root.trackers.filter(tracker => tracker.automatic && tracker.skillId === independent.id)} edit={editParent} />}
         </section>,
-        stamina: (label) => independent ? <section className="panel sheet-fields" aria-label="Independent Skill details">
-          <h3>Independent</h3>
-          <p>Creation Flaw BP <strong>{entity?.flawAllowance ?? '—'}</strong></p>
-          {independentTags.length > 0 && <p className="sheet-description" aria-label="Independent Tags">{independentTags.map(tagLabel).join(' ')}</p>}
-        </section> : <section className="panel sheet-fields universal-value">
+       stamina: (label) => independent ? null : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
             {!enemy && <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />}
             <UniversalHeading name={label ?? 'Stamina'} base={displayStamina} value={shownStamina} />
