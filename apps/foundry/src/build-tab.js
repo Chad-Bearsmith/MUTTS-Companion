@@ -4,7 +4,7 @@ import { confirmPrompt } from './controls.js'
 import { setImprovement } from './play.js'
 
 function pool(name,spent,cap) {
-  return {name,spent,cap,max:Math.max(1,cap),left:Math.max(0,cap-spent),caption:'left',meter:true}
+  return {name,spent,cap,max:Math.max(1,cap),left:Math.abs(cap-spent),caption:spent>cap?'over':'left',meter:true}
 }
 function selector(label,path,choices,current) {
   return {label,path,options:choices.map(value=>({value,text:value || 'No package selected',selected:value===(current ?? '')}))}
