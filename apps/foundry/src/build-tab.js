@@ -45,10 +45,12 @@ export function actorBuild(view,editable) {
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
   const invested=entry.entity?.skills.reduce((n,s)=>n+(s.buildPoints ?? 0),0) ?? 0
+  const flawPoints=entry.entity?.flaws.reduce((n,f)=>n+(f.flawPoints ?? 0),0) ?? 0
   return overview('Independent Build',editable,cards,state,[{...parentCard,...health,rollId:health.id,id:entry.id,markName:entry.name,icon:'health',
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:invested,caption:'BP invested'},
-    {name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
+{name:'Flaw Points',left:flawPoints,caption:'FP invested'},
+{name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
   ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
 }
 
