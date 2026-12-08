@@ -116,3 +116,13 @@
   }
   :is(.mutts-desk, dialog.mutts-prompt) input[type=checkbox]:is(:checked, :indeterminate)::after { content: none !important; }
 }
+
+dialog.mutts-prompt .tag-declarations > label {
+  display:flex;
+  flex-direction:row-reverse;
+  justify-content:flex-end;
+  align-items:center;
+  gap:8px;
+  margin:6px 0;
+  cursor:pointer;
+}
