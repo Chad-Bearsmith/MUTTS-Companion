@@ -24,7 +24,9 @@ export function ignorePenalty(entry,omitted){
 export function tagChoices(parent,entry,omitted,onChange){
   const versatile=hasRule(entry,'unique.versatile'),ignore=hasRule(entry,'unique.ignore')
   if(!versatile&&!ignore)return
-  const section=el('details');section.append(el('summary','Declare Tags for This Roll'))
+  const section=el('details')
+  section.className='tag-declarations'
+  section.append(el('summary','Declare Tags for This Roll'))
   for(const tag of entry.tags){
     if(['unique.ignore','unique.versatile'].includes(tagId(tag)) || (tag.category==='Restriction'?!ignore:!versatile))continue
     const box=field(section,tagDisplayName(tag),true,'checkbox');box.checked=true
