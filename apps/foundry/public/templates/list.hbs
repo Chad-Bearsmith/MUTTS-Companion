@@ -46,6 +46,9 @@
         <div class="skill-facts">
             <span><small>Build Points</small>{{points}}</span>
             <span><small>{{label}}</small>{{value}}</span>
+          {{#if passive}}
+  <span><small>Remainder BP</small>{{remainder}}</span>
+{{/if}}
           <button type="button" class="skill-edit" data-open="{{id}}"><span aria-hidden="true">✎</span>{{../openLabel}}</button>
         </div>
         {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}
