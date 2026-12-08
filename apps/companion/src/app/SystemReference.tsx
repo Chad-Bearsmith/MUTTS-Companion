@@ -71,12 +71,11 @@ export function TagLibrary({ entry, params }: { entry?: string; params?: URLSear
     </>}>
       <p>{tag.ruleText ?? tag.summary}</p>
       {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
+      <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
       {manifest.sections?.[tag.section] && <ReferenceEntry id={tag.id + '-rules'} view={view} summary="Category Rules">
         <p className="sheet-description">{manifest.sections[tag.section]}</p>
       </ReferenceEntry>}
       <ReferenceParameters parameters={tag.parameters} />
-      <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
-      <p className="sheet-note">Source section · {tag.section}</p>
     </ReferenceEntry>
   }
 
