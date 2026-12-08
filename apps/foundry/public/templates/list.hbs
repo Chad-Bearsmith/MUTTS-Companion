@@ -39,7 +39,7 @@
         <button type="button" class="disclose" data-expand="{{id}}" aria-expanded="false"><i data-icon="chevron"></i><span><span class="skill-name">{{name}}</span>
         {{> mutts-tags}}</span></button>
         <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
-        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button><button type="button" class="minor" data-place="{{id}}" title="Place Token at View Center">Scene</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
+        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
       </div>
       <div class="skill-info" data-detail="{{id}}" hidden>
         {{#if description}}<p>{{description}}</p>{{/if}}
