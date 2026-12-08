@@ -375,3 +375,27 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 }
 
 .sheet-note.budget-warning {color:var(--accent)}
+
+.skill-heading-card.has-open-link {
+  position:relative;
+}
+
+.skill-heading-card.has-open-link summary:has(.entry-title) {
+  grid-template-columns:12px minmax(0,1fr) 3.5rem 3.5rem;
+  min-height:calc(44px + 1.1rem);
+}
+
+.skill-heading-card.has-open-link .entry-stat {
+  grid-column:4;
+}
+
+.skill-heading-card > .independent-open {
+  position:absolute;
+  top:.55rem;
+  right:4.4rem;
+  width:3.5rem;
+  min-height:44px;
+  box-sizing:border-box;
+  padding:.3rem;
+  font-size:.8rem;
+}
