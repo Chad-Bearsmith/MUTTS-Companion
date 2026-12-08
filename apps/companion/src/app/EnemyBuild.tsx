@@ -24,7 +24,7 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
         budget: (label) => summary ? <>
           {label && <h3>{label}</h3>}
           <BudgetPools budget={summary} />
-          {summary.overBudget > 0 && <p className="sheet-note">
+          {summary.overBudget > 0 && <p className="sheet-note budget-warning">
             {summary.overBudget} BP over budget
           </p>}
         </> : <p className="sheet-note">The rulebook leaves this tier’s Build Points open. Enter your GM’s values in the sheet.</p>,
