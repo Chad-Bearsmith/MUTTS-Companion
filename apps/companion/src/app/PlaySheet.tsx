@@ -30,7 +30,7 @@ import { CharacterChangedError } from '../storage/characters'
 import { alphabetical } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
 
-function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, children }: {
+function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, openHref, children }: {
   entry: Skill | Flaw
   label: string
   condition?: string
@@ -38,10 +38,11 @@ function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, c
   stat: number | null
   statLabel: string
   mark?: ReactNode
+  openHref?: string
   children: ReactNode
 }) {
   const conditionId = condition ? 'condition-' + entry.id : undefined
-  return <div className="skill-heading skill-heading-card">
+  return <div className={`skill-heading skill-heading-card${openHref ? ' has-open-link' : ''}`}>
     {mark}
     <details className="sheet-item" id={'play-entry-' + entry.id}>
       <summary aria-describedby={conditionId} aria-label={label}>
@@ -57,6 +58,11 @@ function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, c
       </summary>
       <div className="compact-skill-body">{children}</div>
     </details>
+    {openHref && <a
+  className="secondary-button action-link independent-open"
+  href={openHref}
+  aria-label={`Open ${entry.name} Sheet`}
+>Open</a>}
   </div>
 }
 
@@ -245,6 +251,9 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
+                      openHref={skill.function === 'Independent'
+  ? `${path ?? '#/character/' + character.id}/independent/${skill.id}`
+  : undefined}
                       mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
                       <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={path + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
@@ -256,11 +265,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                         {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
                       </div>
                     </PlayEntryCard>
-                    {skill.function === 'Independent' && (
-                      <a className="secondary-button action-link independent-link" href={`${path ?? '#/character/' + character.id}/independent/${skill.id}`}>
-                        Open {skill.name} Sheet
-                      </a>
-                    )}
                   </div>
                 )
               })}
