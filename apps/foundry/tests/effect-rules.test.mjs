@@ -13,6 +13,8 @@ test('Move converts Final DoS to Combat Zones before Immobile prevents the attem
   assert.deepEqual(movement(26,1,4),{max:2,prevented:1,moved:0})
   assert.deepEqual(movement(26,3,0),{max:2})
   assert.deepEqual(movement(-1,0,2),{max:0,prevented:0,moved:0})
+  assert.deepEqual(movement(150,6,5),{max:6,prevented:5,moved:1})
+  assert.deepEqual(movement(200,8,4),{max:8,prevented:4,moved:4})
 })
 test('Inactivate freezes a matching Boon on receipt and excludes inactive blockers',()=>{
   const ward=condition('Boon','z','Z','Ward'),block=condition('Bane','inactivate-x','Inactivate X','Ward')
