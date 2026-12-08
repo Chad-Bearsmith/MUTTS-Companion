@@ -2,6 +2,7 @@ import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/s
 import { alphabetical } from './skill-tags.js'
 import { confirmPrompt } from './controls.js'
 import { setImprovement } from './play.js'
+import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 
 function pool(name,spent,cap) {
   return {name,spent,cap,max:Math.max(1,cap),left:Math.abs(cap-spent),caption:spent>cap?'over':'left',meter:true}
@@ -50,7 +51,13 @@ export function independentBuild(entry,health,parentCard,cards,state,editable) {
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:invested,caption:'BP invested'},
 {name:'Flaw Points',left:flawPoints,caption:'FP invested'},
-{name:'Creation Flaw BP',left:entry.entity?.flawAllowance ?? '—',caption:'BP'},
+{
+  name:'Creation Flaw BP',
+  left:entry.entity?.flawAllowance ?? '—',
+  caption:'BP',
+  path:'entry.entity.flawAllowance',
+  inputValue:entry.entity?.flawAllowance ?? ''
+},
   ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
 }
 
@@ -125,6 +132,11 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
         if(!doc.isOwner) throw new Error('An owner or GM must edit this build.')
         const stored=JSON.parse(doc.system.portable)
         if(path.startsWith('sheet.enemyProfile.')) stored.sheet.enemyProfile ??= {tier:'Basic',threat:'Foe'}
+        if(path==='entry.entity.flawAllowance') {
+  if(stored.entry?.function!=='Independent')
+    throw new Error('Only Independent Skills have Creation Flaw BP.')
+  stored.entry.entity ??= emptyIndependentBuild()
+}
         const parts=path.split('.'),leaf=parts.pop()
         const parent=parts.reduce((o,key)=>o[key],stored)
         if(String(parent[leaf] ?? '')!==previous && String(parent[leaf] ?? '')!==String(value ?? '')) throw new Error('This field changed. Review its current value before editing again.')
