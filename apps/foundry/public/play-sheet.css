@@ -137,3 +137,9 @@
 dialog.mutts-downtime .rest-participant {padding:5px 0;border-bottom:1px solid var(--line)}
 dialog.mutts-downtime .rest-participant .pool {border:0;padding:0;font-weight:650}
 dialog.mutts-downtime {border-top:3px solid var(--accent)}
+
+.mutts-desk .universals > .place-token {
+  align-self:center;
+  flex:none;
+  white-space:nowrap;
+}
