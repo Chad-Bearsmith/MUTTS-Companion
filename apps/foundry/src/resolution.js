@@ -93,7 +93,7 @@ function proposalForm({roll,effect,index,row,uuid,draft,scope,open,isAdded,messa
     let move
     if(movingTo)move=moveTo(startZone(),endZone(),immobile?.value??0)
     if(attempted && result){
-      const max=Math.min(4,movement(result.degrees,0,0).max)
+      const max=movement(result.degrees,0,0).max
       const choices=Array.from({length:max+1},(_,i)=>[String(i),String(i)])
       options(attempted,[['','Choose Distance'],...choices])
       if(draft.attempted!=null && choices.some(([v])=>v===draft.attempted))attempted.value=draft.attempted
