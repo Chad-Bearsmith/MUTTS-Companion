@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 23,
-  "rulesRevision": "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
+  "edition": 24,
+  "rulesRevision": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
   "chapters": [
     {
       "id": "introduction",
@@ -85,7 +85,7 @@
       "id": "damage-defeat",
       "parent": "combat-rules",
       "title": "Damage & Defeat",
-      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may roll your Stamina Skill to determine Action Points and resume your turn as usual.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is reduced to 0.\n\n• An effect removes the Defeated condition.\n\n> (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition.\n\n> (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success.\n\n> You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat.\n\n> You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat. And they can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene. See Scenes & Downtime.\n\n**• Restricted [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill with Restriction Tags limiting its activity is also able to reduce their Damage Value to 0 at the end of any non-combat scene, but only with consideration of those limitations. See Scenes & Downtime.\n\n**• [Recover] Skills:** [Recover] Skills are able to reduce Damage Values to 0, if given enough time. You may allow a character with a [Recover] Skill to reduce the Damage Value of all eligible targets of that Skill to 0 as a Downtime Activity.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill.\n\n**• Restricted [Recover] Skills:** [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time and consideration of those limitations. You may allow a character with a [Recover] Skill to reduce the Damage Value of one (or more) eligible target(s) of that Skill to 0 as a Downtime Activity, but only with consideration of those limitations.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags."
+      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may roll your Stamina Skill to determine Action Points and resume your turn as usual.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is reduced to 0.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success. You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat. You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat. And they can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene. See Scenes & Downtime.\n\n**• Restricted [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill with Restriction Tags limiting its activity is also able to reduce their Damage Value to 0 at the end of any non-combat scene, but only with consideration of those limitations. See Scenes & Downtime.\n\n**• [Recover] Skills:** [Recover] Skills are able to reduce Damage Values to 0, if given enough time. You may allow a character with a [Recover] Skill to reduce the Damage Value of all eligible targets of that Skill to 0 as a Downtime Activity.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill.\n\n**• Restricted [Recover] Skills:** [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time and consideration of those limitations. You may allow a character with a [Recover] Skill to reduce the Damage Value of one (or more) eligible target(s) of that Skill to 0 as a Downtime Activity, but only with consideration of those limitations.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags."
     },
     {
       "id": "enemy-rules",
@@ -183,9 +183,8 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "An [Independent] Skill with this Tag doesn’t Rest. Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated. It doesn't gain Fatigue from Going Without Rest.",
-        "section": "Independent Tags",
-        "decisionNote": "Designer ruling R21 confirms that Reset at combat end also clears Defeated."
+        "ruleText": "An [Independent] Skill with this Tag doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest. It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene.",
+        "section": "Independent Tags"
       }
     },
     "flaw.permanent": {
@@ -207,8 +206,7 @@
         },
         "parameters": [],
         "ruleText": "A Flaw with this Tag prevents the Static Magnitude of its applied Bane from being reduced, for any reason. If a Bane doesn't use its Static Magnitude to determine its results, such as Compel X or Misfortune, the Static Magnitude of this Flaw must be equal to the Flaw Point cost of that Bane Tag. Incompatible with [Amplify Fatigue] and [Hinder Initiative].",
-        "section": "Flaw Tags → Flaw Tags",
-        "decisionNote": "Designer ruling R22 removes Blind from the example of Banes whose results do not depend on Magnitude."
+        "section": "Flaw Tags → Flaw Tags"
       }
     },
     "function.independent": {
@@ -542,7 +540,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "An [Independent] Skill with this Tag can be deployed or removed from combat during your turn as a free action. You must declare whether this [Independent] Skill is deployed with you whenever you deploy into a Combat Zone. An [Independent] Skill with this Tag can’t act or be targeted while it is removed from combat. While removed from combat, all effects on the [Independent] Skill are suspended, unless otherwise noted. These effects resume as usual when it's deployed again. This Skill doesn’t create a trigger event when you deploy it or remove it from combat.",
+        "ruleText": "An [Independent] Skill with this Tag can be deployed or removed from combat during your turn as a free action. You must declare whether this [Independent] Skill is deployed with you whenever you deploy into a Combat Zone. An [Independent] Skill with this Tag can’t act or be targeted while it is removed from combat. While removed from combat, all effects on the [Independent] Skill are temporarily suspended. This Skill doesn’t create a trigger event when you deploy it or remove it from combat.",
         "section": "Independent Tags"
       }
     },
@@ -567,29 +565,243 @@
         "ruleText": "An [Independent] [Reset] [Summon] Skill with this Tag reduces its Damage Value to 0 and removes the Defeated condition whenever it’s deployed, regardless of any effects that would prevent it from doing so.",
         "section": "Independent Tags"
       }
+    },
+    "unique.ignore": {
+      "file": "tags/unique.json",
+      "definition": {
+        "id": "unique.ignore",
+        "label": "Ignore",
+        "category": "Unique",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": 25,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A Skill with this Tag may choose to ignore any of its Restriction Tags when using the Skill. Which Restriction Tags to ignore must be declared before rolling. When ignoring a Restriction Tag you treat it as if it’s temporarily removed from the Skill and you incur a Skill Total Penalty equal to the cost of the Restriction Tag. This Skill Total Penalty is always applied separately from, and in addition to, any other Skill Total Penalty. Incompatible with [Automatic].",
+        "section": "Unique Tags"
+      }
+    },
+    "restriction.automatic": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.automatic",
+        "label": "Automatic",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": -10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection when a selection is required for the use of the Skill. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-failure": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-failure",
+        "label": "If Failure",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": -10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event failed to resolve due to negative Final Degrees of Success, or for any other reason.",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-initial-failure": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-initial-failure",
+        "label": "If Initial Failure",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": -5,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event had at least -1 initial Degrees of Failure, before being resolved.",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-success": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-success",
+        "label": "If Success",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": -10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success.",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "flaw.under-n-10-wounded": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.under-n-10-wounded",
+        "label": "Under (N×10)% Wounded",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "-((10-N)×10)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Not Wounded].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
     }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a",
-    "to": "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
+    "from": "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
+    "to": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
     "changes": [
       {
         "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Action Points & Independent Skills:",
-        "summary": "Added “When an [Independent] Skill is Defeated, it only loses its own Action Points (if any), not yours.”",
-        "after": "When an [Independent] Skill is Defeated, it only loses its own Action Points (if any), not yours."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "summary": "Updated formatting.",
+        "editorial": true
       },
       {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Banes, Boons, Damage & Independent Skills:",
-        "summary": "Removed “This includes rolling their Health Skill at the beginning of your turn during combat while they are Defeate.” after “built for, unless otherwise noted.”",
-        "before": "[Independent] Skills follow the same rules for Defeat and recovering from Defeat as the Character or Enemy they’re built for, unless otherwise noted. This includes rolling their Health Skill at the beginning of your turn during combat while they are Defeate.",
-        "after": "[Independent] Skills follow the same rules for Defeat and recovering from Defeat as the Character or Enemy they’re built for, unless otherwise noted."
+        "kind": "tag",
+        "id": "unique.ignore",
+        "title": "[Ignore]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.automatic",
+        "title": "[Automatic]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-success",
+        "title": "[If Success]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-failure",
+        "title": "[If Failure]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-initial-failure",
+        "title": "[If Initial Failure]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.reset",
+        "title": "[Reset]",
+        "summary": "Updated formatting.",
+        "before": "An [Independent] Skill with this Tag doesn’t Rest.",
+        "after": "An [Independent] Skill with this Tag doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.reset",
+        "title": "[Reset]",
+        "summary": "Updated formatting.",
+        "before": "Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.",
+        "after": "It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.reset",
+        "title": "[Reset]",
+        "summary": "Updated formatting.",
+        "before": "It doesn't gain Fatigue from Going Without Rest."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.reset",
+        "title": "[Reset]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.summon",
+        "title": "[Summon]",
+        "summary": "Text edited.",
+        "before": "While removed from combat, all effects on the [Independent] Skill are suspended, unless otherwise noted.",
+        "after": "While removed from combat, all effects on the [Independent] Skill are temporarily suspended."
+      },
+      {
+        "kind": "tag",
+        "id": "independent.summon",
+        "title": "[Summon]",
+        "summary": "Removed “These effects resume as usual when it's deployed again.”",
+        "before": "These effects resume as usual when it's deployed again."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.under-n-10-wounded",
+        "title": "[Under (N×10)% Wounded]",
+        "summary": "Updated formatting."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.permanent",
+        "title": "[Permanent]",
+        "summary": "Updated formatting."
       }
     ]
   },
@@ -615,7 +827,8 @@
     "sha256:51fc6df3aba4f35bbbfaf9515370d0e0c36da45c4cddd8181f6cb63321dcb732",
     "sha256:64e2dee2506dcdae974af3471b00e4af357fe4fd6868cb4277c4d650834b7839",
     "sha256:ba92296c69ebb815c80519d92eaf406a0be10c1cdb7d2e3daf6c01a21dd2f996",
-    "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a"
+    "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a",
+    "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758"
   ],
-  "automationReviewed": "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758"
+  "automationReviewed": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008"
 }
