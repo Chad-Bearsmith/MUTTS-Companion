@@ -9,7 +9,6 @@
       {{else}}<b class="large-number">{{value}}{{#if currency}} ¤{{/if}}</b>{{/if}}</div>{{#if thresholdName}}<div class="track" aria-hidden="true"><i style="width:{{fill}}%"></i></div><small>{{thresholdName}} <b>{{threshold}}</b></small>{{/if}}
     </section>{{/each}}
     {{#if defeated}}<p><b>Defeated</b></p>{{#if editable}}<button type="button" data-recover>Record Recovery</button>{{/if}}{{/if}}
-    {{#if parentName}}{{#if editable}}<button type="button" data-place>Place as Token</button>{{/if}}{{/if}}
     <section class="conditions"><h2>Active Effects</h2>
       {{#each effects}}<button type="button" class="condition-link {{tone}}" data-jump="Effects" data-effect-source="{{sourceId}}" title="{{source}}">
         <span class="emblem"><i data-icon="{{tone}}"></i></span><span><b>{{name}}</b><small>{{kind}} · {{sourceCount}}</small></span>
