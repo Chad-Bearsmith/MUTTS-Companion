@@ -46,7 +46,7 @@ import { NestedCostBinding, withNestedBinding } from './NestedCostBinding'
 import { buildBindingNames, manualBindingNames } from './binding-suggestions'
 import { SuggestInput, textSuggestions } from './SuggestInput'
 import { useDraftNameOrder, useDraftOrder } from './alphabetical'
-import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
+import { displayedTotal, flawLabel, orderedTags, skillLabel } from './sheet-display'
 import { applyPlayChange, SheetValidationError, CharacterChangedError } from '../storage/characters'
 
 type Change<T> = (value: T) => void
