@@ -352,7 +352,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         else entry.entity.autonomousOverride = autonomous.value === 'yes'
         touched()
       }
-      const allowance = field(sub,'Flaw Allowance',entry.entity.flawAllowance,'number')
+      const allowance = field(sub,'Creation Flaw BP',entry.entity.flawAllowance,'number')
       allowance.oninput = () => { entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber; touched() }
       for (const list of ['skills','flaws']) for (const child of alphabetical(entry.entity[list])) {
         const line = el('div')
