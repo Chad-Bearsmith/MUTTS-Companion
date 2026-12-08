@@ -181,6 +181,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const root = await sheetElement('item',{
       independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : null,
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
+      independentHeaderTags:playable ? {
+  functionTag:'Independent',
+  tags:tagLabels(entry)
+} : null,
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
     if(playable) bindPlaySheet(this,root)
