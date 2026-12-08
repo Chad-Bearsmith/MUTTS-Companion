@@ -157,7 +157,14 @@ export function parseTextSheets(text: string, choices: LineChoices = {}) {
 }
 
 export function textSheetRecord(draft: TextSheet, type: 'character' | 'enemy'): BackupCharacter {
-  const sheet = type === 'enemy' ? { ...draft.sheet, sheetType: 'enemy' as const } : draft.sheet
+  const sheet = type === 'enemy' ? {
+    ...draft.sheet,
+    sheetType: 'enemy' as const,
+    enemyProfile: draft.sheet.enemyProfile ?? {
+      tier: 'Basic' as const,
+      threat: 'Foe' as const
+    }
+  } : draft.sheet
   const play = resolveCorePlay(emptyPlay(), sheet)
   if (!isCharacterSheet(sheet) || !isPlayState(play, sheet)) throw new Error('Check the sheet data for ' + draft.name + '.')
   const now = new Date().toISOString()
