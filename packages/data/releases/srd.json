@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 25,
-  "rulesRevision": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
+  "edition": 26,
+  "rulesRevision": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
   "chapters": [
     {
       "id": "introduction",
@@ -49,7 +49,7 @@
       "id": "example-skills",
       "parent": "skill-rules",
       "title": "Example Skills",
-      "body": "# Example Skills\n\n---\n\nAll of these Skills are built on 100 Build Points.\n\n## Action Skills:\n\n---\n\n• **45 Cure Wounds** [Action] – [Recover] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone.\n\n---\n\n• **60 Fire Bolt** [Action] – [Attack] [Fire] [0] [1] [2]\n\nUse this Skill to [Attack] a target up to 2 Combat Zones away with [Fire].\n\n---\n\n• **25 Mind Control** [Action] – [Attack] [Control] [Exhausting 2] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Control]. This Skill costs 2 Action Points to use.\n\n---\n\n• **60 Pocket Sand** [Action] – [Attack] [Blind] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Blind].\n\n---\n\n• **80 Shove** [Action] – [Move] [0]\n\nUse this Skill to [Move] a target in the same Combat Zone.\n\n---\n\n• **45 Sneak** [Action] – [Bolster] [Hidden] [Self]\n\nUse this Skill to target yourself with [Hidden].\n\n---\n\n• **60 Spot** [Action] – [Remove Hidden] [Any]\n\nUse this Skill to [Remove Hidden] on a target in any Combat Zone.\n\n---\n\n• **60 Sprint** [Action] – [Move] [1 Free] [Self]\n\nUse this Skill to target yourself with [Move]. It can be used once per round without spending an Action Point.\n\n---\n\n• **70 Strike** [Action] – [Attack] [Bludgeoning] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Bludgeoning].\n\n---\n\n• **70 Vampiric Bite** [Action] – [Attack] [Piercing] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Piercing].\n\n---\n\n• **100 Wildshape: Combat Form** [Action] – [Bolster] [Wildshape Boon] [7 Charges] [Self]\n\nUse this Skill to target yourself with [Wildshape Boon], but it can only be used seven times per combat (or scene).\n\n---\n\n• **80 Wildshape: Claws** [Action] – [Attack] [Slashing] [If Wildshape] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Slashing], but only while Wildshape is applied to you.\n\n## Reaction Skills:\n\n---\n\n• **70 Counterstrike** [Reaction] – [On Attack] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]\n\nUse this Skill to [Attack] a target using an [Attack] Skill, not used by you, in the same Combat Zone, with [Bludgeoning].\n\n---\n\n• **80 Defend** [Reaction] – [On Attack] [Defend] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against an [Attack] Skill, not used by you, that is targeting you.\n\n---\n\n• **45 Fire Proof** [Reaction] – [On Fire] [Defend] [Innate] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against any Fire Damage, not used by you, that is targeting or being applied to you, without spending any Action Points.\n\n---\n\n• **50 Reflect** [Reaction] – [On Attack] [Defend] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]\n\nUse this Skill to [Defend] against and [Attack] a target using an [Attack] Skill, not used by you, in the same Combat Zone, with [Bludgeoning].\n\n---\n\n• **40 Shrug it Off** [Reaction] – [On Damage] [Defend] [Innate] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against any Damage, not used by you, that is targeting or being applied to you, without spending any Action Points.\n\n---\n\n• **55 Vampiric Drain** [Reaction] – [On Piercing] [Recover] [Innate] [Automatic] [If Not Targeted] [If Success] [Self-Active] [Self Only]\n\nUse this Skill to automatically target yourself with [Recover] without spending any Action Points, whenever you successfully apply Piercing Damage with at least 0 Final Degrees of Success on a target that isn't you.\n\n## Passive Skills:\n\n---\n\n• **Fire Resistance** [Passive] – Magnitude 17 [Reduce Fire]\n\nThis Skill applies Reduce Fire to you with a Static Magnitude of 17.\n\n---\n\n• **Increased Health & Stamina** [Passive] – Magnitude 14 [Boost Health] [Boost Stamina]\n\nThis Skill applies Boost Health and Boost Stamina to you with a Static Magnitude of 14.\n\n---\n\n• **Rapid Regeneration** [Passive] – Magnitude 10 [Regenerate]\n\nThis Skill applies Regenerate to you with a Static Magnitude of 10.\n\n---\n\n• **Tireless** [Passive] – Magnitude 10 [Reduce Fatigue]\n\nThis Skill applies Reduce Fatigue to you with a Static Magnitude of 10.\n\n## Independent Skills:\n\n---\n\n• **10 Robo-Tentacle** [Independent] – [Autonomous 1] [Anchored]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, and can spend your Action Points to act. It can’t move or be moved independently from you, instead it’s always considered to be in the same Combat Zone as you.\n\nIt gains 1 Action Point per turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. This allows it to act even while you’re Defeated.\n\n> • **70 Tentacle Smack** [Action] – [Attack] [Bludgeoning] [0]\n\n> Your Robo-Tentacle can use this Skill to [Attack] a target in the same Combat Zone with [Bludgeoning]. (This Skill must be purchased and built for the Robo-Tentacle.)\n\n---\n\n• **25 Sentry Turret** [Independent] – [Autonomous 1] [Detached] [Reset] [Summon] [Exhausting 2 Summon] [Self-Directed] [Stationary]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, but it can only spend its own Action Points to act. It can’t move or be moved.\n\nIt gains 1 Action Point per turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. This allows it to act even while you’re Defeated.\n\nIt can be deployed into any Combat Zone on your turn for 2 Action Points. You may remove it from combat as a free action on your turn. It can’t act or be targeted while it is removed from Combat. It is always considered removed from combat whenever you deploy into a Combat Zone.\n\nIt doesn’t Rest. Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.\n\n> • **50 Turret Gun** [Action] – [Attack] [Piercing] [Any]\n\n> Your Sentry Turret can use this Skill to [Attack] a target in any Combat Zone with [Piercing]. (This Skill must be purchased and built for the Sentry Turret.)\n\n---\n\n• **25 Wolf Companion** [Independent] – [Autonomous 1] [Self-Directed]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, but it can only spend its own Action Points to act.\n\nIt gains 1 Action Point per turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. This allows it to act even while you’re Defeated.\n\n> • **70 Bite** [Action] – [Attack] [Piercing] [0]\n\n> Your Wolf Companion can use this Skill to [Attack] a target in the same Combat Zone with [Piercing]. (This Skill must be purchased and built for the Wolf Companion.)\n\n## Expertise Skills:\n\n---\n\n• **75 Athletics** [Expertise] – [Limited]\n\nUse this Skill for the expertise or capability of athletics (swimming, climbing, jumping, etc.).\n\n---\n\n• **100 Climbing** [Expertise] – [Specific]\n\nUse this Skill for the expertise or capability of climbing.\n\n---\n\n• **100 Drawing** [Expertise] – [Specific]\n\nUse this Skill for the expertise or capability of drawing.\n\n---\n\n• **50 Magic Rituals** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of magic rituals (casting ritual spells, reading magic runes, etc.).\n\n---\n\n• **50 Soldier** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of a soldier (physical endurance, knowledge, training, etc.).\n\n---\n\n• **50 Wildshape** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of shifting into various animal forms (flying as a hawk, athletics of a leopard, strength of a bear, etc.)."
+      "body": "# Example Skills\n\n---\n\nAll of these Skills are built on 100 Build Points.\n\n## Action Skills:\n\n---\n\n• **45 Cure Wounds** [Action] – [Recover] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone.\n\n---\n\n• **60 Fire Bolt** [Action] – [Attack] [Fire] [0] [1] [2]\n\nUse this Skill to [Attack] a target up to 2 Combat Zones away with [Fire].\n\n---\n\n• **25 Mind Control** [Action] – [Attack] [Control] [Exhausting 2] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Control]. This Skill costs 2 Action Points to use.\n\n---\n\n• **60 Pocket Sand** [Action] – [Attack] [Blind] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Blind].\n\n---\n\n• **80 Shove** [Action] – [Move] [0]\n\nUse this Skill to [Move] a target in the same Combat Zone.\n\n---\n\n• **45 Sneak** [Action] – [Bolster] [Hidden] [Self]\n\nUse this Skill to target yourself with [Hidden].\n\n---\n\n• **60 Spot** [Action] – [Remove Hidden] [Any]\n\nUse this Skill to [Remove Hidden] on a target in any Combat Zone.\n\n---\n\n• **60 Sprint** [Action] – [Move] [1 Free] [Self]\n\nUse this Skill to target yourself with [Move]. It can be used once per round without spending an Action Point.\n\n---\n\n• **70 Strike** [Action] – [Attack] [Bludgeoning] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Bludgeoning].\n\n---\n\n• **70 Vampiric Bite** [Action] – [Attack] [Piercing] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Piercing].\n\n---\n\n• **100 Wildshape: Combat Form** [Action] – [Bolster] [Wildshape Boon] [7 Charges] [Self]\n\nUse this Skill to target yourself with [Wildshape Boon], but it can only be used seven times per combat (or scene).\n\n---\n\n• **80 Wildshape: Claws** [Action] – [Attack] [Slashing] [If Wildshape] [0]\n\nUse this Skill to [Attack] a target in the same Combat Zone with [Slashing], but only while Wildshape is applied to you.\n\n## Reaction Skills:\n\n---\n\n• **70 Counterstrike** [Reaction] – [On Attack] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]\n\nUse this Skill to [Attack] a target using an [Attack] Skill, not used by you, in the same Combat Zone, with [Bludgeoning].\n\n---\n\n• **80 Defend** [Reaction] – [On Attack] [Defend] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against an [Attack] Skill, not used by you, that is targeting you.\n\n---\n\n• **45 Fire Proof** [Reaction] – [On Fire] [Defend] [Innate] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against any Fire Damage, not used by you, that is targeting or being applied to you, without spending any Action Points.\n\n---\n\n• **50 Reflect** [Reaction] – [On Attack] [Defend] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]\n\nUse this Skill to [Defend] against and [Attack] a target using an [Attack] Skill, not used by you, in the same Combat Zone, with [Bludgeoning].\n\n---\n\n• **40 Shrug it Off** [Reaction] – [On Damage] [Defend] [Innate] [Reactive] [Self Only]\n\nUse this Skill to [Defend] yourself against any Damage, not used by you, that is targeting or being applied to you, without spending any Action Points.\n\n---\n\n• **55 Vampiric Drain** [Reaction] – [On Piercing] [Recover] [Innate] [Automatic] [If Not Targeted] [If Success] [Self-Active] [Self Only]\n\nUse this Skill to automatically target yourself with [Recover] without spending any Action Points, whenever you successfully apply Piercing Damage with at least 0 Final Degrees of Success on a target that isn't you.\n\n## Passive Skills:\n\n---\n\n• **Fire Resistance** [Passive] – Magnitude 17 [Reduce Fire]\n\nThis Skill applies Reduce Fire to you with a Static Magnitude of 17.\n\n---\n\n• **Increased Health & Stamina** [Passive] – Magnitude 14 [Boost Health] [Boost Stamina]\n\nThis Skill applies Boost Health and Boost Stamina to you with a Static Magnitude of 14.\n\n---\n\n• **Rapid Regeneration** [Passive] – Magnitude 10 [Regenerate]\n\nThis Skill applies Regenerate to you with a Static Magnitude of 10.\n\n---\n\n• **Tireless** [Passive] – Magnitude 10 [Reduce Fatigue]\n\nThis Skill applies Reduce Fatigue to you with a Static Magnitude of 10.\n\n## Independent Skills:\n\n---\n\n• **10 Robo-Tentacle** [Independent] – [Autonomous 1] [Anchored]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, and may spend your Action Points as if they were its own. It can’t move or be moved independently from you, instead it’s always considered to be in the same Combat Zone as you.\n\nIt gains 1 Action Point at the beginning of your turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn. This allows it to act even while you’re Defeated.\n\n> • **70 Tentacle Smack** [Action] – [Attack] [Bludgeoning] [0]\n\n> Your Robo-Tentacle can use this Skill to [Attack] a target in the same Combat Zone with [Bludgeoning]. (This Skill must be purchased and built for the Robo-Tentacle.)\n\n---\n\n• **25 Sentry Turret** [Independent] – [Autonomous 1] [Detached] [Reset] [Summon] [Exhausting 2 Summon] [Self-Directed] [Stationary]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, and can only spend its own Action Points to act. It can’t move or be moved.\n\nIt gains 1 Action Point at the beginning of your turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn. This allows it to act even while you’re Defeated.\n\nIt can be deployed into any Combat Zone on your turn for 2 Action Points. You may remove it from combat as a free action on your turn. It can’t act or be targeted while it is removed from Combat. It is always considered removed from combat whenever you deploy into a Combat Zone.\n\nIt doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest. It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene\n\n> • **50 Turret Gun** [Action] – [Attack] [Piercing] [Any]\n\n> Your Sentry Turret can use this Skill to [Attack] a target in any Combat Zone with [Piercing]. (This Skill must be purchased and built for the Sentry Turret.)\n\n---\n\n• **25 Wolf Companion** [Independent] – [Autonomous 1] [Self-Directed]\n\nThis Skill is an [Independent] entity that follows your commands. It can use any Skills built for it, and can only spend its own Action Points to act.\n\nIt gains 1 Action Point at the beginning of your turn, which it can spend as usual. It loses all unspent Action Points at the beginning of your next turn. If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn. This allows it to act even while you’re Defeated.\n\n> • **70 Bite** [Action] – [Attack] [Piercing] [0]\n\n> Your Wolf Companion can use this Skill to [Attack] a target in the same Combat Zone with [Piercing]. (This Skill must be purchased and built for the Wolf Companion.)\n\n## Expertise Skills:\n\n---\n\n• **75 Athletics** [Expertise] – [Limited]\n\nUse this Skill for the expertise or capability of athletics (swimming, climbing, jumping, etc.).\n\n---\n\n• **100 Climbing** [Expertise] – [Specific]\n\nUse this Skill for the expertise or capability of climbing.\n\n---\n\n• **100 Drawing** [Expertise] – [Specific]\n\nUse this Skill for the expertise or capability of drawing.\n\n---\n\n• **50 Magic Rituals** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of magic rituals (casting ritual spells, reading magic runes, etc.).\n\n---\n\n• **50 Soldier** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of a soldier (physical endurance, knowledge, training, etc.).\n\n---\n\n• **50 Wildshape** [Expertise] – [Broad]\n\nUse this Skill for the expertise or capability of shifting into various animal forms (flying as a hawk, athletics of a leopard, strength of a bear, etc.)."
     },
     {
       "id": "flaw-rules",
@@ -73,7 +73,7 @@
       "id": "combat-rules",
       "parent": null,
       "title": "Combat Rules",
-      "body": "# Combat Rules\n\nCombat is a violent conflict between entities (Characters, NPCs, and Enemies). These rules are used to facilitate the resolution of those conflicts in a structured and consistent manner. Most Skills are built for the purposes of engaging in combat, but this doesn’t mean that combat should be the only focus of a game.\n\n## Initiative\n\nInitiative is used to determine the order in which combatants act during combat.\n\n• Initiative Order is in descending order, from the highest Initiative to the lowest Initiative.\n\n> • On a tie, compare Skill Totals as a tie breaker.\n\n• Combatants can’t act or react while determining Initiative.\n\n**At the start of combat, all combatants roll their Stamina Skill:**\n\n**• Success:** Gain an Initiative equal to your Degrees of Success.\n\n**• Critical Success:** Gain an Initiative equal to your Degrees of Success ×2.\n\n**• Failure:** Gain an Initiative equal to your Degrees of Failure.\n\n**• Critical Failure:** Gain an Initiative equal to your Degrees of Failure ×2.\n\n## Rounds\n\nCombat is divided into rounds, which represent an abstracted amount of time.\n\n• The **first round** of combat is the Deployment Round.\n\n• The **second round** of combat is the Surprise Round.\n\n• The **third and all following rounds** are normal rounds of combat.\n\n### Deployment Round:\n\n• Each combatant chooses one Combat Zone to deploy to on their turn during the Deployment Round.\n\n• A combatant can't deploy into a Combat Zone that is occupied by an opponent.\n\n> • If every Combat Zone is occupied by an opponent, they may deploy into any Combat Zone.\n\n• Combatants can’t act or react during the Deployment Round. They don't resolve any beginning of the turn effects. And they don't roll their Stamina Skill for Action Points.\n\n• Once all combatants have been deployed, proceed to the Surprise Round.\n\n### Surprise Round:\n\nBy default, no combatant has a turn during the Surprise Round.\n\nHowever, if one or more combatants have ambushed or surprised the other combatants in the combat, they gain a turn during the Surprise Round.\n\n• Each combatant that has a turn during the Surprise Round rolls their Stamina Skill for Action Points and may act as if it's a normal round of combat.\n\n• Combatants without a turn may only react during the Surprise Round.\n\n• Once all combatants that have a turn during the Surprise Round have acted, begin normal combat rounds.\n\n## Turns\n\nDuring a round of combat, each combatant receives one turn in Initiative Order.\n\n• During your turn you can spend Action Points on [Action], [Reaction], and [Expertise] Skills, moving between Combat Zones, and any other action that indicates the use of Action Points.\n\n• Free actions and other non-combat actions can only be taken during your turn, unless otherwise noted.\n\n## Action Points\n\nAction Points represent a character’s ability to act during combat. You gain and spend them during combat to use Skills and perform other actions.\n\n**At the beginning of each of your turns during a normal round of combat, roll your Stamina Skill:**\n\n**• Success:** Gain a number of Action Points equal to 2 + your Final Degrees of Success/25.\n\n**• Critical Success:** Gain a number of Action Points equal to 3 + your Final Degrees of Success/25.\n\n**• Failure:** Gain 2 Action Points.\n\n**• Critical Failure:** Gain 2 Action Points, but suffer Disadvantage on your next Skill Roll.\n\n### Action Point Threshold:\n\n::formula Action Point Threshold = Stamina Skill Total/10\n\nDuring your turn there's no limit on how many Action Points you can have or spend.\n\nHowever, at the end of your turn you can only retain a number of Action Points equal to your Action Point Threshold, any excess Action Points are lost.\n\n(Skill Total Modifiers & Penalties that apply to your Stamina Skill also apply to your Action Point Threshold.)\n\n## Combat Zones\n\nIn combat, distance is abstracted into 5 Combat Zones that represent different areas within the scope of the combat. Distances between Combat Zones are abstracted as a straight line from one Combat Zone to the next.\n\n::example The distance from Combat Zone 1 to Combat Zone 5, for example, is 4.\n\n### The 5 Combat Zones:\n\n[Combat Zone 1] – [Combat Zone 2] – [Combat Zone 3] – [Combat Zone 4] – [Combat Zone 5]\n\nThe ‘size’ of a Combat Zone is mostly irrelevant but you should assume that they are always large enough for multiple combatants to freely move around, fight, and exchange blows. Being in the same Combat Zone doesn't mean that you're locked in melee with someone, only that you are within the same general area of the combat.\n\n::example A single Combat Zone could represent a section within a room, an entire room within a building, or even an entire building within a neighborhood.\n\n### Movement:\n\nMoving between Combat Zones costs **1 Action Point per Combat Zone**, or the use of a [Move] Skill. This represents movement that involves extended effort; sprinting from one room to another, avoiding obstacles, avoiding foes, and doing so quickly.\n\nIt’s generally assumed that characters are able to freely move around within their current Combat Zone, without expending movement or actions. This sort of movement has no rules or mechanical impact, and doesn’t need to be tracked."
+      "body": "# Combat Rules\n\nCombat is a violent conflict between entities (Characters, NPCs, and Enemies). These rules are used to facilitate the resolution of those conflicts in a structured and consistent manner. Most Skills are built for the purposes of engaging in combat, but this doesn’t mean that combat should be the only focus of a game.\n\n## Initiative\n\nInitiative is used to determine the order in which combatants act during combat.\n\n• Initiative Order is in descending order, from the highest Initiative to the lowest Initiative.\n\n> • On a tie, compare Skill Totals as a tie breaker.\n\n• Combatants can’t act or react while determining Initiative.\n\n**At the start of combat, all combatants roll their Stamina Skill:**\n\n**• Success:** Gain an Initiative equal to your Degrees of Success.\n\n**• Critical Success:** Gain an Initiative equal to your Degrees of Success ×2.\n\n**• Failure:** Gain an Initiative equal to your Degrees of Failure.\n\n**• Critical Failure:** Gain an Initiative equal to your Degrees of Failure ×2.\n\n## Rounds\n\nCombat is divided into rounds, which represent an abstracted amount of time.\n\n• The **first round** of combat is the Deployment Round.\n\n• The **second round** of combat is the Surprise Round.\n\n• The **third and all following rounds** are normal rounds of combat.\n\n### Deployment Round:\n\n• Each combatant chooses one Combat Zone to deploy to on their turn during the Deployment Round.\n\n• A combatant can't deploy into a Combat Zone that is occupied by an opponent.\n\n> • If every Combat Zone is occupied by an opponent, they may deploy into any Combat Zone.\n\n• Combatants can’t act or react during the Deployment Round. They don't resolve any beginning of the turn effects. And they don't roll their Stamina Skill for Action Points.\n\n• Once all combatants have been deployed, proceed to the Surprise Round.\n\n### Surprise Round:\n\nBy default, no combatant has a turn during the Surprise Round.\n\nHowever, if one or more combatants have ambushed or surprised the other combatants in the combat, they gain a turn during the Surprise Round.\n\n• Each combatant that has a turn during the Surprise Round rolls their Stamina Skill for Action Points and may act as if it's a normal round of combat.\n\n• Combatants without a turn may only react during the Surprise Round.\n\n• Once all combatants that have a turn during the Surprise Round have acted, begin normal combat rounds.\n\n## Turns\n\nDuring a round of combat, each combatant receives one turn in Initiative Order.\n\n• During your turn you can spend Action Points on [Action], [Reaction], and [Expertise] Skills, moving between Combat Zones, and any other action that indicates the use of Action Points.\n\n• Free actions and other non-combat actions can only be taken during your turn, unless otherwise noted.\n\n## Action Points\n\nAction Points represent a character’s ability to act during combat. You gain and spend them during combat to use Skills and perform other actions.\n\n**At the beginning of each of your turns during a normal round of combat, roll your Stamina Skill:**\n\n**• Success:** Gain a number of Action Points equal to 2 + your Final Degrees of Success/25.\n\n**• Critical Success:** Gain a number of Action Points equal to 3 + your Final Degrees of Success/25.\n\n**• Failure:** Gain 2 Action Points.\n\n**• Critical Failure:** Gain 2 Action Points, but suffer Disadvantage on your next Skill Roll.\n\n### Action Point Threshold:\n\n::formula Action Point Threshold = Stamina Skill Total/10\n\nDuring your turn there's no limit on how many Action Points you can have or spend.\n\nHowever, at the end of your turn you can only retain a number of Action Points equal to your Action Point Threshold, any excess Action Points are lost.\n\n(Skill Total Modifiers & Penalties that apply to your Stamina Skill also apply to your Action Point Threshold.)\n\n## Combat Zones\n\nIn combat, distance is abstracted into 5 Combat Zones that represent different areas within the scope of the combat. Distances between Combat Zones are abstracted as a straight line from one Combat Zone to the next.\n\n::example The distance from Combat Zone 1 to Combat Zone 5, for example, is 4.\n\n### The 5 Combat Zones:\n\n[Combat Zone 1] – [Combat Zone 2] – [Combat Zone 3] – [Combat Zone 4] – [Combat Zone 5]\n\nThe ‘size’ of a Combat Zone is mostly irrelevant but you should assume that they are always large enough for multiple combatants to freely move around, fight, and exchange blows. Being in the same Combat Zone doesn't mean that you're locked in melee with someone, only that you are within the same general area of the combat.\n\n::example A single Combat Zone could represent a section within a room, an entire room within a building, or even an entire building within a neighborhood.\n\n### Movement:\n\nMoving to an adjacent Combat Zone costs 1 Action Point and can be done any number of times during your turn. This represents movement that involves extended effort; sprinting from one room to another, avoiding obstacles, avoiding foes, and doing so quickly.\n\nMovement between Combat Zones can also occur through [Move] Skills.\n\nEntities can freely move within their current Combat Zone without spending Action Points or using Skills. This movement is purely narrative, has no mechanical impact, and doesn’t need to be tracked."
     },
     {
       "id": "banes-boons",
@@ -670,7 +670,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success.",
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll.",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -745,27 +745,173 @@
         "ruleText": "This Skill opposes the Degrees of Success of anything (except Damage, Banes, or Skills using the [Attack] Tag) with your Final Degrees of Success.",
         "section": "Opposition Tags"
       }
+    },
+    "effect.move": {
+      "file": "tags/effect.json",
+      "definition": {
+        "id": "effect.move",
+        "label": "Move",
+        "category": "Effect",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Action",
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 5,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) This is resolved as a single movement, ignoring any Combat Zones in between.",
+        "section": "Effect Tags"
+      }
     }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
-    "to": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
+    "from": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
+    "to": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
     "changes": [
       {
-        "kind": "tag",
-        "id": "opposition.oppose",
-        "title": "[Oppose]",
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
         "summary": "Text edited.",
-        "before": "This Skill opposes the Degrees of Success of anything that isn’t opposable by [Defend] with your Final Degrees of Success.",
-        "after": "This Skill opposes the Degrees of Success of anything (except Damage, Banes, or Skills using the [Attack] Tag) with your Final Degrees of Success."
+        "before": "It can use any Skills built for it, and can spend your Action Points to act.",
+        "after": "It can use any Skills built for it, and may spend your Action Points as if they were its own."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
+        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
+        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "It can use any Skills built for it, but it can only spend its own Action Points to act.",
+        "after": "It can use any Skills built for it, and can only spend its own Action Points to act."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
+        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
+        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Added “, and doesn’t gain Fatigue from Going Without Rest” after “It doesn’t Rest”",
+        "before": "It doesn’t Rest.",
+        "after": "It doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.",
+        "after": "It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene"
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "It can use any Skills built for it, but it can only spend its own Action Points to act.",
+        "after": "It can use any Skills built for it, and can only spend its own Action Points to act."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Text edited.",
+        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
+        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
+      },
+      {
+        "kind": "chapter",
+        "id": "example-skills",
+        "title": "Example Skills",
+        "section": "Independent Skills:",
+        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
+        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
+      },
+      {
+        "kind": "chapter",
+        "id": "combat-rules",
+        "title": "Combat Rules",
+        "section": "Movement:",
+        "summary": "Text edited.",
+        "before": "Moving between Combat Zones costs 1 Action Point per Combat Zone, or the use of a [Move] Skill.",
+        "after": "Moving to an adjacent Combat Zone costs 1 Action Point and can be done any number of times during your turn."
+      },
+      {
+        "kind": "chapter",
+        "id": "combat-rules",
+        "title": "Combat Rules",
+        "section": "Movement:",
+        "summary": "Text edited.",
+        "before": "It’s generally assumed that characters are able to freely move around within their current Combat Zone, without expending movement or actions. This sort of movement has no rules or mechanical impact, and doesn’t need to be tracked.",
+        "after": "Movement between Combat Zones can also occur through [Move] Skills."
+      },
+      {
+        "kind": "chapter",
+        "id": "combat-rules",
+        "title": "Combat Rules",
+        "section": "Movement:",
+        "summary": "Added “Entities can freely move within their current Combat Zone without spending Action Points or using Skills. This movement is purely narrative, has no…”",
+        "after": "Entities can freely move within their current Combat Zone without spending Action Points or using Skills. This movement is purely narrative, has no mechanical impact, and doesn’t need to be tracked."
       },
       {
         "kind": "tag",
-        "id": "unique.versatile",
-        "title": "[Versatile]",
-        "summary": "Added “The Skill must still adhere to any mandatory Tag requirements.”",
-        "after": "The Skill must still adhere to any mandatory Tag requirements."
+        "id": "effect.move",
+        "title": "[Move]",
+        "summary": "Added “This is resolved as a single movement, ignoring any Combat Zones in between.” after “other adjustments have been applied.)”",
+        "before": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.)",
+        "after": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) This is resolved as a single movement, ignoring any Combat Zones in between."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-success",
+        "title": "[If Success]",
+        "summary": "Added “, or resolved successfully without a roll” after “0 Final Degrees of Success”",
+        "before": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success.",
+        "after": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll."
       }
     ]
   },
@@ -793,7 +939,8 @@
     "sha256:ba92296c69ebb815c80519d92eaf406a0be10c1cdb7d2e3daf6c01a21dd2f996",
     "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a",
     "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
-    "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008"
+    "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
+    "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b"
   ],
-  "automationReviewed": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b"
+  "automationReviewed": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25"
 }
