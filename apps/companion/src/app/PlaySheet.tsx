@@ -359,7 +359,9 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       <div><small>{independent ? 'Independent Skill' : temporary ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') : sheetTypeName(sheet.sheetType)}</small>
         <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
         {!independent && <>
-          <p>{enemy ? sheet.enemyProfile?.threat : sheet.creationPackage}</p>
+          <p>{enemy
+            ? `${sheet.enemyProfile?.tier ?? 'Basic'} ${sheet.enemyProfile?.threat ?? 'Foe'}`
+            : sheet.creationPackage}</p>
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
