@@ -39,7 +39,13 @@ export async function createCharacter(input: string, sheetType?: SheetType): Pro
     revision: 1,
     createdAt: now,
     updatedAt: now,
-    sheet: { ...emptySheet(), ...(sheetType && { sheetType }) },
+    sheet: {
+      ...emptySheet(),
+      ...(sheetType && { sheetType }),
+      ...(isEnemy(sheetType) && {
+        enemyProfile: { tier: 'Basic', threat: 'Foe' }
+      }),
+    },
   }
 
   if (typeof sheetType === 'object') throw new SheetValidationError('New sheets use Character or Enemy rules.')
