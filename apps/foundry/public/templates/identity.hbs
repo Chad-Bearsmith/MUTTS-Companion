@@ -5,7 +5,11 @@
   {{> mutts-tags independentHeaderTags}}
 {{/if}}
     {{#if parentName}}<p><button type="button" data-owner title="{{parentName}}"><span>← {{parentName}}</span></button></p>{{else}}{{#if profile}}<p>{{profile}}</p>{{/if}}{{/if}}
-    {{#if canEditArt}}<button class="scene-control" type="button" data-action="end-scene">End Scene/Combat</button>{{/if}}
+    {{#unless parentName}}
+  {{#if canEditArt}}
+    <button class="scene-control" type="button" data-action="end-scene">End Scene/Combat</button>
+  {{/if}}
+{{/unless}}
   </div>
   {{#if buildView.skills.length}}
 <div class="universals">
