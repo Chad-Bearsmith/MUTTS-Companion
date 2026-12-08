@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 24,
-  "rulesRevision": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
+  "edition": 25,
+  "rulesRevision": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
   "chapters": [
     {
       "id": "introduction",
@@ -703,105 +703,69 @@
         "ruleText": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Not Wounded].",
         "section": "Flaw Tags → Flaw Tags"
       }
+    },
+    "unique.versatile": {
+      "file": "tags/unique.json",
+      "definition": {
+        "id": "unique.versatile",
+        "label": "Versatile",
+        "category": "Unique",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": 10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A Skill with this Tag may freely choose which Tags to apply when using it. Which Tags to apply, or not apply, must be declared before rolling. Choosing which Tags to apply or not doesn't change the Skill's Skill Total. The Skill must still adhere to any mandatory Tag requirements. Restriction Tags are always applied, you can’t choose to not apply them. Incompatible with [Automatic].",
+        "section": "Unique Tags"
+      }
+    },
+    "opposition.oppose": {
+      "file": "tags/opposition.json",
+      "definition": {
+        "id": "opposition.oppose",
+        "label": "Oppose",
+        "category": "Opposition",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 20,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "This Skill opposes the Degrees of Success of anything (except Damage, Banes, or Skills using the [Attack] Tag) with your Final Degrees of Success.",
+        "section": "Opposition Tags"
+      }
     }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
-    "to": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
+    "from": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
+    "to": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "summary": "Updated formatting.",
-        "editorial": true
-      },
-      {
         "kind": "tag",
-        "id": "unique.ignore",
-        "title": "[Ignore]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.automatic",
-        "title": "[Automatic]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-success",
-        "title": "[If Success]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-failure",
-        "title": "[If Failure]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-initial-failure",
-        "title": "[If Initial Failure]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "independent.reset",
-        "title": "[Reset]",
-        "summary": "Updated formatting.",
-        "before": "An [Independent] Skill with this Tag doesn’t Rest.",
-        "after": "An [Independent] Skill with this Tag doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest."
-      },
-      {
-        "kind": "tag",
-        "id": "independent.reset",
-        "title": "[Reset]",
-        "summary": "Updated formatting.",
-        "before": "Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.",
-        "after": "It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene."
-      },
-      {
-        "kind": "tag",
-        "id": "independent.reset",
-        "title": "[Reset]",
-        "summary": "Updated formatting.",
-        "before": "It doesn't gain Fatigue from Going Without Rest."
-      },
-      {
-        "kind": "tag",
-        "id": "independent.reset",
-        "title": "[Reset]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "independent.summon",
-        "title": "[Summon]",
+        "id": "opposition.oppose",
+        "title": "[Oppose]",
         "summary": "Text edited.",
-        "before": "While removed from combat, all effects on the [Independent] Skill are suspended, unless otherwise noted.",
-        "after": "While removed from combat, all effects on the [Independent] Skill are temporarily suspended."
+        "before": "This Skill opposes the Degrees of Success of anything that isn’t opposable by [Defend] with your Final Degrees of Success.",
+        "after": "This Skill opposes the Degrees of Success of anything (except Damage, Banes, or Skills using the [Attack] Tag) with your Final Degrees of Success."
       },
       {
         "kind": "tag",
-        "id": "independent.summon",
-        "title": "[Summon]",
-        "summary": "Removed “These effects resume as usual when it's deployed again.”",
-        "before": "These effects resume as usual when it's deployed again."
-      },
-      {
-        "kind": "tag",
-        "id": "flaw.under-n-10-wounded",
-        "title": "[Under (N×10)% Wounded]",
-        "summary": "Updated formatting."
-      },
-      {
-        "kind": "tag",
-        "id": "flaw.permanent",
-        "title": "[Permanent]",
-        "summary": "Updated formatting."
+        "id": "unique.versatile",
+        "title": "[Versatile]",
+        "summary": "Added “The Skill must still adhere to any mandatory Tag requirements.”",
+        "after": "The Skill must still adhere to any mandatory Tag requirements."
       }
     ]
   },
@@ -828,7 +792,8 @@
     "sha256:64e2dee2506dcdae974af3471b00e4af357fe4fd6868cb4277c4d650834b7839",
     "sha256:ba92296c69ebb815c80519d92eaf406a0be10c1cdb7d2e3daf6c01a21dd2f996",
     "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a",
-    "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758"
+    "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
+    "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008"
   ],
-  "automationReviewed": "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008"
+  "automationReviewed": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b"
 }
