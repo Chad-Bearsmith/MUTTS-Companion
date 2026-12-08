@@ -358,6 +358,10 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       {art && <img src={art} alt="" />}
       <div><small>{independent ? 'Independent Skill' : temporary ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') : sheetTypeName(sheet.sheetType)}</small>
         <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
+        {independent && <span className="tag-chips">
+  <small className="function-tag">[Independent]</small>
+  {independentTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
+</span>}
         {!independent && <>
           <p>{enemy
             ? `${sheet.enemyProfile?.tier ?? 'Basic'} ${sheet.enemyProfile?.threat ?? 'Foe'}`
