@@ -9,7 +9,7 @@ export function BudgetPools({ budget }: { budget: Budget }) {
     { name: 'Universal', spent: budget.universal, cap: caps.universal },
     ...(caps.expertise ? [{ name: 'Expertise', spent: pools.spent.expertise, cap: caps.expertise }] : []),
     ...('defend' in caps && caps.defend ? [{ name: 'Defend', spent: pools.spent.defend, cap: caps.defend }] : []),
-    { name: 'General', spent: pools.spent.general, cap: caps.general },
+    { name: 'General', spent: pools.spent.general + pools.uncovered, cap: caps.general },
   ]
   return <div className="budget-pools" aria-label="BP Budget">
     {balances.map(({ name, spent, cap }) => <div key={name}><small>{name}</small>
