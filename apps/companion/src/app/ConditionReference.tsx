@@ -12,7 +12,6 @@ export function ConditionReference({ entry, params }: { entry?: string; params?:
   function renderCondition(condition: ConditionDefinition) {
     return <ReferenceEntry key={condition.id} id={condition.id} view={view} summary={condition.label + ' · ' + condition.kind}>
       <p>{condition.ruleText}</p>
-      <p className="sheet-note">Source section · {condition.kind === 'Bane' ? 'Banes' : 'Boons'}</p>
     </ReferenceEntry>
   }
 
