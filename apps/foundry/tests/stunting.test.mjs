@@ -11,6 +11,8 @@ test('Skill Stunting · allowed Skills, prohibited Tags, and no penalty without 
   const fire=tag('damage.fire')
   for(const fn of ['Action','Reaction']){
     const entry=skill(fn)
+    assert.equal(stuntCost(entry,[tag('unique.deployment')]),null)
+    assert.equal(stuntOption(definitions.find(o=>o.def.id==='unique.deployment').def,fn),false)
     assert.deepEqual(stuntCost(entry,[]),{base:0,cost:0,penalty:0})
     assert.deepEqual(stuntCost(entry,[fire,tag('bane.immobile')]),{base:10,cost:20,penalty:30})
     assert.equal(definitions.some(({def})=>def.id==='unique.stunt'),false)

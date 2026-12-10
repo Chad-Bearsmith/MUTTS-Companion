@@ -1,8 +1,6 @@
 // Skill Tags → Deployment. Players decide whether the Skill and its target are appropriate.
 import {hasRule} from './declarations.js'
 import {spentSkill} from './spent-skill.js'
-import {definitions,tagInstance} from './tag-editor.js'
-import {allowsStunt,stuntIssue} from './stunting.js'
 import {readItem} from './exchange.ts'
 import {assignee} from './turns.js'
 import {alphabetical} from './skill-tags.js'
@@ -20,12 +18,7 @@ const advancing = new WeakMap()
 const reviewQuery = 'mutts.reviewDeployment'
 const state = combat => combat.getFlag('mutts','deploymentReview')
 const inDeployment = combat => combat.started && phaseAt(combat,combat.round).mode === 'deployment'
-const deploymentOption=definitions.find(o=>o.def.id==='unique.deployment')
-function eligible(skill){
-  if(skill.function!=='Action')return false
-  if(hasRule(skill,'unique.deployment'))return true
-  return deploymentOption && allowsStunt(skill) && !stuntIssue(skill,{...skill,tags:[...skill.tags,tagInstance(deploymentOption)]})
-}
+const eligible=skill=>skill.function==='Action' && hasRule(skill,'unique.deployment')
 
 async function remaining(combat) {
   const entries = new Map()
@@ -37,7 +30,7 @@ async function remaining(combat) {
     const entry = getEntry()
     if (!entry || !eligible(entry) || (hasRule(entry,'reward.uses') && spentSkill(entry,currentScope(roller).state))) return
     const key = [combat.id,roller.uuid,entry.id].join('/')
-    if (!entries.has(key)) entries.set(key,{c,roller,actor,owner,getEntry,markOwner,key,name:entry.name,stunted:!hasRule(entry,'unique.deployment')})
+    if (!entries.has(key)) entries.set(key,{c,roller,actor,owner,getEntry,markOwner,key,name:entry.name})
   }
   function subordinate(c,item) {
     for(const source of item.actor.items){
@@ -85,7 +78,7 @@ function openRoll(combat,row) {
     const {record,state} = currentScope(row.roller)
     const entry = row.getEntry()
     return entryCard(entry,entry.id,{sheet:record.sheet,state:row.markOwner===row.roller?state:{...state,improvement:record.play.root.improvement},editable:true}).inspect(...args)
-  },false,row.markOwner,undefined,row.roller,undefined,{combat,claim:row.claim,validate,stunt:!hasRule(row.getEntry(),'unique.deployment') && tagInstance(deploymentOption)})
+  },false,row.markOwner,undefined,row.roller,undefined,{combat,claim:row.claim,validate})
 }
 
 function skillCount(skills) {
@@ -141,7 +134,7 @@ async function refresh(combat,force=false) {
     const group=el('div')
     group.className='prompt-summary'
     group.append(el('strong',actor.name+' · '+skillCount(skills)))
-    for(const row of skills)group.append(button((row.roller===actor?row.name:row.roller.name+' · '+row.name)+(row.stunted?' · Stunt Deployment':''),()=>openRoll(combat,row)))
+    for(const row of skills)group.append(button(row.roller===actor?row.name:row.roller.name+' · '+row.name,()=>openRoll(combat,row)))
     group.append(button('Pass '+skillCount(skills),async()=>{
       if(!inDeployment(combat) || state(combat)!=='open' || assignee(actor)?.id!==user.id)return refresh(combat)
       const current=(await remaining(combat)).filter(r=>r.actor===actor)

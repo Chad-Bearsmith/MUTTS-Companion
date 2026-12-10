@@ -1,6 +1,6 @@
 # MUTTS for Foundry VTT
 
-Stunted **Ignore** and **Versatile** enable **Declare Tags for This Roll**. Uncheck a printed Tag to omit it. Ignore lists the credited Restriction penalty separately from Skill Stunting. Stunted **Delay** opens **Skill Timing**. The End of Deployment review labels Skills that require Stunting **Deployment** and includes the penalty in the roll. A Stunted **N Free** applies to the current roll. Each confirmed free use counts against that Skill user’s allowance until their next turn.
+Stunted **Ignore** and **Versatile** enable **Declare Tags for This Roll**. Uncheck a printed Tag to omit it. Ignore lists the credited Restriction penalty separately from Skill Stunting. Stunted **Delay** opens **Skill Timing**. Only Action Skills built with **Deployment** qualify for their once-per-Skill use at the end of the Deployment Round. A Stunted **N Free** applies to the current roll. Each confirmed free use counts against that Skill user’s allowance until their next turn.
 
 Version 0.15.50 implements SRD edition 14 Skill Stunting. Apply a penalty of 10 plus the combined cost of temporary Tags once per roll. Existing and imported Skills keep their invested BP when the official [Stunt] Tag is retired. If another Tag used it as a binding, choose a replacement in the Skill Editor.
 

@@ -15,6 +15,11 @@ export function actionPointTerms(roll){
   return {amount:ap?.manual?null:ap?.amount??1,...(roll.fn==='Reaction' && roll.innate && {innate:true})}
 }
 
+// Earlier cards could offer a Deployment payment after adding the Tag as a Stunt.
+function hasPrintedDeployment(roll){
+  return roll.fn==='Action' && roll.deployment && !roll.stuntTags?.includes('Deployment')
+}
+
 export async function preparePayment(roll,combats){
   const costs=roll.costs??[]
   const payment=actionPointTerms(roll)
@@ -32,7 +37,7 @@ export async function preparePayment(roll,combats){
       payment.stuntLimit=roll.stuntFreeLimit
     }
   }else if(roll.stuntFreeUse)payment.stuntFreeUse=true
-  if(roll.fn==='Action' && roll.deployment){
+  if(hasPrintedDeployment(roll)){
     payment.deployments=[]
     for(const combat of combats.filter(c=>phaseAt(c,c.round).mode==='deployment')){
       payment.deployments.push({combat:combat.id,claim:await stableId([combat.id,roll.roller,roll.skillId].join('/'))})
@@ -74,7 +79,7 @@ function paymentChoices(user,roll){
     const left=currentScope(user).state.trackers.find(t=>t.id===p.counter)?.count??0
     options.push({id:'free',label:'Free Use · '+left+' Remaining',receipt:'Spent 1 Free Use',disabled:left<1})
   }
-  for(const {combat,claim} of p.deployments??[]){
+  for(const {combat,claim} of (hasPrintedDeployment(roll)?p.deployments:undefined)??[]){
     const encounter=globalThis.game.combats.get(combat)
     if(!canUseDeployment(encounter,root,claim))continue
     options.push({id:'deploy/'+claim,claim,label:'Deployment · End of Round'+(p.deployments.length>1?' · '+encounter.name:''),

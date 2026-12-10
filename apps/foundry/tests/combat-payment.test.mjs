@@ -37,6 +37,9 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
     assert.equal(!!roll.payment.innate,fn==='Reaction')
     assert.equal(!!roll.payment.deployments?.length,fn==='Action')
   }
+  const invalid={fn:'Action',deployment:true,stuntTags:['Deployment']}
+  await preparePayment(invalid,[combat])
+  assert.equal(invalid.payment.deployments,undefined)
   const stunted={fn:'Action',stuntFreeUse:true,costs:[]}
   await preparePayment(stunted,[combat])
   assert.deepEqual(stunted.payment,{amount:1,stuntFreeUse:true})

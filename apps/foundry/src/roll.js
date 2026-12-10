@@ -83,7 +83,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const breakdown=el('div')
   breakdown.className='prompt-roll-breakdown'
   detail.append(breakdown)
-  let temporary=deployment?.stunt?[deployment.stunt]:[],selection
+  let temporary=[],selection
   let damage=damageDeclaration(initialEntry)
   let displayedChoices,displayedValues,rolling=false
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
@@ -165,12 +165,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         reviewFortune();preview()
       },roller.name)
     })
-    if(temporary.length){
-      edit.textContent='Edit Stunt Tags…'
-      stuntLabels.append(tagChips(null,tagLabels({function:initialEntry.function,tags:temporary})))
-    }
     const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
-    stuntLabels.hidden=!temporary.length;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
+    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
   }
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   let fortunes

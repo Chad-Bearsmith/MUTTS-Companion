@@ -15,6 +15,7 @@ export function allowsStunt(entry){
     ['restriction.automatic','reward-restriction.no-stunt'].includes(findLinkedTag(reference,t)?.id))
 }
 export function stuntOption(def,fn){
+  if(def.id==='unique.deployment')return false
   return (!requiredFunctions.has(def.id) || requiredFunctions.get(def.id)===fn) && def.contexts.includes('Skill') && canUseTagDefinition(def,categoryOrder[fn]??[],fn) &&
     !['Function','Trigger','Restriction','Independent','Expertise'].includes(def.category) &&
     (def.category!=='Range'||def.id==='range.any')
