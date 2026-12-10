@@ -6,7 +6,7 @@ import { reference, catalog } from './exchange.ts'
 
 const savedEligibility=new WeakMap()
 export function portableSources(effects){
-  return effects.map(e=>{
+  return effects.filter(e=>!e.environment).map(e=>{
     if(e.automatic || !savedEligibility.has(e))return e
     const next={...e}
     delete next.conditionConfirmed
@@ -38,13 +38,14 @@ export function matchesBinding(effect,{name,kind}) {
 
 // A recursive dependency or missing binding needs a table ruling. Unconditional sources can
 // establish a condition independently of a cycle. No evaluation changes a saved source.
-export function livePlay(record, limits, affectsHealth) {
+export function livePlay(record, limits, affectsHealth, environmentalSources) {
   const {sheet}=record
   function resolve(state,owners,old,independent) {
     const bySource=new Map()
     for(const owner of owners) for(const tag of [...owner.tags,...(owner.bane?[owner.bane]:[])])
       bySource.set('auto:'+owner.id+'/'+tag.id,owner)
     const effects=state.effects=state.effects.map(e=>({...e}))
+    if(environmentalSources)effects.push(...environmentalSources(independent))
     const memo=new Map(), visiting=new Set()
     const definition=t=>findLinkedTag(reference,t)?.id
     function present(binding,candidates) {
@@ -107,6 +108,7 @@ export function livePlay(record, limits, affectsHealth) {
       if(owner?.tags.some(t=>definition(t)==='unique.activated') && !old.has(e.id))e.active=false
     }
     function evaluate(e) {
+      if(e.environment)return true
       if(memo.has(e))return memo.get(e)
       if(visiting.has(e))return null
       visiting.add(e)

@@ -16,6 +16,7 @@ import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
 import { awardKey, requireTurn, scheduleDelayed, casterCombats, recoveryFlag } from './turns.js'
 import { appliedReceipt, commitReceipt, stableId } from './card-receipt.js'
+import {isZone,zoneSources,reduceZone,occupantEffects} from './environment.js'
 import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
@@ -50,8 +51,16 @@ export function gameplayBackup(actor, amend) {
   const backup=actorBackup(actor)
   const record=backup.characters[0]
   amend?.(record)
+  const zones=Array.from(globalThis.game?.actors??[]).filter(isZone)
+  let itemIds
+  function environmentalSources(independent){
+    if(!zones.length)return []
+    if(!independent)return occupantEffects(actor.uuid,zones)
+    itemIds??=new Map(Array.from(actor.items).filter(i=>i.type==='skill').map(i=>[readItem(i).entry.id,i.uuid]))
+    return occupantEffects(itemIds.get(independent.id),zones)
+  }
   record.play=livePlay(record,(state,item)=>thresholds(actor,record,state,item),
-    (source,item)=>adjusted(100,{id:'health',universal:true,tags:item?.tags},[{...source,eligibility:undefined}]).modifiers.length>0)
+    (source,item)=>adjusted(100,{id:'health',universal:true,tags:item?.tags},[{...source,eligibility:undefined}]).modifiers.length>0,environmentalSources)
   return backup
 }
 
@@ -74,6 +83,7 @@ export function thresholds(doc, record, state, independent) {
 }
 
 export function currentScope(doc, change) {
+  if(isZone(doc))return {state:{effects:zoneSources(doc)},limits:{}}
   const item = doc.documentName === 'Item'
   const independent = item ? readItem(doc).entry : undefined
   const record = gameplayBackup(item ? doc.actor : doc,change && (raw=>{
@@ -250,7 +260,10 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     if (receiptId && appliedReceipt(doc,receiptId)) throw new Error('Already applied to this recipient.')
     const n = amount.valueAsNumber
     const notes=review?.notes
-    if(actionId()==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate,undefined,review.notes)
+    if(isZone(doc)){
+      if(actionId()!=='remove')throw new Error('Select a participant for this effect.')
+      await commitReceipt(doc,receiptId,proposal.label,()=>{validate();return {...reduceZone(doc,review.removed,n),review:notes}})
+    }else if(actionId()==='remove')await reduceCondition(doc,review.removed,n,receiptId,validate,undefined,review.notes)
     else if (actionId() === 'recover') await recover(doc,receiptId,validate)
     else if (['damage','heal','ap'].includes(actionId())) {
       if (actionId() !== 'ap' && n < 1) throw new Error('Enter a positive whole Damage amount.')
@@ -312,7 +325,7 @@ function costSection(message,r) {
           const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored)
           let operations=[],details
           if(cost.kind==='boon'){
-            const sources=state.effects.filter(e=>matchesBinding(e,cost.binding)&&isEffectActive(e))
+            const sources=state.effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
             const [group,...others]=conditionGroups(sources)
             if(!group || others.length || group.current<cost.amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
             details=cost.binding.name+' Magnitude '+group.current+' → '+(group.current-cost.amount)
@@ -580,7 +593,7 @@ export function conditionControls(parent, doc, independent) {
 function conditionReduction(doc,group,n,movement=false){
   const {state,record}=currentScope(doc)
   const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
-  const sources=state.effects.filter(e=>sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))
+  const sources=state.effects.filter(e=>!e.environment&&sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))
   if(!sources.length && !movement)throw new Error('There are no active, reducible sources.')
   const magnitude=effects=>groupsOf(effects).find(g=>sameCondition(g.first,group.first))?.value??0
   const before=magnitude(state.effects)
@@ -614,7 +627,7 @@ function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,t
   if(frozen(value,state.effects))throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
   const effective=()=>groupsOf(state.effects).find(g=>sameCondition(g.first,value))?.value??0
   const before=effective(),activeCount=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)).length
-  const previous=!fixed && value.current>0 && state.effects.find(e=>!e.static && e.active && e.source===value.source && sameCondition(e,value))
+  const previous=!fixed && value.current>0 && state.effects.find(e=>!e.environment && !e.static && e.active && e.source===value.source && sameCondition(e,value))
   const oldMagnitude=previous?.current
   if(cumulative && !previous){
     // Consolidate only the temporary increase; Static sources retain their own baselines.

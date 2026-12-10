@@ -122,3 +122,21 @@ dialog.mutts-prompt .mutts-roll-targets .prompt-row span {font-size:12px;color:v
 .mutts-actor .profile-confirm > div { display:flex; justify-content:flex-end; gap:.45rem }
 .mutts-actor .build-budget label:has([data-build-path="sheet.creationPackage"]) {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
 .mutts-actor .build-budget [data-build-status]:empty {display:none}
+.mutts-environment .mutts-desk{display:block;overflow:auto}
+.mutts-environment .zone-name{font:2rem Georgia,serif;background:transparent;color:var(--ink);border:0;width:100%}
+.mutts-environment .zone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px}
+.mutts-environment .zone-grid section{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px}
+.mutts-environment .zone-grid h3{margin:0 0 8px}
+.mutts-environment .zone-checks,.mutts-environment .zone-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mutts-environment .zone-checks{margin:.4rem 0 .7rem}
+.mutts-environment .zone-people{grid-column:1/-1}
+.mutts-environment .zone-row{justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
+.mutts-environment .zone-grid button{width:auto}
+.mutts-environment .zone-grid h3 small{float:right;font:12px system-ui}
+.mutts-environment .zone-grid label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.mutts-environment .mutts-desk{container-type:inline-size}
+@container (max-width:540px){.mutts-environment .zone-grid{grid-template-columns:1fr}}
+.mutts-environment .zone-name{padding-inline:0;height:2.4rem}
+.mutts-environment .zone-grid{padding:12px 24px}
+.mutts-environment .zone-grid h3{font:600 1.05rem Georgia,serif}
+.mutts-environment .zone-row strong{display:inline-block;min-width:2ch;text-align:center}

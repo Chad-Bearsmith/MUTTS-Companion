@@ -13,6 +13,7 @@ import {effectOperations} from './cleanup.js'
 import {portableSources} from './conditions.js'
 
 function options(doc,activeOnly=true){
+  if(doc?.type==='environment')return []
   const {state,record}=currentScope(doc)
   const flaws=[...record.sheet.flaws,...(doc.documentName==='Item'?readItem(doc).entry.entity?.flaws??[]:[])]
   return flaws.flatMap(flaw=>{

@@ -57,7 +57,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   const changes={}
   let details,breakdown,changedEffects=false
   function reduce(predicate,n){
-    for(const e of state.effects.filter(e=>predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
+    for(const e of state.effects.filter(e=>!e.environment && predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
       if(protectedIds.has(e.id) && !(['fortune','fortune-cancel'].includes(task.kind) && e.kind==='Boon'))continue
       e.current=Math.max(0,e.current-n)
       changedEffects=true

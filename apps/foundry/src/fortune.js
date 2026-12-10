@@ -6,8 +6,10 @@ import {el} from './controls.js'
 
 export function fortuneTasks(doc,groups,mode){
   const mutual=groups.some(g=>g.first.kind==='Boon') && groups.some(g=>g.first.kind==='Bane')
-  if(mutual)return [{kind:'fortune-cancel',doc:doc.uuid,label:'Reduce Fortune and Misfortune',groups:groups.map(g=>({group:effectIdentity(g.first),sources:g.sources.map(e=>e.id)}))}]
-  return groups.filter(g=>mode===(g.first.kind==='Boon'?'advantage':'disadvantage')).map(g=>({
+  const adjustable=groups.map(g=>({...g,sources:g.sources.filter(e=>!e.environment)})).filter(g=>g.sources.length)
+  if(!adjustable.length)return []
+  if(mutual)return [{kind:'fortune-cancel',doc:doc.uuid,label:'Reduce Fortune and Misfortune',groups:adjustable.map(g=>({group:effectIdentity(g.first),sources:g.sources.map(e=>e.id)}))}]
+  return adjustable.filter(g=>mode===(g.first.kind==='Boon'?'advantage':'disadvantage')).map(g=>({
     doc:doc.uuid,kind:'fortune',label:'Reduce '+g.name,group:effectIdentity(g.first),sources:g.sources.map(e=>e.id)
   }))
 }

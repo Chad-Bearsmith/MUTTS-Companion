@@ -17,7 +17,7 @@ export function documentUpdate(doc,changes){
 }
 
 export function effectOperations(doc,effects,clearStatus) {
-  const pending=new Map(effects.map((effect,order)=>[effect.id,effectSource(effect,order)]))
+  const pending=new Map(effects.filter(e=>!e.environment).map((effect,order)=>[effect.id,effectSource(effect,order)]))
   const updates=[],ids=[]
   for(const native of doc.effects){
     const [old]=readEffects([], [native])

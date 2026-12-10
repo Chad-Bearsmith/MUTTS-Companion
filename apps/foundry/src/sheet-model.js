@@ -42,7 +42,7 @@ function skillFacts(entry,profile,state){
     }else if(cost.kind==='boon'){
       add('After Resolution',cost.label)
       if(!cost.manual){
-        const groups=conditionGroups(state.effects.filter(e=>matchesBinding(e,cost.binding)))
+        const groups=conditionGroups(state.effects.filter(e=>!e.environment && matchesBinding(e,cost.binding)))
         add('Available',groups.length>1?'Review Binding':(groups[0]?.current??0)+' '+cost.binding.name)
       }
     }else add('On Use',cost.label)

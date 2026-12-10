@@ -9,7 +9,7 @@ import { cardData, evaluateSkillRoll, markCritical } from './roll.js'
 import { el, field, difficultyField, choose, button, promptActions, sheetDialog } from './controls.js'
 
 function stamina(c) {
-  if (!c.actor || c.token?.getFlag('mutts','independentItem')) return null
+  if (!c.actor || c.actor.type==='environment' || c.token?.getFlag('mutts','independentItem')) return null
   const {sheet,play} = gameplayBackup(c.actor).characters[0]
   const {base,total,modifiers,profile} = universalRoll(sheet,play.root,'stamina','initiative')
   return {base,total,modifiers,...profile}

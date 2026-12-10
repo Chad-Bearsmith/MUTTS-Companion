@@ -1,3 +1,4 @@
+import {registerEnvironment} from './environment-sheet.js'
 import {registerRecipientRequests} from './recipient-request.js'
 import {registerFlawCards} from './flaw-cards.js'
 import {registerCardPrompts} from './card-prompt.js'
@@ -71,6 +72,7 @@ class ActorModel extends PortableModel {
 Hooks.once('init', () => {
   registerSrd()
   registerTokenBars()
+  registerEnvironment()
   registerFitName()
   registerInitiative()
   registerPromptVisibility()
@@ -89,6 +91,7 @@ Hooks.once('init', () => {
 })
 
 Hooks.on('preCreateActor', actor => {
+  if(actor.type==='environment'){actor.updateSource({'prototypeToken.actorLink':true,'prototypeToken.bar1.attribute':null,'prototypeToken.bar2.attribute':null});return}
   if (!actor.system.portable) actor.updateSource({ 'system.portable': newActor(actor.type, actor.name).system.portable })
 })
 Hooks.on('preCreateItem', item => {

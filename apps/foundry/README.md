@@ -220,3 +220,9 @@ Recipients opens when targets are added. It holds the shared and individual reac
 Action and Reaction rolls show **Targets** above **Roll D100**. The dialog starts with your targeted canvas tokens. Use **Choose Targets** to review visible tokens, or leave the selection empty for a declaration at the table. A selected recipient locks **Roll Context**. A self-only selection uses **Standard Skill Roll** and any other recipient uses **Targeting Others**. Clearing the selection restores the previous manual context. **Modifier Breakdown** records the original declaration, and **Edit Targets** corrects pending recipients while retaining applied entries.
 
 In SRD edition 19, **Delay** and **Delayed N** with targets declared on resolution include targeting-dependent penalties and ignore targeting-dependent bonuses at use. The original roll holds that total through release. **Delayed Actions** in the caster’s Start of Turn prompt links to the original cards and shows their declared timing or remaining turns. Choosing **No Effort** preselects the zero-AP payment for confirmation. New Skills and rolls no longer offer **Move To** or **Reachable**. Previously posted movement cards retain their original controls.
+
+### Environmental Zones
+
+Create an **Environmental Zone** from the Actors directory. Set its Combat Zone coverage and add its Environmental Banes and Boons. Place copies of its linked token in each covered Combat Zone. On the zone sheet, check the affected participants as they enter and uncheck them as they leave. Coverage and token movement leave those selections under the table’s control.
+
+Each checked participant reads the zone’s current Magnitudes. Its linked tokens share one set of sources. Enable **Interactible** to make the zone available to Remove Skills. Select its token and reduce a matching condition through the ordinary Skill chat card. A reduction to zero removes that source for every occupant.

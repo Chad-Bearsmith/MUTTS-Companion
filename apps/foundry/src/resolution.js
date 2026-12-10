@@ -1,3 +1,4 @@
+import {isEffectActive} from '@mutts/core/library/skill-totals'
 import {captureCardPosition} from './card-scroll.js'
 import {zones,zone,moveTo} from './movement.js'
 import {recipientValues} from './recipient-values.js'
@@ -23,7 +24,7 @@ function groupKey(group){
   return JSON.stringify([group.first.kind,group.name,group.first.target??null,group.first.catalog?.definitionId??null])
 }
 function selectableGroups(effect,groups){
-  return groups.filter(g=>g.value>0 && (!effect.removeKind||effect.removeKind===g.first.kind) &&
+  return groups.filter(g=>g.sources.some(e=>!e.environment && isEffectActive(e)) && g.value>0 && (!effect.removeKind||effect.removeKind===g.first.kind) &&
     (!effect.binding||matchesBinding(g.first,effect.binding)))
 }
 
@@ -306,19 +307,21 @@ export function resolutionView(message,roll,scope,open){
     const hasRecord=(r,g)=>history.some(h=>relevant(g,h) && (h.uuid===r.doc.uuid || h.aliases?.includes(r.doc.uuid)))
     reactions.draw(addedRows.filter(r=>selectionIds.get(self?roll.roller:r.token??r.doc.uuid)).map(r=>({
       key:selectionIds.get(self?roll.roller:r.token??r.doc.uuid),label:r.label,editable:r.doc.isOwner || message.isAuthor || globalThis.game.user.isGM,
-      pending:groups.some(g=>!hasRecord(r,g) || roll.multiremoval && g.effect.action==='remove' && !(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked')))
+      pending:groups.some(g=>(!r.environment || g.effect.action==='remove') && (!hasRecord(r,g) || roll.multiremoval && g.effect.action==='remove' && !(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))))
     })))
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
-      const added=recipients.filter(r=>enrolled(r.doc.uuid))
+      const added=recipients.filter(r=>enrolled(r.doc.uuid) && (!r.environment || g.effect.action==='remove'))
       const pending=added.filter(r=>!records.some(record=>(record.uuid===r.doc.uuid || record.aliases?.includes(r.doc.uuid))))
       const covered=new Set(added.filter(r=>!pending.includes(r)).map(r=>selectionIds.get(self?roll.roller:r.token)))
       // Private Actor receipts take precedence for display. The public index carries selection IDs.
       for(const receipt of Object.values(message.getFlag('mutts','history')??{})){
         if(relevant(g,receipt))for(const id of receipt.selectionIds??[])covered.add(id)
       }
+      const skipped=addedRows.filter(r=>r.environment && g.effect.action!=='remove')
+      for(const r of skipped)for(const token of [r.token,...r.aliasTokens??[]])covered.add(selectionIds.get(token))
       const outstanding=selected.some(id=>!covered.has(id))
-      const done=records.length>0 && !pending.length && !outstanding
+      const done=(records.length>0 || skipped.length>0) && !pending.length && !outstanding
       const names=[...new Set(records.map(r=>r.name).filter(Boolean))]
       g.update(done,records.length?(records.every(r=>r.info?.label==='Failed')?'Failed':'Resolved')+(names.length?' · '+names.join(', '):'')+(pending.length?' · '+pending.length+' Pending':outstanding?' · Awaiting Other Recipients':''):added.length?added.length+' Recipient'+(added.length===1?'':'s'):'')
       g.node.classList.toggle('mc-with-recipients',names.length>0)
@@ -371,7 +374,7 @@ export function resolutionView(message,roll,scope,open){
           const editor=proposalForm({roll,effect:g.effect,index:g.index,row:g.node,uuid,draft,scope,open,isAdded,message,values,declared,canResolve,notify})
           section.append(editor.node);g.editors.set(uuid,editor)
         }
-        if(!added.length&&!records.length)g.body.append(el('small',self?'The Skill user is unavailable.':'Add a recipient above.'))
+        if(!added.length&&!records.length)g.body.append(el('small',self?'The Skill user is unavailable.':skipped.length?'This effect only applies to participants.':'Add a recipient above.'))
       }
       for(const editor of g.editors.values())editor.refresh()
     }

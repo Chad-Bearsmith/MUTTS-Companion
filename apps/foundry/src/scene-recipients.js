@@ -1,6 +1,6 @@
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
-export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer) {
+export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false) {
   const recipients=new Map()
   const scene=board?.scene??(gm && board===globalThis.canvas && (globalThis.game.scenes?.viewed??globalThis.game.scenes?.active))
   const tokens=Array.from(scene?.tokens??[])
@@ -9,16 +9,19 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     if(!gm && (token.hidden || !token.object?.isVisible))continue
     const link=token.getFlag('mutts','independentItem')
     let doc=link?resolve(link):token.actor
+    const zone=doc?.type==='environment'
+    if(zone && (!includeZones || !doc.system.interactible))continue
     const observed=!gm && !doc?.isOwner && doc?.testUserPermission?.(globalThis.game?.user,'OBSERVER') ? doc : null
     // Use only the public token identity for non-owned recipients, including linked copies.
     if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
     if(!doc)continue
     if(link && (gm || doc.isOwner || doc.visible) && (doc.documentName!=='Item' || doc.type!=='skill' || JSON.parse(doc.system.portable).entry.function!=='Independent'))continue
-    if(recipients.has(doc.uuid)){
-      if(token.uuid)(recipients.get(doc.uuid).aliasTokens??=[]).push(token.uuid)
+    const key=zone && token.actorLink?token.actorId??doc.uuid:doc.uuid
+    if(recipients.has(key)){
+      if(token.uuid)(recipients.get(key).aliasTokens??=[]).push(token.uuid)
       continue
     }
-    recipients.set(doc.uuid,{doc,label:token.name??doc.name,...(observed && {observed}),...(token.uuid && {token:token.uuid})})
+    recipients.set(key,{doc,...(zone&&{environment:true}),label:token.name??doc.name,...(observed && {observed}),...(token.uuid && {token:token.uuid})})
   }
   const rows=[...recipients.values()].sort((a,b)=>a.label.localeCompare(b.label))
   const counts=new Map()
@@ -43,7 +46,7 @@ export function targetsSelf(roll){
 }
 
 export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer){
-  let rows=sceneRecipients(board,gm,resolve,prefer)
+  let rows=sceneRecipients(board,gm,resolve,prefer,roll?.effects?.some(e=>e.action==='remove'))
   if(!roll?.declaredTargets && !roll?.declaredZones && roll?.delay?.targets==='now' && Array.isArray(roll.delay.tokens))rows=rows.filter(r=>roll.delay.tokens.includes(r.token))
   if(!targetsSelf(roll))return rows
   const uuid=roll.roller

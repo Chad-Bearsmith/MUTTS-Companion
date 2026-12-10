@@ -33,8 +33,8 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
-  const reducible=e=>isEffectActive(e)&&!protectedIds.has(e.id)
-  const increasable=e=>!(e.noReset && e.baseline===0) && Number.isSafeInteger(e.current+1)&&isEffectActive(e.current===0&&e.static?{...e,current:1}:e)
+  const reducible=e=>!e.environment && isEffectActive(e)&&!protectedIds.has(e.id)
+  const increasable=e=>!e.environment && !(e.noReset && e.baseline===0) && Number.isSafeInteger(e.current+1)&&isEffectActive(e.current===0&&e.static?{...e,current:1}:e)
   function reduceSource(source,amount){
     source.current=Math.max(0,source.current-amount)
     if(!source.current&&!source.static)effects.splice(effects.indexOf(source),1)
@@ -47,6 +47,7 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   }
   function sourceRow(e){
     const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
+    if(e.environment)return `<div class="source-row"><span></span><div class="source-description"><b>${name}</b><small>Environmental · Active</small></div><strong>${e.current}</strong></div>`
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
     const missing = e.catalog?.packId === catalog.id && (!ruleOf(e) || !catalog.conditions.some(c => c.id === e.catalog.definitionId))
