@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 26,
-  "rulesRevision": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
+  "edition": 27,
+  "rulesRevision": "sha256:bbc0d8d672811f4d9ccd62d4d4473a6de9ebb686749228103dfacfd38041cc29",
   "chapters": [
     {
       "id": "introduction",
@@ -768,150 +768,39 @@
         "ruleText": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) This is resolved as a single movement, ignoring any Combat Zones in between.",
         "section": "Effect Tags"
       }
+    },
+    "unique.deployment": {
+      "file": "tags/unique.json",
+      "definition": {
+        "id": "unique.deployment",
+        "label": "Deployment",
+        "category": "Unique",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": 10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "An [Action] Skill with this Tag may be used once at the end of the Deployment Round without spending any Action Points, but can only target yourself or an ally when used this way. This Tag can’t be applied with Skill Stunting. Incompatible with [Exhausting N].",
+        "section": "Unique Tags"
+      }
     }
   },
   "conditions": {},
   "changelog": {
-    "from": "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
-    "to": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
+    "from": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
+    "to": "sha256:bbc0d8d672811f4d9ccd62d4d4473a6de9ebb686749228103dfacfd38041cc29",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It can use any Skills built for it, and can spend your Action Points to act.",
-        "after": "It can use any Skills built for it, and may spend your Action Points as if they were its own."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
-        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
-        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It can use any Skills built for it, but it can only spend its own Action Points to act.",
-        "after": "It can use any Skills built for it, and can only spend its own Action Points to act."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
-        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
-        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Added “, and doesn’t gain Fatigue from Going Without Rest” after “It doesn’t Rest”",
-        "before": "It doesn’t Rest.",
-        "after": "It doesn’t Rest, and doesn’t gain Fatigue from Going Without Rest."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "Instead, it immediately reduces its Damage Value to 0 at the end of combat or at the end of any scene, even if it’s Defeated.",
-        "after": "It immediately reduces its Damage Value to 0 and removes the Defeated condition at the end of combat or at the end of any scene"
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It can use any Skills built for it, but it can only spend its own Action Points to act.",
-        "after": "It can use any Skills built for it, and can only spend its own Action Points to act."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Text edited.",
-        "before": "It gains 1 Action Point per turn, which it can spend as usual.",
-        "after": "It gains 1 Action Point at the beginning of your turn, which it can spend as usual."
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Independent Skills:",
-        "summary": "Added “If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn.”",
-        "after": "If it recovers from Defeat or is deployed during your turn, it gains 1 Action Point if it hasn't already gained them during that turn."
-      },
-      {
-        "kind": "chapter",
-        "id": "combat-rules",
-        "title": "Combat Rules",
-        "section": "Movement:",
-        "summary": "Text edited.",
-        "before": "Moving between Combat Zones costs 1 Action Point per Combat Zone, or the use of a [Move] Skill.",
-        "after": "Moving to an adjacent Combat Zone costs 1 Action Point and can be done any number of times during your turn."
-      },
-      {
-        "kind": "chapter",
-        "id": "combat-rules",
-        "title": "Combat Rules",
-        "section": "Movement:",
-        "summary": "Text edited.",
-        "before": "It’s generally assumed that characters are able to freely move around within their current Combat Zone, without expending movement or actions. This sort of movement has no rules or mechanical impact, and doesn’t need to be tracked.",
-        "after": "Movement between Combat Zones can also occur through [Move] Skills."
-      },
-      {
-        "kind": "chapter",
-        "id": "combat-rules",
-        "title": "Combat Rules",
-        "section": "Movement:",
-        "summary": "Added “Entities can freely move within their current Combat Zone without spending Action Points or using Skills. This movement is purely narrative, has no…”",
-        "after": "Entities can freely move within their current Combat Zone without spending Action Points or using Skills. This movement is purely narrative, has no mechanical impact, and doesn’t need to be tracked."
-      },
-      {
         "kind": "tag",
-        "id": "effect.move",
-        "title": "[Move]",
-        "summary": "Added “This is resolved as a single movement, ignoring any Combat Zones in between.” after “other adjustments have been applied.)”",
-        "before": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.)",
-        "after": "This Skill is used to move a target up to a number of Combat Zones equal to your Final Degrees of Success/25. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) This is resolved as a single movement, ignoring any Combat Zones in between."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-success",
-        "title": "[If Success]",
-        "summary": "Added “, or resolved successfully without a roll” after “0 Final Degrees of Success”",
-        "before": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success.",
-        "after": "A [Reaction] Skill with this Tag can only be used if the trigger event resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll."
+        "id": "unique.deployment",
+        "title": "[Deployment]",
+        "summary": "Added “This Tag can’t be applied with Skill Stunting.”",
+        "after": "This Tag can’t be applied with Skill Stunting."
       }
     ]
   },
@@ -940,7 +829,8 @@
     "sha256:33d05e8e7a778a8f6bf3664c9a39804ad21e83a35c2aa65ee4655b505b2dbc2a",
     "sha256:b42cad32670725b7a01de32a60bfc84a6ce99b789f1f395bb90120b68ec0c758",
     "sha256:dd354087cbfe310db7814433ea279b63e2f5febd3ecf2c2127bb84af34539008",
-    "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b"
+    "sha256:bd3d5ae16347f0a0d28b8be57b139a63a03294fddf83e2b135fc2ec61044588b",
+    "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25"
   ],
-  "automationReviewed": "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25"
+  "automationReviewed": "sha256:bbc0d8d672811f4d9ccd62d4d4473a6de9ebb686749228103dfacfd38041cc29"
 }
