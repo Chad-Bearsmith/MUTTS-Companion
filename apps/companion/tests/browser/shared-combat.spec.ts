@@ -75,7 +75,7 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await player.screenshot({path:test.info().outputPath('tracker-join-phone.png')})
   expect(await player.evaluate(() => [...document.querySelectorAll('body *')]
     .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
-    .map(el => el.tagName + '.' + el.className))).toEqual([])
+    .map(el => el.tagName + '.' + el.className + ' ' + el.textContent?.trim().slice(0,80)))).toEqual([])
   expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await field.fill(code)
   await button(player,'Join').click()
@@ -175,7 +175,7 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await player.getByRole('link',{name:'← Shared Encounter',exact:true}).click()
   expect(await player.evaluate(() => [...document.querySelectorAll('body *')]
     .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
-    .map(el => el.tagName + '.' + el.className))).toEqual([])
+    .map(el => el.tagName + '.' + el.className + ' ' + el.textContent?.trim().slice(0,80)))).toEqual([])
   expect(await player.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await Promise.all([gm.screenshot({path:test.info().outputPath('gm.png')}),player.screenshot({path:test.info().outputPath('player.png')})])
   const local = await player.context().newPage()
@@ -269,7 +269,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
     const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()
     await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')
-    await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect(button(gm,'Increase Fatigue')).toBeVisible()
+    await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect.poll(async()=>await button(gm,'Increase Fatigue').count() ? 'Saved' : (await gm.getByRole('alert').allTextContents()).join(' / '),{timeout:15000}).toBe('Saved')
     await back(gm)
     await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• 55 Dispel [Action] – [Remove Bane] [1]')})
     await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()

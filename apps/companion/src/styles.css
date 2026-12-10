@@ -530,6 +530,7 @@ p { line-height: 1.5; }
 .sheet-edit .profile-heading {flex-wrap:wrap;gap:6px 10px}
 .zone-panel{min-width:0;padding:.8rem;border:1px solid var(--line);border-radius:.5rem;background:var(--surface)}
 .zone-panel header,.zone-line,.zone-checks,.encounter-footer{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.zone-panel header,.encounter-footer{flex-wrap:wrap}.zone-panel button{max-width:100%}
 .zone-panel h3{margin:0 0 .45rem}.zone-panel header h3{margin:0}.zone-line{padding:.45rem 0;border-top:1px solid var(--line);margin-top:.3rem}
 .zone-line small{display:block}.zone-line strong{padding:0 .4rem}
 .zone-checks{justify-content:start;flex-wrap:wrap;margin:.5rem 0}.zone-panel input[type=checkbox]{vertical-align:middle}
@@ -543,3 +544,11 @@ p { line-height: 1.5; }
 .combat-row.located>div:nth-child(2){grid-area:1/2}.combat-row.located>div:nth-child(3){grid-area:1/3}
 .combat-row.located .play-stepper button{min-width:0}.located .play-number .number-heading{min-height:1.2rem}
 fieldset.environment-grid{border:0;padding:0;margin:0;min-width:0}
+
+.combat-row .narrow-label { display: none; }
+@media (max-width: 600px) {
+  .combat-row.located .wide-label, .combat-row.located .combat-name .record-icon { display: none; }
+  .combat-row.located .narrow-label { display: inline; }
+  .zone-panel header { align-items: center; }
+  .zone-panel header button { font-size: .875rem; }
+}

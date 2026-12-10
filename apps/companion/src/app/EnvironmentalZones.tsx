@@ -144,6 +144,7 @@ export function ZoneSheet({
     [variable, bind] = useState(''),
     [mag, setMag] = useState('1'),
     [error, report] = useState('')
+  const [saving, setSaving] = useState(false)
   const def = coreConditions.conditions.find((d) => d.id === defId)
   const targetKind = conditionTargetKind(defId)
   const skills = rows.flatMap(row => row.sheet?.skills ?? [])
@@ -154,6 +155,7 @@ export function ZoneSheet({
     })),
   ].filter(t => targetKind !== 'skill' || (t.detail === 'Skill' && !['skill:health', 'skill:stamina'].includes(t.id)))
   async function update(next: EnvironmentalZone) {
+    setSaving(true)
     try {
       await save(next)
       report('')
@@ -161,6 +163,8 @@ export function ZoneSheet({
     } catch (e) {
       report(String(e))
       return false
+    } finally {
+      setSaving(false)
     }
   }
   return (
@@ -171,7 +175,7 @@ export function ZoneSheet({
           <h1>{z.name}</h1>
         </div>
       </header>
-      <fieldset disabled={!editable} className="environment-grid">
+      <fieldset disabled={!editable || saving} className="environment-grid">
         <section className="zone-panel">
           <h3>Coverage</h3>
           <small>Affected Combat Zones</small>

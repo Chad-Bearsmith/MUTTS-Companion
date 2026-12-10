@@ -77,6 +77,7 @@ export function exportZone(z: EnvironmentalZone) {
   return {
     name: z.name,
     type: 'environment',
+    _stats: { coreVersion: '14.370', systemId: 'mutts' },
     prototypeToken: { actorLink: true },
     system: {
       interactible: z.interactible,
