@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import {
   applyIncomingModifiers,
@@ -168,7 +169,7 @@ function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fie
   const value = fields[effect.id] ?? ''
   const choices = kind
     ? conditionTargets(
-        skillTargets(recipient.owner?.entity?.skills ?? recipient.sheet.sheet!.skills, recipient.owner),
+        skillTargets(availableSkills(recipient.sheet.sheet!.skills, recipient.owner), recipient.owner),
         auto,
         conditionTargetKind(effect.catalog?.definitionId),
       )

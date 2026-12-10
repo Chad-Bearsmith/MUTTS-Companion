@@ -3,7 +3,7 @@ import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { sourceCondition } from '@mutts/core/library/automatic-play'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
+import { splitAPRange, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 
@@ -51,9 +51,14 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   if (innate || payment === 'free' || payment === 'deployment') points = 0
   const canAct = !state.defeated || (innate && has('restriction.automatic'))
   const parentAvailable = !owner || !play.root.defeated || pool === 'own' || (innate && has('restriction.automatic'))
-  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && parentAvailable && pools.includes(pool) && (payer.ap ?? 0) >= points &&
+  const split = points > 1 && pools.length === 2 && !play.root.defeated
+    ? splitAPRange(points, state.ap ?? 0, play.root.ap ?? 0) : null
+  const ownShare = pool.startsWith('split/') ? Number(pool.slice(6)) : null
+  const funded = ownShare === null ? pools.includes(pool) && (payer.ap ?? 0) >= points
+    : split && Number.isSafeInteger(ownShare) && ownShare >= split.min && ownShare <= split.max
+  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && parentAvailable && !!funded &&
     (payment === 'ap' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  return { poolId, ap: payer.ap ?? 0, points, damage, counters, manual, free, deployment, deploymentSpent, available }
+  return { poolId, split, ownShare, ap: payer.ap ?? 0, points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
@@ -97,7 +102,9 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
     ...(!combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
-  const paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - plan.points })) : play
+  let paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - (plan.points - (plan.ownShare ?? 0)) })) : play
+  const ownShare = plan.ownShare ?? 0
+  if (ownShare) paid = editEntity(paid, owner?.id, state => ({ ...state, ap: (state.ap ?? 0) - ownShare }))
   return editEntity(paid, owner?.id, state => replaceUse({ ...state, damage: state.damage + plan.damage,
     trackers: state.trackers.map(t => plan.counters.some(c => c.id === t.id) ? { ...t, count: t.count - 1 } : t) }, use))
 }

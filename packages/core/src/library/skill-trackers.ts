@@ -42,3 +42,10 @@ export function automaticCounters(skills: readonly Skill[], trackers: readonly S
   }
   return counters
 }
+
+// Action Points & Independent Skills. Both entities contribute at least one AP to a split.
+export function splitAPRange(cost: number, own: number, parent: number) {
+  const min = Math.max(1, cost - parent)
+  const max = Math.min(own, cost - 1)
+  return Number.isSafeInteger(cost) && min <= max ? { min, max } : null
+}

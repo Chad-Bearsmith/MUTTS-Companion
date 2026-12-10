@@ -1,3 +1,7 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
+import { skillTargets } from '@mutts/core/library/automatic-play'
+import { paySkill } from '../src/library/skill-use.ts'
+import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import assert from 'node:assert/strict'
 import { conditions as catalog, manifest, tagFiles } from '@mutts/data'
 import { test } from 'node:test'
@@ -227,4 +231,35 @@ test('Deployment waives AP once per scene and paid uses preserve that limit', as
   assert.equal(paid.root.ap, 0)
   assert.throws(() => paySkill(paid, skill, undefined, 'deployment', 'parent'))
   assert.doesNotThrow(() => paySkill({ ...paid, root: endScene(paid.root, false) }, skill, undefined, 'deployment', 'parent'))
+})
+
+test('Shared Skills use one build and separate counters, bindings, and AP payments for each Independent', () => {
+  const sheet = emptySheet()
+  const shared = action('Signal', [tag('unique.shared'), tag('restriction.charges', {N:'1'}), tag('restriction.exhausting-n', {N:'3'})])
+  const privateSkill = action('Veil', [tag('unique.shared-only'), tag('unique.n-free', {N:'2'})])
+  function partner(name: string): IndependentSkill {
+    return {id:crypto.randomUUID(), name, function:'Independent', description:'', total:30, buildPoints:80,
+      tags:[tag('independent.autonomous-n',{N:'1'})], entity:emptyIndependentBuild()}
+  }
+  const first = partner('Scout'), second = partner('Sentry')
+  sheet.skills.push(shared, privateSkill, first, second)
+  assert.equal(availableSkills(sheet.skills).includes(privateSkill), false)
+  for (const owner of [first, second]) {
+    const roster = availableSkills(sheet.skills, owner)
+    assert.deepEqual(roster, [shared, privateSkill])
+    assert.equal(roster[0], shared)
+    assert.ok(skillTargets(roster, owner).some(t => t.id === 'skill:' + privateSkill.id))
+    assert.equal(owner.entity?.skills.length, 0)
+  }
+  const initial = resolveCorePlay(emptyPlay(), sheet)
+  initial.root.ap = 2
+  entityPlay(initial, first.id).ap = 1
+  assert.throws(() => paySkill(initial, shared, first, 'ap', 'split/2'))
+  const used = resolveCorePlay(paySkill(initial, shared, first, 'ap', 'split/1'), sheet)
+  assert.equal(used.root.ap, 0)
+  assert.equal(entityPlay(used, first.id).ap, 0)
+  assert.deepEqual([used.root, entityPlay(used, first.id), entityPlay(used, second.id)].map(
+    state => state.trackers.find(t => t.skillId === shared.id)?.count), [1, 0, 1])
+  assert.equal(used.root.trackers.some(t => t.skillId === privateSkill.id), false)
+  assert.equal(entityPlay(used, second.id).trackers.find(t => t.skillId === privateSkill.id)?.count, 2)
 })

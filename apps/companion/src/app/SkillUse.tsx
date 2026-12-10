@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
 import {effective,fresh,mayStunt} from '../library/stunting'
@@ -94,7 +95,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const key = (choices.some(c => c.key === recipientKey) || recipientKey === 'table' ? recipientKey : '') || preferred?.key || (pending?.range === 'self' ? selfKey : 'table')
   const target = choices.find(row => row.key === key)
   const table = key === 'table' || (!!shared && !choices.length)
-  const targetSkills = target ? skillTargets(target.owner ? target.owner.entity?.skills ?? [] : target.sheet.sheet?.skills ?? [], target.owner) : []
+  const targetSkills = target ? skillTargets(availableSkills(target.sheet.sheet?.skills ?? [], target.owner), target.owner) : []
   const coreTarget = conditionTargetKind(option?.catalog?.definitionId)
   const automation = option?.automation
   const targetKind = coreTarget || (automation && !automation.incoming && automation.target !== 'all' ? automation.target : undefined)
@@ -258,9 +259,10 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
       {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
         <option value="ap">Action Points</option></select></label>}
-      {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool} onChange={e => setPool(e.target.value)}>
-        <option value="parent">{character.name}</option><option value="own">{owner?.name}</option></select></label>}
-      <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{plan.ap} → {plan.points <= plan.ap ? plan.ap - plan.points : 'Insufficient'}</dd></div>
+      {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool.startsWith('split/') ? 'split' : pool} onChange={e => setPool(e.target.value === 'split' ? 'split/' + plan.split?.min : e.target.value)}>
+        <option value="parent">{character.name}</option><option value="own">{owner?.name}</option>{plan.split && <option value="split">Split Between Both</option>}</select></label>}
+      {plan.ownShare !== null && plan.split && <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e => setPool('split/' + e.target.value)} /></label>}
+      <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? plan.ap - plan.points : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}

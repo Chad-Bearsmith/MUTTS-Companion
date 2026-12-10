@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import {restrictionAction} from './restriction-action.js'
 import {flawEvents,effectReview} from './flaw-events.js'
 import {displayDeclaredTargets} from './roll-targets.js'
@@ -194,7 +195,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   function targets(doc){
     if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER'))return []
     const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
-    return skillTargets(entry?entry.entity?.skills??[]:actorBackup(doc).characters[0].sheet.skills,entry)
+    return skillTargets(availableSkills(actorBackup(doc.actor??doc).characters[0].sheet.skills,entry),entry)
   }
   function definedTarget(doc){
     if(!proposal?.variable || !/(?:boost|hinder)-x$/.test(proposal.action))return
@@ -555,7 +556,7 @@ export function conditionControls(parent, doc, independent) {
     openApply:kind=>openConditionDialog(kind,doc.name,()=>{
       const scope=currentScope(doc)
       const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
-      const skills=entry?.entity?.skills??scope.record.sheet.skills
+      const skills=availableSkills(scope.record.sheet.skills,entry)
       return {targets:skillTargets(skills,entry),sources:skills.map(s=>s.name),effects:scope.state.effects}
     },data=>conditionProjection(doc,data).preview,async(data,validate)=>{
       await applyCondition(doc,data,undefined,validate);await enforceThreshold(doc);doc.sheet.render()

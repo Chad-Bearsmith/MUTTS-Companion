@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
 import {prepareCombatUse,resolveUse} from '../library/fdos.ts'
@@ -166,7 +167,7 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner && s.function === 'Independent')
       check(!cmd.owner || owner?.function === 'Independent', 'Independent Skill is unavailable.')
       const independent = owner?.function === 'Independent' ? owner : undefined
-      const printed = (independent ? independent.entity?.skills : actor.sheet.skills)?.find(s => s.id === cmd.skill)
+      const printed = availableSkills(actor.sheet.skills, independent).find(s => s.id === cmd.skill)
       check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
       let prepared
       if (cmd.type === 'combat-pay') {
@@ -222,7 +223,7 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
           const kind = conditionTargetKind(option.catalog?.definitionId)
           const required = kind || (option.automation && !option.automation.incoming && option.automation.target !== 'all')
           const independent = sub?.function === 'Independent' ? sub : undefined
-          const choices = conditionTargets(skillTargets(independent ? independent.entity?.skills ?? [] : dest.sheet.skills, independent), option.automation, kind)
+          const choices = conditionTargets(skillTargets(availableSkills(dest.sheet.skills, independent), independent), option.automation, kind)
           const tag = skill.tags.find(t => t.id === option.id)
           const bound = option.variable && resolveSkillTarget(option.variable, choices, tag?.reference?.definitionId)
           const selected = choices.find(t => t.id === (bound || cmd.binding))

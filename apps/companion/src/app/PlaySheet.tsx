@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import { SkillUse } from './SkillUse'
 import type { ChangePlay } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
@@ -165,7 +166,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const enemy = isEnemy(sheet.sheetType)
   const showWealth = !independent && !enemy
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
-  const { skills, flaws } = entity ?? sheet
+  const { flaws } = entity ?? sheet
+  const skills = availableSkills(sheet.skills, independent)
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
@@ -238,6 +240,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                 const total = displayedTotal(values.total, shown)
                 const detailTotal = values.total !== null && shown !== null && values.total !== shown
                   ? `Base ${values.total} · Current ${shown}` : total
+                const parentOwned = independent && sheet.skills.includes(skill)
+                const editorPath = parentOwned ? path?.split('/independent/')[0] : path
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
                 const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} compact />
@@ -254,8 +258,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       openHref={skill.function === 'Independent'
   ? `${path ?? '#/character/' + character.id}/independent/${skill.id}`
   : undefined}
-                      mark={!enemy && <ImprovementMark skill={skill} state={state} edit={edit} blocked={blocked} />}>
-                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={path + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
+                      mark={!enemy && <ImprovementMark skill={skill} state={parentOwned ? play.root : state} edit={parentOwned ? editParent : edit} blocked={blocked} />}>
+                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">

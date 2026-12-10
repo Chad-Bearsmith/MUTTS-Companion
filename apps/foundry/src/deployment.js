@@ -1,3 +1,4 @@
+import { isSharedSkill } from '@mutts/core/library/shared-skills'
 // Skill Tags → Deployment. Players decide whether the Skill and its target are appropriate.
 import {hasRule} from './declarations.js'
 import {spentSkill} from './spent-skill.js'
@@ -32,12 +33,19 @@ async function remaining(combat) {
     const key = [combat.id,roller.uuid,entry.id].join('/')
     if (!entries.has(key)) entries.set(key,{c,roller,actor,owner,getEntry,markOwner,key,name:entry.name})
   }
+  function liveSkill(actor,id) {
+    const source=actor.items.get(id)
+    return source && readItem(source).entry
+  }
   function subordinate(c,item) {
     for(const source of item.actor.items){
       if(source.type!=='skill' || !source.system.portable)continue
       const shared=readItem(source).entry
-      if(shared.function==='Action' && (hasRule(shared,'unique.shared') || hasRule(shared,'unique.shared-only')))
-        add(c,item,()=>item.actor.items.has(source.id)?readItem(source).entry:undefined,item.actor)
+      if(shared.function==='Action' && isSharedSkill(shared))
+        add(c,item,()=>{
+          const live=liveSkill(item.actor,source.id)
+          return live && isSharedSkill(live) ? live : undefined
+        },item.actor)
     }
     for (const child of readItem(item).entry.entity?.skills ?? []) {
       add(c,item,() => readItem(item).entry.entity?.skills.find(s => s.id === child.id))
@@ -55,7 +63,10 @@ async function remaining(combat) {
       if (item.type !== 'skill' || !item.system.portable) continue
       const entry = readItem(item).entry
       if (entry.function === 'Independent') subordinate(c,item)
-      else if(!hasRule(entry,'unique.shared-only'))add(c,c.actor,() => c.actor.items.has(item.id) ? readItem(c.actor.items.get(item.id)).entry : undefined)
+      else if(!hasRule(entry,'unique.shared-only'))add(c,c.actor,()=>{
+        const live=liveSkill(c.actor,item.id)
+        return hasRule(live,'unique.shared-only') ? undefined : live
+      })
     }
   }
   const rows = await Promise.all([...entries.values()].map(async row => ({...row,claim:await stableId(row.key)})))

@@ -1,3 +1,4 @@
+import { availableSkills } from './shared-skills.ts'
 import { automaticCounters } from './skill-trackers.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { entityPlay } from '../domain/play.ts'
@@ -145,15 +146,12 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
   resolveConditions?: (state: EntityPlay, owners: readonly (Skill | Flaw)[], previous: ReadonlyMap<string, Effect>, independent?: IndependentSkill) => EntityPlay): PlayState {
   const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
   const hasTag = (owner: Skill | Flaw, id: string) => owner.tags.some((tag) => coreId(pack, tag) === id)
-  const shared = sheet.skills.filter((skill) => skill.function === 'Passive' &&
-    (hasTag(skill, 'unique.shared') || hasTag(skill, 'unique.shared-only')))
   const inherited = sheet.flaws.filter((flaw) => hasTag(flaw, 'flaw.inherited') || hasTag(flaw, 'flaw.inherited-only'))
 
   function sync(state: EntityPlay, skills: readonly Skill[], flaws: readonly Flaw[], owner?: IndependentSkill) {
     const sources: StaticSource[] = []
-    const passiveSkills = owner ? [...skills, ...shared] : skills.filter((skill) => !hasTag(skill, 'unique.shared-only'))
+    const passiveSkills = skills.filter(skill => skill.function === 'Passive')
     for (const skill of passiveSkills) {
-      if (skill.function !== 'Passive') continue
       const baseline = skillBase(skill, skillCost(pack, skill, installed), sheet).magnitude
       if (baseline === null) continue
       for (const tag of skill.tags) {
@@ -199,16 +197,15 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         ...(kind === 'Boon' && (ids.has('unique.stackable') || coreId(pack, tag) === 'boon.cumulative-x') && { stackable: true }),
       })
     }
-    const next = { ...state, effects, trackers: automaticCounters(owner ? [...skills, ...sheet.skills.filter(s => (s.function === 'Action' || s.function === 'Reaction' || s.function === 'Expertise') &&
-      (hasTag(s, 'unique.shared') || hasTag(s, 'unique.shared-only')))] : skills, state.trackers, pack) }
-    return resolveConditions ? resolveConditions(next, [...passiveSkills.filter(skill => skill.function === 'Passive'), ...appliedFlaws], previous, owner) : next
+    const next = { ...state, effects, trackers: automaticCounters(skills, state.trackers, pack) }
+    return resolveConditions ? resolveConditions(next, [...passiveSkills, ...appliedFlaws], previous, owner) : next
   }
 
   const independent = sheet.skills.flatMap((owner) => {
     if (owner.function !== 'Independent') return []
-    const state = sync(entityPlay(play, owner.id), owner.entity?.skills ?? [], owner.entity?.flaws ?? [], owner)
+    const state = sync(entityPlay(play, owner.id), availableSkills(sheet.skills, owner, pack), owner.entity?.flaws ?? [], owner)
     const exists = play.independent.some(({ id }) => id === owner.id)
     return exists || state.effects.length || state.trackers.length ? [{ id: owner.id, state }] : []
   })
-  return { ...play, root: sync(play.root, sheet.skills, sheet.flaws), independent }
+  return { ...play, root: sync(play.root, availableSkills(sheet.skills, undefined, pack), sheet.flaws), independent }
 }

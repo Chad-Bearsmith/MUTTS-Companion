@@ -1,3 +1,4 @@
+import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { IdentityEditor } from './identity.js'
 import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
 import {skillInspection} from './stunting.js'
@@ -152,7 +153,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
-    const shared=record?.sheet.skills.filter(s=>['Action','Reaction','Expertise'].includes(s.function) && (hasRule(s,'unique.shared')||hasRule(s,'unique.shared-only')))??[]
+    const shared=record?.sheet.skills.filter(s=>isSharedSkill(s))??[]
     const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
     const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
     const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
@@ -163,7 +164,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId,omitted) => {
         const current = gameplayBackup(item.actor)
         const currentEntry = readItem(item).entry
-        const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id) ?? current.characters[0].sheet.skills.find(s=>s.id===skill.id && (hasRule(s,'unique.shared')||hasRule(s,'unique.shared-only')))
+        const now = skill.universal ? currentEntry : availableSkills(current.characters[0].sheet.skills,currentEntry).find(s=>s.id===skill.id)
         if (!now) throw new Error('This Skill has changed.')
         const base = statistics(now,current).value
         const declared=activeEntry(now,omitted,extra)
@@ -171,7 +172,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         const recipient = skill.universal ? {...health,tags:now.tags} : effective
         const state = entityPlay(current.characters[0].play,currentEntry.id)
         if(!skill.universal && spentSkill(now,state))throw new Error('This Skill is expended.')
-        return {entry:declared,base,profile:rollProfile(effective,parentMark?current.characters[0].play.root:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
+        return {entry:declared,base,profile:rollProfile(effective,parentMark?{...state,improvement:current.characters[0].play.root.improvement}:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
       },false,parentMark?item.actor:item,undefined,item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)
@@ -343,7 +344,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         rebuild()
       }
     }
-    const bindings = skillTargets(root.entity?.skills ?? backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined)
+    const bindings = skillTargets(availableSkills(backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined),root.function === 'Independent' ? root : undefined)
     updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
     if (entry.function === 'Independent') {
       const sub = find('[data-independent-build]')
@@ -450,7 +451,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     current.entry = JSON.parse(source.system.portable).entry
     if (root.function === 'Independent' && this.document.actor) {
       const automatic = root.entity?.autonomousOverride ?? hasAutonomousTag(reference,root)
-      const trackers = automaticCounters(root.entity?.skills ?? [],current.session?.state.trackers ?? [],reference)
+      const trackers = automaticCounters(availableSkills(gameplayBackup(this.document.actor).characters[0].sheet.skills,root),current.session?.state.trackers ?? [],reference)
       if (current.session || automatic || trackers.length) {
         current.session ??= {order:this.document.sort,state:emptyEntityPlay(null)}
         current.session.state.trackers = trackers

@@ -1,4 +1,5 @@
 // Combat Rules → Action Points, Independent Tags, and Basics & Dice Rules → Criticals.
+import {splitAPRange} from '@mutts/core/library/skill-trackers'
 import {cardRow,receiptLine,recordedOnCard} from './card-row.js'
 import {button, choose, el} from './controls.js'
 import {commitReceipt, stableId} from './card-receipt.js'
@@ -64,10 +65,15 @@ function paymentChoices(user,roll){
   const p=roll.payment,root=user.actor??user
   const options=[]
   if(Number.isSafeInteger(p.amount) && p.amount>0){
-    for(const doc of pools(user)){
+    const permitted=pools(user)
+    for(const doc of permitted){
       const ap=currentScope(doc).state.ap
       options.push({id:'ap/'+doc.uuid,label:doc.name+' · '+(ap??0)+' AP',receipt:'Spent '+p.amount+' AP · '+doc.name,
         doc,disabled:ap==null || ap<p.amount})
+    }
+    if(permitted.length===2){
+      const range=splitAPRange(p.amount,currentScope(user).state.ap??0,currentScope(root).state.ap??0)
+      if(range)options.push({id:'split',label:'Split Between Both',receipt:'Paid '+p.amount+' AP',range})
     }
   }
   if(p.stuntPool){
@@ -103,6 +109,21 @@ async function settle(user,roll,key,choice,extraOperations=[]){
       details='Stunted Free Uses · '+(roll.payment.stuntLimit-live.spent)+' → '+(roll.payment.stuntLimit-live.spent-1)
     }
     if(live.claim)changes['flags.mutts.deploymentUses.'+live.claim]=true
+    if(live.range){
+      const own=choice.own
+      if(!Number.isSafeInteger(own) || own<live.range.min || own>live.range.max)throw new Error('Review the AP split and current balances.')
+      const lines=[]
+      for(const [doc,cost] of [[user,own],[root,roll.payment.amount-own]]){
+        const stored=JSON.parse(doc.system.portable), state=storedState(doc,stored)
+        const before=currentScope(doc).state.ap
+        state.ap=before-cost
+        lines.push(doc.name+' · Action Points '+before+' → '+state.ap)
+        const update={'system.portable':JSON.stringify(stored)}
+        if(doc===root)Object.assign(changes,update)
+        else operations.push(documentUpdate(doc,update))
+      }
+      details=lines.join(' · ')
+    }
     if(live.doc || live.id==='free'){
       const doc=live.doc??user
       if(!doc.isOwner)throw new Error('You need ownership of the selected AP pool.')
@@ -138,7 +159,7 @@ export async function postDeploymentRoll(user,roll,id,data,combatId){
 export function defaultPayment(choices,criticalChoice){
   if(criticalChoice==='free')return choices.find(choice=>choice.id==='critical' && !choice.disabled)
   const free=choices.find(choice=>choice.id==='stuntFree' && !choice.disabled)??choices.find(choice=>choice.id==='free' && !choice.disabled)
-  return free ?? choices.find(choice=>choice.doc && !choice.disabled)
+  return free ?? choices.find(choice=>(choice.doc || choice.range) && !choice.disabled)
 }
 
 export function paymentView(message,roll){
@@ -150,7 +171,7 @@ export function paymentView(message,roll){
   function refresh(){
     const settled=root?.getFlag('mutts','appliedCards')?.[key] || recordedOnCard(message,key)
     const choices=roll.payment.innate || settled || !user?.isOwner || !root?.isOwner?[]:paymentChoices(user,roll)
-    const signature=JSON.stringify([settled,choices.map(c=>[c.id,c.label,c.disabled])])
+    const signature=JSON.stringify([settled,choices.map(c=>[c.id,c.label,c.disabled,c.range])])
     if(signature===previous)return
     previous=signature
     area.replaceChildren()
@@ -167,17 +188,29 @@ export function paymentView(message,roll){
     for(const [i,c] of choices.entries())select.options[i+1].disabled=!!c.disabled
     const selected=preferred===undefined ? defaultPayment(choices,roll.criticalChoice) : choices.find(c=>c.id===preferred && !c.disabled)
     select.value=selected?.id??''
+    const split=choices.find(c=>c.range)
+    const allocation=el('label','AP from '+user.name), own=el('input')
+    if(split){
+      own.type='number';own.min=split.range.min;own.max=split.range.max;own.value=split.range.min
+      allocation.append(own);area.append(allocation)
+      own.oninput=showChoice
+    }
     const confirm=button('Confirm Payment',async()=>{
       const choice=choices.find(c=>c.id===select.value)
       if(!choice || choice.disabled)return
-      await settle(user,roll,key,choice)
+      await settle(user,roll,key,choice.range?{...choice,own:own.valueAsNumber}:choice)
       refresh()
     })
     const preview=el('div');preview.className='mc-live-values'
     function showChoice(){
       const choice=choices.find(c=>c.id===select.value)
       confirm.disabled=!choice
+      allocation.hidden=!choice?.range
       let text=''
+      if(choice?.range){
+        confirm.disabled=!Number.isInteger(own.valueAsNumber)||!own.checkValidity()
+        if(!confirm.disabled)text=root.name+' · '+(roll.payment.amount-own.valueAsNumber)+' AP'
+      }
       if(choice?.doc){
         const before=currentScope(choice.doc).state.ap
         text='Action Points '+before+' → '+(before-roll.payment.amount)
