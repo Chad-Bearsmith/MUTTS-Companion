@@ -24,20 +24,20 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await expect(button(gm,'Shared Combat')).toHaveCount(0)
   await expect(gm.getByLabel('Encounter Code')).toHaveCount(0)
   const headerButtons = (page: Page) => page.locator('.tracker-header button')
-  await expect(headerButtons(gm)).toHaveText(['Host Encounter','Join Encounter','Add Enemies'])
+  await expect(headerButtons(gm)).toHaveText(['Host Encounter','Join Encounter'])
   await gm.screenshot({path:test.info().outputPath('tracker-header-desktop.png')})
   await button(gm,'Host Encounter').click()
   const code = 'test-' + crypto.randomUUID().slice(0,8)
   await gm.getByLabel('Encounter Code').fill(code)
   await button(gm,'Create Encounter').click()
-  await expect(headerButtons(gm)).toHaveText(['Invite Players','Add Enemies'])
+  await expect(headerButtons(gm)).toHaveText(['Invite Players'])
   await button(gm,'Invite Players').click()
   await expect(gm.getByLabel('Encounter Code')).toHaveValue(code.toUpperCase())
   await expect(button(gm,'Copy Code')).toBeVisible()
   await gm.getByRole('link',{name:'← Local Tracker'}).click()
   await expect(button(gm,'Host Encounter')).toHaveCount(0)
   await expect(button(gm,'Join Encounter')).toHaveCount(0)
-  await expect(headerButtons(gm)).toHaveText(['Resume Encounter','Add Enemies'])
+  await expect(headerButtons(gm)).toHaveText(['Resume Encounter'])
   await button(gm,'Resume Encounter').click()
   const frames: string[] = []
   let requests = 0
@@ -252,4 +252,42 @@ test('reusing a code creates an isolated encounter and preserves collision owner
     expect((await end(id,winner)).status()).toBe(404)
     expect((await (await request.get(url,{headers:seats[winner]})).json()).view.gm).toBe(false)
   } finally { expect((await end(next.id,1-winner)).ok()).toBe(true) }
+})
+
+test('a hosted player resolves Remove on the shared zone and both seats see the result', async ({ browser }) => {
+  test.skip(!process.env.MUTTS_SHARED_TEST_URL)
+  test.setTimeout(120_000)
+  const gm = await browser.newPage(), player = await browser.newPage({viewport:{width:390,height:800}})
+  const button = (p:Page,name:string)=>p.getByRole('button',{name,exact:true})
+  const base=process.env.MUTTS_SHARED_TEST_URL!
+  const code='Zone'+crypto.randomUUID().slice(0,7)
+  const back=async(p:Page)=>{await p.getByRole('link',{name:'← Shared Encounter',exact:true}).click()}
+  try {
+    await gm.goto(base);await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
+    await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()
+    await button(gm,'Add Environmental Zone').click();await gm.getByLabel('Zone Name').fill('Cold Ground');await button(gm,'Add to Encounter').click()
+    const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
+    const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()
+    await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')
+    await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect(button(gm,'Increase Fatigue')).toBeVisible()
+    await back(gm)
+    await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• 55 Dispel [Action] – [Remove Bane] [1]')})
+    await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()
+    await player.getByRole('link',{name:'Combat Tracker',exact:true}).click();await button(player,'Join Encounter').click();await player.getByLabel('Encounter Code').fill(code);await button(player,'Join').click()
+    await button(player,'Join').click();await button(player,'Join Encounter').click()
+    const zone=player.getByLabel('Zone for Rowan');await zone.selectOption('2');await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10')
+    await button(player,'Increase Action Points').click();await expect(player.getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
+    await player.getByRole('link',{name:/Rowan/}).click()
+    const card=player.locator('.skill-card').filter({has:player.locator('.entry-title',{hasText:'Dispel'})})
+    await card.locator('.sheet-item > summary').click();await button(player,'Use Skill').click()
+    await button(player,'Pay Cost').click();await player.getByRole('combobox',{name:'Recipient',exact:true}).selectOption({label:'Cold Ground'})
+    await player.getByLabel('Final DoS').fill('21');await button(player,'Apply Reduction').click()
+    await expect(card.getByRole('status')).toContainText('10 → 5')
+    await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 5')
+    await button(gm,'Remove Cold Ground from Encounter').click();await expect(gm.getByRole('article',{name:'Rowan'})).not.toContainText('Fatigue')
+  } finally {
+    const end=button(gm,'End Shared Encounter')
+    if(await end.isVisible()){await end.click();await gm.getByRole('dialog').getByRole('button',{name:'End Shared Encounter',exact:true}).click()}
+    await gm.close();await player.close()
+  }
 })

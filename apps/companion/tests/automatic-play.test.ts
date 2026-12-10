@@ -193,17 +193,19 @@ test('Use Skill respects Independent AP ownership, one-time payment, backup and 
   const skill = action('Howl', [tag('bane.blind'), tag('restriction.charges', { N: '2' })])
   assert.ok(skill.function === 'Action')
   const wolf = { ...action('Wolf', []), total: null, function: 'Independent' as const, tags: [tag('independent.autonomous-n', { N: '2' })],
-    entity: { ...emptyIndependentBuild(), skills: [skill] } }
+    entity: { ...emptyIndependentBuild(), autonomousOverride: false, skills: [skill] } }
   sheet.skills.push(wolf)
   const play = resolveCorePlay(emptyPlay(), sheet)
   play.root.ap = 3
   const own = entityPlay(play, wolf.id)
+  assert.equal(own.ap, 0)
   own.ap = 2
   assert.deepEqual(paymentPools(wolf), ['parent', 'own'])
   const parentPaid = paySkill(play, skill, wolf, 'ap', 'parent')
   assert.equal(parentPaid.root.ap, 2)
   assert.equal(entityPlay(parentPaid, wolf.id).ap, 2)
   wolf.tags.push(tag('independent.self-directed'))
+  assert.deepEqual(paymentPools(wolf), ['own'])
   assert.throws(() => paySkill(play, skill, wolf, 'ap', 'parent'))
   play.root.defeated = true
   const paid = paySkill(play, skill, wolf, 'ap', 'own')

@@ -1,3 +1,4 @@
+import {independentPools} from '@mutts/core/library/skill-trackers'
 import {spentSkill} from './spent-skill.js'
 import {activeEntry,hasRule} from './declarations.js'
 import {skillInspection} from './stunting.js'
@@ -97,11 +98,14 @@ export function skillList(name,cards,editable) {
 export function railView(doc,record,state,entry) {
   const limits = thresholds(doc,record,state,entry)
   const resources = [meter('damage','Damage Value',state.damage,'Defeat Threshold',limits.defeat)]
-  const parentAP = Boolean(entry && state.ap === null)
-  const apState = parentAP ? record.play.root : state
-  if (apState.ap !== null) resources.push(meter('ap',parentAP ? doc.actor.name+'’s Action Points' : 'Action Points',apState.ap,
-    parentAP ? 'Parent AP Threshold' : 'Action Point Threshold',parentAP ? thresholds(doc.actor,record,apState).ap : limits.ap,
-    {parentAP,atMaximum:apState.defeated || apState.ap === Number.MAX_SAFE_INTEGER}))
+  const pools=entry?independentPools(reference,entry):{own:true,parent:false}
+  if(pools.own && state.ap!==null)resources.push(meter('ap',entry?'Autonomous AP':'Action Points',state.ap,
+    entry?null:'Action Point Threshold',limits.ap,{atMaximum:state.defeated || state.ap===Number.MAX_SAFE_INTEGER}))
+  if(pools.parent && record.play.root.ap!==null){
+    const parent=record.play.root
+    resources.push(meter('ap',doc.actor.name+'’s Action Points',parent.ap,'Parent AP Threshold',thresholds(doc.actor,record,parent).ap,
+      {parentAP:true,atMaximum:parent.defeated || parent.ap===Number.MAX_SAFE_INTEGER}))
+  }
   if (!entry && (doc.type !== 'enemy' || record.play.wealth != null)) resources.push(meter('wealth','Wealth',record.play.wealth ?? 0))
   const effects = conditionGroups(state.effects)
   const summary = ['Damage '+state.damage, ...(state.ap !== null ? ['AP '+state.ap] : []),

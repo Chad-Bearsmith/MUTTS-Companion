@@ -259,6 +259,7 @@ export function prepareCombatUse(
   damageId: string,
   base: number | null,
   targets: string[],
+  zoneIds: readonly string[] = [],
 ) {
   const checked = checkedDraft(printed, draft)
   const skill = effective(printed, checked)
@@ -272,7 +273,7 @@ export function prepareCombatUse(
   if (hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
-      remaining: hasOutputs ? (targets.length ? [...targets] : ['table']) : [],
+      remaining: hasOutputs ? (targets.length ? targets.filter(id => !zoneIds.includes(id)) : ['table']) : [],
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,
       tags: info.names,

@@ -7,7 +7,7 @@ import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
-import { automaticCounters, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
+import { automaticCounters, independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
 import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
@@ -207,13 +207,20 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       if (!control) return
       const data = control.dataset
       try {
+        if('editRoot' in data){
+          const id=this.id+'-builder'
+          const open=globalThis.foundry.applications.instances.get(id)
+          if(open){open.bringToFront();return}
+          const editor=new MuttsItemSheet({document:item,id,position:{width:660,height:640}})
+          return editor.openBuilder()
+        }
         if(data.open && shared.some(s=>s.id===data.open))return item.actor.items.find(i=>readItem(i).entry.id===data.open)?.sheet.openBuilder()
-        if (data.page || data.jump || data.open || 'editRoot' in data) {
+        if (data.page || data.jump || data.open) {
           if(this.page==='Effects')this.effectsScroll=root.querySelector('.mutts-pane').scrollTop
           this.page = data.page ?? data.jump ?? 'Build'
           if (data.jump) this.showSummary = false
           this.childId = data.open ?? null
-          this.editRoot = 'editRoot' in data
+          this.editRoot = false
           await this.render()
           if(this.page==='Effects')positionEffectsPane(this.element.querySelector('.mutts-pane'),data.effectSource,this.effectsScroll)
         }
@@ -450,7 +457,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const current = JSON.parse(this.document.system.portable)
     current.entry = JSON.parse(source.system.portable).entry
     if (root.function === 'Independent' && this.document.actor) {
-      const automatic = root.entity?.autonomousOverride ?? hasAutonomousTag(reference,root)
+      const automatic = independentPools(reference,root).own
       const trackers = automaticCounters(availableSkills(gameplayBackup(this.document.actor).characters[0].sheet.skills,root),current.session?.state.trackers ?? [],reference)
       if (current.session || automatic || trackers.length) {
         current.session ??= {order:this.document.sort,state:emptyEntityPlay(null)}

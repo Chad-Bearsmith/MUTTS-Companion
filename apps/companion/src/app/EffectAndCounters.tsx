@@ -415,7 +415,7 @@ export function Conditions({ canAdd, state, edit, targets, bindings, sources, ki
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1
-      const rows = group.entries.filter(list.contains).map(effect => <ConditionCard key={effect.id} grouped={grouped} effect={effect}
+      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental</small><strong>{effect.current}</strong></div> : <ConditionCard key={effect.id} grouped={grouped} effect={effect}
         editing={editedSources.includes(effect.id)} setEditing={value => editSource(effect.id, value)}
         targets={targets} bindings={bindings} sources={sources} mode="play"
         update={change => update(effect.id, change)} remove={() => {

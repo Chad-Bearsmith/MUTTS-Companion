@@ -73,11 +73,14 @@ function isCombatDeclaration(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat']) ||
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal']) ||
       !isId(value.id) || !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
-      (value.result === undefined && !value.options.length && !value.combat) ||
+      (value.removal!==undefined && (!isObject(value.removal)||!containsOnly(value.removal,['label','kind','binding','targets','history'])||!isNamed(value.removal.label)||
+        (value.removal.kind!==undefined&&value.removal.kind!=='Bane'&&value.removal.kind!=='Boon')||(value.removal.binding!==undefined&&!isNamed(value.removal.binding))||
+        !Array.isArray(value.removal.targets)||!value.removal.targets.every(isNamed)||!Array.isArray(value.removal.history)||!value.removal.history.every(isNamed)))||
+      (value.result === undefined && !value.options.length && !value.combat && !value.removal) ||
       !['self', 'others', 'any'].some(range => range === value.range)) return false
   const result = value.result
   return result === undefined || (isObject(result) && containsOnly(result, ['title', 'detail', 'recipient', 'magnitude']) &&

@@ -1,6 +1,6 @@
 # MUTTS Foundry system
 
-Follow the [repository instructions](../../AGENTS.md). Target Foundry VTT v14 Stable 12 (Build 370). Use v14 DocumentSheetV2 and TypeDataModel APIs. Keep Foundry globals inside this workspace.
+Follow the [repository instructions](../../AGENTS.md). Target Foundry VTT v14 (Build 371). Use v14 DocumentSheetV2 and TypeDataModel APIs. Keep Foundry globals inside this workspace.
 
 - Keep the system ID `mutts` stable. Match the system manifest and workspace package versions. Build with `npm run build:foundry` from the repository root.
 - Store character and enemy roots as Actors and their top-level Skills and Flaws as embedded Items. Keep native document IDs separate from portable IDs. Preserve Independent ownership, manual Tags, readable Tag snapshots, official library references and current play state through exchange.

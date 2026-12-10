@@ -1,5 +1,5 @@
 import { availableSkills } from './shared-skills.ts'
-import { automaticCounters } from './skill-trackers.ts'
+import { automaticCounters, independentPools } from './skill-trackers.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { entityPlay } from '../domain/play.ts'
 import type { Effect, EntityPlay, PlayState } from '../domain/play.ts'
@@ -204,8 +204,9 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
   const independent = sheet.skills.flatMap((owner) => {
     if (owner.function !== 'Independent') return []
     const state = sync(entityPlay(play, owner.id), availableSkills(sheet.skills, owner, pack), owner.entity?.flaws ?? [], owner)
+    if (independentPools(pack, owner).own && state.ap === null) state.ap = 0
     const exists = play.independent.some(({ id }) => id === owner.id)
-    return exists || state.effects.length || state.trackers.length ? [{ id: owner.id, state }] : []
+    return exists || state.ap !== null || state.effects.length || state.trackers.length ? [{ id: owner.id, state }] : []
   })
   return { ...play, root: sync(play.root, availableSkills(sheet.skills, undefined, pack), sheet.flaws), independent }
 }

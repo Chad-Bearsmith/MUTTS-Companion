@@ -10,6 +10,12 @@ export function hasAutonomousTag(pack: ReferencePack, skill: IndependentSkill) {
   return skill.tags.some((tag) => findLinkedTag(pack, tag)?.id === 'independent.autonomous-n')
 }
 
+export function independentPools(pack: ReferencePack, owner: IndependentSkill) {
+  const selfDirected = owner.tags.some(tag => findLinkedTag(pack, tag)?.id === 'independent.self-directed')
+  const own = hasAutonomousTag(pack, owner) || owner.entity?.autonomousOverride === true
+  return { own, parent: !selfDirected }
+}
+
 // N Free refreshes on the owner’s turn. R13 limits Charges and Uses to ten.
 export function automaticCounters(skills: readonly Skill[], trackers: readonly SkillTracker[], pack: ReferencePack) {
   const prior = new Map(trackers.filter(({ automatic }) => automatic).map((tracker) => [tracker.id, tracker]))

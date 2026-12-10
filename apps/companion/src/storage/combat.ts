@@ -3,18 +3,22 @@ import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { refreshOfficialRules } from '../library/current-rules'
 import { resolveCorePlay } from '../library/core'
-import { characterStore, combatStore, transact, transactStores } from './database'
+import { characterStore, combatStore, zoneStore, transact, transactStores } from './database'
+import {zonePlay} from '../library/environment'
+import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
 export interface CombatEnemy extends Character {
+  position?:number
   sourceId: string
   number: number
 }
 
 export function listCombat(): Promise<CombatEnemy[]> {
-  return transact(combatStore, 'readonly', (store, done) => {
-    const request = store.getAll()
-    request.onsuccess = () => done(request.result.map((row: CombatEnemy) => refreshOfficialRules(row)))
+  return transactStores([combatStore,zoneStore],'readonly',(tx,done)=>{
+    const rows=tx.objectStore(combatStore).getAll()
+    const zones=tx.objectStore(zoneStore).getAll()
+    zones.onsuccess=()=>done((rows.result as CombatEnemy[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position)})))
   })
 }
 
@@ -68,8 +72,15 @@ export function removeFromCombat(enemy: CombatEnemy) {
   })
 }
 
-export function endCombat(expected: CombatEnemy[]) {
-  return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
+export function endCombat(expected: CombatEnemy[], zones:EnvironmentalZone[]=[]) {
+  return transactStores<void>([combatStore,zoneStore], 'readwrite', (tx, done, abort) => {
+    const store=tx.objectStore(combatStore), saved=tx.objectStore(zoneStore)
+    const all=saved.getAll()
+    all.onsuccess=()=>{
+      const active=(all.result as EnvironmentalZone[]).filter(z=>z.active)
+      if(active.length!==zones.length || active.some(z=>!zones.some(old=>old.id===z.id && old.revision===z.revision)))return abort(new Error('Environmental Zones changed. Review the encounter again.'))
+      for(const z of active)saved.put({...z,active:false,revision:z.revision+1})
+    }
     const read = store.getAll()
     read.onsuccess = () => {
       const revisions = new Map(expected.map(row => [row.id, row.revision]))

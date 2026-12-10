@@ -1,0 +1,62 @@
+import type { Effect, PaidSkillUse } from '@mutts/core/domain/play'
+import type { Skill } from '@mutts/core/domain/sheet'
+import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
+import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
+import { isEffectActive } from '@mutts/core/library/skill-totals'
+import { coreReference } from './core.ts'
+import { conditionGroups, conditionKey } from './condition-groups.ts'
+import { projected } from './environment.ts'
+
+type Removal = NonNullable<PaidSkillUse['removal']>
+export function removalRule(skill: Skill, targets: string[] = []): Removal | undefined {
+  for (const tag of skill.tags) {
+    const id = findLinkedTag(coreReference, tag)?.id
+    if (
+      !id ||
+      !['effect.remove', 'effect.remove-bane', 'effect.remove-boon', 'effect.remove-specific'].includes(id)
+    )
+      continue
+    const bound = bareName(tagVariableValue(tag, 'X')).trim()
+    const kind =
+      id === 'effect.remove-bane' ? 'Bane' : id === 'effect.remove-boon' ? 'Boon' : tag.nestedTag?.category
+    return {
+      label: tagDisplayName(tag),
+      ...(kind === 'Bane' || kind === 'Boon' ? { kind } : {}),
+      ...(id === 'effect.remove-specific' && { binding: bound.replace(/\s+(Bane|Boon)$/i, '') || tag.label }),
+      targets: [...targets],
+      history: [],
+    }
+  }
+}
+export function removableGroups(effects: Effect[], rule: Removal, protectedIds: Set<string>) {
+  return conditionGroups(effects).filter(
+    (g) =>
+      (!rule.kind || rule.kind === g.entries[0].kind) &&
+      (!rule.binding || g.name.toLowerCase() === rule.binding.toLowerCase()) &&
+      g.entries.some((e) => isEffectActive(e) && !projected(e) && !protectedIds.has(e.id)),
+  )
+}
+export function reduceSources(effects: Effect[], key: string, amount: number, protectedIds: Set<string>) {
+  if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Invalid Magnitude reduction.')
+  return effects.flatMap((e) => {
+    if (!amount || !isEffectActive(e) || conditionKey(e) !== key || projected(e) || protectedIds.has(e.id))
+      return [e]
+    const current = Math.max(0, e.current - amount)
+    return current || e.static ? [{ ...e, current }] : []
+  })
+}
+
+export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string) {
+  const rule = use.removal
+  if (!rule || use.result) throw new Error('This Remove use has already been resolved.')
+  const rest = handled ? [] : rule.targets.filter((k) => k !== target)
+  const history = [...rule.history, detail]
+  const next = { ...use }
+  delete next.removal
+  if (rest.length) next.removal = { ...rule, targets: rest, history }
+  else if (next.combat?.remaining.length)
+    next.combat = { ...next.combat, history: [...next.combat.history, ...history] }
+  else if (next.combat || !next.options.length)
+    next.result = { title: 'Resolved', detail: history.join(' / ') }
+  return next
+}

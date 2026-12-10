@@ -23,11 +23,11 @@ function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay
     {state.defeated && <p className="sheet-note">{label === 'Parent Action Points' ? 'Parent is Defeated' : 'Defeated'} · AP locked at 0</p>}</>
 }
 
-export function PlayControls({ state, play, independent, autonomous, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
+export function PlayControls({ state, play, independent, pools, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
   state: EntityPlay
   play: PlayState
   independent: boolean
-  autonomous: boolean
+  pools: {own:boolean; parent:boolean}
   enemy: boolean
   hidden?: readonly PlayControl[]
   mode?: SheetMode
@@ -48,8 +48,8 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
       title={state.defeatThreshold !== null ? 'Override' : undefined}>{thresholds.defeat ?? '—'}</strong>{state.defeatThreshold !== null && ' · saved override'}</p>,
     defeated: (label) => <Check label={label ?? 'Defeated'} caption={label ?? 'Defeated'} checked={state.defeated}
       disabled={damageLocked} onChange={(defeated) => edit((current) => ({ ...current, defeated, ap: defeated && current.ap !== null ? 0 : current.ap }))} />,
-    ap: (label) => (!independent || autonomous) && <ActionPoints label={label ?? (independent ? 'Autonomous AP' : 'Action Points')}
-      state={state} edit={edit} />,
+    ap: (label) => <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
+      {pools.own && <ActionPoints label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
     apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
   }
@@ -68,7 +68,6 @@ export function PlayControls({ state, play, independent, autonomous, thresholds,
       {left && <div className="panel sheet-fields">{!hidden.includes('damage') && !hidden.includes('defeatThreshold') && thresholds.defeat !== null && thresholds.defeat > 0 && <progress className="meter-fill damage" aria-label="Damage toward Defeat Threshold" max={thresholds.defeat} value={state.damage} />}
         {damage.map((node, index) => <Fragment key={index}>{node}</Fragment>)}</div>}
       {right && <div className="panel sheet-fields">
-        {independent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent} />}
         {actions[0]}{!independent && !hidden.includes('ap') && !hidden.includes('apThreshold') && thresholds.ap !== null && thresholds.ap > 0 && <progress className="meter-fill ap" aria-label="AP toward end-of-turn threshold" max={thresholds.ap} value={state.ap ?? 0} />}{enemyNote}{actions[1]}
       </div>}
     </section>

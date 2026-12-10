@@ -7,7 +7,7 @@ import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
-import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
+import { independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
 import { useEffect, useId, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
@@ -343,7 +343,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
       trackers: (nativeFields) => <PlayControls settings={nativeFields}
         enemy={!independent && enemy} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
-        autonomous={Boolean(independent && (entity?.autonomousOverride ?? hasAutonomousTag(coreReference, independent)))} />,
+        pools={independent ? independentPools(coreReference,independent) : {own:true,parent:false}} />,
       wealth: (nativeFields) => showWealth && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <NativeFields section="wealth" mode="play" settings={nativeFields} views={{
           wealth: (label) => <PlayNumber label={label ?? 'Wealth'} value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
@@ -376,7 +376,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
       </div>
       {draw(['universal'])}
     </header>
-    {independent && entity?.autonomousOverride !== undefined && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
+    {independent && entity?.autonomousOverride !== undefined && !independent.tags.some(t=>t.reference?.definitionId==='independent.autonomous-n') && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
     {error && <p className="notice" role="alert">{error}</p>}
     {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>

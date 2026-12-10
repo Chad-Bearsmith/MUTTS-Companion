@@ -1,12 +1,11 @@
 // Combat Rules → Action Points, Independent Tags, and Basics & Dice Rules → Criticals.
-import {splitAPRange} from '@mutts/core/library/skill-trackers'
+import {splitAPRange,independentPools} from '@mutts/core/library/skill-trackers'
 import {cardRow,receiptLine,recordedOnCard} from './card-row.js'
 import {button, choose, el} from './controls.js'
 import {commitReceipt, stableId} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
 import {currentScope, storedState} from './play.js'
 import {readItem, reference} from './exchange.ts'
-import {findLinkedTag} from '@mutts/core/library/reference'
 import {casterEncounter} from './turns.js'
 import {phaseAt} from './combat-phases.js'
 
@@ -49,10 +48,8 @@ export async function preparePayment(roll,combats){
 
 function pools(user){
   if(user.documentName!=='Item')return [user]
-  const tags=readItem(user).entry.tags.map(t=>findLinkedTag(reference,t)?.id)
-  if(tags.includes('independent.self-directed'))return [user]
-  if(tags.includes('independent.autonomous-n'))return [user,user.actor]
-  return [user.actor]
+  const pools=independentPools(reference,readItem(user).entry)
+  return [...(pools.own?[user]:[]),...(pools.parent?[user.actor]:[])]
 }
 
 export function canUseDeployment(combat,root,claim){

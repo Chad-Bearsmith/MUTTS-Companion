@@ -12,7 +12,9 @@ import { isPlayState } from '@mutts/core/domain/play-validation'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
-import { characterStore, combatStore, transact, transactStores } from './database'
+import type {EnvironmentalZone} from '../library/environment'
+import {zonePlay} from '../library/environment'
+import { characterStore, combatStore, zoneStore, transact, transactStores } from './database'
 
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
@@ -183,7 +185,7 @@ export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, chan
   return resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
 }
 
-export interface CombatPlayChange {
+export type CombatPlayChange = { id:string; revision:number; zoneReduction:{source:string; amount:number} } | {
   id: string
   owner?: string
   revision: number
@@ -200,8 +202,11 @@ export function savePlay(
   storeName: typeof characterStore | typeof combatStore = characterStore,
   recipient?: CombatPlayChange,
 ): Promise<Character> {
-  const stores = recipient && storeName !== combatStore ? [storeName, combatStore] : [storeName]
+  const stores:string[] = recipient && storeName !== combatStore ? [storeName, combatStore] : [storeName]
+  const withZones=storeName===combatStore||!!recipient
+  if(withZones)stores.push(zoneStore)
   return transactStores(stores, 'readwrite', (tx, done, abort) => {
+    const zones=withZones?tx.objectStore(zoneStore).getAll():null
     function write(store: IDBObjectStore, key: string, entity: string | undefined, revision: number | undefined,
       update: (play: PlayState) => PlayState, next: (saved: Character) => void) {
       const read = store.get(key)
@@ -214,7 +219,10 @@ export function savePlay(
         }
         try {
           const record = refreshOfficialRules(saved)
-          const play = applyPlayChange(record.play ?? emptyPlay(), record.sheet ?? emptySheet(), update, store.name === combatStore)
+          const temporary=store.name===combatStore
+          const original=temporary?zonePlay(record.play,zones!.result,(saved as {position?:number}).position):record.play??emptyPlay()
+          const changed=applyPlayChange(original,record.sheet??emptySheet(),update,temporary)
+          const play=temporary?zonePlay(changed,[]):changed
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
           store.put(updated)
           next(updated)
@@ -226,6 +234,13 @@ export function savePlay(
     // The recipient effect and the sender receipt must commit together, including across stores.
     write(tx.objectStore(storeName), id, owner, expectedRevision, change, saved => {
       if (!recipient) return done(saved)
+      if ('zoneReduction' in recipient) {
+        const zone=(zones!.result as EnvironmentalZone[]).find(z=>z.id===recipient.id)
+        const {source,amount}=recipient.zoneReduction
+        if(!zone?.active||!zone.interactible||zone.revision!==recipient.revision||!zone.effects.some(e=>e.id===source)||!Number.isSafeInteger(amount)||amount<0)return abort(new Error('Zone changed. Review the current Magnitude.'))
+        if(amount)tx.objectStore(zoneStore).put({...zone,revision:zone.revision+1,effects:zone.effects.map(e=>e.id===source?{...e,current:e.current-amount}:e).filter(e=>e.current>0)})
+        return done(saved)
+      }
       if (storeName === combatStore && id === recipient.id) return abort(new Error('Apply same-sheet effects in one update.'))
       write(tx.objectStore(combatStore), recipient.id, recipient.owner, recipient.revision, recipient.change, () => done(saved))
     })

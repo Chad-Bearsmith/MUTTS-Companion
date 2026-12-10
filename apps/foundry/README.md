@@ -132,7 +132,7 @@ See the [development roadmap](../../docs/ROADMAP.md) for the milestone scope and
 
 ## Phase 6 player interface
 
-These sheets support Foundry v14 Build 370.
+These sheets support Foundry v14 Build 371. On an Autonomous Independent’s sheet, the resource cards show Autonomous AP and the parent’s Action Points. Self-Directed limits access to the Independent’s own pool. Edit Independent opens its builder in a separate window.
 
 - Open **Combat** or **Expertise** to roll a Skill, inspect modifiers or make an Untrained Skill Roll. Choose the context, difficulty and die mode. For an Action or Reaction, choose **Choose Stunt Tags…** to review temporary Tags, their bindings, the penalty and the adjusted Skill Total before rolling. When the Skill has multiple Damage Tags after Stunting, declare the one to use.
 - The header shows Health and Stamina. Damage Value, Action Points and applicable Wealth each have a resource card with an editable balance and one-point decrease and increase buttons. At narrow widths, choose the Damage and AP summary above the tab content to expand the cards and active effects.

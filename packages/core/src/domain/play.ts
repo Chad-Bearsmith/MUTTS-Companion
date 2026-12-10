@@ -65,6 +65,7 @@ export interface CombatDeclaration {
   history: string[]
 }
 export interface PaidSkillUse {
+  removal?: { label:string; kind?: Effect['kind']; binding?:string; targets:string[]; history:string[] }
   combat?: CombatDeclaration
   id: string
   options: Effect[]

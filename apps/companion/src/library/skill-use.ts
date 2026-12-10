@@ -3,7 +3,7 @@ import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { sourceCondition } from '@mutts/core/library/automatic-play'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { splitAPRange, hasAutonomousTag } from '@mutts/core/library/skill-trackers'
+import { splitAPRange, independentPools } from '@mutts/core/library/skill-trackers'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 
@@ -12,9 +12,9 @@ function linked(skill: Skill) {
 }
 
 export function paymentPools(owner?: IndependentSkill) {
-  const autonomous = owner && (owner.entity?.autonomousOverride ?? hasAutonomousTag(coreReference, owner))
-  const ownOnly = owner && linked(owner).some(({ id }) => id === 'independent.self-directed')
-  return [...(ownOnly ? [] : ['parent']), ...(autonomous ? ['own'] : [])]
+  if(!owner)return ['parent']
+  const {own,parent}=independentPools(coreReference,owner)
+  return [...(parent?['parent']:[]),...(own?['own']:[])]
 }
 
 // Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
@@ -93,15 +93,15 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal']) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
   if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
-  const use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,
+  const use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
-    ...(!combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+    ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   let paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - (plan.points - (plan.ownShare ?? 0)) })) : play
   const ownShare = plan.ownShare ?? 0
   if (ownShare) paid = editEntity(paid, owner?.id, state => ({ ...state, ap: (state.ap ?? 0) - ownShare }))

@@ -1,3 +1,7 @@
+import type {EnvironmentalZone} from '../library/environment.ts'
+import {zonePlay} from '../library/environment.ts'
+import {removalRule} from '../library/removal.ts'
+import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
@@ -21,6 +25,7 @@ import { paySkill, replaceUse, skillEffectOptions } from '../library/skill-use'
 import { applyPlayChange } from '../storage/characters'
 
 export interface Participant extends Character {
+  position?:number
   initiative: number
   surprise: boolean
   tie: number
@@ -30,18 +35,19 @@ export interface Encounter {
   revision: number
   round: number
   turn: string | null
+  zones?:EnvironmentalZone[]
   actors: Participant[]
 }
 export interface View extends Encounter { gm: boolean; owned: string[] }
 export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number> }
-export type Command =
+export type Command = ZoneCommand | RemoveCommand
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; assistedRemove?:true; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -71,7 +77,7 @@ export function targetDetails(actors: Character[]) {
 export function skillUseKey(skill: string, owner?: string) { return (owner ?? 'root') + '/' + skill }
 export function publicView(room: Room, key: string): View {
   const { revision, round, turn, actors } = room
-  return { revision, round, turn, actors, gm: key === room.gmKey, owned: actors.filter(a => room.owners[a.id] === key).map(a => a.id) }
+  return { revision, round, turn, actors,...(room.zones && {zones:room.zones}), gm: key === room.gmKey, owned: actors.filter(a => room.owners[a.id] === key).map(a => a.id) }
 }
 function update(actor: Participant, change: (p: PlayState) => PlayState) {
   const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
@@ -89,8 +95,24 @@ function nextRound(room: Room) {
   room.turn = eligible(room)[0]?.id ?? null
 }
 export function applyCommand(room: Room, key: string, cmd: Command) {
+  if(!room.zones?.some(z=>z.active))return applyRoomCommand(room,key,cmd)
+  for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones,actor.position)
+  try{return applyRoomCommand(room,key,cmd)}
+  finally{for(const actor of room.actors)actor.play=zonePlay(actor.play,[])}
+}
+function applyRoomCommand(room: Room, key: string, cmd: Command) {
   const gm = room.gmKey === key
-  if (cmd.type === 'add') {
+  if(cmd.type==='zone'){
+    check(gm,'Only the GM can manage Environmental Zones.')
+    storeZone(room,cmd.zone)
+  }else if(cmd.type==='position'){
+    const actor=room.actors.find(a=>a.id===cmd.id)
+    check(actor&&(gm||room.owners[cmd.id]===key),'You can move only your own participant.')
+    check(cmd.position===null||Number.isInteger(cmd.position)&&cmd.position>=1&&cmd.position<=5,'Choose a Combat Zone.')
+    if(cmd.position===null)delete actor.position
+    else actor.position=cmd.position
+    actor.revision++
+  }else if (cmd.type === 'add') {
     const record = cmd.sheet
     check(isId(record?.id) && typeof record.name === 'string' && record.name.trim() && record.name.length <= 300 &&
       isCharacterSheet(record.sheet) && (!record.play || isPlayState(record.play, record.sheet)), 'Choose a valid sheet.')
@@ -101,7 +123,7 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
     const play = structuredClone(record.play ?? emptyPlay())
     play.notes = ''
     for(const state of [play.root,...play.independent.map(row=>row.state)]){
-      if(state.skillUses)state.skillUses=state.skillUses.filter(use=>!use.combat)
+      if(state.skillUses)state.skillUses=state.skillUses.filter(use=>!use.combat&&!use.removal)
     }
     if (enemy) {
       delete play.enemyDamageLocked
@@ -158,11 +180,11 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
         const previous=entityPlay(actor.play??emptyPlay(),owner)
-        for(const paid of state.skillUses??[]) if(paid.combat){
+        for(const paid of state.skillUses??[]) if(paid.combat||paid.removal){
           check(JSON.stringify(previous.skillUses?.find(u=>u.id===paid.id))===JSON.stringify(paid),'Pay and resolve through Use Skill.')
         }
       }
-      update(actor, () => cmd.play)
+      update(actor, () => zonePlay(cmd.play,room.zones??[],actor.position))
     } else {
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner && s.function === 'Independent')
       check(!cmd.owner || owner?.function === 'Independent', 'Independent Skill is unavailable.')
@@ -170,19 +192,26 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
       const printed = availableSkills(actor.sheet.skills, independent).find(s => s.id === cmd.skill)
       check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
       let prepared
+      if(cmd.type==='resolve-removal'){
+        const paid=entityPlay(actor.play??emptyPlay(),cmd.owner).skillUses?.find(u=>u.id===cmd.skill)
+        check(paid?.removal,'This Remove use is no longer pending.')
+        resolveRemoval(room,actor,paid,cmd,update)
+        return
+      }
       if (cmd.type === 'combat-pay') {
         const base = skillBase(printed, skillCost(coreReference, printed), actor.sheet, 'display').total
         const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
         const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
-        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets)
+        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id))
       }
       const skill=prepared?.skill??printed
       const key = skillUseKey(skill.id, cmd.owner)
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
-        const available = targetDetails(room.actors)
+        const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?removalRule(skill,cmd.targets):undefined
+        const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
-        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat))
+        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
@@ -193,7 +222,7 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
         } else if (pending && !pending.result) actor.targets[key] = [...cmd.targets]
       } else {
         const use = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
-        check(use && !use.result, 'This Skill has already been resolved.')
+        check(use && !use.result && !use.removal, 'This Skill has already been resolved.')
         let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
         if(cmd.type==='combat-resolve'){
           check(use.combat,'This use needs the original resolution.')

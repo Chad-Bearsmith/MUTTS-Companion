@@ -1,3 +1,7 @@
+import {RemoveEffect} from './RemoveEffect'
+import {removalRule} from '../library/removal'
+import {listZones} from '../storage/environment'
+import type {EnvironmentalZone} from '../library/environment'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
@@ -70,6 +74,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const [open, setOpen] = useState(false)
   const [payment, setPayment] = useState('ap')
   const [pool, setPool] = useState('parent')
+  const [zones,setZones]=useState<EnvironmentalZone[]>([])
   const [enemies, setEnemies] = useState<Character[]>([])
   const [recipientKey, setRecipient] = useState('')
   const [optionId, setOption] = useState('')
@@ -88,6 +93,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)]
   const range = skillRange(skill)
   const legal = candidates.filter(row => range === 'self' ? row.key === selfKey : range !== 'others' || row.key !== selfKey)
+  const declaredOptions=[...legal,...(removalRule(skill)&&range!=='self'?(shared?.view.zones??zones).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
   const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id)] ?? []
   const choices = !open || !pending ? [] : candidates.filter(row => !shared || remaining.includes(row.key))
     .filter(row => pending?.range === 'self' ? row.key === selfKey : pending?.range !== 'others' || row.key !== selfKey)
@@ -117,6 +123,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   function start() {
     void commit(async () => {
       const rows: Character[] = shared ? shared.view.actors : await listCombat()
+      if(!shared)setZones(await listZones())
       setDraft(fresh());setExpanded(false);setDamageId('')
       setDeclared(skillRange(printed) === 'self' ? [selfKey] : [])
       setEnemies(alphabetical(rows, row => row.name))
@@ -133,14 +140,15 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   function pay() {
     void commit(async () => {
       const chosen=range==='self'?[selfKey]:declared
+      const removal=removalRule(skill,chosen)
       if(inTracker){
-        const prepared=prepareCombatUse(printed,draft,damage?.id??'',total,chosen)
-        if(shared)await shared.send({type:'combat-pay',id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
-        else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat),character.revision)
-        if(!prepared.combat?.remaining.length)setOpen(false)
+        const prepared=prepareCombatUse(printed,draft,damage?.id??'',total,chosen,(shared?.view.zones??zones).map(zone=>zone.id))
+        if(shared)await shared.send({type:'combat-pay',assistedRemove:true,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
+        else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal),character.revision)
+        if(!removal&&!prepared.combat?.remaining.length)setOpen(false)
       }else{
-        await onChange(current=>paySkill(current,skill,owner,payment,pool),character.revision)
-        if(!skillEffectOptions(skill).length)setOpen(false)
+        await onChange(current=>paySkill(current,skill,owner,payment,pool,undefined,removal),character.revision)
+        if(!removal&&!skillEffectOptions(skill).length)setOpen(false)
       }
     })
   }
@@ -200,7 +208,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
     <SkillResult result={pending ? { title: 'Effect Pending', detail: 'Cost paid. Resolve when ready.' } : use?.result} />
     {error && <p role="alert">{error}</p>}</div>
   return <section className="condition-prompt sheet-fields skill-use" aria-label={'Use ' + skill.name}>
-    {pending?.combat ? <ResolveAttack drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} skillName={skill.name} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+    {pending?.removal ? <RemoveEffect use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onLater={()=>setOpen(false)} onDone={finished=>{if(finished)setOpen(false);else if(!shared)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} skillName={skill.name} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4><p className="sheet-note">Cost Paid</p>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -228,14 +236,14 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
           <summary>
             <strong>Targets</strong>
             <span className="combat-target-names">
-              {declared.length ? declared.map(k => legal.find(row => row.key === k)?.name).filter(Boolean).join(', ') : 'At the Table'}
+              {declared.length ? declared.map(k => declaredOptions.find(row => row.key === k)?.name).filter(Boolean).join(', ') : 'At the Table'}
             </span>
             <small aria-label={declared.length + ' selected' + (Number.isFinite(capacity) ? ' of ' + capacity : '')}>
               {declared.length}{Number.isFinite(capacity) ? ' / ' + capacity : ' selected'}
             </small>
           </summary>
           <div className="combat-target-list" role="group" aria-label="Eligible Targets">
-            {legal.map(row => {
+            {declaredOptions.map(row => {
               const checked = declared.includes(row.key)
               return <div className="combat-target-row" key={row.key}>
                 <input type="checkbox" aria-label={row.name} checked={checked}
@@ -244,14 +252,14 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
                 <span>{row.name}</span>
               </div>
             })}
-            {!legal.length && <small>No eligible targets.</small>}
+            {!declaredOptions.length && <small>No eligible targets.</small>}
           </div>
         </details>
       ) : (
         <fieldset className="shared-targets">
           <legend>Target</legend>
           <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>
-            <option value="">At the Table</option>{legal.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}
+            <option value="">At the Table</option>{declaredOptions.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}
           </select>
         </fieldset>
       ))}

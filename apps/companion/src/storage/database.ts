@@ -1,7 +1,8 @@
 export const characterStore = 'characters'
 export const folderStore = 'library-folders'
 export const combatStore = 'combat-enemies'
-const databaseVersion = 5
+export const zoneStore = 'environmental-zones'
+const databaseVersion = 6
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -12,6 +13,7 @@ function openDatabase(): Promise<IDBDatabase> {
         request.transaction?.abort()
         return
       }
+      if (event.oldVersion < 6) request.result.createObjectStore(zoneStore, { keyPath: 'id' })
       if (event.oldVersion < 1) request.result.createObjectStore(characterStore, { keyPath: 'id' })
       if (event.oldVersion < 5) request.result.createObjectStore(combatStore, { keyPath: 'id' })
       if (event.oldVersion < 3) request.result.createObjectStore(folderStore, { keyPath: 'id' })
