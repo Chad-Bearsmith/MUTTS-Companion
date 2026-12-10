@@ -521,3 +521,10 @@ p { line-height: 1.5; }
   .tracker-header .encounter-actions .secondary-button { font-size: .875rem; padding-inline: .6rem; }
   .tracker-header .encounter-actions { width: 100%; }
 }
+
+.profile-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.4rem .8rem }
+.profile-summary span { font-size:.87em; font-weight:650; color:var(--green, inherit) }
+.profile-confirm { border-top:1px solid var(--line, currentColor); padding-top:.45rem; margin-top:.4rem }
+.profile-confirm p { margin:0 0 .4rem }
+.profile-confirm > div { display:flex; justify-content:flex-end; gap:.45rem }
+.sheet-edit .profile-heading {flex-wrap:wrap;gap:6px 10px}

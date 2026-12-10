@@ -387,6 +387,7 @@ export function isCharacterSheet(value: unknown, allowEntities = true, calculate
   if (isObject(value) && isSheetType(value.sheetType, calculated, advanced)) fields.push('sheetType')
   if (isObject(value) && isLayoutValues(value.layoutValues)) fields.push('layoutValues')
   if (isObject(value) && creationPackages.some((name) => name === value.creationPackage)) fields.push('creationPackage')
+  if (isObject(value) && value.creationComplete === true) fields.push('creationComplete')
   const token = isObject(value) ? value.foundryToken : undefined
   if (hasShape(token, ['actorLink', 'appendNumber']) &&
     typeof token.actorLink === 'boolean' && typeof token.appendNumber === 'boolean') fields.push('foundryToken')

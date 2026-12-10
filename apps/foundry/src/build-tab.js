@@ -41,7 +41,8 @@ export function actorBuild(view,editable) {
     return {...stat,rollId:stat.id,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
       showImprovement,trackImprovement:showImprovement && editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
   })
-  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{showImprovement,selectors,over:b?.overBudget})
+  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{showImprovement,selectors,over:b?.overBudget,
+    character:view.kind==='Character',creationComplete:view.kind==='Character' && sheet.creationComplete===true,packageName:sheet.creationPackage ?? 'No Package Selected'})
 }
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
@@ -99,6 +100,33 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       empty.textContent='No matching entries.'
     }
     sync()
+    const toggle=build.querySelector('[data-profile-toggle]')
+    const confirmation=build.querySelector('[data-profile-confirm]')
+    if(toggle && confirmation){
+      const complete=view.creationComplete===true
+      const showConfirmation=open=>{
+        toggle.hidden=open
+        confirmation.hidden=!open
+      }
+      toggle.onclick=()=>showConfirmation(true)
+      confirmation.querySelector('[data-profile-cancel]').onclick=()=>{showConfirmation(false);toggle.focus()}
+      const accept=confirmation.querySelector('[data-profile-accept]')
+      accept.onclick=async()=>{
+        accept.disabled=true
+        try{
+          await enqueue(doc,async()=>{
+            if(!doc.isOwner || !app.isEditable) throw new Error('An owner or GM must edit this build.')
+            const stored=JSON.parse(doc.system.portable)
+            if(Boolean(stored.sheet.creationComplete)!==complete) return
+            if(complete) delete stored.sheet.creationComplete
+            else stored.sheet.creationComplete=true
+            stored.character.updatedAt=new Date().toISOString()
+            await doc.update({'system.portable':JSON.stringify(stored)})
+          })
+        }catch(error){globalThis.ui.notifications.error(error.message)}
+        finally{accept.disabled=false}
+      }
+    }
     search.oninput=()=>{state.search=search.value;sync()}
     build.addEventListener('click',async e=>{
       const b=e.target.closest('button')

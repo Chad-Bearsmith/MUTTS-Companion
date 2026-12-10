@@ -97,6 +97,7 @@ export interface CharacterSheet {
   layoutValues?: SavedLayoutValue[]
   sheetType?: SheetType
   enemyProfile?: EnemyProfile
+  creationComplete?: true
   creationPackage?: CreationPackage
   description: string
   art?: string

@@ -225,3 +225,19 @@ test('edition 14 retires official Stunt on existing and imported Skills while pr
   assert.equal(entry.tags[0].nestedTag, undefined)
   assert.deepEqual(entry.tags[0].variables, [{ name: 'X', value: '' }])
 })
+
+test('creation completion round-trips with the selected package and current investments', () => {
+  const input = structuredClone(original)
+  input.characters[0].sheet.creationComplete = true
+  input.characters[0].sheet.creationPackage = 'Well-Rounded Basic Package'
+  input.characters[0].sheet.health.buildPoints = 57
+  for (const { actor } of [previewImport(JSON.stringify(input)), ...previewLibrary(JSON.stringify(input)).sheets]) {
+    const sheet = parseBackup(JSON.stringify(exportActor(actor))).characters[0].sheet
+    assert.equal(sheet.creationComplete, true)
+    assert.equal(sheet.creationPackage, 'Well-Rounded Basic Package')
+    assert.equal(sheet.health.buildPoints, 57)
+  }
+  assert.equal(exportActor(previewImport(file).actor).characters[0].sheet.creationComplete, undefined)
+  input.characters[0].sheet.creationComplete = 'true'
+  assert.throws(() => previewImport(JSON.stringify(input)), /invalid sheet/)
+})

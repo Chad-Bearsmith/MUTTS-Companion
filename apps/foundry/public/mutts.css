@@ -114,3 +114,11 @@ dialog.mutts-prompt .mutts-roll-targets {margin:6px 0;padding:5px 8px;background
 dialog.mutts-prompt .mutts-roll-targets .prompt-row {margin:0}
 dialog.mutts-prompt .mutts-roll-targets .prompt-row div {display:grid;overflow-wrap:anywhere}
 dialog.mutts-prompt .mutts-roll-targets .prompt-row span {font-size:12px;color:var(--muted)}
+
+.mutts-actor .profile-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.4rem .8rem }
+.mutts-actor .profile-summary span { font-size:.87em; font-weight:650; color:var(--green, inherit) }
+.mutts-actor .profile-confirm { border-top:1px solid var(--line, currentColor); padding-top:.45rem; margin-top:.4rem }
+.mutts-actor .profile-confirm p { margin:0 0 .4rem }
+.mutts-actor .profile-confirm > div { display:flex; justify-content:flex-end; gap:.45rem }
+.mutts-actor .build-budget label:has([data-build-path="sheet.creationPackage"]) {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.mutts-actor .build-budget [data-build-status]:empty {display:none}

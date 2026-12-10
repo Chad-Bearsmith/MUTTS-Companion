@@ -704,6 +704,12 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
         enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
         'character:profile': (nativeFields) => !independent && !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
+          onComplete={complete => setSheet(current => {
+            const next = { ...current }
+            if (complete) next.creationComplete = true
+            else delete next.creationComplete
+            return next
+          })}
           onChange={(creationPackage) => setSheet((current) => {
             const next = { ...current }
             if (creationPackage) next.creationPackage = creationPackage

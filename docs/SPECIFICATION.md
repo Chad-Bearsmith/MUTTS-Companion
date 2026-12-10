@@ -89,3 +89,7 @@ React + TypeScript + Vite; IndexedDB (possibly through Dexie or idb); PWA manife
 ## Design decisions pending owner approval
 
 Confirm proposed stack, manual-first MVP boundary, exact home-screen layout, catalog schema and publishing/license strategy. Rules ambiguities are separate in RULES_REVIEW.md. No assumption here changes the underlying game.
+
+### Build Profile After Character Creation
+
+A Character’s Build tab can mark Character Creation complete. The sheet keeps the chosen package visible and hides its creation budget while Skills and Universal Skills continue to gain BP. Reopening creation displays the original package against current investments. Companion uses the ordinary Save Sheet and Discard Draft controls. Foundry saves the confirmed change on the Actor. The completion state travels with the character in backups and library exchange. Existing characters open in creation mode until their owner completes creation.
