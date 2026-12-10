@@ -94,3 +94,16 @@ test('X Activation and X Summon resolve old text bindings into independently tra
   const bound=boundRestriction(reference,a)
   assert.equal(rollProfile(skill(bound),state).costs[0].counter,counters[0].id)
 })
+
+test('Stunted Ignore and Versatile grant declarations only while selected',()=>{
+  const weak=tag('restriction.weak'),lucky=tag('unique.lucky')
+  weak.creditConfirmed=true
+  const entry=skill(weak,lucky),omitted=new Set([weak.id,lucky.id])
+  const ignore=tag('unique.ignore'),versatile=tag('unique.versatile')
+  assert.deepEqual(activeEntry(entry,omitted,[ignore,versatile]).tags,[])
+  assert.deepEqual(activeEntry(entry,omitted,[versatile]).tags,[weak])
+  assert.deepEqual(activeEntry(entry,omitted,[ignore]).tags,[lucky])
+  assert.equal(ignorePenalty(entry,omitted,[ignore]),-25)
+  assert.equal(ignorePenalty(entry,omitted,[]),0)
+  assert.deepEqual(entry.tags,[weak,lucky])
+})

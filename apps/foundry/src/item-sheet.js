@@ -166,7 +166,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         const now = skill.universal ? currentEntry : currentEntry.entity?.skills.find(s => s.id === skill.id) ?? current.characters[0].sheet.skills.find(s=>s.id===skill.id && (hasRule(s,'unique.shared')||hasRule(s,'unique.shared-only')))
         if (!now) throw new Error('This Skill has changed.')
         const base = statistics(now,current).value
-        const declared=activeEntry(now,omitted)
+        const declared=activeEntry(now,omitted,extra)
         const effective=skillInspection(declared,extra,damageId)
         const recipient = skill.universal ? {...health,tags:now.tags} : effective
         const state = entityPlay(current.characters[0].play,currentEntry.id)

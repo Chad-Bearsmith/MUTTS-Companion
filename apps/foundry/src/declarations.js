@@ -3,17 +3,18 @@ import {skillCost} from '@mutts/core/library/build-cost'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {reference} from './exchange.ts'
 import {button,choose,el,field} from './controls.js'
-import {casterCombats} from './turns.js'
+import {casterCombats,casterEncounter} from './turns.js'
 
 export const tagId=tag=>findLinkedTag(reference,tag)?.id
 export const hasRule=(entry,id)=>entry?.tags?.some(t=>tagId(t)===id)
-export function activeEntry(entry,omitted){
+export function activeEntry(entry,omitted,extra=[]){
   if(!omitted?.size)return entry
-  const versatile=hasRule(entry,'unique.versatile'),ignore=hasRule(entry,'unique.ignore')
+  const rules={tags:[...entry.tags,...extra]}
+  const versatile=hasRule(rules,'unique.versatile'),ignore=hasRule(rules,'unique.ignore')
   return {...entry,tags:entry.tags.filter(t=>!omitted.has(t.id) || !(t.category==='Restriction'?ignore:versatile))}
 }
-export function ignorePenalty(entry,omitted){
-  if(!omitted.size || !hasRule(entry,'unique.ignore'))return 0
+export function ignorePenalty(entry,omitted,extra=[]){
+  if(!omitted.size || !hasRule({tags:[...entry.tags,...extra]},'unique.ignore'))return 0
   const costs=skillCost(reference,entry).lines
   return entry.tags.filter(t=>t.category==='Restriction' && omitted.has(t.id)).reduce((sum,t)=>{
     const line=costs.find(l=>l.id===t.id)
@@ -21,15 +22,16 @@ export function ignorePenalty(entry,omitted){
     return sum+Math.min(0,line.amount)
   },0)
 }
-export function tagChoices(parent,entry,omitted,onChange){
-  const versatile=hasRule(entry,'unique.versatile'),ignore=hasRule(entry,'unique.ignore')
+export function tagChoices(parent,entry,omitted,onChange,extra=[]){
+  const rules={tags:[...entry.tags,...extra]}
+  const versatile=hasRule(rules,'unique.versatile'),ignore=hasRule(rules,'unique.ignore')
   if(!versatile&&!ignore)return
   const section=el('details')
   section.className='tag-declarations'
   section.append(el('summary','Declare Tags for This Roll'))
   for(const tag of entry.tags){
     if(['unique.ignore','unique.versatile'].includes(tagId(tag)) || (tag.category==='Restriction'?!ignore:!versatile))continue
-    const box=field(section,tagDisplayName(tag),true,'checkbox');box.checked=true
+    const box=field(section,tagDisplayName(tag),true,'checkbox');box.checked=!omitted.has(tag.id)
     box.onchange=()=>{if(box.checked)omitted.delete(tag.id);else omitted.add(tag.id);onChange()}
   }
   parent.append(section)
@@ -41,7 +43,7 @@ export function rollTiming(parent,entry,roller){
   const cooldown=hasRule(entry,'restriction.cooldown-2')?2:hasRule(entry,'restriction.cooldown-1')?1:0
   if(!delayed&&!flexible&&!cooldown)return ()=>({})
   const section=el('details');section.open=true;section.append(el('summary','Skill Timing'));parent.append(section)
-  function encounter(){return casterCombats(roller.uuid).find(c=>c===globalThis.game.combat)??casterCombats(roller.uuid)[0]}
+  function encounter(){return casterEncounter(casterCombats(roller.uuid))}
   if(cooldown){
     const c=encounter()
     const last=c && Array.from(globalThis.game.messages).map(m=>m.getFlag('mutts','rollCard')).filter(r=>r?.roller===roller.uuid && r.skillId===entry.id && r.cooldown?.combat===c.id).at(-1)

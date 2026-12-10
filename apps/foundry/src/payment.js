@@ -6,6 +6,7 @@ import {documentUpdate} from './cleanup.js'
 import {currentScope, storedState} from './play.js'
 import {readItem, reference} from './exchange.ts'
 import {findLinkedTag} from '@mutts/core/library/reference'
+import {casterEncounter} from './turns.js'
 import {phaseAt} from './combat-phases.js'
 
 export function actionPointTerms(roll){
@@ -21,7 +22,16 @@ export async function preparePayment(roll,combats){
   roll.costs=costs.filter(c=>c.kind!=='ap' && !c.freeUse)
   if(!combats.length || !payment)return
   if(free)payment.counter=free.counter
-  if(roll.stuntFreeUse)payment.stuntFreeUse=true
+  if(roll.stuntFreeLimit){
+    const combat=casterEncounter(combats)
+    const source=globalThis.fromUuidSync(roll.roller)
+    const caster=combat.combatants.find(c=>c.actor?.uuid===(source?.actor??source)?.uuid && !c.token?.getFlag('mutts','independentItem'))
+    if(caster){
+      const turn=combat.getFlag('mutts','effectClock')?.[caster.id]?.count??0
+      payment.stuntPool=await stableId([combat.id,caster.id,turn,roll.roller,roll.skillId].join('/'))
+      payment.stuntLimit=roll.stuntFreeLimit
+    }
+  }else if(roll.stuntFreeUse)payment.stuntFreeUse=true
   if(roll.fn==='Action' && roll.deployment){
     payment.deployments=[]
     for(const combat of combats.filter(c=>phaseAt(c,c.round).mode==='deployment')){
@@ -55,7 +65,11 @@ function paymentChoices(user,roll){
         doc,disabled:ap==null || ap<p.amount})
     }
   }
-  if(p.stuntFreeUse)options.push({id:'stuntFree',label:'Free Use · This Roll Only',receipt:'Used Stunted Free Use · 0 AP'})
+  if(p.stuntPool){
+    const spent=root.getFlag('mutts','stuntedFreeUses')?.[p.stuntPool]??0
+    const left=Math.max(0,p.stuntLimit-spent)
+    options.push({id:'stuntFree',disabled:!left,label:'Stunted Free Use · '+left+' Remaining',receipt:'Used Stunted Free Use · 0 AP',spent})
+  }else if(p.stuntFreeUse)options.push({id:'stuntFree',label:'Free Use · This Roll Only',receipt:'Used Stunted Free Use · 0 AP'})
   if(p.counter){
     const left=currentScope(user).state.trackers.find(t=>t.id===p.counter)?.count??0
     options.push({id:'free',label:'Free Use · '+left+' Remaining',receipt:'Spent 1 Free Use',disabled:left<1})
@@ -79,6 +93,10 @@ async function settle(user,roll,key,choice,extraOperations=[]){
     if(!live || live.disabled)throw new Error('This payment is unavailable. Review the current balance.')
     let details=live.receipt
     const changes={},operations=[...extraOperations]
+    if(live.id==='stuntFree' && roll.payment.stuntPool){
+      changes['flags.mutts.stuntedFreeUses.'+roll.payment.stuntPool]=live.spent+1
+      details='Stunted Free Uses · '+(roll.payment.stuntLimit-live.spent)+' → '+(roll.payment.stuntLimit-live.spent-1)
+    }
     if(live.claim)changes['flags.mutts.deploymentUses.'+live.claim]=true
     if(live.doc || live.id==='free'){
       const doc=live.doc??user
@@ -114,7 +132,7 @@ export async function postDeploymentRoll(user,roll,id,data,combatId){
 
 export function defaultPayment(choices,criticalChoice){
   if(criticalChoice==='free')return choices.find(choice=>choice.id==='critical' && !choice.disabled)
-  const free=choices.find(choice=>choice.id==='stuntFree')??choices.find(choice=>choice.id==='free' && !choice.disabled)
+  const free=choices.find(choice=>choice.id==='stuntFree' && !choice.disabled)??choices.find(choice=>choice.id==='free' && !choice.disabled)
   return free ?? choices.find(choice=>choice.doc && !choice.disabled)
 }
 

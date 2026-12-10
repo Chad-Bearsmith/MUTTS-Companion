@@ -60,7 +60,7 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
   const fixed = flaw || fn === 'Passive'
   const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
   const inspect = (context,extra,damageId,omitted) => {
-    const declared=activeEntry(entry,omitted)
+    const declared=activeEntry(entry,omitted,extra)
     const effective=skillInspection(declared,extra,damageId)
     return {entry:declared,profile:rollProfile(effective,state,sheet.sheetType),base,...adjusted(base,
       independent?{id:'health',universal:true,tags:entry.tags}:effective,independent?independentEffects:state.effects,context)}

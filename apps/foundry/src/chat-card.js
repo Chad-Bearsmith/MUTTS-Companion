@@ -34,7 +34,7 @@ export function rollProfile(entry, state, sheetType) {
     const bounds=def.parameters.find(parameter=>parameter.name==='N')
     const validAmount=Number.isSafeInteger(amount)&&amount>0&&(!bounds||hasTagBinding(tagVariableValue(tag,'N'),bounds))
     if(def.id==='unique.n-free' && validAmount)
-      costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,freeUse:true,label:'Spend 1 Free Use'})
+      costs.push({kind:'counter',counter:'auto:'+entry.id+'/'+tag.id,amount:1,limit:amount,freeUse:true,label:'Spend 1 Free Use'})
     if(kind && entry.function!=='Independent'){
       const binding=conditionBinding(tag,'Boon')
       const counter='auto:'+entry.id+'/'+tag.id

@@ -80,3 +80,26 @@ test('Deployment · a free use cannot survive a pass or be reopened by rewinding
   combat.round=1
   assert.equal(canUseDeployment(combat,actor,'second'),false)
 })
+
+test('Stunted Free Uses share the Skill user’s allowance until their next granted turn',async()=>{
+  const actor={uuid:'Actor.scout'},caster={actor,id:'scout'}
+  let count=2
+  const combat={id:'fight',active:true,combatants:[caster],getFlag:()=>({scout:{count}})}
+  const originalGame=globalThis.game,originalResolve=globalThis.fromUuidSync
+  globalThis.game={};globalThis.fromUuidSync=()=>actor
+  async function payment(skillId,limit){
+    const roll={fn:'Action',roller:actor.uuid,skillId,stuntFreeLimit:limit}
+    await preparePayment(roll,[{...combat,id:'previous',active:false,getFlag:()=>undefined},combat])
+    return roll.payment
+  }
+  try{
+    const first=await payment('Signal',1),second=await payment('Signal',2)
+    assert.equal(first.stuntPool,second.stuntPool)
+    assert.equal(second.stuntLimit,2)
+    assert.notEqual((await payment('Leap',1)).stuntPool,first.stuntPool)
+    count++
+    assert.notEqual((await payment('Signal',1)).stuntPool,first.stuntPool)
+    const ap={id:'ap/scout',doc:actor}
+    assert.equal(defaultPayment([{id:'stuntFree',disabled:true},ap]),ap)
+  }finally{globalThis.game=originalGame;globalThis.fromUuidSync=originalResolve}
+})

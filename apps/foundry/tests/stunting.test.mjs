@@ -88,3 +88,25 @@ test('Range Tags · adding Any to a sole Self roll restores manual recipient sel
   assert.equal(profile([tag('range.any')]).selfTarget,false)
   assert.equal(profile([]).selfTarget,true)
 })
+
+test('Stunting counts must be positive and a temporary Tag must fit the declared Skill',async()=>{
+  const {stuntIssue}=await import('../src/stunting.js')
+  const entry=skill('Action',tag('effect.move'),tag('range.any'))
+  for(const id of ['unique.n-free','unique.explosive-n','unique.multitarget-n']){
+    const count=tag(id)
+    for(const n of ['-2','0','1.5']){
+      count.variables[0].value=n
+      assert.equal(stuntCost(entry,[count]),null)
+    }
+    count.variables[0].value='1'
+    assert.ok(stuntCost(entry,[count]).penalty>10)
+  }
+  const rescue=tag('unique.resuscitate'),recover=tag('effect.recover')
+  assert.match(stuntIssue(entry,skillInspection(entry,[rescue])),/Recover/)
+  assert.equal(stuntIssue(entry,skillInspection(entry,[rescue,recover])),undefined)
+  const exhaust=skill('Action',tag('restriction.exhausting-n'))
+  assert.match(stuntIssue(exhaust,skillInspection(exhaust,[tag('unique.deployment')])),/incompatible/)
+  for(const id of ['unique.activated','unique.permanent','unique.stackable']){
+    for(const fn of ['Action','Reaction'])assert.equal(stuntOption(definitions.find(o=>o.def.id===id).def,fn),false)
+  }
+})

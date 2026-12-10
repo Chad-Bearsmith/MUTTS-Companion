@@ -1,10 +1,10 @@
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {snapshotUses} from './flaw-events.js'
-import {rollTiming,tagChoices,ignorePenalty} from './declarations.js'
+import {activeEntry,rollTiming,tagChoices,ignorePenalty,tagId} from './declarations.js'
 import {nextModes} from './critical.js'
 import { downtimeDialog } from './downtime.js'
-import {allowsStunt,damageDeclaration,stuntCost,stuntDialog} from './stunting.js'
+import {allowsStunt,damageDeclaration,stuntCost,stuntDialog,stuntIssue} from './stunting.js'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
@@ -53,7 +53,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const value=inspectRaw(context,extra,damageId,omitted)
     if(!omitted.size)return value
     const full=inspectRaw(context).entry
-    const delta=ignorePenalty(full,omitted)
+    const delta=ignorePenalty(full,omitted,extra)
     return delta?{...value,total:value.total==null?null:value.total+delta,modifiers:[...value.modifiers,{name:'Ignore',amount:delta,sources:full.tags.filter(t=>t.category==='Restriction'&&omitted.has(t.id)).map(tagDisplayName)}]}:value
   }
   const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
@@ -83,7 +83,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const breakdown=el('div')
   breakdown.className='prompt-roll-breakdown'
   detail.append(breakdown)
-  let temporary=[],selection
+  let temporary=deployment?.stunt?[deployment.stunt]:[],selection
   let damage=damageDeclaration(initialEntry)
   let displayedChoices,displayedValues,rolling=false
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
@@ -119,16 +119,36 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     damageArea.append(heading,choices)
   }
-  const timing=rollTiming(form,initialEntry,roller)
-  tagChoices(form,initialEntry,omitted,()=>{
-    damage=damageDeclaration(inspect(rollContext()).entry,temporary,selection)
-    selection=damage.selected?.id;damageChoices();reviewFortune();preview()
-  })
+  const timingArea=el('div'),choicesArea=el('div')
+  form.append(timingArea,choicesArea)
+  let timing,timingSignature
+  function refreshTiming(entry){
+    const relevant=entry?.tags.filter(t=>['unique.delay','restriction.delayed-n','restriction.cooldown-1','restriction.cooldown-2'].includes(tagId(t)))
+    const signature=JSON.stringify(relevant??[])
+    if(signature===timingSignature)return
+    timingSignature=signature;timingArea.replaceChildren()
+    timing=rollTiming(timingArea,entry,roller)
+  }
+  function declare(){
+    if(!initialEntry)return
+    const full=inspectRaw(rollContext()).entry
+    const active=activeEntry(full,omitted,temporary)
+    // Removing a temporary permission restores the corresponding printed Tags.
+    for(const id of omitted)if(active.tags.some(t=>t.id===id) || !full.tags.some(t=>t.id===id))omitted.delete(id)
+    const open=choicesArea.querySelector('details')?.open
+    choicesArea.replaceChildren()
+    tagChoices(choicesArea,full,omitted,()=>{
+      damage=damageDeclaration(inspect(rollContext(),temporary).entry,temporary,selection)
+      selection=damage.selected?.id;damageChoices();reviewFortune();preview()
+    },temporary)
+    if(open && choicesArea.firstChild)choicesArea.firstChild.open=true
+  }
+  declare()
   form.append(damageArea)
   damageChoices()
   if(combat){
     const edit=button('Choose Stunt Tags…',()=>{
-      const live=inspect(rollContext()).entry
+      const live=inspect(rollContext(),temporary).entry
       if(!allowsStunt(live))throw new Error('This Skill cannot be Stunted.')
       stuntDialog(live,temporary,tags=>{
         const {options,selected}=damageDeclaration(live,tags,selection)
@@ -136,17 +156,21 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         const total=inspect(rollContext(),tags,selected?.id).total
         return total==null?null:total+Number(difficulty.value)
       },tags=>{
-        temporary=tags
+        temporary=tags;declare()
         edit.textContent=tags.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
         stuntLabels.replaceChildren(tagChips(null,tagLabels({function:live.function,tags})));stuntLabels.hidden=!tags.length
-        damage=damageDeclaration(live,tags,selection)
+        damage=damageDeclaration(inspect(rollContext(),tags).entry,tags,selection)
         selection=damage.options.length>1?damage.selected?.id:undefined
         damageChoices()
         reviewFortune();preview()
       },roller.name)
     })
+    if(temporary.length){
+      edit.textContent='Edit Stunt Tags…'
+      stuntLabels.append(tagChips(null,tagLabels({function:initialEntry.function,tags:temporary})))
+    }
     const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
-    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
+    stuntLabels.hidden=!temporary.length;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
   }
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   let fortunes
@@ -166,13 +190,21 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const delta = Number(difficulty.value) - (penalty??NaN)
     return {...value,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
+  const issueText=el('small')
+  issueText.setAttribute('role','status');rows.append(issueText)
   const declarations=rollTargets(roller,preview)
-  const deferred=value=>timing.deferTargets?.(value.entry)
+  const combined=value=>value.entry && {...value.entry,tags:[...value.entry.tags,...temporary]}
+  const deferred=value=>timing.deferTargets?.(combined(value))
+  function declarationIssue(value){
+    if(deployment && !value.profile?.deployment)return 'Include Deployment to use this Skill at the end of Deployment.'
+    if(temporary.length || omitted.size)return stuntIssue(inspectRaw(rollContext()).entry,combined(value))
+  }
   let manualContext=context?.value
   if(context)context.addEventListener('input',()=>{if(!context.disabled)manualContext=context.value})
   function preview() {
     let value=values()
-    const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(value.entry))
+    refreshTiming(combined(value))
+    const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)))
     if(context){
       const previous=context.value
       const option=context.querySelector('option[value="deferred"]')
@@ -199,7 +231,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(Number(difficulty.value))line('Difficulty Modifier',Number(difficulty.value),[],true)
     if(temporary.length && (penalty==null || penalty))line('Skill Stunting Penalty',penalty==null?'—':-penalty)
     const waiting=damage.options.length>1 && !damage.selected
-    submit.disabled=rolling || waiting
+    const issue=declarationIssue(value)
+    issueText.textContent=issue??'';issueText.hidden=!issue
+    submit.disabled=rolling || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
     totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
   }
   form.oninput=preview
@@ -208,6 +242,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   async function rollReviewed() {
     const value=values()
     const { total,base,modifiers,profile,entry,penalty } = value
+    const issue=declarationIssue(value)
+    if(issue)throw new Error(issue)
     const live=damageDeclaration(entry,temporary,selection)
     if(choiceSignature(live.options)!==displayedChoices || live.options.length && !live.selected){
       selection=undefined;damage=damageDeclaration(entry,temporary)
@@ -221,13 +257,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
     const targetsDeferred=deferred(value)
-    const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(entry))
+    const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(combined(value)))
     if(context && declaration && context.value!==(declaration.context??manualContext)){
       preview()
       throw new Error('The targets changed. Review the Roll Context before rolling.')
     }
     const inputs = {
-      ...timing(entry),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      ...timing(combined(value)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),
@@ -241,7 +277,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     if(temporary.length){
       const freeIds=new Set(temporary.map(tag=>'auto:'+entry.id+'/'+tag.id))
-      inputs.stuntFreeUse=inputs.costs.some(c=>c.freeUse&&freeIds.has(c.counter))
+      const free=inputs.costs.find(c=>c.freeUse&&freeIds.has(c.counter))
+      if(free)inputs.stuntFreeLimit=free.limit
       inputs.costs=inputs.costs.filter(c=>!(c.freeUse&&freeIds.has(c.counter)))
     }
     const turn=context?.value==='turn' && offeredTurn
@@ -296,7 +333,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     catch(error){globalThis.ui.notifications.error(error.message)}
     finally {
       rolling=false;form.inert=false
-      submit.disabled=damage.options.length>1 && !damage.selected
+      if(dialog.open)submit.disabled=damage.options.length>1 && !damage.selected || Boolean(issueText.textContent)
     }
   }
   showDialog(dialog)

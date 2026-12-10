@@ -22,7 +22,7 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
     await page.route('https://deployment.test/',route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
     await page.goto('https://deployment.test/')
     await page.addScriptTag({content:bundle[0].output[0].code})
-    await page.evaluate(({isGM,skill})=>{
+    await page.evaluate(({isGM,skill,stuntSkill})=>{
       const gm={id:'gm',active:true,isGM:true,isActiveGM:true,query:globalThis.queryGM}
       const owner={id:'owner',name:'Player',active:true}, users=[gm,owner]
       users.activeGM=gm
@@ -31,7 +31,8 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
       globalThis.Hooks={on:(key,fn)=>hooks[key]=fn,once:()=>{}}
       globalThis.ui={notifications:{info:s=>notes.push(s),warn:s=>notes.push(s),error:s=>notes.push(s)}}
       const item={id:'skill',...skill}
-      const items=Object.assign([item],{has:id=>id===item.id,get:()=>item})
+      const items=[item,{...stuntSkill,id:'stunted'}]
+      items.has=id=>items.some(i=>i.id===id);items.get=id=>items.find(i=>i.id===id)
       const enemy={uuid:'Actor.enemy',type:'enemy',name:'Enemy',isOwner:isGM,items,getFlag:()=>undefined,
         testUserPermission:user=>user.isGM}
       const actor={id:'scout',items:[],isOwner:true,testUserPermission:user=>user===owner}
@@ -51,12 +52,14 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
       globalThis.game={user:isGM?gm:owner,users,combats:new Map([[combat.id,combat]]),settings:{get:()=>({colorScheme:{applications:'light'}})}}
       globalThis.deployment.registerDeployment()
       globalThis.encounter={combat,writes,updates,notes}
-    },{isGM:page===gm,skill:itemSource(entry,0)})
+    },{isGM:page===gm,skill:itemSource(entry,0),stuntSkill:newItem('skill','Step')})
   }
   await player.evaluate(()=>globalThis.encounter.combat.nextRound({finishDeployment:true}))
   assert.deepEqual(await player.evaluate(()=>globalThis.encounter.updates),[])
   assert.deepEqual(await player.evaluate(()=>globalThis.encounter.writes),[])
   assert.equal(await player.getByText('Prepare the Field').count(),0)
+  assert.equal(await player.getByText('Step · Stunt Deployment').count(),0)
+  await gm.getByRole('button',{name:'Step · Stunt Deployment',exact:true}).waitFor({timeout:5000})
   assert.match(await gm.getByRole('dialog',{name:'End of Deployment',exact:true}).innerText(),/Prepare the Field/)
   await gm.getByRole('button',{name:'Continue to Next Round'}).click()
   await gm.getByRole('dialog',{name:'End Deployment?'}).getByRole('button',{name:'Cancel'}).click()

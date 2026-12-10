@@ -1,4 +1,7 @@
 // Skill Rules → Skill Stunting. Price the temporary Tags separately from the permanent build.
+import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
+import {requiredFunctions,skillWarnings} from '@mutts/core/library/build-warnings'
+import {repeatBinding,validateBuildTags} from './build-review.js'
 import { categoryOrder } from '@mutts/core/domain/sheet'
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { canUseTagDefinition, findLinkedTag, hasTagBinding, referenceCost, tagVariableValue } from '@mutts/core/library/reference'
@@ -12,13 +15,22 @@ export function allowsStunt(entry){
     ['restriction.automatic','reward-restriction.no-stunt'].includes(findLinkedTag(reference,t)?.id))
 }
 export function stuntOption(def,fn){
-  return def.contexts.includes('Skill') && canUseTagDefinition(def,categoryOrder[fn]??[],fn) &&
+  return (!requiredFunctions.has(def.id) || requiredFunctions.get(def.id)===fn) && def.contexts.includes('Skill') && canUseTagDefinition(def,categoryOrder[fn]??[],fn) &&
     !['Function','Trigger','Restriction','Independent','Expertise'].includes(def.category) &&
     (def.category!=='Range'||def.id==='range.any')
 }
+const positiveCounts=new Set(['unique.n-targets','unique.n-free','unique.explosive-n','unique.multitarget-n','bane.delayed-n-x','boon.delayed-n-x'])
+
+export function stuntIssue(entry,combined){
+  const previous=new Set(skillWarnings(reference,entry))
+  const issue=skillWarnings(reference,combined).find(warning=>!previous.has(warning))
+  if(issue)return issue
+  try{validateBuildTags(reference,entry,combined)}catch(error){return error.message}
+}
+
 function complete(tag){
   const def=findLinkedTag(reference,tag)
-  if(def?.id==='unique.n-targets' && Number(tagVariableValue(tag,'N'))<1)return false
+  if(positiveCounts.has(def?.id) && Number(tagVariableValue(tag,'N'))<1)return false
   return def && def.parameters.every(p=>hasTagBinding(tagVariableValue(tag,p.name),p)) && (!tag.nestedTag || complete(tag.nestedTag))
 }
 export function stuntCost(entry,tags){
@@ -44,23 +56,26 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
   selectedSection.className='stunt-selected'
   selectedSection.append(el('h3','Selected Tags'),selectedList)
   list.className='stunt-catalog';summary.className='stunt-summary';summary.setAttribute('aria-live','polite')
-  const catalog=sortedTags(definitions.filter(o=>stuntOption(o.def,entry.function)),categoryOrder[entry.function],o=>o.def.label,o=>o.def.category)
+  const catalog=sortedTags(definitions.filter(o=>stuntOption(o.def,entry.function) && (repeatBinding(o.def) || !entry.tags.some(t=>t.reference?.definitionId===o.def.id))),categoryOrder[entry.function],o=>o.def.label,o=>o.def.category)
   const submit=button('Use These Tags',()=>{
     if(!stuntCost(entry,tags))throw new Error('Complete the selected Tag bindings.')
+    const issue=stuntIssue(entry,skillInspection(entry,tags))
+    if(issue)throw new Error(issue)
     apply(tags);dialog.close()
   })
   submit.className='primary'
   function update(){
     const pricing=stuntCost(entry,tags)
-    const total=pricing && inspect(tags)
-    summary.replaceChildren(el('small',!tags.length?'No temporary Tags selected':pricing?'Base Penalty '+pricing.base+' + Tag Costs '+pricing.cost:'Review the selected Tag values and bindings.'))
+    const issue=stuntIssue(entry,skillInspection(entry,tags))
+    const total=pricing && !issue && inspect(tags)
+    summary.replaceChildren(el('small',!tags.length?'No temporary Tags selected':issue?issue:pricing?'Base Penalty '+pricing.base+' + Tag Costs '+pricing.cost:'Review the selected Tag values and bindings.'))
     const numbers=el('div');numbers.className='stunt-figures'
     const figures=[['Adjusted Skill Total',Number.isSafeInteger(total)&&pricing?(pricing.penalty?total+' → '+(total-pricing.penalty):total):'—']]
     if(tags.length && (!pricing||pricing.penalty))figures.unshift(['Skill Stunting Penalty',pricing?-pricing.penalty:'—'])
     for(const [name,value] of figures){
       const column=el('div');column.append(el('small',name),el('strong',value));numbers.append(column)
     }
-    summary.append(numbers);submit.disabled=!pricing
+    summary.append(numbers);submit.disabled=!pricing || Boolean(issue)
   }
   function parameters(parent,tag,def,change,depth=0){
     for(const param of def.parameters){
@@ -85,7 +100,7 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
       }else{
         const input=field(parent,param.name,variable.value,param.kind==='integer'?'number':'text')
         if(param.kind==='integer'){
-          if(def.id==='unique.n-targets')input.min=1
+          if(positiveCounts.has(def.id))input.min=Math.max(1,param.minimum??0)
           else if(param.minimum==null)input.removeAttribute('min')
           else input.min=param.minimum
           if(param.maximum!=null)input.max=param.maximum
@@ -131,17 +146,18 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
       else search.focus({preventScroll:true})
     }
     bindings()
-    return {row,check,category:def.category,searchText:(def.label+' '+def.category+' '+description).toLowerCase()}
+    return {row,check,def,category:def.category,searchText:(def.label+' '+def.category+' '+description).toLowerCase()}
   })
   function filter(){
     const chosen=[],matches=[]
+    const combinedTags=[...entry.tags,...tags]
     let category=''
     const query=search.value.trim().toLowerCase()
-    for(const entry of entries){
-      if(entry.check.checked){chosen.push(entry.row);continue}
-      if(!entry.searchText.includes(query))continue
-      if(category!==entry.category){category=entry.category;matches.push(el('h3',category))}
-      matches.push(entry.row)
+    for(const option of entries){
+      if(option.check.checked){chosen.push(option.row);continue}
+      if(!option.searchText.includes(query) || !buildTagChoice(option.def,entry.function,combinedTags,false))continue
+      if(category!==option.category){category=option.category;matches.push(el('h3',category))}
+      matches.push(option.row)
     }
     selectedList.replaceChildren(...chosen);selectedSection.hidden=!chosen.length
     list.replaceChildren(...(matches.length?matches:[el('small','No matching Tags.')]))

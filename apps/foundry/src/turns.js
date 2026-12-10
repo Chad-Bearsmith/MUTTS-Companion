@@ -416,6 +416,11 @@ export function registerTurns(){
   })
 }
 
+// A client without a canvas can have no game.combat even when an encounter is active.
+export function casterEncounter(combats){
+  return combats.find(c=>c===globalThis.game.combat)??combats.find(c=>c.active)??combats[0]
+}
+
 export function casterCombats(roller){
   const source=roller && globalThis.fromUuidSync(roller)
   if(!source)return []
