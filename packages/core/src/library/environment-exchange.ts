@@ -1,7 +1,7 @@
 import { BackupError, createBackup, parseBackupData } from '../domain/backup.ts'
 import type { BackupZone } from '../domain/backup.ts'
 import { isEffect } from '../domain/play-validation.ts'
-import { isId, isObject } from '../domain/sheet-validation.ts'
+import { isCharacterArt, isId, isObject } from '../domain/sheet-validation.ts'
 import type { Effect } from '../domain/play.ts'
 import { effectDisplayName } from '../domain/bound-name.ts'
 import { conditionPin, coreConditions } from './official-rules.ts'
@@ -48,7 +48,9 @@ export function nativeZoneRecord(raw: unknown, id: string, newId: () => string):
   })
   if (new Set(effects.map(e => e.kind + '/' + effectDisplayName(e) + '/' + (e.target ?? ''))).size !== effects.length)
     throw new Error('Duplicate environmental source.')
-  return {id,name:raw.name.trim(),interactible,coverage:[1,2,3,4,5].filter(n => coverage[n] === true),effects}
+  const art = raw.system.art ?? (isCharacterArt(raw.img) ? raw.img : undefined)
+  if (art !== undefined && !isCharacterArt(art)) throw new Error('Invalid Environmental Zone portrait.')
+  return {id,name:raw.name.trim(),...(art && {art}),interactible,coverage:[1,2,3,4,5].filter(n => coverage[n] === true),effects}
 }
 
 export function readSheetBackup(text: string, newId: () => string) {

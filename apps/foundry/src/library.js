@@ -230,8 +230,8 @@ export async function libraryImport(text,fileName) {
     for(const row of selected){
       const existing=globalThis.game.actors.get(row.nativeId)
       const {actor,record}=row.preview
-      if(actor.type==='environment'){row.artwork={};continue}
-      row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,record.sheet.art) : await newArtwork(record.sheet.art,actor.prototypeToken)
+      const art=actor.type==='environment'?record.art:record.sheet.art
+      row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,art) : await newArtwork(art,actor.prototypeToken)
     }
     const current=await directory(),ops=[]
     // Build the hierarchy parent-first. Keep the logical parent across Foundry's native depth limit.
@@ -269,7 +269,7 @@ export async function libraryImport(text,fileName) {
       const destination={folder:locations.get(record.placement?.folderId)?.id??null,sort:record.placement?.order??0,
         'flags.mutts.library':{fileName,index,unplaced:!record.placement}}
       if(now && actor.type==='environment'){
-        const changes={...destination,name:actor.name,'flags.mutts.zoneId':record.id,'system.interactible':record.interactible}
+        const changes={...destination,...artwork,name:actor.name,'flags.mutts.zoneId':record.id,'system.interactible':record.interactible}
         for(const field of ['conditions','coverage']){
           changes['system.'+field]=globalThis.foundry.utils.diffObject(now.system[field],actor.system[field],{bidirectional:true})
         }

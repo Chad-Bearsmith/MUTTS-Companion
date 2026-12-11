@@ -14,6 +14,8 @@ type ZoneParticipant = {
   sheet?: import('@mutts/core/domain/sheet').CharacterSheet
 }
 import { LibraryActions } from './CharacterActions'
+import { ZoneIdentity } from './ZoneIdentity'
+import { SheetThumbnail } from './SheetThumbnail'
 import { ActionButton } from './ActionButton'
 
 type Save = (zone: EnvironmentalZone) => Promise<void>
@@ -140,7 +142,8 @@ export function ZoneList({
       {zones
         .filter((z) => z.active)
         .map((z) => (
-          <div className="zone-line" key={z.id}>
+          <div className="zone-line zone-summary" key={z.id}>
+            <SheetThumbnail name={z.name} art={z.art} />
             <div>
               <a href={href + z.id}>{z.name}</a>
               <small>
@@ -204,12 +207,7 @@ export function ZoneSheet({
   }
   return (
     <section className="play-sheet">
-      <header className="sheet-identity">
-        <div>
-          <small>Environmental Zone</small>
-          <h1>{z.name}</h1>
-        </div>
-      </header>
+      <ZoneIdentity zone={z} editable={editable} saving={saving} update={update} error={error} />
       <fieldset disabled={!editable || saving} className="environment-grid">
         <section className="zone-panel">
           <h3>Coverage</h3>

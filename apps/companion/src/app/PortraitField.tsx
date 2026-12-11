@@ -3,6 +3,22 @@ import { SheetIcon } from './SheetIcon'
 import { useState } from 'react'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 
+export async function readPortrait(file: File) {
+  if (file.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type))
+    throw new Error('Choose a PNG, JPEG, WebP, or GIF file of 1 MiB or less.')
+  const reader = new FileReader()
+  const result = await new Promise<unknown>((resolve, reject) => {
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+  if (!isCharacterArt(result)) throw new Error('Invalid image')
+  const image = new Image()
+  image.src = result
+  await image.decode()
+  return result
+}
+
 export function PortraitField({ art, alt, label, onChange, onLoading }: {
   art?: string
   alt: string
@@ -18,26 +34,12 @@ export function PortraitField({ art, alt, label, onChange, onLoading }: {
     input.value = ''
     if (!file) return
     setError('')
-    if (file.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-      setError('Choose a PNG, JPEG, WebP, or GIF file of 1 MiB or less.')
-      return
-    }
-    const reader = new FileReader()
     setLoading(true)
     onLoading(true)
     try {
-      const result = await new Promise((resolve, reject) => {
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = reject
-        reader.readAsDataURL(file)
-      })
-      if (!isCharacterArt(result)) throw new Error('Invalid image')
-      const image = new Image()
-      image.src = result
-      await image.decode()
-      onChange(result)
-    } catch {
-      setError('Could not read the character art.')
+      onChange(await readPortrait(file))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not read the character art.')
     } finally {
       setLoading(false)
       onLoading(false)

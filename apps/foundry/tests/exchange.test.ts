@@ -33,7 +33,7 @@ test('native Actor and embedded Item sources preserve the complex Companion back
 })
 
 test('single and mixed backups create linked Environmental Zones with portable IDs and local membership', () => {
-  const zone = {id:crypto.randomUUID(), name:'Extreme Heat [E Rank]', interactible:false, coverage:[1,5], effects:[]}
+  const zone = {id:crypto.randomUUID(), name:'Extreme Heat [E Rank]', art:'data:image/png;base64,YWJj', interactible:false, coverage:[1,5], effects:[]}
   const single = previewSheet(JSON.stringify(createBackup([], undefined, undefined, [zone])))
   assert.equal(single.actor.type, 'environment')
   assert.equal(single.actor.name, zone.name)
@@ -44,6 +44,7 @@ test('single and mixed backups create linked Environmental Zones with portable I
   const [imported] = library.zones
   assert.deepEqual(imported.record, zone)
   assert.equal(imported.actor.flags.mutts.zoneId, zone.id)
+  assert.equal(imported.actor.system.art,zone.art)
   assert.deepEqual(imported.actor.system.members, {})
   assert.deepEqual(imported.actor.system.coverage, {1:true,5:true})
   assert.throws(() => previewSheet(mixed), /Import Companion Library/)

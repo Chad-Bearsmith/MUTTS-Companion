@@ -223,6 +223,8 @@ In SRD edition 19, **Delay** and **Delayed N** with targets declared on resoluti
 
 ### Environmental Zones
 
+Select the zone name to edit it. Press Enter or click away to save, or press Escape to cancel. Select the portrait or initials to upload, replace or remove an image. **Choose Image** embeds a PNG, JPEG, WebP or GIF up to 1 MiB in the sheet and library backups. **Browse Files** uses a Foundry asset path that stays in the world. The prototype token follows the portrait unless it has its own artwork. Existing placed tokens retain their artwork.
+
 Create an **Environmental Zone** from the Actors directory. Set its Combat Zone coverage and add its Environmental Banes and Boons. Place copies of its linked token in each covered Combat Zone. On the zone sheet, check the affected participants as they enter and uncheck them as they leave. Coverage and token movement leave those selections under the table’s control.
 
 Each checked participant reads the zone’s current Magnitudes. Its linked tokens share one set of sources. Enable **Interactible** to make the zone available to Remove Skills. Select its token and reduce a matching condition through the ordinary Skill chat card. A reduction to zero removes that source for every occupant.

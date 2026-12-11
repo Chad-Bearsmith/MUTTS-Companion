@@ -1,7 +1,7 @@
 import {Buffer} from 'node:buffer'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {newArtwork,updatedArtwork} from '../src/import-art.js'
+import {newArtwork,updatedArtwork,zonePortraitUpdate} from '../src/import-art.js'
 
 const image=bytes=>'data:image/png;base64,'+Buffer.from(bytes).toString('base64')
 const old=image('old'),replacement=image('new'),local=image('local')
@@ -46,4 +46,27 @@ test('Updates backfill legacy placeholders, remove managed images and retain loc
   update=await updatedArtwork(actor,source(replacement),replacement)
   assert.equal(JSON.parse(update['system.portable']).sheet.art,local)
   assert.equal(update.img,undefined)
+})
+
+test('Environmental Zone art follows managed tokens and protects independent portrait and token edits',async t=>{
+  globalThis.game={world:{id:'zone-test'}}
+  t.after(()=>{delete globalThis.game})
+  const actor=await existing(old)
+  actor.type='environment'
+  actor.system={art:old}
+  const update=await updatedArtwork(actor,{},replacement)
+  assert.equal(update.img,replacement)
+  assert.equal(update['system.art'],replacement)
+  assert.equal(update['prototypeToken.texture.src'],replacement)
+  assert.deepEqual(await zonePortraitUpdate(actor,null,null),{
+    'system.art':null,img:defaults.img,'prototypeToken.texture.src':defaults.texture.src
+  })
+  actor.img=local
+  actor.system.art=local
+  actor.prototypeToken.texture.src='custom/zone.png'
+  const keep=await updatedArtwork(actor,{},replacement)
+  assert.equal(keep.img,undefined)
+  assert.equal(keep['system.art'],undefined)
+  assert.equal(keep['prototypeToken.texture.src'],undefined)
+  assert.equal((await zonePortraitUpdate(actor,replacement,replacement))['prototypeToken.texture.src'],'custom/zone.png')
 })

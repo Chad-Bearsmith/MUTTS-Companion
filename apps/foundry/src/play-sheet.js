@@ -1,3 +1,4 @@
+import { zonePortraitUpdate } from './import-art.js'
 import { sizeWealth } from './wealth-input.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
@@ -5,21 +6,31 @@ import { button, el, field, sheetDialog, showDialog } from './controls.js'
 import { applyResource } from './play.js'
 import { cleanupDialog } from './cleanup.js'
 
-function portraitDialog(app){
+export function portraitDialog(app){
   const doc=app.document, item=doc.documentName==='Item'
   const read=stored=>item?stored.entry.entity?.art:stored.sheet.art
-  const initial=read(JSON.parse(doc.system.portable)),initialImg=doc.img
+  const zone=doc.type==='environment'
+  const initial=zone?doc.system.art:read(JSON.parse(doc.system.portable)),initialImg=doc.img
   let art=initial,path=initialImg===doc.constructor.DEFAULT_ICON?null:initialImg
-  const nativePortrait=!item && doc.getFlag('mutts','importedPortrait')!==undefined
-  const dialog=sheetDialog('Change Portrait',doc.name), stage=el('div')
+  const nativePortrait=zone || !item && doc.getFlag('mutts','importedPortrait')!==undefined
+  const dialog=sheetDialog(zone?'Environmental Zone Portrait':'Change Portrait',doc.name), stage=el('div')
   stage.className='portrait-stage'
   const preview=()=>{stage.replaceChildren();const src=nativePortrait?path:art||path;if(src){const image=el('img');image.src=src;image.alt='Selected portrait';stage.append(image)}else stage.textContent='No portrait selected'}
   dialog.append(stage);preview()
   const upload=field(dialog,'Choose Image','','file')
   dialog.append(el('small','PNG, JPEG, WebP or GIF · Up to 1 MiB'))
   upload.accept='image/png,image/jpeg,image/webp,image/gif'
-  const save=button('Save Portrait',async()=>{
+  const save=button(zone?'Apply Portrait':'Save Portrait',async()=>{
     if(!doc.isOwner || !app.isEditable)throw new Error('Only an owner can edit this portrait.')
+    if(zone){
+      const token=doc.prototypeToken.texture.src,random=doc.prototypeToken.randomImg
+      const changes=await zonePortraitUpdate(doc,art,path)
+      if(initial!==doc.system.art || initialImg!==doc.img || token!==doc.prototypeToken.texture.src || random!==doc.prototypeToken.randomImg)
+        throw new Error('The portrait or token changed. Reopen it before saving.')
+      await doc.update(changes)
+      dialog.close()
+      return
+    }
     const stored=JSON.parse(doc.system.portable)
     if(initial!==read(stored)||initialImg!==doc.img)throw new Error('The portrait changed. Reopen it before saving.')
     const target=item?(stored.entry.entity??=emptyIndependentBuild()):stored.sheet
@@ -48,7 +59,8 @@ function portraitDialog(app){
     picker.addEventListener('close',()=>showDialog(dialog),{once:true})
     try{await picker.browse()}catch(error){showDialog(dialog);throw error}
   }))
-  actions.append(button('Remove',()=>{art=null;path=null;upload.value='';preview()}),save)
+  if(zone)actions.append(button('Cancel',()=>dialog.close()))
+  actions.append(button(zone?'Remove Portrait':'Remove',()=>{art=null;path=null;upload.value='';preview()}),save)
   dialog.append(actions);showDialog(dialog)
 }
 

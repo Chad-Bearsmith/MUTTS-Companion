@@ -1,7 +1,7 @@
 import { emptyPlay, entityPlay, editEntity } from '@mutts/core/domain/play'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
-import { isId } from '@mutts/core/domain/sheet-validation'
+import { isCharacterArt, isId } from '@mutts/core/domain/sheet-validation'
 import { coreReference, resolveCorePlay } from '../library/core.ts'
 import { environmentalEffect, zonePlay, type EnvironmentalZone } from '../library/environment.ts'
 import { conditionGroups } from '../library/condition-groups.ts'
@@ -28,6 +28,7 @@ export function storeZone(room: Room, z: EnvironmentalZone) {
     !isId(z?.id) ||
     typeof z.name !== 'string' ||
     !z.name.trim() ||
+    (z.art !== undefined && !isCharacterArt(z.art)) ||
     z.name.length > 300 ||
     typeof z.active !== 'boolean' ||
     typeof z.interactible !== 'boolean' ||
@@ -55,6 +56,7 @@ export function storeZone(room: Room, z: EnvironmentalZone) {
     {
       id: z.id,
       name: z.name.trim(),
+      ...(z.art && { art: z.art }),
       active: z.active,
       interactible: z.interactible,
       coverage: [...new Set(z.coverage)].sort(),

@@ -7,6 +7,7 @@ import {effectTagTarget} from '@mutts/core/library/skill-totals'
 import {skillTargets} from '@mutts/core/library/automatic-play'
 import {availableSkills} from '@mutts/core/library/shared-skills'
 import {exportActor,readItem,reference} from './exchange.ts'
+import {portraitDialog} from './play-sheet.js'
 import {sheetElement} from './sheet-shell.js'
 import {sceneRecipients} from './scene-recipients.js'
 import {conditionPicker,conditionBinding} from './condition-picker.js'
@@ -55,19 +56,44 @@ function addCondition(zone,kind){
 export function registerEnvironment(){
   const {foundry,CONFIG,Hooks}=globalThis,F=foundry.data.fields
   CONFIG.Actor.dataModels.environment=class extends foundry.abstract.TypeDataModel{
-    static defineSchema(){return {coverage:new F.ObjectField(),interactible:new F.BooleanField(),conditions:new F.ObjectField(),members:new F.ObjectField()}}
+    static defineSchema(){return {art:new F.StringField({nullable:true,initial:null}),coverage:new F.ObjectField(),interactible:new F.BooleanField(),conditions:new F.ObjectField(),members:new F.ObjectField()}}
   }
   class EnvironmentSheet extends foundry.applications.sheets.ActorSheetV2{
     static DEFAULT_OPTIONS={classes:['mutts-actor','mutts-environment'],tag:'div',position:{width:780,height:580},window:{resizable:true}}
     async _renderHTML(){
       const doc=this.document,people=participants(doc)
       const groups=['Bane','Boon'].map(kind=>({kind,rows:zoneSources(doc).filter(e=>e.kind===kind).map(e=>({...e,label:effectDisplayName(e)})).sort((a,b)=>a.label.localeCompare(b.label))}))
-      const root=await sheetElement('environment',{name:doc.name,editable:this.isEditable,groups,people,count:people.filter(p=>p.checked).length,
+      const defaults=doc.constructor.getDefaultArtwork(doc._source)
+      const portrait=doc.img===defaults.img?null:doc.img
+      const initial=doc.name.trim().split(/\s+/).slice(0,2).map(part=>[...part][0]).join('').toLocaleUpperCase()
+      const root=await sheetElement('environment',{name:doc.name,portrait,initial,editable:this.isEditable && doc.isOwner,groups,people,count:people.filter(p=>p.checked).length,
         zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactible:doc.system.interactible})
       if(doc.isOwner)root.querySelector('[data-zone-export]').append(button('Export Environmental Zone',async()=>{
         const backup=createBackup([],undefined,undefined,[await zoneRecord(doc)])
         downloadBackup(parseBackup(JSON.stringify(backup)),doc.name)
       }))
+      const rename=root.querySelector('[data-rename]'),input=root.querySelector('[data-name]')
+      if(rename){
+        rename.onclick=()=>{
+          rename.hidden=true
+          input.hidden=false
+          input.focus()
+          input.select()
+        }
+        input.onkeydown=e=>{
+          if(e.isComposing)return
+          if(e.key==='Escape')input.value=doc.name
+          if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();input.blur()}
+        }
+        input.onblur=async()=>{
+          const name=input.value.trim()
+          input.hidden=true
+          rename.hidden=false
+          input.value=doc.name
+          if(!name || name===doc.name || !doc.isOwner || !this.isEditable)return
+          try{await doc.update({name})}catch(error){globalThis.ui.notifications.error(error.message)}
+        }
+      }
       root.onchange=async e=>{
         const input=e.target,d=input.dataset
         if(!doc.isOwner||!this.isEditable)return
@@ -75,11 +101,11 @@ export function registerEnvironment(){
         if(d.member)changes=input.checked?{['system.members.'+memberKey(d.member)]:d.member}:{['system.members.-='+memberKey(d.member)]:null}
         else if(d.zone)changes={['system.coverage.'+d.zone]:input.checked}
         else if(input.hasAttribute('data-interactible'))changes={'system.interactible':input.checked}
-        else if(input.hasAttribute('data-name')&&input.value.trim())changes={name:input.value.trim()}
         if(changes)await doc.update(changes)
       }
       root.onclick=async e=>{
         const b=e.target.closest('button');if(!b||!doc.isOwner||!this.isEditable)return
+        if(b.hasAttribute('data-art')){portraitDialog(this);return}
         if(b.dataset.add){addCondition(doc,b.dataset.add);return}
         if(b.dataset.step){
           b.disabled=true

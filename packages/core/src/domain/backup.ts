@@ -6,7 +6,7 @@ import type { Effect, PlayState } from './play.ts'
 import { isEffect, isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
 import type { CharacterSheet, PackLock } from './sheet.ts'
-import { containsOnly, hasShape, isCharacterSheet, isId, isObject, isPackLock, isSelectedPackList, isSheetType, uuid } from './sheet-validation.ts'
+import { containsOnly, hasShape, isCharacterArt, isCharacterSheet, isId, isObject, isPackLock, isSelectedPackList, isSheetType, uuid } from './sheet-validation.ts'
 import { ContentPackError, validateContentPack, versionKey } from '../library/content-pack.ts'
 import type { ContentPack } from '../library/content-pack.ts'
 
@@ -25,14 +25,20 @@ export interface BackupCharacter extends Omit<Character, 'revision'> {
 export interface BackupZone {
   id: string
   name: string
+  art?: string
   coverage: number[]
   interactible: boolean
   effects: Effect[]
   placement?: LibraryPlacement
 }
 
-function isBackupZone(value: unknown): value is BackupZone {
-  if (!isObject(value) || !containsOnly(value, ['id','name','coverage','interactible','effects','placement'])) return false
+function zoneVersion(zones: readonly BackupZone[]): 21 | 22 {
+  return zones.some(zone => zone.art !== undefined) ? 22 : 21
+}
+
+function isBackupZone(value: unknown, version: number): value is BackupZone {
+  if (!isObject(value) || !containsOnly(value, ['id','name','art','coverage','interactible','effects','placement'])) return false
+  if (value.art !== undefined && (version < 22 || !isCharacterArt(value.art))) return false
   return isId(value.id) && typeof value.name === 'string' && Boolean(value.name.trim()) &&
     typeof value.interactible === 'boolean' && Array.isArray(value.coverage) &&
     value.coverage.every(n => Number.isInteger(n) && n >= 1 && n <= 5) && new Set(value.coverage).size === value.coverage.length &&
@@ -43,7 +49,7 @@ function isBackupZone(value: unknown): value is BackupZone {
 
 export interface CharacterBackup {
   format: typeof format
-  schemaVersion: 19 | 20 | 21
+  schemaVersion: 19 | 20 | 21 | 22
   environmentalZones?: BackupZone[]
   exportedAt: string
   characters: BackupCharacter[]
@@ -161,9 +167,9 @@ export function createBackup(characters: readonly Character[], contentPacks?: Co
   const withZones = zones.length > 0 || folders?.some(folder => folder.tab === 'environment')
   return {
     format,
-    schemaVersion: withZones ? 21 : backupVersion(characters),
-    ...(withZones && { folders: folders ?? [], environmentalZones: zones.map(({id,name,coverage,interactible,effects,placement}) =>
-      ({id,name,coverage,interactible,effects,...(folders && placement && {placement})})) }),
+    schemaVersion: withZones ? zoneVersion(zones) : backupVersion(characters),
+    ...(withZones && { folders: folders ?? [], environmentalZones: zones.map(({id,name,art,coverage,interactible,effects,placement}) =>
+      ({id,name,...(art !== undefined && {art}),coverage,interactible,effects,...(folders && placement && {placement})})) }),
     exportedAt: new Date().toISOString(),
     ...(contentPacks?.length ? { contentPacks } : {}),
     ...(folders && { folders }),
@@ -198,11 +204,11 @@ export function parseBackupData(value: unknown): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 21) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 22) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
-  if (version === 21) fields.push('environmentalZones')
+  if (version >= 21) fields.push('environmentalZones')
   if (version >= 7) fields.push('contentPacks')
   if (version >= 14) fields.push('folders')
   if (!containsOnly(value, fields) ||
@@ -236,12 +242,12 @@ export function parseBackupData(value: unknown): CharacterBackup {
   }
   if (value.folders === undefined && characters.some(({ placement }) => placement)) throw new BackupError('Missing library folders.')
   const zones = value.environmentalZones
-  if (version === 21 && (!Array.isArray(zones) || !zones.every(isBackupZone) || !Array.isArray(value.folders) ||
+  if (version >= 21 && (!Array.isArray(zones) || !zones.every(z => isBackupZone(z, version)) || !Array.isArray(value.folders) ||
     new Set([...zones, ...characters].map(row => row.id)).size !== zones.length + characters.length))
     throw new BackupError('The Environmental Zone library is invalid or contains duplicate IDs.')
   const environmentalZones: BackupZone[] | undefined = Array.isArray(zones) ? zones : undefined
   const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18, environmentalZones)
-  return { format, schemaVersion: environmentalZones ? 21 : backupVersion(characters), ...(environmentalZones && {environmentalZones}), exportedAt: value.exportedAt, characters,
+  return { format, schemaVersion: environmentalZones ? zoneVersion(environmentalZones) : backupVersion(characters), ...(environmentalZones && {environmentalZones}), exportedAt: value.exportedAt, characters,
     ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),
   }

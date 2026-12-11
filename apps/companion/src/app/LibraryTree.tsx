@@ -306,7 +306,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
             : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={zone ? '#/library/environment/' + id : '#/character/' + id}>
-              <SheetThumbnail art={build?.art} name={name} />
+              <SheetThumbnail art={zone?.art ?? build?.art} name={name} />
               <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
                 {zone ? [zone.coverage.length ? (zone.coverage.length === 1 ? 'Combat Zone ' : 'Combat Zones ') + zone.coverage.join(', ') : 'No Coverage', zone.active && 'In Local Encounter'].filter(Boolean).join(' · ') :
                   <>{skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</>}</small></span>

@@ -182,6 +182,7 @@ function previewCharacterBackup(backup: ReturnType<typeof parseBackup>) {
 function previewZone(record: BackupZone) {
   const actor = {name:record.name, type:'environment', prototypeToken:{actorLink:true},
     flags:{mutts:{zoneId:record.id}}, system:{
+      art:record.art ?? null,
       interactible:record.interactible, coverage:Object.fromEntries(record.coverage.map(n => [n,true])),
       conditions:Object.fromEntries(record.effects.map(e => [e.id,e])), members:{},
     }}

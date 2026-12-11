@@ -77,3 +77,17 @@ test('single zone exports strip encounter state and folder placement and retain 
   assert.deepEqual(legacy.environmentalZones?.[0].effects,zone.effects)
   assert.deepEqual(createBackup([],undefined,[],[zone]).environmentalZones,[zone])
 })
+
+test('zone portraits round-trip alone and in libraries with validation and no encounter state', async () => {
+  const {zones:[zone]} = parseTextZones([short])
+  const art = 'data:image/png;base64,YWJj'
+  for (const folders of [undefined, []]) {
+    const file = backupFile([],folders,[{...zone,art,active:true,revision:1}])
+    const restored = await readBackup(file)
+    assert.equal(restored.schemaVersion,22)
+    assert.deepEqual(restored.environmentalZones,[{...zone,art}])
+    for (const bad of ['worlds/local.png','data:image/svg+xml;base64,YWJj',art+'a'.repeat(1400000)]) {
+      assert.throws(()=>readSheetBackup(JSON.stringify({...restored,environmentalZones:[{...zone,art:bad}]}),()=>crypto.randomUUID()))
+    }
+  }
+})
