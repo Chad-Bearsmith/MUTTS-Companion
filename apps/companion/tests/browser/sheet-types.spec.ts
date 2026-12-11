@@ -240,6 +240,14 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
 test('New opens below the library toolbar and above search in each sheet library', async ({ page }) => {
   for (const [route, kind] of [['/', 'Character'], ['/#/library/enemy', 'Enemy'], ['/#/library/environment', 'Environmental Zone']]) {
     await page.goto(route)
+    const folderButton = page.getByRole('button', {name:'New Folder', exact:true})
+    const newButton = page.getByRole('button', {name:'New', exact:true})
+    const folderForm = page.getByRole('form', {name:'New Folder', exact:true})
+    await folderButton.click()
+    await expect(page.getByLabel(kind + ' Name', {exact:true})).toBeHidden()
+    await expect(folderForm.getByLabel('Folder Name')).toBeFocused()
+    await newButton.click()
+    await expect(folderForm).toBeHidden()
     await page.getByLabel(kind + ' Name', {exact:true}).fill('Placement Check')
     await page.getByRole('button', {name:'Create', exact:true}).click()
     await expect(page.getByRole('heading', {name:'Placement Check', exact:true})).toBeVisible()
@@ -255,6 +263,13 @@ test('New opens below the library toolbar and above search in each sheet library
       expect(panel!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height - 1)
       expect(search!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height - 1)
     }
+    await folderButton.click()
+    await expect(form).toBeHidden()
+    await expect(newButton).toHaveAttribute('aria-expanded','false')
+    await expect(folderForm.getByRole('button')).toHaveText(['Create','Cancel'])
+    await newButton.click()
+    await expect(folderForm).toBeHidden()
+    await expect(folderButton).toHaveAttribute('aria-expanded','false')
     await form.getByRole('button', {name:'Cancel'}).click()
     await expect(form).toBeHidden()
   }

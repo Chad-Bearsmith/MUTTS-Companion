@@ -1,3 +1,4 @@
+import { LibraryCreateForm } from './LibraryCreateForm'
 import { ActionButton } from './ActionButton'
 import { SheetThumbnail } from './SheetThumbnail'
 import { SheetIcon } from './SheetIcon'
@@ -8,13 +9,13 @@ import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFol
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
 
 type Target = { anchor: string | null; position: DropPosition }
-type Prompt = { action: 'add' | 'rename' | 'delete' | 'keep'; node?: LibraryNode }
+type Prompt = { action: 'sheet' | 'add' | 'rename' | 'delete' | 'keep'; node?: LibraryNode }
 type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<string, number> }
 
-export function LibraryTree({ createButton, createForm, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
+export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
   tab: string
-  createForm: ReactNode
-  createButton: ReactNode
+  sheetLabel: string
+  onCreateSheet: (name: string) => Promise<void>
   sheetActions: (sheet: LibraryRecord) => ReactNode
   sheets: LibraryRecord[]
   folders: LibraryFolder[]
@@ -148,21 +149,25 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
     }
   }
 
+  async function createFolder(label: string) {
+    if (prompt?.action !== 'add' || busy) return
+    const folderId = prompt.node?.id ?? null
+    const order = Math.max(-1, ...childrenOf(nodes, folderId).filter(({ order }) => order < Number.MAX_SAFE_INTEGER / 2).map(({ order }) => order)) + 1
+    const folder: LibraryNode = { id: crypto.randomUUID(), kind: 'folder', name: label, folderId, order }
+    if (folderId) expand(folderId)
+    await save(current, [...nodes, folder], revisions())
+  }
+
   function confirm(event: FormEvent) {
     event.preventDefault()
     if (!prompt || busy) return
     const { node, action } = prompt
     let next: LibraryNode[]
-    if (action === 'add' || action === 'rename') {
+    if (action === 'rename') {
       const label = name.trim()
       if (!label) return
-      if (action === 'add') {
-        const folderId = node?.id ?? null
-        const order = Math.max(-1, ...childrenOf(nodes, folderId).filter(({ order }) => order < Number.MAX_SAFE_INTEGER / 2).map(({ order }) => order)) + 1
-        next = [...nodes, { id: crypto.randomUUID(), kind: 'folder', name: label, folderId, order }]
-        if (folderId) expand(folderId)
-      } else next = nodes.map((item) => item.id === node?.id ? { ...item, name: label } : item)
-    } else if (node?.kind === 'folder') {
+      next = nodes.map((item) => item.id === node?.id ? { ...item, name: label } : item)
+    } else if ((action === 'delete' || action === 'keep') && node?.kind === 'folder') {
       next = removeFolder(nodes, node, action === 'keep')
     } else return
     void save(current, next, revisions())
@@ -239,11 +244,19 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
     return path.join(' / ')
   }
 
+  function cancelPrompt() {
+    setPrompt(null)
+    promptTrigger.current?.focus({ preventScroll: true })
+  }
+
   function renderPrompt() {
-    if (!prompt) return null
+    if (!prompt || prompt.action === 'sheet') return null
+    if (prompt.action === 'add') return <section className="library-create">
+      <LibraryCreateForm key={prompt.node?.id ?? 'root'} folder label="Folder" onSave={createFolder} onCancel={cancelPrompt} />
+    </section>
     return <form data-update-pending ref={promptForm} tabIndex={-1} className="sheet-fields library-prompt" aria-label={promptTitle} onSubmit={confirm}>
       <h3>{promptTitle}</h3>
-      {prompt.action === 'add' || prompt.action === 'rename' ? <label>Folder Name
+      {prompt.action === 'rename' ? <label>Folder Name
         <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       </label> : <p>{prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
         : `Permanently delete ${prompt.node?.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`}</p>}
@@ -258,7 +271,7 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
           <option value="delete">Permanently delete contents</option>
         </select></label>}
       <div className="inline-actions">
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPrompt(null); promptTrigger.current?.focus({ preventScroll: true }) }}>Cancel</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={cancelPrompt}>Cancel</button>
         <button className="primary-button" disabled={busy}>{`Confirm ${promptTitle}`}</button>
       </div>
     </form>
@@ -331,10 +344,18 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
     })
   }
 
-  return <section className="library" aria-label="Your Library" inert={locked}>
+  const hasSheets = nodes.some(node => node.kind === 'sheet')
+  const firstSheet = !hasSheets && !prompt && !draft
+  const sheetForm = <section className="library-create" id="create-sheet" aria-label={`New ${sheetLabel}`} inert={locked}>
+    <LibraryCreateForm label={sheetLabel} onSave={onCreateSheet} onCancel={firstSheet ? undefined : cancelPrompt} />
+  </section>
+  return <>{firstSheet && sheetForm}
+  <section className="library" aria-label="Your Library" inert={locked}>
     <header className="collection-head"><h2>{draft ? 'Organize Sheets' : 'Saved Sheets'}</h2>
     <div className="inline-actions library-toolbar">
-      {createButton}
+      {!draft && !firstSheet && <button type="button" className="primary-button icon-button"
+        aria-controls="create-sheet" aria-expanded={prompt?.action === 'sheet'} disabled={busy}
+        onClick={event => togglePrompt({ action: 'sheet' }, event.currentTarget)}><SheetIcon name="Plus" />New</button>}
       {draft ? <>
         <ActionButton showLabel icon="SortAZ" label="Sort A–Z" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })} />
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
@@ -349,9 +370,9 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
       </>}
     </div>
     </header>
-    {createForm}
+    {prompt?.action === 'sheet' && sheetForm}
     {prompt && !prompt.node && renderPrompt()}
-    {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
+    {!draft && hasSheets && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
       onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}
     <div className="library-outline">
       {draft && <>
@@ -364,5 +385,5 @@ export function LibraryTree({ createButton, createForm, tab, sheets, folders, sh
         <p className="empty-state">No saved sheets yet.</p>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
-  </section>
+  </section></>
 }

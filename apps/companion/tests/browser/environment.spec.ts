@@ -115,7 +115,7 @@ test('zones share the library tree, retain their folders in backups and confirm 
   await expect(link('Environmental Zones')).toHaveText('Environmental Zones 1')
   await btn('New Folder').click()
   await page.getByLabel('Folder Name').fill('Terrain')
-  await btn('Confirm New Folder').click()
+  await page.getByRole('form',{name:'New Folder'}).getByRole('button',{name:'Create',exact:true}).click()
   await btn('Organize').click()
   await btn('Drag Cold Ground').press('Enter')
   await page.getByRole('combobox',{name:'Destination',exact:true}).selectOption({label:'Terrain'})

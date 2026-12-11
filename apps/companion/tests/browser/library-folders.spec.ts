@@ -18,7 +18,7 @@ async function newFolder(page: Page, name: string, parent?: string) {
       .getByRole('button', { name: 'New Folder', exact: true }).click()
   } else await page.getByRole('button', { name: 'New Folder', exact: true }).click()
   await page.getByLabel('Folder Name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Confirm New Folder', exact: true }).click()
+  await page.getByRole('form', {name:'New Folder', exact:true}).getByRole('button', {name:'Create', exact:true}).click()
   await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
 }
 
@@ -46,7 +46,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
     const prompt = library.getByRole('form', { name: title, exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-expanded', 'true')
-    await expect(prompt.getByRole('button')).toHaveText(['Cancel', `Confirm ${title}`])
+    await expect(prompt.getByRole('button')).toHaveText(title === 'New Folder' ? ['Create', 'Cancel'] : ['Cancel', `Confirm ${title}`])
     await button.click()
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     await expect(prompt).toHaveCount(0)
