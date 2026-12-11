@@ -116,8 +116,8 @@ Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. O
 ## Check character exchange on Build 370
 
 1. Export one character from the Companion, or use the [Field Team fixture](tests/fixtures/field-team.json).
-2. As GM, select **Import Companion Character** in the Actors directory or on an Actor sheet. Review the character and any official rules revision warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
-3. Open the imported Actor and its embedded Items. **Export Character** downloads a single-character backup. Restore it into a fresh Companion profile. Compare the character, official and manual Tags, Independent build and live state with the original. The envelope export time changes.
+2. As GM, select **Import Companion Sheet** in the Actors directory. Review the Character, Enemy or Environmental Zone and any official rules revision warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
+3. Open the imported Actor and its embedded Items. **Export Character**, **Export Enemy**, and **Export Environmental Zone** download individual sheet backups. Library import and export also include zones and their folders. Active encounter membership stays in the world. Restore it into a fresh Companion profile. Compare the character, official and manual Tags, Independent build and live state with the original. The envelope export time changes.
 4. Repeat after editing a Skill and adding a Flaw in Foundry. Verify that those edits appear in the Companion, then reopen the Foundry world to check persistence. Record the Foundry build used.
 
 For 0.6.0, the current Companion exported Field Team to Foundry v14 Build 370. A fresh Companion profile restored the Foundry export and re-exported the same character and play data, including official and manual Tags, the Independent build and active effects. Only the export timestamp changed.

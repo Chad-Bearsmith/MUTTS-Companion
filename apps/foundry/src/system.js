@@ -15,7 +15,7 @@ import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
 import { el, button, sheetDialog, showDialog } from './controls.js'
 import { actorBackup, registerCards } from './play.js'
-import { newActor, newItem, previewImport, readItem } from './exchange.ts'
+import { newActor, newItem, previewSheet, readItem } from './exchange.ts'
 import { MuttsItemSheet } from './item-sheet.js'
 import { registerIndependentDrops } from './independent-token.js'
 
@@ -25,17 +25,17 @@ import { fileButton, downloadBackup } from './exchange-file.js'
 const { foundry, Hooks, CONFIG } = globalThis
 
 async function importFile(text) {
-  const preview = previewImport(text)
+  const preview = previewSheet(text)
   const { record, warnings } = preview
-  const dialog = sheetDialog('Import Character',record.name)
+  const dialog = sheetDialog('Import Companion Sheet',record.name)
   const status = el('p')
   status.setAttribute('role', 'alert')
   dialog.append(el('p',
-    `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
+    preview.actor.type==='environment' ? 'Environmental Zone · '+record.effects.length+' environmental sources' : `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {
     try {
-      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...await newArtwork(record.sheet.art,preview.actor.prototypeToken)})
+      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...(record.sheet ? await newArtwork(record.sheet.art,preview.actor.prototypeToken) : {})})
       if (!created) throw new Error('Actor creation was cancelled.')
       dialog.close()
       await created.sheet.render({ force: true })
@@ -49,14 +49,14 @@ async function importFile(text) {
 }
 
 function importButton() {
-  return fileButton('Import Companion Character', importFile)
+  return fileButton('Import Companion Sheet', importFile)
 }
 
 function exportFile(actor) {
   downloadBackup(actorBackup(actor),actor.name)
 }
 
-const MuttsActorSheet = actorSheetClass(importButton, exportFile)
+const MuttsActorSheet = actorSheetClass(exportFile)
 
 class PortableModel extends foundry.abstract.TypeDataModel {
   static defineSchema() {

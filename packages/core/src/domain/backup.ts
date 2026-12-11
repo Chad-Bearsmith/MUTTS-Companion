@@ -157,10 +157,13 @@ function readFolders(value: unknown, characters: BackupCharacter[], calculated: 
   return folders
 }
 
-export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[]): CharacterBackup {
+export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[], zones: readonly BackupZone[] = []): CharacterBackup {
+  const withZones = zones.length > 0 || folders?.some(folder => folder.tab === 'environment')
   return {
     format,
-    schemaVersion: backupVersion(characters),
+    schemaVersion: withZones ? 21 : backupVersion(characters),
+    ...(withZones && { folders: folders ?? [], environmentalZones: zones.map(({id,name,coverage,interactible,effects,placement}) =>
+      ({id,name,coverage,interactible,effects,...(folders && placement && {placement})})) }),
     exportedAt: new Date().toISOString(),
     ...(contentPacks?.length ? { contentPacks } : {}),
     ...(folders && { folders }),
@@ -187,6 +190,10 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('This file does not contain valid JSON.')
   }
 
+  return parseBackupData(value)
+}
+
+export function parseBackupData(value: unknown): CharacterBackup {
   if (!isObject(value) || value.format !== format) {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }

@@ -1,4 +1,5 @@
-import { BackupError, createBackup, parseBackup } from '@mutts/core/domain/backup'
+import { BackupError, createBackup } from '@mutts/core/domain/backup'
+import { readSheetBackup } from '@mutts/core/library/environment-exchange'
 import type { EnvironmentalZone } from '../library/environment.ts'
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
@@ -16,7 +17,7 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
   } catch {
     throw new BackupError('This backup file must use UTF-8 text.')
   }
-  const backup = parseBackup(text)
+  const backup = readSheetBackup(text, () => crypto.randomUUID())
   if (backup.characters.some(c => typeof c.sheet.sheetType === 'object') ||
     backup.folders?.some(folder => folder.type)) throw new BackupError('This backup includes custom sheet types, which Companion does not support.')
   // Restore the sheet snapshots. Older exports may also carry standalone definitions.
@@ -26,12 +27,7 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
 }
 
 export function backupFile(characters: readonly Character[], folders?: LibraryFolder[], zones?: EnvironmentalZone[]): Blob {
-  const backup = createBackup(characters, undefined, folders)
-  if (zones?.length || folders?.some(f => f.tab === 'environment')) {
-    backup.schemaVersion = 21
-    backup.environmentalZones = (zones ?? []).map(({id,name,coverage,interactible,effects,placement}) =>
-      ({id,name,coverage,interactible,effects,...(placement && {placement})}))
-  }
+  const backup = createBackup(characters, undefined, folders, zones)
   for (const character of backup.characters) {
     delete character.selectedPacks
     character.sheet = { ...character.sheet, foundryToken: foundryTokenSettings(character.sheet) }

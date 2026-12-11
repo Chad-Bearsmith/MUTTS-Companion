@@ -276,7 +276,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()
     await expect(gm.getByRole('region',{name:'Shared Combat Tracker'})).toBeVisible()
     await expect(button(gm,'End Shared Encounter')).toBeVisible()
-    await button(gm,'Add Environmental Zone').click();await button(gm,'Add to Encounter').click()
+    await button(gm,'Add').click();await button(gm,'Add to Encounter').click()
     await gm.getByRole('link',{name:'Cold Ground',exact:true}).click()
     const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
     const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()

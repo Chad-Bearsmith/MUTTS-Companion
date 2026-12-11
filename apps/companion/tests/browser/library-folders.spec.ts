@@ -127,6 +127,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
 
   await page.getByRole('link', { name: 'Enemies', exact: true }).click()
   await expect(library.getByRole('button', { name: 'Empty', exact: true })).toHaveCount(0)
+  await makeSheet(page, 'Sentry', 'Enemy')
   await newFolder(page, 'Enemy Folder')
   await page.getByRole('link', { name: 'Characters', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()

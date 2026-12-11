@@ -9,7 +9,7 @@ import { refreshOfficialRules } from '../../companion/src/library/current-rules.
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { corePin } from '@mutts/core/library/official-rules'
 import { skillBase } from '@mutts/core/library/skill-totals'
-import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, readItem, reference } from '../src/exchange.ts'
+import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, previewSheet, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
 const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
@@ -30,6 +30,23 @@ test('native Actor and embedded Item sources preserve the complex Companion back
   assert.deepEqual(session?.state, current.characters[0].play.independent[0].state)
   const exported = exportActor(structuredClone(actor))
   assert.deepEqual({ ...exported, exportedAt: original.exportedAt }, { ...current, schemaVersion: 19 })
+})
+
+test('single and mixed backups create linked Environmental Zones with portable IDs and local membership', () => {
+  const zone = {id:crypto.randomUUID(), name:'Extreme Heat [E Rank]', interactible:false, coverage:[1,5], effects:[]}
+  const single = previewSheet(JSON.stringify(createBackup([], undefined, undefined, [zone])))
+  assert.equal(single.actor.type, 'environment')
+  assert.equal(single.actor.name, zone.name)
+  assert.deepEqual(single.actor.prototypeToken, {actorLink:true})
+  const mixed = JSON.stringify(createBackup(current.characters, undefined, [], [zone]))
+  const library = previewLibrary(mixed)
+  assert.equal(library.sheets.length, current.characters.length)
+  const [imported] = library.zones
+  assert.deepEqual(imported.record, zone)
+  assert.equal(imported.actor.flags.mutts.zoneId, zone.id)
+  assert.deepEqual(imported.actor.system.members, {})
+  assert.deepEqual(imported.actor.system.coverage, {1:true,5:true})
+  assert.throws(() => previewSheet(mixed), /Import Companion Library/)
 })
 
 test('character and library exchange use the native prototype flags, including explicit false', () => {

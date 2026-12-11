@@ -37,7 +37,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   expect(addForm!.y).toBeGreaterThanOrEqual(addButton!.y + addButton!.height)
   await page.getByLabel('Quantity').fill('2')
   await btn('Add to Combat').click()
-  await btn('Add Environmental Zone').click()
+  await btn('Add').click()
   await btn('Add to Encounter').click()
   await expect(page.getByRole('link', {name:'Cursed Ground',exact:true})).toBeVisible()
   for (const name of ['Stone Hound 1', 'Stone Hound 2']) {
@@ -72,7 +72,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await expect(page.locator('.combat-row')).not.toContainText(['Fatigue', 'Fatigue'])
   await btn('Remove Cursed Ground from Encounter').click()
   await expect(page.getByRole('link', { name: 'Cursed Ground' })).toHaveCount(0)
-  await btn('Add Environmental Zone').click()
+  await btn('Add').click()
   await page
     .getByRole('combobox', { name: 'Environmental Zone', exact: true })
     .selectOption({ label: 'Cursed Ground' })
@@ -87,15 +87,17 @@ test('a library zone imports offline and fits alongside the other libraries at p
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
   await context.setOffline(true)
   const zone = {name:'High Ground',type:'environment',system:{interactible:false,coverage:{3:true},conditions:{}}}
-  await page.getByLabel('Import Zone').setInputFiles({
+  await page.getByLabel('Import Sheets & Library').setInputFiles({
     name:'high-ground.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(zone)),
   })
+  await page.getByRole('button',{name:'Restore Backup',exact:true}).click()
+  await page.getByRole('link',{name:zone.name,exact:true}).click()
   await expect(page.getByLabel('Combat Zone 3',{exact:true})).toBeChecked()
   await page.getByRole('link',{name:'← Environmental Zones'}).click()
   await expect(page.getByRole('link',{name:zone.name})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
   await page.getByRole('link',{name:'Combat Tracker'}).click()
-  await page.getByRole('button',{name:'Add Environmental Zone'}).click()
+  await page.getByRole('button',{name:'Add',exact:true}).click()
   await expect(page.getByRole('combobox',{name:'Environmental Zone',exact:true})).toHaveValue(/.+/)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
   await page.getByRole('button',{name:'Add to Encounter'}).click()
@@ -124,7 +126,7 @@ test('zones share the library tree, retain their folders in backups and confirm 
   await page.getByRole('searchbox').fill('Cold')
   await expect(link(zone)).toBeVisible()
   await link('Combat Tracker').click()
-  await btn('Add Environmental Zone').click()
+  await btn('Add').click()
   await btn('Add to Encounter').click()
   await expect(link(zone)).toBeVisible()
   await link('Sheets').click()
@@ -160,4 +162,24 @@ test('zones share the library tree, retain their folders in backups and confirm 
   await expect(link(zone)).toHaveCount(0)
   await link('Combat Tracker').click()
   await expect(link(zone)).toHaveCount(0)
+})
+
+test('zone TXT previews both layouts and requires unknown conditions to be corrected', async ({page}) => {
+  await page.goto('/#/library/environment')
+  const source = 'Extreme Heat – Magnitude 10 [Mistyped] – Combat Zones: 12345\n\nExtreme Heat [E Rank]\n• Combat Zones: 12345\n• Magnitude 10 [Fatigue]'
+  await page.getByLabel('Import TXT Sheets').setInputFiles({name:'heat.txt',mimeType:'text/plain',buffer:Buffer.from(source)})
+  const save = page.getByRole('button',{name:'Import 2 Sheets'})
+  await expect(save).toBeDisabled()
+  await page.getByText('Edit Zone Text',{exact:true}).click()
+  await page.getByLabel('Zone Text',{exact:true}).fill(source.replace('Mistyped','Fatigue'))
+  await save.click()
+  await page.getByRole('link',{name:'Extreme Heat [E Rank]',exact:true}).click()
+  for (const n of [1,2,3,4,5]) await expect(page.getByLabel('Combat Zone '+n,{exact:true})).toBeChecked()
+  const result = page.waitForEvent('download')
+  await page.getByRole('button',{name:'Export',exact:true}).click()
+  const path = await (await result).path()
+  const {readFile} = await import('node:fs/promises')
+  const backup = JSON.parse(await readFile(path!,'utf8'))
+  expect(backup.environmentalZones[0].name).toBe('Extreme Heat [E Rank]')
+  expect(backup.environmentalZones[0].effects[0].current).toBe(10)
 })

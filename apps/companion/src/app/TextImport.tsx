@@ -2,7 +2,9 @@ import { ActionButton } from './ActionButton'
 import { useRef, useState } from 'react'
 import { categoryOrder } from '@mutts/core/domain/sheet'
 import { orderedTags, tagLabel } from './sheet-display'
-import type { BackupCharacter } from '@mutts/core/domain/backup'
+import { looksLikeZone, parseTextZones } from '../library/text-zones'
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
+import type { BackupZone, BackupCharacter } from '@mutts/core/domain/backup'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import { skillBase, sheetFlawMagnitude, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { coreReference } from '../library/core'
@@ -14,10 +16,11 @@ import { TextLineReview } from './TextLineReview'
 import type { LineChoices } from '../library/text-layout'
 
 interface TextImportProps {
-  onImport: (records: BackupCharacter[]) => Promise<void>
+  zoneTab: boolean
+  onImport: (records: (BackupCharacter | BackupZone)[]) => Promise<void>
 }
 
-type FileType = '' | 'character' | 'enemy'
+type FileType = '' | 'character' | 'enemy' | 'environment'
 interface ImportFile {
   id: string
   name: string
@@ -26,6 +29,7 @@ interface ImportFile {
   choices: LineChoices
   readings: Record<number, string>
   firstReview: number
+  zonePreview: ReturnType<typeof parseTextZones>
   sheets: TextSheet[]
   messages: string[]
 }
@@ -67,7 +71,7 @@ function SheetPreview({ draft }: { draft: TextSheet }) {
   </details>
 }
 
-export function TextImport({ onImport }: TextImportProps) {
+export function TextImport({ onImport, zoneTab }: TextImportProps) {
   const [files, setFiles] = useState<ImportFile[]>([])
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
   const [reviewing, setReviewing] = useState<string | null>(null)
@@ -77,12 +81,14 @@ export function TextImport({ onImport }: TextImportProps) {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const selected = (file: ImportFile) => file.sheets.filter(s => !excluded.has(s.id))
-  const count = files.reduce((n, file) => n + selected(file).length, 0)
+  const selectedZones = (file: ImportFile) => file.zonePreview.zones.filter(z => !excluded.has(z.id))
+  const zoneErrors = files.some(f => f.type === 'environment' && f.zonePreview.messages.length > 0)
+  const count = files.reduce((n, file) => n + (file.type === 'environment' ? selectedZones(file).length : selected(file).length), 0)
   const missingType = files.some(file => !file.type && selected(file).length > 0)
 
-  const usesCredits = files.some(file => selected(file).some(({ sheet }) => sheet.skills.some(skill =>
+  const usesCredits = files.some(file => file.type !== 'environment' && selected(file).some(({ sheet }) => sheet.skills.some(skill =>
     skill.tags.some(tag => tag.creditConfirmed))))
-  const hasPassives = files.some(file => selected(file).some(({ sheet }) => sheet.skills.some(skill =>
+  const hasPassives = files.some(file => file.type !== 'environment' && selected(file).some(({ sheet }) => sheet.skills.some(skill =>
     skill.function === 'Passive' && skill.buildPoints !== null)))
 
   async function read(filesToRead: File[]) {
@@ -96,9 +102,11 @@ export function TextImport({ onImport }: TextImportProps) {
         const base = { id: crypto.randomUUID(), name: file.name, type: '' as const }
         try {
           const source = (await file.text()).replace(/^\uFEFF/, '').split(/\r\n?|\n/)
-          return { ...base, ...preview(source, {}) }
+          const zoneFile = zoneTab || looksLikeZone(source)
+          return { ...base, ...preview(source, {}), type: zoneFile ? 'environment' : '',
+            zonePreview:zoneFile ? parseTextZones(source) : {zones:[],messages:[],starts:{}} }
         } catch {
-          return { ...base, source: [], choices: {}, readings: {}, firstReview: 0, sheets: [], messages: ['Could not read this file as a TXT sheet.'] }
+          return { ...base, zonePreview:{zones:[],messages:[],starts:{}}, source: [], choices: {}, readings: {}, firstReview: 0, sheets: [], messages: ['Could not read this file as a TXT sheet.'] }
         }
       }))
       focusFile.current = next[0].id
@@ -107,18 +115,27 @@ export function TextImport({ onImport }: TextImportProps) {
   }
 
   async function save() {
-    if (!count || missingType || reviewing || lock.current) return
+    if (!count || missingType || zoneErrors || reviewing || lock.current) return
     lock.current = true
     setBusy(true)
     setError('')
     try {
-      const records = files.flatMap(file => {
+      const records = files.flatMap<BackupCharacter | BackupZone>(file => {
         const type = file.type
+        if (type === 'environment') return selectedZones(file)
         return type ? selected(file).map(draft => textSheetRecord(draft, type)) : []
       })
       await onImport(records)
       const saved = new Set(records.map(r => r.id))
       setFiles(current => current.map(f => {
+        if (f.type === 'environment') {
+          const source = [...f.source]
+          const { zones, starts } = f.zonePreview
+          for (const [index,zone] of zones.entries()) {
+            if (saved.has(zone.id)) source.fill('',starts[zone.id],starts[zones[index+1]?.id] ?? source.length)
+          }
+          return {...f, ...preview(source,{}), zonePreview:{...f.zonePreview,zones:zones.filter(z=>!saved.has(z.id))}}
+        }
         const source = [...f.source]
         const choices = { ...f.choices }
         for (const draft of f.sheets.filter(s => saved.has(s.id))) {
@@ -147,7 +164,7 @@ export function TextImport({ onImport }: TextImportProps) {
         }
       }}>{file.name}</h4>
         <div className="import-file-actions">
-          {reviewing !== file.id && file.source.some(line => line.trim()) && <button type="button" className="secondary-button"
+          {file.type !== 'environment' && reviewing !== file.id && file.source.some(line => line.trim()) && <button type="button" className="secondary-button"
             disabled={busy || !!reviewing} onClick={() => setReviewing(file.id)}>Review Lines</button>}
           <ActionButton icon="Close" disabled={busy} label={'Remove ' + file.name} onClick={() => {
             if (reviewing === file.id) setReviewing(null)
@@ -157,7 +174,7 @@ export function TextImport({ onImport }: TextImportProps) {
           }} />
         </div>
       </header>
-      {file.messages.map((message, i) => <p className="notice" key={i}>{message}</p>)}
+      {(file.type === 'environment' ? file.zonePreview.messages : file.messages).map((message, i) => <p className="notice" key={i}>{message}</p>)}
       {reviewing === file.id && <TextLineReview source={file.source} choices={file.choices}
         first={file.firstReview} readings={file.readings}
         onClose={() => setReviewing(null)} onApply={(line, choice) => {
@@ -169,11 +186,25 @@ export function TextImport({ onImport }: TextImportProps) {
           setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
           setReviewing(null)
         }} />}
-      {!!file.sheets.length && <><label>Sheet Type<select value={file.type} disabled={busy} onChange={e => {
+      {file.source.length > 0 && <><label>Sheet Type<select value={file.type} disabled={busy} onChange={e => {
         const type = e.currentTarget.value
-        if (type === '' || type === 'character' || type === 'enemy') setFiles(current => current.map(f => f.id === file.id ? { ...f, type } : f))
-      }}><option value="">Choose for this file</option><option value="character">Character</option><option value="enemy">Enemy</option></select></label>
-        {file.sheets.map(draft => <div key={draft.id} className="import-row">
+        if (type === '' || type === 'character' || type === 'enemy' || type === 'environment') setFiles(current => current.map(f => f.id === file.id
+          ? { ...f, type, zonePreview:type === 'environment' ? parseTextZones(f.source) : f.zonePreview } : f))
+      }}><option value="">Choose for this file</option><option value="character">Character</option><option value="enemy">Enemy</option><option value="environment">Environmental Zone</option></select></label>
+        {file.type === 'environment' ? <>
+          {file.zonePreview.zones.map(z => <div className="import-row" key={z.id}>
+            <input type="checkbox" aria-label={'Import ' + z.name} checked={!excluded.has(z.id)} onChange={e => {
+              const checked=e.currentTarget.checked
+              setExcluded(current=>{const next=new Set(current);if(checked)next.delete(z.id);else next.add(z.id);return next})
+            }}/>
+            <div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? 'Interactible' : 'Not Interactible'}</small>
+              {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>
+          </div>)}
+          <details><summary>Edit Zone Text</summary><label>Zone Text<textarea value={file.source.join('\n')} disabled={busy} onChange={e=>{
+            const source=e.currentTarget.value.split('\n')
+            setFiles(current=>current.map(f=>f.id===file.id ? {...f,...preview(source,{}),zonePreview:parseTextZones(source)} : f))
+          }}/></label></details>
+        </> : file.sheets.map(draft => <div key={draft.id} className="import-row">
           <input type="checkbox" aria-label={'Import ' + draft.name} checked={!excluded.has(draft.id)} disabled={busy}
             onChange={e => {
               const checked = e.currentTarget.checked
@@ -182,12 +213,12 @@ export function TextImport({ onImport }: TextImportProps) {
           <SheetPreview draft={draft} />
         </div>)}</>}
     </section>)}
-    {files.some(f => f.sheets.length > 0) && <div className="backup-actions build-savebar">
+    {files.some(f => f.type === 'environment' ? f.zonePreview.zones.length : f.sheets.length) && <div className="backup-actions build-savebar">
       {hasPassives && <small>Passive BP uses the minimum investment for the printed Magnitude, with zero unprinted remainder.</small>}
       {usesCredits && <small>Importing confirms the listed Tag credits used to calculate BP, including any overlapping Restrictions.</small>}
       {missingType && <small>Choose a Sheet Type for each selected file.</small>}
       <button type="button" className="primary-button"
-      disabled={busy || !!reviewing || !count || missingType} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}
+      disabled={busy || !!reviewing || !count || missingType || zoneErrors} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}
     {status && <p role="status">{status}</p>}{error && <p className="notice" role="alert">{error}</p>}
   </div>
 }

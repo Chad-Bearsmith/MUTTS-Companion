@@ -1,7 +1,7 @@
 import { IdentityEditor } from './IdentityEditor'
 import { AppearanceControl } from './AppearanceControl'
 import { listZones, changeZone, saveZone } from '../storage/environment'
-import { importZone, newZone, type EnvironmentalZone } from '../library/environment'
+import { newZone, type EnvironmentalZone } from '../library/environment'
 import { ZoneActions, zoneLibraryHref } from './EnvironmentalZones'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
@@ -353,10 +353,7 @@ export function App() {
                 }} />
               <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
                 <Backups hasRecords={characters.length > 0 || folders.length > 0 || zones.length > 0}
-                  importZoneFile={zoneLibrary ? async file => {
-                    if (file.size > 32*1024*1024) throw new Error('Choose a zone file of 32 MiB or less.')
-                    await addZone(importZone(JSON.parse(await file.text())))
-                  } : undefined} restore={async (entries, incomingFolders) => {
+                  zoneTab={zoneLibrary} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {
                     const result = await trackSave(() => restoreBackup(entries, incomingFolders))

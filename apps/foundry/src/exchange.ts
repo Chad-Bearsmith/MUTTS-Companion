@@ -1,3 +1,5 @@
+import { readSheetBackup } from '@mutts/core/library/environment-exchange'
+import type { BackupZone } from '@mutts/core/domain/backup'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
@@ -168,16 +170,37 @@ export function exportActor(actor: ActorSource) {
 
 export function previewImport(text: string) {
   const backup = parseBackup(text)
+  return previewCharacterBackup(backup)
+}
+
+function previewCharacterBackup(backup: ReturnType<typeof parseBackup>) {
   if (backup.characters.length !== 1 || backup.folders || backup.characters[0].placement)
     throw new Error('Use Export on a single Companion character or enemy sheet to import it here.')
   return previewRecord(backup.characters[0])
 }
 
+function previewZone(record: BackupZone) {
+  const actor = {name:record.name, type:'environment', prototypeToken:{actorLink:true},
+    flags:{mutts:{zoneId:record.id}}, system:{
+      interactible:record.interactible, coverage:Object.fromEntries(record.coverage.map(n => [n,true])),
+      conditions:Object.fromEntries(record.effects.map(e => [e.id,e])), members:{},
+    }}
+  return {record, actor, warnings:[]}
+}
+
+export function previewSheet(text: string) {
+  const backup = readSheetBackup(text, () => crypto.randomUUID())
+  const zones = backup.environmentalZones ?? []
+  if (zones.length === 1 && !backup.characters.length && !backup.folders?.length && !zones[0].placement)
+    return previewZone(zones[0])
+  if (zones.length) throw new Error('Choose a single sheet or use Import Companion Library.')
+  return previewCharacterBackup(backup)
+}
+
 export function previewLibrary(text: string) {
-  const backup = parseBackup(text)
+  const backup = readSheetBackup(text, () => crypto.randomUUID())
   if (backup.folders?.some(folder => folder.type)) throw new Error('Custom sheet types are not supported.')
-  return { sheets: backup.characters.map(previewRecord), folders: (backup.folders ?? []).filter(folder => folder.tab !== 'environment'),
-    environmentalZoneCount: backup.environmentalZones?.length ?? 0 }
+  return { sheets: backup.characters.map(previewRecord), zones:(backup.environmentalZones ?? []).map(previewZone), folders:backup.folders ?? [] }
 }
 
 function previewRecord(record: BackupCharacter) {

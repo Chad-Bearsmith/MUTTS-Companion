@@ -1,3 +1,6 @@
+import {createBackup,parseBackup} from '@mutts/core/domain/backup'
+import {zoneRecord} from './zone-exchange.js'
+import {downloadBackup} from './exchange-file.js'
 import {effectDisplayName} from '@mutts/core/domain/bound-name'
 import {corePin} from '@mutts/core/library/official-rules'
 import {effectTagTarget} from '@mutts/core/library/skill-totals'
@@ -61,6 +64,10 @@ export function registerEnvironment(){
       const groups=['Bane','Boon'].map(kind=>({kind,rows:zoneSources(doc).filter(e=>e.kind===kind).map(e=>({...e,label:effectDisplayName(e)})).sort((a,b)=>a.label.localeCompare(b.label))}))
       const root=await sheetElement('environment',{name:doc.name,editable:this.isEditable,groups,people,count:people.filter(p=>p.checked).length,
         zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactible:doc.system.interactible})
+      if(doc.isOwner)root.querySelector('[data-zone-export]').append(button('Export Environmental Zone',async()=>{
+        const backup=createBackup([],undefined,undefined,[await zoneRecord(doc)])
+        downloadBackup(parseBackup(JSON.stringify(backup)),doc.name)
+      }))
       root.onchange=async e=>{
         const input=e.target,d=input.dataset
         if(!doc.isOwner||!this.isEditable)return

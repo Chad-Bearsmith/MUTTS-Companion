@@ -92,7 +92,7 @@ async function previewBackup(backup: CharacterBackup, filename: string): Promise
   return { backup, entries, filename }
 }
 
-export function Backups({ restore, hasRecords, importZoneFile }: { restore: typeof restoreBackup; hasRecords: boolean; importZoneFile?: (file: File)=>Promise<void> }) {
+export function Backups({ restore, hasRecords, zoneTab }: { restore: typeof restoreBackup; hasRecords: boolean; zoneTab: boolean }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
@@ -179,14 +179,9 @@ export function Backups({ restore, hasRecords, importZoneFile }: { restore: type
         <TransferFilePicker id="backup-file" inputRef={fileInput} label="Import Sheets & Library"
           accept=".json,application/json" disabled={busy !== null} selection={preview?.filename}
           onChoose={([file]) => { void selectFile(file) }} />
-        {importZoneFile ? <TransferFilePicker id="zone-file" label="Import Zone" accept=".json,application/json"
-          disabled={busy !== null} onChoose={async ([file]) => {
-            setBusy('reading'); setError('')
-            try { await importZoneFile(file) } catch (cause) {setError(cause instanceof Error ? cause.message : 'Could not import this zone.')}
-            finally {setBusy(null)}
-          }}/> : <TextImport onImport={async records => {
+        <TextImport zoneTab={zoneTab} onImport={async records => {
           await restore(records.map(character => ({ character })))
-        }} />}
+        }} />
       </div>
       {busy === 'reading' && <p role="status">Reading backup…</p>}
       {message && <p role="status">{message}</p>}

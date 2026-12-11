@@ -16,7 +16,7 @@ import { playWindow, sheetElement } from './sheet-shell.js'
 
 const { foundry, CONFIG } = globalThis
 
-export function actorSheetClass(importButton,exportFile) {
+export function actorSheetClass(exportFile) {
   return class MuttsActorSheet extends foundry.applications.sheets.ActorSheetV2 {
     static DEFAULT_OPTIONS = { classes:['mutts-actor'],tag:'div',window:{resizable:true} }
     page = 'Combat'
@@ -121,8 +121,7 @@ export function actorSheetClass(importButton,exportFile) {
       })
       const exchange = find('[data-exchange]')
       this.identityEditor.bind(root)
-      if(CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)){const load=importButton();load.textContent='Import Character';exchange.append(load)}
-      if(actor.isOwner)exchange.append(button('Export Character',async()=>{
+      if(actor.isOwner)exchange.append(button(actor.type==='enemy'?'Export Enemy':'Export Character',async()=>{
         await this.identityEditor.flush()
         if(this.identityEditor.pending.size)throw new Error(this.identityEditor.message)
         exportFile(actor)

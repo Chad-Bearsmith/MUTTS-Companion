@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { backupFile } from '../storage/backup-file'
 import type { EnvironmentalZone } from '../library/environment'
-import { environmentalEffect, exportZone } from '../library/environment'
+import { environmentalEffect } from '../library/environment'
 import { coreConditions, coreReference } from '../library/core'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { corePin } from '@mutts/core/library/official-rules'
@@ -22,7 +23,7 @@ export const zoneLibraryHref = '#/library/environment'
 
 export function downloadZone(zone: EnvironmentalZone) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(exportZone(zone), null, 2)], {type:'application/json'}))
+  link.href = URL.createObjectURL(backupFile([], undefined, [zone]))
   link.download = zone.name + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)

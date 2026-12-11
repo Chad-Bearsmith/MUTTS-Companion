@@ -1,3 +1,4 @@
+import {digest,zoneId,zoneRecord} from './zone-exchange.js'
 import { newArtwork, updatedArtwork } from './import-art.js'
 // World-level exchange. Portable UUIDs identify Companion records; Foundry IDs own links and permissions.
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
@@ -12,10 +13,6 @@ const ordinal = row => meta(row.doc).index ?? Number.MAX_SAFE_INTEGER
 function requireGM() {
   if (!globalThis.game.user.isGM) throw new Error('A GM must run library exchange.')
 }
-async function digest(value) {
-  const bytes = await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(value))
-  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
-}
 async function folderIdentity(doc, tab) {
   const flag=meta(doc)
   if (flag.tab===tab && flag.id) return flag.id
@@ -26,7 +23,7 @@ async function directory() {
   const game=globalThis.game
   const folders=new Map(), native=new Map()
   for(const doc of game.folders.filter(f=>f.type==='Actor')){
-    for(const tab of ['character','enemy']){
+    for(const tab of ['character','enemy','environment']){
       const id=await folderIdentity(doc,tab)
       const row={doc,id,tab}
       if(folders.has(id))throw new Error('Two Actor folders share a Companion identity. Resolve the duplicate before exchanging a library.')
@@ -34,11 +31,12 @@ async function directory() {
       native.set(doc.id+'/'+tab,row)
     }
   }
-  const actors=game.actors.contents.filter(doc=>['character','enemy'].includes(doc.type)).map(doc=>{
+  const actors=await Promise.all(game.actors.contents.filter(doc=>['character','enemy','environment'].includes(doc.type)).map(async doc=>{
+    if(doc.type==='environment')return {doc,id:await zoneId(doc),tab:doc.type}
     let id
     try {id=JSON.parse(doc.system.portable).character.id} catch { /* An unreadable sheet can still be identified by name in export review. */ }
     return {doc,id,tab:doc.type}
-  })
+  }))
   const byId=new Map()
   for(const actor of actors){
     const list=byId.get(actor.id)??[]
@@ -146,7 +144,7 @@ function trail(id,getParent,getName){
 function worldPath(row,world){
   return trail(row?.id,id=>parentOf(world.folders.get(id),world)?.id,id=>world.folders.get(id).doc.name)
 }
-const tabLabel=tab=>tab==='enemy'?'Enemies':'Characters'
+const tabLabel=tab=>tab==='environment'?'Environmental Zones':tab==='enemy'?'Enemies':'Characters'
 function snapshot(doc){return doc && JSON.stringify(doc.toObject())}
 function stale(){throw new Error('The Actors directory changed. Reopen the library preview.')}
 
@@ -164,8 +162,6 @@ export async function libraryImport(text,fileName) {
     return value
   })
   dialog.append(totals)
-  if (library.environmentalZoneCount) dialog.append(el('p',
-    'This backup also contains Environmental Zones. Use Export on each zone in Companion, then import its Actor JSON in Foundry.'))
   const folderList=section(dialog,'Folders')
   const folders=new Map()
   const byFolder=new Map(library.folders.map(f=>[f.id,f]))
@@ -182,7 +178,7 @@ export async function libraryImport(text,fileName) {
   }
   const sheetList=section(dialog,'Sheets')
   const rows=[]
-  for(const [index,preview] of library.sheets.entries()){
+  for(const [index,preview] of [...library.sheets,...library.zones].entries()){
     const {record,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
     const conflict=found.length>1?'Multiple matching Actors':existing && existing.type!==actor.type?'Actor type differs':''
     const box=choice(sheetList,'',!existing,Boolean(conflict))
@@ -234,6 +230,7 @@ export async function libraryImport(text,fileName) {
     for(const row of selected){
       const existing=globalThis.game.actors.get(row.nativeId)
       const {actor,record}=row.preview
+      if(actor.type==='environment'){row.artwork={};continue}
       row.artwork=existing && row.found.length ? await updatedArtwork(existing,actor,record.sheet.art) : await newArtwork(record.sheet.art,actor.prototypeToken)
     }
     const current=await directory(),ops=[]
@@ -271,11 +268,17 @@ export async function libraryImport(text,fileName) {
       if(currentMatches.length!==found.length || now?.id!==found[0] || snapshot(now)!==original)stale()
       const destination={folder:locations.get(record.placement?.folderId)?.id??null,sort:record.placement?.order??0,
         'flags.mutts.library':{fileName,index,unplaced:!record.placement}}
-      if(now)ops.push(...replaceActor(now,actor,{...destination,...artwork}))
+      if(now && actor.type==='environment'){
+        const changes={...destination,name:actor.name,'flags.mutts.zoneId':record.id,'system.interactible':record.interactible}
+        for(const field of ['conditions','coverage']){
+          changes['system.'+field]=globalThis.foundry.utils.diffObject(now.system[field],actor.system[field],{bidirectional:true})
+        }
+        ops.push(documentUpdate(now,changes))
+      }else if(now)ops.push(...replaceActor(now,actor,{...destination,...artwork}))
       else{
         if(globalThis.game.actors.has(nativeId))stale()
         const data={...actor,...artwork,_id:nativeId,folder:destination.folder,sort:destination.sort,
-          flags:{mutts:{...artwork.flags?.mutts,library:destination['flags.mutts.library']}}}
+          flags:{mutts:{...actor.flags?.mutts,...artwork.flags?.mutts,library:destination['flags.mutts.library']}}}
         ops.push({action:'create',documentName:'Actor',keepId:true,data:[data]})
       }
     }
@@ -321,7 +324,7 @@ export async function libraryExport() {
   addLibrarySearch([folderList,sheetList])
   footer(dialog,'Export Library',async()=>{
     const current=await directory()
-    const selected=new Map(),sheets=[]
+    const selected=new Map(),sheets=[],zones=[]
     function include(row){
       const chain=new Set()
       while(row){
@@ -339,17 +342,17 @@ export async function libraryExport() {
     for(const a of world.actors.filter(r=>r.box.checked).sort((a,b)=>ordinal(a)-ordinal(b))){
       if(!globalThis.game.actors.has(a.doc.id))stale()
       let record
-      try {record=actorRecord(a.doc)} catch(error){throw new Error(a.doc.name+': '+error.message,{cause:error})}
+      try {record=a.tab==='environment'?await zoneRecord(a.doc):actorRecord(a.doc)} catch(error){throw new Error(a.doc.name+': '+error.message,{cause:error})}
       const folder=current.native.get(a.doc.folder?.id+'/'+a.tab)
       include(folder)
       if(!meta(a.doc).unplaced || folder || order(a.doc))record.placement={folderId:folder?.id??null,order:order(a.doc)}
       else delete record.placement
-      sheets.push(record)
+      if(a.tab==='environment')zones.push(record);else sheets.push(record)
     }
     const folderRecords=[...selected.values()].sort((a,b)=>ordinal(a)-ordinal(b)).map(f=>({
       id:f.id,name:f.doc.name,tab:f.tab,folderId:parentOf(f,current)?.id??null,order:order(f.doc)
     }))
-    const backup=createBackup(sheets,undefined,folderRecords)
+    const backup=createBackup(sheets,undefined,folderRecords,zones)
     parseBackup(JSON.stringify(backup))
     downloadBackup(backup,scope.selectedIndex<2?'MUTTS Library':scope.value.replace(/\.json$/i,''))
   })
