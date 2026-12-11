@@ -56,6 +56,7 @@ export class IdentityEditor {
   }
 
   bind(root){
+    this.descriptionObserver?.disconnect()
     this.root=root
     const doc=this.sheet.document
     const stored=doc.type==='environment'?{}:JSON.parse(doc.system.portable)
@@ -70,6 +71,23 @@ export class IdentityEditor {
       if(key==='name'){
         this.bindName(root,input)
         continue
+      }
+      // Also fit descriptions in clients without native field-sizing.
+      if(globalThis.CSS && !globalThis.CSS.supports('field-sizing: content')){
+        const fit=()=>{
+          if(!input.clientWidth)return
+          input.style.height='auto'
+          const borders=input.offsetHeight-input.clientHeight
+          input.style.height=input.scrollHeight+borders+'px'
+        }
+        let width=0
+        this.descriptionObserver=new globalThis.ResizeObserver(()=>{
+          if(width===input.clientWidth)return
+          width=input.clientWidth
+          fit()
+        })
+        this.descriptionObserver.observe(input)
+        input.addEventListener('input',fit)
       }
       input.oninput=()=>{
         const draft=this.pending.get(key)
@@ -139,6 +157,7 @@ export class IdentityEditor {
 
   async finish(){
     await this.flush()
+    this.descriptionObserver?.disconnect()
     if(this.pending.size)globalThis.ui.notifications.warn(this.message)
     else this.show('')
   }

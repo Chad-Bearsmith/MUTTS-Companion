@@ -3,7 +3,7 @@
   <section class="build-budget">
     {{#if character}}<div class="build-cap"><h3>Build Profile</h3>{{#if editable}}<button type="button" data-profile-toggle>{{#if creationComplete}}Reopen{{else}}Complete{{/if}} Character Creation</button>{{/if}}</div>{{/if}}
     {{#if creationComplete}}<div class="profile-summary"><strong>{{packageName}}</strong><span>✓ Creation Complete</span></div>{{else}}
-    <div class="build-cap">{{#unless character}}<h3>BP Budget</h3>{{/unless}}
+    <div class="build-cap">{{#unless character}}<h3>Build Profile</h3>{{/unless}}
     {{#if character}}<label>Creation Package{{/if}}
     {{#each selectors}}<select aria-label="{{label}}" data-build-path="{{path}}" {{#unless ../editable}}disabled{{/unless}}>{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{text}}</option>{{/each}}</select>{{/each}}{{#if character}}</label>{{/if}}
     {{#if independent}}<button type="button" data-edit-root>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}</div>
@@ -29,6 +29,10 @@
     </div>{{/if}}{{/if}}
     <small data-build-status role="status">{{#unless creationComplete}}{{#if over}}{{over}} BP over budget{{/if}}{{/unless}}</small>
   </section>
+  <details class="detail-card build-description">
+    <summary>Description</summary>
+    <textarea aria-label="Description" data-identity-field="description"></textarea>
+  </details>
   <section class="build-universals"><div class="build-cap"><h3>Universal Skills</h3></div>
     {{#each skills}}<div class="build-universal">{{> mutts-improvement}}<b><i data-icon="{{icon}}"></i>{{name}}</b><label>BP<input aria-label="{{name}} BP" data-build-path="{{path}}" type="number" step="1" min="0" value="{{bp}}" {{#unless ../editable}}disabled{{/unless}}></label><div class="build-stat"><strong>{{total}}</strong> Skill Total<small>Base {{base}}</small></div></div>{{/each}}
   </section>

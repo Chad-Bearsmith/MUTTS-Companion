@@ -31,7 +31,12 @@
 :where(.mutts-desk,.mutts-prompt) .detail-card {margin-bottom:10px;padding:12px 14px}
 .mutts-desk .build-footer {margin-top:10px}
 .mutts-desk .build-description summary {cursor:pointer;font-weight:700;font-size:15px}
-.mutts-desk .build-description textarea {display:block;width:100%;min-height:90px;resize:vertical;margin-top:10px}
+.mutts-desk .build-description {margin-bottom:16px}
+.mutts-desk .build-description textarea {
+  display:block;width:100%;height:auto;min-height:60px;max-height:none;margin-top:10px;
+  field-sizing:content;resize:none;overflow:hidden;overflow-wrap:anywhere;
+  font-size:14px;font-weight:400;line-height:1.42;box-shadow:none
+}
 .mutts-desk .detail-footer,.mutts-desk .detail-exchange {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .mutts-desk .detail-footer {margin:6px 0 14px}
 .mutts-desk [data-identity-status]:empty {display:none}
@@ -48,8 +53,7 @@
 @container(max-width:660px){.mutts-desk .effect-card>summary{padding:8px;gap:6px}.mutts-desk .section-head{flex-wrap:wrap}.mutts-desk .effect-card .emblem{width:27px;height:27px}.mutts-desk .detail-card{padding:10px}}
 .mutts-desk .rail .meter {padding:9px 12px}
 .mutts-desk .rail .conditions {padding-top:12px}
-.mutts-desk .build-footer :is(input,textarea,select) {font-size:14px;font-weight:400;line-height:1.42}
-.mutts-desk :is(.typed-resource,.build-footer) :is(input,textarea) {box-shadow:none}
+.mutts-desk .typed-resource input {box-shadow:none}
 .mutts-desk .sheet-tabs button:focus:not(:focus-visible) {outline:none}
 .mutts-chat .ap-effect {display:grid;gap:5px}
 .mutts-chat .mc-effect .source-title {display:flex;justify-content:space-between;gap:8px}

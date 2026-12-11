@@ -414,6 +414,11 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 
 .sheet-desk .build-downtime {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
 .build-downtime .inline-actions {margin:0 0 0 auto}
-.sheet-desk .build-description {margin-block:.75rem;background:var(--surface)}
+.universal-build-fields>div.sheet-fields {display:flex;flex-direction:column}
+.universal-build-fields>div.sheet-fields>.play-number {margin-top:auto}
+.sheet-desk .sheet-edit>.build-description {margin:.6rem 0 0;background:var(--surface)}
 .build-description summary {cursor:pointer;font:500 1.2rem/1.3 Georgia,serif}
-.build-description textarea {display:block;width:100%;min-height:6rem;margin-top:.65rem;resize:vertical}
+.sheet-desk .build-description textarea {
+  display:block;width:100%;min-height:4rem;height:auto;margin-top:.65rem;
+  field-sizing:content;resize:none;overflow:hidden;overflow-wrap:anywhere
+}

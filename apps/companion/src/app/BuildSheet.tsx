@@ -404,6 +404,38 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
   )
 }
 
+// Browsers without field-sizing need a measurement when the text or width changes.
+function fitDescription(input: HTMLTextAreaElement) {
+  if (!input.clientWidth) return
+  input.style.height = 'auto'
+  const borders = input.offsetHeight - input.clientHeight
+  input.style.height = input.scrollHeight + borders + 'px'
+}
+
+function BuildDescription({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    if (field.current && !CSS.supports('field-sizing: content')) fitDescription(field.current)
+  }, [value])
+  useEffect(() => {
+    const input = field.current
+    if (!input || CSS.supports('field-sizing: content')) return
+    let width = 0
+    const observer = new ResizeObserver(() => {
+      if (width === input.clientWidth) return
+      width = input.clientWidth
+      fitDescription(input)
+    })
+    observer.observe(input)
+    return () => observer.disconnect()
+  }, [])
+
+  return <details className="panel build-description">
+    <summary>Description</summary>
+    <textarea ref={field} aria-label="Description" value={value} onChange={event => onChange(event.currentTarget.value)} />
+  </details>
+}
+
 export function BuildSheet({ character, independentId, path, entryId, onIdentity, onFinish, onSave, onDiscard, onNavigate, onDirtyChange, enemyAction }: {
   character: Character
   independentId?: string
@@ -718,7 +750,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
         <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
-          ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
+          ['character:profile', 'enemy', 'art', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
         cleanup: !enemy && (!independent || marks.length > 0) && <><section className="panel sheet-fields" aria-labelledby="build-session">
           <header className="ledger-head"><h2 id="build-session">Improvements</h2>
             {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
@@ -733,7 +765,31 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
         </>,
         enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
-        'character:profile': (nativeFields) => !independent && !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
+        'character:profile': (nativeFields) => independent && entity ? (
+          <section className="panel sheet-fields" aria-labelledby="independent-profile-title">
+            <h2 id="independent-profile-title">Build Profile</h2>
+            <div className="sheet-grid compact-play-grid universal-build-fields">
+              <div className="sheet-fields">
+                <h3>Health</h3>
+                <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
+                <PointField label="Build Points" value={independent.buildPoints}
+                  onChange={(buildPoints) => setSheet({
+                    ...sheet,
+                    skills: updateEntry(sheet.skills, { ...independent, buildPoints })
+                  })}
+                />
+              </div>
+              <div className="sheet-fields">
+                <h3>Independent</h3>
+                <p>Subordinate BP <strong>{entity.skills.reduce((sum, skill) => sum + (skill.buildPoints ?? 0), 0)}</strong></p>
+                <p>Flaw Points <strong>{entity.flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0)}</strong></p>
+                <PointField label="Creation Flaw BP" value={entity.flawAllowance}
+                  onChange={(flawAllowance) => updateEntity({ ...entity, flawAllowance })}
+                />
+              </div>
+            </div>
+          </section>
+        ) : !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
           onComplete={complete => setSheet(current => {
             const next = { ...current }
             if (complete) next.creationComplete = true
@@ -746,46 +802,27 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
             else delete next.creationPackage
             return next
           })} />,
-        universal: (nativeFields) => independent && entity ? (
-          <section className="sheet-grid compact-play-grid universal-build-fields" aria-label="Independent Skill details">
-  <div className="panel sheet-fields">
-    <h3>Health</h3>
-    <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
-    <PointField label="Build Points" value={independent.buildPoints}
-      onChange={(buildPoints) => setSheet({
-        ...sheet,
-        skills: updateEntry(sheet.skills, { ...independent, buildPoints })
-      })}
-    />
-  </div>
-  <div className="panel sheet-fields">
-    <h3>Independent</h3>
-    <p>Subordinate BP <strong>{entity.skills.reduce((sum, skill) => sum + (skill.buildPoints ?? 0), 0)}</strong></p>
-    <p>Flaw Points <strong>{entity.flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0)}</strong></p>
-    <PointField label="Creation Flaw BP" value={entity.flawAllowance}
-      onChange={(flawAllowance) => updateEntity({ ...entity, flawAllowance })}
-    />
-  </div>
-</section>
-        ) : (
-          <>
-            <section className="panel sheet-fields" aria-labelledby="universal-edit">
-              <h2 id="universal-edit">Universal Skills</h2>
-              <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
-                (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
-                  <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
-                    <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
-                    <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
-                    <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
-                      setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
-                    } />
-                  </fieldset>
-                )]),
-              )} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-build-fields">
-                {draw('health')}{draw('stamina')}
-              </div>} />
-            </section>
-          </>
+        art: <BuildDescription value={independent?.description ?? sheet.description}
+          onChange={description => setSheet(independent
+            ? {...sheet, skills:updateEntry(sheet.skills, {...independent, description})}
+            : {...sheet, description})} />,
+        universal: (nativeFields) => !independent && (
+          <section className="panel sheet-fields" aria-labelledby="universal-edit">
+            <h2 id="universal-edit">Universal Skills</h2>
+            <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
+              (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
+                <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
+                  <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
+                  <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
+                  <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
+                    setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
+                  } />
+                </fieldset>
+              )]),
+            )} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-build-fields">
+              {draw('health')}{draw('stamina')}
+            </div>} />
+          </section>
         ),
         settings: (nativeFields) => !independent && <section className="panel sheet-fields" aria-labelledby="settings-title">
           <h2 id="settings-title" tabIndex={-1}>Settings</h2>
@@ -818,14 +855,6 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
           </fieldset>
         </section>,
         }} />
-        {!focusedKind && <details className="panel build-description">
-          <summary>Description</summary>
-          <textarea aria-label="Description" value={independent?.description ?? sheet.description}
-            onChange={event => {
-              const description = event.target.value
-              setSheet(independent ? {...sheet, skills:updateEntry(sheet.skills, {...independent,description})} : {...sheet,description})
-            }} />
-        </details>}
       </fieldset>
       <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small role="status">{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
         <button className="primary-button" disabled={!dirty || saving || conflict}>{saving ? 'Saving…' : 'Save Sheet'}</button>

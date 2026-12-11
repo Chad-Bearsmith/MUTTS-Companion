@@ -11,7 +11,7 @@ export function EnemyBuild({ sheet, settings, onChange }: { sheet: CharacterShee
   const summary = enemyBudget(sheet)
   return (
     <section className="panel sheet-fields" aria-labelledby="enemy-build-title">
-      <h2 id="enemy-build-title">Enemy Profile</h2>
+      <h2 id="enemy-build-title">Build Profile</h2>
       <NativeFields section="enemy" mode="build" settings={settings} views={{
         tier: (label) => <label>{label ?? 'Enemy Tier'}<select value={profile.tier} onChange={(event) => {
           const tier = enemyTiers.find((tier) => tier === event.target.value)
