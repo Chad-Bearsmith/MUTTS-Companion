@@ -258,6 +258,8 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
   test.skip(!process.env.MUTTS_SHARED_TEST_URL)
   test.setTimeout(120_000)
   const gm = await browser.newPage(), player = await browser.newPage({viewport:{width:390,height:800}})
+  gm.setDefaultTimeout(15_000)
+  player.setDefaultTimeout(15_000)
   const button = (p:Page,name:string)=>p.getByRole('button',{name,exact:true})
   const base=process.env.MUTTS_SHARED_TEST_URL!
   const code='Zone'+crypto.randomUUID().slice(0,7)
@@ -265,6 +267,8 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
   try {
     await gm.goto(base);await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
     await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()
+    await expect(gm.getByRole('region',{name:'Shared Combat Tracker'})).toBeVisible()
+    await expect(button(gm,'End Shared Encounter')).toBeVisible()
     await button(gm,'Add Environmental Zone').click();await gm.getByLabel('Zone Name').fill('Cold Ground');await button(gm,'Add to Encounter').click()
     const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
     const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()
@@ -274,7 +278,9 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• 55 Dispel [Action] – [Remove Bane] [1]')})
     await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()
     await player.getByRole('link',{name:'Combat Tracker',exact:true}).click();await button(player,'Join Encounter').click();await player.getByLabel('Encounter Code').fill(code);await button(player,'Join').click()
-    await button(player,'Join').click();await button(player,'Join Encounter').click()
+    const shared=player.getByRole('region',{name:'Shared Combat Tracker'})
+    await shared.getByRole('button',{name:'Join',exact:true}).click()
+    await shared.getByRole('button',{name:'Join Encounter',exact:true}).click()
     const zone=player.getByLabel('Zone for Rowan');await zone.selectOption('2');await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10')
     await button(player,'Increase Action Points').click();await expect(player.getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
     await player.getByRole('link',{name:/Rowan/}).click()
@@ -286,8 +292,19 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 5')
     await button(gm,'Remove Cold Ground from Encounter').click();await expect(gm.getByRole('article',{name:'Rowan'})).not.toContainText('Fatigue')
   } finally {
-    const end=button(gm,'End Shared Encounter')
-    if(await end.isVisible()){await end.click();await gm.getByRole('dialog').getByRole('button',{name:'End Shared Encounter',exact:true}).click()}
+    if (!gm.isClosed()) {
+      const room = await gm.evaluate(() => localStorage.getItem('mutts.shared-combat.room'))
+      const seat = await gm.evaluate(() => localStorage.getItem('mutts.shared-combat.seat'))
+      if (room && seat && process.env.MUTTS_SHARED_TEST_API) {
+        const url = process.env.MUTTS_SHARED_TEST_API + '/rooms/' + room
+        const headers = { Authorization: 'Bearer ' + seat }
+        const current = await gm.request.get(url, { headers })
+        if (current.ok()) {
+          const { revision } = await current.json()
+          await gm.request.post(url, { headers, data: { revision, command: { type: 'end' } } })
+        }
+      }
+    }
     await gm.close();await player.close()
   }
 })
