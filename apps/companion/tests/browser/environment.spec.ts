@@ -171,7 +171,7 @@ test('zone TXT previews both layouts and requires unknown conditions to be corre
   const save = page.getByRole('button',{name:'Import 2 Sheets'})
   await expect(save).toBeDisabled()
   await page.getByText('Edit Zone Text',{exact:true}).click()
-  await page.getByLabel('Zone Text',{exact:true}).fill(source.replace('Mistyped','Fatigue'))
+  await page.getByRole('textbox',{name:'Zone Text',exact:true}).fill(source.replace('Mistyped','Fatigue'))
   await save.click()
   await page.getByRole('link',{name:'Extreme Heat [E Rank]',exact:true}).click()
   for (const n of [1,2,3,4,5]) await expect(page.getByLabel('Combat Zone '+n,{exact:true})).toBeChecked()
