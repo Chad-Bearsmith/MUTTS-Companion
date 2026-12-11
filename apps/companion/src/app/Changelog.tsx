@@ -98,14 +98,20 @@ export function ChangelogList({ editions }: { editions: Edition[] }) {
   const [query, setQuery] = useState('')
   const term = searchText(query)
   const results = useMemo(() => term ? searchEditions(editions, term) : [], [term, editions])
-  return <section className="changelog-list" aria-label="SRD Changelog">
-    <label className="changelog-search">Search Changelog<input type="search" value={query}
-      onChange={event => setQuery(event.target.value)} /></label>
+  return <section className="reference-workspace" aria-label="SRD Changelog">
+  <aside className="panel sheet-fields catalog-filter">
+    <label>Search Changelog
+      <input type="search" value={query}
+        onChange={event => setQuery(event.target.value)} />
+    </label>
+  </aside>
+  <div className="reference-results changelog-list">
     <div hidden={!!term}>{editions.map(entry => <EditionEntry entry={entry} key={entry.edition}/>)}</div>
     {term && <div key={term}>{results.map(entry => <EditionEntry entry={entry} term={term} key={entry.edition}/>)}
       {!results.length && <p role="status">No matching changes.</p>}
     </div>}
-  </section>
+  </div>
+</section>
 }
 
 export default function Changelog() {
