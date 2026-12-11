@@ -7,14 +7,11 @@ on:
       - tools/combat/**
       - packages/core/**
       - packages/data/**
-      - apps/companion/src/library/**
-      - apps/companion/src/shared/**
+      - apps/companion/src/**
       - apps/companion/package.json
       - package.json
       - package-lock.json
       - tools/author/package*.json
-      - apps/companion/src/app/SharedTracker.tsx
-      - apps/companion/src/app/SkillUse.tsx
       - apps/companion/tests/browser/shared-combat.spec.ts
       - .github/workflows/shared-combat.yml
 concurrency:
