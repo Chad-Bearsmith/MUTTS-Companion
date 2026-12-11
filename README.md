@@ -10,7 +10,7 @@ The Companion app contains the official MUTTS SRD and a personal Character Sheet
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.144`**
+**Current Build: `0.15.145`**
 
 **Verified Foundry Version: v14 (Build 371)**
 
