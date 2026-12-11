@@ -17,4 +17,4 @@ With both services running, exercise the two-seat browser test:
 MUTTS_SHARED_TEST_URL=http://127.0.0.1:4195 npm run test:browser -- shared-combat.spec.ts
 ```
 
-Deploy from the repository root with `tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc`. The public Companion defaults to the mutts-combat Worker on neckbearmc.workers.dev. Redeploy the Worker when shared Skill or rule calculations change.
+Deploy from the repository root with `tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc`. The public Companion defaults to the mutts-combat Worker on neckbearmc.workers.dev. The shared combat workflow releases from `main` when the Worker, shared rules, official data, or build dependencies change. It tests with a local Worker, deploys to the existing production Worker, then runs the same GM and player tests against the hosted service. A manual run on `main` repeats the release. GitHub Actions needs a repository secret named `CLOUDFLARE_API_TOKEN` with Workers Scripts write access for the account that owns `mutts-combat`.

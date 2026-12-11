@@ -5,21 +5,32 @@ on:
     branches: [main]
     paths:
       - tools/combat/**
+      - packages/core/**
+      - packages/data/**
+      - apps/companion/src/library/**
       - apps/companion/src/shared/**
+      - apps/companion/package.json
+      - package.json
+      - package-lock.json
+      - tools/author/package*.json
       - apps/companion/src/app/SharedTracker.tsx
       - apps/companion/src/app/SkillUse.tsx
-      - apps/companion/src/library/skill-use.ts
       - apps/companion/tests/browser/shared-combat.spec.ts
       - .github/workflows/shared-combat.yml
+concurrency:
+  group: mutts-combat-production
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   encounter:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
@@ -27,8 +38,34 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix tools/author
       - run: node --test tools/combat/storage.test.mjs
       - run: npx --no-install playwright install --with-deps chromium
+      - name: Test the release against a local Combat Worker
+        env:
+          VITE_COMBAT_API: http://127.0.0.1:8799
+          MUTTS_SHARED_TEST_URL: http://127.0.0.1:4173
+          MUTTS_SHARED_TEST_API: http://127.0.0.1:8799
+        run: |
+          tools/author/node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 8799 --config tools/combat/wrangler.jsonc > "$RUNNER_TEMP/combat-worker.log" 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if curl --silent --output /dev/null http://127.0.0.1:8799/; then break; fi
+            if ! kill -0 "$worker_pid" || [[ $attempt == 60 ]]; then cat "$RUNNER_TEMP/combat-worker.log"; exit 1; fi
+            sleep 1
+          done
+          npm run test:browser -- shared-combat.spec.ts
+      - name: Deploy Combat Worker with current shared rules
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 860518e73ae3aa9a053e264135687e8a
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN Actions secret to enable Combat Worker deployment."
+            exit 1
+          fi
+          tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc
       - name: Test GM and player seats against the deployed Worker
         run: npm run test:browser -- shared-combat.spec.ts
         env:
