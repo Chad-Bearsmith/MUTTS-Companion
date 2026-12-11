@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('leaving a clean Build preserves another tab’s draft revision', async ({ page, context }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Rowan')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Save Sheet' })).toBeDisabled()
   const editor = await context.newPage()
   await editor.goto(page.url())
@@ -31,7 +31,7 @@ test('discard restores the latest saved values in the current Build section', as
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Character Name').fill('Rowan')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Build', exact: true })).toHaveAttribute('aria-current', 'page')
   const buildUrl = page.url()
   await page.reload()
@@ -78,7 +78,7 @@ test('discard restores the latest saved values in the current Build section', as
 test('filters keep the active Skill mounted and invalid fields reopen in their ledger', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Scout')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   const add = skills.getByRole('button', { name: 'Add Skill', exact: true })
   for (const name of ['Parry', 'Survey']) {
@@ -124,7 +124,7 @@ test('filters keep the active Skill mounted and invalid fields reopen in their l
 test('an Independent opens from its parent Build and returns to the same entry', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Keeper')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   const parent = page.getByRole('region', { name: 'Skills', exact: true })
   await parent.getByRole('button', { name: 'Add Skill' }).click()
   await parent.getByLabel('Skill Name').fill('Scout')
@@ -143,7 +143,7 @@ test('an Independent opens from its parent Build and returns to the same entry',
 test('header removals keep keyboard focus and confirm Skills and Flaws', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Focus review')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   const addSkill = skills.getByRole('button', { name: 'Add Skill', exact: true })
   await addSkill.click()
@@ -201,7 +201,7 @@ test('header removals keep keyboard focus and confirm Skills and Flaws', async (
 test('completed creation keeps the package and reopens with current investments', async ({page}) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Mara')
-  await page.getByRole('button', {name:'Create Character'}).click()
+  await page.getByRole('button', {name:'Create'}).click()
   const button = (name:string) => page.getByRole('button', {name,exact:true})
   const profile = page.getByRole('region', {name:'Build Profile'})
   await profile.getByRole('combobox').selectOption('Well-Rounded Basic Package')

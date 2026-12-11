@@ -1,4 +1,4 @@
-import {ZoneList,ZoneSheet,zoneLibraryHref} from './EnvironmentalZones'
+import {ZoneList,ZoneSheet,zoneLibraryHref,type ZoneAction} from './EnvironmentalZones'
 import {listZones,saveZone,positionEnemy} from '../storage/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CombatRow } from './CombatRow'
@@ -37,15 +37,17 @@ export function AddToCombat({ source, disabled, track }: { source: Character; di
   }}>Add to Combat</button>{error && <p role="alert">{error}</p>}</>
 }
 
-export function CombatTracker({ path, library, track }: { path: string; library: Character[]; track: TrackSave }) {
+type TrackerProps = { path: string; library: Character[]; track: TrackSave; onZoneAction: ZoneAction }
+
+export function CombatTracker({ path, library, track, onZoneAction }: TrackerProps) {
   if (path.startsWith(sharedPath)) {
     const [id, ...segments] = path.slice(sharedPath.length).split('/')
     return <SharedTracker key={id} id={id} segments={segments} library={library} track={track} />
   }
-  return <LocalTracker path={path} library={library} track={track} />
+  return <LocalTracker onZoneAction={onZoneAction} path={path} library={library} track={track} />
 }
 
-function LocalTracker({ path, library, track }: { path: string; library: Character[]; track: TrackSave }) {
+function LocalTracker({ path, library, track, onZoneAction }: TrackerProps) {
   const [rows, setRows] = useState<CombatEnemy[] | null>(null)
   const [zones,setZones]=useState<EnvironmentalZone[]>([])
   const [panel, setPanel] = useState<TrackerPanel>(null)
@@ -86,7 +88,7 @@ function LocalTracker({ path, library, track }: { path: string; library: Charact
     return <>{error && <p role="alert">{error}</p>}
       {id && <a className="back-link" href={zoneLibraryHref}>← Environmental Zones</a>}
       {!rows ? <p role="status">Opening Environmental Zones…</p>  :
-        zone ? <ZoneSheet key={zone.id} zone={zone} rows={zone.active ? rows : []} save={save}/> : <p role="status">This Environmental Zone could not be found.</p>}
+        zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={zone.active ? rows : []} save={save}/> : <p role="status">This Environmental Zone could not be found.</p>}
     </>
   }
   const [, id, section, owner, childTab] = path.slice(combatHref.length).split('/')
@@ -106,13 +108,23 @@ function LocalTracker({ path, library, track }: { path: string; library: Charact
   return <>
     {error && <p className="notice" role="alert">{error}</p>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
-    {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
+    {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
       row && (section !== 'independent' || independent) ? <PlaySheet temporary key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}
         screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /> :
         <p role="status">This combat sheet is no longer in the encounter.</p> :
       <section className="combat-tracker" aria-label="Combat Tracker">
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
+        <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
+        <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Enemy' : 'Enemies'}</span></div>
+        {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:n=>persist(()=>positionEnemy(row,n))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {!rows.length && <p className="sheet-note">{enemies.length ? 'No enemies in this encounter.' : 'Create an Enemy Sheet in Enemies to start an encounter.'}</p>}
+        <footer className="sheet-footer encounter-footer">{(!!rows.length || zones.some(z=>z.active)) && <button className="secondary-button" disabled={busy} onClick={async () => {
+          if (!await confirmAction('End Scene/Combat', 'Remove all temporary enemy sheets from this encounter? Your library sheets are kept.')) return
+          setBusy(true)
+          try { await persist(() => endCombat(rows,zones.filter(z=>z.active))); setPanel(null) }
+          catch { /* persist displays the storage error */ } finally { setBusy(false) }
+        }}>End Scene/Combat</button>}<button className="primary-button" aria-expanded={panel === 'enemies'} disabled={!enemies.length||busy} onClick={()=>setPanel(panel==='enemies'?null:'enemies')}>Add Enemies</button></footer>
         {panel === 'enemies' && <form className="combat-add panel" onSubmit={async e => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
@@ -129,16 +141,6 @@ function LocalTracker({ path, library, track }: { path: string; library: Charact
             <button type="button" className="secondary-button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
           </div>
         </form>}
-        <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
-        <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Enemy' : 'Enemies'}</span></div>
-        {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:n=>persist(()=>positionEnemy(row,n))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
-        {!rows.length && <p className="sheet-note">{enemies.length ? 'No enemies in this encounter.' : 'Create an Enemy Sheet in Enemies to start an encounter.'}</p>}
-        <footer className="sheet-footer encounter-footer">{(!!rows.length || zones.some(z=>z.active)) && <button className="secondary-button" disabled={busy} onClick={async () => {
-          if (!await confirmAction('End Scene/Combat', 'Remove all temporary enemy sheets from this encounter? Your library sheets are kept.')) return
-          setBusy(true)
-          try { await persist(() => endCombat(rows,zones.filter(z=>z.active))); setPanel(null) }
-          catch { /* persist displays the storage error */ } finally { setBusy(false) }
-        }}>End Scene/Combat</button>}<button className="primary-button" disabled={!enemies.length||busy} onClick={()=>setPanel(panel==='enemies'?null:'enemies')}>Add Enemies</button></footer>
       </section>}
   </>
 }

@@ -36,7 +36,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   }
   await page.setViewportSize({ width: 360, height: 800 })
   await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')
-  await page.getByRole('button', { name: 'Create Enemy', exact: true }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('link', { name: '← Enemies', exact: true })).toHaveAttribute('href', '#/library/enemy')
   const improvementMarks = page.getByRole('checkbox', { name: /improvement/i })
   const skills = page.getByRole('region', { name: 'Skills', exact: true })

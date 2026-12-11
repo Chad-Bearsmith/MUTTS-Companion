@@ -289,7 +289,11 @@ button:disabled {cursor:default;opacity:.56}
 .combat-add :is(select,input) {width:100%}
 .combat-add :is(select,input,button) {height:48px}
 .combat-add-actions {display:flex;gap:8px}
+@container(min-width:571px){
+  .encounter-footer + .combat-add:has([name=initiative]) {grid-template-columns:minmax(0,1fr) 5rem 5rem auto}
+}
 @container(max-width:570px){
+  .encounter-footer + .combat-add:has([name=initiative]) label:first-child {grid-column:1/-1}
   .app-desk .combat-add {grid-template-columns:minmax(0,1fr) 4.4rem;column-gap:8px;padding:10px}
   .combat-add select {padding-inline:5px;text-overflow:ellipsis}
   .combat-add-actions {grid-column:1/-1}

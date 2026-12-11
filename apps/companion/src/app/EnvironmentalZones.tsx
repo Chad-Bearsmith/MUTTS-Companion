@@ -12,6 +12,7 @@ type ZoneParticipant = {
   position?: number
   sheet?: import('@mutts/core/domain/sheet').CharacterSheet
 }
+import { LibraryActions } from './CharacterActions'
 import { ActionButton } from './ActionButton'
 
 type Save = (zone: EnvironmentalZone) => Promise<void>
@@ -25,6 +26,15 @@ export function downloadZone(zone: EnvironmentalZone) {
   link.download = zone.name + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+export type ZoneAction = (zone: EnvironmentalZone, action: 'duplicate' | 'delete') => Promise<void>
+
+export function ZoneActions({ zone, onAction }: { zone: EnvironmentalZone; onAction: ZoneAction }) {
+  return <LibraryActions kind="zone" name={zone.name}
+    deleteNote={zone.active ? 'Its effects will also be removed from the local encounter.' : undefined}
+    exportButton={disabled => <button type="button" className="secondary-button" disabled={disabled} onClick={() => downloadZone(zone)}>Export</button>}
+    onDuplicate={() => onAction(zone, 'duplicate')} onDelete={() => onAction(zone, 'delete')} />
 }
 
 export function ZoneList({
@@ -155,10 +165,12 @@ export function ZoneSheet({
   rows,
   save,
   editable = true,
+  onLibraryAction,
 }: {
   zone: EnvironmentalZone
   rows: ZoneParticipant[]
   save: Save
+  onLibraryAction?: ZoneAction
   editable?: boolean
 }) {
   const [kind, setKind] = useState(''),
@@ -368,13 +380,9 @@ export function ZoneSheet({
         </section>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <footer className="sheet-footer">
-        <button
-          className="secondary-button"
-          onClick={() => downloadZone(z)}
-        >
-          Export Zone
-        </button>
+      <footer className="sheet-footer" aria-label="Sheet actions">
+        {onLibraryAction ? <ZoneActions zone={z} onAction={onLibraryAction} /> :
+          <button type="button" className="secondary-button" onClick={() => downloadZone(z)}>Export</button>}
       </footer>
     </section>
   )

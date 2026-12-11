@@ -4,9 +4,9 @@ import type { Page } from '@playwright/test'
 
 async function create(page: Page, name: string) {
   await page.getByRole('heading', { name: 'Sheet Library' }).waitFor()
-  const newSheet = page.getByRole('button', { name: 'New Character', exact: true })
+  const newSheet = page.getByRole('button', { name: 'New', exact: true })
   if (await newSheet.isVisible()) await newSheet.click()
-  const createButton = page.getByRole('button', { name: 'Create Character' })
+  const createButton = page.getByRole('button', { name: 'Create', exact: true })
   await expect(createButton).toBeVisible()
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
   await createButton.click()

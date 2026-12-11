@@ -28,7 +28,7 @@ test('theme follows the system or the saved override across tabs and offline lau
 test('inline identity saves merge with play changes, preserve case, and guard conflicting edits', async ({ page, context }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('mara of Vale')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Details', exact: true }).click()
   const identity = page.getByRole('form', { name: 'Identity' })
   await expect(page.getByRole('link', { name: 'Edit Details' })).toHaveCount(0)

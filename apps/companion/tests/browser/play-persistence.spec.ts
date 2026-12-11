@@ -5,7 +5,7 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   const damage = page.getByRole('spinbutton', { name: 'Damage Value', exact: true })
   await damage.fill('24')

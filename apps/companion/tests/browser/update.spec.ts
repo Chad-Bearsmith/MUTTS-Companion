@@ -62,7 +62,7 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await expect(status).toHaveAttribute('data-state', 'ready')
     await expect(status).toBeHidden()
     await page.getByRole('textbox', { name: 'Character Name' }).fill('Ilex')
-    await page.getByRole('button', { name: 'Create Character' }).click()
+    await page.getByRole('button', { name: 'Create', exact: true }).click()
     await page.getByRole('link', { name: 'Combat', exact: true }).click()
     await page.getByRole('button', { name: 'Increase Damage Value' }).click()
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')

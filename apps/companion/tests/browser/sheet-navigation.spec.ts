@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('a rule lookup preserves an Expertise draft and saving returns to the originating row', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Keeper')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('button', { name: 'Add Skill', exact: true }).click()
   await expect(page).toHaveTitle('MUTTS Companion')
   await page.getByLabel('Skill Name', { exact: true }).fill('Survey')
@@ -40,7 +40,7 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
 test('a bookmarked Build identity editor returns from Details to Characters and protects unsaved edits', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Scout')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.waitForURL('**/build')
   await page.goto(page.url() + '/profile')
   await expect(page).toHaveURL(/\/details$/)
@@ -68,7 +68,7 @@ test('Skill and Flaw editors cancel back to their cards offline and preserve sav
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByLabel('Character Name', { exact: true }).fill('Keeper')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('button', { name: 'Add Skill', exact: true }).click()
   await page.getByLabel('Skill Name', { exact: true }).fill('Survey')
   await page.getByRole('button', { name: /^Flaws ·/ }).click()

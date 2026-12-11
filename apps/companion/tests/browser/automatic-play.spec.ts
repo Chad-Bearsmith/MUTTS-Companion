@@ -15,7 +15,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Scout')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   const health = page.getByRole('group', { name: 'Health', exact: true })
   await health.getByRole('button', { name: 'Increase Build Points', exact: true }).click()
   const healthPoints = health.getByRole('spinbutton', { name: 'Build Points', exact: true })

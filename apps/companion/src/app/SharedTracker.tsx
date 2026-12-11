@@ -182,6 +182,14 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
     try { await send({type:'add', sheet, initiative:Number(fields.get('initiative')), quantity:Number(fields.get('quantity') ?? 1)}); setPanel('') }
     catch { /* displayed above */ }
   }
+  const sheetForm = <form className="combat-add panel" onSubmit={add}>
+    <label>{panel === 'enemy' ? 'Enemy Sheet' : 'Character'}<select name="sheet" required>{choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+    <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>
+    {panel === 'enemy' && <label>Quantity<input type="number" name="quantity" min={1} max={30} required defaultValue={1} /></label>}
+    <div className="combat-add-actions"><button disabled={busy || !choices.length} className="primary-button">{panel === 'enemy' ? 'Add to Combat' : 'Join Encounter'}</button>
+    <button type="button" className="secondary-button" onClick={() => setPanel('')}>Cancel</button></div>
+    {!choices.length && <small>Create or import a sheet in your library first.</small>}
+  </form>
   return <section className="combat-tracker shared-tracker" aria-label="Shared Combat Tracker">
     <a className="back-link" href={actorId ? (independent ? base + '/' + actorId + '/independents' : base) : tracker}>← {actorId ? (independent ? actor?.name : 'Shared Encounter') : 'Local Tracker'}</a>
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
@@ -204,13 +212,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
       {panel === 'invite' && <div className="panel shared-actions"><label>Encounter Code<input readOnly value={inviteCode} onFocus={e => e.currentTarget.select()} /></label>
         <ActionButton icon={copied ? 'Check' : 'Copy'} label="Copy Code" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
           catch {setError('Select and copy the encounter code.')} }} /><span role="status">{copied ? 'Copied' : ''}</span></div>}
-      {(panel === 'character' || panel === 'enemy') && <form className="combat-add panel" onSubmit={add}>
-        <label>{panel === 'enemy' ? 'Enemy Sheet' : 'Character'}<select name="sheet" required>{choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>
-        {panel === 'enemy' && <label>Quantity<input type="number" name="quantity" min={1} max={30} required defaultValue={1} /></label>}
-        <div className="combat-add-actions"><button disabled={busy || !choices.length} className="primary-button">{panel === 'enemy' ? 'Add to Combat' : 'Join Encounter'}</button>
-        <button type="button" className="secondary-button" onClick={() => setPanel('')}>Cancel</button></div>
-        <small>{choices.length ? 'Shares a temporary copy of this sheet for the encounter.' : 'Create or import a sheet in your library first.'}</small></form>}
+      {panel === 'character' && sheetForm}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
       <section className="panel shared-turn"><div><small>Round {view.round} · {view.round === 1 ? 'Deployment' : view.round === 2 ? 'Surprise' : 'Normal Round'}</small>
         <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
@@ -228,7 +230,8 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
       })}
       {view.gm && <footer className="sheet-footer encounter-footer"><button className="secondary-button" disabled={busy} onClick={async () => {
         if (await confirmAction('End Shared Encounter','End combat for everyone and remove all encounter copies?')) void send({type:'end'}).catch(() => {})
-      }}>End Shared Encounter</button><button className="primary-button" disabled={busy} onClick={()=>toggle('enemy')}>Add Enemies</button></footer>}
+      }}>End Shared Encounter</button><button className="primary-button" aria-expanded={panel === 'enemy'} disabled={busy} onClick={()=>toggle('enemy')}>Add Enemies</button></footer>}
+      {view.gm && panel === 'enemy' && sheetForm}
     </>}
   </section>
 }

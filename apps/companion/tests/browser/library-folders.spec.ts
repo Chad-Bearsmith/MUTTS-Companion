@@ -4,10 +4,10 @@ import type { Locator, Page } from '@playwright/test'
 
 async function makeSheet(page: Page, name: string, type = 'Character') {
   await page.getByRole('heading', { name: 'Sheet Library' }).waitFor()
-  const newSheet = page.getByRole('button', { name: `New ${type}`, exact: true })
+  const newSheet = page.getByRole('button', { name: 'New', exact: true })
   if (await newSheet.isVisible()) await newSheet.click()
   await page.getByLabel(`${type} Name`, { exact: true }).fill(name)
-  await page.getByRole('button', { name: `Create ${type}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: type === 'Enemy' ? '← Enemies' : '← Characters', exact: true }).click()
 }
 
@@ -116,7 +116,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
   await expect(library.getByRole('combobox', { name: 'Destination', exact: true }).getByRole('option', { name: /Scout$/ })).toHaveCount(0)
   await library.getByRole('combobox', { name: 'Destination', exact: true }).selectOption({ label: 'Empty' })
   await library.getByRole('button', { name: 'Place inside', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Create Character', exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeHidden()
   await expect(page.getByLabel('Import Sheets & Library', { exact: true })).toBeHidden()
   await library.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(chapter.getByRole('link', { name: 'Scout' })).toBeVisible()

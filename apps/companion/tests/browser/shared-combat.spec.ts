@@ -51,6 +51,10 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
     if (req.method() === 'GET' && url.searchParams.has('since')) snapshots++
   })
   await button(gm,'Add Enemies').click()
+  await expect(button(gm,'Add Enemies')).toBeFocused()
+  const addButton = await button(gm,'Add Enemies').boundingBox()
+  const addForm = await gm.getByRole('combobox', {name:'Enemy Sheet',exact:true}).boundingBox()
+  expect(addForm!.y).toBeGreaterThanOrEqual(addButton!.y + addButton!.height)
   await gm.getByLabel('Quantity').fill('2')
   await gm.getByLabel('Initiative',{exact:true}).fill('12')
   await button(gm,'Add to Combat').click()
@@ -266,7 +270,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
   const back=async(p:Page)=>{await p.getByRole('link',{name:'← Shared Encounter',exact:true}).click()}
   try {
     await gm.goto(base);await gm.getByRole('link',{name:'Environmental Zones',exact:true}).click()
-    await gm.getByLabel('Environmental Zone Name').fill('Cold Ground');await button(gm,'Create Environmental Zone').click()
+    await gm.getByLabel('Environmental Zone Name').fill('Cold Ground');await button(gm,'Create').click()
     await expect(gm.getByRole('heading',{name:'Cold Ground'})).toBeVisible()
     await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
     await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()

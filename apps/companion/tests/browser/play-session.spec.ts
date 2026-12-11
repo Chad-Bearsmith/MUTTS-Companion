@@ -25,7 +25,7 @@ async function clearNumber(page: Page, label: string) {
 
 async function create(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
 }
 

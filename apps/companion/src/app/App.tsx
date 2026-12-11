@@ -2,7 +2,7 @@ import { IdentityEditor } from './IdentityEditor'
 import { AppearanceControl } from './AppearanceControl'
 import { listZones, changeZone, saveZone } from '../storage/environment'
 import { importZone, newZone, type EnvironmentalZone } from '../library/environment'
-import { downloadZone, zoneLibraryHref } from './EnvironmentalZones'
+import { ZoneActions, zoneLibraryHref } from './EnvironmentalZones'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -22,7 +22,7 @@ import { notifyCombat } from '../storage/combat'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
-import { CharacterActions, LibraryActions } from './CharacterActions'
+import { CharacterActions } from './CharacterActions'
 import { AddToCombat, CombatTracker, combatHref } from './CombatTracker'
 import { PlaySheet } from './PlaySheet'
 import { ReferenceDesk, systemPages } from './SystemReference'
@@ -87,7 +87,7 @@ function NewSheetForm({ label, onSave, onCancel }: { label: string; onCancel?: (
           autoComplete="off"
           aria-describedby={error ? 'name-error' : undefined}
         />
-        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : `Create ${label}`}</button>
+        <button className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Create'}</button>
       </div>
       {onCancel && <button className="text-button" type="button" disabled={saving} onClick={onCancel}>Cancel</button>}
       {error && <p id="name-error" role="alert" className="notice">{error}</p>}
@@ -216,6 +216,8 @@ export function App() {
       const copy = await trackSave(()=>changeZone(zone,action))
       notifyCombat()
       if (copy) navigate(zoneLibraryHref + '/' + copy.id)
+      else if (zoneSheet) navigate(zoneLibraryHref)
+      else if (hash.startsWith(combatHref + '/environment/')) navigate(combatHref)
     } finally {setZones(await listZones())}
   }
 
@@ -365,7 +367,7 @@ export function App() {
         ) : !characters ? (
           <p role="status">Opening character library…</p>
         ) : combatSheet || zoneSheet ? (
-          <CombatTracker path={hash} library={characters} track={trackSave} />
+          <CombatTracker onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} />
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
@@ -403,7 +405,7 @@ export function App() {
         ) : (
           <>
             <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
-            {combatList ? <CombatTracker path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
+            {combatList ? <CombatTracker onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
                 <NewSheetForm key={libraryKey} label={libraryName} onSave={add} onCancel={localSheets ? () => {
                   setCreating(null)
@@ -413,11 +415,8 @@ export function App() {
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={zoneLibrary ? zones : characters} folders={folders}
                 createButton={localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
                   aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
-                  onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
-                sheetActions={sheet => 'coverage' in sheet ? <LibraryActions kind="zone" name={sheet.name}
-                  deleteNote={sheet.active ? 'Its effects will also be removed from the local encounter.' : undefined}
-                  exportButton={disabled => <button type="button" className="secondary-button" disabled={disabled} onClick={()=>downloadZone(sheet)}>Export</button>}
-                  onDuplicate={()=>zoneAction(sheet,'duplicate')} onDelete={()=>zoneAction(sheet,'delete')}/> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
+                  onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New</button>}
+                sheetActions={sheet => 'coverage' in sheet ? <ZoneActions zone={sheet} onAction={zoneAction} /> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {
                   const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))

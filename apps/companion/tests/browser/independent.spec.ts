@@ -6,7 +6,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await page.getByRole('textbox', { name: 'Character Name' }).fill('Keeper')
-  await page.getByRole('button', { name: 'Create Character' }).click()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('150')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   for (const [name, total] of [['Scout', '75'], ['Sentry', '84']]) {
