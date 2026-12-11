@@ -78,7 +78,7 @@ export function TrackerHeader({track, panel, onPanel}: {
     catch (e) { setError((e as Error).message) } finally { setHosting(false) }
   }
   return <>
-    <header className="page-heading tracker-header"><h2>Combat Tracker</h2>
+    <header className="page-heading tracker-header">
       <div className="encounter-actions">{room ?
         <button type="button" className="secondary-button" onClick={() => { window.location.hash = sharedPath + room }}>Resume Encounter</button> :
         <>
@@ -202,7 +202,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
             await send({type:'play', id:actor.id, play:zonePlay(change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!)),[])})
           }} /></SharedCombat.Provider> : <p>This combat sheet is unavailable to this seat.</p> :
     <>
-      <header className="page-heading tracker-header"><h2>Combat Tracker</h2><div className="encounter-actions">
+      <header className="page-heading tracker-header"><div className="encounter-actions">
         {view.gm ? <>
           <button className="secondary-button" onClick={() => toggle('invite')}>Invite Players</button>
 
