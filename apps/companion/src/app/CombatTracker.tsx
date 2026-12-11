@@ -1,4 +1,4 @@
-import {ZoneLibrary,ZoneList,ZoneSheet,zoneLibraryHref} from './EnvironmentalZones'
+import {ZoneList,ZoneSheet,zoneLibraryHref} from './EnvironmentalZones'
 import {listZones,saveZone,positionEnemy} from '../storage/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CombatRow } from './CombatRow'
@@ -79,13 +79,13 @@ function LocalTracker({ path, library, track }: { path: string; library: Charact
       throw cause
     } finally { await reload() }
   }
-  if (path === zoneLibraryHref || path.startsWith(zoneLibraryHref + '/')) {
+  if (path.startsWith(zoneLibraryHref + '/')) {
     const id = path.slice(zoneLibraryHref.length + 1)
     const zone = zones.find(z=>z.id===id)
     const save = (z: EnvironmentalZone) => persist(()=>saveZone(z))
     return <>{error && <p role="alert">{error}</p>}
       {id && <a className="back-link" href={zoneLibraryHref}>← Environmental Zones</a>}
-      {!rows ? <p role="status">Opening Environmental Zones…</p> : !id ? <ZoneLibrary zones={zones} save={save}/> :
+      {!rows ? <p role="status">Opening Environmental Zones…</p>  :
         zone ? <ZoneSheet key={zone.id} zone={zone} rows={zone.active ? rows : []} save={save}/> : <p role="status">This Environmental Zone could not be found.</p>}
     </>
   }

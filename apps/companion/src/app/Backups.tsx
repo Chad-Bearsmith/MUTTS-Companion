@@ -1,3 +1,5 @@
+import type { EnvironmentalZone } from '../library/environment'
+import { downloadZone } from './EnvironmentalZones'
 import type { LibraryFolder } from '../domain/library-folders'
 import { TransferFilePicker } from './TransferFilePicker'
 import { TextImport } from './TextImport'
@@ -13,8 +15,8 @@ import type { restoreBackup } from '../storage/backup-library'
 import type { RestoreEntry } from '../storage/backup-library'
 import { CharacterChangedError } from '../storage/characters'
 
-function downloadBackup(characters: readonly Character[], filename: string, folders?: LibraryFolder[]) {
-  const url = URL.createObjectURL(backupFile(characters, folders))
+function downloadBackup(characters: readonly Character[], filename: string, folders?: LibraryFolder[], zones?: EnvironmentalZone[]) {
+  const url = URL.createObjectURL(backupFile(characters, folders, zones))
   const link = document.createElement('a')
   link.href = url
   link.download = filename
@@ -40,13 +42,13 @@ export function ExportBackupButton({ label, characterId, disabled = false }: {
     setBusy(true)
     setError('')
     try {
-      const { characters, folders } = await readBackupLibrary()
+      const { characters, folders, zones } = await readBackupLibrary()
       if (characterId) {
         const character = characters.find(({ id }) => id === characterId)
         if (!character) throw new BackupError('This character could not be found on this device.')
         downloadBackup([character], `mutts-character-${characterId}.json`)
       } else {
-        downloadBackup(characters, 'mutts-library.json', folders)
+        downloadBackup(characters, 'mutts-library.json', folders, zones)
       }
     } catch (failure) {
       setError(errorText(failure, 'Could not export this backup. Try again.'))
@@ -72,10 +74,12 @@ interface Preview {
 }
 
 async function previewBackup(backup: CharacterBackup, filename: string): Promise<Preview> {
-  const { characters } = await readBackupLibrary()
+  const library = await readBackupLibrary()
+  const characters = [...library.characters, ...library.zones]
+  const sheets = [...backup.characters, ...(backup.environmentalZones ?? [])]
   const current = new Map(characters.map((character) => [character.id, character]))
-  const names = new Set([...characters, ...backup.characters].map(({ name }) => name.toLocaleLowerCase()))
-  const entries = backup.characters.map((character): RestoreEntry => {
+  const names = new Set([...characters, ...sheets].map(({ name }) => name.toLocaleLowerCase()))
+  const entries = sheets.map((character): RestoreEntry => {
     const existing = current.get(character.id)
     if (!existing) return { character }
     let suffix = 1
@@ -88,7 +92,7 @@ async function previewBackup(backup: CharacterBackup, filename: string): Promise
   return { backup, entries, filename }
 }
 
-export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup; hasRecords: boolean }) {
+export function Backups({ restore, hasRecords, importZoneFile }: { restore: typeof restoreBackup; hasRecords: boolean; importZoneFile?: (file: File)=>Promise<void> }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
@@ -125,11 +129,12 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     })
   }
 
-  async function exportExisting(character: Character) {
+  async function exportExisting(character: Character | EnvironmentalZone) {
     setBusy('exporting')
     setError('')
     setMessage('')
     try {
+      if ('coverage' in character) return downloadZone(character)
       downloadBackup([character], `mutts-before-restore-${character.id}.json`)
     } catch (failure) {
       setError(errorText(failure, 'Could not export the saved character. Try again.'))
@@ -143,10 +148,10 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     setBusy('restoring')
     setError('')
     try {
-      const { records, folders } = await restore(preview.entries, preview.backup.folders)
+      const { records, zones, folders } = await restore(preview.entries, preview.backup.folders)
       setPreview(null)
       requestAnimationFrame(() => fileInput.current?.focus())
-      setMessage(`Restored ${records.length} ${records.length === 1 ? 'sheet' : 'sheets'}.${preview.backup.folders?.length ? ` Library now has ${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}.` : ''}`)
+      setMessage(`Restored ${records.length + zones.length} ${records.length + zones.length === 1 ? 'sheet' : 'sheets'}.${preview.backup.folders?.length ? ` Library now has ${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}.` : ''}`)
     } catch (failure) {
       if (failure instanceof CharacterChangedError) {
         try {
@@ -174,9 +179,14 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
         <TransferFilePicker id="backup-file" inputRef={fileInput} label="Import Sheets & Library"
           accept=".json,application/json" disabled={busy !== null} selection={preview?.filename}
           onChoose={([file]) => { void selectFile(file) }} />
-        <TextImport onImport={async records => {
+        {importZoneFile ? <TransferFilePicker id="zone-file" label="Import Zone" accept=".json,application/json"
+          disabled={busy !== null} onChoose={async ([file]) => {
+            setBusy('reading'); setError('')
+            try { await importZoneFile(file) } catch (cause) {setError(cause instanceof Error ? cause.message : 'Could not import this zone.')}
+            finally {setBusy(null)}
+          }}/> : <TextImport onImport={async records => {
           await restore(records.map(character => ({ character })))
-        }} />
+        }} />}
       </div>
       {busy === 'reading' && <p role="status">Reading backup…</p>}
       {message && <p role="status">{message}</p>}
@@ -193,12 +203,12 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
               {preview.entries.map(({ character, existing, replace, copyName }) => (
                 <li key={character.id}>
                   <strong>{character.name}</strong>
-                  <p>{sheetTypeName(character.sheet.sheetType)} · {character.sheet.skills.length} {character.sheet.skills.length === 1 ? 'Skill' : 'Skills'} · {character.sheet.flaws.length} {character.sheet.flaws.length === 1 ? 'Flaw' : 'Flaws'}</p>
+                  <p>{'coverage' in character ? 'Environmental Zone' : <>{sheetTypeName(character.sheet.sheetType)} · {character.sheet.skills.length} {character.sheet.skills.length === 1 ? 'Skill' : 'Skills'} · {character.sheet.flaws.length} {character.sheet.flaws.length === 1 ? 'Flaw' : 'Flaws'}</>}</p>
                   {existing ? (
                     <>
-                      <p>Matches <b>{existing.name}</b> · Saved {new Date(existing.updatedAt).toLocaleString()}.</p>
-                      <Check label={`Replace saved ${sheetTypeName(existing.sheet?.sheetType).toLowerCase()} ${existing.name}`} caption={`Replace saved ${sheetTypeName(existing.sheet?.sheetType).toLowerCase()} ${existing.name}`}
-                        checked={replace ?? false} disabled={busy !== null}
+                      <p>Matches <b>{existing.name}</b>{'updatedAt' in existing && ' · Saved ' + new Date(existing.updatedAt).toLocaleString()}.</p>
+                      <Check label={`Replace saved ${('coverage' in existing ? 'environmental zone' : sheetTypeName(existing.sheet?.sheetType).toLowerCase())} ${existing.name}`} caption={`Replace saved ${('coverage' in existing ? 'environmental zone' : sheetTypeName(existing.sheet?.sheetType).toLowerCase())} ${existing.name}`}
+                        checked={replace ?? false} disabled={busy !== null || ('coverage' in existing) !== ('coverage' in character)}
                         onChange={(checked) => setReplacement(character.id, checked)} />
                       {!replace && <label>Restored copy name<input value={copyName ?? character.name} required
                         disabled={busy !== null} onChange={event => {

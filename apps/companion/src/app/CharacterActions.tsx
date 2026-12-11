@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react'
 import type { Character } from '@mutts/core/domain/character'
-import { CharacterChangedError } from '../storage/characters'
 import { ExportBackupButton } from './Backups'
 
 export function CharacterActions({ character, dirty = false, onDuplicate, onDelete }: {
@@ -8,6 +7,15 @@ export function CharacterActions({ character, dirty = false, onDuplicate, onDele
   dirty?: boolean
   onDuplicate: (character: Character) => Promise<void>
   onDelete: (character: Character) => Promise<void>
+}) {
+  return <LibraryActions name={character.name} dirty={dirty} kind="character"
+    exportButton={disabled => <ExportBackupButton label="Export" characterId={character.id} disabled={disabled} />}
+    onDuplicate={()=>onDuplicate(character)} onDelete={()=>onDelete(character)}/>
+}
+
+export function LibraryActions({name, kind, dirty = false, deleteNote, exportButton, onDuplicate, onDelete}: {
+  name: string; kind: string; dirty?: boolean; deleteNote?: string; exportButton: (disabled: boolean) => React.ReactNode
+  onDuplicate: () => Promise<void>; onDelete: () => Promise<void>
 }) {
   const [prompt, setPrompt] = useState<'duplicate' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -27,9 +35,9 @@ export function CharacterActions({ character, dirty = false, onDuplicate, onDele
     setBusy(true)
     setError('')
     try {
-      await (deleting ? onDelete(character) : onDuplicate(character))
+      await (deleting ? onDelete() : onDuplicate())
     } catch (failure) {
-      setError(failure instanceof CharacterChangedError ? failure.message : 'Could not complete this action. Try again.')
+      setError(failure instanceof Error ? failure.message : 'Could not complete this action. Try again.')
     } finally {
       setPrompt(null)
       setBusy(false)
@@ -40,15 +48,15 @@ export function CharacterActions({ character, dirty = false, onDuplicate, onDele
     <>
       {dirty && <p className="sheet-note">Save or discard your changes to use these actions.</p>}
       <div className="character-action-row">
-        <ExportBackupButton label="Export" characterId={character.id} disabled={busy || dirty} />
+        {exportButton(busy || dirty)}
         <button className="secondary-button" type="button" disabled={busy || dirty} aria-expanded={prompt === 'duplicate'}
           aria-controls={prompt === 'duplicate' ? promptId : undefined} onClick={e => toggle('duplicate', e.currentTarget)}>Duplicate</button>
         <button className="secondary-button" type="button" disabled={busy || dirty} aria-expanded={deleting}
           aria-controls={deleting ? promptId : undefined} onClick={e => toggle('delete', e.currentTarget)}>Delete</button>
       </div>
       {prompt && (
-        <div id={promptId} role="group" aria-label={deleting ? 'Confirm character deletion' : 'Confirm character duplication'}>
-          <p>{deleting ? `Delete ${character.name} from this library? You can export a backup first.` : `Create a copy of ${character.name} in this library?`}</p>
+        <div id={promptId} role="group" aria-label={deleting ? 'Confirm ' + kind + ' deletion' : 'Confirm ' + kind + ' duplication'}>
+          <p>{deleting ? `Delete ${name} from this library? ${deleteNote ?? 'You can export a backup first.'}` : `Create a copy of ${name} in this library?`}</p>
           <div className="backup-actions">
             <button className="secondary-button" type="button" disabled={busy} onClick={() => { setPrompt(null); trigger.current?.focus({ preventScroll: true }) }}>Cancel</button>
             <button className="primary-button" type="button" disabled={busy || dirty} onClick={confirm}>{deleting ? 'Confirm Deletion' : 'Confirm Duplication'}</button>

@@ -21,7 +21,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   }
   const mainNav = page.getByRole('navigation', { name: 'Companion' })
   await expect(mainNav.getByRole('link')).toHaveText(['Sheets','Combat','Reference','Rulebook'])
-  await expect(libraries.getByRole('link')).toHaveText([/Characters/, /Enemies/, 'Environmental Zones'])
+  await expect(libraries.getByRole('link')).toHaveText([/Characters/, /Enemies/, /Environmental Zones/])
   await expect(mainNav.getByRole('link', { name: 'Reference', exact: true })).toHaveAttribute('href', '#/system')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })

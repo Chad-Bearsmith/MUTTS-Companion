@@ -3,7 +3,7 @@ import { SheetThumbnail } from './SheetThumbnail'
 import { SheetIcon } from './SheetIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, PointerEvent, ReactNode } from 'react'
-import type { Character } from '@mutts/core/domain/character'
+import type { LibraryRecord } from '../domain/library-folders'
 import { canMoveNode, childrenOf, descendants, libraryNodes, moveNode, removeFolder, sortLibraryNodes } from '../domain/library-folders'
 import type { DropPosition, LibraryFolder, LibraryNode } from '../domain/library-folders'
 
@@ -14,8 +14,8 @@ type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<strin
 export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
   tab: string
   createButton: ReactNode
-  sheetActions: (sheet: Character) => ReactNode
-  sheets: Character[]
+  sheetActions: (sheet: LibraryRecord) => ReactNode
+  sheets: LibraryRecord[]
   folders: LibraryFolder[]
   locked: boolean
   onOrganizingChange: (organizing: boolean) => void
@@ -246,6 +246,10 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
         <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       </label> : <p>{prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
         : `Permanently delete ${prompt.node?.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`}</p>}
+      {prompt.action === 'delete' && subtree.some(node => {
+        const record = sheetById.get(node.id)
+        return record && 'active' in record && record.active
+      }) && <p className="notice">Deleting active zones also removes their effects from the local encounter.</p>}
       {prompt.node?.kind === 'folder' && subtree.length > 0 && (prompt.action === 'keep' || prompt.action === 'delete') &&
         <label>Folder contents<select value={prompt.action} onChange={event =>
           setPrompt({ ...prompt, action: event.target.value === 'delete' ? 'delete' : 'keep' })}>
@@ -265,8 +269,10 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
       const isFolder = kind === 'folder'
       const expanded = open.includes(id)
       const sheet = sheetById.get(id)
-      const skillCount = sheet?.sheet?.skills.length ?? 0
-      const flawCount = sheet?.sheet?.flaws.length ?? 0
+      const zone = sheet && 'coverage' in sheet ? sheet : undefined
+      const build = sheet && 'sheet' in sheet ? sheet.sheet : undefined
+      const skillCount = build?.skills.length ?? 0
+      const flawCount = build?.flaws.length ?? 0
       const active = target?.anchor === id ? target.position : undefined
       return <li key={id} className="library-node">
         <div className="library-row" data-library-drop={id} data-kind={kind} data-nested={depth > 0 || undefined} data-target={active}
@@ -285,10 +291,11 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
           {isFolder ? <button type="button" className="library-item folder-record" aria-label={name} aria-description={`${folderSizes.get(id) ?? 0} items`} aria-expanded={expanded} onClick={() => toggleFolder(id)}><span className="folder-icon"><SheetIcon name="Folder" /></span><b>{name}</b>
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
-            : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={`#/character/${id}`}>
-              <SheetThumbnail art={sheet?.sheet?.art} name={name} />
+            : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={zone ? '#/library/environment/' + id : '#/character/' + id}>
+              <SheetThumbnail art={build?.art} name={name} />
               <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
-                {skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</small></span>
+                {zone ? [zone.coverage.length ? (zone.coverage.length === 1 ? 'Combat Zone ' : 'Combat Zones ') + zone.coverage.join(', ') : 'No Coverage', zone.active && 'In Local Encounter'].filter(Boolean).join(' · ') :
+                  <>{skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</>}</small></span>
             </a>}
           {browsing && <button type="button" className="secondary-button library-kebab" aria-label={`Actions for ${name}`}
             aria-expanded={menu === id} onClick={() => { setPrompt(null); setMenu(menu === id ? null : id) }}>⋮</button>}

@@ -1,4 +1,5 @@
 import { BackupError, createBackup, parseBackup } from '@mutts/core/domain/backup'
+import type { EnvironmentalZone } from '../library/environment.ts'
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import type { LibraryFolder } from '@mutts/core/domain/library-folders'
@@ -24,8 +25,13 @@ export async function readBackup(file: Blob): Promise<CharacterBackup> {
   return backup
 }
 
-export function backupFile(characters: readonly Character[], folders?: LibraryFolder[]): Blob {
+export function backupFile(characters: readonly Character[], folders?: LibraryFolder[], zones?: EnvironmentalZone[]): Blob {
   const backup = createBackup(characters, undefined, folders)
+  if (zones?.length || folders?.some(f => f.tab === 'environment')) {
+    backup.schemaVersion = 21
+    backup.environmentalZones = (zones ?? []).map(({id,name,coverage,interactible,effects,placement}) =>
+      ({id,name,coverage,interactible,effects,...(placement && {placement})}))
+  }
   for (const character of backup.characters) {
     delete character.selectedPacks
     character.sheet = { ...character.sheet, foundryToken: foundryTokenSettings(character.sheet) }

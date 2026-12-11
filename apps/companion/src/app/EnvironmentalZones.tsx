@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { EnvironmentalZone } from '../library/environment'
-import { environmentalEffect, exportZone, importZone, newZone } from '../library/environment'
+import { environmentalEffect, exportZone } from '../library/environment'
 import { coreConditions, coreReference } from '../library/core'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { corePin } from '@mutts/core/library/official-rules'
@@ -19,76 +19,12 @@ const localHref = '#/library/combat/environment/'
 const positions = [1, 2, 3, 4, 5]
 export const zoneLibraryHref = '#/library/environment'
 
-export function ZoneLibrary({ zones, save }: { zones: EnvironmentalZone[]; save: Save }) {
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, report] = useState('')
-  async function create(source: EnvironmentalZone) {
-    setBusy(true)
-    try {
-      await save({ ...source, active: false })
-      window.location.hash = zoneLibraryHref + '/' + source.id
-    } catch (cause) {
-      report(String(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <section aria-label="Environmental Zone Library">
-      <header className="page-heading">
-        <h1>Environmental Zones</h1>
-      </header>
-      <form
-        className="combat-add panel zone-picker"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void create(newZone(name))
-        }}
-      >
-        <label>
-          Zone Name
-          <input required maxLength={300} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <div className="combat-add-actions">
-          <button className="primary-button" disabled={busy || !name.trim()}>
-            Create Zone
-          </button>
-          <label className="secondary-button zone-import">
-            Import Zone
-            <input
-              type="file"
-              accept=".json"
-              className="visually-hidden"
-              disabled={busy}
-              onChange={async (e) => {
-                const input = e.currentTarget,
-                  file = input.files?.[0]
-                input.value = ''
-                if (file)
-                  try {
-                    await create(importZone(JSON.parse(await file.text())))
-                  } catch (cause) {
-                    report(String(cause))
-                  }
-              }}
-            />
-          </label>
-        </div>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {zones.length > 0 && (
-        <div className="zone-panel">
-          {zones.map((z) => (
-            <div className="zone-line" key={z.id}>
-              <a href={zoneLibraryHref + '/' + z.id}>{z.name}</a>
-              <small>{z.active ? 'In Local Encounter' : ''}</small>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  )
+export function downloadZone(zone: EnvironmentalZone) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(exportZone(zone), null, 2)], {type:'application/json'}))
+  link.download = zone.name + '.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
 export function ZoneList({
@@ -435,15 +371,7 @@ export function ZoneSheet({
       <footer className="sheet-footer">
         <button
           className="secondary-button"
-          onClick={() => {
-            const a = document.createElement('a')
-            a.href = URL.createObjectURL(
-              new Blob([JSON.stringify(exportZone(z), null, 2)], { type: 'application/json' }),
-            )
-            a.download = z.name + '.json'
-            a.click()
-            setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-          }}
+          onClick={() => downloadZone(z)}
         >
           Export Zone
         </button>

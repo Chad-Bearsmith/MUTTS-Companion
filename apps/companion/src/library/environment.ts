@@ -1,3 +1,4 @@
+import type { BackupZone } from '@mutts/core/domain/backup'
 import { isId } from '@mutts/core/domain/sheet-validation'
 import type { Effect } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
@@ -5,14 +6,9 @@ import { emptyPlay } from '@mutts/core/domain/play'
 import { conditionPin, coreConditions, refreshCondition } from '@mutts/core/library/official-rules'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 
-export interface EnvironmentalZone {
-  id: string
-  name: string
+export interface EnvironmentalZone extends BackupZone {
   revision: number
   active: boolean
-  coverage: number[]
-  interactible: boolean
-  effects: Effect[]
 }
 
 export function newZone(name: string): EnvironmentalZone {

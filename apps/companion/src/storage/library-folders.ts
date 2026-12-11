@@ -1,10 +1,9 @@
 import { refreshOfficialRules } from '../library/current-rules'
-import type { Character } from '@mutts/core/domain/character'
-import { libraryNodes } from '../domain/library-folders'
+import type { LibraryRecord } from '../domain/library-folders'
+import { libraryNodes, libraryTab } from '../domain/library-folders'
 import type { LibraryFolder, LibraryNode } from '../domain/library-folders'
-import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import { CharacterChangedError } from './characters'
-import { characterStore, folderStore, transact, transactStores } from './database'
+import { characterStore, zoneStore, folderStore, transact, transactStores } from './database'
 
 export function listFolders(): Promise<LibraryFolder[]> {
   return transact(folderStore, 'readonly', (store, done) => {
@@ -13,21 +12,22 @@ export function listFolders(): Promise<LibraryFolder[]> {
   })
 }
 
-export interface LibrarySnapshot { folders: LibraryFolder[]; sheets: Character[] }
+export interface LibrarySnapshot { folders: LibraryFolder[]; sheets: LibraryRecord[] }
 
 export function saveOrganization(
   tab: string, before: readonly LibraryNode[], after: readonly LibraryNode[],
   revisions: ReadonlyMap<string, number>,
 ): Promise<LibrarySnapshot> {
-  return transactStores([characterStore, folderStore], 'readwrite', (transaction, done, abort) => {
+  const recordsStore = tab === 'environment' ? zoneStore : characterStore
+  return transactStores([recordsStore, folderStore], 'readwrite', (transaction, done, abort) => {
     const folderRecords = transaction.objectStore(folderStore)
-    const sheetRecords = transaction.objectStore(characterStore)
+    const sheetRecords = transaction.objectStore(recordsStore)
     const folders = folderRecords.getAll()
     const sheets = sheetRecords.getAll()
 
     sheets.onsuccess = () => {
       const allFolders = folders.result as LibraryFolder[]
-      const allSheets = (sheets.result as Character[]).map(refreshOfficialRules)
+      const allSheets = (sheets.result as LibraryRecord[]).map(row => 'coverage' in row ? row : refreshOfficialRules(row))
       const currentNodes = libraryNodes(allFolders, allSheets, tab)
       const prior = new Map(before.map((node) => [node.id, node]))
       const stale = new CharacterChangedError('This library changed in another tab. Cancel Organize or reopen the folder controls to try again.')
@@ -39,7 +39,7 @@ export function saveOrganization(
         return
       }
       const next = new Map(after.map((node) => [node.id, node]))
-      const currentSheets = allSheets.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === tab)
+      const currentSheets = allSheets.filter(row => libraryTab(row) === tab)
       if (currentSheets.some((sheet) => !next.has(sheet.id) && sheet.revision !== revisions.get(sheet.id))) {
         abort(stale)
         return
@@ -61,10 +61,10 @@ export function saveOrganization(
         savedFolders.push(record)
       }
 
-      const savedSheets: Character[] = []
+      const savedSheets: LibraryRecord[] = []
       for (const sheet of allSheets) {
         const node = next.get(sheet.id)
-        if (sheetTypeKey(sheet.sheet?.sheetType) !== tab) {
+        if (libraryTab(sheet) !== tab) {
           savedSheets.push(sheet)
         } else if (!node) {
           sheetRecords.delete(sheet.id)

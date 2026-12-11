@@ -10,7 +10,7 @@ function isPlayEntryId(id: unknown, automatic: unknown) {
   return !isId(id) && isLayoutEntryId(id)
 }
 
-function isEffect(value: unknown): value is Effect {
+export function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
     'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
   if (value.catalog !== undefined) {

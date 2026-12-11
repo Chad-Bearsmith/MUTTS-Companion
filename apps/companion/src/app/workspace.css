@@ -554,9 +554,6 @@ button:disabled {cursor:default;opacity:.56}
 
 .combat-add.zone-picker { grid-template-columns: minmax(0, 1fr) auto; margin-block: .5rem; }
 .zone-picker .combat-add-actions button { padding-inline: .7rem; white-space: nowrap; }
-.zone-picker .zone-import { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
-.zone-picker .zone-import input[type=file] { width: 1px; height: 1px; min-width: 0; }
-.zone-picker .zone-import:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 36rem) {
   .combat-add.zone-picker { grid-template-columns: minmax(0, 1fr); }
 }

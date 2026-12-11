@@ -2,8 +2,8 @@ import { sheetTypeKey } from './sheet-type.ts'
 import type { LibraryFolder, LibraryPlacement } from './library-folders.ts'
 import type { Character } from './character.ts'
 import { emptyPlay } from './play.ts'
-import type { PlayState } from './play.ts'
-import { isPlayState } from './play-validation.ts'
+import type { Effect, PlayState } from './play.ts'
+import { isEffect, isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
 import type { CharacterSheet, PackLock } from './sheet.ts'
 import { containsOnly, hasShape, isCharacterSheet, isId, isObject, isPackLock, isSelectedPackList, isSheetType, uuid } from './sheet-validation.ts'
@@ -22,9 +22,29 @@ export interface BackupCharacter extends Omit<Character, 'revision'> {
   play: PlayState
 }
 
+export interface BackupZone {
+  id: string
+  name: string
+  coverage: number[]
+  interactible: boolean
+  effects: Effect[]
+  placement?: LibraryPlacement
+}
+
+function isBackupZone(value: unknown): value is BackupZone {
+  if (!isObject(value) || !containsOnly(value, ['id','name','coverage','interactible','effects','placement'])) return false
+  return isId(value.id) && typeof value.name === 'string' && Boolean(value.name.trim()) &&
+    typeof value.interactible === 'boolean' && Array.isArray(value.coverage) &&
+    value.coverage.every(n => Number.isInteger(n) && n >= 1 && n <= 5) && new Set(value.coverage).size === value.coverage.length &&
+    Array.isArray(value.effects) && value.effects.every(e => isEffect(e) && isId(e.id) && e.catalog && Number.isSafeInteger(e.current) && e.current > 0) &&
+    new Set(value.effects.map(e=>e.id)).size === value.effects.length &&
+    (value.placement === undefined || (hasShape(value.placement, ['folderId', 'order']) && validPlacement(value.placement)))
+}
+
 export interface CharacterBackup {
   format: typeof format
-  schemaVersion: 19 | 20
+  schemaVersion: 19 | 20 | 21
+  environmentalZones?: BackupZone[]
   exportedAt: string
   characters: BackupCharacter[]
   contentPacks?: ContentPack[]
@@ -93,15 +113,15 @@ function validPlacement(value: Record<string, unknown>): value is Record<string,
     Number.isSafeInteger(value.order) && value.order >= 0
 }
 
-function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean, advanced: boolean): LibraryFolder[] {
+function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean, advanced: boolean, zones?: BackupZone[]): LibraryFolder[] {
   if (!Array.isArray(value)) throw new BackupError('The folder list is invalid.')
-  const ids = new Set(characters.map(({ id }) => id))
+  const ids = new Set([...characters, ...(zones ?? [])].map(({ id }) => id))
   const folders: LibraryFolder[] = value.map((entry: unknown) => {
     const fields = ['id', 'name', 'tab', 'folderId', 'order']
     if (isObject(entry) && Object.hasOwn(entry, 'type')) fields.push('type')
     if (!hasShape(entry, fields) || !isId(entry.id) || ids.has(entry.id) || typeof entry.name !== 'string' ||
       !entry.name.trim() || entry.name.length > 100 || typeof entry.tab !== 'string' || !validPlacement(entry) ||
-      (entry.tab === 'character' || entry.tab === 'enemy' ? Object.hasOwn(entry, 'type') :
+      (entry.tab === 'character' || entry.tab === 'enemy' || (zones && entry.tab === 'environment') ? Object.hasOwn(entry, 'type') :
         !isSheetType(entry.type, calculated, advanced) || typeof entry.type !== 'object' || sheetTypeKey(entry.type) !== entry.tab)) {
       throw new BackupError('The backup contains an invalid or duplicate folder.')
     }
@@ -129,6 +149,10 @@ function readFolders(value: unknown, characters: BackupCharacter[], calculated: 
     if (folder && byId.get(folder)?.tab !== sheetTypeKey(character.sheet.sheetType)) {
       throw new BackupError('A sheet references a missing folder or a folder in another tab.')
     }
+  }
+  for (const zone of zones ?? []) {
+    const folder = zone.placement?.folderId
+    if (folder && byId.get(folder)?.tab !== 'environment') throw new BackupError('An Environmental Zone references an invalid folder.')
   }
   return folders
 }
@@ -167,10 +191,11 @@ export function parseBackup(text: string): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 20) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 21) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
+  if (version === 21) fields.push('environmentalZones')
   if (version >= 7) fields.push('contentPacks')
   if (version >= 14) fields.push('folders')
   if (!containsOnly(value, fields) ||
@@ -203,8 +228,13 @@ export function parseBackup(text: string): CharacterBackup {
     })
   }
   if (value.folders === undefined && characters.some(({ placement }) => placement)) throw new BackupError('Missing library folders.')
-  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18)
-  return { format, schemaVersion: backupVersion(characters), exportedAt: value.exportedAt, characters,
+  const zones = value.environmentalZones
+  if (version === 21 && (!Array.isArray(zones) || !zones.every(isBackupZone) || !Array.isArray(value.folders) ||
+    new Set([...zones, ...characters].map(row => row.id)).size !== zones.length + characters.length))
+    throw new BackupError('The Environmental Zone library is invalid or contains duplicate IDs.')
+  const environmentalZones: BackupZone[] | undefined = Array.isArray(zones) ? zones : undefined
+  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18, environmentalZones)
+  return { format, schemaVersion: environmentalZones ? 21 : backupVersion(characters), ...(environmentalZones && {environmentalZones}), exportedAt: value.exportedAt, characters,
     ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),
   }

@@ -11,14 +11,19 @@ export interface LibraryNode extends LibraryPlacement {
 
 export type DropPosition = 'before' | 'after' | 'inside'
 
-export function libraryNodes(folders: readonly LibraryFolder[], sheets: readonly Character[], tab: string): LibraryNode[] {
+export type LibraryRecord = Character | import('../library/environment').EnvironmentalZone
+export function libraryTab(record: LibraryRecord) {
+  return 'coverage' in record ? 'environment' : sheetTypeKey(record.sheet?.sheetType)
+}
+
+export function libraryNodes(folders: readonly LibraryFolder[], sheets: readonly LibraryRecord[], tab: string): LibraryNode[] {
   const local = folders.filter((folder) => folder.tab === tab)
-  const tabSheets = sheets.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === tab)
+  const tabSheets = sheets.filter(record => libraryTab(record) === tab)
   const folderIds = new Set(local.map(({ id }) => id))
   return [
     ...local.map(({ id, name, folderId, order }): LibraryNode => ({ id, name, folderId, order, kind: 'folder' })),
     ...tabSheets
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name))
+      .sort((a, b) => ('updatedAt' in b && 'updatedAt' in a ? b.updatedAt.localeCompare(a.updatedAt) : 0) || a.name.localeCompare(b.name))
       .map(({ id, name, placement }, index): LibraryNode => ({
         id, name, kind: 'sheet',
         folderId: placement?.folderId && folderIds.has(placement.folderId) ? placement.folderId : null,

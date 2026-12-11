@@ -208,3 +208,21 @@ test('Companion rejects a backup that defines a custom sheet type', async () => 
   const file = await readFile(new URL('./fixtures/backups/v18-ally.json', import.meta.url), 'utf8')
   await assert.rejects(readBackup(new Blob([file])), /custom sheet types/)
 })
+
+test('mixed libraries validate zone IDs, coverage and folder membership before restore', async () => {
+  const zone = {
+    id: 'c1f25235-5db1-4585-994d-859d2e82cabd', name: 'Cold Ground', coverage: [2],
+    interactible: true, effects: [], active: true, revision: 7,
+  }
+  const saved = await readBackup(backupFile([character], [], [zone]))
+  assert.equal(saved.schemaVersion, 21)
+  const [restored] = saved.environmentalZones!
+  assert.deepEqual(restored, { id: zone.id, name: zone.name, coverage: [2], interactible: true, effects: [] })
+  for (const invalid of [
+    { ...restored, id: character.id }, { ...restored, coverage: [6] }, { ...restored, coverage: [2, 2] },
+    { ...restored, placement: { folderId: character.id, order: 0 } },
+  ]) {
+    assert.throws(() => parseBackup(JSON.stringify({ ...saved, environmentalZones: [invalid] })), /Environmental Zone/)
+  }
+  assert.equal((await readBackup(backupFile([character], [], []))).schemaVersion, 19)
+})

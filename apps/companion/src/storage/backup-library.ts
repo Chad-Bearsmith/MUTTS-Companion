@@ -2,30 +2,33 @@ import { refreshOfficialRules } from '../library/current-rules'
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder } from '../domain/library-folders'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
-import type { BackupCharacter } from '@mutts/core/domain/backup'
+import type { EnvironmentalZone } from '../library/environment'
+import type { BackupCharacter, BackupZone } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import { CharacterChangedError } from './characters'
-import { characterStore, folderStore, transactStores } from './database'
+import { characterStore, zoneStore, folderStore, transactStores } from './database'
 
 interface BackupLibrary {
+  zones: EnvironmentalZone[]
   characters: Character[]
   folders: LibraryFolder[]
 }
 
 function readLibrary(transaction: IDBTransaction, ready: (library: BackupLibrary) => void) {
   const characters = transaction.objectStore(characterStore).getAll()
+  const zones = transaction.objectStore(zoneStore).getAll()
   const folders = transaction.objectStore(folderStore).getAll()
   // Requests in an IndexedDB transaction finish in submission order.
-  folders.onsuccess = () => ready({ characters: (characters.result as Character[]).map(refreshOfficialRules), folders: folders.result })
+  folders.onsuccess = () => ready({ zones:zones.result, characters: (characters.result as Character[]).map(refreshOfficialRules), folders: folders.result })
 }
 
 export function readBackupLibrary(): Promise<BackupLibrary> {
-  return transactStores([characterStore, folderStore], 'readonly', readLibrary)
+  return transactStores([characterStore, zoneStore, folderStore], 'readonly', readLibrary)
 }
 
 export interface RestoreEntry {
-  character: BackupCharacter
-  existing?: Character
+  character: BackupCharacter | BackupZone
+  existing?: Character | EnvironmentalZone
   replace?: boolean
   copyName?: string
 }
@@ -51,10 +54,10 @@ function mergeFolders(current: LibraryFolder[], incoming: readonly LibraryFolder
 }
 
 export function restoreBackup(entries: readonly RestoreEntry[], folders: readonly LibraryFolder[] = []):
-  Promise<{ records: Character[]; folders: LibraryFolder[] }> {
-  return transactStores([characterStore, folderStore], 'readwrite', (transaction, done, abort) => {
-    readLibrary(transaction, ({ characters, folders: savedFolders }) => {
-      const current = new Map(characters.map((character) => [character.id, character]))
+  Promise<{ records: Character[]; zones: EnvironmentalZone[]; folders: LibraryFolder[] }> {
+  return transactStores([characterStore, zoneStore, folderStore], 'readwrite', (transaction, done, abort) => {
+    readLibrary(transaction, ({ characters, zones, folders: savedFolders }) => {
+      const current = new Map([...characters, ...zones].map((character) => [character.id, character]))
       // Compare the entire preview before scheduling any writes.
       for (const entry of entries) {
         if (current.get(entry.character.id)?.revision !== entry.existing?.revision) {
@@ -70,11 +73,25 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
         for (const folder of additions) folderRecords.add(folder)
         for (const folder of [...savedFolders, ...additions]) reserved.add(folder.id)
         const restored: Character[] = []
+        const restoredZones: EnvironmentalZone[] = []
         const store = transaction.objectStore(characterStore)
         for (const { character, existing, replace, copyName } of entries) {
+          if ('coverage' in character) {
+            const folder = character.placement?.folderId
+            const placement = character.placement && {...character.placement, folderId:folder ? remap.get(folder) ?? folder : null}
+            const replacing = replace && existing && 'coverage' in existing
+            const copy = !replacing && (existing || savedFolders.some(f=>f.id === character.id))
+            const zone = {...character, placement, id:copy ? crypto.randomUUID() : character.id,
+              name:copy ? copyName?.trim() || character.name : character.name,
+              revision:replacing ? existing.revision+1 : 1, active:replacing ? existing.active : false}
+            transaction.objectStore(zoneStore).put(zone)
+            restoredZones.push(zone)
+            continue
+          }
+          if (existing && 'coverage' in existing && replace) throw new Error('Incompatible sheet types.')
           const { placement, ...rest } = refreshOfficialRules(structuredClone(character))
           const nextPlacement = placement ? { ...placement, folderId: placement.folderId ? remap.get(placement.folderId) ?? placement.folderId : null } :
-            replace && sheetTypeKey(existing?.sheet?.sheetType) === sheetTypeKey(character.sheet.sheetType) ? existing?.placement : undefined
+            replace && sheetTypeKey(existing && 'sheet' in existing ? existing.sheet?.sheetType : undefined) === sheetTypeKey(character.sheet.sheetType) ? existing?.placement : undefined
           const saved = { ...rest, ...(nextPlacement && { placement: nextPlacement }) }
           if (existing && replace) {
             const record = { ...saved, revision: existing.revision + 1 }
@@ -91,7 +108,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
             restored.push(record)
           }
         }
-        done({ records: restored, folders: [...savedFolders, ...additions] })
+        done({ records: restored, zones: restoredZones, folders: [...savedFolders, ...additions] })
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Could not restore the backup.'))
       }

@@ -176,7 +176,8 @@ export function previewImport(text: string) {
 export function previewLibrary(text: string) {
   const backup = parseBackup(text)
   if (backup.folders?.some(folder => folder.type)) throw new Error('Custom sheet types are not supported.')
-  return { sheets: backup.characters.map(previewRecord), folders: backup.folders ?? [] }
+  return { sheets: backup.characters.map(previewRecord), folders: (backup.folders ?? []).filter(folder => folder.tab !== 'environment'),
+    environmentalZoneCount: backup.environmentalZones?.length ?? 0 }
 }
 
 function previewRecord(record: BackupCharacter) {

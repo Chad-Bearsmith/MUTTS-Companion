@@ -266,7 +266,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
   const back=async(p:Page)=>{await p.getByRole('link',{name:'← Shared Encounter',exact:true}).click()}
   try {
     await gm.goto(base);await gm.getByRole('link',{name:'Environmental Zones',exact:true}).click()
-    await gm.getByLabel('Zone Name').fill('Cold Ground');await button(gm,'Create Zone').click()
+    await gm.getByLabel('Environmental Zone Name').fill('Cold Ground');await button(gm,'Create Environmental Zone').click()
     await expect(gm.getByRole('heading',{name:'Cold Ground'})).toBeVisible()
     await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
     await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()

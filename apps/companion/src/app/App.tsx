@@ -1,11 +1,12 @@
 import { IdentityEditor } from './IdentityEditor'
 import { AppearanceControl } from './AppearanceControl'
-import { zoneLibraryHref } from './EnvironmentalZones'
+import { listZones, changeZone, saveZone } from '../storage/environment'
+import { importZone, newZone, type EnvironmentalZone } from '../library/environment'
+import { downloadZone, zoneLibraryHref } from './EnvironmentalZones'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
 import { sheetTypeName, sheetTypePlural, sheetTypeKey } from '@mutts/core/domain/sheet-type'
-import type { SheetType } from '@mutts/core/domain/sheet-type'
 import { libraryHref, sheetTypes as types } from './sheet-types'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -21,7 +22,7 @@ import { notifyCombat } from '../storage/combat'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
 import { restoreBackup } from '../storage/backup-library'
-import { CharacterActions } from './CharacterActions'
+import { CharacterActions, LibraryActions } from './CharacterActions'
 import { AddToCombat, CombatTracker, combatHref } from './CombatTracker'
 import { PlaySheet } from './PlaySheet'
 import { ReferenceDesk, systemPages } from './SystemReference'
@@ -37,9 +38,8 @@ function navigate(hash: string) {
   window.location.hash = hash
 }
 
-function NewCharacterForm({ type, onSave, onCancel }: { type?: SheetType; onCancel?: () => void; onSave: (name: string) => Promise<void> }) {
+function NewSheetForm({ label, onSave, onCancel }: { label: string; onCancel?: () => void; onSave: (name: string) => Promise<void> }) {
   const [name, setName] = useState('')
-  const label = sheetTypeName(type)
   const nameInput = useRef<HTMLInputElement>(null)
   const opened = Boolean(onCancel)
   useEffect(() => { if (opened) nameInput.current?.focus() }, [opened])
@@ -63,7 +63,7 @@ function NewCharacterForm({ type, onSave, onCancel }: { type?: SheetType; onCanc
       await onSave(normalized)
       setName(normalized)
     } catch {
-      setError('Could not save the character on this device. Try again.')
+      setError(`Could not save the ${label.toLowerCase()} on this device. Try again.`)
     } finally {
       setSaving(false)
     }
@@ -97,6 +97,7 @@ function NewCharacterForm({ type, onSave, onCancel }: { type?: SheetType; onCanc
 
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
+  const [zones, setZones] = useState<EnvironmentalZone[]>([])
   const [folders, setFolders] = useState<LibraryFolder[]>([])
   const [creating, setCreating] = useState<string | null>(null)
   const newButton = useRef<HTMLButtonElement>(null)
@@ -141,12 +142,12 @@ export function App() {
   const isIndependentRoute = route === 'independent'
   const entryId = isIndependentRoute ? independentEntry : independentId
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
-  const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
+  const libraryKey = zoneLibrary ? 'environment' : [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = combatList || combatSheet ? 'enemy' : types.get(libraryKey)
   const sheetHref = activeId || zoneLibrary || zoneSheet || (currentRoute.lookupFrom && !combatList && !combatSheet)
     ? hash : libraryHref(libraryType)
-  const libraryName = sheetTypeName(libraryType)
-  const localSheets = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).length ?? 0
+  const libraryName = zoneLibrary ? 'Environmental Zone' : sheetTypeName(libraryType)
+  const localSheets = zoneLibrary ? zones.length : characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).length ?? 0
   const showCreate = !localSheets || creating === libraryKey
   const active = characters?.find((character) => character.id === activeId)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
@@ -164,12 +165,26 @@ export function App() {
 
   useEffect(() => {
     let disposed = false
-    Promise.all([listCharacters(), listFolders()]).then(
-      ([records, folders]) => { if (!disposed) { setCharacters(records); setFolders(folders) } },
+    Promise.all([listCharacters(), listFolders(), listZones()]).then(
+      ([records, folders, savedZones]) => { if (!disposed) { setCharacters(records); setFolders(folders); setZones(savedZones) } },
       () => { if (!disposed) setLoadError(true) },
     )
     return () => { disposed = true }
   }, [loadAttempt])
+
+  useEffect(() => {
+    let mounted = true
+    async function refresh() {
+      try {
+        const [records, groups] = await Promise.all([listZones(), listFolders()])
+        if (mounted) {setZones(records); setFolders(groups)}
+      } catch { if (mounted) setLoadError(true) }
+    }
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('mutts-combat') : null
+    channel?.addEventListener('message', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {mounted=false; channel?.close(); window.removeEventListener('focus',refresh)}
+  }, [])
 
   const atImporter = pageHash === '#/library/import'
   useEffect(() => {
@@ -189,10 +204,30 @@ export function App() {
     })
   }
 
+  async function addZone(source: EnvironmentalZone) {
+    await trackSave(() => saveZone({...source, active:false}))
+    setZones(await listZones())
+    notifyCombat()
+    navigate(zoneLibraryHref + '/' + source.id)
+  }
+
+  async function zoneAction(zone: EnvironmentalZone, action: 'delete' | 'duplicate') {
+    try {
+      const copy = await trackSave(()=>changeZone(zone,action))
+      notifyCombat()
+      if (copy) navigate(zoneLibraryHref + '/' + copy.id)
+    } finally {setZones(await listZones())}
+  }
+
   async function add(name: string) {
     if (organizing || libraryWrite) return
     setLibraryWrite('create')
     try {
+      if (zoneLibrary) {
+        await addZone(newZone(name))
+        setCreating(null)
+        return
+      }
       const record = await trackSave(() => createCharacter(name, libraryType))
       updateLibrary([record])
       setCreating(null)
@@ -219,9 +254,10 @@ export function App() {
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
-          const [records, folders] = await Promise.all([listCharacters(), listFolders()])
+          const [records, folders, savedZones] = await Promise.all([listCharacters(), listFolders(), listZones()])
           setCharacters(records)
           setFolders(folders)
+          setZones(savedZones)
         } catch {
           // Preserve the current view if refreshing the library fails.
         }
@@ -282,7 +318,7 @@ export function App() {
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
         onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!zoneLibrary && libraryKey === key ? 'page' : undefined}>
         {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
-      <a className="secondary-button" href={zoneLibraryHref} aria-current={zoneLibrary ? 'page' : undefined}>Environmental Zones</a>
+      <a className="secondary-button" href={zoneLibraryHref} aria-label="Environmental Zones" onClick={()=>setCreating(null)} aria-current={zoneLibrary ? 'page' : undefined}>Environmental Zones <small className="tab-count">{zones.length}</small></a>
     </nav>
   )
   return (
@@ -328,7 +364,7 @@ export function App() {
           </div>
         ) : !characters ? (
           <p role="status">Opening character library…</p>
-        ) : combatSheet || zoneSheet || zoneLibrary ? (
+        ) : combatSheet || zoneSheet ? (
           <CombatTracker path={hash} library={characters} track={trackSave} />
         ) : active && canOpen ? (
           editing ? (
@@ -369,28 +405,37 @@ export function App() {
             <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
             {combatList ? <CombatTracker path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
-                <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} onCancel={localSheets ? () => {
+                <NewSheetForm key={libraryKey} label={libraryName} onSave={add} onCancel={localSheets ? () => {
                   setCreating(null)
                   newButton.current?.focus()
                 } : undefined} />
               </section>}
-              <LibraryTree key={libraryKey} tab={libraryKey} sheets={characters} folders={folders}
+              <LibraryTree key={libraryKey} tab={libraryKey} sheets={zoneLibrary ? zones : characters} folders={folders}
                 createButton={localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
                   aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
                   onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New {libraryName}</button>}
-                sheetActions={sheet => <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
+                sheetActions={sheet => 'coverage' in sheet ? <LibraryActions kind="zone" name={sheet.name}
+                  deleteNote={sheet.active ? 'Its effects will also be removed from the local encounter.' : undefined}
+                  exportButton={disabled => <button type="button" className="secondary-button" disabled={disabled} onClick={()=>downloadZone(sheet)}>Export</button>}
+                  onDuplicate={()=>zoneAction(sheet,'duplicate')} onDelete={()=>zoneAction(sheet,'delete')}/> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {
                   const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
                   setFolders(result.folders)
-                  setCharacters(result.sheets)
+                  if (zoneLibrary) {setZones(result.sheets.filter((s): s is EnvironmentalZone => 'coverage' in s)); notifyCombat()}
+                  else setCharacters(result.sheets.filter((s): s is Character => !('coverage' in s)))
                 }} />
               <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
-                <Backups hasRecords={characters.length > 0 || folders.length > 0} restore={async (entries, incomingFolders) => {
+                <Backups hasRecords={characters.length > 0 || folders.length > 0 || zones.length > 0}
+                  importZoneFile={zoneLibrary ? async file => {
+                    if (file.size > 32*1024*1024) throw new Error('Choose a zone file of 32 MiB or less.')
+                    await addZone(importZone(JSON.parse(await file.text())))
+                  } : undefined} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {
                     const result = await trackSave(() => restoreBackup(entries, incomingFolders))
                     updateLibrary(result.records)
+                    if (result.zones.length) {setZones(await listZones()); notifyCombat()}
                     setFolders(result.folders)
                     return result
                   } finally {

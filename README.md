@@ -1,8 +1,8 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.122]`**
+**Current Build: `MUTTS Companion [v.123]`**
 
-Open Combat from the main navigation. Create or import Environmental Zones under Sheets, then add them to a local or hosted encounter. Choose a Combat Zone on each participant’s row to apply the environmental Banes and Boons there. Use a Remove Skill on an interactible Environmental Zone to reduce its source for everyone affected.
+Open Combat from the main navigation. Create, search and organize Environmental Zones under Sheets, then add them to a local or hosted encounter. Full Companion library backups include zone sheets and folder positions. Choose a Combat Zone on each participant’s row to apply the environmental Banes and Boons there. Use a Remove Skill on an interactible Environmental Zone to reduce its source for everyone affected.
 
 The Companion app contains the official MUTTS SRD and a personal Character/Enemy Library.
 

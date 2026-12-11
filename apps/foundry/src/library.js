@@ -164,6 +164,8 @@ export async function libraryImport(text,fileName) {
     return value
   })
   dialog.append(totals)
+  if (library.environmentalZoneCount) dialog.append(el('p',
+    'This backup also contains Environmental Zones. Use Export on each zone in Companion, then import its Actor JSON in Foundry.'))
   const folderList=section(dialog,'Folders')
   const folders=new Map()
   const byFolder=new Map(library.folders.map(f=>[f.id,f]))

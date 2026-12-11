@@ -31,3 +31,21 @@ export function positionEnemy(row: CombatEnemy, position: number | undefined) {
     }
   })
 }
+
+export function changeZone(zone: EnvironmentalZone, action: 'duplicate' | 'delete') {
+  return transact<EnvironmentalZone | undefined>(zoneStore, 'readwrite', (store, done, abort) => {
+    const read = store.get(zone.id)
+    read.onsuccess = () => {
+      const current: EnvironmentalZone | undefined = read.result
+      if (!current || current.revision !== zone.revision) return abort(new Error('This zone changed. Review its current sheet and try again.'))
+      if (action === 'delete') {
+        store.delete(current.id)
+        done(undefined)
+      } else {
+        const copy = {...current, id:crypto.randomUUID(), name:current.name + ' (copy)', active:false, revision:1}
+        store.add(copy)
+        done(copy)
+      }
+    }
+  })
+}
