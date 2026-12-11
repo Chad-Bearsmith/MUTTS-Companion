@@ -4,12 +4,19 @@ import { conditionTargetKind, skillTargets } from '@mutts/core/library/automatic
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { corePin } from '@mutts/core/library/official-rules'
 import { coreConditions, coreReference } from './core.ts'
+import { conditionCategories } from './condition-categories.ts'
 import { environmentalEffect } from './environment.ts'
 
 const coverageLine = /^combat\s+zones?\s*:\s*(.*)$/i
 const magnitudeLine = /^(?:(Bane|Boon)\s*:\s*)?Magnitude\s*:?\s*(\d+)\s+\[([^\]]+)\]$/i
 const interactibleLine = /^interact(?:i|a)ble\s*(?::\s*(yes|no|true|false))?$/i
-const segments = (line: string) => line.trim().replace(/^[•*-]\s*/, '').split(/\s+[–—-]\s+(?=(?:Combat\s+Zones?|Magnitude|Bane|Boon|Interact[ia]ble)\b)/i)
+const interactibleMarker = /\s*\[interact[ia]ble\]$/i
+
+function segments(line: string) {
+  return line.trim().replace(/^[•*-]\s*/, '')
+    .split(/\s+[–—-]\s+(?=(?:Combat\s+Zones?|Magnitude|Bane|Boon|Interact[ia]ble)\b)|(?<=\])\s+(?=Combat\s+Zones?\s*:)/i)
+}
+
 const fold = (s: string) => s.trim().toLowerCase()
 export function looksLikeZone(source: string[]) {
   return source.some(line => segments(line).some(part => coverageLine.test(part)))
@@ -23,19 +30,42 @@ function readCoverage(input: string) {
   return Array.from(digits, Number)
 }
 
-function readCondition(label: string, magnitude: number, kind?: string) {
+function matchCondition(label: string, kind?: string) {
   const options = coreConditions.conditions.filter(def => !kind || fold(def.kind) === fold(kind))
-  const exact = options.filter(def => fold(def.label) === fold(label))
-  const matches = exact.length ? exact.map(def => ({def, variable:''})) : options.flatMap(def => {
-    const parts = def.label.split(/\b[XZ]\b/)
-    if (parts.length !== 2) return []
-    const [start,end] = parts
-    if (!fold(label).startsWith(start.toLowerCase()) || !fold(label).endsWith(end.toLowerCase())) return []
-    const variable = label.slice(start.length, end.length ? -end.length : undefined).trim()
-    return variable ? [{def,variable}] : []
+  const name = fold(label)
+  const exact = options.filter(def => fold(def.label) === name)
+  if (exact.length === 1) return { def: exact[0], variable: '' }
+
+  // Match the most specific named template before considering a custom Z.
+  const candidates = options.flatMap(def => {
+    const [prefix, suffix] = def.label.split(/\bX\b/)
+    if (suffix === undefined || !name.startsWith(prefix.toLowerCase()) || !name.endsWith(suffix.toLowerCase())) return []
+    const variable = label.slice(prefix.length, label.length - suffix.length).trim()
+    return variable ? [{ def, variable }] : []
   })
-  if (matches.length !== 1) throw new Error('Unknown or ambiguous condition [' + label + '].')
-  const {def,variable} = matches[0]
+  if (!candidates.length && kind && label) {
+    const custom = options.find(def => def.label === 'Z')
+    if (custom) return { def: custom, variable: label }
+  }
+  if (candidates.length === 0) throw new Error('Unknown or ambiguous condition [' + label + '].')
+  const longest = Math.max(...candidates.map(({ def }) => def.label.length))
+  const matches = candidates.filter(({ def }) => def.label.length === longest)
+  if (matches.length === 1) return matches[0]
+
+  // Amplify and Reduce can be either kind, depending on the affected Tag.
+  const bound = matches.filter(({ def, variable }) => {
+    const categories = conditionCategories[def.id]
+    if (!categories) return false
+    const binding = fold(variable)
+    return coreReference.tags.some(tag => categories.includes(tag.category) && fold(tag.label) === binding) ||
+      coreConditions.conditions.some(condition => categories.includes(condition.kind) && fold(condition.label) === binding)
+  })
+  if (bound.length === 1) return bound[0]
+  throw new Error('Unknown or ambiguous condition [' + label + '].')
+}
+
+function readCondition(label: string, magnitude: number, kind?: string) {
+  const { def, variable } = matchCondition(label, kind)
   let target: string | undefined
   const targetKind = conditionTargetKind(def.id)
   if (targetKind && variable) {
@@ -79,9 +109,15 @@ export function parseTextZones(source: string[], previous: BackupZone[] = []) {
             zone.effects.push(effect)
           } else zone.interactible = !/^(no|false)$/i.test(interactible![1] ?? '')
         } else {
-          if (/^(?:combat\s+zones?|magnitude|bane|boon|interactible)\b/i.test(part) || /^\s*[•*]/.test(line)) throw new Error('Unrecognized zone field: ' + part)
+          const name = part.replace(interactibleMarker, '').trim()
+          if (!name || /^(?:combat\s+zones?|magnitude|bane|boon|interactible)\b/i.test(part)) {
+            throw new Error('Unrecognized zone field: ' + part)
+          }
           finish()
-          zone = {id:priorIds.get(part)?.shift() ?? crypto.randomUUID(),name:part,coverage:[],interactible:false,effects:[]}
+          zone = {
+            id: priorIds.get(name)?.shift() ?? crypto.randomUUID(),
+            name, coverage: [], interactible: interactibleMarker.test(part), effects: [],
+          }
           starts[zone.id] = index
           zones.push(zone)
           hasField = false
