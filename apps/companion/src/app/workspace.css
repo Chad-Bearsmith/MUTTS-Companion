@@ -387,8 +387,14 @@ button:disabled {cursor:default;opacity:.56}
 .changelog-source {margin-top:.45rem;font-size:.85rem;color:var(--muted)}
 @media(pointer:coarse){.changelog-entry>summary,.changelog-source a{min-height:44px}.changelog-source a{display:inline-flex;align-items:center}}
 
-.site-header:has(+ :is(.section-band,#srd-page)) {border-bottom-color:transparent;background-clip:padding-box}
-.site-header + :is(.section-band,#srd-page) {margin-block-start:8px}
+.site-header {
+  border-bottom-color:transparent;
+  background-clip:padding-box;
+}
+
+.site-header + :is(.section-band,main) {
+  margin-block-start:8px;
+}
 .section-band.app-desk {padding:0;background:var(--wash);border-bottom:1px solid var(--line)}
 .section-band .system-nav {margin:0;padding:0 .35rem;gap:2px;border:0;justify-content:flex-start;background:transparent}
 .section-band .system-nav a {flex:0 0 auto;min-height:44px;border-radius:0}
