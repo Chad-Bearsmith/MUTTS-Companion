@@ -265,11 +265,15 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
   const code='Zone'+crypto.randomUUID().slice(0,7)
   const back=async(p:Page)=>{await p.getByRole('link',{name:'← Shared Encounter',exact:true}).click()}
   try {
-    await gm.goto(base);await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
+    await gm.goto(base);await gm.getByRole('link',{name:'Environmental Zones',exact:true}).click()
+    await gm.getByLabel('Zone Name').fill('Cold Ground');await button(gm,'Create Zone').click()
+    await expect(gm.getByRole('heading',{name:'Cold Ground'})).toBeVisible()
+    await gm.getByRole('link',{name:'Combat Tracker',exact:true}).click()
     await button(gm,'Host Encounter').click();await gm.getByLabel('Encounter Code').fill(code);await button(gm,'Create Encounter').click()
     await expect(gm.getByRole('region',{name:'Shared Combat Tracker'})).toBeVisible()
     await expect(button(gm,'End Shared Encounter')).toBeVisible()
-    await button(gm,'Add Environmental Zone').click();await gm.getByLabel('Zone Name').fill('Cold Ground');await button(gm,'Add to Encounter').click()
+    await button(gm,'Add Environmental Zone').click();await button(gm,'Add to Encounter').click()
+    await gm.getByRole('link',{name:'Cold Ground',exact:true}).click()
     const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
     const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()
     await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')

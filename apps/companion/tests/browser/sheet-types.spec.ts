@@ -20,7 +20,8 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     expect(create!.y + create!.height).toBeLessThanOrEqual(library!.y)
   }
   const mainNav = page.getByRole('navigation', { name: 'Companion' })
-  await expect(mainNav.getByRole('link')).toHaveCount(3)
+  await expect(mainNav.getByRole('link')).toHaveText(['Sheets','Combat','Reference','Rulebook'])
+  await expect(libraries.getByRole('link')).toHaveText([/Characters/, /Enemies/, 'Environmental Zones'])
   await expect(mainNav.getByRole('link', { name: 'Reference', exact: true })).toHaveAttribute('href', '#/system')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
@@ -95,9 +96,9 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(page.getByLabel('Damage Value', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Action Points', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add to Combat' }).click()
-  const tracker = libraries.getByRole('link', { name: 'Combat Tracker' })
-  await expect(tracker).toHaveAttribute('aria-current', 'page')
-  await expect(libraries.getByRole('link')).toHaveText([/Characters/, /Enemies/, 'Combat Tracker'])
+  const tracker = mainNav.getByRole('link', { name: 'Combat Tracker' })
+  await expect(tracker).toHaveAttribute('aria-current', 'location')
+  await expect(libraries).toHaveCount(0)
   const first = page.getByRole('article', { name: 'Watcher 1', exact: true })
   await expect(first.getByRole('link', { name: 'Watcher 1' }).locator('.record-icon')).toHaveText('W')
   await expect(first.getByRole('note', { name: 'Action Point Threshold 7' })).toBeVisible()
@@ -122,7 +123,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(second.getByLabel('Damage Value', { exact: true })).toHaveValue('0')
   for (const width of [320, 1080]) {
     await page.setViewportSize({ width, height: 800 })
-    const navBounds = await libraries.getByRole('link').evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+    const navBounds = await mainNav.getByRole('link').evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
     expect(new Set(navBounds).size).toBe(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
@@ -173,6 +174,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await page.getByRole('button', { name: 'End Scene/Combat' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'End Scene/Combat' }).click()
   await expect(first).toHaveCount(0)
+  await mainNav.getByRole('link',{name:'Sheets'}).click()
   await libraries.getByRole('link', { name: 'Enemies', exact: true }).click()
   await page.getByRole('link', { name: 'Watcher', exact: true }).click()
   await page.getByRole('link', { name: 'Details', exact: true }).click()

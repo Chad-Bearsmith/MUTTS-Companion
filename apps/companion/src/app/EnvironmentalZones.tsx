@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { EnvironmentalZone } from '../library/environment'
 import { environmentalEffect, exportZone, importZone, newZone } from '../library/environment'
 import { coreConditions, coreReference } from '../library/core'
@@ -17,35 +17,123 @@ import { ActionButton } from './ActionButton'
 type Save = (zone: EnvironmentalZone) => Promise<void>
 const localHref = '#/library/combat/environment/'
 const positions = [1, 2, 3, 4, 5]
+export const zoneLibraryHref = '#/library/environment'
+
+export function ZoneLibrary({ zones, save }: { zones: EnvironmentalZone[]; save: Save }) {
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, report] = useState('')
+  async function create(source: EnvironmentalZone) {
+    setBusy(true)
+    try {
+      await save({ ...source, active: false })
+      window.location.hash = zoneLibraryHref + '/' + source.id
+    } catch (cause) {
+      report(String(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section aria-label="Environmental Zone Library">
+      <header className="page-heading">
+        <h1>Environmental Zones</h1>
+      </header>
+      <form
+        className="combat-add panel zone-picker"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void create(newZone(name))
+        }}
+      >
+        <label>
+          Zone Name
+          <input required maxLength={300} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="combat-add-actions">
+          <button className="primary-button" disabled={busy || !name.trim()}>
+            Create Zone
+          </button>
+          <label className="secondary-button zone-import">
+            Import Zone
+            <input
+              type="file"
+              accept=".json"
+              className="visually-hidden"
+              disabled={busy}
+              onChange={async (e) => {
+                const input = e.currentTarget,
+                  file = input.files?.[0]
+                input.value = ''
+                if (file)
+                  try {
+                    await create(importZone(JSON.parse(await file.text())))
+                  } catch (cause) {
+                    report(String(cause))
+                  }
+              }}
+            />
+          </label>
+        </div>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {zones.length > 0 && (
+        <div className="zone-panel">
+          {zones.map((z) => (
+            <div className="zone-line" key={z.id}>
+              <a href={zoneLibraryHref + '/' + z.id}>{z.name}</a>
+              <small>{z.active ? 'In Local Encounter' : ''}</small>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function ZoneList({
   zones,
   rows,
   save,
   href = localHref,
   editable = true,
+  loadLibrary,
 }: {
   zones: EnvironmentalZone[]
   rows: ZoneParticipant[]
   save: Save
   href?: string
   editable?: boolean
+  loadLibrary?: () => Promise<EnvironmentalZone[]>
 }) {
-  const [open, setOpen] = useState(false),
-    [choice, choose] = useState(''),
-    [name, setName] = useState(''),
-    [error, report] = useState('')
-  async function add(zone: EnvironmentalZone) {
-    try {
-      await save({ ...zone, active: true })
-      setOpen(false)
-      choose('')
-      setName('')
-      report('')
-      window.location.hash = href + zone.id
-    } catch (e) {
-      report(String(e))
+  const [open, setOpen] = useState(false)
+  const [library, setLibrary] = useState<EnvironmentalZone[]>([])
+  const [choice, choose] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, report] = useState('')
+  useEffect(() => {
+    if (!open || !loadLibrary) return
+    let mounted = true
+    loadLibrary().then(
+      (z) => {
+        if (mounted) setLibrary(z)
+      },
+      (cause) => {
+        if (mounted) report(String(cause))
+      },
+    )
+    return () => {
+      mounted = false
     }
+  }, [loadLibrary, open])
+  // Hosted encounters have their own revisions and may contain a zone from an earlier GM.
+  const choices = new Map(library.map((zone) => [zone.id, { ...zone, revision: 0 }]))
+  for (const zone of zones) {
+    if (zone.active) choices.delete(zone.id)
+    else choices.set(zone.id, zone)
   }
+  const available = [...choices.values()].sort((a, b) => a.name.localeCompare(b.name))
+  const selected = choices.get(choice) ?? available[0]
   return (
     <section className="zone-panel">
       <header>
@@ -58,50 +146,48 @@ export function ZoneList({
       </header>
       {open && (
         <form
-          className="sheet-fields"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void add(zones.find((z) => z.id === choice) ?? newZone(name))
+          className="combat-add zone-picker"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (!selected || busy) return
+            setBusy(true)
+            try {
+              await save({ ...selected, active: true })
+              setOpen(false)
+              choose('')
+              report('')
+            } catch (cause) {
+              report(String(cause))
+            } finally {
+              setBusy(false)
+            }
           }}
         >
           <label>
             Environmental Zone
-            <select value={choice} onChange={(e) => choose(e.target.value)}>
-              <option value="">New Zone</option>
-              {zones
-                .filter((z) => !z.active)
-                .map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.name}
-                  </option>
-                ))}
+            <select
+              required
+              disabled={!available.length || busy}
+              value={selected?.id ?? ''}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {!available.length && <option value="">No Available Zones</option>}
+              {available.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
             </select>
           </label>
-          {!choice && (
-            <label>
-              Zone Name
-              <input required value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-          )}
-          <div className="condition-actions">
-            <button className="primary-button">Add to Encounter</button>
-            <label className="secondary-button">
-              Import Zone
-              <input
-                type="file"
-                accept=".json"
-                className="visually-hidden"
-                onChange={async (e) => {
-                  try {
-                    const file = e.target.files?.[0]
-                    if (file) await add(importZone(JSON.parse(await file.text())))
-                  } catch (err) {
-                    report(String(err))
-                  }
-                }}
-              />
-            </label>
+          <div className="combat-add-actions">
+            <button className="primary-button" disabled={!selected || busy}>
+              Add to Encounter
+            </button>
+            <button type="button" className="secondary-button" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
           </div>
+          {!available.length && <a href={zoneLibraryHref}>Open Environmental Zone Library</a>}
         </form>
       )}
       {zones
@@ -339,7 +425,7 @@ export function ZoneSheet({
               <strong>{r.name}</strong>
               <small>
                 {r.position ? 'Zone ' + r.position : '—'} ·{' '}
-                {z.coverage.includes(r.position ?? 0) ? 'Affected' : 'Outside'}
+                {z.active && z.coverage.includes(r.position ?? 0) ? 'Affected' : 'Outside'}
               </small>
             </div>
           ))}

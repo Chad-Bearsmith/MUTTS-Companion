@@ -1,4 +1,5 @@
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
+import {listZones} from '../storage/environment'
 import {zonePlay} from '../library/environment'
 import {projectedActor} from '../shared/zone-commands'
 import { ActionButton } from './ActionButton'
@@ -210,7 +211,7 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
         <div className="combat-add-actions"><button disabled={busy || !choices.length} className="primary-button">{panel === 'enemy' ? 'Add to Combat' : 'Join Encounter'}</button>
         <button type="button" className="secondary-button" onClick={() => setPanel('')}>Cancel</button></div>
         <small>{choices.length ? 'Shares a temporary copy of this sheet for the encounter.' : 'Create or import a sheet in your library first.'}</small></form>}
-      <ZoneList zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
+      <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
       <section className="panel shared-turn"><div><small>Round {view.round} · {view.round === 1 ? 'Deployment' : view.round === 2 ? 'Surprise' : 'Normal Round'}</small>
         <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
         {view.gm && <button className="primary-button" disabled={!view.actors.length || busy} onClick={() => void send({type:'advance'}).catch(() => {})}>{current ? 'Next Turn' : 'Start Combat'}</button>}</section>

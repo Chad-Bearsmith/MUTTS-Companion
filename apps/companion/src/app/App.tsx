@@ -1,5 +1,6 @@
 import { IdentityEditor } from './IdentityEditor'
 import { AppearanceControl } from './AppearanceControl'
+import { zoneLibraryHref } from './EnvironmentalZones'
 import { LibraryTree } from './LibraryTree'
 import { listFolders, saveOrganization } from '../storage/library-folders'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -131,8 +132,10 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === pageHash)?.href
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const combatList = hash === combatHref
-  const sharedOverview = /^#\/library\/combat\/shared\/[a-f0-9-]+$/.test(hash)
+  const zoneLibrary = hash === zoneLibraryHref
+  const zoneSheet = hash.startsWith(zoneLibraryHref + '/')
   const combatSheet = hash.startsWith(combatHref + '/')
+  const encounterHref = hash.match(/^(#\/library\/combat\/shared\/[^/]+)/)?.[1] ?? combatHref
   const [activeId, route, independentId, independentMode, independentEntry] =
     hash.startsWith(characterRoute) ? hash.slice(characterRoute.length).split('/') : ['', '']
   const isIndependentRoute = route === 'independent'
@@ -140,6 +143,8 @@ export function App() {
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
   const libraryKey = [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
   const libraryType = combatList || combatSheet ? 'enemy' : types.get(libraryKey)
+  const sheetHref = activeId || zoneLibrary || zoneSheet || (currentRoute.lookupFrom && !combatList && !combatSheet)
+    ? hash : libraryHref(libraryType)
   const libraryName = sheetTypeName(libraryType)
   const localSheets = characters?.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === libraryKey).length ?? 0
   const showCreate = !localSheets || creating === libraryKey
@@ -272,12 +277,12 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
-  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && (!combatSheet || sharedOverview) && (
+  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !(combatList || combatSheet || zoneSheet) && (
     <nav className="system-nav library-tabs" aria-label="Sheet libraries">
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
-        onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!combatList && !sharedOverview && libraryKey === key ? 'page' : undefined}>
+        onClick={() => setCreating(null)} aria-label={sheetTypePlural(type)} aria-current={!zoneLibrary && libraryKey === key ? 'page' : undefined}>
         {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
-      <a className="secondary-button" href={sharedOverview ? hash : combatHref} aria-current={combatList || sharedOverview ? 'page' : undefined}>Combat Tracker</a>
+      <a className="secondary-button" href={zoneLibraryHref} aria-current={zoneLibrary ? 'page' : undefined}>Environmental Zones</a>
     </nav>
   )
   return (
@@ -293,17 +298,18 @@ export function App() {
         </div>
         <nav className="app-nav" aria-label="Companion">
           <div className="desktop-inset">{[
-            { href: activeId || combatList || combatSheet || currentRoute.lookupFrom ? hash : libraryHref(libraryType), label: 'Sheets', icon: 'Library', active: !systemPage && !srd },
+            { href: sheetHref, label: 'Sheets', icon: 'Library', active: !systemPage && !srd && !combatList && !combatSheet },
+            { href: combatSheet && (srd || systemPage) ? hash : encounterHref, label: 'Combat', accessibleName: 'Combat Tracker', icon: 'Combat', active: !systemPage && !srd && (combatList || combatSheet) },
             { href: systemPage ? currentRoute.hash : currentRoute.lastReferencePage, label: 'Reference', icon: 'Search', active: !!systemPage },
             { href: srdHref, label: 'Rulebook', icon: 'Expertise', active: srd },
-          ].map(item => <a key={item.href} href={item.href} aria-current={item.active ? 'location' : undefined}>
+          ].map(item => <a key={item.href} href={item.href} aria-label={item.accessibleName} aria-current={item.active ? 'location' : undefined}>
             <SheetIcon name={item.icon} />{item.label}</a>)}</div>
         </nav>
       </header>
       {libraryTabs && <div className="section-band app-desk desktop-page">{libraryTabs}</div>}
       {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
-      <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
+      <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && ready && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
@@ -322,7 +328,7 @@ export function App() {
           </div>
         ) : !characters ? (
           <p role="status">Opening character library…</p>
-        ) : combatSheet ? (
+        ) : combatSheet || zoneSheet || zoneLibrary ? (
           <CombatTracker path={hash} library={characters} track={trackSave} />
         ) : active && canOpen ? (
           editing ? (
@@ -360,7 +366,7 @@ export function App() {
             : 'This character could not be found on this device.'}</p>
         ) : (
           <>
-            <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>Sheet Library</h1>
+            <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
             {combatList ? <CombatTracker path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
                 <NewCharacterForm key={libraryKey} type={libraryType} onSave={add} onCancel={localSheets ? () => {
