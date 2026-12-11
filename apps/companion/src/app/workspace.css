@@ -300,27 +300,27 @@ button:disabled {cursor:default;opacity:.56}
   .combat-add-actions .primary-button {flex:1}
 }
 .combat-count {display:flex;justify-content:space-between;border-bottom:2px solid var(--line);padding-block:.4rem}
-.combat-row {display:grid;grid-template-columns:minmax(8rem,1fr) repeat(2,minmax(8rem,12rem)) minmax(4rem,auto);align-items:center;gap:1rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
-.combat-row>div {min-width:0}
+.combat-row {display:grid;gap:.4rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.combat-identity {display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0}
 .combat-name {display:flex;min-width:0;align-items:center;gap:.4rem;min-height:44px;font:600 1.2rem/1.2 var(--serif);overflow-wrap:anywhere}
-.combat-identity {display:contents}
-.combat-name :is(img,.record-icon) {width:2.5rem;height:2.75rem}
-.combat-row-actions {display:flex;align-items:center;gap:.5rem;justify-self:end;grid-column:4;grid-row:1}
+.combat-name :is(img,.record-icon) {flex:none;width:2.5rem;height:2.75rem}
+.combat-row-actions {display:flex;flex:none;align-items:center;gap:.35rem}
 .combat-row small,.combat-status {color:var(--muted);font-size:.8rem}
-.combat-row .play-stepper {gap:2px}
-.combat-row .play-stepper input {min-width:0;padding-inline:0}
-@media(max-width:680px){
-  .combat-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .6rem}
-  .combat-identity {grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
-  .combat-row-actions {flex-direction:column;align-items:flex-end;gap:.15rem}
-  .combat-row>div {grid-row:2}
+.combat-resources {display:grid;grid-template-columns:repeat(2,minmax(0,10rem)) minmax(3rem,4.5rem);align-items:start;gap:.5rem}
+.combat-resources > * {min-width:0}
+.combat-resources .play-stepper {grid-template-columns:var(--step-width,2.5rem) minmax(0,1fr) var(--step-width,2.5rem);gap:2px}
+.combat-resources .play-stepper :is(input,button),.combat-position select {width:100%;min-width:0;height:44px;padding-inline:0}
+.combat-position {display:grid;gap:.3rem}
+.combat-position,.combat-resources .number-heading {line-height:1.25;font-weight:600}
+.combat-resources .number-heading {display:block;margin:0 0 .3rem}
+@container(max-width:26rem){
+  .combat-resources {--step-width:clamp(1.75rem,9cqi,2.25rem);grid-template-columns:repeat(2,minmax(0,1fr)) 3rem;gap:.35rem}
+  .combat-name :is(img,.record-icon) {width:2rem;height:2.25rem}
 }
 @media(max-width:410px){
   .app-desk .library-tabs {gap:.1rem;flex-wrap:nowrap}
   .app-desk .library-tabs a {min-width:0;gap:.2rem;padding-inline:.35rem;overflow-wrap:normal;text-align:center;justify-content:center}
-  .combat-row .play-stepper button {min-width:2.25rem;padding-inline:0}
 }
-.combat-row>div {align-self:start}
 .combat-row .play-stepper input {border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
 .combat-row small {display:block;margin-top:.2rem;font-size:.75rem;line-height:1.25}
 .combat-tracker .sheet-footer {justify-content:flex-end}

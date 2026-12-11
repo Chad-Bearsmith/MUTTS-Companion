@@ -11,8 +11,9 @@ type Target = { anchor: string | null; position: DropPosition }
 type Prompt = { action: 'add' | 'rename' | 'delete' | 'keep'; node?: LibraryNode }
 type Draft = { before: LibraryNode[]; nodes: LibraryNode[]; revisions: Map<string, number> }
 
-export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
+export function LibraryTree({ createButton, createForm, tab, sheets, folders, sheetActions, onSave, onDirtyChange, onOrganizingChange, locked }: {
   tab: string
+  createForm: ReactNode
   createButton: ReactNode
   sheetActions: (sheet: LibraryRecord) => ReactNode
   sheets: LibraryRecord[]
@@ -348,6 +349,7 @@ export function LibraryTree({ createButton, tab, sheets, folders, sheetActions, 
       </>}
     </div>
     </header>
+    {createForm}
     {prompt && !prompt.node && renderPrompt()}
     {!draft && nodes.some(node => node.kind === 'sheet') && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
       onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}

@@ -315,6 +315,13 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
+  const createForm = showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
+    <NewSheetForm key={libraryKey} label={libraryName} onSave={add} onCancel={localSheets ? () => {
+      setCreating(null)
+      newButton.current?.focus()
+    } : undefined} />
+  </section>
+
   const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !(combatList || combatSheet || zoneSheet) && (
     <nav className="system-nav library-tabs" aria-label="Sheet libraries">
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
@@ -406,13 +413,9 @@ export function App() {
           <>
             <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
             {combatList ? <CombatTracker onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
-              {showCreate && !organizing && <section className="library-create" id="create-sheet" aria-label={`New ${libraryName}`} inert={libraryWrite === 'restore'}>
-                <NewSheetForm key={libraryKey} label={libraryName} onSave={add} onCancel={localSheets ? () => {
-                  setCreating(null)
-                  newButton.current?.focus()
-                } : undefined} />
-              </section>}
+              {!localSheets && createForm}
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={zoneLibrary ? zones : characters} folders={folders}
+                createForm={localSheets > 0 && createForm}
                 createButton={localSheets > 0 && !organizing && <button type="button" ref={newButton} className="primary-button icon-button"
                   aria-controls="create-sheet" aria-expanded={showCreate} disabled={Boolean(libraryWrite)}
                   onClick={() => setCreating(showCreate ? null : libraryKey)}><SheetIcon name="Plus" />New</button>}

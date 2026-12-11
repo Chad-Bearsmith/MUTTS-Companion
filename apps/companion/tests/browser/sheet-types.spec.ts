@@ -123,6 +123,15 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(second.getByLabel('Damage Value', { exact: true })).toHaveValue('0')
   for (const width of [320, 1080]) {
     await page.setViewportSize({ width, height: 800 })
+    await expect(second.locator('.combat-name :is(img,.record-icon)')).toBeVisible()
+    const identity = await second.locator('.combat-identity').boundingBox()
+    const controls = await Promise.all(['Damage Value','Action Points','Zone for Watcher 2'].map(name =>
+      second.getByLabel(name, {exact:true}).boundingBox()))
+    for (const control of controls) {
+      expect(control!.y).toBeGreaterThanOrEqual(identity!.y + identity!.height)
+      expect(Math.abs(control!.y - controls[0]!.y)).toBeLessThan(2)
+    }
+    await second.screenshot({path:test.info().outputPath('participant-' + width + '.png')})
     const navBounds = await mainNav.getByRole('link').evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
     expect(new Set(navBounds).size).toBe(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
@@ -225,5 +234,28 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await expect(restored.getByRole('link', { name: 'Watcher', exact: true })).toBeVisible()
   } finally {
     await fresh.close()
+  }
+})
+
+test('New opens below the library toolbar and above search in each sheet library', async ({ page }) => {
+  for (const [route, kind] of [['/', 'Character'], ['/#/library/enemy', 'Enemy'], ['/#/library/environment', 'Environmental Zone']]) {
+    await page.goto(route)
+    await page.getByLabel(kind + ' Name', {exact:true}).fill('Placement Check')
+    await page.getByRole('button', {name:'Create', exact:true}).click()
+    await expect(page.getByRole('heading', {name:'Placement Check', exact:true})).toBeVisible()
+    await page.goto(route)
+    const library = page.getByRole('region', {name:'Your Library', exact:true})
+    await library.getByRole('button', {name:'New', exact:true}).click()
+    const form = library.getByRole('region', {name:'New ' + kind, exact:true})
+    for (const width of [320, 1080]) {
+      await page.setViewportSize({width,height:800})
+      const toolbar = await library.locator('.collection-head').boundingBox()
+      const panel = await form.boundingBox()
+      const search = await library.getByRole('searchbox').boundingBox()
+      expect(panel!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height - 1)
+      expect(search!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height - 1)
+    }
+    await form.getByRole('button', {name:'Cancel'}).click()
+    await expect(form).toBeHidden()
   }
 })
