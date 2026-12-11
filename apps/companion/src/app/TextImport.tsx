@@ -189,11 +189,11 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
       {file.source.length > 0 && <><label>Sheet Type<select value={file.type} disabled={busy} onChange={e => {
         const type = e.currentTarget.value
         if (type === '' || type === 'character' || type === 'enemy' || type === 'environment') setFiles(current => current.map(f => f.id === file.id
-          ? { ...f, type, zonePreview:type === 'environment' ? parseTextZones(f.source) : f.zonePreview } : f))
+          ? { ...f, type, zonePreview:type === 'environment' ? parseTextZones(f.source, f.zonePreview.zones) : f.zonePreview } : f))
       }}><option value="">Choose for this file</option><option value="character">Character</option><option value="enemy">Enemy</option><option value="environment">Environmental Zone</option></select></label>
         {file.type === 'environment' ? <>
           {file.zonePreview.zones.map(z => <div className="import-row" key={z.id}>
-            <input type="checkbox" aria-label={'Import ' + z.name} checked={!excluded.has(z.id)} onChange={e => {
+            <input type="checkbox" aria-label={'Import ' + z.name} disabled={busy} checked={!excluded.has(z.id)} onChange={e => {
               const checked=e.currentTarget.checked
               setExcluded(current=>{const next=new Set(current);if(checked)next.delete(z.id);else next.add(z.id);return next})
             }}/>
@@ -202,7 +202,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
           </div>)}
           <details><summary>Edit Zone Text</summary><label>Zone Text<textarea value={file.source.join('\n')} disabled={busy} onChange={e=>{
             const source=e.currentTarget.value.split('\n')
-            setFiles(current=>current.map(f=>f.id===file.id ? {...f,...preview(source,{}),zonePreview:parseTextZones(source)} : f))
+            setFiles(current=>current.map(f=>f.id===file.id ? {...f,...preview(source,{}),zonePreview:parseTextZones(source, f.zonePreview.zones)} : f))
           }}/></label></details>
         </> : file.sheets.map(draft => <div key={draft.id} className="import-row">
           <input type="checkbox" aria-label={'Import ' + draft.name} checked={!excluded.has(draft.id)} disabled={busy}

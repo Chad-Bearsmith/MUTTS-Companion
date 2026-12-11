@@ -50,7 +50,13 @@ function readCondition(label: string, magnitude: number, kind?: string) {
   return environmentalEffect(def.id, magnitude, variable, target)
 }
 
-export function parseTextZones(source: string[]) {
+export function parseTextZones(source: string[], previous: BackupZone[] = []) {
+  const priorIds = new Map<string, string[]>()
+  for (const zone of previous) {
+    const ids = priorIds.get(zone.name) ?? []
+    ids.push(zone.id)
+    priorIds.set(zone.name, ids)
+  }
   const zones: BackupZone[] = [], messages: string[] = []
   const starts: Record<string,number> = {}
   let zone: BackupZone | undefined, hasField = false
@@ -75,7 +81,7 @@ export function parseTextZones(source: string[]) {
         } else {
           if (/^(?:combat\s+zones?|magnitude|bane|boon|interactible)\b/i.test(part) || /^\s*[•*]/.test(line)) throw new Error('Unrecognized zone field: ' + part)
           finish()
-          zone = {id:crypto.randomUUID(),name:part,coverage:[],interactible:false,effects:[]}
+          zone = {id:priorIds.get(part)?.shift() ?? crypto.randomUUID(),name:part,coverage:[],interactible:false,effects:[]}
           starts[zone.id] = index
           zones.push(zone)
           hasField = false

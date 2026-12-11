@@ -18,6 +18,8 @@ test('TXT zone layouts preserve the title and distinguish coverage from conditio
   }
   assert.ok(parseTextZones(['Ground','Combat Zones: 26','Magnitude 10 [not a condition]']).messages.length === 2)
   assert.ok(parseTextZones(['Ground','Magnitude 10 [Boost X]']).messages.length)
+  const edited = parseTextZones([short.replace('10', '5'), '', ...ranked.split('\n')], zones)
+  assert.deepEqual(edited.zones.map(z => z.id), zones.map(z => z.id))
 })
 
 test('single zone exports strip encounter state and folder placement and retain source IDs', async () => {
