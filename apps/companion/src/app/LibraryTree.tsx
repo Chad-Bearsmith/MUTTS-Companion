@@ -345,7 +345,8 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
   }
 
   const hasSheets = nodes.some(node => node.kind === 'sheet')
-  const firstSheet = !hasSheets && !prompt && !draft
+const hasEntries = nodes.length > 0
+const firstSheet = !hasEntries && !prompt && !draft
   const sheetForm = <section className="library-create" id="create-sheet" aria-label={`New ${sheetLabel}`} inert={locked}>
     <LibraryCreateForm label={sheetLabel} onSave={onCreateSheet} onCancel={firstSheet ? undefined : cancelPrompt} />
   </section>
@@ -360,7 +361,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
         <ActionButton showLabel icon="SortAZ" label="Sort A–Z" disabled={busy} onClick={() => setDraft({ ...draft, nodes: sortLibraryNodes(draft.nodes) })} />
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft.before, draft.nodes, draft.revisions)}>Done</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { finishOrganizing(); setError('') }}>Cancel</button>
-      </> : <>
+      </> : hasEntries && <>
         <ActionButton showLabel icon="NewFolder" label="New Folder" disabled={busy} aria-expanded={prompt?.action === 'add' && !prompt.node}
           onClick={event => togglePrompt({ action: 'add' }, event.currentTarget)} />
         <button type="button" className="secondary-button" disabled={busy || !nodes.length} onClick={() => {
