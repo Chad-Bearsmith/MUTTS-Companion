@@ -281,7 +281,7 @@ button:disabled {cursor:default;opacity:.56}
 .import-reading p {margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .import-reading small {color:var(--muted)}
 
-.combat-tracker .page-heading {margin-block:1rem}
+.combat-tracker .page-heading:not(.tracker-header) {margin-block:1rem}
 .combat-tracker .page-heading h2 {margin:0;font:500 1.65rem/1.2 var(--serif)}
 .combat-tracker {container-type:inline-size}
 .combat-add {display:grid;grid-template-columns:minmax(0,1fr) 5rem auto;align-items:end;gap:10px;margin-bottom:1rem}
