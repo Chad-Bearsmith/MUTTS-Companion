@@ -1,7 +1,7 @@
 <aside aria-label="Persistent resources">
   <button type="button" data-summary class="rail-toggle" aria-expanded="false">{{summary}} ▾</button>
   <div class="rail"><h2>Resources</h2>
-    {{#each resources}}<section class="meter {{key}}"><h3><i data-icon="{{icon}}"></i>{{name}}</h3>
+    {{#each resources}}<section class="meter {{key}}" {{#if parentAP}}data-parent-ap-meter="{{signature}}"{{/if}}><h3><i data-icon="{{icon}}"></i>{{name}}</h3>
       <div class="count-line stepper">{{#if ../editable}}
         <button type="button" data-resource="{{key}}" data-delta="-1" {{#if parentAP}}data-parent-ap{{/if}} title="Decrease {{name}}" aria-label="Decrease {{name}}" {{#if atMinimum}}disabled{{/if}}>−</button>
         <label class="typed-resource"><input type="number" min="0" step="1" data-balance="{{key}}" aria-label="{{name}}" value="{{value}}" {{#if parentAP}}data-parent-ap{{/if}}>{{#if currency}} ¤{{/if}}</label>

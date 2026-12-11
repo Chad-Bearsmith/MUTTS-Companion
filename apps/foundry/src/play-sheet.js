@@ -85,7 +85,6 @@ export function bindPlaySheet(app,root){
           if(doc.type==='enemy'&&stored.play.wealth==null)throw new Error('This Enemy has no Wealth balance.')
           stored.play.wealth=n;await doc.update({'system.portable':JSON.stringify(stored)})
         }else await applyResource(target,key,n-current)
-        if(doc!==target)await app.render()
       }catch(error){globalThis.ui.notifications.error(error.message);await app.render()}
       finally{input.disabled=false}
     }

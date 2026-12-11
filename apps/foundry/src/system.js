@@ -71,6 +71,7 @@ class ActorModel extends PortableModel {
 
 Hooks.once('init', () => {
   registerSrd()
+  Hooks.on('updateActor', MuttsItemSheet.refreshParentAP)
   registerTokenBars()
   registerEnvironment()
   registerFitName()

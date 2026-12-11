@@ -16,7 +16,7 @@ import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import {spentSkill} from './spent-skill.js'
 import {transferDialog} from './reward-transfer.js'
 import {activeEntry,hasRule} from './declarations.js'
-import { entryCard, railView, skillList } from './sheet-model.js'
+import { entryCard, parentAPMeter, railView, skillList } from './sheet-model.js'
 import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, applyResource, conditionControls, recover } from './play.js'
@@ -35,6 +35,19 @@ function statistics(entry,backup) {
 }
 
 export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemSheetV2 {
+  // Foundry refreshes an Item sheet for Item updates. Its Parent AP card also reads the Actor.
+  static refreshParentAP(actor, changes) {
+    if (!changes.system && !changes.name && !Object.hasOwn(changes, 'system.portable')) return
+    let current
+    for (const app of globalThis.foundry.applications.instances.values()) {
+      if (!(app instanceof MuttsItemSheet) || !app.rendered || app.document.actor?.uuid !== actor.uuid) continue
+      const meter = app.element.querySelector('[data-parent-ap-meter]')
+      if (!meter) continue
+      current ??= parentAPMeter(actor, gameplayBackup(actor).characters[0])
+      if (meter.dataset.parentApMeter !== current.signature) void app.render()
+    }
+  }
+
   static DEFAULT_OPTIONS = { classes:['mutts-actor','mutts-item'],tag:'div',position:{width:660,height:480},window:{resizable:true} }
   page = null
   original = null
@@ -234,7 +247,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           control.disabled = true
           const parent = 'parentAp' in data
           await applyResource(parent ? item.actor : item,data.resource,Number(data.delta))
-          if (parent) await this.render()
         }
         if ('recover' in data) await recover(item)
       } catch (error) { globalThis.ui.notifications.error(error.message) }
