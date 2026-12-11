@@ -38,9 +38,9 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
       </div>
     </header>
     <div><PlayNumber label="Damage Value" shortLabel="Damage" value={root.damage} disabled={busy || !change} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
-      onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
+      onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small role="note" aria-label={'Defeat Threshold ' + (thresholds.defeat ?? '—')}><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
     <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || busy || !change} onChange={n => adjust('ap', () => n)}
-      onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
+      onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
      {zone && <label className="combat-position">Zone
       <select aria-label={'Zone for ' + row.name} value={zone.position ?? ''} disabled={busy || !zone.move}
         onChange={event => void zone.move?.(Number(event.target.value) || undefined).catch(() => {})}>
