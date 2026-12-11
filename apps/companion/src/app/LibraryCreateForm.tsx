@@ -37,7 +37,7 @@ export function LibraryCreateForm({ label, onSave, onCancel, folder = false }: {
 
   return (
     <form aria-label={`New ${label}`} data-update-pending={name || saving ? true : undefined} onSubmit={submit} aria-busy={saving} className="name-form">
-      <h2>{opened ? `New ${label}` : `Create Your First ${label}`}</h2>
+      <h2>{opened ? `New ${label}` : `Create ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label}`}</h2>
       <label htmlFor={fieldId}>{label} Name</label>
       <div className="name-fields">
         <input
