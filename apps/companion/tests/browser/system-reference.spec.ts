@@ -485,7 +485,7 @@ test('old Quick Rules bookmarks open Reference and SRD keeps the sheet destinati
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await page.getByLabel('Character Name', { exact: true }).fill('Reader')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   const details = page.url()
   await page.getByRole('link', { name: 'Rulebook', exact: true }).click()
   await expect(page.getByRole('main', { name: 'Rulebook' }).getByRole('heading', { name: 'Modular Universal Tag-based Tabletop System' })).toBeVisible()

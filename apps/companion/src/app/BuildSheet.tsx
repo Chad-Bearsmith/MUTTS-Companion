@@ -3,6 +3,9 @@ import { SheetIcon } from './SheetIcon'
 import { confirmAction } from './confirm-action'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
 import { pendingImprovements } from '../library/session-improvement'
+import { Downtime } from './Downtime'
+import { getCharacter, sheetIdentity, withIdentity } from '../storage/characters'
+import type { SheetIdentity } from '../storage/characters'
 import { PlaySheet } from './PlaySheet'
 import { CleanupButton } from './PlayControls'
 import type { SessionChange } from '../library/session-improvement'
@@ -401,12 +404,13 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
   )
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onFinish, onSave, onDiscard, onNavigate, onDirtyChange, enemyAction }: {
+export function BuildSheet({ character, independentId, path, entryId, onIdentity, onFinish, onSave, onDiscard, onNavigate, onDirtyChange, enemyAction }: {
   character: Character
   independentId?: string
   path?: string
   entryId?: string
   enemyAction?: ReactNode
+  onIdentity: (original: SheetIdentity, draft: SheetIdentity, revision?: number) => Promise<Character>
   onFinish: (base: Character, change: SessionChange) => Promise<Character>
   onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<Character>
   onDiscard: (record: Character) => Promise<Character | undefined>
@@ -517,6 +521,26 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
     setOriginal(savedSheet)
     setSheet(savedSheet)
     setDraftPlay(saved.play)
+  }
+
+  async function editIdentity(before: SheetIdentity, next: SheetIdentity) {
+    // Commit only the header fields. Rebase the unsaved Build on the new revision.
+    setSaving(true)
+    try {
+      const saved = await onIdentity(before, next, dirty ? base.revision : undefined)
+      if (!dirty) return restoreSaved(saved)
+      const identity = sheetIdentity(saved, independentId)!
+      setBase(saved)
+      setOriginal(saved.sheet ?? emptySheet())
+      setSheet(current => withIdentity(current, independentId, {...identity, description: before.description}))
+    } catch (cause) {
+      if (dirty && cause instanceof CharacterChangedError) reportSaveError(cause, '')
+      else if (cause instanceof CharacterChangedError) {
+        const latest = await getCharacter(base.id)
+        if (latest) restoreSaved(latest)
+      }
+      throw cause
+    } finally { setSaving(false) }
   }
 
   async function save(destination?: string) {
@@ -695,12 +719,18 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
         <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
           ['character:profile', 'enemy', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
-        cleanup: !enemy && (!independent || marks.length > 0) && <section className="panel sheet-fields" aria-labelledby="build-session">
+        cleanup: !enemy && (!independent || marks.length > 0) && <><section className="panel sheet-fields" aria-labelledby="build-session">
           <header className="ledger-head"><h2 id="build-session">Improvements</h2>
             {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
           </header>
           {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
-        </section>,
+        </section>
+          {!independent && !focusedKind && <Downtime name={base.name} sheet={original} play={base.play ?? emptyPlay()}
+            revision={base.revision} onChange={async (change, revision) => {
+              if (revision !== base.revision) throw new Error('This sheet changed. Review downtime again.')
+              await finish((sheet, play) => ({sheet, play:change(play)}))
+            }} />}
+        </>,
         enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
         'character:profile': (nativeFields) => !independent && !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
@@ -788,6 +818,14 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
           </fieldset>
         </section>,
         }} />
+        {!focusedKind && <details className="panel build-description">
+          <summary>Description</summary>
+          <textarea aria-label="Description" value={independent?.description ?? sheet.description}
+            onChange={event => {
+              const description = event.target.value
+              setSheet(independent ? {...sheet, skills:updateEntry(sheet.skills, {...independent,description})} : {...sheet,description})
+            }} />
+        </details>}
       </fieldset>
       <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small role="status">{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
         <button className="primary-button" disabled={!dirty || saving || conflict}>{saving ? 'Saving…' : 'Save Sheet'}</button>
@@ -800,7 +838,7 @@ export function BuildSheet({ character, independentId, path, entryId, onFinish, 
   )
   const content = !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
-    enemyAction={enemyAction} onEndScene={finish}
+    onIdentity={editIdentity} enemyAction={enemyAction} onEndScene={finish}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>
   return <NumberDraftReset.Provider value={discardCount}>{content}</NumberDraftReset.Provider>
 }

@@ -45,7 +45,7 @@ test('discard restores the latest saved values in the current Build section', as
   await expect(wealth).toHaveValue('0')
   await expect(save).toBeDisabled()
 
-  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })

@@ -1,0 +1,6 @@
+<span class="overline">{{kind}}</span>
+{{#if editable}}
+  <h1><button type="button" data-rename title="Rename {{kind}}"><mutts-fit-name>{{name}}</mutts-fit-name><i data-icon="build"></i></button></h1>
+  <input type="text" aria-label="{{kind}} Name" data-identity-field="name" hidden>
+{{else}}<h1><mutts-fit-name>{{name}}</mutts-fit-name></h1>{{/if}}
+<small data-identity-status role="status"></small>

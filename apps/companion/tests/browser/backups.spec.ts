@@ -143,9 +143,9 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('checkbox', { name: 'Replace saved character Saved name' }).check()
   const otherTab = await context.newPage()
   await otherTab.goto(savedUrl)
-  await otherTab.getByRole('link', { name: 'Details', exact: true }).click()
+  await otherTab.locator('.identity-rename').click()
   await otherTab.getByRole('textbox', { name: 'Character Name' }).fill('Newer saved name')
-  await otherTab.getByRole('button', { name: 'Save Identity' }).click()
+  await otherTab.getByLabel('Character Name').press('Enter')
   await expect(otherTab.getByRole('heading', { name: 'Newer saved name' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()

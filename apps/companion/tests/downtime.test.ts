@@ -1,3 +1,4 @@
+import { isPlayState } from '@mutts/core/domain/play-validation'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptySheet } from '@mutts/core/domain/sheet'
@@ -61,4 +62,18 @@ test('Rest clears temporary and Flaw-sourced Fatigue before Health, including at
   assert.equal(result.rows[0].damage, 0)
   assert.deepEqual(result.projected.root.effects.map(effect => [effect.source, effect.current, effect.baseline]), [['Tired', 0, 5]])
   assert.equal(result.projected.notes, saved.notes)
+})
+
+test('R25 missed Intervals keep one portable Fatigue source through Build and exchange', () => {
+  const sheet = emptySheet()
+  const once = downtimePlan(sheet, emptyPlay(), 'Owner', false).projected
+  assert.ok(isPlayState(once, sheet))
+  const twice = downtimePlan(sheet, once, 'Owner', false).projected
+  assert.equal(twice.root.effects.length, 1)
+  assert.equal(twice.root.effects[0].id, once.root.effects[0].id)
+  assert.ok(isPlayState(twice, sheet))
+  once.root.effects[0].id = 'downtime:missed-rest:character'
+  const repaired = downtimePlan(sheet, once, 'Owner', false).projected
+  assert.ok(isPlayState(repaired, sheet))
+  assert.equal(repaired.root.effects[0].baseline, 20)
 })

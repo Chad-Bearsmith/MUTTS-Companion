@@ -15,9 +15,12 @@ function isFatigue(effect: Effect) {
 }
 
 // Resting and Going Without Rest, designer decisions R25 and R29.
-function intervalEffects(state: EntityPlay, id: string) {
-  const prior = state.effects.find(e => isFatigue(e) && e.static && !e.automatic && (e.id === id || e.source === missedRest))
-  const receipt = applyIncomingModifiers({ id: prior?.id ?? id, kind: 'Bane', name: 'Fatigue', source: missedRest,
+function intervalEffects(state: EntityPlay, legacyId: string) {
+  const prior = state.effects.find(e => isFatigue(e) && e.static && !e.automatic && (e.id === legacyId || e.source === missedRest))
+  // Manual effects require UUIDs for Build saves and exchange. Repair the old
+  // synthetic identifier when the player records the next missed Interval.
+  const id = prior && prior.id !== legacyId ? prior.id : crypto.randomUUID()
+  const receipt = applyIncomingModifiers({ id, kind: 'Bane', name: 'Fatigue', source: missedRest,
     active: true, static: true, current: 10, baseline: 10, catalog: { ...conditionPin, definitionId: fatigueId } }, state.effects)
   const modifier = (definition: string) => groupMagnitude(state.effects.filter(e => isEffectActive(e) && conditionId(e, conditionCatalogKey) === definition))
   const gain = Math.max(0, receipt.current + modifier('condition.bane.amplify-fatigue') - modifier('condition.boon.reduce-fatigue'))

@@ -7,17 +7,70 @@ export class IdentityEditor {
 
   constructor(sheet){this.sheet=sheet}
 
+  // Keep the uncommitted name separate from the Description debounce. Escape
+  // must still cancel after a background document refresh or Description save.
+  bindName(root,input){
+    const rename=root.querySelector('[data-rename]')
+    rename.onclick=()=>{
+      this.editing={base:this.sheet.document.name,text:this.sheet.document.name,...this.pending.get('name')}
+      rename.hidden=true
+      input.hidden=false
+      input.value=this.editing.text
+      input.focus()
+      input.select()
+    }
+    if(this.editing){
+      rename.hidden=true
+      input.hidden=false
+      input.value=this.editing.text
+    }
+    input.oninput=()=>{this.editing.text=input.value}
+    input.onkeydown=event=>{
+      if(event.isComposing || !['Enter','Escape'].includes(event.key))return
+      event.preventDefault()
+      event.stopPropagation()
+      if(event.key==='Escape'){
+        this.editing=null
+        this.pending.delete('name')
+        if(!this.pending.size)this.show('')
+      }
+      input.blur()
+    }
+    input.onblur=()=>{
+      if(!input.isConnected || this.root!==root)return
+      const draft=this.editing
+      this.editing=null
+      input.hidden=true
+      rename.hidden=false
+      if(!draft)return
+      const text=input.value.trim()
+      if(!text || text===this.sheet.document.name){
+        this.pending.delete('name')
+        if(!this.pending.size)this.show('')
+        return
+      }
+      this.pending.set('name',{base:draft.remote??draft.base,text})
+      this.show('Saving…')
+      this.flush()
+    }
+  }
+
   bind(root){
+    this.root=root
     const doc=this.sheet.document
-    const stored=JSON.parse(doc.system.portable)
+    const stored=doc.type==='environment'?{}:JSON.parse(doc.system.portable)
     this.status=root.querySelector('[data-identity-status]')
-    this.status.textContent=this.message
+    this.show(this.message)
     for(const input of root.querySelectorAll('[data-identity-field]')){
       const key=input.dataset.identityField
       const current=key==='name'?doc.name:(stored.sheet??stored.entry).description
       input.defaultValue=current
       input.value=this.pending.get(key)?.text??current
       input.disabled=!this.sheet.isEditable
+      if(key==='name'){
+        this.bindName(root,input)
+        continue
+      }
       input.oninput=()=>{
         const draft=this.pending.get(key)
         this.pending.set(key,{base:draft?.remote??draft?.base??input.defaultValue,text:input.value})
@@ -31,7 +84,7 @@ export class IdentityEditor {
 
   show(message){
     this.message=message
-    if(this.status)this.status.textContent=message
+    if(this.status)this.status.textContent=message==='Saved'?'':message
   }
 
   flush(){
@@ -45,7 +98,7 @@ export class IdentityEditor {
     if(!this.pending.size)return
     const doc=this.sheet.document
     if(!this.sheet.isEditable || !doc.isOwner)throw new Error('Read-only · changes were not saved.')
-    const stored=JSON.parse(doc.system.portable),identity=stored.sheet??stored.entry
+    const stored=doc.type==='environment'?{}:JSON.parse(doc.system.portable),identity=stored.sheet??stored.entry
     const changes={},accepted=[]
     let warning=''
     for(const [key,draft] of this.pending){
@@ -76,7 +129,7 @@ export class IdentityEditor {
     }
     for(const {key,draft,value} of accepted){
       const latest=this.pending.get(key)
-      const input=this.status?.closest('.detail-card')?.querySelector('[data-identity-field="'+key+'"]')
+      const input=this.root?.querySelector('[data-identity-field="'+key+'"]')
       if(input?.defaultValue===draft.base)input.defaultValue=value
       if(latest===draft)this.pending.delete(key)
       else if(latest)latest.base=value

@@ -2,7 +2,8 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import { SkillUse } from './SkillUse'
 import type { ChangePlay } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
-import { Downtime } from './Downtime'
+import { IdentityEditor } from './IdentityEditor'
+import type { SheetIdentity } from '../storage/characters'
 import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
@@ -140,11 +141,11 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, path, screen, children, identityEditor, heading, onEndScene, temporary = false, enemyAction }: {
+export function PlaySheet({ character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, temporary = false, enemyAction }: {
   path?: string
   screen?: string
   children?: ReactNode
-  identityEditor?: ReactNode
+  onIdentity?: (original: SheetIdentity, draft: SheetIdentity) => Promise<void>
   temporary?: boolean
   enemyAction?: ReactNode
   heading?: string
@@ -207,11 +208,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const edit: EditEntity = (action) => save((current) => editEntity(current, independent?.id, action))
   const editParent: EditEntity = (action) => save((current) => editEntity(current, undefined, action))
 
-  const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', ...(temporary ? [] : ['Build', 'Details'])]
+  const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', ...(temporary ? [] : ['Build'])]
   const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
-    : tab === 'Build' || tab === 'Details' ? sheetKind + ' ' + tab : tab
+    : tab === 'Build' ? sheetKind + ' ' + tab : tab
   const conditions = { canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
@@ -318,13 +319,6 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   }
 
   const standard: ComponentProps<typeof SheetLayoutView>['standard'] = {
-      art: (nativeFields) => (art || description || nativeFields) && <section className="panel sheet-fields" aria-label="Art and description">
-        <NativeFields section="art" mode="play" settings={nativeFields} views={{
-          art: (label) => art && <img className="character-art" src={art} alt={label ?? `Art for ${independent?.name ?? character.name}`} />,
-          'art-divider': () => art && description && <hr className="portrait-divider" />,
-          description: (label) => description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{description}</p></>,
-        }} defaults={(draw) => <>{draw('art')}{draw('art-divider')}{draw('description')}</>} />
-      </section>,
       universal: (nativeFields) => <section className="sheet-fields sheet-grid compact-play-grid universal-strip" aria-label="Universal Skills"><NativeFields section="universal" mode="play" settings={nativeFields} views={{
         health: (label) => <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
@@ -355,13 +349,13 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const draw = (sections: ComponentProps<typeof SheetLayoutView>['sections']) =>
     <SheetLayoutView sections={sections} lists={lists} standard={standard} />
   const visible: ComponentProps<typeof SheetLayoutView>['sections'] =
-    tab === 'Effects' ? ['banes', 'boons'] : tab === 'Details' ? (identityEditor ? [] : ['art']) :
+    tab === 'Effects' ? ['banes', 'boons'] :
     tab === 'Flaws' ? ['flaws'] : ['skills']
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
     <header className="sheet-identity">
-      {art && <img src={art} alt="" />}
-      <div><small>{independent ? 'Independent Skill' : temporary ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') : sheetTypeName(sheet.sheetType)}</small>
-        <h1 ref={titleRef} tabIndex={-1} >{independent?.name ?? character.name}</h1>
+      <IdentityEditor kind={temporary && !independent ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') :
+        independent ? 'Independent Skill' : sheetKind} value={{name: independent?.name ?? character.name, art, description}}
+        titleRef={titleRef} update={onIdentity}>
         {independent && <span className="tag-chips">
   <small className="function-tag">[Independent]</small>
   {independentTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
@@ -373,7 +367,7 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
-      </div>
+      </IdentityEditor>
       {draw(['universal'])}
     </header>
     {independent && entity?.autonomousOverride !== undefined && !independent.tags.some(t=>t.reference?.definitionId==='independent.autonomous-n') && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
@@ -382,13 +376,11 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
     <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>
-    {tab === 'Details' && identityEditor}
     {children ?? draw(visible)}
     {tab === 'Effects' && <>
       <ContextualTotal skill={healthSkill} base={healthBase} state={state} label="Health modifier context" />
       {!independent && <ContextualTotal skill={staminaSkill} base={enemy && state.defeated ? null : staminaBase}
         state={state} label="Stamina modifier context" />}
     </>}
-    {tab === 'Details' && !independent && !enemy && <Downtime key={character.id} name={character.name} sheet={sheet} play={play} revision={character.revision} onChange={onChange} />}
   </section>
 }

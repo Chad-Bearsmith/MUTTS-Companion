@@ -145,5 +145,5 @@ export function actorView(actor, editable) {
   const budget = enemy ? enemyBudget(sheet) : characterBudget(sheet)
   return {record,rollInputs,cards,budget,name:actor.name,portrait:actor.getFlag?.('mutts','importedPortrait')!==undefined ? actor.img : sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
     profile:enemy ? [sheet.enemyProfile?.tier,sheet.enemyProfile?.threat].filter(Boolean).join(' · ') : sheet.creationPackage,
-    editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build','Details'],...railView(actor,record,state)}
+    editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build'],...railView(actor,record,state)}
 }

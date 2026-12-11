@@ -1,6 +1,6 @@
 .mutts-desk .art-button {position:relative;padding:0;border:0;background:var(--panel);flex:none;border-radius:7px}
 :where(.mutts-desk,.mutts-prompt) .art-button .portrait {display:block}
-.mutts-desk .art-button .initials:not(:empty){display:grid;place-items:center;width:70px;height:74px;font:36px Georgia,serif}
+.mutts-desk .art-button .initials:not(:empty){display:grid;place-items:center}
 :where(.mutts-desk,.mutts-prompt) .art-pencil {position:absolute;bottom:3px;right:3px;display:grid;place-items:center;width:21px;height:21px;background:var(--paper);color:var(--accent);border:1px solid var(--line);border-radius:50%;font-size:15px}
 .mutts-desk .typed-resource {display:flex;align-items:center;gap:3px;margin:0;min-width:0;font:500 25px/1.2 var(--serif)}
 .mutts-desk .typed-resource input {width:4.1ch;min-width:50px;max-width:100%;font:500 28px/1.15 var(--serif);padding:1px 3px;border-color:transparent;border-bottom-color:var(--line);border-radius:3px;background:transparent;appearance:textfield}
@@ -29,12 +29,9 @@
 :where(.mutts-desk,.mutts-prompt) .source-value {font:600 19px var(--serif)}
 .mutts-desk .icon-btn {width:28px;height:28px;padding:4px}
 :where(.mutts-desk,.mutts-prompt) .detail-card {margin-bottom:10px;padding:12px 14px}
-:where(.mutts-desk,.mutts-prompt) .detail-card label {margin:12px 0}
-:where(.mutts-desk,.mutts-prompt) .detail-card textarea {display:block;min-height:70px}
-:where(.mutts-desk,.mutts-prompt) .identity-fields {display:flex;gap:12px;align-items:center}
-:where(.mutts-desk,.mutts-prompt) .identity-fields label {flex:1}
-.mutts-desk .detail-art {width:48px;height:50px;overflow:hidden;padding:0}
-:where(.mutts-desk,.mutts-prompt) .detail-art img {width:100%;height:100%;object-fit:cover}
+.mutts-desk .build-footer {margin-top:10px}
+.mutts-desk .build-description summary {cursor:pointer;font-weight:700;font-size:15px}
+.mutts-desk .build-description textarea {display:block;width:100%;min-height:90px;resize:vertical;margin-top:10px}
 .mutts-desk .detail-footer,.mutts-desk .detail-exchange {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .mutts-desk .detail-footer {margin:6px 0 14px}
 .mutts-desk [data-identity-status]:empty {display:none}
@@ -51,8 +48,8 @@
 @container(max-width:660px){.mutts-desk .effect-card>summary{padding:8px;gap:6px}.mutts-desk .section-head{flex-wrap:wrap}.mutts-desk .effect-card .emblem{width:27px;height:27px}.mutts-desk .detail-card{padding:10px}}
 .mutts-desk .rail .meter {padding:9px 12px}
 .mutts-desk .rail .conditions {padding-top:12px}
-.mutts-desk .details-form :is(input,textarea,select) {font-size:14px;font-weight:400;line-height:1.42}
-.mutts-desk :is(.typed-resource,.details-form) :is(input,textarea) {box-shadow:none}
+.mutts-desk .build-footer :is(input,textarea,select) {font-size:14px;font-weight:400;line-height:1.42}
+.mutts-desk :is(.typed-resource,.build-footer) :is(input,textarea) {box-shadow:none}
 .mutts-desk .sheet-tabs button:focus:not(:focus-visible) {outline:none}
 .mutts-chat .ap-effect {display:grid;gap:5px}
 .mutts-chat .mc-effect .source-title {display:flex;justify-content:space-between;gap:8px}

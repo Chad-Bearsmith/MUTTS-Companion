@@ -14,9 +14,9 @@ async function create(page: Page, name: string) {
 }
 
 async function rename(page: Page, name: string) {
-  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  await page.locator('.identity-rename').click()
   await page.getByRole('textbox', { name: 'Character Name' }).fill(name)
-  await page.getByRole('button', { name: 'Save Identity' }).click()
+  await page.getByLabel('Character Name').press('Enter')
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 }
@@ -96,9 +96,9 @@ test('a stale rename preserves the newer record and keeps the unsaved draft', as
   await expect(staleTab.getByRole('heading', { name: 'Rowan', exact: true })).toBeVisible()
 
   await rename(page, 'Rowan Vale')
-  await staleTab.getByRole('link', { name: 'Details', exact: true }).click()
+  await staleTab.locator('.identity-rename').click()
   await staleTab.getByRole('textbox', { name: 'Character Name' }).fill('Rowan Moss')
-  await staleTab.getByRole('button', { name: 'Save Identity' }).click()
+  await staleTab.getByLabel('Character Name').press('Enter')
   await expect(staleTab.getByRole('alert')).toContainText('changed in another tab')
   await expect(staleTab.getByRole('textbox', { name: 'Character Name' })).toHaveValue('Rowan Moss')
   await staleTab.getByRole('button', { name: 'Discard Changes' }).click()

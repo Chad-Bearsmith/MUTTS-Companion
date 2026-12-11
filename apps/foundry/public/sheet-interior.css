@@ -25,7 +25,7 @@
   :focus-visible {outline:3px solid var(--metal);outline-offset:2px}
   svg {width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
   .identity {display:flex;gap:18px;align-items:center;padding:22px 28px;flex:none}
-  .portrait {width:83px;height:88px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+  .portrait {object-fit:cover}
   .overline,.group-head h3,.stat-label,.source-label {font-size:10px;line-height:1.4;text-transform:uppercase;font-weight:750;letter-spacing:.12em}
   .byline {flex:1;min-width:0}
   .byline .overline {color:var(--accent)}
@@ -148,7 +148,6 @@
 }
 @container (max-width:660px) {
   .mutts-desk, .mutts-prompt {
-    .portrait {width:48px;height:58px}
     .identity {gap:8px;padding:12px}
     h1 {font-size:28px}
     .byline p {font-size:10px}

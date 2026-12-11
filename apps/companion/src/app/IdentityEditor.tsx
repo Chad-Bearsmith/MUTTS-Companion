@@ -1,65 +1,108 @@
-import { useEffect, useState } from 'react'
-import { PortraitField } from './PortraitField'
-import type { SheetIdentity } from '../storage/characters'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode, Ref } from 'react'
+import { readPortrait } from './read-portrait'
+import { SheetIcon } from './SheetIcon'
+import { SheetThumbnail } from './SheetThumbnail'
 
-export function IdentityEditor({ identity, sheetType, onSave, onDirtyChange }: {
-  identity: SheetIdentity
-  sheetType: string
-  onSave: (base: SheetIdentity, draft: SheetIdentity) => Promise<void>
-  onDirtyChange: (dirty: boolean) => void
-}) {
-  const [edit, setEdit] = useState<{ base: SheetIdentity; draft: SheetIdentity } | null>(null)
-  const [loading, setLoading] = useState(false)
+type Identity = { name: string; art?: string }
+type Props<T extends Identity> = {
+  kind: string
+  value: T
+  update?: (base: T, next: T) => Promise<void>
+  busy?: boolean
+  titleRef?: Ref<HTMLHeadingElement>
+  children?: ReactNode
+}
+
+export function IdentityEditor<T extends Identity>({kind, value, update, busy, titleRef, children}: Props<T>) {
+  const [rename, setRename] = useState<T | null>(null)
+  const [portrait, setPortrait] = useState<T | null>(null)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const draft = edit?.draft ?? identity
-  const pending = Boolean(edit) || loading || saving
-  useEffect(() => {
-    onDirtyChange(pending)
-    if (!pending) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => { onDirtyChange(false); window.removeEventListener('beforeunload', warn) }
-  }, [pending, onDirtyChange])
+  const [error, report] = useState('')
+  const thumbnail = <SheetThumbnail name={value.name} art={value.art} />
 
-  function change(patch: Partial<SheetIdentity>) {
-    setMessage('')
-    setError('')
-    setEdit(previous => {
-      const base = previous?.base ?? identity
-      const draft = { ...(previous?.draft ?? identity), ...patch }
-      return draft.name === base.name && draft.description === base.description && draft.art === base.art ? null : { base, draft }
-    })
-  }
-
-  async function save() {
-    if (!edit || loading || saving) return
+  async function save(base: T, change: Partial<Identity>) {
+    if (!update || saving) return false
     setSaving(true)
-    setError('')
+    report('')
     try {
-      await onSave(edit.base, edit.draft)
-      setEdit(null)
-      setMessage('Identity saved on this device.')
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not save the identity. Try again.')
+      const next = {...base, ...change}
+      if (!next.art) delete next.art
+      await update(base, next)
+      return true
+    } catch (cause) {
+      report(cause instanceof Error ? cause.message : 'Could not save these changes.')
+      return false
     } finally { setSaving(false) }
   }
 
-  return <form className="panel identity-editor" aria-label="Identity" onSubmit={event => { event.preventDefault(); void save() }}>
-    <h3>Identity</h3>
-    <fieldset disabled={saving}>
-      <PortraitField art={draft.art} alt={'Art for ' + identity.name} label="Choose Portrait" onChange={art => change({ art })} onLoading={setLoading} />
-      <div className="identity-writing">
-        <label>{sheetType} Name<input required value={draft.name} onChange={event => change({ name: event.target.value })} /></label>
-        <label>Description<textarea value={draft.description} onChange={event => change({ description: event.target.value })} /></label>
-      </div>
+  function cancel() { setRename(null); report('') }
+  return <>
+    {update ? <button type="button" className="sheet-portrait" aria-label="Edit Portrait" title="Edit Portrait"
+      disabled={busy || saving} onClick={() => { report(''); setPortrait(value) }}>
+      {thumbnail}<span className="identity-pencil"><SheetIcon name="Build" /></span>
+    </button> : <span className="sheet-portrait">{thumbnail}</span>}
+    <div className="sheet-byline">
+      <small>{kind}</small>
+      {update && rename ?
+        <input autoFocus className="identity-name" aria-label={kind + ' Name'} defaultValue={rename.name}
+          readOnly={saving} onFocus={event => event.currentTarget.select()}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'Escape') event.currentTarget.value = rename.name
+            if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); event.currentTarget.blur() }
+          }}
+          onBlur={async event => {
+            const name = event.currentTarget.value.trim()
+            if (!name || name === rename.name) return cancel()
+            if (await save(rename, {name})) setRename(null)
+          }} /> :
+        <h1 ref={titleRef} tabIndex={-1}>{update ? <button type="button" className="identity-rename"
+          title={'Rename ' + kind} disabled={busy || saving}
+          onClick={() => setRename(value)}><span>{value.name}</span><SheetIcon name="Build" /></button> : value.name}</h1>}
+      {error && !portrait && <p role="alert">{error} <button type="button" className="secondary-button"
+        onMouseDown={e => e.preventDefault()} onClick={cancel}>Discard Changes</button></p>}
+      {children}
+    </div>
+    {update && portrait && <PortraitDialog kind={kind} value={portrait} saving={saving} error={error}
+      save={change => save(portrait, change)} close={() => {setPortrait(null); report('')}} />}
+  </>
+}
+
+function PortraitDialog({ value, kind, saving, save, error, close }: {
+  value: Identity; kind: string; saving: boolean; error: string
+  save: (change: Partial<Identity>) => Promise<boolean>; close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const [art, setArt] = useState(value.art)
+  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog className="portrait-dialog" aria-labelledby="portrait-dialog-title" ref={dialog} onClose={close}>
+    <h2 id="portrait-dialog-title">{kind} Portrait</h2>
+    <fieldset disabled={loading || saving}>
+      <SheetThumbnail name={value.name} art={art} />
+      <input type="file" hidden ref={file} aria-label="Portrait File" accept="image/png,image/jpeg,image/webp,image/gif"
+        onChange={async event => {
+          const selected = event.target.files?.[0]
+          event.target.value = ''
+          if (!selected) return
+          setLoading(true)
+          setMessage('')
+          try { setArt(await readPortrait(selected)) }
+          catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not read this image.') }
+          finally { setLoading(false) }
+        }} />
+      <button className="secondary-button" onClick={() => file.current?.click()}>Choose Image</button>
+      <button className="secondary-button" disabled={!art} onClick={() => { setMessage(''); setArt(undefined) }}>Remove Portrait</button>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
-    {edit && <div className="identity-actions">
-      <button type="submit" className="primary-button" disabled={loading || saving}>{saving ? 'Saving…' : 'Save Identity'}</button>
-      <button type="button" className="secondary-button" disabled={loading || saving} onClick={() => { setEdit(null); setError(''); setMessage('') }}>Discard Changes</button>
-    </div>}
-    {message && <small role="status">{message}</small>}
-  </form>
+    {(message || error) && <p role="alert">{message || error}</p>}
+    <footer>
+      <button className="secondary-button" onClick={() => dialog.current?.close()}>Cancel</button>
+      <button className="primary-button" disabled={loading || saving || art === value.art} onClick={async () => {
+        if (await save({art})) dialog.current?.close()
+      }}>Apply Portrait</button>
+    </footer>
+  </dialog>
 }

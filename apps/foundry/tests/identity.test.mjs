@@ -9,11 +9,20 @@ function setup(){
       if(change['system.portable'])this.system.portable=change['system.portable']
     }}
   const editor=new IdentityEditor({document:doc,isEditable:true})
-  const status={closest:()=>null}
+  const status={},rename={}
   const inputs=['name','description'].map(key=>({dataset:{identityField:key}}))
-  editor.bind({querySelector:()=>status,querySelectorAll:()=>inputs})
-  function edit(index,text){const input=inputs[index];input.value=text;input.oninput()}
-  return {doc,editor,edit}
+  inputs[0].isConnected=true
+  inputs[0].focus=inputs[0].select=()=>{}
+  inputs[0].blur=()=>inputs[0].onblur()
+  editor.bind({querySelector:key=>key==='[data-rename]'?rename:status,querySelectorAll:()=>inputs})
+  function edit(index,text){
+    const input=inputs[index]
+    if(!index)rename.onclick()
+    input.value=text
+    input.oninput()
+    if(!index)input.blur()
+  }
+  return {doc,editor,edit,rename,name:inputs[0]}
 }
 
 test('Identity autosave rebases typing during a pending document write and keeps unrelated play data',async()=>{
@@ -47,4 +56,18 @@ test('Identity autosave preserves a concurrent change until the user revises the
   edit(0,'Reviewed name')
   await editor.flush()
   assert.equal(doc.name,'Reviewed name')
+})
+
+test('a pending header rename can be cancelled while Description autosaves',async()=>{
+  const {editor,doc,edit,rename,name}=setup()
+  rename.onclick()
+  name.value='Draft'
+  name.oninput()
+  edit(1,'Saved description')
+  await editor.flush()
+  name.onkeydown({key:'Escape',preventDefault(){},stopPropagation(){}})
+  await editor.finish()
+  assert.equal(doc.name,'Mara')
+  assert.equal(JSON.parse(doc.system.portable).sheet.description,'Saved description')
+  assert.equal(name.hidden,true)
 })

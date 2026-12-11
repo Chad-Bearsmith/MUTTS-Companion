@@ -1,0 +1,20 @@
+<div class="build-footer">
+  {{#if showDowntime}}
+    <section class="detail-card downtime-card">
+      <div class="section-head">
+        <h3>Downtime</h3>
+        <div class="actions">
+          <button type="button" class="primary" data-downtime="rest">Rest</button>
+          <button type="button" data-downtime="miss">Go Without Rest</button>
+        </div>
+      </div>
+    </section>
+  {{/if}}
+  <details class="detail-card build-description">
+    <summary>Description</summary>
+    <textarea aria-label="Description" data-identity-field="description"></textarea>
+  </details>
+  {{#unless playable}}
+    <footer class="detail-footer"><div class="detail-exchange" data-exchange></div></footer>
+  {{/unless}}
+</div>

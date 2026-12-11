@@ -14,7 +14,7 @@ type ZoneParticipant = {
   sheet?: import('@mutts/core/domain/sheet').CharacterSheet
 }
 import { LibraryActions } from './CharacterActions'
-import { ZoneIdentity } from './ZoneIdentity'
+import { IdentityEditor } from './IdentityEditor'
 import { SheetThumbnail } from './SheetThumbnail'
 import { ActionButton } from './ActionButton'
 
@@ -207,7 +207,14 @@ export function ZoneSheet({
   }
   return (
     <section className="play-sheet">
-      <ZoneIdentity zone={z} editable={editable} saving={saving} update={update} error={error} />
+      <header className="sheet-identity zone-identity">
+        <IdentityEditor kind="Environmental Zone" value={z} busy={saving}
+          update={editable ? async (_, next) => {
+            setSaving(true)
+            try { await save(next); report('') }
+            finally { setSaving(false) }
+          } : undefined} />
+      </header>
       <fieldset disabled={!editable || saving} className="environment-grid">
         <section className="zone-panel">
           <h3>Coverage</h3>

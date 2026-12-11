@@ -1,3 +1,5 @@
+import { captureSheetState, restoreSheetState } from './sheet-state.js'
+import { IdentityEditor } from './identity.js'
 import {createBackup,parseBackup} from '@mutts/core/domain/backup'
 import {zoneRecord} from './zone-exchange.js'
 import {downloadBackup} from './exchange-file.js'
@@ -60,40 +62,19 @@ export function registerEnvironment(){
   }
   class EnvironmentSheet extends foundry.applications.sheets.ActorSheetV2{
     static DEFAULT_OPTIONS={classes:['mutts-actor','mutts-environment'],tag:'div',position:{width:780,height:580},window:{resizable:true}}
+    identityEditor = new IdentityEditor(this)
     async _renderHTML(){
       const doc=this.document,people=participants(doc)
       const groups=['Bane','Boon'].map(kind=>({kind,rows:zoneSources(doc).filter(e=>e.kind===kind).map(e=>({...e,label:effectDisplayName(e)})).sort((a,b)=>a.label.localeCompare(b.label))}))
       const defaults=doc.constructor.getDefaultArtwork(doc._source)
       const portrait=doc.img===defaults.img?null:doc.img
-      const initial=doc.name.trim().split(/\s+/).slice(0,2).map(part=>[...part][0]).join('').toLocaleUpperCase()
-      const root=await sheetElement('environment',{name:doc.name,portrait,initial,editable:this.isEditable && doc.isOwner,groups,people,count:people.filter(p=>p.checked).length,
+      const root=await sheetElement('environment',{name:doc.name,portrait,kind:'Environmental Zone',editable:this.isEditable && doc.isOwner,groups,people,count:people.filter(p=>p.checked).length,
         zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactible:doc.system.interactible})
       if(doc.isOwner)root.querySelector('[data-zone-export]').append(button('Export Environmental Zone',async()=>{
         const backup=createBackup([],undefined,undefined,[await zoneRecord(doc)])
         downloadBackup(parseBackup(JSON.stringify(backup)),doc.name)
       }))
-      const rename=root.querySelector('[data-rename]'),input=root.querySelector('[data-name]')
-      if(rename){
-        rename.onclick=()=>{
-          rename.hidden=true
-          input.hidden=false
-          input.focus()
-          input.select()
-        }
-        input.onkeydown=e=>{
-          if(e.isComposing)return
-          if(e.key==='Escape')input.value=doc.name
-          if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();input.blur()}
-        }
-        input.onblur=async()=>{
-          const name=input.value.trim()
-          input.hidden=true
-          rename.hidden=false
-          input.value=doc.name
-          if(!name || name===doc.name || !doc.isOwner || !this.isEditable)return
-          try{await doc.update({name})}catch(error){globalThis.ui.notifications.error(error.message)}
-        }
-      }
+      this.identityEditor.bind(root)
       root.onchange=async e=>{
         const input=e.target,d=input.dataset
         if(!doc.isOwner||!this.isEditable)return
@@ -120,7 +101,11 @@ export function registerEnvironment(){
       }
       return root
     }
-    _replaceHTML(root,content){content.replaceChildren(root)}
+    _replaceHTML(root,content){
+      const state=captureSheetState(content.querySelector('.mutts-desk'))
+      content.replaceChildren(root)
+      restoreSheetState(root,state)
+    }
   }
   foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG.Actor.documentClass,'mutts',EnvironmentSheet,{types:['environment'],makeDefault:true,label:'Environmental Zone'})
   Hooks.on('preCreateToken',token=>{if(isZone(token.baseActor??globalThis.game.actors.get(token.actorId)))token.updateSource({actorLink:true})})

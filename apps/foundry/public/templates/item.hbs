@@ -4,8 +4,8 @@
     {{#if playable}}{{> mutts-rail}}{{/if}}
     <main class="mutts-pane">
       {{#if list}}{{> mutts-list list}}{{/if}}
-      {{#if buildOverview}}{{> mutts-build buildView}}{{/if}}
-      <section data-body>{{#if independentDetails}}{{> mutts-details detailTitle="Independent"}}{{/if}}</section>
+      {{#if buildOverview}}{{> mutts-build buildView}}{{> mutts-build-footer}}{{/if}}
+      <section data-body></section>
     </main>
   </div>
 </div>

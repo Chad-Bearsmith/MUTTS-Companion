@@ -45,7 +45,6 @@ export function actorSheetClass(exportFile) {
       const actor = this.document
       const view = actorView(actor,this.isEditable)
       view.buildView = actorBuild(view,this.isEditable)
-      view.canEditArt=this.isEditable
       view.showDowntime=this.isEditable && actor.type==='character'
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)

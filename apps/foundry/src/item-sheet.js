@@ -155,7 +155,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const independent = entry.function === 'Independent'
     const playable = independent && item.actor
-    const tabs = playable ? ['Combat','Expertise','Flaws','Effects','Build','Details'] : ['Build']
+    const tabs = playable ? ['Combat','Expertise','Flaws','Effects','Build'] : ['Build']
     if (!tabs.includes(this.page)) this.page = tabs[0]
     const backup = item.actor ? gameplayBackup(item.actor) : null
     if (!playable || this.page==='Build' && (this.editRoot || this.childId)) {
@@ -193,7 +193,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       entryCard(entry,item.id,{sheet:record.sheet,state:record.play.root,editable:this.isEditable},state.effects),
       cards.filter(c=>!shared.some(s=>s.id===c.id)),state,this.isEditable)
     const root = await sheetElement('item',{
-      independentDetails:playable && this.page==='Details',canEditArt:playable&&this.isEditable,name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : null,
+      name:item.name,portrait:playable ? entry.entity?.art||item.img : item.img,kind:independent ? 'Independent Skill' : null,
       parentName:playable && item.actor.name,profile:!playable && item.actor?.name,tabs,playable:Boolean(playable),editable:this.isEditable,
       independentHeaderTags:playable ? {
   functionTag:'Independent',
@@ -253,9 +253,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       finally { if (control.dataset.resource) control.disabled = false }
     }
     const body = root.querySelector('[data-body]')
-    if (this.page === 'Details') {
-      this.identityEditor.bind(body)
-    } else if (this.page === 'Effects') {
+    this.identityEditor.bind(root)
+    if (this.page === 'Effects') {
       const controls = el('fieldset')
       controls.dataset.effects = ''
       controls.disabled = !this.isEditable

@@ -37,24 +37,27 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await expect(page.locator('details[open] > summary').filter({ hasText: 'Navigation' })).toBeFocused()
 })
 
-test('a bookmarked Build identity editor returns from Details to Characters and protects unsaved edits', async ({ page }) => {
+test('bookmarked identity editors redirect to Build and protect unsaved edits', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Scout')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.waitForURL('**/build')
   await page.goto(page.url() + '/profile')
-  await expect(page).toHaveURL(/\/details$/)
-  await expect(page.getByRole('form', { name: 'Identity' }).getByLabel('Character Name')).toHaveValue('Scout')
+  await expect(page).toHaveURL(/\/build$/)
+  await page.goto(page.url().replace(/build$/, 'details'))
+  await expect(page).toHaveURL(/\/build$/)
+  await expect(page.locator('.identity-rename')).toHaveText('Scout')
   await expect(page.locator('.site-header .brand')).toHaveText('MUTTS Companion')
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sheet Library' })).toHaveCount(0)
   const back = page.getByRole('link', { name: '← Characters', exact: true })
-  const name = page.getByLabel('Character Name', { exact: true })
+  await page.locator('.build-description summary').click()
+  const name = page.locator('.build-description textarea')
   await name.fill('Unsaved Scout')
   await Promise.all([
     page.waitForEvent('dialog').then(dialog => dialog.dismiss()),
     back.click(),
   ])
-  await expect(page).toHaveURL(/\/details$/)
+  await expect(page).toHaveURL(/\/build$/)
   await expect(name).toHaveValue('Unsaved Scout')
   await Promise.all([
     page.waitForEvent('dialog').then(dialog => dialog.accept()),

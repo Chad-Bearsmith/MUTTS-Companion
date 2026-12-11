@@ -25,13 +25,13 @@ export function meter(key, name, value, thresholdName, threshold, options = {}) 
 }
 
 export async function sheetElement(name, view) {
-  if(view.canEditArt || view.playable || name==='actor') {
+  if(view.playable || name==='actor') {
     const defaultIcon=(name==='actor'?globalThis.CONFIG.Actor:globalThis.CONFIG.Item).documentClass.DEFAULT_ICON
     if(view.portrait===defaultIcon)view.portrait=null
-    view.initial=[...view.name][0]
   }
+  if(view.name)view.initial=view.name.trim().split(/\s+/).slice(0,2).map(part=>[...part][0]).join('').toLocaleUpperCase()
   const api = globalThis.foundry.applications.handlebars
-  partials ??= api.loadTemplates(Object.fromEntries(['identity','tags','rail','list','build','improvement','details'].map(key =>
+  partials ??= api.loadTemplates(Object.fromEntries(['identity','tags','rail','list','build','improvement','portrait','name','build-footer'].map(key =>
     ['mutts-'+key,directory+key+'.hbs']))).catch(error => { partials = null; throw error })
   await partials
   const holder = document.createElement('div')

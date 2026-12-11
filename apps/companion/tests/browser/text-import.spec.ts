@@ -108,7 +108,7 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
   await page.getByLabel('Import Scout', { exact: true }).uncheck()
   await page.getByRole('button', { name: 'Review Lines' }).click()
   await expect(page.getByLabel('Source Line')).toHaveValue('4')
-  await expect(page.getByText('Kept in Details', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kept in Description', { exact: true })).toBeVisible()
   await page.getByLabel('Interpret As').selectOption('Stamina')
   await page.getByLabel('Printed Total').fill('41')
   await page.getByRole('button', { name: 'Apply to Preview' }).click()

@@ -1,4 +1,4 @@
-import { IdentityEditor } from './IdentityEditor'
+import type { SheetIdentity } from '../storage/characters'
 import { AppearanceControl } from './AppearanceControl'
 import { listZones, changeZone, saveZone } from '../storage/environment'
 import { newZone, type EnvironmentalZone } from '../library/environment'
@@ -15,7 +15,7 @@ import { emptySheet } from '@mutts/core/domain/sheet'
 import type { SessionChange } from '../library/session-improvement'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
-import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, getCharacter, listCharacters, saveCharacter, saveIdentity, savePlay, sheetIdentity } from '../storage/characters'
+import { CharacterChangedError, createCharacter, deleteCharacter, duplicateCharacter, getCharacter, listCharacters, saveCharacter, saveIdentity, savePlay } from '../storage/characters'
 import { notifyCombat } from '../storage/combat'
 import { SheetIcon } from './SheetIcon'
 import { Backups } from './Backups'
@@ -93,7 +93,11 @@ export function App() {
   const characterPath = characterRoute + activeId
   const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
   const parentPath = editing && independent ? characterPath + '/build/' + independent.id : characterPath
-  const identity = active && sheetIdentity(active, independent?.id)
+  async function editIdentity(original: SheetIdentity, draft: SheetIdentity, revision?: number) {
+    const saved = await changeLibrary(() => saveIdentity(activeId, independent?.id, original, draft, revision))
+    updateLibrary([saved])
+    return saved
+  }
   const canOpen = !!active && (!isIndependentRoute || !!independent)
   const heading = useRef<HTMLElement>(null)
   const ready = characters !== null || loadError
@@ -307,25 +311,13 @@ export function App() {
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
               <BuildSheet enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
-                onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
+                onIdentity={editIdentity} onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 onDiscard={discardBuild} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
           ) : (
             <>
               <PlaySheet enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
-                identityEditor={identity && (isIndependentRoute ? independentMode : route) === 'details' && <IdentityEditor
-                  identity={identity} sheetType={independent ? 'Independent' : sheetTypeName(active.sheet?.sheetType)}
-                  onDirtyChange={onDirtyChange} onSave={async (base, draft) => {
-                    try {
-                      updateLibrary([await trackSave(() => saveIdentity(active.id, independent?.id, base, draft))])
-                    } catch (failure) {
-                      if (failure instanceof CharacterChangedError) {
-                        const latest = (await listCharacters()).find(record => record.id === active.id)
-                        if (latest && sheetIdentity(latest, independent?.id)) updateLibrary([latest])
-                      }
-                      throw failure
-                    }
-                  }} />}
+                onIdentity={async (original, draft) => { await editIdentity(original, draft) }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision, undefined, recipient))])
                   if (recipient) notifyCombat()
@@ -369,7 +361,7 @@ export function App() {
             </div>}
           </>
         )}
-        {active && route === 'details' && <footer className="sheet-footer" aria-label="Sheet actions">
+        {active && route === 'build' && !entryId && <footer className="sheet-footer" aria-label="Sheet actions">
           <CharacterActions key={active.id} dirty={sheetDirty} character={active} onDuplicate={duplicate} onDelete={remove} />
         </footer>}
       </main>

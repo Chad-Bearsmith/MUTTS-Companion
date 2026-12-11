@@ -20,7 +20,7 @@ export function portraitDialog(app){
   const upload=field(dialog,'Choose Image','','file')
   dialog.append(el('small','PNG, JPEG, WebP or GIF · Up to 1 MiB'))
   upload.accept='image/png,image/jpeg,image/webp,image/gif'
-  const save=button(zone?'Apply Portrait':'Save Portrait',async()=>{
+  const save=button('Apply Portrait',async()=>{
     if(!doc.isOwner || !app.isEditable)throw new Error('Only an owner can edit this portrait.')
     if(zone){
       const token=doc.prototypeToken.texture.src,random=doc.prototypeToken.randomImg
@@ -59,8 +59,8 @@ export function portraitDialog(app){
     picker.addEventListener('close',()=>showDialog(dialog),{once:true})
     try{await picker.browse()}catch(error){showDialog(dialog);throw error}
   }))
-  if(zone)actions.append(button('Cancel',()=>dialog.close()))
-  actions.append(button(zone?'Remove Portrait':'Remove',()=>{art=null;path=null;upload.value='';preview()}),save)
+  actions.append(button('Cancel',()=>dialog.close()))
+  actions.append(button('Remove Portrait',()=>{art=null;path=null;upload.value='';preview()}),save)
   dialog.append(actions);showDialog(dialog)
 }
 

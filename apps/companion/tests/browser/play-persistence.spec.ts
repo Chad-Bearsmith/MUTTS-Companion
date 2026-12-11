@@ -18,7 +18,7 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
   await damage.fill('28')
   await expect(damage).not.toHaveAttribute('aria-invalid', 'true')
 
-  await page.getByRole('link', { name: 'Details', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Session Notes' })).toHaveCount(0)
   const other = await context.newPage()
   await other.goto(page.url())
@@ -26,6 +26,8 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
   const stale = other.getByRole('dialog', { name: 'Rest' })
   await stale.getByRole('spinbutton', { name: 'Damage Reduction for Rowan', exact: true }).fill('0')
 
+  await page.locator('.build-description summary').click()
+  await page.locator('.build-description textarea').fill('Draft survives downtime')
   const miss = page.getByRole('button', { name: 'Go Without Rest', exact: true })
   for (const summary of ['0 → 10', '10 → 20']) {
     await miss.click()
@@ -34,6 +36,11 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
     await dialog.getByRole('button', { name: 'Record Missed Interval' }).click()
     await expect(dialog).toHaveCount(0)
   }
+  await expect(page.locator('.build-description textarea')).toHaveValue('Draft survives downtime')
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Discard Draft' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard Draft' }).click()
+  await expect(page.locator('.build-description textarea')).toHaveValue('')
   await stale.getByRole('button', { name: 'Confirm Rest' }).click()
   await expect(stale.getByRole('alert')).toContainText('changed')
   await page.reload()

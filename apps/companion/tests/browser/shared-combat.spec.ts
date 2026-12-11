@@ -296,7 +296,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await shared.getByRole('button',{name:'Join Encounter',exact:true}).click()
     await expect(player.locator('.zone-summary img')).toHaveAttribute('src','data:image/png;base64,'+pixel)
     await player.getByRole('link',{name:'Cold Ground',exact:true}).click()
-    await expect(player.locator('.zone-portrait img')).toBeVisible()
+    await expect(player.locator('.sheet-portrait img')).toBeVisible()
     await expect(button(player,'Edit Portrait')).toHaveCount(0)
     await expect(button(player,'Cold Ground')).toHaveCount(0)
     await back(player)

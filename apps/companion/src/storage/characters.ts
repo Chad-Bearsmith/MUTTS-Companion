@@ -145,8 +145,8 @@ export function sheetIdentity(record: Character, owner?: string): SheetIdentity 
 }
 
 // Merge only identity fields edited here. Notes, play state, and other sheet edits can save independently.
-export function saveIdentity(id: string, owner: string | undefined, original: SheetIdentity, draft: SheetIdentity) {
-  return changeCharacter({ id }, (record, store) => {
+export function saveIdentity(id: string, owner: string | undefined, original: SheetIdentity, draft: SheetIdentity, revision?: number) {
+  return changeCharacter({ id, revision }, (record, store) => {
     const saved = sheetIdentity(record, owner)
     if (!saved) throw new CharacterChangedError('This Independent Skill has been removed from the sheet.')
     const next = { ...saved }
@@ -159,24 +159,27 @@ export function saveIdentity(id: string, owner: string | undefined, original: Sh
       else if (key === 'description') next.description = draft.description
       else next.art = draft.art
     }
-    function setArt<T extends { art?: string }>(source: T): T {
-      const updated = { ...source }
-      if (next.art) updated.art = next.art
-      else delete updated.art
-      return updated
-    }
-    const sheet = record.sheet ?? emptySheet()
-    const updatedSheet = owner ? { ...sheet, skills: sheet.skills.map(skill => {
-      if (skill.id !== owner || skill.function !== 'Independent') return skill
-      const updated = { ...skill, name: next.name, description: next.description }
-      if (skill.entity || next.art) updated.entity = setArt(skill.entity ?? emptyIndependentBuild())
-      return updated
-    }) } : setArt({ ...sheet, description: next.description })
+    const updatedSheet = withIdentity(record.sheet ?? emptySheet(), owner, next)
     const updated = { ...record, name: owner ? record.name : next.name, sheet: updatedSheet,
       revision: record.revision + 1, updatedAt: new Date().toISOString() }
     store.put(updated)
     return updated
   })
+}
+
+export function withIdentity(sheet: CharacterSheet, owner: string | undefined, next: SheetIdentity): CharacterSheet {
+  function setArt<T extends { art?: string }>(source: T): T {
+    const updated = { ...source }
+    if (next.art) updated.art = next.art
+    else delete updated.art
+    return updated
+  }
+  return owner ? { ...sheet, skills: sheet.skills.map(skill => {
+    if (skill.id !== owner || skill.function !== 'Independent') return skill
+    const updated = { ...skill, name: next.name, description: next.description }
+    if (skill.entity || next.art) updated.entity = setArt(skill.entity ?? emptyIndependentBuild())
+    return updated
+  }) } : setArt({ ...sheet, description: next.description })
 }
 
 export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, change: (play: PlayState) => PlayState, temporary = false) {

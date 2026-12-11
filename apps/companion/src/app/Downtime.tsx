@@ -68,16 +68,25 @@ export function Downtime({ name, sheet, play, revision, onChange }: {
   }
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    event.stopPropagation()
     if (!review || !result || busy) return
     setBusy(true)
     try {
-      await onChange(() => result, review.revision)
+      // Apply only the reviewed downtime fields to saved play and to an open Build draft.
+      await onChange(current => review.rows.reduce((play, row) => {
+        if (row.skipped) return play
+        const after = entityPlay(result, row.id)
+        return editEntity(play, row.id, state => ({
+          ...state, effects: after.effects,
+          ...(review.rest && row.damage ? {damage: after.damage, defeated: after.defeated} : {}),
+        }))
+      }, current), review.revision)
       dialog.current?.close()
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not save downtime.') }
     finally { setBusy(false) }
   }
 
-  return <section className="panel sheet-fields" aria-label="Downtime"><h3>Downtime</h3>
+  return <section className="panel sheet-fields build-downtime" aria-label="Downtime"><h2>Downtime</h2>
     <div className="inline-actions"><button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(true)}>Rest</button>
       <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(false)}>Go Without Rest</button></div>
     {error && !review && <p role="alert">{error}</p>}

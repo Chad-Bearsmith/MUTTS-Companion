@@ -1,0 +1,3 @@
+  {{#if editable}}<button type="button" class="art-button" data-art aria-label="Edit Portrait" title="Edit Portrait">{{else}}<span class="art-button">{{/if}}
+    {{#if portrait}}<img class="portrait" src="{{portrait}}" alt="">{{else}}<span class="initials">{{initial}}</span>{{/if}}
+  {{#if editable}}<span class="art-pencil"><i data-icon="build"></i></span></button>{{else}}</span>{{/if}}

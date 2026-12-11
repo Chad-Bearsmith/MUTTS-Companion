@@ -49,8 +49,8 @@ function parseBlock(header: string, lines: ReturnType<typeof sheetLines>, first:
   const printed: PrintedTotal[] = []
   const extra: string[] = []
   const preserve = (line: string, n: number) => {
-    result.notes.push('Line ' + n + ' kept in Details: ' + line)
-    result.readings[n - 1] = 'Kept in Details'
+    result.notes.push('Line ' + n + ' kept in Description: ' + line)
+    result.readings[n - 1] = 'Kept in Description'
     extra.push(line)
   }
 
@@ -59,7 +59,7 @@ function parseBlock(header: string, lines: ReturnType<typeof sheetLines>, first:
     const { raw: line, text } = input
     if (input.unresolved) { preserve(line, n); continue }
     if (input.details) {
-      result.readings[n - 1] = 'Details · ' + text
+      result.readings[n - 1] = 'Description · ' + text
       if (text.trim()) extra.push(text)
       continue
     }
