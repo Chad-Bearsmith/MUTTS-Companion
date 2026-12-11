@@ -76,7 +76,8 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
 
   await context.setOffline(true)
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
-  await expect(page.getByText('Creation Flaw BP 75')).toBeVisible()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true })).toHaveValue('75')
   await page.getByRole('link', { name: 'Flaws', exact: true }).click()
   await expect(page.getByLabel('Lethargic [Flaw] – Magnitude 10 [Amplify Fatigue]')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -109,6 +110,8 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
     await restored.getByRole('link', { name: 'Independent', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()
+    await restored.getByRole('link', { name: 'Build', exact: true }).click()
+    await expect(restored.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true })).toHaveValue('75')
     await restored.getByRole('link', { name: 'Details', exact: true }).click()
     const portrait = restored.getByRole('form', { name: 'Identity', exact: true })
     await expect(portrait.getByRole('img', { name: 'Art for Scout', exact: true })).toBeVisible()

@@ -195,7 +195,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
   await expect(parentAP).toHaveValue('5')
   await expect(page.getByRole('button', { name: 'End Scene/Combat', exact: true })).toHaveCount(0)
   await expect(page.getByRole('spinbutton', { name: 'Autonomous AP', exact: true })).toHaveValue('0')
-  await expect(page.getByRole('region', { name: 'Independent Skill details' }).getByText('[Autonomous 1]', { exact: true })).toBeVisible()
+  await expect(page.locator('header.sheet-identity').getByText('[Autonomous 1]', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.getByLabel('Skill Name').fill('Spot')
