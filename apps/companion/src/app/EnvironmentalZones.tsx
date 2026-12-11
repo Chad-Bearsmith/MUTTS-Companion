@@ -86,7 +86,7 @@ export function ZoneList({
         <h3>Environmental Zones</h3>
         {editable && (
           <button className="secondary-button" aria-expanded={open} onClick={() => setOpen(!open)}>
-            Add Environmental Zone
+            Add
           </button>
         )}
       </header>
