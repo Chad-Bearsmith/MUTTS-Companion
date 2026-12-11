@@ -204,6 +204,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveValue('0')
     await expect(restored.getByText('Defeat Threshold 80 · saved override')).toBeVisible()
     await restored.getByRole('link', { name: '← Combat Tracker', exact: true }).click()
+    await restored.getByRole('link', { name: 'Sheets', exact: true }).click()
     await restored.getByRole('link', { name: 'Enemies', exact: true }).click()
     await expect(restored.getByRole('link', { name: 'Enemies', exact: true })).toHaveAttribute('aria-current', 'page')
     await restored.getByRole('link', { name: 'Watcher', exact: true }).click()

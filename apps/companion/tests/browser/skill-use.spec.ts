@@ -27,6 +27,7 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
   await expect(link('Hound [F Rank] 2')).toBeVisible()
   const first = await link('Hound [F Rank] 1').getAttribute('href')
   const second = await link('Hound [F Rank] 2').getAttribute('href')
+  await link('Sheets').click()
   await link('Characters').click()
   await link('Rowan [F Rank]').click()
   await link('Combat').click()
