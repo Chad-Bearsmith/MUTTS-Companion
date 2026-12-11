@@ -399,6 +399,9 @@ button:disabled {cursor:default;opacity:.56}
 .section-band .system-nav {margin:0;padding:0 .35rem;gap:2px;border:0;justify-content:flex-start;background:transparent}
 .section-band .system-nav a {flex:0 0 auto;min-height:44px;border-radius:0}
 .section-band .system-nav [aria-current=page] {background:var(--tint)}
+.section-band .system-nav[aria-label="Reference"] a:last-child {
+  margin-inline-start:auto;
+}
 @media(max-width:540px) {
   .section-band .system-nav a {padding-inline:.4rem;gap:.2rem}
 }
