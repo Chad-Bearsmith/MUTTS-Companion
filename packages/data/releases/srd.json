@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 30,
-  "rulesRevision": "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
+  "edition": 31,
+  "rulesRevision": "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
   "chapters": [
     {
       "id": "introduction",
@@ -879,8 +879,7 @@
         "label": "Delayed N X",
         "category": "Bane",
         "contexts": [
-          "Skill",
-          "Flaw"
+          "Skill"
         ],
         "functions": [
           "Action",
@@ -922,8 +921,7 @@
         ],
         "functions": [
           "Action",
-          "Reaction",
-          "Passive"
+          "Reaction"
         ],
         "cost": {
           "kind": "formula",
@@ -1062,79 +1060,20 @@
     }
   },
   "changelog": {
-    "from": "sha256:266e2b216bb2ace03282e606c9b65c96ad795e80f0d75cf4a90cf8af9533149a",
-    "to": "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
+    "from": "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
+    "to": "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "basics-dice-rules",
-        "title": "Basics & Dice Rules",
-        "section": "Absolute Value",
-        "summary": "Removed “and is always positive” after “is its distance from zero”",
-        "before": "A number's absolute value is its distance from zero and is always positive.",
-        "after": "A number's absolute value is its distance from zero."
+        "kind": "tag",
+        "id": "bane.delayed-n-x",
+        "title": "[Delayed N X]",
+        "summary": "Contexts changed from Skill, Flaw to Skill."
       },
       {
-        "kind": "chapter",
-        "id": "basics-dice-rules",
-        "title": "Basics & Dice Rules",
-        "section": "Skill Total Modifiers/Penalties",
-        "summary": "Added “, Group Skill Rolls, Assisting Skill Rolls,” after “such as with Difficulty Modifiers”",
-        "before": "Unless otherwise noted, such as with Difficulty Modifiers and Skill Stunting.",
-        "after": "Unless otherwise noted, such as with Difficulty Modifiers, Group Skill Rolls, Assisting Skill Rolls, and Skill Stunting."
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Text edited.",
-        "before": "You may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)",
-        "after": "During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)"
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Text edited.",
-        "before": "You may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)",
-        "after": "During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)"
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Text edited.",
-        "before": "You may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)",
-        "after": "During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)"
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Text edited.",
-        "before": "You may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)",
-        "after": "During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)"
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Added “.” after “part of the same action”",
-        "before": "When transferring the Enchanted Sword Skill, this Skill is automatically transferred as part of the same action",
-        "after": "When transferring the Enchanted Sword Skill, this Skill is automatically transferred as part of the same action."
-      },
-      {
-        "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Example Skill Rewards",
-        "summary": "Added “If the Enchanted Sword Skill is lost, this Skill is also lost.”",
-        "after": "If the Enchanted Sword Skill is lost, this Skill is also lost."
+        "kind": "tag",
+        "id": "boon.delayed-n-x",
+        "title": "[Delayed N X]",
+        "summary": "Functions changed from Action, Reaction, Passive to Action, Reaction."
       }
     ]
   },
@@ -1167,7 +1106,8 @@
     "sha256:5b96e6aee9b3bdf5a32a953bae86e93051bf2e92ffff9ec49492c5957b4cbb25",
     "sha256:bbc0d8d672811f4d9ccd62d4d4473a6de9ebb686749228103dfacfd38041cc29",
     "sha256:f35f90c6894ad8235e3699d583bb162b4f4860c8212aa011433b75a6a3ac79df",
-    "sha256:266e2b216bb2ace03282e606c9b65c96ad795e80f0d75cf4a90cf8af9533149a"
+    "sha256:266e2b216bb2ace03282e606c9b65c96ad795e80f0d75cf4a90cf8af9533149a",
+    "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76"
   ],
-  "automationReviewed": "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76"
+  "automationReviewed": "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09"
 }

@@ -72,18 +72,12 @@ for (const chapter of chapters.filter(c => ['skill-tags', 'flaw-tags', 'wealth-r
   }
 }
 
-// Delayed N X → Action and Reaction only, including the older Boon record.
-// Preserve the editor's published release and its revision hash.
-function skillRules<T extends { id: string }>(tag: T) {
-  return tag.id === 'boon.delayed-n-x' ? { ...tag, functions: ['Action', 'Reaction'] } : tag
-}
-
 export const publishedCore = {
   manifest: { ...officialCharges.manifest, ...releasePin, sections },
   tagFiles: Object.fromEntries(Object.entries(baselineTagFiles).map(([file, records]) => [file, [
     ...records.filter(tag => editedTags[tag.id] !== null).map(tag => editedTags[tag.id]?.definition ?? tag),
     ...Object.values(editedTags).filter(tag => tag !== null).filter(tag => tag.file === file && !records.some(r => r.id === tag.definition.id)).map(tag => tag.definition),
-  ].map(skillRules)])),
+  ]])),
 }
 const guidance = conditionChapter && chapterSections(conditionChapter)[0]?.paragraphs.filter(p => p !== '---').map(p => catalogParagraph(p).replace(/^• /, ''))
 export { baselineConditions as conditions }
