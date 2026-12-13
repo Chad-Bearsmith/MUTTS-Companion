@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 32,
-  "rulesRevision": "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
+  "edition": 33,
+  "rulesRevision": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
   "chapters": [
     {
       "id": "introduction",
@@ -115,7 +115,7 @@
       "id": "environmental-effects",
       "parent": "gm-guidelines",
       "title": "Environmental Effects",
-      "body": "# Environmental Effects\n\nThe following rules provide guidelines for representing the Environment and its impact on gameplay, both in and out of combat. Environmental Effects can be used to introduce hazards, create challenges, and provide opportunities for your players to take advantage of their surroundings.\n\nEnvironmental Effects aren’t entities and can’t be targeted by Skills, unless otherwise noted.\n\n## In Combat\n\nEnvironmental Effects in combat are usually Environmental Zones that apply Banes/Boons to anyone in specific Combat Zones. See Environmental Zones below.\n\n## Out of Combat\n\nEnvironmental Effects outside of combat are usually Environmental Hazards, Obstacles, difficulty modifiers, etc. See Environmental Hazards below, and Objectives & Obstacles.\n\n## Environmental Zones\n\nAn Environmental Zone is a type of Environmental Effect that applies Environmental Banes/Boons in certain Combat Zones.\n\n• An Environmental Zone has one set Magnitude for each Environmental Bane/Boon it applies, regardless of how many Combat Zones it affects.\n\n• Environmental Banes/Boons are applied to any entity occupying a Combat Zone affected by the Environmental Zone.\n\n• Environmental Zones can affect any number of Combat Zones and can overlap with other Environmental Zones.\n\n• Environmental Banes/Boons are immediately applied upon entering an affected Combat Zone and immediately removed upon leaving it.\n\n> • Moving between Combat Zones affected by the same Environmental Zone doesn’t remove or reapply its Environmental Banes/Boons.\n\n• Applying or removing an Environmental Bane/Boon doesn’t create a trigger event or resolve any effects that would normally resolve upon its application or removal.\n\n> ::example For example: Environmental Recurring Fire doesn’t apply Fire Damage to you when you enter an affected Combat Zone. However, it still applies Fire Damage to you at the beginning of each of your turns while you occupy an affected Combat Zone.\n\n• Environmental Banes/Boons are tracked independently of non-Environmental Banes/Boons and those applied by other Environmental Zones. Follow the normal rules for determining the effective Magnitude when multiple Magnitudes of the same Bane/Boon are applied.\n\n• Start with the Environmental Zone’s Magnitude for each Environmental Bane/Boon applied to you. Apply your Amplify Environmental Bane, Reduce Environmental Bane, Amplify Environmental Boon and Reduce Environmental Boon as appropriate. For Environmental Fatigue, also apply Amplify Fatigue and Reduce Fatigue. These adjustments affect only you and don’t change the Environmental Zone’s Magnitudes.\n\n> • If the adjusted Magnitude is 0 or less, the Environmental Bane/Boon has no effect on you until its adjusted Magnitude is positive again.\n\n• Apart from these adjustments, Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone.\n\n### Interacting with Environmental Zones:\n\nSome Environmental Zones may be interacted with through the use of Environmental Tags.\n\n• An Environmental Zone is considered to occupy every Combat Zone that it affects for the purposes of targeting.\n\n• Any adjustments to the Magnitudes of an Environmental Zone’s Banes/Boons apply across all Combat Zones affected by the Environmental Zone.\n\n• Whenever a Magnitude on the Environmental Zone itself is reduced to 0 or less, remove that Bane/Boon from the Environmental Zone.\n\n### Environmental Tags\n\nEnvironmental Tags determine additional rules and properties of an Environmental Zone.\n\n• **[Interactible]**\n\n> An Environmental Zone with this Tag can be targeted by [Remove], [Remove Bane], [Remove Boon], and [Remove X] Skills to reduce the Magnitudes of its Environmental Banes/Boons.\n\n## Creating Environmental Zones:\n\n• Determine what the Environmental Zone represents narratively.\n\n• Determine which Combat Zones are affected by the Environmental Zone.\n\n• Select any number of Banes and/or Boons to be applied by the Environmental Zone, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane.\n\n• Determine the Magnitude of each Environmental Bane/Boon.\n\n• Select any relevant Environmental Tags.\n\n**Environmental Zones are labeled in a specific order:**\n\nName [Environmental Tags] – Magnitude X [Bane/Boon] – Combat Zones: XYZ\n\n---\n\n**When creating Environmental Zones, consider the following:**\n\n• **Magnitude:** Consider how impactful each Environmental Bane/Boon will be. Some Banes/Boons can have a significant impact on gameplay regardless of their Magnitude.\n\n• **Coverage:** Consider how many Combat Zones are affected and how occupying those Combat Zones may benefit or hinder combatants.\n\n• **Complexity:** Consider the number of Environmental Zones, the number of Environmental Banes/Boons they apply, and how they interact with each other and the Skills of the combatants.\n\n• **Interaction:** Consider whether combatants should be able to avoid, overcome, or otherwise interact with an Environmental Zone.\n\nEnvironmental Zones can be used to encourage or discourage combatants from occupying specific Combat Zones, create additional challenges during combat, or provide opportunities for combatants to take advantage of their Environment.\n\n### Sample Environmental Magnitudes:\n\nThe Magnitudes of Environmental Banes/Boons should be determined based on the severity or intensity of the Environmental Zone and its intended impact on gameplay.\n\n**• 5 Magnitude:** Minimal.\n\n**• 10 Magnitude:** Minor.\n\n**• 15 Magnitude:** Moderate.\n\n**• 20 Magnitude:** Major.\n\n**• 25 Magnitude:** Extreme.\n\n### Example Environmental Zones:\n\n---\n\n• **Burning Ground** – Magnitude 20 [Recurring Fire] – Combat Zones: 45\n\n> This Environmental Zone applies Environmental Recurring Fire with a Magnitude of 20 to anyone occupying Combat Zones 4 or 5.\n\n---\n\n• **Cursed Ground** [Interactible] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234\n\n> This Environmental Zone applies Environmental Amplify Void with a Magnitude of 20 and Environmental Reduce Recover with a Magnitude of 10 to anyone occupying Combat Zones 2, 3, or 4. The Magnitudes of these Environmental Banes can be reduced through the use of appropriate [Remove] Skills.\n\n---\n\n• **Extreme Heat** – Magnitude 10 [Fatigue] – Combat Zones: 12345\n\n> This Environmental Zone applies Environmental Fatigue with a Magnitude of 10 to anyone occupying any Combat Zone.\n\n---\n\n• **Healing Spring** – Magnitude 15 [Regenerate] – Combat Zones: 3\n\n> This Environmental Zone applies Environmental Regenerate with a Magnitude of 15 to anyone occupying Combat Zone 3.\n\n---\n\n• **Overwhelming Magic** – Magnitude 15 [Boost Attack] – Magnitude 15 [Amplify Bane] – Combat Zones: 3\n\n> This Environmental Zone applies Environmental Boost Attack and Environmental Amplify Bane, each with a Magnitude of 15, to anyone occupying Combat Zone 3.\n\n---\n\n• **Thick Fog** – Magnitude 15 [Blind] – Combat Zones: 234\n\n> This Environmental Zone applies Environmental Blind with a Magnitude of 15 to anyone occupying Combat Zones 2, 3, or 4.\n\n## Environmental Hazards:\n\nSome Environmental Effects, known as **Environmental Hazards**, can apply Damage or Banes to a character outside of combat.\n\nWhen presented with an Environmental Hazard, a character must roll a relevant [Expertise] Skill to overcome it. If a character doesn’t have a relevant [Expertise] Skill to roll, they must make an Untrained Skill Roll.\n\nReplace [X] with an appropriate Damage or Bane Tag for the hazard.\n\n**Roll your relevant [Expertise] Skill against the Environmental Hazard:**\n\n• **Success:** You’ve overcome the hazard.\n\n• **Critical Success:** You’ve overcome the hazard and may ignore any additional Environmental Effects from the current Environment.\n\n• **Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure.\n\n• **Critical Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure ×2."
+      "body": "# Environmental Effects\n\nThe following rules provide guidelines for representing the Environment and its impact on gameplay, both in and out of combat. Environmental Effects can be used to introduce hazards, create challenges, and provide opportunities for your players to take advantage of their surroundings.\n\nEnvironmental Effects aren’t entities and can’t be targeted by Skills, unless otherwise noted.\n\n## In Combat\n\nEnvironmental Effects in combat are usually Environmental Zones that apply Banes/Boons to anyone in specific Combat Zones. See Environmental Zones below.\n\n## Out of Combat\n\nEnvironmental Effects outside of combat are usually Environmental Hazards, Obstacles, difficulty modifiers, etc. See Environmental Hazards below, and Objectives & Obstacles.\n\n## Environmental Zones\n\nAn Environmental Zone is a type of Environmental Effect that applies Environmental Banes/Boons in certain Combat Zones.\n\n• An Environmental Zone has one set Magnitude for each Environmental Bane/Boon it applies, regardless of how many Combat Zones it affects.\n\n• Environmental Banes/Boons are applied to any entity occupying a Combat Zone affected by the Environmental Zone.\n\n• Environmental Zones can affect any number of Combat Zones and can overlap with other Environmental Zones.\n\n• Environmental Banes/Boons are immediately applied upon entering an affected Combat Zone and immediately removed upon leaving it.\n\n> • Moving between Combat Zones affected by the same Environmental Zone doesn’t remove or reapply its Environmental Banes/Boons.\n\n• Applying or removing an Environmental Bane/Boon doesn’t create a trigger event or resolve any effects that would normally resolve upon its application or removal.\n\n> ::example For example: Environmental Recurring Fire doesn’t apply Fire Damage to you when you enter an affected Combat Zone. However, it still applies Fire Damage to you at the beginning of each of your turns while you occupy an affected Combat Zone.\n\n• Environmental Banes/Boons are tracked independently of non-Environmental Banes/Boons and those applied by other Environmental Zones. Follow the normal rules for determining the effective Magnitude when multiple Magnitudes of the same Bane/Boon are applied.\n\n• An Environmental Bane/Boon’s Magnitude is equal to the Magnitude being applied by the Environmental Zone, including any applicable adjustments (such as from Amplify/Reduce Environmental Bane/Boon, and Amplify/Reduce Fatigue).\n\n> • Any adjustments only affect the Magnitudes applied to the entity, not the Magnitudes of the Environmental Zone.\n\n> • Environmental Banes/Boons with an adjusted Magnitude of 0 or less have no effect on the entity, but aren’t removed.\n\n• Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone. Unless otherwise noted.\n\n### Interacting with Environmental Zones:\n\nSome Environmental Zones may be interacted with through the use of Environmental Tags.\n\n• An Environmental Zone is considered to occupy every Combat Zone that it affects for the purposes of targeting.\n\n• Any adjustments to the Magnitudes of an Environmental Zone’s Banes/Boons apply across all Combat Zones affected by the Environmental Zone.\n\n• Whenever the Magnitude of a Bane/Boon on an Environmental Zone is reduced to 0 or less, it is removed from the Environmental Zone.\n\n### Environmental Tags\n\nEnvironmental Tags determine additional rules and properties of an Environmental Zone.\n\n• **[Interactable]**\n\n> An Environmental Zone with this Tag can be targeted by [Remove], [Remove Bane], [Remove Boon], and [Remove X] Skills to reduce the Magnitudes of its Environmental Banes/Boons.\n\n## Creating Environmental Zones:\n\n• Determine what the Environmental Zone represents narratively.\n\n• Determine which Combat Zones are affected by the Environmental Zone.\n\n• Select any number of Banes and/or Boons to be applied by the Environmental Zone.\n\n> • Environmental Zones can’t apply Amplify/Reduce Environmental Bane/Boon.\n\n• Determine the Magnitude of each Environmental Bane/Boon.\n\n• Select any relevant Environmental Tags.\n\n**Environmental Zones are labeled in a specific order:**\n\nName [Environmental Tags] – Magnitude X [Bane/Boon] – Combat Zones: XYZ\n\n---\n\n**When creating Environmental Zones, consider the following:**\n\n• **Magnitude:** Consider how impactful each Environmental Bane/Boon will be. Some Banes/Boons can have a significant impact on gameplay regardless of their Magnitude.\n\n• **Coverage:** Consider how many Combat Zones are affected and how occupying those Combat Zones may benefit or hinder combatants.\n\n• **Complexity:** Consider the number of Environmental Zones, the number of Environmental Banes/Boons they apply, and how they interact with each other and the Skills of the combatants.\n\n• **Interaction:** Consider whether combatants should be able to avoid, overcome, or otherwise interact with an Environmental Zone.\n\nEnvironmental Zones can be used to encourage or discourage combatants from occupying specific Combat Zones, create additional challenges during combat, or provide opportunities for combatants to take advantage of their Environment.\n\n### Sample Environmental Magnitudes:\n\nThe Magnitudes of Environmental Banes/Boons should be determined based on the severity or intensity of the Environmental Zone and its intended impact on gameplay.\n\n**• 5 Magnitude:** Minimal.\n\n**• 10 Magnitude:** Minor.\n\n**• 15 Magnitude:** Moderate.\n\n**• 20 Magnitude:** Major.\n\n**• 25 Magnitude:** Extreme.\n\n### Example Environmental Zones:\n\n---\n\n• **Burning Ground** – Magnitude 20 [Recurring Fire] – Combat Zones: 45\n\n> This Environmental Zone applies Environmental Recurring Fire with a Magnitude of 20 to anyone occupying Combat Zones 4 or 5.\n\n---\n\n• **Cursed Ground** [Interactable] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234\n\n> This Environmental Zone applies Environmental Amplify Void with a Magnitude of 20 and Environmental Reduce Recover with a Magnitude of 10 to anyone occupying Combat Zones 2, 3, or 4. The Magnitudes of these Environmental Banes can be reduced through the use of appropriate [Remove] Skills.\n\n---\n\n• **Extreme Heat** – Magnitude 10 [Fatigue] – Combat Zones: 12345\n\n> This Environmental Zone applies Environmental Fatigue with a Magnitude of 10 to anyone occupying any Combat Zone.\n\n---\n\n• **Healing Spring** – Magnitude 15 [Regenerate] – Combat Zones: 3\n\n> This Environmental Zone applies Environmental Regenerate with a Magnitude of 15 to anyone occupying Combat Zone 3.\n\n---\n\n• **Overwhelming Magic** – Magnitude 15 [Boost Attack] – Magnitude 15 [Amplify Bane] – Combat Zones: 3\n\n> This Environmental Zone applies Environmental Boost Attack and Environmental Amplify Bane, each with a Magnitude of 15, to anyone occupying Combat Zone 3.\n\n---\n\n• **Thick Fog** – Magnitude 15 [Blind] – Combat Zones: 234\n\n> This Environmental Zone applies Environmental Blind with a Magnitude of 15 to anyone occupying Combat Zones 2, 3, or 4.\n\n## Environmental Hazards:\n\nSome Environmental Effects, known as **Environmental Hazards**, can apply Damage or Banes to a character outside of combat.\n\nWhen presented with an Environmental Hazard, a character must roll a relevant [Expertise] Skill to overcome it. If a character doesn’t have a relevant [Expertise] Skill to roll, they must make an Untrained Skill Roll.\n\nReplace [X] with an appropriate Damage or Bane Tag for the hazard.\n\n**Roll your relevant [Expertise] Skill against the Environmental Hazard:**\n\n• **Success:** You’ve overcome the hazard.\n\n• **Critical Success:** You’ve overcome the hazard and may ignore any additional Environmental Effects from the current Environment.\n\n• **Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure.\n\n• **Critical Failure:** [X] is applied to you with a Degree of Success equal to the absolute value of your Degrees of Failure ×2."
     },
     {
       "id": "objectives-obstacles",
@@ -1172,8 +1172,8 @@
     }
   },
   "changelog": {
-    "from": "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
-    "to": "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
+    "from": "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
+    "to": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
     "changes": [
       {
         "kind": "chapter",
@@ -1181,8 +1181,8 @@
         "title": "Environmental Effects",
         "section": "Environmental Zones",
         "summary": "Text edited.",
-        "before": "An Environmental Bane/Boon’s Magnitude is always equal to the Magnitude being applied by the Environmental Zone.",
-        "after": "Start with the Environmental Zone’s Magnitude for each Environmental Bane/Boon applied to you. Apply your Amplify Environmental Bane, Reduce Environmental Bane, Amplify Environmental Boon and Reduce Environmental Boon as appropriate. For Environmental Fatigue, also apply Amplify Fatigue and Reduce Fatigue. These adjustments affect only you and don’t change the Environmental Zone’s Magnitudes."
+        "before": "Start with the Environmental Zone’s Magnitude for each Environmental Bane/Boon applied to you. Apply your Amplify Environmental Bane, Reduce Environmental Bane, Amplify Environmental Boon and Reduce Environmental Boon as appropriate. For Environmental Fatigue, also apply Amplify Fatigue and Reduce Fatigue. These adjustments affect only you and don’t change the Environmental Zone’s Magnitudes.",
+        "after": "An Environmental Bane/Boon’s Magnitude is equal to the Magnitude being applied by the Environmental Zone, including any applicable adjustments (such as from Amplify/Reduce Environmental Bane/Boon, and Amplify/Reduce Fatigue)."
       },
       {
         "kind": "chapter",
@@ -1190,16 +1190,25 @@
         "title": "Environmental Effects",
         "section": "Environmental Zones",
         "summary": "Text edited.",
-        "before": "Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone.",
-        "after": "If the adjusted Magnitude is 0 or less, the Environmental Bane/Boon has no effect on you until its adjusted Magnitude is positive again."
+        "before": "If the adjusted Magnitude is 0 or less, the Environmental Bane/Boon has no effect on you until its adjusted Magnitude is positive again.",
+        "after": "Any adjustments only affect the Magnitudes applied to the entity, not the Magnitudes of the Environmental Zone."
       },
       {
         "kind": "chapter",
         "id": "environmental-effects",
         "title": "Environmental Effects",
         "section": "Environmental Zones",
-        "summary": "Added “Apart from these adjustments, Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise…”",
-        "after": "Apart from these adjustments, Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone."
+        "summary": "Text edited.",
+        "before": "Apart from these adjustments, Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone.",
+        "after": "Environmental Banes/Boons with an adjusted Magnitude of 0 or less have no effect on the entity, but aren’t removed."
+      },
+      {
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Environmental Zones",
+        "summary": "Added “Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, used as a cost, or otherwise be removed from an entity while…”",
+        "after": "Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone. Unless otherwise noted."
       },
       {
         "kind": "chapter",
@@ -1207,73 +1216,43 @@
         "title": "Environmental Effects",
         "section": "Interacting with Environmental Zones:",
         "summary": "Text edited.",
-        "before": "Whenever an Environmental Bane/Boon’s Magnitude is reduced to 0 or less, it is removed from the Environmental Zone.",
-        "after": "Whenever a Magnitude on the Environmental Zone itself is reduced to 0 or less, remove that Bane/Boon from the Environmental Zone."
+        "before": "Whenever a Magnitude on the Environmental Zone itself is reduced to 0 or less, remove that Bane/Boon from the Environmental Zone.",
+        "after": "Whenever the Magnitude of a Bane/Boon on an Environmental Zone is reduced to 0 or less, it is removed from the Environmental Zone."
+      },
+      {
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Environmental Tags",
+        "summary": "Text edited.",
+        "before": "[Interactible]",
+        "after": "[Interactable]"
       },
       {
         "kind": "chapter",
         "id": "environmental-effects",
         "title": "Environmental Effects",
         "section": "Creating Environmental Zones:",
-        "summary": "Added “, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane” after “applied by the Environmental Zone”",
-        "before": "Select any number of Banes and/or Boons to be applied by the Environmental Zone.",
-        "after": "Select any number of Banes and/or Boons to be applied by the Environmental Zone, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane."
+        "summary": "Removed “, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane” after “applied by the Environmental Zone”",
+        "before": "Select any number of Banes and/or Boons to be applied by the Environmental Zone, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane.",
+        "after": "Select any number of Banes and/or Boons to be applied by the Environmental Zone."
       },
       {
-        "kind": "tag",
-        "id": "flaw-bane.amplify-environmental-bane",
-        "title": "[Amplify Environmental Bane]",
-        "summary": "Added to the library.",
-        "after": "This Flaw applies Amplify Environmental Bane with a corresponding Magnitude."
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Creating Environmental Zones:",
+        "summary": "Added “Environmental Zones can’t apply Amplify/Reduce Environmental Bane/Boon.”",
+        "after": "Environmental Zones can’t apply Amplify/Reduce Environmental Bane/Boon."
       },
       {
-        "kind": "tag",
-        "id": "flaw-bane.reduce-environmental-boon",
-        "title": "[Reduce Environmental Boon]",
-        "summary": "Added to the library.",
-        "after": "This Flaw applies Reduce Environmental Boon with a corresponding Magnitude."
-      },
-      {
-        "kind": "tag",
-        "id": "boon.amplify-environmental-boon",
-        "title": "[Amplify Environmental Boon]",
-        "summary": "Added to the library.",
-        "after": "This Skill applies Amplify Environmental Boon with a Magnitude equal to your Final Degrees of Success/5. Only [Passive] Skills can have this Tag."
-      },
-      {
-        "kind": "tag",
-        "id": "boon.reduce-environmental-bane",
-        "title": "[Reduce Environmental Bane]",
-        "summary": "Added to the library.",
-        "after": "This Skill applies Reduce Environmental Bane with a Magnitude equal to your Final Degrees of Success/5. Only [Passive] Skills can have this Tag."
-      },
-      {
-        "kind": "condition",
-        "id": "condition.bane.amplify-environmental-bane",
-        "title": "Amplify Environmental Bane · Bane",
-        "summary": "Added to the library.",
-        "after": "Increase the Magnitude of all Environmental Banes applied to you by the Magnitude of this Bane."
-      },
-      {
-        "kind": "condition",
-        "id": "condition.bane.reduce-environmental-boon",
-        "title": "Reduce Environmental Boon · Bane",
-        "summary": "Added to the library.",
-        "after": "Reduce the Magnitude of all Environmental Boons applied to you by the Magnitude of this Bane."
-      },
-      {
-        "kind": "condition",
-        "id": "condition.boon.amplify-environmental-boon",
-        "title": "Amplify Environmental Boon · Boon",
-        "summary": "Added to the library.",
-        "after": "Increase the Magnitude of all Environmental Boons applied to you by the Magnitude of this Boon."
-      },
-      {
-        "kind": "condition",
-        "id": "condition.boon.reduce-environmental-bane",
-        "title": "Reduce Environmental Bane · Boon",
-        "summary": "Added to the library.",
-        "after": "Reduce the Magnitude of all Environmental Banes applied to you by the Magnitude of this Boon."
+        "kind": "chapter",
+        "id": "environmental-effects",
+        "title": "Environmental Effects",
+        "section": "Example Environmental Zones:",
+        "summary": "Text edited.",
+        "before": "Cursed Ground [Interactible] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234",
+        "after": "Cursed Ground [Interactable] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234"
       }
     ]
   },
@@ -1308,7 +1287,8 @@
     "sha256:f35f90c6894ad8235e3699d583bb162b4f4860c8212aa011433b75a6a3ac79df",
     "sha256:266e2b216bb2ace03282e606c9b65c96ad795e80f0d75cf4a90cf8af9533149a",
     "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
-    "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09"
+    "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
+    "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8"
   ],
-  "automationReviewed": "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8"
+  "automationReviewed": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101"
 }
