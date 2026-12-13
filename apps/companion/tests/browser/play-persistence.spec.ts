@@ -76,3 +76,37 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
   await page.reload()
   await expect(damage).toHaveValue('0')
 })
+
+test('portrait Downtime buttons fill one row with even gaps and readable labels', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  const row = page.getByRole('region', { name: 'Downtime' }).locator('.inline-actions')
+  await expect(row.getByRole('button')).toHaveCount(3)
+  for (const width of [320, 384, 430, 540]) {
+    await page.setViewportSize({ width, height: 824 })
+    const { gaps, buttons, edges } = await row.evaluate(container => {
+      const bounds = container.getBoundingClientRect()
+      const buttons = Array.from(container.querySelectorAll('button'), button => {
+        const box = button.getBoundingClientRect()
+        const label = document.createRange()
+        label.selectNodeContents(button)
+        return { left: box.left, right: box.right, height: box.height, lines: label.getClientRects().length }
+      })
+      const [rest, skip, train] = buttons
+      return {
+        gaps: [skip.left - rest.right, train.left - skip.right],
+        buttons,
+        edges: [rest.left - bounds.left, bounds.right - train.right],
+      }
+    })
+    for (const button of buttons) {
+      expect(button.height).toBeGreaterThanOrEqual(44)
+      expect(button.right - button.left).toBeGreaterThanOrEqual(44)
+      expect(button.lines).toBe(1)
+    }
+    for (const edge of edges) expect(Math.abs(edge)).toBeLessThan(1)
+    expect(gaps[0]).toBeGreaterThanOrEqual(4)
+    expect(gaps[0]).toBeCloseTo(gaps[1], 0)
+  }
+})

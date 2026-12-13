@@ -443,7 +443,7 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 .training-stats b,.training-cost>b {font-size:1.3rem}
 .training details {border-top:1px solid var(--line);padding:.5rem 0}
 @media(max-width:540px){
-  .build-downtime .inline-actions {width:100%;display:grid;grid-template-columns:1fr 1.55fr 1fr}
-  .build-downtime .inline-actions button {font-size:.82rem;padding-inline:.15rem}
+  .build-downtime .inline-actions {width:100%;flex-wrap:nowrap}
+  .build-downtime .inline-actions > button {flex:1 1 auto;min-width:0;font-size:.875rem;padding-inline:.375rem}
   .training .backup-actions button {font-size:.85rem;padding-inline:.5rem}
 }
