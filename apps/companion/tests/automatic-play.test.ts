@@ -257,6 +257,12 @@ test('Shared Skills use one build and separate counters, bindings, and AP paymen
   initial.root.ap = 2
   entityPlay(initial, first.id).ap = 1
   assert.throws(() => paySkill(initial, shared, first, 'ap', 'split/2'))
+  // No Effort waives only AP. Both pools still have to cover the original cost.
+  assert.throws(() => paySkill(initial, shared, first, 'critical', 'split/2'))
+  const waived = paySkill(initial, shared, first, 'critical', 'split/1')
+  assert.equal(waived.root.ap, 2)
+  assert.equal(entityPlay(waived, first.id).ap, 1)
+  assert.equal(entityPlay(waived, first.id).trackers.find(t => t.skillId === shared.id)?.count, 0)
   const used = resolveCorePlay(paySkill(initial, shared, first, 'ap', 'split/1'), sheet)
   assert.equal(used.root.ap, 0)
   assert.equal(entityPlay(used, first.id).ap, 0)
@@ -264,4 +270,56 @@ test('Shared Skills use one build and separate counters, bindings, and AP paymen
     state => state.trackers.find(t => t.skillId === shared.id)?.count), [1, 0, 1])
   assert.equal(used.root.trackers.some(t => t.skillId === privateSkill.id), false)
   assert.equal(entityPlay(used, second.id).trackers.find(t => t.skillId === privateSkill.id)?.count, 2)
+})
+
+test('Skill costs · Use N X is paid once, including on failed rolls, preserving inactive and Static sources', () => {
+  const skill = action('Spend', [tag('restriction.use-n-x', { N:'5', X:'Sustenance' })])
+  const play = emptyPlay()
+  play.root.ap = 1
+  const boon: Effect = { id:'b', kind:'Boon', name:'Sustenance', source:'Stores', active:true, current:5, static:true, baseline:5 }
+  play.root.effects = [{...boon, active:false, current:100, id:'inactive'}]
+  assert.throws(() => paySkill(play, skill, undefined, 'ap', 'parent'), /cannot be paid/)
+  play.root.effects.push(boon)
+  const paid = paySkill(play, skill, undefined, 'ap', 'parent')
+  assert.deepEqual(paid.root.effects.map(e => [e.current,e.baseline]), [[100,5],[0,5]])
+  assert.equal(paid.root.ap, 0)
+  assert.equal(boon.current, 5)
+})
+
+test('Rewards · lose attached Skills with a depleted source, never infer an ambiguous name', async () => {
+  const { attachments, lostRewards, rewardPoints } = await import('@mutts/core/library/rewards')
+  const uses = tag('reward.uses',{N:'1'})
+  const root = action('Charm',[tag('reward-unique.transferable'),uses])
+  const other = action('Charm',[tag('reward-unique.transferable')])
+  const attached = action('Gift',[tag('reward-unique.attached-to-x',{X:'Charm'})])
+  assert.deepEqual(attachments(pack,[root,other,attached],root),[])
+  const sheet = emptySheet()
+  sheet.skills.push(root,attached)
+  const state = syncAutomaticPlay(emptyPlay(),sheet,pack,[],conditions).root
+  assert.equal(lostRewards(pack,sheet.skills,state).size,0)
+  state.trackers[0].count=0
+  assert.deepEqual([...lostRewards(pack,sheet.skills,state)],[root.id,attached.id])
+  assert.equal(rewardPoints(70,-20),90)
+})
+
+test('Transferable · outside combat costs no AP. In combat either entity can spend 1 AP in the same zone', async()=>{
+  const {transferReward}=await import('../src/library/transfer.ts')
+  const make=()=>({id:crypto.randomUUID(),name:'Test',play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),position:2})
+  const a=make(),b=make()
+  const root=action('Flask',[tag('reward-unique.transferable'),tag('reward.uses',{N:'3'})])
+  const extra=action('Sip',[tag('reward-unique.attached-to-x',{X:'Flask'})])
+  a.sheet.skills.push(root,extra)
+  a.play=resolveCorePlay(a.play,a.sheet)
+  a.play.root.trackers[0].count=1
+  const [source,recipient]=transferReward(a,b,root.id,false,false)
+  assert.equal(source.sheet.skills.length,0)
+  assert.deepEqual(recipient.sheet.skills.map(s=>s.id),[root.id,extra.id])
+  assert.equal(recipient.play.root.trackers[0].count,1)
+  assert.equal(a.sheet.skills.length,2)
+  assert.throws(()=>transferReward(a,b,root.id,true,true),/1 AP/)
+  b.play.root.ap=3
+  assert.throws(()=>transferReward(a,{...b,position:1},root.id,true,true),/Combat Zone/)
+  assert.equal(transferReward(a,b,root.id,true,true)[1].play.root.ap,2)
+  a.play.root.ap=1
+  assert.equal(transferReward(a,b,root.id,true,false)[0].play.root.ap,0)
 })

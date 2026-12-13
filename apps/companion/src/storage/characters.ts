@@ -76,19 +76,15 @@ function changeCharacter<T>(
   })
 }
 
-function reconcileThresholds(play: PlayState, sheet: CharacterSheet, previous: PlayState) {
-  // Damage & Defeat → Recovering from Defeated, including an Independent’s own Damage Value.
-  function recover(state: PlayState['root'], before?: PlayState['root']) {
-    return state.damage === 0 && before && before.damage > 0 ? { ...state, defeated: false } : state
-  }
+function reconcileThresholds(play: PlayState, sheet: CharacterSheet, locked: boolean) {
   const health = modifiedTotal(sheetUniversalTotal(sheet, 'health'), { id: 'health', universal: true }, play.root.effects, conditionCatalogKey)
-  const root = applyDefeatThreshold(recover(play.root, previous.root), effectiveThresholds(play.root, health, undefined, sheet).defeat)
+  const root = applyDefeatThreshold(play.root, effectiveThresholds(play.root, health, undefined, sheet).defeat, locked)
   const independent = play.independent.map(({ id, state }) => {
     const skill = sheet.skills.find((item) => item.id === id && item.function === 'Independent')
     if (!skill) return { id, state }
     const total = skillBase(skill, skillCost(coreReference, skill), sheet).total
     const health = modifiedTotal(total, { id: 'health', universal: true, tags: skill.tags }, state.effects, conditionCatalogKey)
-    return { id, state: applyDefeatThreshold(recover(state, previous.independent.find(entry => entry.id === id)?.state), effectiveThresholds(state, health).defeat) }
+    return { id, state: applyDefeatThreshold(state, effectiveThresholds(state, health).defeat) }
   })
   return { ...play, root, independent }
 }
@@ -99,7 +95,7 @@ function reconcilePlay(play: PlayState, previous: PlayState, sheet: CharacterShe
   const root = enemy && !temporary && previous.enemyDamageLocked && play.enemyDamageLocked !== false
     ? { ...play.root, defeated: true, ap: 0, damage: Math.max(previous.root.damage, play.root.damage) }
     : play.root
-  const next = reconcileThresholds({ ...play, root }, sheet, previous)
+  const next = reconcileThresholds({ ...play, root }, sheet, enemy && !temporary && play.enemyDamageLocked !== false)
   if (!enemy || temporary) delete next.enemyDamageLocked
   else if (next.root.defeated && (!previous.root.defeated || !wasEnemy)) next.enemyDamageLocked = true
   return next

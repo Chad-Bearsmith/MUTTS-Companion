@@ -158,3 +158,11 @@ test('authored receipt modifiers apply once and support exact pack, definition, 
   assert.equal(endScene({ ...emptyEntityPlay(0), effects: [source, applied] }, false).effects[0].current, 7)
   assert.equal(modifiedTotal(40, stamina, [source], key).total, 40)
 })
+
+test('Damage & Defeat · a positive threshold restores an unlocked zero-damage character only', () => {
+  const zero = applyDefeatThreshold(emptyEntityPlay(5), 0)
+  assert.equal(zero.defeated, true)
+  assert.equal(applyDefeatThreshold(zero, 30, true).defeated, true)
+  assert.equal(applyDefeatThreshold(zero, 30).defeated, false)
+  assert.equal(applyDefeatThreshold(zero, 30).ap, 0)
+})

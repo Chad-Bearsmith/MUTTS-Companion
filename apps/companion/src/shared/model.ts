@@ -2,6 +2,8 @@ import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
 import {removalRule} from '../library/removal.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
+import { transferReward } from '../library/transfer'
+import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
@@ -45,6 +47,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
+  | { type: 'transfer'; id: string; to: string; skill: string; recipientPays:boolean }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
   | { type:'combat-pay'; assistedRemove?:true; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
@@ -175,7 +178,14 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
   } else {
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
-    if (cmd.type === 'play') {
+    if (cmd.type === 'transfer') {
+      const dest=room.actors.find(a=>a.id===cmd.to)
+      check(dest && (gm || room.owners[dest.id]===key) && typeof cmd.recipientPays==='boolean', 'An owner of both participants or the GM must confirm this transfer.')
+      const [source,recipient]=transferReward(actor,dest,cmd.skill,true,cmd.recipientPays)
+      for(const row of [source,recipient])row.play=applyPlayChange(row.play,row.sheet,p=>p,true)
+      Object.assign(actor,source)
+      Object.assign(dest,recipient)
+    } else if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
@@ -197,6 +207,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         check(paid?.removal,'This Remove use is no longer pending.')
         resolveRemoval(room,actor,paid,cmd,update)
         return
+      }
+      if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
+        const lost = lostRewards(coreReference, availableSkills(actor.sheet.skills, independent), entityPlay(actor.play ?? emptyPlay(), cmd.owner))
+        check(!lost.has(printed.id), 'This Reward is expended.')
       }
       if (cmd.type === 'combat-pay') {
         const base = skillBase(printed, skillCost(coreReference, printed), actor.sheet, 'display').total

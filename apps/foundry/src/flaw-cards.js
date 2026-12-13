@@ -1,4 +1,5 @@
 // Group only confirmed occurrences. The message carries a pointer; Flaw names and receipts stay on the Actor or Independent.
+import {outstanding,rollExpired} from './roll-status.js'
 import {assignee} from './turns.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
@@ -57,7 +58,7 @@ async function sync(message,affected){
   const gm=reviewingGM(message)
   if(!message.isContentVisible || (gm && gm.id!==game.user.id))return
   const roll=message.getFlag('mutts','rollCard')??message.getFlag('mutts','summon')
-  if(!roll || roll.criticalChoiceRequired && !roll.criticalChoice || roll.delay && !roll.delay.released)return
+  if(!roll || rollExpired(roll) || outstanding(message,roll) || roll.criticalChoiceRequired && !roll.criticalChoice || roll.delay && !roll.delay.released)return
   const {history,rows}=await occurrences(message,roll,affected)
   const docs=new Set(rows.map(row=>row.doc))
   const roller=globalThis.fromUuidSync(roll.roller)

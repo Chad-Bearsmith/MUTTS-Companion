@@ -1,3 +1,4 @@
+import { saveTransfer } from '../storage/transfer'
 import {ZoneList,ZoneSheet,zoneLibraryHref,type ZoneAction} from './EnvironmentalZones'
 import {listZones,saveZone,positionEnemy} from '../storage/environment'
 import type {EnvironmentalZone} from '../library/environment'
@@ -109,7 +110,8 @@ function LocalTracker({ path, library, track, onZoneAction }: TrackerProps) {
     {error && <p className="notice" role="alert">{error}</p>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
-      row && (section !== 'independent' || independent) ? <PlaySheet temporary key={independent?.id ?? id} character={row}
+      row && (section !== 'independent' || independent) ? <PlaySheet temporary
+        transfer={{roster:rows,submit:(skill,to,pay)=>persist(()=>saveTransfer(row,to,skill,true,pay))}} key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}
         screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /> :
         <p role="status">This combat sheet is no longer in the encounter.</p> :

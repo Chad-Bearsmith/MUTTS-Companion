@@ -39,6 +39,7 @@ import { flawWarnings, skillWarnings } from '@mutts/core/library/build-warnings'
 import { foundryTokenSettings } from '../library/foundry-token'
 import { coreReference } from '../library/core'
 import { findLinkedTag } from '@mutts/core/library/reference'
+import { attachments, rewardPoints } from '@mutts/core/library/rewards'
 import { BuildCostPreview } from './BuildCostPreview'
 import { BuildWarnings } from './BuildWarnings'
 import { newDuplicateTag } from './build-tag-duplicates'
@@ -312,7 +313,8 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
     <p className="sheet-note">Showing the previously saved value while costs are unresolved.</p>
   const review = <>
     <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
-    <BuildCostPreview cost={cost} tags={tags} />
+    <BuildCostPreview key={skill.id} cost={cost} tags={tags} award={skill.buildPoints === null ? undefined : amount =>
+      onChange({ ...skill, buildPoints: rewardPoints(skill.buildPoints ?? 0, amount) })} />
     {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
       <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
         checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
@@ -337,11 +339,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>{dirty ? 'Save & edit Independent' : 'Edit Independent'}</button>}
       </div>
     </Container>
-    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} className="remove-entry" onClick={async () => {
-      const name = skill.name.trim() || 'this unnamed Skill'
-      const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
-      if (await confirmAction('Remove Skill', `Remove ${name} from the sheet?${detail} Saving applies this removal.`)) onRemove()
-    }} /></>
+    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} className="remove-entry" onClick={onRemove} /></>
   )
 }
 
@@ -715,9 +713,13 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
           }}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
-          onRemove={() => {
+          onRemove={async () => {
+            const attached = attachments(coreReference, skills, skill)
+            const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
+            const also = attached.length ? ' Also removes ' + attached.map(s => s.name).join(', ') + '.' : ''
+            if (!await confirmAction('Remove Skill', `Remove ${skill.name.trim() || 'this unnamed Skill'} from the sheet?${detail}${also} Saving applies this removal.`)) return
             focusAfterRemoval(names.sort(visibleSkills.filter(contains)), skill.id, 'skill', headingId)
-            updateSkills(skills.filter(({ id }) => id !== skill.id))
+            updateSkills(skills.filter(s => s !== skill && !attached.includes(s)))
           }}
           entryFields={entryFields(skill.id)} summary={summaryFields?.(skill.id)} nativeFields={nativeFields} arranged={arranged}
         /></div>

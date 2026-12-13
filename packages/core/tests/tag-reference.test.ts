@@ -324,3 +324,16 @@ test('the six X Cost Tags price their nested definitions and wrapper-specific ex
   assert.equal(editableTagCost(pack, { ...linkedTag('boon.cumulative-x'), nestedTag: boost }), 35)
   assert.equal(editableTagCost(pack, { ...linkedTag('bane.cumulative-x'), nestedTag: boost }), null)
 })
+
+test('Skill Tags · N defaults to positive, Delay is exclusive and delayed Boons exclude Passives', async () => {
+  const {coreReference} = await import('@mutts/core/library/official-rules')
+  const {hasTagBinding} = await import('@mutts/core/library/reference')
+  const {buildTagChoice} = await import('@mutts/core/library/build-tag-choices')
+  const delayed = coreReference.tags.find(t=>t.id==='boon.delayed-n-x')!
+  assert.deepEqual(delayed.functions,['Action','Reaction'])
+  assert.equal(buildTagChoice(delayed,'Passive',[],false),false)
+  const n=delayed.parameters.find(p=>p.name==='N')!
+  assert.deepEqual(['-1','0','1','1.5'].map(v=>hasTagBinding(v,n)),[false,false,true,false])
+  const conflict={...action,tags:[linkedTag('unique.delay'),linkedTag('restriction.delayed-n',{N:'2'})]}
+  assert.ok(skillWarnings(pack,conflict).some(message=>message.includes('incompatible')))
+})

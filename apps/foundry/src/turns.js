@@ -5,6 +5,7 @@ import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
 import { cleanupDialog,documentUpdate,prepareCleanup } from './cleanup.js'
+import {rollExpired} from './roll-status.js'
 import { applyResource, currentScope, staminaAward } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
@@ -193,7 +194,7 @@ function pendingDelays(combat,member,through=Infinity){
   return globalThis.game.messages.filter(message=>{
     if(message.timestamp>through || !message.visible || !message.isContentVisible)return false
     const roll=message.getFlag('mutts','rollCard'),delay=roll?.delay
-    return delay && !delay.released && rollers.has(roll.roller) &&
+    return delay && !rollExpired(roll) && !delay.released && rollers.has(roll.roller) &&
       (!delay.combat || delay.combat===combat.id && delay.caster===member.id)
   })
 }

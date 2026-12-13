@@ -25,7 +25,7 @@ function checkBindings({ entry, definition }: LinkedTag, warnings: Set<string>) 
     const label = tagName(entry.label || definition.label)
     if (parameter.kind === 'integer') {
       const { name, minimum, maximum } = parameter
-      const bounds = minimum === null || maximum === null ? '' : ` from ${minimum} to ${maximum}`
+      const bounds = minimum === null && name === 'N' ? ' greater than zero' : minimum === null || maximum === null ? '' : ` from ${minimum} to ${maximum}`
       warnings.add(`${label}: Enter a whole number${bounds} for ${name}.`)
     } else {
       warnings.add(`${label}: Specify ${parameter.name}.`)
@@ -65,6 +65,12 @@ function checkConflicts(linked: readonly LinkedTag[], prefix: 'restriction' | 'f
       if (second) warnings.add(`${tagName(first.label)} is incompatible with ${tagName(second.label)}.`)
     }
   }
+  const values = (id: string, variable: string) => linked.filter(t => t.definition.id === prefix + '.' + id)
+    .map(t => tagVariableValue(t.entry, variable).trim().toLowerCase()).filter(Boolean)
+  if (prefix === 'flaw' && values('if-x', 'X').some(x => values('if-not-x', 'X').includes(x)))
+    warnings.add('[If X] and [If Not X] contradict each other for the same condition.')
+  if (values('over-n-10-wounded', 'N').some(n => values('under-n-10-wounded', 'N').some(m => Number(n) > Number(m))))
+    warnings.add('The Over and Under Wounded requirements have no overlap.')
   const overHundred = linked.some(({ entry, definition }) =>
     definition.id === `${prefix}.over-n-10-wounded` && /^\+?0*10$/.test(tagVariableValue(entry, 'N')),
   )

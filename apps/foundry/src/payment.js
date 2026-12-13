@@ -93,6 +93,13 @@ function paymentChoices(user,roll){
   return roll.criticalChoice==='free'?options.filter(o=>o.id==='critical'):options
 }
 
+// Skill Rules → Paying costs. A future Critical or an Already Paid receipt
+// cannot finance a roll. Deployment and free uses still have their ordinary limits.
+export function canFund(user,roll){
+  return !roll.payment || roll.payment.innate || paymentChoices(user,roll).some(c=>
+    c.id!=='paid' && c.id!=='critical' && !c.disabled)
+}
+
 async function settle(user,roll,key,choice,extraOperations=[]){
   const root=user.actor??user
   await commitReceipt(root,key,choice.receipt,()=>{

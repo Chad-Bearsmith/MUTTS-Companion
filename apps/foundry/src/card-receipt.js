@@ -1,3 +1,4 @@
+import {checkRoll} from './roll-status.js'
 import {historyOwner,historyUpdate,stableId} from './card-history.js'
 import { documentUpdate } from './cleanup.js'
 
@@ -73,6 +74,7 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
     }
   }
   if(owner)operations.push(documentUpdate(owner,archive))
+  checkRoll(message,key)
   await globalThis.foundry.documents.modifyBatch([...guard.operations,documentUpdate(doc,update),...operations])
   if(doc.getFlag('mutts','cardReceipts')?.[key]?.transaction!==transaction)throw new Error('The application was not committed. Review the current values.')
 }

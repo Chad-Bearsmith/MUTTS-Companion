@@ -1,4 +1,5 @@
 import {independentPools} from '@mutts/core/library/skill-trackers'
+import {lostRewards} from '@mutts/core/library/rewards'
 import {spentSkill} from './spent-skill.js'
 import {activeEntry,hasRule} from './declarations.js'
 import {skillInspection} from './stunting.js'
@@ -54,7 +55,7 @@ function skillFacts(entry,profile,state){
   return facts
 }
 
-export function entryCard(entry, id, { sheet, state, editable }, independentEffects = []) {
+export function entryCard(entry, id, { sheet, state, editable, lost }, independentEffects = []) {
   const fn = entry.function ?? 'Flaw'
   const flaw = fn === 'Flaw', independent = fn === 'Independent'
   const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
@@ -67,7 +68,7 @@ export function entryCard(entry, id, { sheet, state, editable }, independentEffe
       independent?{id:'health',universal:true,tags:entry.tags}:effective,independent?independentEffects:state.effects,context)}
   }
   const result = fixed ? null : inspect()
-  const spent=spentSkill(entry,state)
+  const spent=spentSkill(entry,state) || lost?.has(entry.id)
   const facts=flaw?[]:skillFacts(entry,result?.profile??rollProfile(entry,state,sheet.sheetType),state)
   if(spent)facts.unshift({label:'Status',value:'Expended'})
   if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
@@ -133,10 +134,11 @@ export function actorView(actor, editable) {
     rollInputs.set(id,inspect)
     return stat(id,id === 'health' ? 'Health' : 'Stamina',base,total)
   })
+  const lost=lostRewards(reference,sheet.skills,state)
   const cards = alphabetical(actor.items).map(item => {
     const {entry} = readItem(item)
-    const card = entryCard(entry,item.id,{sheet,state,editable},play.independent.find(s=>s.id===entry.id)?.state.effects)
-    if(spentSkill(entry,state) || hasRule(entry,'unique.shared-only'))card.rollable=false
+    const card = entryCard(entry,item.id,{sheet,state,editable,lost},play.independent.find(s=>s.id===entry.id)?.state.effects)
+    if(lost.has(entry.id) || spentSkill(entry,state) || hasRule(entry,'unique.shared-only'))card.rollable=false
     else rollInputs.set(item.id,card.inspect)
     return card
   })

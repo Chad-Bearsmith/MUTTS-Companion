@@ -11,7 +11,7 @@ import { readItem, reference } from './exchange.ts'
 import { commitReceipt } from './card-receipt.js'
 import {cardRow,receiptInfo,receiptLine} from './card-row.js'
 import {finalDegrees} from './final-degrees.ts'
-import { button, el, field, normalizeNumbers } from './controls.js'
+import { button, choose, el, field, normalizeNumbers } from './controls.js'
 
 export function entities(actor){
   return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && JSON.parse(i.system.portable).entry?.function==='Independent')]
@@ -31,16 +31,25 @@ export function enemyLock(doc,previous,next){
   const combat=enemyCombat(doc)
   return combat?{'flags.mutts.recoveryLock':{revision:doc.getFlag('mutts','cleanupRevision')??'initial',combat:combat.id}}:{}
 }
+// Compel X and Controlled by X → the affected player breaks highest ties.
+export function priorityGroups(effects,kind){
+  const groups=groupsOf(effects).filter(g=>g.value && ruleOf(g.first)===kind)
+  const highest=Math.max(...groups.map(g=>g.value))
+  return groups.filter(g=>g.value===highest)
+}
+
 export function turnTasks(doc,type){
   const {state}=currentScope(doc)
   const groups=groupsOf(state.effects).filter(g=>g.value)
   const tasks=[]
   for(const g of groups){
     const kind=ruleOf(g.first)
-    const due=type==='end'?kind==='disable-x':['recurring-x','regenerate','compel-x'].includes(kind)
+    const due=type==='end'?kind==='disable-x':['recurring-x','regenerate'].includes(kind)
     if(due)tasks.push({kind,group:effectIdentity(g.first),sources:g.sources.filter(isEffectActive).map(e=>e.id),label:g.name})
   }
   if(type==='start'){
+    if(groups.some(g=>ruleOf(g.first)==='compel-x'))
+      tasks.unshift({kind:'compel-x',priority:true,label:'Compel · Before Other Actions'})
     if(state.defeated && doc.type!=='enemy' && !locked(doc))tasks.push({kind:'health',label:'Defeated Health Roll'})
     if(doc.documentName==='Item' && numberTag(readItem(doc).entry.tags,'independent.autonomous-n') && state.ap!==null)
       tasks.push({kind:'autonomous',label:'Refresh Autonomous AP'})
@@ -81,7 +90,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
       const next=withDamage(doc,Math.max(0,state.damage+(heal?-amount:amount)))
       if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(next.damage))throw new Error('Damage out of range.')
       Object.assign(changes,enemyLock(doc,state,next))
-      Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated && !(heal&&state.damage>0&&next.damage===0)})
+      Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated})
       breakdown={base,lines,degrees:result.degrees,before:state.damage,after:next.damage}
       details=[base+' DoS','Opposing '+opposing,'Adjustment '+adjustment,...lines.map(l=>l.name+' '+l.amount),'Final DoS '+result.degrees,'Damage Value '+state.damage+' → '+next.damage].join(' · ')
       break
@@ -209,7 +218,14 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const adjustment=adjustable && field(fields,'Effect DoS Adjustment',values.adjustment,'number')
   if(adjustment)adjustment.removeAttribute('min')
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
+  let priority
   function calculate(){
+    if(task.priority){
+      const choices=priorityGroups(currentScope(doc).state.effects,'compel-x')
+      const group=choices.find(g=>effectIdentity(g.first)===priority?.value)
+      if(!group)return
+      return prepareEffectTask(doc,{...task,group:priority.value})
+    }
     return prepareEffectTask(doc,degrees?{...task,degrees:degrees.valueAsNumber}:task,adjustable?Number(opposing.value):0,adjustable?Number(adjustment.value):0)
   }
   function preview(){
@@ -281,6 +297,12 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
         render();after()
       }))
       return
+    }
+    if(task.priority){
+      const options=priorityGroups(currentScope(doc).state.effects,'compel-x')
+      if(!options.length){update(true,'No Active Compulsion');return}
+      priority=choose(body,options.length>1?'Choose Priority':'Priority',options.map(g=>[effectIdentity(g.first),g.name+' · '+g.value]))
+      priority.onchange=preview
     }
     if(adjustable)body.append(base)
     if(adjustable||degrees)body.append(fields)

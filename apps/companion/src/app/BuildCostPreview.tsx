@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import type { CostBreakdown } from '@mutts/core/library/build-cost'
 import type { ManualTag } from '@mutts/core/domain/sheet'
 
-export function BuildCostPreview({ cost, tags }: { cost: CostBreakdown; tags: readonly ManualTag[] }) {
+export function BuildCostPreview({ cost, tags, award }: { cost: CostBreakdown; tags: readonly ManualTag[]; award?: (amount: number) => void }) {
+  const [given, setGiven] = useState(() => tags.map(t => t.id))
   const order = ['function', ...tags.flatMap(({ id, category }, index) =>
     category === 'Trigger' && tags[index + 1]?.category !== 'Trigger' ? [id, 'trigger-cap'] : [id])]
   const ranks = new Map(order.map((id, index) => [id, index]))
@@ -14,6 +16,10 @@ export function BuildCostPreview({ cost, tags }: { cost: CostBreakdown; tags: re
           {lines.map(({ id, label, amount, note }) => (
             <li key={id}>
               {label} · {amount === null ? 'Pending' : `${amount} ${cost.unit}${note ? ' (reference cost)' : ''}`}
+              {award && amount !== null && amount !== 0 && tags.some(tag => tag.id === id) && !given.includes(id) &&
+                <button type="button" className="secondary-button" onClick={() => { award(amount); setGiven([...given, id]) }}>
+                  Reward +{Math.abs(amount)} BP
+                </button>}
               {note && <span className="sheet-note"> · {note}</span>}
             </li>
           ))}

@@ -3,6 +3,8 @@ import {tagVariableValue} from '@mutts/core/library/reference'
 import {bareName} from '@mutts/core/domain/bound-name'
 import {sceneRecipients} from './scene-recipients.js'
 import {portableSources} from './conditions.js'
+import {spentSkill} from './spent-skill.js'
+import {casterCombats} from './turns.js'
 import {currentScope,storedState} from './play.js'
 import {readItem,itemSource} from './exchange.ts'
 import {tagId,hasRule} from './declarations.js'
@@ -16,6 +18,7 @@ function skills(doc){
 function attached(doc,id){
   const list=skills(doc),root=list.find(s=>s.id===id)
   if(!hasRule(root,'reward-unique.transferable'))throw new Error('This Skill is no longer Transferable.')
+  if(spentSkill(root,currentScope(doc).state))throw new Error('This Reward is expended.')
   const sameName=list.filter(s=>s.name===root.name && hasRule(s,'reward-unique.transferable'))
   const parts=list.filter(s=>s.tags.some(t=>{
     if(tagId(t)!=='reward-unique.attached-to-x')return false
@@ -32,8 +35,10 @@ export function transferDialog(from,id){
     !initial.some(s=>s.function==='Independent' && r.doc.documentName==='Item'))
   const dialog=sheetDialog('Transfer Skill',initial[0].name)
   dialog.append(el('p',initial.map(s=>s.name).join(' · ')))
-  const target=choose(dialog,'Recipient in the Same Combat Zone',[['','Choose a Recipient'],...eligible().map(r=>[r.doc.uuid,r.label])])
-  const payment=choose(dialog,'Pay 1 AP',[['from','Current Owner'],['to','Recipient']])
+  const combat=()=>casterCombats(from.uuid).length>0
+  const fighting=combat()
+  const target=choose(dialog,fighting?'Recipient in the Same Combat Zone':'Recipient',[['','Choose a Recipient'],...eligible().map(r=>[r.doc.uuid,r.label])])
+  const payment=fighting && choose(dialog,'Pay 1 AP',[['from','Current Owner'],['to','Recipient']])
   dialog.append(promptActions(dialog,button('Confirm Transfer',async()=>{
     const to=eligible().find(r=>r.doc.uuid===target.value)?.doc
     if(!to || !from.isOwner)throw new Error('An owner of both entities or a GM must confirm the transfer.')
@@ -50,10 +55,14 @@ export function transferDialog(from,id){
         return docs.get(doc)
       }
       const left=storedState(from,edit(from)),right=storedState(to,edit(to))
-      let payer=payment.value==='from'?from:to
-      if(currentScope(payer).state.ap===null)payer=payer.actor
-      if(!payer?.isOwner || currentScope(payer).state.ap<1)throw new Error('The selected entity needs 1 AP.')
-      storedState(payer,edit(payer)).ap=currentScope(payer).state.ap-1
+      if(combat()!==fighting)throw new Error('Combat changed. Review the transfer again.')
+      let payer
+      if(fighting){
+        payer=payment.value==='from'?from:to
+        if(currentScope(payer).state.ap===null)payer=payer.actor
+        if(!payer?.isOwner || currentScope(payer).state.ap<1)throw new Error('The selected entity needs 1 AP.')
+        storedState(payer,edit(payer)).ap=currentScope(payer).state.ap-1
+      }
       const operations=[]
       const moving=from.documentName==='Actor'?from.items.filter(i=>i.type==='skill' && ids.has(readItem(i).entry.id)):[]
       if(from.documentName==='Item')edit(from).entry.entity.skills=skills(from).filter(s=>!ids.has(s.id))
@@ -79,7 +88,7 @@ export function transferDialog(from,id){
       operations.push(...effectOperations(from,portableSources(oldEffects.filter(e=>!own(e)))),...effectOperations(to,portableSources([...newEffects,...oldEffects.filter(own)])))
       left.effects=[];right.effects=[]
       for(const [doc,data] of docs)if(doc!==from)operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(data)}))
-      return {changes:{'system.portable':JSON.stringify(edit(from))},operations,details:'Transferred to '+to.name+' · '+payer.name+' spent 1 AP'}
+      return {changes:{'system.portable':JSON.stringify(edit(from))},operations,details:'Transferred to '+to.name+(payer?' · '+payer.name+' spent 1 AP':' · Outside Combat')}
     },to.uuid)
     dialog.close()
   })))

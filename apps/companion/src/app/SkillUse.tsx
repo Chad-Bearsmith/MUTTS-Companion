@@ -264,17 +264,22 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         </fieldset>
       ))}
       <h4>Cost</h4>
-      {(plan.free || plan.deployment) && <label>Payment<select value={payment} onChange={e => setPayment(e.target.value)}>
+      <label>Payment<select value={payment} onChange={e => {
+        const next = e.target.value
+        if (pool.startsWith('split/') && (next === 'free' || next === 'deployment')) setPool('parent')
+        setPayment(next)
+      }}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
-        <option value="ap">Action Points</option></select></label>}
+        <option value="ap">Action Points</option><option value="critical">No Effort · Critical Success</option></select></label>
       {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool.startsWith('split/') ? 'split' : pool} onChange={e => setPool(e.target.value === 'split' ? 'split/' + plan.split?.min : e.target.value)}>
         <option value="parent">{character.name}</option><option value="own">{owner?.name}</option>{plan.split && <option value="split">Split Between Both</option>}</select></label>}
       {plan.ownShare !== null && plan.split && <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e => setPool('split/' + e.target.value)} /></label>}
-      <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? plan.ap - plan.points : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
+      <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? plan.ap - plan.points : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
+        {plan.boons.map(b => <div key={b.name}><dt>{b.name || 'Choose a Boon'}</dt><dd>{b.magnitude} → {b.cost > b.magnitude ? 'Insufficient' : b.magnitude - b.cost}</dd></div>)}
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
-      {!plan.available && <p className="sheet-note">This payment is unavailable.</p>}
+      <p className="sheet-note">{plan.available ? 'Roll and choose any Critical outcome. Pay even on failure.' : 'This payment is unavailable.'}</p>
       <div className="condition-actions">{button('Pay Cost', pay, true, !plan.available||inTracker&&damages.length>1&&!damage)}{button('Cancel', () => setOpen(false))}</div>
     </>}
     {error && <p role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {restrictionAction} from './restriction-action.js'
 import {flawEvents,effectReview} from './flaw-events.js'
@@ -11,6 +12,7 @@ import {cardRow,receiptInfo,receiptLine,recordedOnCard} from './card-row.js'
 import {promptData,postPrompt} from './prompt-message.js'
 import { effectDisclosures } from './effect-disclosures.js'
 import {visibleIdentity} from './roll-identity.js'
+import {rollExpired,outstanding} from './roll-status.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
@@ -97,7 +99,7 @@ export function currentScope(doc, change) {
 
 export function withDamage(doc,damage){
   const {state,limits}=currentScope(doc,{damage})
-  return applyDefeatThreshold(state,limits.defeat)
+  return applyDefeatThreshold(state,limits.defeat,doc.type==='enemy'||locked(doc))
 }
 
 export function storedState(doc, stored) {
@@ -122,10 +124,10 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
     if (resource === 'damage' && delta < 0 && locked(doc)) throw new Error('Damage Recovery is locked.')
     const next = Math.max(0, state[resource] + delta)
     if (!Number.isSafeInteger(next)) throw new Error('Amount out of range.')
-    const result = resource==='damage' ? withDamage(doc,next) : applyDefeatThreshold({ ...state, ap:next }, limits.defeat)
+    const result = resource==='damage' ? withDamage(doc,next) : applyDefeatThreshold({ ...state, ap:next }, limits.defeat,true)
     const stored = JSON.parse(doc.system.portable)
     const target = storedState(doc, stored)
-    if(resource==='damage' && delta<0 && (next===0 || (resuscitate && limits.defeat!=null && next<limits.defeat)))result.defeated=false
+    if(resource==='damage' && delta<0 && resuscitate && limits.defeat!=null && next<limits.defeat)result.defeated=false
     Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
     const update = { 'system.portable': JSON.stringify(stored),...enemyLock(doc,state,result),...recoveryFlag(doc,state,result) }
     const balance=resourceNames[resource]+' '+state[resource]+' → '+result[resource]
@@ -304,6 +306,25 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   dialog.showModal()
 }
 
+export function checkCosts(doc,costs,skillId){
+  if(!costs?.length && !skillId)return
+  const {state,record}=currentScope(doc)
+  const skills=availableSkills(record.sheet.skills,doc.documentName==='Item'?readItem(doc).entry:undefined,reference)
+  if(lostRewards(reference,skills,state).has(skillId))throw new Error('This Reward is expended.')
+  const totals=new Map()
+  for(const cost of costs){
+    if(cost.manual)throw new Error('Review the cost binding for '+cost.label+' before rolling.')
+    if(cost.kind==='counter' && !state.trackers.some(t=>t.id===cost.counter && t.count>0))
+      throw new Error('No '+cost.counterLabel+' remaining.')
+    if(cost.kind!=='boon')continue
+    const name=cost.binding.name.toLowerCase()
+    const amount=(totals.get(name)??0)+cost.amount
+    totals.set(name,amount)
+    const groups=conditionGroups(state.effects.filter(e=>!e.environment && matchesBinding(e,cost.binding)))
+    if(groups.length!==1 || groups[0].current<amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
+  }
+}
+
 function costSection(message,r) {
   const pane=el('div')
   const user=globalThis.fromUuidSync(r.costRecipient)
@@ -410,7 +431,38 @@ export function staminaAward(message,r,surface='roll'){
   return node
 }
 
+// Health can change on a Build edit or a source toggle without changing Damage.
+// Reconcile once after the initiating user's update batch, including Independents.
+function watchThresholds(){
+  const queued=new Set()
+  function schedule(actor,userId){
+    if(userId!==globalThis.game.user.id || actor?.documentName!=='Actor' || !actor.isOwner || !actor.system?.portable || isZone(actor) || queued.has(actor))return
+    queued.add(actor)
+    globalThis.requestAnimationFrame(async()=>{
+      try{
+        if(globalThis.fromUuidSync(actor.uuid)!==actor)return
+        await enforceThreshold(actor)
+        for(const item of actor.items){
+          if(item.type==='skill' && item.system.portable && readItem(item).entry.function==='Independent')await enforceThreshold(item)
+        }
+      }catch(error){globalThis.ui.notifications.warn(error.message)}
+      finally{queued.delete(actor)}
+    })
+  }
+  for(const type of ['Actor','Item','ActiveEffect']){
+    const owner=doc=>type==='Actor'?doc:type==='Item'?doc.actor:doc.parent?.actor??doc.parent
+    Hooks.on('update'+type,(doc,changes,options,userId)=>{
+      if(!options?.muttsThreshold && (type==='ActiveEffect' || changes.system?.portable))schedule(owner(doc),userId)
+    })
+    if(type==='Actor')continue
+    for(const event of ['create','delete'])Hooks.on(event+type,(doc,options,userId)=>{
+      if(!doc.getFlag('mutts','receiptGuard'))schedule(owner(doc),userId)
+    })
+  }
+}
+
 export function registerCards() {
+  watchThresholds()
   Hooks.on('createChatMessage',consumeRollModes)
   Hooks.on('createChatMessage',settleCancelledFortune)
   watchSceneRecipients(Hooks)
@@ -436,6 +488,13 @@ export function registerCards() {
     if (r && typeof rolled === 'string') {
       const identity=visibleIdentity(r,message)
       const card = rollView(r,identity)
+      if(rollExpired(r) && (r.payment || r.costs?.length || r.effects?.length || r.delay || r.apRecipient || r.criticalChoiceRequired)){
+        card.append(el('small','Scene Ended · Resolution Closed'))
+        for(const entry of Object.values(message.getFlag('mutts','history')??{}))
+          card.append(el('div','✓ '+[entry.label??'Resolved',entry.name,entry.details].filter(Boolean).join(' · ')))
+        content.replaceChildren(card)
+        return
+      }
       displayDeclaredTargets(message,r,card)
       if(identity.name)element.classList.add('mutts-identified-roll')
       if(r.initiative!==undefined){
@@ -448,6 +507,13 @@ export function registerCards() {
       }
       if(r.payment)card.append(paymentView(message,r))
       if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
+      if(outstanding(message,r)){
+        const note=el('small','Resolve costs before effects.')
+        note.dataset.resolutionPending=''
+        card.append(note)
+        content.replaceChildren(card)
+        return
+      }
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }
@@ -527,11 +593,11 @@ export function registerCards() {
 
 export async function enforceThreshold(doc) {
   const { state, limits } = currentScope(doc)
-  const result = applyDefeatThreshold(state, limits.defeat)
+  const result = applyDefeatThreshold(state, limits.defeat, doc.type==='enemy'||locked(doc))
   if (result.damage === state.damage && result.defeated === state.defeated && result.ap === state.ap) return
   const stored = JSON.parse(doc.system.portable)
   Object.assign(storedState(doc, stored), { damage: result.damage, ap: result.ap, defeated: result.defeated })
-  await doc.update({ 'system.portable': JSON.stringify(stored) })
+  await doc.update({ 'system.portable': JSON.stringify(stored), ...recoveryFlag(doc,state,result), ...enemyLock(doc,state,result) },{muttsThreshold:true})
 }
 
 export function conditionControls(parent, doc, independent) {

@@ -16,6 +16,7 @@ export interface StuntDraft {
 export function eligibleTag(d: ReferenceTag, skill: Skill) {
   return (
     d.contexts.includes('Skill') &&
+    !(d.id === 'unique.delay' && skill.tags.some(t => t.reference?.definitionId === 'restriction.delayed-n')) &&
     canUseTagDefinition(d, categoryOrder[skill.function], skill.function) &&
     !['Function', 'Trigger', 'Restriction', 'Expertise', 'Independent'].includes(d.category) &&
     (d.category !== 'Range' || d.id === 'range.any')

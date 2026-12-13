@@ -16,7 +16,7 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
     if(!doc)continue
     if(link && (gm || doc.isOwner || doc.visible) && (doc.documentName!=='Item' || doc.type!=='skill' || JSON.parse(doc.system.portable).entry.function!=='Independent'))continue
-    const key=zone && token.actorLink?token.actorId??doc.uuid:doc.uuid
+    const key=link || (token.actorLink && token.actorId ? 'Actor.'+token.actorId : doc.uuid)
     if(recipients.has(key)){
       if(token.uuid)(recipients.get(key).aliasTokens??=[]).push(token.uuid)
       continue

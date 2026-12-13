@@ -195,7 +195,9 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
     {!view ? !connection && <p role="status">Opening shared encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={view.actors} editable={view.gm} save={z=>send({type:'zone',zone:z})}/> : actorId ?
       canEdit && actor && (section !== 'independent' || independent?.function === 'Independent') ?
-        <SharedCombat.Provider value={{view, send}}><PlaySheet temporary character={actor} independent={independent?.function === 'Independent' ? independent : undefined}
+        <SharedCombat.Provider value={{view, send}}><PlaySheet temporary
+          transfer={{roster:view.actors.filter(a=>view.gm||view.owned.includes(a.id)),submit:(skill,to,pay)=>send({type:'transfer',id:actor.id,skill,to:to.id,recipientPays:pay})}}
+          character={actor} independent={independent?.function === 'Independent' ? independent : undefined}
           path={base + '/' + actorId + (independent ? '/independent/' + child : '')} screen={independent ? tab : section}
           onChange={async (change, revision) => {
             if (revision !== undefined && revision !== actor.revision) throw new Error('Review the current sheet and try again.')

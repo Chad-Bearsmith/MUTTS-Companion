@@ -1,3 +1,4 @@
+import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
 import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { IdentityEditor } from './identity.js'
 import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
@@ -86,27 +87,37 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const group=childId && ['skills','flaws'].find(key=>root.entity?.[key]?.some(e=>e.id===childId))
     const entry=childId?root.entity?.[group]?.find(e=>e.id===childId):root
     if(!entry)throw new Error('This entry has already been removed.')
+    const siblings=()=>childId?readItem(item).entry.entity?.skills??[]:item.actor?.items.filter(i=>i.type==='skill').map(i=>readItem(i).entry)??[]
+    const attached=()=>entry.function?attachments(reference,siblings(),entry):[]
+    const parts=attached()
+    const removed=new Set([entry.id,...parts.map(s=>s.id)])
     const action=entry.function?'Remove Skill':'Remove Flaw'
     const message=entry.function==='Independent'
       ? 'Removing this Independent Skill also removes all of its subordinate Skills and Flaws.'
       : 'This permanently removes the selected '+(entry.function?'Skill.':'Flaw.')
-    if(!await confirmPrompt(action+' · '+entry.name,childId?root.name:item.actor?.name,message,action))return
+    if(!await confirmPrompt(action+' · '+entry.name,childId?root.name:item.actor?.name,message+(parts.length?' Also removes '+parts.map(s=>s.name).join(', ')+'.':''),action))return
     if(!permitted())throw new Error('You do not have permission to remove this entry.')
     const latest=readItem(item).entry
     const target=childId?latest.entity?.[group]?.find(e=>e.id===childId):latest
     if(JSON.stringify(entry)!==JSON.stringify(target))throw new Error('The entry changed. Review it before removing it.')
+    if(JSON.stringify(parts)!==JSON.stringify(attached()))throw new Error('Attachments changed. Review the removal.')
+    if(!childId && parts.length){
+      const docs=item.actor.items.filter(i=>i.type==='skill' && removed.has(readItem(i).entry.id))
+      if(docs.some(i=>!i.canUserModify(globalThis.game.user,'delete')))throw new Error('You cannot remove all attached Skills.')
+      return item.actor.deleteEmbeddedDocuments('Item',docs.map(i=>i.id))
+    }
     if(!childId)return item.delete()
 
     // Children share a portable record. Preserve sibling entries and unrelated session changes.
     const stored=JSON.parse(item.system.portable)
     const omit=parent=>{
-      if(parent?.entity?.[group])parent.entity[group]=parent.entity[group].filter(e=>e.id!==childId)
+      if(parent?.entity?.[group])parent.entity[group]=parent.entity[group].filter(e=>!removed.has(e.id))
     }
     omit(stored.entry)
     const state=stored.session?.state
     if(state){
-      state.improvement=state.improvement.filter(mark=>mark.skillId!==childId)
-      state.trackers=state.trackers.filter(t=>t.skillId!==childId || (!t.automatic && t.id!==childId))
+      state.improvement=state.improvement.filter(mark=>!removed.has(mark.skillId))
+      state.trackers=state.trackers.filter(t=>!removed.has(t.skillId) || (!t.automatic && !removed.has(t.id)))
     }
     await item.update({'system.portable':JSON.stringify(stored)})
     if(this.dirty){
@@ -168,7 +179,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const health = {id:'health',universal:true,tags:entry.tags}
     const shared=record?.sheet.skills.filter(s=>isSharedSkill(s))??[]
     const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
-    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
+    const lost=playable && lostRewards(reference,children.filter(child=>child.function),state)
+    const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,lost,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
     const list = playable && ['Combat','Expertise','Flaws'].includes(this.page) ? skillList(this.page,cards,this.isEditable) : null
     const buildOverview = playable && this.page === 'Build' && !this.editRoot && !this.childId
     const base = playable ? statistics(entry,backup).value : null
@@ -312,6 +324,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       find('[data-points-up]').onclick = () => stepPoints(1)
     }
     const outdated=this.dirty && JSON.stringify(readItem(this.document).entry)!==this.original
+    ui.rewarded??=new Set(entry.tags.map(t=>t.id))
     let updateTagRows
     const show = () => {
       const {cost,value,lines,message,approval,calculated} = statistics(entry,backup)
@@ -329,6 +342,13 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       breakdown.replaceChildren()
       for(const line of lines) {
         const row=el('div');row.append(el('span',line.label+(line.note?' · '+line.note:'')),el('b',(line.amount??'—')+' '+unit));breakdown.append(row)
+        if(editable && entry.function && entry.buildPoints!=null && line.amount && entry.tags.some(t=>t.id===line.id) && !ui.rewarded.has(line.id)){
+          row.append(button('Reward +'+Math.abs(line.amount)+' BP',()=>{
+            pointsInput.value=rewardPoints(entry.buildPoints,line.amount)
+            ui.rewarded.add(line.id)
+            pointsInput.dispatchEvent(new globalThis.Event('input',{bubbles:true}))
+          }))
+        }
       }
       if(message)breakdown.append(el('p',message))
       find('[data-approval]').hidden=!approval && !entry.gmApprovedNegativeCost

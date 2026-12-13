@@ -127,7 +127,10 @@ export function baseThresholds(health: number | null, stamina: number | null) {
 }
 
 // Damage Value, Defeat Threshold, and designer decisions R03/R14.
-export function applyDefeatThreshold(state: EntityPlay, threshold: number | null): EntityPlay {
+export function applyDefeatThreshold(state: EntityPlay, threshold: number | null, recoveryLocked = false): EntityPlay {
+  // Damage & Defeat → Recovering from Defeated. A threshold change alone can restore eligibility.
+  if (threshold !== null && threshold > 0 && state.damage === 0 && state.defeated && !recoveryLocked)
+    return { ...state, defeated: false }
   if (threshold === null || state.damage < threshold) return state
   return { ...state, damage: threshold, defeated: true, ap: state.ap === null ? null : 0 }
 }

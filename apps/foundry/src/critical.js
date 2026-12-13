@@ -37,8 +37,8 @@ export function criticalControl(message,roll){
   section.append(el('strong','Critical Choice'))
   if(roll.criticalChoice){
     section.append(el('div',options[roll.criticalChoice]))
-    if(roll.criticalChoice==='double')section.append(el('small','Degrees after Critical choice · '+2*roll.degrees))
-    if(roll.criticalChoice==='unhindered')section.append(el('small','Disregard negative consequences of this outcome.'))
+    if(roll.criticalChoice==='double')section.append(el('small','Degrees after Critical choice · '+2*roll.degrees+'. If Degrees do not matter, double the narrative outcome.'))
+    if(roll.criticalChoice==='unhindered')section.append(el('small','Ignore negative narrative consequences only.'))
     if(roll.criticalChoice==='complication')section.append(el('small','The GM determines the narrative complication.'))
     return section
   }

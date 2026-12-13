@@ -15,10 +15,13 @@ const passiveOptions = new Set([
 
 export function buildTagChoice(tag: ReferenceTag, kind: SkillFunction, existing: readonly ManualTag[], subordinate: boolean) {
   if (tag.category === 'Function' || !categoryOrder[kind].includes(tag.category)) return false
+  if (tag.functions && !tag.functions.includes(kind)) return false
   const required = requiredFunctions.get(tag.id)
   if (required && required !== kind) return false
   if (kind === 'Passive' && tag.category !== 'Boon' && !passiveOptions.has(tag.id) && !tag.functions?.includes('Passive')) return false
   const ids = new Set(existing.map(item => item.reference?.definitionId))
+  if ((tag.id === 'unique.delay' && ids.has('restriction.delayed-n')) ||
+      (tag.id === 'restriction.delayed-n' && ids.has('unique.delay'))) return false
   if (subordinate && ['unique.shared', 'unique.shared-only'].includes(tag.id)) return false
   if (tag.id === 'unique.interpose' && !existing.some(item => item.category === 'Opposition')) return false
   if (['restriction.if-defeated', 'restriction.if-not-defeated'].includes(tag.id) && kind !== 'Passive' && !ids.has('restriction.automatic')) return false

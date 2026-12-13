@@ -106,3 +106,22 @@ test('Stunted Free Uses share the Skill user’s allowance until their next gran
     assert.equal(defaultPayment([{id:'stuntFree',disabled:true},ap]),ap)
   }finally{globalThis.game=originalGame;globalThis.fromUuidSync=originalResolve}
 })
+
+test('Skill Rules · receipts gate every cost and cleanup closes a previously paid roll', async t=>{
+  const {outstanding,rollExpired,checkRoll}=await import('../src/roll-status.js')
+  const roll={sceneRevision:'initial',roller:'Actor.a',payment:{amount:1},costs:[{kind:'boon'}]}
+  const history={}
+  const message={id:'abc',getFlag:(_,key)=>key==='rollCard'?roll:history}
+  const before=globalThis.fromUuidSync
+  t.after(()=>{globalThis.fromUuidSync=before})
+  let revision
+  globalThis.fromUuidSync=()=>({getFlag:(_,key)=>key==='cleanupRevision'?revision:undefined})
+  assert.throws(()=>checkRoll(message,'abc_0'),/Pay/)
+  history.payment={key:'abc_payment'}
+  assert.equal(outstanding(message,roll),true)
+  history.cost={key:'abc_cost_0'}
+  assert.equal(outstanding(message,roll),false)
+  revision='next'
+  assert.equal(rollExpired(roll),true)
+  assert.throws(()=>checkRoll(message,'abc_0'),/ended/)
+})

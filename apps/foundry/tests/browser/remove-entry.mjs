@@ -24,7 +24,7 @@ test('Skill and Flaw removal confirms the exact entry and preserves siblings and
   await page.evaluate(({source,root})=>{
     const sheet=globalThis.sheet=new globalThis.sheetUI.MuttsItemSheet()
     sheet.isEditable=true
-    sheet.document={...source,canUserModify:()=>true,actor:{name:'Scout'},update:async data=>{sheet.document.system.portable=data['system.portable']},delete:async()=>{globalThis.deleted=true}}
+    sheet.document={...source,canUserModify:()=>true,actor:{name:'Scout',items:[]},update:async data=>{sheet.document.system.portable=data['system.portable']},delete:async()=>{globalThis.deleted=true}}
     sheet.original=JSON.stringify(root)
     sheet.draft=globalThis.structuredClone(root)
     sheet.draft.entity.skills[0].description='Pending change'

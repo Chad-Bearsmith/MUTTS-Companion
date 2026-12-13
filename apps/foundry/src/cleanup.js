@@ -131,12 +131,14 @@ export function prepareCleanup(actor,session=false){
     next.play=syncAutomaticPlay(next.play,next.sheet,reference,[],catalog)
     const source=actorSource(next)
     const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
+    if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.-=delayedEffects']=null
     const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
     const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
     for(const s of source.items){
       const item=items.get(JSON.parse(s.system.portable).entry.id)
-      if(item.system.portable!==s.system.portable)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable}]})
+      const delayed=item.getFlag?.('mutts','delayedEffects')
+      if(item.system.portable!==s.system.portable || delayed)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
       operations.push(...effectOperations(item,readEffects([],s.effects)))
     }
     await globalThis.foundry.documents.modifyBatch(operations)

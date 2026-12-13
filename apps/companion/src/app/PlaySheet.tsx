@@ -1,3 +1,6 @@
+import { TransferSkill } from './TransferSkill'
+import type { Transfer } from '../library/transfer'
+import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { SkillUse } from './SkillUse'
 import type { ChangePlay } from '../storage/characters'
@@ -141,12 +144,13 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, temporary = false, enemyAction }: {
+export function PlaySheet({ transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, temporary = false, enemyAction }: {
   path?: string
   screen?: string
   children?: ReactNode
   onIdentity?: (original: SheetIdentity, draft: SheetIdentity) => Promise<void>
   temporary?: boolean
+  transfer?: Transfer
   enemyAction?: ReactNode
   heading?: string
   onEndScene?: (change: SessionChange) => Promise<void>
@@ -168,10 +172,12 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
   const showWealth = !independent && !enemy
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
   const { flaws } = entity ?? sheet
-  const skills = availableSkills(sheet.skills, independent)
+  const playable = availableSkills(sheet.skills, independent)
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
+  const lost = lostRewards(coreReference, playable, state)
+  const skills = playable.filter(s => !lost.has(s.id) || state.skillUses?.some(u => u.id === s.id && !u.result))
   const independentCost = independent && skillCost(coreReference, independent)
   const healthBase = independent && independentCost
     ? skillBase(independent, independentCost, sheet).total : sheetUniversalTotal(sheet, 'health')
@@ -265,6 +271,8 @@ export function PlaySheet({ character, independent, onChange, path, screen, chil
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">
                         {entryFields(skill.id)}
+                        {!independent && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable') &&
+                          <TransferSkill actor={character} skill={skill} transfer={transfer} combat={temporary} />}
                         {!cost.result && (values.total !== null || values.magnitude !== null) &&
                           <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                         {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}

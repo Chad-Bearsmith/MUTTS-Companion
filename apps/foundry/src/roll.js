@@ -8,13 +8,13 @@ import {allowsStunt,damageDeclaration,stuntCost,stuntDialog,stuntIssue} from './
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
-import { preparePayment, postDeploymentRoll } from './payment.js'
+import { canFund, preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
 import { el, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 
-import { setImprovement } from './play.js'
+import { checkCosts, setImprovement } from './play.js'
 import { rollView } from './chat-card.js'
 import { reverseDie, resolveRoll } from './dice.ts'
 
@@ -61,6 +61,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   dialog.append(form)
   if(initialEntry)form.append(tagChips(initialEntry.function,tagLabels({...initialEntry,tags:initialEntry.tags.filter(t=>t.category!=='Damage')})))
   const fields=el('div');fields.className='prompt-fields';form.append(fields)
+  const guidance=el('div')
+  form.append(guidance)
   const stamina=profile?.fn==='Universal' && profile.skillId==='stamina'
   const offeredTurn=stamina && (requestedTurn??activeTurn(actor))
   const options=[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']]
@@ -200,6 +202,18 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   function preview() {
     let value=values()
     refreshTiming(combined(value))
+    guidance.replaceChildren()
+    if(value.entry?.function==='Reaction'){
+      const notes={
+        'restriction.if-recipient-x':'Check that the specified condition was applied to the chosen target.',
+        'restriction.if-success':'Check for a successful effect against the chosen target, including unrolled effects.',
+        'restriction.if-failure':'Check for a failed effect against the chosen target.',
+        'restriction.if-initial-success':'Check the initial success of the trigger roll.',
+        'restriction.if-initial-failure':'Check the initial failure of the trigger roll.',
+        'unique.interpose':'On the original card, replace the chosen target or all targets if opposing the initiator.',
+      }
+      for(const tag of combined(value).tags)if(notes[tagId(tag)])guidance.append(el('p',notes[tagId(tag)]))
+    }
     const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)))
     if(context){
       const previous=context.value
@@ -290,12 +304,15 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       requireTurn(turn)
       if(actor.getFlag('mutts','appliedCards')?.[awardKey(turn)] || globalThis.game.messages.has(id))throw new Error('Stamina has already been rolled for this turn.')
     }
+    const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
+    await preparePayment(inputs,combats)
+    if(!canFund(roller,inputs))throw new Error('Insufficient Action Points or free uses for this Skill.')
+    checkCosts(roller,inputs.costs,inputs.skillId)
+    inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
     else if(stamina)snapshot.skipAP=true
-    const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
     if(snapshot.critical && !recovery && !snapshot.apRecipient)snapshot.criticalChoiceRequired=true
-    await preparePayment(snapshot,combats)
     if(snapshot.costs?.length)snapshot.costRecipient=roller.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor,...(roller.documentName==='Item' && {alias:roller.name})})
     if(turn||recovery||deployment){

@@ -93,7 +93,7 @@ export function validateBuildTags(pack,base,entry) {
       const value=tag.variables.find(v=>v.name===param.name)?.value.trim()
       if(!value || old?.reference?.definitionId===def.id && old.variables.find(v=>v.name===param.name)?.value.trim()===value)continue
       if(!hasTagBinding(value,param)){
-        const bounds=[param.minimum!=null?'minimum '+param.minimum:'',param.maximum!=null?'maximum '+param.maximum:''].filter(Boolean).join(', ')
+        const bounds=[param.minimum!=null?'minimum '+param.minimum:param.name==='N'?'minimum 1':'',param.maximum!=null?'maximum '+param.maximum:''].filter(Boolean).join(', ')
         throw new Error(owner+' · '+tag.label+' · '+param.name+' requires a whole number'+(bounds?' ('+bounds+')':'')+'.')
       }
     }

@@ -2,6 +2,8 @@ import {selectionId} from './card-history.js'
 import {openCardPrompt} from './card-prompt.js'
 import {rollRecipients,targetsSelf} from './scene-recipients.js'
 
+import {rollExpired,outstanding} from './roll-status.js'
+
 const query='mutts.requestResolution'
 
 export function resolutionRecipients(roll,message,prefer){
@@ -36,7 +38,7 @@ export function registerRecipientRequests(){
     const message=game.messages.get(data?.message)
     const roll=message?.getFlag('mutts','rollCard')
     const token=typeof data?.token==='string' && globalThis.fromUuidSync(data.token)
-    if(!game.user.isActiveGM || !user?.active || !roll || message.author?.id!==user.id ||
+    if(!game.user.isActiveGM || !user?.active || !roll || rollExpired(roll) || outstanding(message,roll) || message.author?.id!==user.id ||
        message.blind || !message.visible || !message.isContentVisible || token?.documentName!=='Token' ||
        token.hidden || user.viewedScene!==token.parent.id || !token.parent.tokens.has(token.id))
       throw new Error('This resolution request is unavailable.')

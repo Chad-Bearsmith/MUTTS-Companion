@@ -68,7 +68,7 @@ Initial rulings were recorded November 28, 2026. R25 and R26 were recorded Novem
 | R21 | Confirmed | An Independent Skill's Reset at combat end also clears Defeated, including after a critical recovery failure. |
 | R22 | Confirmed | Blind no longer qualifies for the special Permanent Flaw requirement. The designer replaced Blind with Compel X in the example in the original document. |
 | R23 | Open | Credit for overlapping restrictions outside the explicit On Stamina and On Health exceptions. |
-| R24 | Open | How to break and revisit ties between Compel X or Controlled by X effects with the same highest Magnitude. |
+| R24 | Confirmed | SRD 29, Banes & Boons. The affected entity chooses priority among tied highest Compel X or Controlled by X sources. Review the current Magnitudes when confirming an action. |
 | R25 | Confirmed | Amplify Fatigue and Reduce Fatigue adjust each incoming Fatigue application once, as it is applied. Subsequent changes to these effects apply to future Fatigue applications. |
 | R26 | Confirmed | For a Permanent Flaw, set Static Magnitude equal to the Bane Tag's Flaw Point cost if Magnitude has no numerical impact under Permanent. Ignore duration and priority alone when assessing that impact. |
 | R27 | Confirmed | The more specific or restricted eligible pool pays first. If general BP and earned Flaw BP have the same eligibility, general BP pays first. |

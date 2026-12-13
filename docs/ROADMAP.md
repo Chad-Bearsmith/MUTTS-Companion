@@ -13,7 +13,17 @@ Build `[v.43]` removes Companion content packs and sheet-layout authoring. The b
 | Selective automation | Skill Totals, thresholds, supported modifiers, static sources, Charges/Uses counters and scene/session cleanup have implementations and regression coverage. | Extend arithmetic in individually approved, source-tested increments. Optional dice entry, progression, training and learning remain separate tasks. |
 | Companion enhancements | Sheet and pack authoring already have usable editors. | Prioritize accessibility refinements, printable summaries and Skill Cards, reusable Skill libraries or additional authoring features through normal Companion review. |
 
-Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [Tag Library contract](TAG_LIBRARY.md) for details. Open designer questions include draft placeholders (R01), overlapping restriction credit (R23) and tied effect priority (R24). Confirmed rulings and open questions are recorded in the [decision log](RULES_REVIEW.md#designer-decision-log).
+Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [Tag Library contract](TAG_LIBRARY.md) for details. Open designer questions include draft placeholders (R01) and overlapping restriction credit (R23). Confirmed rulings and open questions are recorded in the [decision log](RULES_REVIEW.md#designer-decision-log).
+
+## SRD editions 29–30
+
+Companion [v.132] and Foundry 0.15.148 cover the first three stages of the rules review.
+
+1. Review Tag bindings and conflicts. Check available resources before a Skill Roll. Confirm costs after resolving the Critical choice and before applying effects. Double Degrees/Outcome remains one option.
+2. Count linked recipients once. Keep existing Skill Rolls available through defeat until scene cleanup. Recheck zero Damage against the current Defeat Threshold and respect recovery locks.
+3. Let the affected entity choose priority among tied highest Compel or Controlled sources. Keep Reaction and Interpose decisions manual. Handle Reward BP, attached Skills and transfers.
+
+Extended Downtime Training and Group and Assisting Rolls are in design review. They are excluded from these builds.
 
 ## Phase 1 — capture the existing Companion
 

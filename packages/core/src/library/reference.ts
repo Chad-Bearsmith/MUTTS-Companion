@@ -175,7 +175,9 @@ export function hasTagBinding(value: string, parameter: ReferenceParameter) {
   if (parameter.kind !== 'integer') return value !== ''
   if (!/^[+-]?\d+$/.test(value)) return false
   const number = Number(value)
-  return Number.isSafeInteger(number) && (parameter.minimum === null || number >= parameter.minimum) &&
+  // Skill Tags → Tag Variables. Explicit bounds take precedence over the N default.
+  const minimum = parameter.minimum ?? (parameter.name === 'N' ? 1 : null)
+  return Number.isSafeInteger(number) && (minimum === null || number >= minimum) &&
     (parameter.maximum === null || number <= parameter.maximum)
 }
 

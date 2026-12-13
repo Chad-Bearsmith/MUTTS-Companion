@@ -69,7 +69,7 @@ export function livePlay(record, limits, affectsHealth, environmentalSources) {
       }
       if(rule==='over-n-10-wounded'||rule==='under-n-10-wounded'){
         const n=tagVariableValue(tag,'N')
-        if(!/^\+?\d+$/.test(n) || !Number.isSafeInteger(Number(n)))return null
+        if(!/^\+?\d+$/.test(n) || Number(n)<1 || !Number.isSafeInteger(Number(n)))return null
         const health=[], own=[]
         if(state.defeatThreshold===null)for(const source of effects){
           if(!source.active || !source.current || !affectsHealth(source,independent))continue

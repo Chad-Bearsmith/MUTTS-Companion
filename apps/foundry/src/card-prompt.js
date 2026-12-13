@@ -1,4 +1,5 @@
 // Render the same ChatMessage again so inline and floating controls use the same receipts.
+import {rollExpired} from './roll-status.js'
 import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
 import {captureCardPosition,preserveMessageReplacement,trackCardAction} from './card-scroll.js'
@@ -104,6 +105,20 @@ export function registerCardPrompts(){
     const panel=panels.get(message.id)
     if(panel)void populate(message,panel)
     else if(!options?.muttsRecoveredCritical && message.isAuthor && changes.flags?.mutts?.rollCard?.criticalChoice)void openPending(message)
+  })
+  // On cleanup, replace only rendered cards for this actor. Do not edit the
+  // original messages (including messages owned by other players).
+  Hooks.on('updateActor',async(actor,changes)=>{
+    if(!changes.flags?.mutts?.cleanupRevision)return
+    for(const message of game.messages){
+      const roll=message.getFlag('mutts','rollCard')
+      if(!roll?.sceneRevision || (roll.roller!==actor.uuid && !roll.roller?.startsWith(actor.uuid+'.Item.')) || !rollExpired(roll))continue
+      panels.get(message.id)?.dialog.close()
+      const rows=document.querySelectorAll('.message[data-message-id="'+globalThis.CSS.escape(message.id)+'"] .message-content')
+      if(!rows.length || !message.visible || !message.isContentVisible)continue
+      const body=(await message.renderHTML()).querySelector('.message-content')
+      if(body)for(const row of rows)row.replaceChildren(...Array.from(body.childNodes,n=>n.cloneNode(true)))
+    }
   })
   Hooks.on('deleteChatMessage',message=>panels.get(message.id)?.dialog.close())
 }

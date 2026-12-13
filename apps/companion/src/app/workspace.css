@@ -576,3 +576,6 @@ button:disabled {cursor:default;opacity:.56}
   .section-band .library-tabs { display: grid; grid-template-columns: auto auto minmax(0,1fr); }
   .section-band .library-tabs a:last-child { white-space: normal; }
 }
+
+/* A short phone viewport must still expose the last open Tag choices. */
+.sheet-form:has(.catalog-chooser .suggest-list) .build-savebar {position:static}

@@ -1,3 +1,4 @@
+import { saveTransfer } from '../storage/transfer'
 import type { SheetIdentity } from '../storage/characters'
 import { AppearanceControl } from './AppearanceControl'
 import { listZones, changeZone, saveZone } from '../storage/environment'
@@ -316,7 +317,9 @@ export function App() {
             </Suspense></BuildLoadBoundary>
           ) : (
             <>
-              <PlaySheet enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
+              <PlaySheet transfer={{roster:characters,submit:async(skill,to,pay)=>{
+                updateLibrary(await changeLibrary(()=>saveTransfer(active,to,skill,false,pay)))
+              }}} enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 onIdentity={async (original, draft) => { await editIdentity(original, draft) }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient) => {
                   updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision, undefined, recipient))])

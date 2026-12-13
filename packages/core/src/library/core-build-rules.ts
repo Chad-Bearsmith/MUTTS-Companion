@@ -22,6 +22,8 @@ export const incompatibleTags: readonly (readonly [string, ...string[]])[] = [
   // Skill Tags → Unique Tags and Restriction Tags.
   ['restriction.automatic', 'trigger.on-all', 'trigger.on-other', 'unique.n-targets', 'unique.delay',
     'unique.dynamic', 'unique.explosive-n', 'unique.ignore', 'unique.multitarget-n', 'unique.multiremoval', 'unique.versatile'],
+  ['unique.delay', 'restriction.delayed-n'],
+  ['restriction.if-initial-success', 'restriction.if-initial-failure'],
   ['unique.innate', 'trigger.on-all', 'trigger.on-other', 'restriction.exhausting-n'],
   ['restriction.exhausting-n', 'unique.n-free', 'unique.deployment'],
   ['unique.dynamic', 'restriction.recipient-only', 'restriction.source-only'],

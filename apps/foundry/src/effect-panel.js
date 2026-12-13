@@ -81,6 +81,13 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
       }
       const kind=({'disable-x':'spend-disable','controlled-by-x':'controlled-act','compel-x':'compel-x'})[ruleOf(g.first)]
       if(!kind||!g.value)continue
+      const peers=groupsOf(effects).filter(other=>other.value && ruleOf(other.first)===ruleOf(g.first))
+      if(kind==='controlled-act' && peers.some(other=>other.value>g.value))continue
+      if(kind!=='spend-disable' && peers.filter(other=>other.value===g.value).length>1 && peers.every(other=>other.value<=g.value)){
+        const tie=document.createElement('small')
+        tie.textContent='Tied for highest · Choose the priority by confirming here.'
+        details.append(tie)
+      }
       const label=kind==='spend-disable'?'Spend 1 AP to Reduce':kind==='compel-x'?'Compulsion Fulfilled':'Forced Action'
       details.append(assist({kind,label,group:effectIdentity(g.first)}))
     }

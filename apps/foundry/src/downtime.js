@@ -168,7 +168,7 @@ export function downtimeDialog(actor,action){
       const changes=doc===actor?rootChanges:{}
       if(interval){
         changes['flags.mutts.missedRestSource']=interval.next.id
-        const after=entityPlay(projected.play,entry?.id),result=applyDefeatThreshold(after,thresholds(doc,projected,after,entry).defeat)
+        const after=entityPlay(projected.play,entry?.id),result=applyDefeatThreshold(after,thresholds(doc,projected,after,entry).defeat,locked(doc))
         Object.assign(target,{ap:result.ap,damage:result.damage,defeated:result.defeated})
       }
       operations.push(...effectOperations(doc,effects))
@@ -207,7 +207,7 @@ export function restResult(message,roll){
           throw new Error('Damage or Defeat Threshold changed. Review the updated result.')
         if(after<before && locked(doc))throw new Error('Damage Recovery is locked.')
         const projected=currentScope(doc,{damage:after})
-        const result=applyDefeatThreshold(projected.state,projected.limits.defeat)
+        const result=applyDefeatThreshold(projected.state,projected.limits.defeat,locked(doc))
         const belowLimit=projected.limits.defeat===null || result.damage<projected.limits.defeat
         if(result.damage<before && belowLimit && (!result.damage || !casterCombats(doc.uuid).length))result.defeated=false
         const model=JSON.parse(doc.system.portable)

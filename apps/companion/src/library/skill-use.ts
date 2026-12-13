@@ -5,7 +5,8 @@ import { sourceCondition } from '@mutts/core/library/automatic-play'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { splitAPRange, independentPools } from '@mutts/core/library/skill-trackers'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
+import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 
 function linked(skill: Skill) {
   return skill.tags.map(tag => ({ tag, id: findLinkedTag(coreReference, tag)?.id }))
@@ -31,6 +32,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const payer = entityPlay(play, poolId)
   const counters = []
   const manual = []
+  const boons = new Map<string, { name: string; sources: Effect[]; magnitude: number; cost: number }>()
   let damage = 0
   let points = 1
   let valid = true
@@ -46,7 +48,19 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
       if (!tracker || tracker.count < 1) valid = false
       counters.push({ id: tracker?.id, label: tagDisplayName(tag), count: tracker?.count ?? 0 })
     }
-    if (id === 'restriction.use-n-x' || id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
+    if (id === 'restriction.use-n-x') {
+      const name = bareName(tagVariableValue(tag, 'X')).replace(/\s+Boon$/i, '')
+      const key = name.toLowerCase()
+      const sources = state.effects.filter(e => e.kind === 'Boon' && !e.id.startsWith('environment/') &&
+        isEffectActive(e) && bareName(effectDisplayName(e)).toLowerCase() === key)
+      const magnitude = sources[0]?.automation?.stacking === 'sum'
+        ? sources.reduce((sum, e) => sum + e.current, 0) : groupMagnitude(sources)
+      const amount = Number(tagVariableValue(tag, 'N'))
+      const cost = (boons.get(key)?.cost ?? 0) + amount
+      if (!key || !Number.isSafeInteger(amount) || amount < 1 || magnitude < cost) valid = false
+      boons.set(key, { name, sources, magnitude, cost })
+    }
+    if (id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
   }
   if (innate || payment === 'free' || payment === 'deployment') points = 0
   const canAct = !state.defeated || (innate && has('restriction.automatic'))
@@ -57,8 +71,8 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const funded = ownShare === null ? pools.includes(pool) && (payer.ap ?? 0) >= points
     : split && Number.isSafeInteger(ownShare) && ownShare >= split.min && ownShare <= split.max
   const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && parentAvailable && !!funded &&
-    (payment === 'ap' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  return { poolId, split, ownShare, ap: payer.ap ?? 0, points, damage, counters, manual, free, deployment, deploymentSpent, available }
+    (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
+  return { boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
@@ -103,8 +117,14 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(combat && {combat}),
     ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   let paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - (plan.points - (plan.ownShare ?? 0)) })) : play
-  const ownShare = plan.ownShare ?? 0
+  const ownShare = plan.points ? plan.ownShare ?? 0 : 0
   if (ownShare) paid = editEntity(paid, owner?.id, state => ({ ...state, ap: (state.ap ?? 0) - ownShare }))
   return editEntity(paid, owner?.id, state => replaceUse({ ...state, damage: state.damage + plan.damage,
+    effects: state.effects.flatMap(effect => {
+      const payment = plan.boons.find(b => b.sources.some(source => source.id === effect.id))
+      if (!payment) return [effect]
+      const current = Math.max(0, effect.current - payment.cost)
+      return current || effect.static ? [{ ...effect, current }] : []
+    }),
     trackers: state.trackers.map(t => plan.counters.some(c => c.id === t.id) ? { ...t, count: t.count - 1 } : t) }, use))
 }

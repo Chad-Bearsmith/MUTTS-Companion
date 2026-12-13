@@ -1,3 +1,4 @@
+import {rollExpired} from './roll-status.js'
 import {findLinkedTag,tagVariableValue} from '@mutts/core/library/reference'
 import {skillCost} from '@mutts/core/library/build-cost'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
@@ -85,6 +86,7 @@ export function delayControl(message,roll){
   section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   if(message.isAuthor || globalThis.game.user.isGM){
     section.append(button('Release Skill',async()=>{
+      if(rollExpired(roll))throw new Error('This scene has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
       if(c?.started && Number.isSafeInteger(delay.due) && (c.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
         throw new Error('The declared turn has not begun.')

@@ -1,3 +1,4 @@
+import { lostRewards } from './rewards.ts'
 import { availableSkills } from './shared-skills.ts'
 import { automaticCounters, independentPools } from './skill-trackers.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
@@ -150,7 +151,9 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
 
   function sync(state: EntityPlay, skills: readonly Skill[], flaws: readonly Flaw[], owner?: IndependentSkill) {
     const sources: StaticSource[] = []
-    const passiveSkills = skills.filter(skill => skill.function === 'Passive')
+    const lost = lostRewards(pack, skills, state)
+    const passiveSkills = skills.filter(skill => skill.function === 'Passive' && (!lost.has(skill.id) ||
+      skill.tags.some(t => coreId(pack, t) === 'reward-restriction.no-reset')))
     for (const skill of passiveSkills) {
       const baseline = skillBase(skill, skillCost(pack, skill, installed), sheet).magnitude
       if (baseline === null) continue

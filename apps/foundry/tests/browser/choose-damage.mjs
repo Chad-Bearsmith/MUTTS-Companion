@@ -17,6 +17,7 @@ test('Damage Tags · native form submission requires the live declaration and re
   await page.addScriptTag({content:assets[0].output[0].code})
   await page.evaluate(actor=>{
     globalThis.notices=[];globalThis.dice=0
+    actor.getFlag=(_namespace,key)=>key==='cleanupRevision'?'scene-2':undefined
     globalThis.fromUuidSync=()=>actor
     globalThis.ui={notifications:{error:text=>globalThis.notices.push(text)}}
     globalThis.game={settings:{get:()=>({colorScheme:{applications:'light'}})},combats:[]}
@@ -69,6 +70,7 @@ test('Damage Tags · native form submission requires the live declaration and re
   assert.equal(await page.evaluate(()=>globalThis.notices.length),2,JSON.stringify(await page.evaluate(()=>globalThis.notices)))
   const {posted,dice}=await page.evaluate(()=>({posted:globalThis.posted,dice:globalThis.dice}))
   assert.equal(dice,1)
+  assert.equal(posted.sceneRevision,'scene-2')
   assert.equal(posted.total,54)
   assert.equal(posted.degrees,22)
   assert.equal(posted.declaredDamageId,'Cold')
