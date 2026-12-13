@@ -82,6 +82,34 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await expect(page.getByLabel('Combat Zone 2', { exact: true })).toBeChecked()
 })
 
+test('Coverage and Interactable use the sheet checkbox colors and keep their captions separate', async ({page}) => {
+  await page.setViewportSize({width:320, height:800})
+  await page.goto('/#/library/environment')
+  await page.getByLabel('Environmental Zone Name').fill('High Ground')
+  await page.getByRole('button',{name:'Create',exact:true}).click()
+  const panel = page.locator('.zone-panel').filter({has:page.getByLabel('Interactable')})
+  const checks = panel.getByRole('checkbox')
+  await expect(checks).toHaveCount(6)
+  await panel.getByText('1',{exact:true}).click()
+  await expect(checks.first()).not.toBeChecked()
+  for (const check of await checks.all()) {
+    await check.click()
+    await expect(check).toBeChecked()
+  }
+  for (const colorScheme of ['light','dark'] as const) {
+    await page.emulateMedia({colorScheme})
+    await expect(page.locator('html')).toHaveCSS('color-scheme',colorScheme)
+    const styles = await checks.evaluateAll(inputs => inputs.map(input => {
+      const box = getComputedStyle(input,'::before')
+      return [box.content, box.backgroundColor, box.color, box.width, box.height]
+    }))
+    const colors = colorScheme === 'dark'
+      ? ['rgb(240, 177, 179)', 'rgb(43, 42, 41)']
+      : ['rgb(112, 46, 55)', 'rgb(255, 252, 246)']
+    for (const style of styles) expect(style).toEqual(['"✓"', ...colors, '19px', '19px'])
+  }
+})
+
 test('a library zone imports offline and fits alongside the other libraries at phone widths', async ({page, context}) => {
   await page.setViewportSize({width:320, height:800})
   await page.goto('/#/library/environment')

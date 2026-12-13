@@ -84,12 +84,18 @@
 .build-entry>.checkbox-row input,.skill-heading-card:has(.entry-title)>.checkbox-row input,.combat-target-row input[type=checkbox] {
  appearance:none;display:grid;place-content:center;width:44px;height:44px;margin:0;background:transparent;border:0
 }
-.build-entry>.checkbox-row input::before,.skill-heading-card:has(.entry-title)>.checkbox-row input::before,.combat-target-row input[type=checkbox]::before {
+.build-entry>.checkbox-row input::before,.skill-heading-card:has(.entry-title)>.checkbox-row input::before,.combat-target-row input[type=checkbox]::before,
+.zone-panel input[type=checkbox]::before {
  content:'';width:19px;height:19px;display:grid;place-content:center;border:1px solid var(--muted);border-radius:3px;font:700 14px system-ui
 }
-.build-entry>.checkbox-row input:checked::before,.skill-heading-card:has(.entry-title)>.checkbox-row input:checked::before,.combat-target-row input[type=checkbox]:checked::before {
+.build-entry>.checkbox-row input:checked::before,.skill-heading-card:has(.entry-title)>.checkbox-row input:checked::before,.combat-target-row input[type=checkbox]:checked::before,
+.zone-panel input[type=checkbox]:checked::before {
  content:'✓';color:var(--paper);background:var(--accent)
 }
+.zone-panel input[type=checkbox] {
+ appearance:none;display:grid;place-content:center;width:24px;height:32px;margin:0;padding:0;background:transparent;border:0;cursor:pointer
+}
+.zone-panel input[type=checkbox]:disabled {cursor:default}
 .sheet-desk .standard-skills {padding:.6rem .3rem}
 .standard-skills .sheet-group>h3 {display:flex;align-items:center;gap:.65rem}
 .standard-skills .sheet-group>h3::after {content:'';flex:1;border-top:1px solid var(--line)}

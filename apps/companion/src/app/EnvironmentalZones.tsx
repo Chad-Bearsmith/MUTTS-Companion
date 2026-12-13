@@ -235,8 +235,8 @@ export function ZoneSheet({
                         : z.coverage.filter((v) => v !== n),
                     })
                   }
-                />{' '}
-                {n}
+                />
+                <span>{n}</span>
               </span>
             ))}
           </div>
