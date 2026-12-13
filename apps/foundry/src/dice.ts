@@ -16,15 +16,7 @@ export function initiativeScore({ degrees, critical }: ReturnType<typeof resolve
   return score
 }
 
-// Skill Improvement uses an unmodified d100 and spends the award on this Skill.
-export function improvementResult(die: number, target: number) {
-  const { critical, degrees } = resolveRoll(die, target, 'ordinary')
-  const success = degrees >= 0
-  return {
-    bp: (success ? 2 : 4) + Number(critical),
-    outcome: (critical ? 'Critical ' : '') + (success ? 'Success' : 'Failure'),
-  }
-}
+export { improvementResult } from '@mutts/core/library/training'
 
 // Action Points, including the general round-up rule for division.
 export function staminaActionPoints(success: boolean, critical: boolean, finalDegrees: number) {

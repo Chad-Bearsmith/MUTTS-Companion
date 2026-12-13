@@ -1,5 +1,6 @@
 import { ActionButton } from './ActionButton'
 import { conditionTargets } from '../library/condition-targets'
+import { priorityChoices, fulfillPriority } from '../library/priority'
 import { conditionGroups } from '../library/condition-groups'
 import { confirmAction } from './confirm-action'
 import type { PackLock } from '@mutts/core/domain/sheet'
@@ -365,8 +366,9 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
   </form>
 }
 
-export function Conditions({ canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+export function Conditions({ protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
+  protectedIds: Set<string>
   kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
 }) {
   const [adding, setAdding] = useState(false)
@@ -412,6 +414,16 @@ export function Conditions({ canAdd, state, edit, targets, bindings, sources, ki
         })
         closePrompt()
       }} />}
+    {kind === 'Bane' && priorityChoices(state.effects).map(({ id, choices }) =>
+      <div className="training-cost" key={id}>
+        <b>{id.endsWith('compel-x') ? 'Compel · Before Other Actions' : 'Controlled by'} · {choices.length > 1 ? 'Choose Priority' : 'Priority'}</b>
+        <div className="inline-actions">{choices.map(choice =>
+          <button type="button" className="secondary-button" key={choice.key} onClick={async () => {
+            const reason = id.endsWith('compel-x') ? 'Already spent at least 1 AP fulfilling this compulsion?' : 'Acted on this controller’s orders?'
+            if (await confirmAction(choice.name, reason + ' Reduce all active sources of this Bane by 1.'))
+              edit(current => ({ ...current, effects: fulfillPriority(current.effects, choice.key, protectedIds) }))
+          }}>{choice.name} · {choice.magnitude}</button>)}</div>
+      </div>)}
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1

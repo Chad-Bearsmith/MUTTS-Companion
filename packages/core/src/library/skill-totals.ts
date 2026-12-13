@@ -1,5 +1,7 @@
 import { calculationSection, overrideNumber } from '../domain/layout-calculation.ts'
-import { flawStaticMagnitude } from './build-cost.ts'
+import { coreReference } from './official-rules.ts'
+import { findLinkedTag, tagVariableValue } from './reference.ts'
+import { flawStaticMagnitude, legacyNestedTag } from './build-cost.ts'
 import { effectDisplayName } from '../domain/bound-name.ts'
 import { baseThresholds } from '../domain/play.ts'
 import type { Effect, EntityPlay } from '../domain/play.ts'
@@ -37,6 +39,18 @@ export interface ModifierSkill {
   function?: SkillFunction
 }
 
+// SRD 29, Delayed N X. Keep the original for display, pricing and timing.
+// Only expand a verified Core wrapper. Older sheets may have only the printed X.
+export function referencedTags(tags: readonly ManualTag[]) {
+  return tags.flatMap(tag => {
+    if (!tag.reference?.definitionId.endsWith('.delayed-n-x')) return [tag]
+    const def = findLinkedTag(coreReference, tag)
+    if (!def || !['bane.delayed-n-x', 'boon.delayed-n-x'].includes(def.id)) return [tag]
+    const inner = tag.nestedTag ?? legacyNestedTag(coreReference, tagVariableValue(tag, 'X'), [def.category], true)
+    return inner && inner.category === def.category ? [tag, inner] : [tag]
+  })
+}
+
 function baseTagTarget(tag: ManualTag) {
   const reference = tag.reference
   return reference ? `tag:${packLockKey(reference)}/${reference.definitionId}` : `tag-instance:${tag.id}`
@@ -60,7 +74,7 @@ type RollContext = 'ordinary' | 'other-target' | 'deferred' | 'initiative'
 function targets(effect: Effect, skill: ModifierSkill) {
   return effect.target === `skill:${skill.id}` || (skill.universal && effect.target === 'function:Universal') ||
     (skill.function && effect.target === `function:${skill.function}`) ||
-    Boolean(skill.tags?.some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag)))
+    Boolean(skill.tags && referencedTags(skill.tags).some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag)))
 }
 
 export function isEffectActive(effect: Effect) {

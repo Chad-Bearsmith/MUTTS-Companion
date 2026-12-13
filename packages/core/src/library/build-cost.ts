@@ -55,7 +55,7 @@ function escapePattern(text: string) {
 }
 
 // Legacy sheets kept X as text. Price it only when exactly one complete Core binding matches.
-function legacyNestedTag(pack: ReferencePack, value: string, categories: readonly string[], requireN: boolean) {
+export function legacyNestedTag(pack: ReferencePack, value: string, categories: readonly string[], requireN: boolean) {
   const input = bareName(value)
   if (!input || input.length > 256) return
   const matches = pack.tags.flatMap((definition): ManualTag[] => {

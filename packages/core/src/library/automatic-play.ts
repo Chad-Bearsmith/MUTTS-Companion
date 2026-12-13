@@ -11,7 +11,7 @@ import type { ConditionDefinition } from './condition-reference.ts'
 import type { ContentPack } from './content-pack.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
 import type { ReferencePack } from './reference.ts'
-import { effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
+import { referencedTags, effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
 
 interface SkillTarget {
   id: string
@@ -40,7 +40,7 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
   for (const skill of skills) {
     if (skill.function === 'Passive' || skill.function === 'Independent') continue
     targets.push({ id: `skill:${skill.id}`, label: skill.name, detail: 'Skill', affected: [skill.name] })
-    for (const tag of skill.tags) {
+    for (const tag of referencedTags(skill.tags)) {
       const id = effectTagTarget(tag)
       const known = tags.get(id)
       if (known && !known.affected.includes(skill.name)) known.affected.push(skill.name)

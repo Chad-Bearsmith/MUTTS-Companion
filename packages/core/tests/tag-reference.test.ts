@@ -337,3 +337,40 @@ test('Skill Tags · N defaults to positive, Delay is exclusive and delayed Boons
   const conflict={...action,tags:[linkedTag('unique.delay'),linkedTag('restriction.delayed-n',{N:'2'})]}
   assert.ok(skillWarnings(pack,conflict).some(message=>message.includes('incompatible')))
 })
+
+test('Delayed N X only fits Action and Reaction and counts as its bound Tag in both saved forms', async () => {
+  const {coreReference,corePin} = await import('@mutts/core/library/official-rules')
+  const {canUseTagDefinition} = await import('@mutts/core/library/reference')
+  const {skillTargets} = await import('@mutts/core/library/automatic-play')
+  const {effectTagTarget, modifiedTotal} = await import('@mutts/core/library/skill-totals')
+  const {conditionCatalogKey} = await import('@mutts/core/library/official-play')
+  const {conditionPin} = await import('@mutts/core/library/official-rules')
+  for (const category of ['Bane','Boon'] as const) {
+    const id = category.toLowerCase() + '.delayed-n-x'
+    const def = coreReference.tags.find(t => t.id === id)!
+    assert.deepEqual(def.contexts,['Skill'])
+    assert.deepEqual(def.functions,['Action','Reaction'])
+    assert.equal(canUseTagDefinition(def,[category]),false)
+    const bound = linkedTag(category === 'Bane' ? 'bane.blind' : 'boon.regenerate')
+    Object.assign(bound.reference!,corePin)
+    const wrapper = linkedTag(id,{N:'2',X:bound.label})
+    Object.assign(wrapper.reference!,corePin)
+    const target = effectTagTarget(bound)
+    for (const tag of [wrapper,{...wrapper,nestedTag:bound}]) {
+      const skill = {...action,tags:[tag]}
+      assert.ok(skillTargets([skill]).some(t => t.id===target))
+      assert.equal(modifiedTotal(50,skill,[{id:'buff',name:'Boost X',kind:'Boon',current:10,active:true,static:false,
+        baseline:null,source:'Trainer',target,catalog:{...conditionPin,definitionId:'condition.boon.boost-x'}}],conditionCatalogKey).total,60)
+    }
+  }
+})
+
+test('Contradictory restrictions compare the bound Boon, and Self with another Range remains usable', () => {
+  const notes = (...tags: ManualTag[]) => skillWarnings(pack,{...action,tags}).join(' ')
+  const use = linkedTag('restriction.use-n-x',{N:'1',X:'Fire'})
+  assert.match(notes(use,linkedTag('restriction.if-x',{X:'fire'})),/same Boon/)
+  assert.doesNotMatch(notes(use,linkedTag('restriction.if-x',{X:'Water'})),/same Boon/)
+  const own = [linkedTag('restriction.others'),linkedTag('range.self')]
+  assert.match(notes(...own),/only Range/)
+  assert.doesNotMatch(notes(...own,linkedTag('range.distance-1')),/only Range/)
+})

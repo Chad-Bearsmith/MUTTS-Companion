@@ -457,12 +457,16 @@ export function resolutionView(message,roll,scope,open){
     if(!self && (message.isAuthor || globalThis.game.user.isGM)){
       const available=visibleRows().filter(r=>!locked(r.doc.uuid))
       const selected=available.filter(r=>enrolled(r.doc.uuid))
-      const others=available.filter(r=>!enrolled(r.doc.uuid))
-      if(selected.length && others.length){
+      // Interpose may merge two unresolved selections into one recipient.
+      if(selected.length && available.length>1){
         const section=el('details')
         section.append(el('summary','Interpose'))
         const original=choose(section,'Opposed Target',[['all','Initiator · Replace All Unresolved Targets'],...selected.map(r=>[r.doc.uuid,r.label])])
-        const replacement=choose(section,'Interposing Entity',[['','Choose Entity'],...others.map(r=>[r.doc.uuid,r.label])])
+        const replacement=choose(section,'Interposing Entity',[['','Choose Entity'],...available.map(r=>[r.doc.uuid,r.label])])
+        original.onchange=()=>{
+          for(const option of replacement.options)option.disabled=option.value===original.value
+          if(replacement.value===original.value)replacement.value=''
+        }
         section.append(button('Replace in Selection',()=>{
           if(!replacement.value)return
           for(const r of selected)if(original.value==='all' || r.doc.uuid===original.value)edits.set(r.doc.uuid,false)

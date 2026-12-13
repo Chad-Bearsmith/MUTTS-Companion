@@ -1,3 +1,4 @@
+import { trainingCost } from '@mutts/core/library/training'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { endScene, endSession, entityPlay } from '@mutts/core/domain/play'
@@ -46,18 +47,16 @@ export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
   })
 }
 
-type TrainingOption = ReturnType<typeof pendingImprovements>[number] & { price: number | null }
+type TrainingOption = ReturnType<typeof pendingImprovements>[number] & { price: number | null; before: number | null }
 
 // Skill Rules → Training a Skill. Price uses the investment before this session's award.
-export function trainingOptions(sheet: CharacterSheet, play: PlayState): TrainingOption[] {
+export function trainingOptions(sheet: CharacterSheet, play: PlayState, extended = false): TrainingOption[] {
   if (isEnemy(sheet.sheetType)) return []
   const options: TrainingOption[] = []
   function add(owner: string, skillId: string, label: string, target: number | null, before: number | null) {
-    if (entityPlay(play, owner).improvement.some(mark => mark.skillId === skillId)) return
-    const price = before !== null && before >= 0 && Number.isSafeInteger(before) && target !== null
-      ? 2 * 5 ** Math.max(0, Math.floor(before / 50) - 1) : null
+    if (!extended && entityPlay(play, owner).improvement.some(mark => mark.skillId === skillId)) return
     options.push({ owner, skillId, key: JSON.stringify([owner, skillId]), label, target,
-      price: Number.isSafeInteger(price) ? price : null })
+      before, price: target === null ? null : trainingCost(before) })
   }
   for (const id of ['health', 'stamina'] as const) {
     const target = sheetUniversalTotal(sheet, id)
@@ -75,13 +74,13 @@ export function trainingOptions(sheet: CharacterSheet, play: PlayState): Trainin
   return options.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
 }
 
-export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[]): PlayState {
+export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[], extended = false): PlayState {
   if (!selected.length) return play
-  const available = trainingOptions(sheet, play)
+  const available = trainingOptions(sheet, play, extended)
   let cost = 0
   for (const row of selected) {
     const current = available.find(option => option.key === row.key)
-    if (!current || current.price === null || current.price !== row.price || current.target !== row.target)
+    if (!current || current.price === null || current.before !== row.before || current.price !== row.price || current.target !== row.target)
       throw new Error('Save the Build changes for ' + row.label + ' before Training.')
     cost += current.price
   }

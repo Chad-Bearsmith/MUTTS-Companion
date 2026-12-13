@@ -1,4 +1,6 @@
+import {createRoll} from './group-ui.js'
 import { IdentityEditor } from './identity.js'
+import { trainingDialog } from './training.js'
 import { downtimeDialog } from './downtime.js'
 import { actorBuild, bindBuild } from './build-tab.js'
 import { applyResource, conditionControls, recover } from './play.js'
@@ -46,6 +48,7 @@ export function actorSheetClass(exportFile) {
       const view = actorView(actor,this.isEditable)
       view.buildView = actorBuild(view,this.isEditable)
       view.showDowntime=this.isEditable && actor.type==='character'
+      for(const list of view.lists)list.assist=view.showDowntime && list.roll && !actor.isToken
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
       bindBuild(this,root,view.buildView,{remove:id=>actor.items.get(id,{strict:true}).sheet.removeEntry(),edit:(type,id)=>{
@@ -96,6 +99,7 @@ export function actorSheetClass(exportFile) {
             sync()
           }
           if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
+          if ('train' in data && this.isEditable) trainingDialog(actor)
           if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))
@@ -109,6 +113,7 @@ export function actorSheetClass(exportFile) {
               return inspect(...args)
             })
           }
+          if ('assist' in data) createRoll(actor)
           if ('untrained' in data) rollDialog(actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)
           if (data.resource && this.isEditable) {
             control.disabled = true

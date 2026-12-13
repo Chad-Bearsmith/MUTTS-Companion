@@ -1,5 +1,6 @@
 <section data-panel="{{name}}">
   <div class="heading"><h2>{{name}}{{#unless flaws}} Skills{{/unless}}</h2>
+    {{#if assist}}<button type="button" data-assist>Assisting Skill Roll</button>{{/if}}
     {{#if roll}}<button type="button" data-untrained><i data-icon="die"></i>Untrained Skill Roll</button>{{/if}}
   </div>
   {{#if searchable}}<label class="search">Search {{name}}<input type="search" data-search="{{name}}" placeholder="Skill name or description"></label>{{/if}}

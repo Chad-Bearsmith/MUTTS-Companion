@@ -1,3 +1,4 @@
+import { permanentSources } from '@mutts/core/library/automatic-play'
 import { TransferSkill } from './TransferSkill'
 import type { Transfer } from '../library/transfer'
 import { lostRewards } from '@mutts/core/library/rewards'
@@ -219,7 +220,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' ? sheetKind + ' ' + tab : tab
-  const conditions = { canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
+  const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(skill => !path ||

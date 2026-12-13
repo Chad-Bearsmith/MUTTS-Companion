@@ -29,7 +29,7 @@ export function reviewedCritical(message,roll){
   return {...roll,criticalChoice:choice}
 }
 
-export function criticalControl(message,roll){
+export function criticalControl(message,roll,delegate){
   const doc=globalThis.fromUuidSync(roll.roller)
   const options=roll.degrees<0?failure:success
   const section=el('section')
@@ -43,29 +43,13 @@ export function criticalControl(message,roll){
     return section
   }
   section.dataset.resolutionPending=''
-  const allowed=()=>doc?.isOwner && (roll.degrees<0?globalThis.game.user.isGM:message.isAuthor || (message.blind && globalThis.game.user.isGM))
+  const allowed=()=>doc?.isOwner && (roll.degrees<0?globalThis.game.user.isGM:Boolean(delegate) || message.isAuthor || (message.blind && globalThis.game.user.isGM))
   if(!allowed()){section.append(el('p',roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
   const select=choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
   section.append(button('Confirm Critical Choice',async()=>{
     const choice=select.value
-    if(!Object.hasOwn(options,choice))throw new Error('Choose a Critical outcome.')
-    await commitReceipt(doc,message.id+'_critical',options[choice],()=>{
-      if(!allowed() || message.getFlag('mutts','rollCard')?.criticalChoice)throw new Error('This choice is already resolved.')
-      const changes={}, operations=[documentUpdate(message,{'flags.mutts.rollCard.criticalChoice':choice})]
-      if(choice==='misery'||choice==='flair')changes['flags.mutts.nextRollModes.'+message.id]=choice==='flair'?'advantage':'disadvantage'
-      if(choice==='effort'){
-        const payer=currentScope(doc).state.ap==null?doc.actor:doc
-        if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
-        if(payer){
-          const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
-          state.ap=Math.max(0,(state.ap??0)-1)
-          const update={'system.portable':JSON.stringify(stored)}
-          if(payer===doc)Object.assign(changes,update)
-          else operations.push(documentUpdate(payer,update))
-        }
-      }
-      return {changes,operations}
-    })
+    if(delegate)return delegate(choice)
+    await commitCritical(message,roll,choice,allowed)
   }))
   return section
 }
@@ -79,4 +63,29 @@ export function consumeRollModes(message){
   const changes=Object.fromEntries(ids.map(id=>['flags.mutts.nextRollModes.-='+id,null]))
   if(roll.apRecipient && roll.critical && roll.degrees<0)changes['flags.mutts.nextRollModes.'+message.id]='disadvantage'
   if(Object.keys(changes).length)return doc.update(changes)
+}
+
+// Group cards are GM-authored. The active GM validates a roller's request
+// before calling the same guarded receipt transaction as an ordinary Critical.
+export async function commitCritical(message,roll,choice,allowed){
+  const doc=globalThis.fromUuidSync(roll.roller)
+  const options=roll.degrees<0?failure:success
+  if(!Object.hasOwn(options,choice))throw new Error('Choose a Critical outcome.')
+  await commitReceipt(doc,message.id+'_critical',options[choice],()=>{
+    if(!allowed() || message.getFlag('mutts','rollCard')?.criticalChoice)throw new Error('This choice is already resolved.')
+    const changes={}, operations=[documentUpdate(message,{'flags.mutts.rollCard.criticalChoice':choice})]
+    if(choice==='misery'||choice==='flair')changes['flags.mutts.nextRollModes.'+message.id]=choice==='flair'?'advantage':'disadvantage'
+    if(choice==='effort'){
+      const payer=currentScope(doc).state.ap==null?doc.actor:doc
+      if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
+      if(payer){
+        const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
+        state.ap=Math.max(0,(state.ap??0)-1)
+        const update={'system.portable':JSON.stringify(stored)}
+        if(payer===doc)Object.assign(changes,update)
+        else operations.push(documentUpdate(payer,update))
+      }
+    }
+    return {changes,operations}
+  })
 }

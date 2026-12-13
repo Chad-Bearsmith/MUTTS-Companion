@@ -1,6 +1,7 @@
 import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
 import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { IdentityEditor } from './identity.js'
+import { skillWarnings, flawWarnings } from '@mutts/core/library/build-warnings'
 import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
 import {skillInspection} from './stunting.js'
 import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
@@ -351,6 +352,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         }
       }
       if(message)breakdown.append(el('p',message))
+      const review=find('[data-build-warnings]')
+      const warnings=entry.function?skillWarnings(reference,entry,child):flawWarnings(reference,entry)
+      review.hidden=!warnings.length
+      review.replaceChildren(el('summary','Build Review · '+warnings.length),...warnings.map(note=>el('p',note)))
       find('[data-approval]').hidden=!approval && !entry.gmApprovedNegativeCost
       updateTagRows?.(lines)
     }

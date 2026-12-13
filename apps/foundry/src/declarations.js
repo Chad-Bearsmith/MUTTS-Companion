@@ -80,15 +80,24 @@ export function rollTiming(parent,entry,roller){
   return timingData
 }
 
+// Removal stops the turn clock. The table determines when to release the roll.
+export function waitingForTurn(combat,delay){
+  return Boolean(combat?.started && combat.combatants.has(delay.caster) && Number.isSafeInteger(delay.due)
+    && (combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
+}
+
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
   section.dataset.resolutionPending=''
   section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
+  const combat=globalThis.game.combats.get(roll.delay.combat)
+  if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))
+    section.append(el('small','Caster removed from combat. Confirm the declared timing at the table.'))
   if(message.isAuthor || globalThis.game.user.isGM){
     section.append(button('Release Skill',async()=>{
       if(rollExpired(roll))throw new Error('This scene has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
-      if(c?.started && Number.isSafeInteger(delay.due) && (c.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
+      if(waitingForTurn(c,delay))
         throw new Error('The declared turn has not begun.')
       await message.setFlag('mutts','rollCard.delay.released',true)
     }))

@@ -27,18 +27,14 @@ function improvementRow(sheet,skill,skillId,owner,label,universal){
   return {skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:!universal && cost.total==null,problem}
 }
 
-// Training a Skill: the price uses invested BP before this session's Improvement.
-export function trainingCost(bp){
-  if(!Number.isSafeInteger(bp) || bp<0)return null
-  const cost=2*5**Math.max(0,Math.floor(bp/50)-1)
-  return Number.isSafeInteger(cost)?cost:null
-}
+import { trainingCost } from '@mutts/core/library/training'
+export { trainingCost }
 
-export function trainingOptions(sheet,play){
+export function trainingOptions(sheet,play,extended=false){
   if(isEnemy(sheet.sheetType))return []
   const options=[]
   function add(skill,id,name,owner,marks,universal=false){
-    if(!canImprove(skill) || marks?.some(mark=>mark.skillId===id))return
+    if(!canImprove(skill) || !extended && marks?.some(mark=>mark.skillId===id))return
     const label=[owner?.name,name].filter(Boolean).join(' · ')
     const row=improvementRow(sheet,skill,id,owner,label,universal)
     options.push({...row,key:JSON.stringify([owner?.id??null,id]),price:trainingCost(row.before)})
@@ -80,7 +76,7 @@ export function improvementPlan(sheet,play,scopes) {
   return planned
 }
 
-export function completeCleanup(play,scopes,session,results,enemy=false){
+export function applyAwards(results){
   for(const r of results){
     r.skill.buildPoints=r.before+r.bp
     if(r.manual){
@@ -88,6 +84,10 @@ export function completeCleanup(play,scopes,session,results,enemy=false){
       else r.skill.total=r.target+r.bp
     }
   }
+}
+
+export function completeCleanup(play,scopes,session,results,enemy=false){
+  applyAwards(results)
   const clean=session?endSession:endScene
   play.root=clean(play.root,enemy)
   play.independent=play.independent.map(({id,state},i)=>({id,state:clean(state,Boolean(scopes[i+1].owner?.tags.some(t=>findLinkedTag(reference,t)?.id==='independent.reset')))}))

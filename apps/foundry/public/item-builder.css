@@ -84,3 +84,5 @@
   }
 }
 dialog.mutts-prompt .builder-change {padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.mutts-actor .item-builder [data-build-warnings] {margin:6px 0;padding:6px 9px;background:var(--soft);border-radius:5px;color:var(--ink)}
+.mutts-actor .item-builder [data-build-warnings] summary {font-weight:700;color:var(--accent);cursor:pointer}

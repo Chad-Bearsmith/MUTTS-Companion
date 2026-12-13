@@ -27,7 +27,7 @@ export const incompatibleTags: readonly (readonly [string, ...string[]])[] = [
   ['unique.innate', 'trigger.on-all', 'trigger.on-other', 'restriction.exhausting-n'],
   ['restriction.exhausting-n', 'unique.n-free', 'unique.deployment'],
   ['unique.dynamic', 'restriction.recipient-only', 'restriction.source-only'],
-  ['restriction.others', 'effect.attack'],
+  ['restriction.others', 'effect.attack', 'range.self-only', 'restriction.self-destructive'],
   ['restriction.if-targeted', 'restriction.if-not-targeted'],
   ['restriction.self-active', 'restriction.reactive', 'restriction.source-only'],
   ['range.self-only', 'restriction.recipient-only', 'restriction.source-only'],

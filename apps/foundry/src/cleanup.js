@@ -134,13 +134,7 @@ export function prepareCleanup(actor,session=false){
     if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.-=delayedEffects']=null
     const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
-    const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
-    for(const s of source.items){
-      const item=items.get(JSON.parse(s.system.portable).entry.id)
-      const delayed=item.getFlag?.('mutts','delayedEffects')
-      if(item.system.portable!==s.system.portable || delayed)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
-      operations.push(...effectOperations(item,readEffects([],s.effects)))
-    }
+    appendSkillUpdates(operations,actor,source,true)
     await globalThis.foundry.documents.modifyBatch(operations)
   }
   return {record,apply}
@@ -210,4 +204,15 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   confirm.className='primary'
   const actions=el('div');actions.className='actions';actions.append(button('Cancel',()=>dialog.close()),confirm);dialog.append(actions)
   return showDialog(dialog)
+}
+
+// Training updates investments and static sources without expiring delayed actions.
+export function appendSkillUpdates(operations,actor,source,cleanup=false){
+  const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
+  for(const s of source.items){
+    const item=items.get(JSON.parse(s.system.portable).entry.id)
+    const delayed=cleanup && item.getFlag?.('mutts','delayedEffects')
+    if(item.system.portable!==s.system.portable || delayed)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
+    operations.push(...effectOperations(item,readEffects([],s.effects)))
+  }
 }

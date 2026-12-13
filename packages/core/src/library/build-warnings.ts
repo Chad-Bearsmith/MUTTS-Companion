@@ -1,3 +1,4 @@
+import { bareName } from '../domain/bound-name.ts'
 import { categoryOrder } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
 import { incompatibleTags, requiredTags, woundConflicts } from './core-build-rules.ts'
@@ -66,11 +67,34 @@ function checkConflicts(linked: readonly LinkedTag[], prefix: 'restriction' | 'f
     }
   }
   const values = (id: string, variable: string) => linked.filter(t => t.definition.id === prefix + '.' + id)
-    .map(t => tagVariableValue(t.entry, variable).trim().toLowerCase()).filter(Boolean)
+    .map(t => bareName(tagVariableValue(t.entry, variable)).trim().toLowerCase()).filter(Boolean)
   if (prefix === 'flaw' && values('if-x', 'X').some(x => values('if-not-x', 'X').includes(x)))
     warnings.add('[If X] and [If Not X] contradict each other for the same condition.')
   if (values('over-n-10-wounded', 'N').some(n => values('under-n-10-wounded', 'N').some(m => Number(n) > Number(m))))
     warnings.add('The Over and Under Wounded requirements have no overlap.')
+  // If Success and If Failure can both hold for distinct effects. Initial
+  // results are exclusive. Do not infer narrative trigger or targeting legality.
+  if (prefix === 'restriction') {
+    const same = values('use-n-x', 'X').some(x => values('if-x', 'X').includes(x))
+    if (same) warnings.add('[Use N X] and [If X] are incompatible for the same Boon.')
+    const onlySelf = definitions.has('range.self-only') || (definitions.has('range.self') &&
+      !linked.some(t => t.definition.category === 'Range' && t.definition.id !== 'range.self'))
+    if (onlySelf) {
+      if (definitions.has('restriction.others') && !definitions.has('range.self-only'))
+        warnings.add('[Others] cannot be used with [Self] as the only Range.')
+      for (const status of ['wounded', 'defeated']) {
+        for (const negative of [true, false]) {
+          const self = definitions.get('restriction.if-' + (negative ? 'not-' : '') + status)
+          const target = definitions.get('restriction.if-target-' + (negative ? '' : 'not-') + status)
+          if (self && target) warnings.add(tagName(self.label) + ' contradicts ' + tagName(target.label) + ' when targeting only yourself.')
+        }
+      }
+      if (definitions.has('restriction.reactive') && definitions.has('restriction.source-only'))
+        warnings.add('[Reactive] and [Source Only] contradict each other when targeting only yourself.')
+      if (definitions.has('restriction.if-not-targeted') && definitions.has('restriction.recipient-only'))
+        warnings.add('[If Not Targeted] and [Recipient Only] contradict each other when targeting only yourself.')
+    }
+  }
   const overHundred = linked.some(({ entry, definition }) =>
     definition.id === `${prefix}.over-n-10-wounded` && /^\+?0*10$/.test(tagVariableValue(entry, 'N')),
   )
@@ -171,9 +195,6 @@ export function skillWarnings(pack: ReferencePack, skill: Skill, subordinate = f
   }
   if (subordinate && (definitions.has('unique.shared') || definitions.has('unique.shared-only'))) {
     warnings.add('[Shared] and [Shared Only] cannot be built as subordinate Skills.')
-  }
-  if (definitions.has('restriction.use-n-x') && definitions.has('restriction.if-x')) {
-    warnings.add('Review [Use N X] with [If X] at the table. They are incompatible when they specify the same Boon.')
   }
   checkRequiredTags(pack, definitions, warnings)
   checkConflicts(linked, 'restriction', warnings)

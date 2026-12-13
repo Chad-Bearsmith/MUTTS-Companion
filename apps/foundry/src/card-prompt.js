@@ -30,7 +30,7 @@ export async function openCardPrompt(message,automatic=false){
   const previous=panels.get(message.id)
   if(previous?.dialog.open){previous.dialog.focus({preventScroll:true});return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
-  const title=message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
+  const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const dialog=sheetDialog(title),body=el('div')
   const panel={dialog,body,revision:0}
   panels.set(message.id,panel)
@@ -94,6 +94,7 @@ export function registerCardPrompts(){
   })
   Hooks.on('createChatMessage',async message=>{
     if(!message.visible || !message.isContentVisible || !message.flags.mutts)return
+    if(message.getFlag('mutts','groupRoll'))return
     const source=message.getFlag('mutts','promptSource')
     if(source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
     const roll=message.getFlag('mutts','rollCard')

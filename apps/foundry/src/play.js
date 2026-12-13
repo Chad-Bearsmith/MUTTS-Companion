@@ -174,7 +174,9 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   let definition=proposal && catalog.conditions.find(c=>c.id===proposal.action)
   const actionId=()=>proposal?.action??definition?.id??action.value
   const combats=proposal?.delay?casterCombats(review.roller):[]
-  const encounter=proposal?.delay && choose(dialog,'Caster’s Combat',[
+  const manualDelay=proposal?.delay && !combats.length
+  if(manualDelay)dialog.append(el('p','No active turn clock. Confirm at the table when the '+proposal.delay+' turn delay has elapsed.'))
+  const encounter=proposal?.delay && !manualDelay && choose(dialog,'Caster’s Combat',[
     ...(combats.length===1?[]:[['','Choose an Encounter']]),
     ...combats.map(c=>[c.id,(c.scene?.name??'Global Combat')+' · Round '+c.round+' · '+c.id.slice(-4)])])
   const amount = field(dialog,proposal?.action.startsWith('condition.')?'Magnitude':proposal?'Amount to Apply':'Amount',estimate ?? 1,'number')
@@ -231,7 +233,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const receiptId=receiptKey(),applied=receiptId && appliedReceipt(doc,receiptId)
     submit.disabled=awaiting || !doc?.isOwner || Boolean(applied)
     const scheduled=doc?.getFlag('mutts','delayedEffects')?.[receiptId]
-    submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:proposal?.delay?'Schedule Condition':type?'Apply '+type.kind:'Apply to Recipient'
+    submit.textContent=scheduled?'Already Scheduled':applied?'Already applied to '+doc.name:manualDelay?'Apply at Declared Time':proposal?.delay?'Schedule Condition':type?'Apply '+type.kind:'Apply to Recipient'
     outlookPanel.hidden=!type || Boolean(proposal) || !doc?.isOwner
     refreshOutlook()
   }
@@ -275,7 +277,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
       if(!data)throw new Error('Choose a condition.')
       if(data.definitionId==='condition.bane.controlled-by-x' && !(proposal?.controller && globalThis.fromUuidSync(review.roller)?.uuid===data.target) && !sceneRecipients().some(r=>r.doc.uuid===data.target))
         throw new Error('Choose a visible controller.')
-      if(proposal?.delay)await scheduleDelayed(doc,review.roller,proposal.delay,data,receiptId,validate,encounter.value,notes)
+      if(proposal?.delay && !manualDelay)await scheduleDelayed(doc,review.roller,proposal.delay,data,receiptId,validate,encounter.value,notes)
       else await applyCondition(doc,data,receiptId,validate,notes)
       await enforceThreshold(doc)
     }
@@ -502,7 +504,14 @@ export function registerCards() {
         history.body.append(el('small','Combat Tracker · '+r.initiative));card.append(history.node)
       }
       if(r.criticalChoiceRequired){
-        card.append(criticalControl(message,r))
+        const group=message.getFlag('mutts','groupRoll')
+        const delegated=group?.phase==='result' && r.degrees>=0 && !globalThis.game.user.isGM &&
+          group.rows.some(row=>row.actor===group.chosen && row.user===globalThis.game.user.id)
+        card.append(criticalControl(message,r,delegated?async choice=>{
+          const gm=globalThis.game.users.activeGM
+          if(!gm)throw new Error('A GM must be online to record this choice.')
+          await gm.query('mutts.participate',{id:message.id,job:'critical',choice})
+        }:undefined))
         if(!r.criticalChoice){content.replaceChildren(card);return}
       }
       if(r.payment)card.append(paymentView(message,r))

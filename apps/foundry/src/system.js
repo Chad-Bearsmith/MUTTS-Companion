@@ -1,3 +1,4 @@
+import {registerGroupRolls} from './group-ui.js'
 import {registerEnvironment} from './environment-sheet.js'
 import {registerRecipientRequests} from './recipient-request.js'
 import {registerFlawCards} from './flaw-cards.js'
@@ -84,6 +85,7 @@ Hooks.once('init', () => {
   registerEnemyDefeat()
   registerDeployment()
   registerFlawCards()
+  registerGroupRolls()
   registerCardPrompts()
   registerRecipientRequests()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {

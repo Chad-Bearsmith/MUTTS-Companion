@@ -759,7 +759,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
           </header>
           {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
         </section>
-          {!independent && !focusedKind && <Downtime name={base.name} sheet={original} play={base.play ?? emptyPlay()}
+          {!independent && !focusedKind && <Downtime onTrain={finish} name={base.name} sheet={original} play={base.play ?? emptyPlay()}
             revision={base.revision} onChange={async (change, revision) => {
               if (revision !== base.revision) throw new Error('This sheet changed. Review downtime again.')
               await finish((sheet, play) => ({sheet, play:change(play)}))

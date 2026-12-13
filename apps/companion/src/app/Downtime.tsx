@@ -5,6 +5,8 @@ import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { applyPlayChange } from '../storage/characters'
+import { ExtendedTraining } from './ExtendedTraining'
+import type { SessionChange } from '../library/session-improvement'
 import { downtimePlan } from '../library/downtime'
 
 type Row = ReturnType<typeof downtimePlan>['rows'][number]
@@ -32,7 +34,8 @@ function RestReduction({ row, value, onChange }: { row: Row; value: string; onCh
   </div>
 }
 
-export function Downtime({ name, sheet, play, revision, onChange }: {
+export function Downtime({ name, sheet, play, revision, onChange, onTrain }: {
+  onTrain: (change: SessionChange) => Promise<void>
   name: string; sheet: CharacterSheet; play: PlayState; revision: number
   onChange: (change: (play: PlayState) => PlayState, revision: number) => Promise<void>
 }) {
@@ -88,7 +91,8 @@ export function Downtime({ name, sheet, play, revision, onChange }: {
 
   return <section className="panel sheet-fields build-downtime" aria-label="Downtime"><h2>Downtime</h2>
     <div className="inline-actions"><button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(true)}>Rest</button>
-      <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(false)}>Go Without Rest</button></div>
+      <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(false)}>Go Without Rest</button>
+      <ExtendedTraining name={name} sheet={sheet} play={play} onTrain={onTrain} /></div>
     {error && !review && <p role="alert">{error}</p>}
     {review && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={heading}
       onCancel={event => { if (busy) event.preventDefault() }} onClose={() => { setReview(null); setError('') }}>

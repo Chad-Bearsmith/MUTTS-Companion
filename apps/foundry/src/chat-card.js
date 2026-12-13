@@ -1,7 +1,7 @@
 import {selfRange} from './scene-recipients.js'
 import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
-import { effectTagTarget } from '@mutts/core/library/skill-totals'
+import { effectTagTarget, referencedTags } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { conditionBinding } from './conditions.js'
@@ -47,11 +47,12 @@ export function rollProfile(entry, state, sheetType) {
   })
   const status = state.improvement.find(m => m.skillId === entry.id)?.status
   // Keep the original binding names for Fortune/Misfortune and older roll snapshots.
-  const bindingNames = tags.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
+  const bindings = referencedTags(tags)
+  const bindingNames = bindings.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,
-    flawSkillTags:[...new Set([...tags.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
+    flawSkillTags:[...new Set([...bindings.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
       ...effects.filter(e=>e.action.startsWith('condition.')).flatMap(e=>[e.tagName,e.conditionName].filter(Boolean))])],
-    selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...tags.map(effectTagTarget)],effects,costs,
+    selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...bindings.map(effectTagTarget)],effects,costs,
     weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),
     resuscitate:defs.some(d=>d?.id==='unique.resuscitate'),innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),

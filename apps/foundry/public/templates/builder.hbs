@@ -25,6 +25,7 @@
       <div><small>Tag Cost</small><button type="button" data-cost-toggle aria-label="Cost Breakdown"><strong data-total-cost></strong><span aria-hidden="true">▾</span></button></div>
       <div class="builder-result"><small>{{resultLabel}}</small><strong data-result aria-live="polite"></strong></div>
     </div>
+    <details data-build-warnings hidden></details>
     <div data-cost hidden></div>
     <label data-approval hidden><input type="checkbox"> GM-Approved Negative Tag Cost</label>
     {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}

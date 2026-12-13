@@ -128,7 +128,7 @@ test('Damage & Defeat · removed participants belong to their encounter and clea
 test('Defeated participant flags are written by a GM after a player removes a combatant',async t=>{
   const saved={game:globalThis.game,Hooks:globalThis.Hooks,CONFIG:globalThis.CONFIG,fromUuidSync:globalThis.fromUuidSync}
   t.after(()=>Object.assign(globalThis,saved))
-  const gm={id:'gm',isGM:true,isActiveGM:true}, player={id:'player'}, game={user:player,users:new Map([['gm',gm],['player',player]])}
+  const gm={id:'gm',isGM:true,isActiveGM:true}, player={id:'player'}, game={actors:[],scenes:[],user:player,users:new Map([['gm',gm],['player',player]])}
   const hooks={},writes=[]
   const combat={started:true,combatants:[],update:changes=>writes.push([game.user.id,changes])}
   const actor={uuid:'Actor.guard'}

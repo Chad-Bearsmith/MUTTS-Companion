@@ -23,7 +23,11 @@ Companion [v.132] and Foundry 0.15.148 cover the first three stages of the rules
 2. Count linked recipients once. Keep existing Skill Rolls available through defeat until scene cleanup. Recheck zero Damage against the current Defeat Threshold and respect recovery locks.
 3. Let the affected entity choose priority among tied highest Compel or Controlled sources. Keep Reaction and Interpose decisions manual. Handle Reward BP, attached Skills and transfers.
 
-Extended Downtime Training and Group and Assisting Rolls are in design review. They are excluded from these builds.
+Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
+
+* **3.1 — Consistency.** Both Delayed N X records now allow only Action and Reaction Skills. Bound Tags participate in modifier matching. If a caster leaves combat, the table can release a delayed roll or apply a scheduled condition at the agreed time. Interpose can merge unresolved targets. Both editors flag contradictory conditions. Companion lets the affected participant choose between tied Compel or Controlled sources.
+* **4 — Extended Downtime.** Open Build → Downtime → Train Skill. Check the activity count and Wealth, then enter a physical D100 in Companion or roll in Foundry. Apply each Improvement before pricing the next. The table tracks available activities. Session marks are preserved.
+* **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls in the chat controls. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
 ## Phase 1 — capture the existing Companion
 

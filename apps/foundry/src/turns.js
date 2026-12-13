@@ -368,6 +368,7 @@ export function registerTurns(){
       if (!game.users.get(userId)?.isGM) await rememberDefeatedParticipants(c.parent,[c])
       const doc=globalThis.fromUuidSync(c.token?.getFlag('mutts','independentItem')??c.actor.uuid)
       if(doc)await releaseControlled(c.parent,doc,'removed')
+      await delayedTasks(c.parent,c.id)
     }
   })
   for(const event of ['combatRound','combatTurn'])Hooks.on(event,navigateSurprise)
@@ -483,6 +484,12 @@ async function begin(combat,c,round){
   if(last.round>=round)return
   const turn=awardKey(reference(combat,c,round,'start'))
   await releaseControlled(combat,c.actor,'turn/'+round,turn)
+  await delayedTasks(combat,c.id,count,turn)
+}
+
+// On removal there is no future turn to attach to. Prompt the recipient for
+// manual timing, keeping the original schedule and duplicate receipt key.
+async function delayedTasks(combat,caster,count,turn){
   const targets=new Map()
   const consider=doc=>{if(doc?.getFlag('mutts','delayedEffects'))targets.set(doc.uuid,doc)}
   for(const actor of globalThis.game.actors){consider(actor);for(const item of actor.items)consider(item)}
@@ -492,8 +499,8 @@ async function begin(combat,c,round){
     consider(token.actor);for(const item of token.actor.items)consider(item)
   }
   for(const doc of targets.values())for(const [schedule,task] of Object.entries(doc.getFlag('mutts','delayedEffects'))){
-    if(task.combat!==combat.id||task.caster!==c.id||task.due>count)continue
-    await notifyTask(doc,{kind:'delayed',turn,schedule,label:task.label,application:task.application},schedule+'/due')
+    if(task.combat!==combat.id||task.caster!==caster || (turn && task.due>count))continue
+    await notifyTask(doc,{kind:'delayed',turn,schedule,label:turn?task.label:task.label+' · Caster Removed — Confirm Timing',application:task.application},schedule+'/due')
   }
 }
 

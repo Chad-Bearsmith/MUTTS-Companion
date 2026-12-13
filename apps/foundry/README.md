@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Group and Assisting Skill Rolls
+
+Version 0.15.149 adds **Group Skill Roll** to the GM’s chat controls. To start an **Assisting Skill Roll**, use the Character’s Combat or Expertise tab. An active GM coordinates the public card. Add an optional description and Difficulty Modifier. **Create Roll** opens a movable prompt. Use **Request Participation** to invite connected users, or let volunteers choose **Join Roll** from chat. The card shares the Character, contributed Skill name and adjusted total. Other players do not need access to that sheet.
+
+Each Character has one contribution. Choose a relevant Skill, including a subordinate Skill, or Untrained. Participants may decline, edit or withdraw. The organizer can cancel pending requests. **Finalize Contributions** checks the latest totals and prompts the designated roller. Use **Reopen** to revise before rolling. For Group rolls, the lowest relevant Skill rolls, with a choice for ties. When everyone contributes Untrained, choose any participant. For Assisting rolls, the initiator rolls. The result appears on the original card. Apply consequences for the whole group or, when assisting, as directed by the GM.
+
+For Extended Downtime, choose **Build → Downtime → Train Skill**. Each payment rolls an unmodified D100, updates BP and Wealth and records the activity cost in chat. Repeat as permitted by the table. End Session marks stay intact.
+
 Version 0.15.148 checks Skill costs before rolling. Resolve the Critical option first, then confirm payment on the card to reveal effects. **Double Degrees/Outcome** doubles the outcome when Degrees do not matter. **Without Hindrance** applies to narrative consequences. Defeat or removal from the tracker leaves a roll available until the rolling Actor completes **End Scene/Combat**. Older cards without a scene revision retain their previous behavior.
 
 Use **Interpose** in the original card’s recipient picker to replace unresolved targets. Confirm the Reaction trigger and target at the table. When transferring a Reward during combat, confirm both entities share a Combat Zone and select which pays 1 AP. Outside combat the transfer is free.
