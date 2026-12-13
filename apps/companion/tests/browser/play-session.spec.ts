@@ -501,6 +501,8 @@ test('Extended Downtime applies successive D100 results immediately offline at t
   const dialog = page.getByRole('dialog', {name: 'Train Skill'})
   await dialog.getByRole('combobox').selectOption({label:'Health'})
   const pay = dialog.getByRole('button', {name:'Pay & Apply Improvement'})
+  await expect(pay).toHaveClass(/primary-button/)
+  await expect(pay).toHaveCSS("height", await dialog.getByRole("button", {name:"Done"}).evaluate(button => getComputedStyle(button).height))
   await expect(dialog).toContainText('Wealth 12 → 10')
   await dialog.getByRole('spinbutton').fill('99')
   await pay.click()

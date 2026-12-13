@@ -425,6 +425,7 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
 
 .training form,.training label,.training-stats span {display:grid;min-width:0;gap:.45rem}
 .training form {gap:.8rem}
+.session-dialog.training .backup-actions {align-items:stretch}
 .training form h2 {margin:0}
 .training form>small:first-child {color:var(--accent);font-weight:700}
 .training :is(input,select) {width:100%;min-width:0;padding:.5rem;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;font-size:1rem}

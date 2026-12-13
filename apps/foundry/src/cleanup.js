@@ -41,14 +41,22 @@ export function effectOperations(doc,effects,clearStatus) {
     ...(pending.size?[{...options,action:'create',data:[...pending.values()]}]:[])]
 }
 
-function resultCard(actor,results,plan,cost,wealth){
-  const node=el('article');node.className='mutts-chat'
-  node.innerHTML=`<small class="mc-kind">End Session</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
+// End Session and Extended Downtime use the same collapsed Improvement rows.
+export function improvementCard(actor,results,session) {
+  const {plan=[],cost,wealth}=session??{}
+  const spent=results.reduce((sum,r)=>sum+(r.price??0),0)
+  const activities=results.reduce((sum,r)=>sum+(r.activities??0),0)
+  const footer=session
+    ? (results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.')
+    : spent+'¤ paid · '+activities+(activities===1?' activity':' activities')+' · Session marks unchanged.'
+  const rows=results.map(r=>{
+    const expense=r.price?`<small>Training · ${r.price}¤${r.activities?' · '+r.activities+(r.activities===1?' activity':' activities'):''}</small>`:''
+    return `<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${esc(r.outcome)}</strong>${expense}<small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`
+  })
+  return `<article class="mutts-chat${session?'':' mc-training'}"><small class="mc-kind">${session?'End Session':'Extended Downtime'}</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
     (cost?`<small>Training · ${cost}¤ spent · Wealth ${wealth} → ${wealth-cost}</small>`:'')+
-    results.map(r=>`<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${r.outcome}</strong>${r.price?`<small>Training · ${r.price}¤</small>`:''}<small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`).join('')+
-    plan.filter(r=>r.skip).map(r=>`<small>${esc(r.label)} · ${r.skip}</small>`).join('')+
-    `<small>${results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.'}</small>`
-  return node.outerHTML
+    rows.join('')+plan.filter(r=>r.skip).map(r=>`<small>${esc(r.label)} · ${esc(r.skip)}</small>`).join('')+
+    `<small>${footer}</small></article>`
 }
 // Preview the same bookkeeping as confirmation, without rolling pending Improvement.
 export function cleanupSources(record,session,enemy) {
@@ -124,7 +132,7 @@ export function prepareCleanup(actor,session=false){
       // Two clients confirming the same session share a message identity.
       const hash=await crypto.subtle.digest('SHA-256',new globalThis.TextEncoder().encode(actor.uuid+'/'+revision))
       const id=Array.from(new Uint8Array(hash).slice(0,8),n=>n.toString(16).padStart(2,'0')).join('')
-      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:resultCard(actor,results,pending,cost,record.play.wealth),rolls}]})
+      operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{_id:id,speaker:globalThis.ChatMessage.getSpeaker({actor}),content:improvementCard(actor,results,{plan:pending,cost,wealth:record.play.wealth}),rolls}]})
     }
     verify()
     completeCleanup(next.play,nextScopes,session,results,enemy)

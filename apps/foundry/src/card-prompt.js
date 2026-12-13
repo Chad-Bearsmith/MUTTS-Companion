@@ -80,6 +80,7 @@ export function registerCardPrompts(){
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     if(!message.visible || !message.isContentVisible)return
     const content=element.querySelector('.message-content')
+    if(content?.querySelector('.mc-training'))return preserveMessageReplacement(message,element)
     if(!message.flags.mutts || !content?.querySelector('button,select,input,[data-declared-destinations]') || content.querySelector('[data-open-card]'))return
     let card=content.querySelector('.mutts-chat')
     if(!card){

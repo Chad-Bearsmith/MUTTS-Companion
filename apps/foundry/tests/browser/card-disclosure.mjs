@@ -118,3 +118,26 @@ test('Targeting · native targets seed the review once and a lost target must be
   assert.equal(states.deferredContext,'deferred')
   assert.equal(states.emptyContext,undefined)
 })
+
+test('A growing Training receipt follows the bottom without moving someone reading older chat',async t=>{
+  const page=await cardPage(t)
+  const positions=await page.evaluate(async()=>{
+    const {preserveMessageReplacement}=await import('/card-scroll.js')
+    const root=globalThis.document.querySelector('main')
+    root.style.cssText='overflow-y:auto;height:120px'
+    root.innerHTML='<div style="height:400px"></div><div class="message" data-message-id="training"><article class="mutts-chat mc-training">Health</article></div>'
+    async function append(position){
+      root.scrollTop=position
+      const current=root.lastElementChild
+      const replacement=current.cloneNode(true)
+      replacement.firstChild.append(globalThis.document.createElement('p'))
+      preserveMessageReplacement({id:'training'},replacement)
+      current.replaceWith(replacement)
+      await new Promise(resolve=>globalThis.requestAnimationFrame(resolve))
+      return root.scrollTop
+    }
+    const bottom=await append(root.scrollHeight)
+    return [root.scrollHeight-root.clientHeight-bottom,await append(42)]
+  })
+  assert.deepEqual(positions,[0,42])
+})

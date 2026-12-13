@@ -20,7 +20,13 @@ export function captureCardPosition(view){
   const card=view.closest('.mutts-chat')??view.querySelector('.mutts-chat')
   if(!card?.isConnected)return
   const root=scrollParent(card)
-  if(!root || root.scrollHeight<=root.clientHeight)return
+  if(!root)return
+  // A training receipt grows in place. Follow it only for readers already at the bottom.
+  if(card.classList.contains('mc-training')) {
+    if(root.scrollHeight-root.clientHeight-root.scrollTop<=2)return ()=>{root.scrollTop=root.scrollHeight}
+    return
+  }
+  if(root.scrollHeight<=root.clientHeight)return
   const viewport=root.getBoundingClientRect(),rect=card.getBoundingClientRect()
   const top=Math.max(viewport.top,0),bottom=Math.min(viewport.bottom,globalThis.innerHeight)
   if(rect.bottom<=top || rect.top>=bottom || bottom<=top)return

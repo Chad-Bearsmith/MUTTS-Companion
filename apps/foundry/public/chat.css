@@ -120,8 +120,8 @@ dialog.mutts-prompt .mutts-recipient-list small {margin-inline-start:auto}
 .mutts-chat .mc-reactions input{width:100%;text-align:center}
 .mutts-chat .mc-offset{position:absolute;right:.35rem;bottom:.35rem;pointer-events:none;opacity:.8;font-variant-numeric:tabular-nums}
 
-#chat-notifications #mutts-group-roll {margin-top:8px}
-#chat #mutts-group-roll {margin-left:12px;margin-right:auto}
+/* Foundry changes the strip's writing mode. Keep the action first even if a theme prepends a toggle. */
+#message-modes #mutts-group-roll {order:-1}
 .mutts-desk .heading [data-assist] {margin-inline-start:auto}
 :is(.mutts-chat,.mutts-prompt) .group-contributions {display:grid;gap:6px}
 :is(.mutts-chat,.mutts-prompt) .group-person {display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--mc-chip,var(--panel));padding:6px 8px;border-radius:5px;overflow-wrap:anywhere}

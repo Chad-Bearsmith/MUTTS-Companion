@@ -64,7 +64,7 @@ export function ExtendedTraining({ name, sheet, play, onTrain }: {
           <summary>{r.name} · +{r.bp} BP</summary><p>{r.detail}</p>
         </details>)}</div>
         <div className="backup-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => ref.current?.close()}>Done</button>
-          <button type="submit" disabled={busy || row?.price == null || row.price > balance}>Pay &amp; Apply Improvement</button></div>
+          <button type="submit" className="primary-button" disabled={busy || row?.price == null || row.price > balance}>Pay &amp; Apply Improvement</button></div>
       </form>
     </dialog>, document.body)}
   </>

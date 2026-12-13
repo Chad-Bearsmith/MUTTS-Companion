@@ -13,7 +13,7 @@ export function appliedReceipt(doc,key){
 // Build 370 rejects an entire batch on a duplicate embedded ID or a missing delete ID.
 // The permanent first ID guards initialization; each subsequent write must consume the
 // previous cursor. At most two inert ActiveEffects per document are needed for any number of cards.
-async function receiptGuard(doc){
+export async function receiptGuard(doc){
   const previous=doc.getFlag('mutts','receiptCursor')
   const next=globalThis.foundry.utils.randomID()
   const marker=_id=>({_id,name:'MUTTS Bookkeeping',disabled:true,transfer:false,flags:{mutts:{receiptGuard:true}}})

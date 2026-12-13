@@ -179,13 +179,14 @@ function installControl(){
   control.className='ui-control icon fa-solid fa-users'
   control.setAttribute('aria-label','Group Skill Roll')
   control.dataset.tooltip='Group Skill Roll'
-  modes.after(control)
+  modes.prepend(control)
 }
 
 export function registerGroupRolls() {
   const {game,Hooks}=globalThis
   registerParticipation()
   Hooks.on('renderChatLog',installControl)
+  Hooks.on('renderChatInput',installControl)
   Hooks.once('ready',installControl)
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const state=message.getFlag('mutts','groupRoll')
