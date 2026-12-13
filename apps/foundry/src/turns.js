@@ -1,6 +1,7 @@
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
+import {formerSlot,advanceFormer} from './former-turn.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
@@ -362,13 +363,27 @@ export function registerTurns(){
       await releaseControlled(combat,actor,'defeat')
   })
   Hooks.on('deleteCombat', reviewCombatEnd)
+  Hooks.on('updateChatMessage',(message,changes)=>{
+    if(!changes.flags?.mutts?.rollCard?.delay?.dueNow)return
+    const roll=message.getFlag('mutts','rollCard')
+    if(!roll?.delay?.released && !rollExpired(roll) && (message.author?.active?message.isAuthor:game.user.isActiveGM))
+      void openCardPrompt(message,true)
+  })
   Hooks.on('deleteCombatant',async (c,_options,userId)=>{
-    if(game.user.isActiveGM && c.parent?.started && c.actor){
+    if(game.user.isActiveGM && c.parent?.started){
+      if(c.parent.turns && !c.token?.getFlag('mutts','independentItem')){
+        const removed=formerSlot(c)
+        await queueClock(c.parent,async()=>{
+          if(!hasDelayedWork(c.parent,c.id))return
+          const clock=c.parent.getFlag('mutts','effectClock')?.[c.id]??{round:0,count:0}
+          await c.parent.setFlag('mutts','effectClock.'+c.id,{...clock,removed})
+        })
+      }
+      if(!c.actor)return
       // Player removals cannot write bookkeeping flags on the parent Combat.
       if (!game.users.get(userId)?.isGM) await rememberDefeatedParticipants(c.parent,[c])
       const doc=globalThis.fromUuidSync(c.token?.getFlag('mutts','independentItem')??c.actor.uuid)
       if(doc)await releaseControlled(c.parent,doc,'removed')
-      await delayedTasks(c.parent,c.id)
     }
   })
   for(const event of ['combatRound','combatTurn'])Hooks.on(event,navigateSurprise)
@@ -390,6 +405,7 @@ export function registerTurns(){
     if(!game.user.isActiveGM || !combat.started || !previous || !next || !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn)))return
     const outgoing=combat.combatants.get(previous.combatantId),incoming=combat.combatants.get(next.combatantId)
     const round=next.round, priorRound=previous.round
+    await queueClock(combat,()=>advanceRemoved(combat,incoming,round))
     if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))
       await combat.setFlag('mutts','latestTurn.'+incoming.id,round)
     if(priorRound && outgoing)await send(combat,outgoing,priorRound,'end')
@@ -487,9 +503,45 @@ async function begin(combat,c,round){
   await delayedTasks(combat,c.id,count,turn)
 }
 
-// On removal there is no future turn to attach to. Prompt the recipient for
-// manual timing, keeping the original schedule and duplicate receipt key.
-async function delayedTasks(combat,caster,count,turn){
+// Only the active GM writes these flags, separately from player turn updates.
+const clockJobs=new WeakMap()
+function queueClock(combat,job){
+  const pending=(clockJobs.get(combat)??Promise.resolve()).then(job).catch(error=>globalThis.console.error('MUTTS delayed timing',error))
+  clockJobs.set(combat,pending)
+  return pending
+}
+
+function delayedRolls(combat,caster){
+  return globalThis.game.messages.filter(message=>{
+    const roll=message.getFlag('mutts','rollCard'),delay=roll?.delay
+    return delay?.combat===combat.id && delay.caster===caster && Number.isSafeInteger(delay.due) &&
+      !delay.released && !delay.dueNow && !rollExpired(roll)
+  })
+}
+
+function hasDelayedWork(combat,caster){
+  return delayedRolls(combat,caster).length || !schedules(combat,caster).next().done
+}
+
+async function advanceRemoved(combat,incoming,round){
+  for(const [id,clock] of Object.entries(combat.getFlag('mutts','effectClock')??{})){
+    if(!clock.removed || combat.combatants.has(id) || clock.round>=round)continue
+    const next=advanceFormer(combat,id,clock,incoming,round)
+    if(next.round<=clock.round)continue
+    if(!hasDelayedWork(combat,id)){
+      await combat.unsetFlag('mutts','effectClock.'+id+'.removed')
+      continue
+    }
+    await combat.setFlag('mutts','effectClock.'+id,next)
+    await delayedTasks(combat,id,next.count)
+    for(const message of delayedRolls(combat,id)){
+      if(message.getFlag('mutts','rollCard').delay.due<=next.count)
+        await message.setFlag('mutts','rollCard.delay.dueNow',true)
+    }
+  }
+}
+
+function* schedules(combat,caster){
   const targets=new Map()
   const consider=doc=>{if(doc?.getFlag('mutts','delayedEffects'))targets.set(doc.uuid,doc)}
   for(const actor of globalThis.game.actors){consider(actor);for(const item of actor.items)consider(item)}
@@ -499,8 +551,14 @@ async function delayedTasks(combat,caster,count,turn){
     consider(token.actor);for(const item of token.actor.items)consider(item)
   }
   for(const doc of targets.values())for(const [schedule,task] of Object.entries(doc.getFlag('mutts','delayedEffects'))){
-    if(task.combat!==combat.id||task.caster!==caster || (turn && task.due>count))continue
-    await notifyTask(doc,{kind:'delayed',turn,schedule,label:turn?task.label:task.label+' · Caster Removed — Confirm Timing',application:task.application},schedule+'/due')
+    if(task.combat===combat.id && task.caster===caster)yield {doc,schedule,task}
+  }
+}
+
+async function delayedTasks(combat,caster,count,turn){
+  for(const {doc,schedule,task} of schedules(combat,caster)){
+    if(task.due>count)continue
+    await notifyTask(doc,{kind:'delayed',turn,schedule,label:turn?task.label:task.label+' · Due Now',application:task.application},schedule+'/due')
   }
 }
 

@@ -29,6 +29,8 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 * **4 — Extended Downtime.** Open Build → Downtime → Train Skill. Check the activity count and Wealth, then enter a physical D100 in Companion or roll in Foundry. Apply each Improvement before pricing the next. The table tracks available activities. Session marks are preserved.
 * **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls in the chat controls. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
+Companion [v.135] and Foundry 0.15.152 add warnings for conflicting self-targeted Wounded restrictions. Foundry continues numbered delays at a removed caster’s former initiative position and records which Characters receive Group and Assisting Critical consequences. These rolls remain outside combat resolution.
+
 ## Phase 1 — capture the existing Companion
 
 The fixed JSON files in [Companion backup fixtures](../apps/companion/tests/fixtures/backups) are migration inputs. The original schema 1 writer at `c1c1466` produced the simple export. The schema 18 writer at `4c7122c` produced a character with an embedded custom layout pack and field value, a linked official Tag on a subordinate Skill, Independent play state, and distinct Static and temporary effects with the same condition ID. These records exercise storage semantics, independent of any ruling on using the sample character in play.

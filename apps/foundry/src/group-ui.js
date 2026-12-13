@@ -205,7 +205,7 @@ export function registerGroupRolls() {
     const reason=state.phase==='open' ? state.invites.some(i=>i.user===id && i.pending)?'invited':state.creator===id?'creator':''
       : state.phase==='ready' && state.rows.some(r=>r.actor===state.chosen && r.user===id)?'roller':''
     const roll=message.getFlag('mutts','rollCard')
-    if(state.phase==='result' && roll?.criticalChoiceRequired && roll.degrees<0 && !roll.criticalChoice && game.user.isActiveGM &&
+    if(state.phase==='result' && roll?.criticalChoiceRequired && (roll.degrees<0 || roll.pendingCritical) && !roll.criticalChoice && game.user.isActiveGM &&
         last.get(message.id)!=='critical'){
       last.set(message.id,'critical')
       void openCardPrompt(message,true)

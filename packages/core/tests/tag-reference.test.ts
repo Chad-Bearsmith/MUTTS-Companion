@@ -374,3 +374,22 @@ test('Contradictory restrictions compare the bound Boon, and Self with another R
   assert.match(notes(...own),/only Range/)
   assert.doesNotMatch(notes(...own,linkedTag('range.distance-1')),/only Range/)
 })
+
+test('Restriction Tags compare Wounded thresholds with target Damage only for a guaranteed self target', () => {
+  const conflict = (n: string, ...ranges: string[]) => skillWarnings(pack, { ...action, tags: [
+    linkedTag('restriction.if-target-not-wounded'), linkedTag('restriction.over-n-10-wounded', { N: n }),
+    ...ranges.map(id => linkedTag('range.' + id)),
+  ] }).some(warning => warning.includes('positive Defeat Threshold'))
+  assert.ok(conflict('5', 'self-only'))
+  assert.ok(conflict('1', 'self'))
+  assert.ok(!conflict('0', 'self'))
+  assert.ok(!conflict('', 'self'))
+  assert.ok(!conflict('5', 'self', 'same-zone'))
+  assert.ok(!conflict('5', 'same-zone'))
+  const under = (n: string) => skillWarnings(pack, { ...action, tags: [
+    linkedTag('range.self'), linkedTag('restriction.if-target-wounded'),
+    linkedTag('restriction.under-n-10-wounded', { N: n }),
+  ] }).some(warning => warning.includes('[Under 0% Wounded]'))
+  assert.ok(under('0'))
+  assert.ok(!under('1'))
+})

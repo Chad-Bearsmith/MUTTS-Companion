@@ -66,7 +66,7 @@ export function rollTiming(parent,entry,roller){
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
       data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:targets.value,
-        ...(caster && {combat:c.id,caster:caster.id,...(mandatory && {due:(clock?.count??0)+n})})}
+        ...(caster && {combat:c.id,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
     }
     return data
   }
@@ -80,10 +80,12 @@ export function rollTiming(parent,entry,roller){
   return timingData
 }
 
-// Removal stops the turn clock. The table determines when to release the roll.
+// Keep the gate during deletion too, before the GM saves the former slot.
+// Older cards without a saved position retain their manual fallback.
 export function waitingForTurn(combat,delay){
-  return Boolean(combat?.started && combat.combatants.has(delay.caster) && Number.isSafeInteger(delay.due)
-    && (combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)<delay.due)
+  if(!combat?.started || !Number.isSafeInteger(delay.due) || delay.dueNow)return false
+  const clock=combat.getFlag('mutts','effectClock')?.[delay.caster]
+  return Boolean((delay.trackSlot || clock?.removed || combat.combatants.has(delay.caster)) && (clock?.count??0)<delay.due)
 }
 
 export function delayControl(message,roll){
@@ -91,8 +93,9 @@ export function delayControl(message,roll){
   section.dataset.resolutionPending=''
   section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   const combat=globalThis.game.combats.get(roll.delay.combat)
-  if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))
-    section.append(el('small','Caster removed from combat. Confirm the declared timing at the table.'))
+  if(roll.delay.dueNow)section.append(el('small','Due Now · Former Initiative Position'))
+  else if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))
+    section.append(el('small',waitingForTurn(combat,roll.delay)?'Waiting for the caster’s former initiative position.':'Caster removed from combat. Confirm the declared timing at the table.'))
   if(message.isAuthor || globalThis.game.user.isGM){
     section.append(button('Release Skill',async()=>{
       if(rollExpired(roll))throw new Error('This scene has ended.')

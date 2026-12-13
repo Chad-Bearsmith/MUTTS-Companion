@@ -21,3 +21,11 @@ export function canManage(state,user) {
 export function canRoll(state,user) {
   return state.phase === 'ready' && state.rows.some(r => r.actor === state.chosen && (r.user === user.id || user.isGM))
 }
+
+// The GM decides whom an Assisting consequence affects. A Group result is indivisible.
+export function affectedCharacters(state,selected) {
+  if (!state.initiator) return state.rows
+  const rows=state.rows.filter(row=>selected.includes(row.actor))
+  if (!rows.length || rows.length!==selected.length) throw new Error('Choose affected participants from this roll.')
+  return rows
+}

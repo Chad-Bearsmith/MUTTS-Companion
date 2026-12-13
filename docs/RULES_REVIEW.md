@@ -112,3 +112,7 @@ Check all fixtures directly against RULES.md before turning them into executable
 **Foundry round numbering.** The owner approved skipping the empty Surprise Round when starting combat without surprise. In that case Round 2 is the first Normal round. When surprise is declared, use the printed schedule and grant turns to the combatants selected by the GM. [Combat Rounds](RULES.md#rounds)
 
 **Fortune and Misfortune on the same roll.** When applicable Fortune and Misfortune cancel each other, the roll is Ordinary and both spend one Magnitude. This owner ruling also applies to matching bound variants. A different source of Advantage or Disadvantage alone does not spend a canceled condition. [Banes and Boons](RULES.md#banes--boons)
+
+**Delayed Skills after removal.** For Delayed N and already scheduled Delayed N X, the owner approved counting the caster’s former initiative position to preserve the remaining wait. Count granted Surprise turns and Normal turns once per round. Leave freeform Delay and the actual application to the table. [Skill Rules](RULES.md#skill-rules)
+
+**Group and Assisting Skill Rolls.** The owner confirmed these are outside combat. One Critical outcome applies to the entire Group, including Untrained contributors. For Assisting, the GM chooses which Characters are affected. This preserves the roller’s choice on success and the GM’s on failure. [Group Skill Rolls](RULES.md#group-skill-rolls) and [Assisting Skill Rolls](RULES.md#assisting-skill-rolls)

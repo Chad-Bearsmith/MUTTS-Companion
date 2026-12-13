@@ -138,3 +138,5 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(.group-contributions)>h3 {d
 dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(>.group-contributions)>.mc-resolution-line {display:none}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(>.group-contributions) {background:none;border:none;padding:0}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {background:var(--accent);color:var(--paper)}
+.mutts-chat .mc-action-body label.mc-critical-member {justify-content:flex-start;margin:0;cursor:pointer}
+.mutts-chat .mc-critical-member input[type=checkbox] {width:16px;height:16px;flex:none;margin:0}

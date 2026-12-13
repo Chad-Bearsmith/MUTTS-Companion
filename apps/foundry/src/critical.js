@@ -1,4 +1,5 @@
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
+import {affectedCharacters} from './group-check.js'
 import {commitReceipt} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
 import {currentScope,storedState} from './play.js'
@@ -37,19 +38,45 @@ export function criticalControl(message,roll,delegate){
   section.append(el('strong','Critical Choice'))
   if(roll.criticalChoice){
     section.append(el('div',options[roll.criticalChoice]))
+    if(roll.criticalRecipients?.length)section.append(el('small','Affected · '+roll.criticalRecipients.join(', ')))
     if(roll.criticalChoice==='double')section.append(el('small','Degrees after Critical choice · '+2*roll.degrees+'. If Degrees do not matter, double the narrative outcome.'))
     if(roll.criticalChoice==='unhindered')section.append(el('small','Ignore negative narrative consequences only.'))
     if(roll.criticalChoice==='complication')section.append(el('small','The GM determines the narrative complication.'))
     return section
   }
+  const group=message.author?.isGM && message.getFlag('mutts','groupRoll')
+  const {user,users}=globalThis.game
+  const gm=user.isGM
+  const pending=group?.initiator && roll.pendingCritical
+  const roller=group && users.get(group.rows.find(row=>row.actor===group.chosen)?.user)
+  if(pending)section.append(el('div',options[pending]))
   section.dataset.resolutionPending=''
-  const allowed=()=>doc?.isOwner && (roll.degrees<0?globalThis.game.user.isGM:Boolean(delegate) || message.isAuthor || (message.blind && globalThis.game.user.isGM))
-  if(!allowed()){section.append(el('p',roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
-  const select=choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
+  function allowed(){
+    if(!doc?.isOwner)return false
+    if(pending || roll.degrees<0)return gm
+    if(group)return Boolean(delegate) || (gm && (roller===user || !roller?.active))
+    return message.isAuthor || (message.blind && gm)
+  }
+  if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
+  const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
+  const boxes=[]
+  if(group?.initiator && gm){
+    section.append(el('strong','Affected Characters'))
+    for(const row of group.rows){
+      const label=el('label'),box=el('input')
+      label.className='mc-critical-member'
+      box.type='checkbox'
+      box.value=row.actor
+      box.checked=row.actor===group.initiator
+      label.append(box,el('span',row.name))
+      section.append(label)
+      boxes.push(box)
+    }
+  }else if(group)section.append(el('small',group.initiator?'The GM chooses affected Characters.':'Applies to all participating Characters.'))
   section.append(button('Confirm Critical Choice',async()=>{
-    const choice=select.value
+    const choice=pending || select.value
     if(delegate)return delegate(choice)
-    await commitCritical(message,roll,choice,allowed)
+    await commitCritical(message,roll,choice,allowed,boxes.filter(b=>b.checked).map(b=>b.value))
   }))
   return section
 }
@@ -67,23 +94,45 @@ export function consumeRollModes(message){
 
 // Group cards are GM-authored. The active GM validates a roller's request
 // before calling the same guarded receipt transaction as an ordinary Critical.
-export async function commitCritical(message,roll,choice,allowed){
+export async function commitCritical(message,roll,choice,allowed,selected){
   const doc=globalThis.fromUuidSync(roll.roller)
   const options=roll.degrees<0?failure:success
   if(!Object.hasOwn(options,choice))throw new Error('Choose a Critical outcome.')
+  const group=message.author?.isGM && message.getFlag('mutts','groupRoll')
+  function check(){
+    const live=message.getFlag('mutts','rollCard')
+    if(!allowed() || live?.criticalChoice || live?.pendingCritical!==roll.pendingCritical ||
+      (live?.pendingCritical && live.pendingCritical!==choice))throw new Error('Review the latest Critical choice.')
+    if(group && (!globalThis.game.user.isGM || group.phase!=='result'))throw new Error('The GM must resolve this roll.')
+  }
+  // A delegated success fixes the player's choice before the GM selects participants.
+  if(group?.initiator && selected===undefined){
+    check()
+    if(roll.pendingCritical)throw new Error('Awaiting GM selection.')
+    return message.setFlag('mutts','rollCard.pendingCritical',choice)
+  }
   await commitReceipt(doc,message.id+'_critical',options[choice],()=>{
-    if(!allowed() || message.getFlag('mutts','rollCard')?.criticalChoice)throw new Error('This choice is already resolved.')
-    const changes={}, operations=[documentUpdate(message,{'flags.mutts.rollCard.criticalChoice':choice})]
-    if(choice==='misery'||choice==='flair')changes['flags.mutts.nextRollModes.'+message.id]=choice==='flair'?'advantage':'disadvantage'
-    if(choice==='effort'){
-      const payer=currentScope(doc).state.ap==null?doc.actor:doc
+    check()
+    const targets=group?affectedCharacters(group,selected).map(row=>globalThis.game.actors.get(row.actor)):[doc]
+    if(targets.some(target=>!target?.isOwner))throw new Error('An affected Character is unavailable.')
+    const result={'flags.mutts.rollCard.criticalChoice':choice}
+    if(group)result['flags.mutts.rollCard.criticalRecipients']=targets.map(target=>target.name)
+    if(roll.pendingCritical)result['flags.mutts.rollCard.-=pendingCritical']=null
+    const changes={},operations=[documentUpdate(message,result)]
+    function update(target,data){
+      if(target===doc)Object.assign(changes,data)
+      else operations.push(documentUpdate(target,data))
+    }
+    for(const target of targets){
+      if(choice==='misery'||choice==='flair')
+        update(target,{['flags.mutts.nextRollModes.'+message.id]:choice==='flair'?'advantage':'disadvantage'})
+      if(choice!=='effort')continue
+      const payer=currentScope(target).state.ap==null?target.actor:target
       if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
       if(payer){
         const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
         state.ap=Math.max(0,(state.ap??0)-1)
-        const update={'system.portable':JSON.stringify(stored)}
-        if(payer===doc)Object.assign(changes,update)
-        else operations.push(documentUpdate(payer,update))
+        update(payer,{'system.portable':JSON.stringify(stored)})
       }
     }
     return {changes,operations}

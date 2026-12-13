@@ -82,6 +82,14 @@ function checkConflicts(linked: readonly LinkedTag[], prefix: 'restriction' | 'f
     if (onlySelf) {
       if (definitions.has('restriction.others') && !definitions.has('range.self-only'))
         warnings.add('[Others] cannot be used with [Self] as the only Range.')
+      // Restriction Tags → Wounded. With only the user as target, Damage
+      // cannot be both zero and above a positive fraction of a positive threshold.
+      if (definitions.has('restriction.if-target-not-wounded') &&
+          values('over-n-10-wounded', 'N').some(n => Number(n) > 0))
+        warnings.add('[If Target Not Wounded] contradicts a positive Over Wounded requirement when targeting only yourself with a positive Defeat Threshold.')
+      if (definitions.has('restriction.if-target-wounded') &&
+          values('under-n-10-wounded', 'N').some(n => Number(n) === 0))
+        warnings.add('[If Target Wounded] contradicts [Under 0% Wounded] when targeting only yourself.')
       for (const status of ['wounded', 'defeated']) {
         for (const negative of [true, false]) {
           const self = definitions.get('restriction.if-' + (negative ? 'not-' : '') + status)
