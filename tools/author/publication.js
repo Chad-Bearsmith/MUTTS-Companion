@@ -70,13 +70,26 @@ function chapterWording(body) {
     // A new paragraph can separate a closing parenthesis from the next word ("...)GM Notes").
     .replace(/\)\s+(?=\p{L})/gu, ')').replace(/\s+/g, ' ').trim();
 }
+// Only a published change confined to Tag availability can be merged field
+// by field. Costs, rules text, parameters and additions still require review.
+const availability = ['contexts', 'functions'];
+function availabilityOnly(before, after) {
+  if (!before?.definition || !after?.definition) return false;
+  const copy = structuredClone(before);
+  for (const field of availability) {
+    if (Object.hasOwn(after.definition, field)) copy.definition[field] = after.definition[field];
+    else delete copy.definition[field];
+  }
+  return JSON.stringify(copy) === JSON.stringify(after);
+}
 export async function hasEditorialUpdate(base, next) {
   if (next.edition !== base.edition + 1 || next.previousRulesRevisions.at(-1) !== base.rulesRevision) return false;
   if (await rulesDigest(base.draft) !== base.rulesRevision || await rulesDigest(next.draft) !== next.rulesRevision) return false;
   const previous = base.draft, updated = next.draft;
-  // Pull published removals as well as formatting updates; other catalog edits require review.
+  // Pull published removals and availability corrections alongside formatting updates.
   for (const key of ['tags', 'conditions']) {
     for (const id of new Set([...Object.keys(previous[key]), ...Object.keys(updated[key])])) {
+      if (key === 'tags' && availabilityOnly(previous.tags[id], updated.tags[id])) continue;
       if (JSON.stringify(previous[key][id]) !== JSON.stringify(updated[key][id]) && updated[key][id] !== null) return false;
     }
   }
@@ -109,6 +122,18 @@ export function mergeEditorialBodies(draft, previous, updated) {
   for (const key of ['tags', 'conditions']) {
     next[key] = { ...draft[key] };
     for (const [id, entry] of Object.entries(updated[key])) {
+      if (entry && key === 'tags' && draft.tags[id] && availabilityOnly(previous.tags[id], entry)) {
+        for (const field of availability) {
+          const old = JSON.stringify(previous.tags[id].definition[field]);
+          const saved = JSON.stringify(draft.tags[id].definition[field]);
+          const published = JSON.stringify(entry.definition[field]);
+          if (old === published || saved === published) continue;
+          if (saved !== old) { kept.push(id); continue; }
+          if (next.tags[id] === draft.tags[id]) next.tags[id] = structuredClone(draft.tags[id]);
+          if (published === undefined) delete next.tags[id].definition[field];
+          else next.tags[id].definition[field] = entry.definition[field];
+        }
+      }
       if (entry !== null || previous[key][id] === null || draft[key][id] === null) continue;
       if (JSON.stringify(draft[key][id]) === JSON.stringify(previous[key][id])) next[key][id] = null;
       else kept.push(id);

@@ -143,9 +143,10 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       before.draft.conditions['condition.boon.fixture'].ruleText = 'Private condition wording';
       const tag = Object.values(before.draft.tags).find(tag => tag && tag.definition.id !== 'restriction.charges');
       if (tag) tag.definition.ruleText = 'Private Tag wording.';
+      before.draft.tags['bane.delayed-n-x'].definition.ruleText = 'Private wording of a delayed Bane.';
       const privateSave = await (await post('/api/book', 'PUT', before)).json();
       const format = text => text.replace(/^# ([^\n]+)/, '## **$1**') + '\n\n---';
-      externalRelease(b => { for (const c of b.chapters) c.body = format(c.body); b.tags['restriction.charges'] = null; });
+      externalRelease(b => { for (const c of b.chapters) c.body = format(c.body); b.tags['restriction.charges'] = null; b.tags['bane.delayed-n-x'].definition.functions = ['Action']; });
       beforeBlob = async () => {
         before.draft.chapters.at(-1).body = 'Another tab saved this while the release was loading.';
         const late = await post('/api/book','PUT',{...before,...privateSave});
@@ -162,6 +163,8 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.deepEqual(aligned.draft.chapters.map(c => c.id), before.draft.chapters.map(c => c.id));
       assert.equal(aligned.draft.chapters.at(-1).body, before.draft.chapters.at(-1).body);
       assert.equal(aligned.draft.conditions['condition.boon.fixture'].ruleText, 'Private condition wording');
+      before.draft.tags['bane.delayed-n-x'].definition.functions = ['Action'];
+      assert.equal(aligned.draft.tags['bane.delayed-n-x'].definition.ruleText, 'Private wording of a delayed Bane.');
       assert.deepEqual(aligned.draft.tags, {...before.draft.tags, 'restriction.charges': null});
       assert.equal((await post('/api/book','PUT',{...before,...privateSave})).status,409);
       assert.equal((await (await get('/api/book',session)).json()).revision,aligned.revision);
@@ -171,6 +174,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
         b => { b.chapters[0].body += '3'; },
         b => { b.chapters[0].body += '+'; },
         b => b.chapters.reverse(),
+        b => { b.tags['bane.delayed-n-x'].definition.ruleText += ' mechanical change'; },
         b => { b.conditions['condition.boon.fixture'].ruleText += ' mechanical change'; },
         b => { b.chapters[0].title += '!'; },
         b => { b.edition++; },
