@@ -1,3 +1,4 @@
+import { allowedInZone } from '../domain/environment.ts'
 import { BackupError, createBackup, parseBackupData } from '../domain/backup.ts'
 import type { BackupZone } from '../domain/backup.ts'
 import { isEffect } from '../domain/play-validation.ts'
@@ -14,6 +15,7 @@ export function createEnvironmentalEffect(
   target = '',
 ): Effect {
   const def = coreConditions.conditions.find((d) => d.id === definition)
+  if (def && !allowedInZone(def.id)) throw new Error(def.label + ' cannot be applied by an Environmental Zone.')
   if (!def || !Number.isSafeInteger(magnitude) || magnitude < 1)
     throw new Error('Choose a condition and a positive whole Magnitude.')
   if (/\b[XZ]\b/.test(def.label) && !variable.trim()) throw new Error('Enter the condition binding.')

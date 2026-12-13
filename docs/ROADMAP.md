@@ -15,6 +15,10 @@ Build `[v.43]` removes Companion content packs and sheet-layout authoring. The b
 
 Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [Tag Library contract](TAG_LIBRARY.md) for details. Open designer questions include draft placeholders (R01) and overlapping restriction credit (R23). Confirmed rulings and open questions are recorded in the [decision log](RULES_REVIEW.md#designer-decision-log).
 
+## SRD edition 32
+
+Companion [v.136], the hosted Combat Tracker and Foundry 0.15.153 calculate Environmental Banes and Boons separately for each occupant. The Effects view shows the Zone’s Magnitude and the adjusted value together when they differ. Leaving an affected area clears the projection. Ordinary condition sources keep their own Magnitudes.
+
 ## SRD editions 29–30
 
 Companion [v.132] and Foundry 0.15.148 cover the first three stages of the rules review.

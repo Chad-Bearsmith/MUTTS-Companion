@@ -1,3 +1,4 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
 // SRD · Environmental Effects. Membership is a table decision. Occupants read the
 // current zone source so entering or leaving never produces an application trigger.
 import {conditionPin,refreshCondition} from '@mutts/core/library/official-rules'
@@ -8,7 +9,7 @@ export const isZone=doc=>doc?.type==='environment'
 export const memberKey=uuid=>uuid.replaceAll('.','_')
 
 export function zoneSources(zone){
-  return Object.entries(zone.system.conditions).map(([id,entry])=>{
+  return Object.entries(zone.system.conditions).filter(([,e])=>allowedInZone(e.catalog?.definitionId)).map(([id,entry])=>{
     const source={...entry,id,source:zone.name,static:false,baseline:null,active:true}
     refreshCondition(source)
     return source
@@ -20,12 +21,13 @@ export function occupantEffects(uuid,zones=globalThis.game?.actors){
   const effects=[]
   for(const zone of zones){
     if(!isZone(zone) || !zone.system.members[memberKey(uuid)])continue
-    for(const e of zoneSources(zone))effects.push({...e,id:zone.id+'/'+e.id,environment:zone.uuid})
+    for(const e of zoneSources(zone))effects.push({...e,zoneMagnitude:e.current,id:zone.id+'/'+e.id,environment:zone.uuid})
   }
   return effects
 }
 
 export function zoneCondition(def,magnitude,binding={}){
+  if(!allowedInZone(def.id))throw new Error(def.label+' cannot be applied by an Environmental Zone.')
   if(!Number.isSafeInteger(magnitude)||magnitude<1)throw new Error('Enter a positive whole Magnitude.')
   return {kind:def.kind,name:def.label,current:magnitude,catalog:{...conditionPin,definitionId:def.id},...binding}
 }

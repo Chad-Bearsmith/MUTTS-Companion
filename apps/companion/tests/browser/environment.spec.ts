@@ -12,7 +12,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
     .setInputFiles({
       name: 'hound.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Stone Hound\n• 50 Health\n• 45 Stamina\n• 55 Dispel [Action] – [Remove Bane] [1]'),
+      buffer: Buffer.from('Stone Hound\n• 50 Health\n• 45 Stamina\n• Shelter [Passive] – Magnitude 2 [Reduce Environmental Bane]\n• 55 Dispel [Action] – [Remove Bane] [1]'),
     })
   await page.getByRole('combobox', { name: 'Sheet Type', exact: true }).selectOption('enemy')
   await page.getByRole('button', { name: 'Import 1 Sheet' }).click()
@@ -25,6 +25,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await page.getByLabel('Interactible').click()
   await expect(page.getByLabel('Interactible')).toBeChecked()
   await btn('Add Bane').click()
+  await expect(page.locator('option[value*="-environmental-"]')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Bane', exact: true }).selectOption('condition.bane.fatigue')
   await page.getByLabel('Magnitude', { exact: true }).fill('5')
   await btn('Add Bane').click()
@@ -44,7 +45,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
     const box = page.getByLabel('Zone for ' + name)
     await expect(box.locator('option').first()).toHaveText('—')
     await box.selectOption('2')
-    await expect(page.getByRole('article', { name, exact: true })).toContainText('Fatigue 5')
+    await expect(page.getByRole('article', { name, exact: true })).toContainText('Fatigue 5 → 3')
   }
   await page.getByRole('link', { name: 'Stone Hound 1', exact: true }).click()
   const ap = page.locator('.play-sheet').getByRole('spinbutton', { name: 'Action Points', exact: true })

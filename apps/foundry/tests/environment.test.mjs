@@ -36,3 +36,33 @@ test('Remove reduces the selected zone source, deletes it at zero and rechecks I
   a.system.interactible=false
   assert.throws(()=>reduceZone(a,selected,2),/Interactible/)
 })
+
+test('Environmental Zones reject all personal modifiers and distinguish the actual condition from a typed binding',async()=>{
+  const {catalog}=await import('../src/exchange.ts')
+  const {conditionBinding}=await import('../src/conditions.js')
+  const personal=catalog.conditions.filter(c=>c.id.includes('-environmental-'))
+  assert.equal(personal.length,4)
+  for(const def of personal){
+    assert.throws(()=>zoneCondition(def,1),/Environmental Zone/)
+    assert.deepEqual(conditionBinding({variables:[{name:'X',value:def.label}]}),{name:def.label,kind:def.kind})
+  }
+})
+
+test('Independent and parent use separate live adjustments with no change to the zone',async()=>{
+  const {livePlay}=await import('../src/conditions.js')
+  const {emptySheet,emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const sheet=emptySheet(),play=emptyPlay(),id=globalThis.crypto.randomUUID()
+  sheet.skills.push({id,name:'Scout',function:'Independent',tags:[],entity:emptyIndependentBuild()})
+  const guard={id:globalThis.crypto.randomUUID(),kind:'Boon',active:true,current:7,catalog:{...conditionPin,definitionId:'condition.boon.reduce-environmental-bane'}}
+  play.root.effects.push(guard)
+  const z=zone('Heat')
+  z.system.members[memberKey(independent)]=independent
+  const view=()=>livePlay({sheet,play},()=>({}),()=>false,item=>occupantEffects(item?independent:actor,[z]))
+  assert.equal(view().root.effects.find(e=>e.environment).current,0)
+  assert.equal(view().independent[0].state.effects.find(e=>e.environment).current,5)
+  guard.active=false
+  assert.equal(view().root.effects.find(e=>e.environment).current,5)
+  assert.equal(z.system.conditions.fatigue.current,5)
+})

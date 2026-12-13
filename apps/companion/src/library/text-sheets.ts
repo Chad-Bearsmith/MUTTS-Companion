@@ -1,3 +1,4 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
@@ -7,7 +8,7 @@ import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
 import { canUseTagDefinition } from '@mutts/core/library/reference'
 import { modifiedTotal } from '@mutts/core/library/skill-totals'
 import type { ModifierSkill } from '@mutts/core/library/skill-totals'
-import { conditionCatalogKey, resolveCorePlay } from './core.ts'
+import { conditionCatalogKey, coreConditions, resolveCorePlay } from './core.ts'
 import { deriveTextInvestments } from './text-investment.ts'
 import { matchTextTag, namedCondition } from './text-tags.ts'
 import type { ConditionNames } from './text-tags.ts'
@@ -33,7 +34,7 @@ function parseBlock(header: string, lines: ReturnType<typeof sheetLines>, first:
   for (const { text: line } of lines) {
     for (const [, label] of line.matchAll(brackets)) {
       const condition = /^(.+?)\s+(Bane|Boon)$/i.exec(label)
-      if (!condition) continue
+      if (!condition || coreConditions.conditions.some(c => !allowedInZone(c.id) && c.label.toLowerCase() === label.toLowerCase())) continue
       const key = condition[1].trim().toLowerCase()
       const kinds = named.get(key) ?? new Set()
       kinds.add(condition[2].toLowerCase() === 'bane' ? 'Bane' : 'Boon')

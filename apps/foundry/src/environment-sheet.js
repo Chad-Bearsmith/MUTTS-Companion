@@ -1,3 +1,4 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
 import { captureSheetState, restoreSheetState } from './sheet-state.js'
 import { IdentityEditor } from './identity.js'
 import {createBackup,parseBackup} from '@mutts/core/domain/backup'
@@ -42,7 +43,7 @@ function addCondition(zone,kind){
     const skills=exportActor(doc.actor??doc).characters[0].sheet.skills
     for(const t of skillTargets(availableSkills(skills,independent),independent))choices.set(t.id,t)
   }
-  conditionPicker(controls,kind,def=>{chosen=def;read=conditionBinding(bindings,def,[...choices.values()],zoneSources(zone));save.disabled=!def})
+  conditionPicker(controls,kind,def=>{chosen=def;read=conditionBinding(bindings,def,[...choices.values()],zoneSources(zone));save.disabled=!def},allowedInZone)
   dialog.append(controls,bindings)
   const input=field(dialog,'Magnitude',1,'number');input.min='1'
   const save=button('Add '+kind,async()=>{
@@ -58,7 +59,7 @@ function addCondition(zone,kind){
 export function registerEnvironment(){
   const {foundry,CONFIG,Hooks}=globalThis,F=foundry.data.fields
   CONFIG.Actor.dataModels.environment=class extends foundry.abstract.TypeDataModel{
-    static defineSchema(){return {art:new F.StringField({nullable:true,initial:null}),coverage:new F.ObjectField(),interactible:new F.BooleanField(),conditions:new F.ObjectField(),members:new F.ObjectField()}}
+    static defineSchema(){return {art:new F.StringField({nullable:true,initial:null}),coverage:new F.ObjectField(),interactible:new F.BooleanField(),conditions:new F.ObjectField({validate:conditions=>Object.values(conditions).every(e=>e?.catalog && allowedInZone(e.catalog.definitionId))}),members:new F.ObjectField()}}
   }
   class EnvironmentSheet extends foundry.applications.sheets.ActorSheetV2{
     static DEFAULT_OPTIONS={classes:['mutts-actor','mutts-environment'],tag:'div',position:{width:780,height:580},window:{resizable:true}}

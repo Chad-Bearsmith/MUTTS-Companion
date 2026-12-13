@@ -1,3 +1,4 @@
+import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { ActionButton } from './ActionButton'
 import { conditionTargets } from '../library/condition-targets'
 import { priorityChoices, fulfillPriority } from '../library/priority'
@@ -427,7 +428,7 @@ export function Conditions({ protectedIds, canAdd, state, edit, targets, binding
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1
-      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental</small><strong>{effect.current}</strong></div> : <ConditionCard key={effect.id} grouped={grouped} effect={effect}
+      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental{!effect.current && ' · Suppressed'}</small><strong>{zoneMagnitudeLabel(effect)}</strong></div> : <ConditionCard key={effect.id} grouped={grouped} effect={effect}
         editing={editedSources.includes(effect.id)} setEditing={value => editSource(effect.id, value)}
         targets={targets} bindings={bindings} sources={sources} mode="play"
         update={change => update(effect.id, change)} remove={() => {

@@ -1,4 +1,4 @@
-import { manifest as originalCore, publishedCore } from '@mutts/data'
+import { publishedConditions, manifest as originalCore, publishedCore } from '@mutts/data'
 import { openSheetActions } from './sheet-actions'
 import { addLibraryTagButton, chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
@@ -84,7 +84,7 @@ test('System opens the Banes and Boons reference by route and searches it offlin
   expect((await page.reload())?.fromServiceWorker()).toBe(true)
   await expect(conditionsLink).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('region', { name: 'Banes & Boons', exact: true })).toBeVisible()
-  await expect(page.getByText('43 conditions found', { exact: true })).toBeVisible()
+  await expect(page.getByText(publishedConditions.conditions.length + ' conditions found', { exact: true })).toBeVisible()
   const banes = page.getByRole('region', { name: 'Banes', exact: true })
   const boons = page.getByRole('region', { name: 'Boons', exact: true })
   await expect(banes).toHaveCSS('border-top-width', '1px')

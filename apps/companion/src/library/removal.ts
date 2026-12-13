@@ -3,7 +3,7 @@ import type { Skill } from '@mutts/core/domain/sheet'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
-import { coreReference } from './core.ts'
+import { coreConditions, coreReference } from './core.ts'
 import { conditionGroups, conditionKey } from './condition-groups.ts'
 import { projected } from './environment.ts'
 
@@ -17,12 +17,13 @@ export function removalRule(skill: Skill, targets: string[] = []): Removal | und
     )
       continue
     const bound = bareName(tagVariableValue(tag, 'X')).trim()
+    const exact = coreConditions.conditions.find(c => c.label.toLowerCase() === bound.toLowerCase())
     const kind =
       id === 'effect.remove-bane' ? 'Bane' : id === 'effect.remove-boon' ? 'Boon' : tag.nestedTag?.category
     return {
       label: tagDisplayName(tag),
       ...(kind === 'Bane' || kind === 'Boon' ? { kind } : {}),
-      ...(id === 'effect.remove-specific' && { binding: bound.replace(/\s+(Bane|Boon)$/i, '') || tag.label }),
+      ...(id === 'effect.remove-specific' && { binding: exact?.label || bound.replace(/\s+(Bane|Boon)$/i, '') || tag.label }),
       targets: [...targets],
       history: [],
     }

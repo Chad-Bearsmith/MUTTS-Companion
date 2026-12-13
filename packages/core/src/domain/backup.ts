@@ -1,3 +1,4 @@
+import { allowedInZone } from './environment.ts'
 import { sheetTypeKey } from './sheet-type.ts'
 import type { LibraryFolder, LibraryPlacement } from './library-folders.ts'
 import type { Character } from './character.ts'
@@ -42,7 +43,7 @@ function isBackupZone(value: unknown, version: number): value is BackupZone {
   return isId(value.id) && typeof value.name === 'string' && Boolean(value.name.trim()) &&
     typeof value.interactible === 'boolean' && Array.isArray(value.coverage) &&
     value.coverage.every(n => Number.isInteger(n) && n >= 1 && n <= 5) && new Set(value.coverage).size === value.coverage.length &&
-    Array.isArray(value.effects) && value.effects.every(e => isEffect(e) && isId(e.id) && e.catalog && Number.isSafeInteger(e.current) && e.current > 0) &&
+    Array.isArray(value.effects) && value.effects.every(e => isEffect(e) && isId(e.id) && e.catalog && allowedInZone(e.catalog.definitionId) && Number.isSafeInteger(e.current) && e.current > 0) &&
     new Set(value.effects.map(e=>e.id)).size === value.effects.length &&
     (value.placement === undefined || (hasShape(value.placement, ['folderId', 'order']) && validPlacement(value.placement)))
 }

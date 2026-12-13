@@ -288,7 +288,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')
     await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect.poll(async()=>await button(gm,'Increase Fatigue').count() ? 'Saved' : (await gm.getByRole('alert').allTextContents()).join(' / '),{timeout:15000}).toBe('Saved')
     await back(gm)
-    await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• 55 Dispel [Action] – [Remove Bane] [1]')})
+    await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• Shelter [Passive] – Magnitude 5 [Reduce Environmental Bane]\n• Tireless [Passive] – Magnitude 3 [Reduce Fatigue]\n• 55 Dispel [Action] – [Remove Bane] [1]')})
     await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()
     await player.getByRole('link',{name:'Combat Tracker',exact:true}).click();await button(player,'Join Encounter').click();await player.getByLabel('Encounter Code').fill(code);await button(player,'Join').click()
     const shared=player.getByRole('region',{name:'Shared Combat Tracker'})
@@ -300,7 +300,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await expect(button(player,'Edit Portrait')).toHaveCount(0)
     await expect(button(player,'Cold Ground')).toHaveCount(0)
     await back(player)
-    const zone=player.getByLabel('Zone for Rowan');await zone.selectOption('2');await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10')
+    const zone=player.getByLabel('Zone for Rowan');await zone.selectOption('2');await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10 → 2')
     await button(player,'Increase Action Points').click();await expect(player.getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
     await player.getByRole('link',{name:/Rowan/}).click()
     const card=player.locator('.skill-card').filter({has:player.locator('.entry-title',{hasText:'Dispel'})})
@@ -308,7 +308,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await button(player,'Pay Cost').click();await player.getByRole('combobox',{name:'Recipient',exact:true}).selectOption({label:'Cold Ground'})
     await player.getByLabel('Final DoS').fill('21');await button(player,'Apply Reduction').click()
     await expect(card.getByRole('status')).toContainText('10 → 5')
-    await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 5')
+    await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 5 → 0')
     await button(gm,'Remove Cold Ground from Encounter').click();await expect(gm.getByRole('article',{name:'Rowan'})).not.toContainText('Fatigue')
   } finally {
     if (!gm.isClosed()) {

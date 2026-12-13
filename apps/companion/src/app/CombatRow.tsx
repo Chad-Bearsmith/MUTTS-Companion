@@ -1,3 +1,4 @@
+import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { occupied, type EnvironmentalZone } from '../library/environment'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { ActionButton } from './ActionButton'
@@ -23,7 +24,8 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
     void change?.(play => ({ ...play, root: { ...play.root, [key]: key === 'ap' && play.root.defeated ? 0 : value(play.root[key] ?? 0) } })).catch(() => {})
   }
   const environmental = zone && occupied(zone.zones, zone.position).map(z =>
-    [z.name, ...z.effects.map(e => effectDisplayName(e) + ' ' + e.current)].join(' · ')
+    [z.name, ...root.effects.filter(e => e.id.startsWith('environment/' + z.id + '/'))
+      .map(e => effectDisplayName(e) + ' ' + zoneMagnitudeLabel(e))].join(' · ')
   ).join(' / ')
   const identity = <>{initiative && <strong className="combat-initiative" aria-label={'Initiative ' + initiative.value}
     title={'Stamina ' + initiative.stamina}>{initiative.value}</strong>}

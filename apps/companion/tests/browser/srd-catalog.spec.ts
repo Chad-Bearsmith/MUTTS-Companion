@@ -1,3 +1,4 @@
+import { publishedConditions } from '@mutts/data'
 import { expect, test } from '@playwright/test'
 
 test('SRD headings select the chapter category, ambiguous Tags resolve in context, and the reader link survives catalog navigation', async ({ page }) => {
@@ -29,5 +30,5 @@ test('SRD headings select the chapter category, ambiguous Tags resolve in contex
   await expect(article.locator('#srd-restriction-tags').getByRole('link', { name: '[No Improvement]' })).toHaveAttribute('href', /entry=reward-restriction\.no-improvement&/)
   await page.goto('/#/srd/banes-boons')
   await article.locator('h1').getByRole('link').click()
-  await expect(page.getByRole('status').filter({ hasText: '43 conditions found' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: publishedConditions.conditions.length + ' conditions found' })).toBeVisible()
 })

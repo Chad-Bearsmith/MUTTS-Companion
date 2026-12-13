@@ -1,3 +1,4 @@
+import { adjustedZoneEffects } from './environmental-magnitude.ts'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect, EntityPlay } from '@mutts/core/domain/play'
 import type { Flaw, ManualTag, Skill } from '@mutts/core/domain/sheet'
@@ -68,15 +69,15 @@ export function resolvePassiveConditions(state: EntityPlay, owners: readonly (Sk
     const confirmed = sources.some(effect => previous.get(effect.id)?.conditionConfirmed)
     return [{ id: owner.id, checks, sources, confirmed }]
   })
-  if (!groups.length) return state
+  if (!groups.length) return { ...state, effects: adjustedZoneEffects(state.effects) }
   const sourceGroup = new Map(groups.flatMap((group, i) => group.sources.map(source => [source.id, i] as const)))
   let statuses: Effect['eligibility'][] = groups.map(() => 'inactive')
   const circular = new Set<number>()
   function apply(values = statuses) {
-    return state.effects.map(effect => {
+    return adjustedZoneEffects(state.effects.map(effect => {
       const index = sourceGroup.get(effect.id)
       return index === undefined ? effect : withEligibility(effect, values[index], groups[index].confirmed)
-    })
+    }))
   }
 
   function factsFor(effects: Effect[]): Facts {

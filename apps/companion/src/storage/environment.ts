@@ -1,3 +1,4 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
 import type { EnvironmentalZone } from '../library/environment'
 import { zoneStore, combatStore, transact } from './database'
 import type { CombatEnemy } from './combat'
@@ -15,6 +16,8 @@ export function saveZone(zone: EnvironmentalZone) {
       if ((r.result?.revision ?? 0) !== zone.revision)
         return abort(new Error('Zone changed. Review it again.'))
       if (!zone.name.trim()) return abort(new Error('Enter a zone name.'))
+      if (zone.effects.some(e => !e.catalog || !allowedInZone(e.catalog.definitionId)))
+        return abort(new Error('Choose conditions that can be applied by an Environmental Zone.'))
       store.put({ ...zone, name: zone.name.trim(), revision: zone.revision + 1 })
       done()
     }

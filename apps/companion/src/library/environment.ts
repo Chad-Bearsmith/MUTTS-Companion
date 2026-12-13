@@ -1,3 +1,5 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
+import { adjustedZoneEffects } from '@mutts/core/library/environmental-magnitude'
 import type { BackupZone } from '@mutts/core/domain/backup'
 import type { Effect } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
@@ -35,14 +37,14 @@ export function zonePlay(
   position?: number,
 ): PlayState {
   const effects = occupied(zones, position).flatMap((z) =>
-    z.effects.map((source) => {
-      const effect = { ...source, id: 'environment/' + z.id + '/' + source.id, source: z.name }
+    z.effects.filter(e => allowedInZone(e.catalog?.definitionId ?? '')).map((source) => {
+      const effect = { ...source, zoneMagnitude: source.current, id: 'environment/' + z.id + '/' + source.id, source: z.name }
       refreshCondition(effect)
       return effect
     }),
   )
   return {
     ...play,
-    root: { ...play.root, effects: [...play.root.effects.filter((e) => !projected(e)), ...effects] },
+    root: { ...play.root, effects: adjustedZoneEffects([...play.root.effects.filter((e) => !projected(e)), ...effects]) },
   }
 }

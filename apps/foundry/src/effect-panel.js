@@ -1,3 +1,4 @@
+import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { alphabetical } from './skill-tags.js'
 import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
@@ -47,7 +48,7 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   }
   function sourceRow(e){
     const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
-    if(e.environment)return `<div class="source-row"><span></span><div class="source-description"><b>${name}</b><small>Environmental · Active</small></div><strong>${e.current}</strong></div>`
+    if(e.environment)return `<div class="source-row"><span></span><div class="source-description"><b>${name}</b><small>Environmental · ${e.current?'Active':'Suppressed'}</small></div><strong>${esc(zoneMagnitudeLabel(e))}</strong></div>`
     const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
     const missing = e.catalog?.packId === catalog.id && (!ruleOf(e) || !catalog.conditions.some(c => c.id === e.catalog.definitionId))

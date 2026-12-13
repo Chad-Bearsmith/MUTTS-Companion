@@ -1,3 +1,4 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
 import { useEffect, useState } from 'react'
 import { backupFile } from '../storage/backup-file'
 import type { EnvironmentalZone } from '../library/environment'
@@ -328,7 +329,7 @@ export function ZoneSheet({
                   >
                     <option value="">Choose {k}</option>
                     {coreConditions.conditions
-                      .filter((d) => d.kind === k)
+                      .filter((d) => d.kind === k && allowedInZone(d.id))
                       .map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.label}

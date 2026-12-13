@@ -1,3 +1,5 @@
+import { allowedInZone } from '@mutts/core/domain/environment'
+import {environmentalMagnitude} from '@mutts/core/library/environmental-magnitude'
 // Banes & Boons, Passive Skills and Flaw Rules. Only the live game view is derived.
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
@@ -26,6 +28,8 @@ export function conditionBinding(tag, defaultKind) {
     kind = def.category
     if (['bane.z-bane','boon.z-boon','flaw-bane.z-bane'].includes(def.id)) name = bareName(tagVariableValue(nested,'Z'))
   } else {
+    const exact=catalog.conditions.find(c=>!allowedInZone(c.id) && c.label.toLowerCase()===name.toLowerCase())
+    if(exact)return {name,kind:exact.kind}
     const typed = name.match(/^(.+)\s+(Bane|Boon)$/i)
     if (typed) { name = typed[1].trim(); kind = /^bane$/i.test(typed[2]) ? 'Bane' : 'Boon' }
   }
@@ -108,10 +112,24 @@ export function livePlay(record, limits, affectsHealth, environmentalSources) {
       if(owner?.tags.some(t=>definition(t)==='unique.activated') && !old.has(e.id))e.active=false
     }
     function evaluate(e) {
-      if(e.environment)return true
       if(memo.has(e))return memo.get(e)
       if(visiting.has(e))return null
       visiting.add(e)
+      if(e.environment){
+        // Resolve only the matching modifiers. Use the same dependency and
+        // table-confirmation rules as ordinary conditional sources.
+        let uncertain=false
+        e.current=environmentalMagnitude(e,effects,source=>{
+          if(!source.active)return false
+          const result=evaluate(source)
+          if(result===null && !old.get(source.id)?.conditionConfirmed){uncertain=true;return false}
+          return result!==false && source.current>0
+        })
+        visiting.delete(e)
+        if(uncertain)return null
+        memo.set(e,e.current>0)
+        return e.current>0
+      }
       const owner=bySource.get(e.id)
       const predicates=(owner?.tags??[]).filter(t=>/^(restriction|flaw)\.(if-|over-|under-)/.test(definition(t)??''))
       const values=predicates.map(tag=>predicate(tag,owner))
@@ -135,6 +153,7 @@ export function livePlay(record, limits, affectsHealth, environmentalSources) {
     }
     const resolved=effects.map(evaluate)
     effects.forEach((e,i)=>{
+      if(e.environment)return
       savedEligibility.set(e,e.eligibility)
       if(resolved[i]===true)delete e.eligibility
       else e.eligibility=resolved[i]===false?'inactive':'table'

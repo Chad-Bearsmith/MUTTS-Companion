@@ -17,7 +17,7 @@ const kindOfTarget = {
 
 function display(def) {return def.label==='Z'?'Custom '+def.kind+' (Z)':def.label}
 
-export function conditionPicker(parent,kind,change) {
+export function conditionPicker(parent,kind,change,allowed=()=>true) {
   const panel=el('div')
   panel.className='condition-picker'
   parent.append(panel)
@@ -44,7 +44,7 @@ export function conditionPicker(parent,kind,change) {
       query=search.value
       const q=query.trim().toLowerCase()
       results.replaceChildren()
-      for(const def of alphabetical(catalog.conditions.filter(c=>c.kind===kind),display)){
+      for(const def of alphabetical(catalog.conditions.filter(c=>c.kind===kind && allowed(c.id)),display)){
         if(!(display(def)+' '+def.ruleText).toLowerCase().includes(q))continue
         const option=button(display(def),()=>pick(def))
         option.dataset.condition=def.id;option.append(el('span','›'));results.append(option)
