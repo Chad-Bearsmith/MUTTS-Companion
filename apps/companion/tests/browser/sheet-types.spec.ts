@@ -271,3 +271,24 @@ test('New opens below the library toolbar and above search in each sheet library
     await expect(form).toBeHidden()
   }
 })
+
+test('mobile Health and Stamina keep their height and inset without Enemy improvement marks', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 820 })
+  const cards = page.locator('.sheet-identity .universal-value')
+  const heights = () => cards.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height))
+  await page.goto('/')
+  await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(cards.getByRole('checkbox')).toHaveCount(2)
+  const characterHeights = await heights()
+
+  await page.goto('/#/library/enemy')
+  await page.getByLabel('Enemy Name', { exact: true }).fill('Watcher')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(cards).toHaveCount(2)
+  await expect(cards.getByRole('checkbox')).toHaveCount(0)
+  expect(await heights()).toEqual(characterHeights)
+  for (const card of await cards.all()) {
+    expect(await card.evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart))).toBeGreaterThan(0)
+  }
+})

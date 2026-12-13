@@ -132,6 +132,8 @@
 .session-dialog .backup-actions {position:sticky;bottom:-1rem;background:var(--paper);padding-bottom:.6rem}
 @media(max-width:42rem) {
  .sheet-identity .universal-value {padding:.1rem .35rem .1rem 0}
+ .sheet-identity .universal-value .skill-heading {min-height:44px}
+ .sheet-identity .universal-value:not(:has(.checkbox-row)) {padding-inline-start:.75rem}
  .sheet-identity .universal-value h3 {grid-template-rows:auto}
  .resource-strip .play-stepper input {min-height:32px;height:32px}
  .resource-strip .panel {padding:.25rem;gap:.1rem}
