@@ -9,8 +9,8 @@ import { environmentalEffect } from './environment.ts'
 
 const coverageLine = /^combat\s+zones?\s*:\s*(.*)$/i
 const magnitudeLine = /^(?:(Bane|Boon)\s*:\s*)?Magnitude\s*:?\s*(\d+)\s+\[([^\]]+)\]$/i
-const interactibleLine = /^interact(?:i|a)ble\s*(?::\s*(yes|no|true|false))?$/i
-const interactibleMarker = /\s*\[interact[ia]ble\]$/i
+const interactableLine = /^interact[ia]ble\s*(?::\s*(yes|no|true|false))?$/i
+const interactableMarker = /\s*\[interact[ia]ble\]$/i
 
 function segments(line: string) {
   return line.trim().replace(/^[•*-]\s*/, '')
@@ -96,9 +96,9 @@ export function parseTextZones(source: string[], previous: BackupZone[] = []) {
   source.forEach((line, index) => {
     if (!line.trim() || /^[-–—=\s]+$/.test(line)) return
     for (const part of segments(line)) {
-      const coverage = part.match(coverageLine), condition = part.match(magnitudeLine), interactible = part.match(interactibleLine)
+      const coverage = part.match(coverageLine), condition = part.match(magnitudeLine), interactable = part.match(interactableLine)
       try {
-        if (coverage || condition || interactible) {
+        if (coverage || condition || interactable) {
           if (!zone) throw new Error('Enter a zone name before its fields.')
           hasField = true
           if (coverage) {
@@ -107,16 +107,16 @@ export function parseTextZones(source: string[], previous: BackupZone[] = []) {
             const effect = readCondition(condition[3].trim(), Number(condition[2]), condition[1])
             if (zone.effects.some(e => e.kind === effect.kind && effectDisplayName(e) === effectDisplayName(effect))) throw new Error('Duplicate environmental source.')
             zone.effects.push(effect)
-          } else zone.interactible = !/^(no|false)$/i.test(interactible![1] ?? '')
+          } else zone.interactible = !/^(no|false)$/i.test(interactable![1] ?? '')
         } else {
-          const name = part.replace(interactibleMarker, '').trim()
-          if (!name || /^(?:combat\s+zones?|magnitude|bane|boon|interactible)\b/i.test(part)) {
+          const name = part.replace(interactableMarker, '').trim()
+          if (!name || /^(?:combat\s+zones?|magnitude|bane|boon|interact[ia]ble)\b/i.test(part)) {
             throw new Error('Unrecognized zone field: ' + part)
           }
           finish()
           zone = {
             id: priorIds.get(name)?.shift() ?? crypto.randomUUID(),
-            name, coverage: [], interactible: interactibleMarker.test(part), effects: [],
+            name, coverage: [], interactible: interactableMarker.test(part), effects: [],
           }
           starts[zone.id] = index
           zones.push(zone)

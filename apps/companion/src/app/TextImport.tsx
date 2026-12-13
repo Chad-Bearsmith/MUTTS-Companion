@@ -197,7 +197,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
               const checked=e.currentTarget.checked
               setExcluded(current=>{const next=new Set(current);if(checked)next.delete(z.id);else next.add(z.id);return next})
             }}/>
-            <div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? 'Interactible' : 'Not Interactible'}</small>
+            <div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? '[Interactable]' : 'Not Interactable'}</small>
               {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>
           </div>)}
           <details><summary>Edit Zone Text</summary><label>Zone Text<textarea value={file.source.join('\n')} disabled={busy} onChange={e=>{

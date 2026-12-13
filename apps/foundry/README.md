@@ -246,4 +246,4 @@ Select the zone name to edit it. Press Enter or click away to save, or press Esc
 
 Create an **Environmental Zone** from the Actors directory. Set its Combat Zone coverage and add its Environmental Banes and Boons. Place copies of its linked token in each covered Combat Zone. On the zone sheet, check the affected participants as they enter and uncheck them as they leave. Coverage and token movement leave those selections under the table’s control.
 
-Each checked participant reads the zone’s current Magnitudes. Its linked tokens share one set of sources. Enable **Interactible** to make the zone available to Remove Skills. Select its token and reduce a matching condition through the ordinary Skill chat card. A reduction to zero removes that source for every occupant.
+Each checked participant reads the zone’s current Magnitudes. Its linked tokens share one set of sources. Enable **Interactable** to make the zone available to Remove Skills. Select its token and reduce a matching condition through the ordinary Skill chat card. A reduction to zero removes that source for every occupant.

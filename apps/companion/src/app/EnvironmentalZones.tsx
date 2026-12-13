@@ -240,13 +240,15 @@ export function ZoneSheet({
               </span>
             ))}
           </div>
-          <input
-            type="checkbox"
-            aria-label="Interactible"
-            checked={z.interactible}
-            onChange={(e) => void update({ ...z, interactible: e.target.checked })}
-          />{' '}
-          Interactible
+          <span className="tag-chips zone-property">
+            <input
+              type="checkbox"
+              aria-label="Interactable"
+              checked={z.interactible}
+              onChange={(e) => void update({ ...z, interactible: e.target.checked })}
+            />
+            <small>[Interactable]</small>
+          </span>
         </section>
         {(['Bane', 'Boon'] as const).map((k) => (
           <section key={k} className="zone-panel">

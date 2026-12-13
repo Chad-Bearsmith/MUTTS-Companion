@@ -22,8 +22,8 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await btn('Create').click()
   await page.getByLabel('Combat Zone 2', { exact: true }).click()
   await expect(page.getByLabel('Combat Zone 2', { exact: true })).toBeChecked()
-  await page.getByLabel('Interactible').click()
-  await expect(page.getByLabel('Interactible')).toBeChecked()
+  await page.getByLabel('Interactable').click()
+  await expect(page.getByLabel('Interactable')).toBeChecked()
   await btn('Add Bane').click()
   await expect(page.locator('option[value*="-environmental-"]')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Bane', exact: true }).selectOption('condition.bane.fatigue')
@@ -87,13 +87,17 @@ test('a library zone imports offline and fits alongside the other libraries at p
   await page.goto('/#/library/environment')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
   await context.setOffline(true)
-  const zone = {name:'High Ground',type:'environment',system:{interactible:false,coverage:{3:true},conditions:{}}}
+  const zone = {name:'High Ground',type:'environment',system:{interactible:true,coverage:{3:true},conditions:{}}}
   await page.getByLabel('Import Sheets & Library').setInputFiles({
     name:'high-ground.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(zone)),
   })
   await page.getByRole('button',{name:'Restore Backup',exact:true}).click()
   await page.getByRole('link',{name:zone.name,exact:true}).click()
   await expect(page.getByLabel('Combat Zone 3',{exact:true})).toBeChecked()
+  await expect(page.getByRole('checkbox',{name:'Interactable',exact:true})).toBeChecked()
+  const tag = page.locator('.tag-chips').getByText('[Interactable]',{exact:true})
+  await tag.click()
+  await expect(page.getByLabel('Interactable')).toBeChecked()
   await page.getByRole('link',{name:'← Environmental Zones'}).click()
   await expect(page.getByRole('link',{name:zone.name})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
@@ -167,10 +171,12 @@ test('zones share the library tree, retain their folders in backups and confirm 
 
 test('zone TXT previews both layouts and requires unknown conditions to be corrected', async ({page}) => {
   await page.goto('/#/library/environment')
-  const source = 'Extreme Heat – Magnitude 10 [Mistyped] – Combat Zones: 12345\n\nExtreme Heat [E Rank]\n• Combat Zones: 12345\n• Magnitude 10 [Fatigue]'
+  const source = 'Extreme Heat – Magnitude 10 [Mistyped] – Combat Zones: 12345\n\nExtreme Heat [E Rank] [Interactable]\n• Combat Zones: 12345\n• Magnitude 10 [Fatigue]'
   await page.getByLabel('Import TXT Sheets').setInputFiles({name:'heat.txt',mimeType:'text/plain',buffer:Buffer.from(source)})
   const save = page.getByRole('button',{name:'Import 2 Sheets'})
   await expect(save).toBeDisabled()
+  await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · [Interactable]',{exact:true})).toBeVisible()
+  await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · Not Interactable',{exact:true})).toBeVisible()
   await page.getByText('Edit Zone Text',{exact:true}).click()
   await page.getByRole('textbox',{name:'Zone Text',exact:true}).fill(source.replace('Mistyped','Fatigue'))
   await save.click()
@@ -182,6 +188,7 @@ test('zone TXT previews both layouts and requires unknown conditions to be corre
   const {readFile} = await import('node:fs/promises')
   const backup = JSON.parse(await readFile(path!,'utf8'))
   expect(backup.environmentalZones[0].name).toBe('Extreme Heat [E Rank]')
+  expect(backup.environmentalZones[0].interactible).toBe(true)
   expect(backup.environmentalZones[0].effects[0].current).toBe(10)
 })
 

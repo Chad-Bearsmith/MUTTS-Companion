@@ -22,9 +22,20 @@ test('TXT zone layouts preserve the title and distinguish coverage from conditio
   assert.deepEqual(edited.zones.map(z => z.id), zones.map(z => z.id))
 })
 
-test('bulleted zones preserve ranks, Interactible markers and distinct bound conditions', () => {
+test('Interactable accepts both TXT spellings and reports invalid values on the original zone', () => {
+  for (const label of ['Interactable', 'Interactible']) {
+    const { zones, messages } = parseTextZones(['Cursed Ground', label + ': Yes', 'Combat Zones: 45'])
+    assert.deepEqual(messages, [])
+    assert.equal(zones[0].interactible, true)
+    const invalid = parseTextZones(['Cursed Ground', label + ': Maybe', 'Combat Zones: 45'])
+    assert.equal(invalid.zones.length, 1)
+    assert.deepEqual(invalid.messages, ['Line 2: Unrecognized zone field: ' + label + ': Maybe'])
+  }
+})
+
+test('bulleted zones preserve ranks, Interactable markers and distinct bound conditions', () => {
   const lines = [
-    '• Trap [E Rank] [Interactible] – Magnitude 5 [Recurring Acid] – Magnitude 5 [Hinder] – Combat Zones: 15',
+    '• Trap [E Rank] [Interactable] – Magnitude 5 [Recurring Acid] – Magnitude 5 [Hinder] – Combat Zones: 15',
     '• Roots [Interactible] – Magnitude 1 [Immobile] Combat Zones: 24',
     '• Vines – Magnitude 10 [Hinder Action] – Magnitude 10 [Hinder Reaction] – Combat Zones: 1245',
     '• Maze – Magnitude 5 [Compel Lost] – Combat Zones: 1',

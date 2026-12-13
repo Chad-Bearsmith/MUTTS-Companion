@@ -28,6 +28,7 @@ export interface BackupZone {
   name: string
   art?: string
   coverage: number[]
+  // Keep the original storage key for existing Zone backups, shared encounters and Foundry Actors.
   interactible: boolean
   effects: Effect[]
   placement?: LibraryPlacement

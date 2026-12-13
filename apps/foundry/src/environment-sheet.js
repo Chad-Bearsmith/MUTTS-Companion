@@ -59,7 +59,7 @@ function addCondition(zone,kind){
 export function registerEnvironment(){
   const {foundry,CONFIG,Hooks}=globalThis,F=foundry.data.fields
   CONFIG.Actor.dataModels.environment=class extends foundry.abstract.TypeDataModel{
-    static defineSchema(){return {art:new F.StringField({nullable:true,initial:null}),coverage:new F.ObjectField(),interactible:new F.BooleanField(),conditions:new F.ObjectField({validate:conditions=>Object.values(conditions).every(e=>e?.catalog && allowedInZone(e.catalog.definitionId))}),members:new F.ObjectField()}}
+    static defineSchema(){return {art:new F.StringField({nullable:true,initial:null}),coverage:new F.ObjectField(),interactible:new F.BooleanField({label:'Interactable'}),conditions:new F.ObjectField({validate:conditions=>Object.values(conditions).every(e=>e?.catalog && allowedInZone(e.catalog.definitionId))}),members:new F.ObjectField()}}
   }
   class EnvironmentSheet extends foundry.applications.sheets.ActorSheetV2{
     static DEFAULT_OPTIONS={classes:['mutts-actor','mutts-environment'],tag:'div',position:{width:780,height:580},window:{resizable:true}}
@@ -70,7 +70,7 @@ export function registerEnvironment(){
       const defaults=doc.constructor.getDefaultArtwork(doc._source)
       const portrait=doc.img===defaults.img?null:doc.img
       const root=await sheetElement('environment',{name:doc.name,portrait,kind:'Environmental Zone',editable:this.isEditable && doc.isOwner,groups,people,count:people.filter(p=>p.checked).length,
-        zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactible:doc.system.interactible})
+        zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactable:doc.system.interactible})
       if(doc.isOwner)root.querySelector('[data-zone-export]').append(button('Export Environmental Zone',async()=>{
         const backup=createBackup([],undefined,undefined,[await zoneRecord(doc)])
         downloadBackup(parseBackup(JSON.stringify(backup)),doc.name)
@@ -82,7 +82,7 @@ export function registerEnvironment(){
         let changes
         if(d.member)changes=input.checked?{['system.members.'+memberKey(d.member)]:d.member}:{['system.members.-='+memberKey(d.member)]:null}
         else if(d.zone)changes={['system.coverage.'+d.zone]:input.checked}
-        else if(input.hasAttribute('data-interactible'))changes={'system.interactible':input.checked}
+        else if(input.hasAttribute('data-interactable'))changes={'system.interactible':input.checked}
         if(changes)await doc.update(changes)
       }
       root.onclick=async e=>{

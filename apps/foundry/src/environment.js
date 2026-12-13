@@ -33,7 +33,7 @@ export function zoneCondition(def,magnitude,binding={}){
 }
 
 export function reduceZone(zone,selected,amount){
-  if(!zone.system.interactible)throw new Error('This Environmental Zone is no longer Interactible.')
+  if(!zone.system.interactible)throw new Error('This Environmental Zone is no longer Interactable.')
   const source=zoneSources(zone).find(e=>e.id===selected?.first.id && sameCondition(e,selected.first))
   if(!source || !Number.isSafeInteger(amount)||amount<1)throw new Error('Review the Environmental effect and its Magnitude again.')
   const next=Math.max(0,source.current-amount)

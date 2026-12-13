@@ -284,7 +284,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await button(gm,'Apply Portrait').click()
     await expect(button(gm,'Edit Portrait').locator('img')).toBeVisible()
     const coverage=gm.getByRole('checkbox',{name:'Combat Zone 2',exact:true});await coverage.click();await expect(coverage).toBeChecked()
-    const interact=gm.getByLabel('Interactible');await interact.click();await expect(interact).toBeChecked()
+    const interact=gm.getByLabel('Interactable');await interact.click();await expect(interact).toBeChecked()
     await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')
     await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect.poll(async()=>await button(gm,'Increase Fatigue').count() ? 'Saved' : (await gm.getByRole('alert').allTextContents()).join(' / '),{timeout:15000}).toBe('Saved')
     await back(gm)
