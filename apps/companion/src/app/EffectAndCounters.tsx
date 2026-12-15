@@ -1,3 +1,4 @@
+import { markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { ActionButton } from './ActionButton'
 import { conditionTargets } from '../library/condition-targets'
@@ -479,13 +480,15 @@ export function ImprovementMark({ skill, state, edit, blocked = false }: {
   edit: EditEntity
   blocked?: boolean
 }) {
-  const mark = state.improvement.find(({ skillId }) => skillId === skill.id)
-  if (skill.function === 'Passive' && !mark) return null
-  const label = blocked ? `${skill.name} has No Improvement` : mark?.status === 'resolved'
+  if (skill.function === 'Passive') return null
+  const universal = !skill.function && (skill.id === 'health' || skill.id === 'stamina')
+  const status = universal ? universalStatus(state.improvement) : state.improvement.find(mark => mark.skillId === skill.id)?.status
+  const label = blocked ? `${skill.name} has No Improvement` : status === 'resolved'
     ? `Improvement resolved for ${skill.name}` : `Mark ${skill.name} for Improvement`
   return (
-    <Check label={label} checked={mark != null} disabled={blocked || mark?.status === 'resolved'}
+    <Check label={label} checked={status != null} disabled={blocked || status === 'resolved'}
       onChange={(marked) => edit((current) => {
+        if (universal) return { ...current, improvement: markUniversals(current.improvement, marked) }
         const improvement = current.improvement.filter(({ skillId }) => skillId !== skill.id)
         return { ...current, improvement: marked ? [...improvement, { skillId: skill.id, name: skill.name, status: 'pending' }] : improvement }
       })} />

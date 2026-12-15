@@ -1,7 +1,8 @@
+import { universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 // Build 370 commits the Actor, embedded Items, effects and result card in one database batch.
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { syncAutomaticPlay } from '@mutts/core/library/automatic-play'
-import { completeCleanup, improvementPlan, selectedTraining, trainingOptions, sessionScopes } from './progression.js'
+import { completeCleanup, improvementPlan, sessionAwards, trainingOptions, sessionScopes } from './progression.js'
 import { actorSource, catalog, effectSource, readEffects, readItem, reference } from './exchange.ts'
 import { actorBackup } from './play.js'
 import { improvementResult } from './dice.ts'
@@ -103,15 +104,13 @@ export function prepareCleanup(actor,session=false){
   const enemy=actor.type==='enemy'
   const record=actorBackup(actor).characters[0],original=JSON.stringify(record)
   const revision=actor.getFlag('mutts','cleanupRevision')??'initial'
-  async function apply(training=new Set()){
+  async function apply(training=new Set(),choice=''){
     const verify=()=>{if(!actor.isOwner || (actor.getFlag('mutts','cleanupRevision')??'initial')!==revision || JSON.stringify(actorBackup(actor).characters[0])!==original)throw new Error('The sheet changed. Reopen cleanup to review the current values.')}
     verify()
     // Keep the reviewed snapshot intact if the database rejects the batch and the user retries.
     const next=globalThis.structuredClone(record)
     const nextScopes=sessionScopes(next.sheet,next.play)
-    const pending=session?improvementPlan(next.sheet,next.play,nextScopes):[]
-    const {selected,cost}=session && training.size?selectedTraining(next,training):{selected:[],cost:0}
-    pending.push(...selected)
+    const {pending,cost}=session?sessionAwards(next.sheet,next.play,training,choice):{pending:[],cost:0}
     if(pending.some(row=>row.problem))throw new Error('Review the marked Skills before ending the session.')
     if(cost)next.play.wealth-=cost
     const results=[],rolls=[]
@@ -162,8 +161,9 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
     sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))
   const training=new Set()
+  let choice=''
   const confirm=button(label,async()=>{
-    await apply(new Set(training))
+    await apply(new Set(training),choice)
     dialog.close('confirmed')
   })
   confirm.disabled=plan.some(r=>r.problem)
@@ -175,17 +175,36 @@ export function cleanupDialog(actor,session,recipient=actor.name){
     panel.append(summary,choices)
     const total=el('small')
     total.setAttribute('aria-live','polite')
+    const marked=plan.some(row=>row.key===universalRow.key)
+    const shared=universalAdvancement(record.sheet)
+    const group=el('fieldset'),buttons=el('div')
+    group.className='universal-choice'
+    group.append(el('legend','Universal Skills'),el('small',shared.problem?'Review Health and Stamina BP in Build.':'Choose one before rolling against its unmodified total.'),buttons)
+    for(const row of shared.choices){
+      const line=el('label'),radio=el('input')
+      radio.type='radio';radio.name='universal';radio.value=row.skillId;radio.disabled=row.problem
+      radio.setAttribute('aria-label','Improve '+row.label)
+      radio.onchange=()=>{choice=row.skillId;refresh()}
+      line.append(radio,row.label,el('b',row.problem?'—':row.target))
+      buttons.append(line)
+    }
+    if(shared.problem)group.append(button('Review Build',()=>correctBuild(actor,shared.choices[0],dialog)))
     function refresh(){
+      group.hidden=!marked && !training.has(universalRow.key)
+      if(group.hidden){
+        choice=''
+        for(const radio of group.querySelectorAll('input'))radio.checked=false
+      }
       const cost=options.reduce((sum,row)=>sum+(training.has(row.key)?row.price:0),0)
       summary.textContent=training.size?'Train Skills · '+training.size+' Selected':'Train Skills'
       total.textContent='Training '+cost+'¤ · Wealth '+balance+' → '+(balance-cost)+(balance<cost?' · Insufficient Wealth':'')
-      confirm.disabled=cost>balance || !Number.isSafeInteger(cost) || plan.some(r=>r.problem)
+      confirm.disabled=(!group.hidden && !choice) || cost>balance || !Number.isSafeInteger(cost) || plan.some(r=>r.problem)
     }
     for(const row of options){
       const line=el('label'),check=el('input')
       check.type='checkbox';check.disabled=row.problem || row.price===null
       check.onchange=()=>{if(check.checked)training.add(row.key);else training.delete(row.key);refresh()}
-      line.append(check,el('span',row.label),el('b',check.disabled?'Review BP':row.price+'¤'))
+      line.append(check,el('span',row.key===universalRow.key && row.before!==null?row.label+' · '+row.before+' BP':row.label),el('b',check.disabled?'Review BP':row.price+'¤'))
       choices.append(line)
     }
     if(!options.length)panel.append(el('small','No Skills available for Training.'))
@@ -193,7 +212,9 @@ export function cleanupDialog(actor,session,recipient=actor.name){
     other.append(panel,total)
     const heading=el('h3','Skill Improvement');heading.className='session-heading'
     other.append(heading,el('p','Session counters reset. Each pending Skill rolls once against its unmodified total. Selected Training Skills roll with the marked Skills.'))
+    other.append(group)
     for(const row of plan){
+      if(row.key===universalRow.key)continue
       const line=el('div');line.className='pool';line.append(el('span',row.label))
       if(row.problem)line.append(button('Review Build',()=>correctBuild(actor,row,dialog)))
       else line.append(el('b',row.skip??'Roll against '+row.target))

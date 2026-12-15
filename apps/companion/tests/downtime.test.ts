@@ -8,7 +8,7 @@ import { coreReference, corePin, conditionPin } from '@mutts/core/library/offici
 import { tagSnapshot } from '@mutts/core/library/reference'
 import { resolveCorePlay } from '../src/library/core.ts'
 import { downtimePlan } from '../src/library/downtime.ts'
-import { trainingOptions } from '../src/library/session-improvement.ts'
+import { pendingImprovements, payForTraining, trainingOptions } from '../src/library/session-improvement.ts'
 
 test('R25/R29 missed Intervals use each Independent’s own modifiers and skip Reset', () => {
   const sheet = emptySheet()
@@ -33,8 +33,9 @@ test('Training uses invested BP brackets and omits marked, resolved and No Impro
   const sheet = emptySheet()
   const play = emptyPlay()
   for (const [bp, price] of [[99, 2], [100, 10], [149, 10], [150, 50], [200, 250]]) {
-    sheet.health.buildPoints = bp
-    assert.equal(trainingOptions(sheet, play).find(row => row.skillId === 'health')?.price, price)
+    sheet.health.buildPoints = bp - 40
+    sheet.stamina.buildPoints = 40
+    assert.equal(trainingOptions(sheet, play).find(row => row.key === 'universal')?.price, price)
   }
   const blocked = coreReference.tags.find(tag => tag.id === 'reward-restriction.no-improvement')!
   sheet.skills.push({ id: 'fixed', name: 'Fixed', description: '', function: 'Action', total: 80, buildPoints: 80, tags: [
@@ -90,4 +91,22 @@ test('Compel and Controlled ties allow a choice and reduce every active unprotec
   const next=fulfillPriority(effects,first.choices[1].key,new Set(['Stay']))
   assert.deepEqual(next.map(e=>e.current),[3,2,3])
   assert.equal(fulfillPriority(next,first.choices[1].key,new Set()),next)
+})
+
+test('SRD 35 · a single Universal mark gives one choice and blocks a second payment', () => {
+  const sheet = emptySheet()
+  const play = emptyPlay()
+  sheet.health.buildPoints = 60
+  sheet.stamina.buildPoints = 40
+  play.wealth = 12
+  const options = trainingOptions(sheet, play)
+  assert.deepEqual(options.map(row => [row.label, row.before, row.price]), [['Universal Skills', 100, 10]])
+  assert.equal(payForTraining(sheet, play, options).wealth, 2)
+  assert.throws(() => payForTraining(sheet, play, [...options, ...options]))
+  play.root.improvement.push({ skillId: 'stamina', name: 'Stamina', status: 'pending' })
+  assert.deepEqual(pendingImprovements(sheet, play).map(row => row.label), ['Universal Skills'])
+  assert.throws(() => payForTraining(sheet, play, options))
+  play.root.improvement.push({ skillId: 'health', name: 'Health', status: 'resolved' })
+  assert.deepEqual(pendingImprovements(sheet, play), [])
+  assert.deepEqual(trainingOptions(sheet, play), [])
 })

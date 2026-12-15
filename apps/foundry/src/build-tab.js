@@ -1,6 +1,6 @@
+import { isUniversalId, universalStatus, universalRow } from '@mutts/core/library/universal-improvement'
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
 import { alphabetical } from './skill-tags.js'
-import { confirmPrompt } from './controls.js'
 import { setImprovement } from './play.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 
@@ -36,12 +36,14 @@ export function actorBuild(view,editable) {
       earned:true
     }
   ] : []
+  const status=universalStatus(play.root.improvement)
+  const pending=play.root.improvement.filter(m=>m.status==='pending' && !isUniversalId(m.skillId))
+  if(status==='pending')pending.push({name:universalRow.label})
   const skills=view.universals.map(stat=>{
-    const mark=play.root.improvement.find(m=>m.skillId===stat.id)
     return {...stat,rollId:stat.id,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
-      showImprovement,trackImprovement:showImprovement && editable && mark?.status!=='resolved',checked:Boolean(mark),resolved:mark?.status==='resolved'}
+      showImprovement,trackImprovement:showImprovement && editable && status!=='resolved',checked:Boolean(status),resolved:status==='resolved'}
   })
-  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{showImprovement,selectors,over:b?.overBudget,
+  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{pending:alphabetical(pending),showImprovement,selectors,over:b?.overBudget,
     character:view.kind==='Character',creationComplete:view.kind==='Character' && sheet.creationComplete===true,packageName:sheet.creationPackage ?? 'No Package Selected'})
 }
 
@@ -179,9 +181,6 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
   async function mark(id,status){
     const c=[...view.skills,...view.cards].find(s=>s.id===id)
     if(!doc.isOwner || !app.isEditable || !c?.trackImprovement)return
-    if(status && c.fn==='Passive' && !await confirmPrompt('Confirm Training',c.name,'Mark this Passive Skill after its Training Cost has been paid for this session.','Mark for Improvement')){
-      await app.render();return
-    }
     const target=markOwner?.(id)??doc
     await enqueue(target,()=>setImprovement(target,{id:c.portableId??id,name:c.markName??c.name},status))
     if(target!==doc)await app.render()

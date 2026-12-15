@@ -1,3 +1,4 @@
+import { isUniversalId, universalStatus } from '@mutts/core/library/universal-improvement'
 import {selfRange} from './scene-recipients.js'
 import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
@@ -45,7 +46,7 @@ export function rollProfile(entry, state, sheetType) {
         manual:!valid || (kind==='boon' && (!binding.name || binding.kind!=='Boon'))})
     }
   })
-  const status = state.improvement.find(m => m.skillId === entry.id)?.status
+  const status = isUniversalId(entry.id) && !entry.function ? universalStatus(state.improvement) : state.improvement.find(m => m.skillId === entry.id)?.status
   // Keep the original binding names for Fortune/Misfortune and older roll snapshots.
   const bindings = referencedTags(tags)
   const bindingNames = bindings.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
@@ -57,7 +58,7 @@ export function rollProfile(entry, state, sheetType) {
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),
     resuscitate:defs.some(d=>d?.id==='unique.resuscitate'),innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
     unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
-    improvement:isEnemy(sheetType) ? null : defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
+    improvement:isEnemy(sheetType) ? null : entry.function==='Passive' || defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }
 

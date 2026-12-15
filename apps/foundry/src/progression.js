@@ -1,7 +1,8 @@
+import { chooseUniversal, isUniversalId, universalAdvancement, universalRow, universalStatus } from '@mutts/core/library/universal-improvement'
 // Skill Improvement, Improving & Upgrading a Passive Skill, and Companion PlayCleanup.
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { endScene, endSession } from '@mutts/core/domain/play'
-import { skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { skillBase } from '@mutts/core/library/skill-totals'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { reference } from './exchange.ts'
@@ -16,15 +17,15 @@ export function sessionScopes(sheet,current) {
   })]
 }
 
-function improvementRow(sheet,skill,skillId,owner,label,universal){
-  const cost=universal?null:skillCost(reference,skill)
-  const base=universal?{total:sheetUniversalTotal(sheet,skillId)}:skillBase(skill,cost,sheet)
+function improvementRow(sheet,skill,skillId,owner,label){
+  const cost=skillCost(reference,skill)
+  const base=skillBase(skill,cost,sheet)
   const passive=skill.function==='Passive'
   const target=passive && base.magnitude!=null && base.remainder!=null ? base.magnitude*5+base.remainder : base.total
-  const inferred=universal?skill.total:cost.total!=null&&target!=null?cost.total+target:null
+  const inferred=cost.total!=null&&target!=null?cost.total+target:null
   const before=skill.buildPoints??inferred
   const problem=!Number.isSafeInteger(target)||!Number.isSafeInteger(before)||before<0||!Number.isSafeInteger(before+5)||cost?.approvalNeeded
-  return {skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:!universal && cost.total==null,problem}
+  return {skill,skillId,ownerId:owner?.id,label,target,before,passive,manual:cost.total==null,problem}
 }
 
 import { trainingCost } from '@mutts/core/library/training'
@@ -33,13 +34,16 @@ export { trainingCost }
 export function trainingOptions(sheet,play){
   if(isEnemy(sheet.sheetType))return []
   const options=[]
-  function add(skill,id,name,owner,marks,universal=false){
+  function add(skill,id,name,owner,marks){
     if(!canImprove(skill) || marks?.some(mark=>mark.skillId===id))return
     const label=[owner?.name,name].filter(Boolean).join(' · ')
-    const row=improvementRow(sheet,skill,id,owner,label,universal)
+    const row=improvementRow(sheet,skill,id,owner,label)
     options.push({...row,key:JSON.stringify([owner?.id??null,id]),price:trainingCost(row.before)})
   }
-  for(const id of ['health','stamina'])add(sheet[id],id,id==='health'?'Health':'Stamina',null,play.root.improvement,true)
+  if(!universalStatus(play.root.improvement)){
+    const {before,price,problem}=universalAdvancement(sheet)
+    options.push({...universalRow,before,price,problem})
+  }
   for(const skill of sheet.skills){
     add(skill,skill.id,skill.name,null,play.root.improvement)
     if(skill.function!=='Independent')continue
@@ -60,20 +64,32 @@ export function selectedTraining(record,keys){
 
 export function improvementPlan(sheet,play,scopes) {
   if(isEnemy(sheet.sheetType))return []
-  const planned=[]
+  const planned=universalStatus(play.root.improvement)==='pending'?[universalRow]:[]
   for(const {owner,state,skills} of scopes){
     const seen=new Set(state.improvement.filter(m=>m.status==='resolved').map(m=>m.skillId))
     for(const {status,skillId,name} of state.improvement){
       if(status!=='pending'||seen.has(skillId))continue
       seen.add(skillId)
-      const universal=state===play.root && ['stamina','health'].includes(skillId)
-      const skill=universal?sheet[skillId]:skills.find(s=>s.id===skillId)
+      if(state===play.root && isUniversalId(skillId))continue
+      const skill=skills.find(s=>s.id===skillId)
       const label=[owner?.name,skill?.name??name].filter(Boolean).join(' · ')
       if(!skill || !canImprove(skill)){planned.push({label,skip:skill?'No Improvement':'Skill removed'});continue}
-      planned.push(improvementRow(sheet,skill,skillId,owner,label,universal))
+      planned.push(improvementRow(sheet,skill,skillId,owner,label))
     }
   }
   return planned
+}
+
+// Resolve the one shared opportunity before any dice are rolled or Wealth is spent.
+export function sessionAwards(sheet,play,training,choice){
+  const {selected,cost}=selectedTraining({sheet,play},training)
+  const plan=improvementPlan(sheet,play,sessionScopes(sheet,play))
+  const pending=[...plan,...selected].map(row=>{
+    if(row.key!==universalRow.key)return row
+    const chosen=chooseUniversal(sheet,choice)
+    return {...chosen,skill:sheet[chosen.skillId],price:row.price}
+  })
+  return {pending,cost}
 }
 
 export function applyAwards(results){

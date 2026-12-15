@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Universal Skill Improvement
+
+Version 0.15.162 follows SRD edition 35. A Critical on Health or Stamina marks both, including during Rest and Initiative. The two checkboxes also work together. At **End Session**, choose one to roll and improve. **Train Skills** lists **Universal Skills** once at the price for their combined BP. Passive Skills can be marked only through Training.
+
 ## Group and Assisting Skill Rolls
 
 Version 0.15.149 adds **Group Skill Roll** to the GM’s chat controls. To start an **Assisting Skill Roll**, use the Character’s Combat or Expertise tab. An active GM coordinates the public card. Add an optional description and Difficulty Modifier. **Create Roll** opens a movable prompt. Use **Request Participation** to invite connected users, or let volunteers choose **Join Roll** from chat. The card shares the Character, contributed Skill name and adjusted total. Other players do not need access to that sheet.

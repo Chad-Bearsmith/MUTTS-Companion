@@ -1,3 +1,4 @@
+import { markUniversals } from '@mutts/core/library/universal-improvement'
 import { applyDefeatThreshold, entityPlay, editEntity } from '@mutts/core/domain/play'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { skillCost } from '@mutts/core/library/build-cost'
@@ -149,8 +150,8 @@ export function downtimeDialog(actor,action){
       const {snapshot:rollCard,roll}=await evaluateSkillRoll({...value.profile,base:value.base,modifiers:value.modifiers,total,
         name:'Resting Health Roll',context:'Resting',roller:doc.uuid,rest:{damage},stunt:0,difficulty,mode:effectiveMode,fortune,usedNextModes:value.profile.ids})
       if(rollCard.critical && rollCard.improvement==='Unmarked'){
-        rootState.improvement=rootState.improvement.filter(m=>m.skillId!==rollCard.skillId)
-        rootState.improvement.push({skillId:rollCard.skillId,name:rollCard.skillName??'Health',status:'pending'})
+        if(doc===actor)rootState.improvement=markUniversals(rootState.improvement,true)
+        else rootState.improvement.push({skillId:rollCard.skillId,name:rollCard.skillName??'Health',status:'pending'})
         rollCard.improvement='Marked'
       }
       const data=await roll.toMessage(cardData(rollCard,speaker,doc),{create:false,messageMode})

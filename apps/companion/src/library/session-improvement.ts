@@ -1,3 +1,4 @@
+import { isUniversalId, universalAdvancement, universalRow, universalStatus } from '@mutts/core/library/universal-improvement'
 import { trainingCost } from '@mutts/core/library/training'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
@@ -6,7 +7,7 @@ import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
-import { skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { skillBase } from '@mutts/core/library/skill-totals'
 import { coreReference } from './core.ts'
 
 export type SessionChange = (sheet: CharacterSheet, play: PlayState) => { sheet: CharacterSheet; play: PlayState }
@@ -33,18 +34,20 @@ function skillValues(skill: Skill, sheet: CharacterSheet) {
 export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
   if (isEnemy(sheet.sheetType)) return []
   const entries = [{ owner: '', state: play.root }, ...play.independent.map(({ id, state }) => ({ owner: id, state }))]
-  return entries.flatMap(({ owner, state }) => {
+  const pending = entries.flatMap(({ owner, state }) => {
     const parent = sheet.skills.find(skill => skill.id === owner)
     const skills = owner ? parent?.function === 'Independent' ? parent.entity?.skills ?? [] : [] : sheet.skills
     return state.improvement.filter(mark => mark.status === 'pending').flatMap(({ skillId }) => {
-      const universal = !owner && (skillId === 'health' || skillId === 'stamina') ? skillId : undefined
+      if (!owner && isUniversalId(skillId)) return []
       const skill = skills.find(s => s.id === skillId)
-      if (!universal && (!skill || skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement')))) return []
-      const name = universal ? universal === 'health' ? 'Health' : 'Stamina' : skill!.name
-      const target = universal ? sheetUniversalTotal(sheet, universal) : skillValues(skill!, sheet).target
+      if (!skill || skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))) return []
+      const name = skill.name
+      const target = skillValues(skill, sheet).target
       return [{ key: JSON.stringify([owner, skillId]), owner, skillId, label: parent ? parent.name + ' · ' + name : name, target }]
     })
   })
+  if (universalStatus(play.root.improvement) === 'pending') pending.unshift({ ...universalRow, owner: '', target: null })
+  return pending
 }
 
 type TrainingOption = ReturnType<typeof pendingImprovements>[number] & { price: number | null; before: number | null }
@@ -58,9 +61,9 @@ export function trainingOptions(sheet: CharacterSheet, play: PlayState): Trainin
     options.push({ owner, skillId, key: JSON.stringify([owner, skillId]), label, target,
       before, price: target === null ? null : trainingCost(before) })
   }
-  for (const id of ['health', 'stamina'] as const) {
-    const target = sheetUniversalTotal(sheet, id)
-    add('', id, id === 'health' ? 'Health' : 'Stamina', target, sheet[id].buildPoints ?? sheet[id].total)
+  if (!universalStatus(play.root.improvement)) {
+    const { before, price, problem } = universalAdvancement(sheet)
+    options.push({ ...universalRow, owner: '', target: null, before, price: problem ? null : price })
   }
   function addSkill(skill: Skill, parent?: Skill) {
     if (skill.tags.some(tag => findLinkedTag(coreReference, tag)?.id.endsWith('.no-improvement'))) return
@@ -77,6 +80,7 @@ export function trainingOptions(sheet: CharacterSheet, play: PlayState): Trainin
 export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[]): PlayState {
   if (!selected.length) return play
   const available = trainingOptions(sheet, play)
+  if (new Set(selected.map(row => row.key)).size !== selected.length) throw new Error('Train each Skill only once per session.')
   let cost = 0
   for (const row of selected) {
     const current = available.find(option => option.key === row.key)

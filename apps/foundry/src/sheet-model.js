@@ -73,7 +73,7 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   if(spent)facts.unshift({label:'Status',value:'Expended'})
   if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
   const modifiers=result?.modifiers.map(m=>({label:m.name,value:(m.amount>0?'+':'')+m.amount,source:m.sources.join(', ')}))??[]
-  const showImprovement = !isEnemy(sheet.sheetType)
+  const showImprovement = !isEnemy(sheet.sheetType) && fn!=='Passive'
   const mark = state.improvement.find(m => m.skillId === entry.id)
   return {id, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent && !spent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',

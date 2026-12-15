@@ -579,3 +579,12 @@ button:disabled {cursor:default;opacity:.56}
 
 /* A short phone viewport must still expose the last open Tag choices. */
 .sheet-form:has(.catalog-chooser .suggest-list) .build-savebar {position:static}
+
+.session-dialog .universal-choice {min-width:0;margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:6px}
+.session-dialog .universal-choice[hidden] {display:none}
+.session-dialog .universal-choice legend {padding:0 4px;font-weight:700;color:var(--ink)}
+.session-dialog .universal-choice small {color:var(--muted)}
+.session-dialog .universal-choice>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:6px;margin-top:6px}
+.session-dialog .universal-choice label {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:5px;min-height:44px;margin:0;padding:4px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.session-dialog .universal-choice label:has(:checked) {border-color:var(--accent);color:var(--accent)}
+.session-dialog .universal-choice input[type=radio] {appearance:auto;accent-color:var(--accent);min-height:0;width:16px;height:16px;padding:0;margin:0}

@@ -158,3 +158,15 @@ dialog.mutts-prompt .mutts-roll-targets .prompt-row span {font-size:12px;color:v
 .mutts-environment .detail-footer {
   padding-inline:24px;
 }
+
+dialog.mutts-prompt fieldset.universal-choice {min-width:0;margin:10px 0 !important;padding:8px;border:1px solid var(--line) !important;border-radius:6px}
+dialog.mutts-prompt .universal-choice[hidden] {display:none}
+dialog.mutts-prompt .universal-choice legend {padding:0 4px;font-weight:700;color:var(--ink)}
+dialog.mutts-prompt .universal-choice small {color:var(--muted)}
+dialog.mutts-prompt .universal-choice>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:6px;margin-top:6px}
+dialog.mutts-prompt .universal-choice label {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:5px;min-height:36px;margin:0;padding:4px 6px;background:var(--panel);border:1px solid var(--line);border-radius:5px;cursor:pointer}
+dialog.mutts-prompt .universal-choice label:has(:checked) {border-color:var(--accent);color:var(--accent)}
+dialog.mutts-prompt .universal-choice input[type=radio] {
+  --checkbox-checked-color:var(--accent);--checkbox-background-color:var(--muted);--checkbox-checkmark-color:var(--paper);
+  min-height:0;width:16px;height:16px;padding:0;margin:0;font-size:16px;
+}

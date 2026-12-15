@@ -1,3 +1,4 @@
+import { isUniversalId, markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {restrictionAction} from './restriction-action.js'
@@ -151,9 +152,14 @@ export async function setImprovement(doc,skill,status) {
   if((doc.actor ?? doc).type==='enemy')return
   const stored = JSON.parse(doc.system.portable)
   const state = storedState(doc,stored)
-  if(status==='pending' && state.improvement.some(m=>m.skillId===skill.id))return
-  state.improvement = state.improvement.filter(m => m.skillId !== skill.id)
-  if (status) state.improvement.push({skillId:skill.id,name:skill.name,status})
+  if(doc.documentName==='Actor' && isUniversalId(skill.id)){
+    if(universalStatus(state.improvement)==='resolved')return
+    state.improvement=markUniversals(state.improvement,status==='pending')
+  }else{
+    if(status==='pending' && state.improvement.some(m=>m.skillId===skill.id))return
+    state.improvement = state.improvement.filter(m => m.skillId !== skill.id)
+    if (status) state.improvement.push({skillId:skill.id,name:skill.name,status})
+  }
   await doc.update({'system.portable':JSON.stringify(stored)})
 }
 

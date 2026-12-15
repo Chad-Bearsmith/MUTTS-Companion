@@ -33,6 +33,8 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 * **4 — Retired in SRD edition 34.** Training remains available at End Session.
 * **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls in the chat controls. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
+Companion [v.142] and Foundry 0.15.162 follow edition 35. Health and Stamina share a single Improvement opportunity. Training uses their combined investment. End Session requires a choice of one Universal Skill before the roll. Passive Skills are marked through Training.
+
 Companion [v.141] and Foundry 0.15.160 follow edition 34. Both remove Extended Downtime and flag unsupported Passive or Independent Function bindings on Boost, Hinder, Fortune and Misfortune. Companion autosaves Build changes locally. Foundry retains explicit saves in its separate editors.
 
 Companion [v.135] and Foundry 0.15.152 add warnings for conflicting self-targeted Wounded restrictions. Foundry continues numbered delays at a removed caster’s former initiative position and records which Characters receive Group and Assisting Critical consequences. These rolls remain outside combat resolution.

@@ -1,3 +1,4 @@
+import { chooseUniversal, universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 import { SheetIcon } from './SheetIcon'
 import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
@@ -98,7 +99,15 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const price = selected.reduce((sum, row) => sum + (row.price ?? 0), 0)
   const balance = play.wealth ?? 0
   const insufficient = price > balance || !Number.isSafeInteger(price)
-  const improvements = [...pending, ...selected]
+  const [choice, setChoice] = useState('')
+  const rows = [...pending, ...selected]
+  const universal = rows.some(row => row.key === universalRow.key) ? universalAdvancement(sheet) : null
+  const improvements = rows.filter(row => row.key !== universalRow.key)
+  const chosen = universal?.choices.find(row => row.skillId === choice && !row.problem)
+  if (chosen) {
+    const { skillId, label, target } = chosen
+    improvements.unshift({ skillId, label, target, owner: '', key: JSON.stringify(['', skillId]) })
+  }
   const resetting = reviewRevision !== null ? [play.root, ...play.independent.map(({ state }) => state)].flatMap(state =>
     state.effects.filter(effect => conditionResets(effect, session))) : []
   const expired = resetting.filter(effect => !effect.static).length
@@ -108,7 +117,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     event.stopPropagation()
-    if (busy || reviewRevision === null) return
+    if (busy || reviewRevision === null || (universal && !chosen)) return
     if (reviewRevision !== revision) { setError('The sheet changed. Reopen the review before confirming.'); return }
     const data = new FormData(event.currentTarget)
     setBusy(true)
@@ -120,6 +129,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         return { ...entry, gain }
       })
       await onApply((source, current) => {
+        if (universal) chooseUniversal(source, choice)
         const paid = payForTraining(source, current, selected)
         const result = awards.length ? structuredClone(source) : source
         for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, sheet)
@@ -137,6 +147,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         if (!current) return
         setError('')
         setTraining([])
+        setChoice('')
         setReviewRevision(current.revision)
       }}>{label}</button>
     {reviewRevision !== null && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={titleId}
@@ -144,14 +155,25 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>
       <form onSubmit={confirm}><h2 id={titleId}><SheetIcon name={session ? 'Session' : 'Scene'} />{label}</h2>
         {session && !enemy && <><details className="session-training"><summary>Train Skills{selected.length > 0 && ` · ${selected.length} Selected`}</summary>
-          {options.map(row => <div className="training-option" key={row.key}><Check label={'Train ' + row.label} caption={row.label}
-            checked={training.includes(row.key)} disabled={row.price === null} onChange={checked => setTraining(current =>
-              checked ? [...current, row.key] : current.filter(key => key !== row.key))} />
+          {options.map(row => <div className="training-option" key={row.key}><Check label={'Train ' + row.label} caption={row.key === universalRow.key && row.before !== null ? row.label + ' · ' + row.before + ' BP' : row.label}
+            checked={training.includes(row.key)} disabled={row.price === null} onChange={checked => {
+              if (row.key === universalRow.key) setChoice('')
+              setTraining(current => checked ? [...current, row.key] : current.filter(key => key !== row.key))
+            }} />
             <small>{row.price === null ? 'Review BP' : row.price + '¤'}</small></div>)}
           {!options.length && <p>No Skills available for Training.</p>}
         </details>
           {!!selected.length && <p className="sheet-note" role="status">Training {price}¤ · Wealth {balance} → {balance - price}{insufficient && ' · Insufficient Wealth'}</p>}
-          <p>{improvements.length ? 'Enter the BP gained at the table for each Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
+          {universal && <fieldset className="universal-choice">
+            <legend>Universal Skills</legend>
+            <small>{universal.problem ? 'Review Health and Stamina BP in Build.' : 'Choose one before rolling against its unmodified total.'}</small>
+            <div>{universal.choices.map(row => <label key={row.skillId}>
+              <input type="radio" name="universal" aria-label={'Improve ' + row.label} value={row.skillId}
+                checked={choice === row.skillId} disabled={row.problem} onChange={() => setChoice(row.skillId)} />
+              {row.label}<b>{row.problem ? '—' : row.target}</b>
+            </label>)}</div>
+          </fieldset>}
+          <p>{rows.length ? 'Enter the BP gained at the table for each Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
           {improvements.map(entry => <label className="award-row" key={entry.key}><span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
             <span>BP gained<input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number" inputMode="numeric" /></span></label>)}</>}
         <ul className="cleanup-summary">
@@ -162,7 +184,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         </ul>
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="primary-button" disabled={busy || insufficient}>Confirm {label}</button></div>
+          <button className="primary-button" disabled={busy || insufficient || (!!universal && !chosen)}>Confirm {label}</button></div>
       </form></dialog>, document.body)}
   </>
 }
