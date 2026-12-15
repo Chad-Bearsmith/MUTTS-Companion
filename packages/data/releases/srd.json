@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 33,
-  "rulesRevision": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
+  "edition": 34,
+  "rulesRevision": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
   "chapters": [
     {
       "id": "introduction",
@@ -43,7 +43,7 @@
       "id": "skill-advancement",
       "title": "Skill Advancement",
       "parent": "skill-rules",
-      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\nSkills can also be marked for Improvement through Training a Skill, see below.\n\nA Skill can only be marked and improved once per session.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill.\n\nA Skill can only be Upgraded when it is Improved.\n\n**Whenever you Upgrade a Skill choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving & Upgrading a Passive Skill:\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill.\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement. As always, a Skill can only be marked and improved once per session. You can’t Train a Skill that has already been marked for Improvement through rolling Doubles (a Critical) in the same session. You may train any number of Skills in this way, by spending the Training Cost for each Skill. This is the only way to mark and improve [Passive] Skills.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n### Training Skills & Extended Downtime:\n\nNormally, Training a Skill can only be done at the end of a session. However, during an Extended Downtime you may be allowed to Train Skills as an Extended Downtime Activity. You still have to pay the Training Cost as usual. See Scenes & Downtime.\n\nDuring an Extended Downtime, a Skill may be Trained any number of times, ignoring the normal once per session limitation. Roll for Skill Improvement immediately after each Training, before determining any additional Training.\n\n**Extended Downtime Activities to Train a Skill:**\n\n• 1 Downtime Activity for Skills with less than 100 Build Points.\n\n• 2 Downtime Activities for Skills with 100-149 Build Points.\n\n• 10 Downtime Activities for Skills with 150-199 Build Points.\n\n• And so on, with the time continuing to increase by x5 every 50 Build Points.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
+      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\nSkills can also be marked for Improvement through Training a Skill, see below.\n\nA Skill can only be marked and improved once per session.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill.\n\nA Skill can only be Upgraded when it is Improved.\n\n**Whenever you Upgrade a Skill choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving & Upgrading a Passive Skill:\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill.\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement. As always, a Skill can only be marked and improved once per session. You can’t Train a Skill that has already been marked for Improvement through rolling Doubles (a Critical) in the same session. You may train any number of Skills in this way, by spending the Training Cost for each Skill. This is the only way to mark and improve [Passive] Skills.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
     },
     {
       "id": "example-skills",
@@ -127,13 +127,13 @@
       "id": "scenes-downtime",
       "parent": "gm-guidelines",
       "title": "Scenes & Downtime",
-      "body": "# Scenes & Downtime\n\nScenes are distinct continuous segments of game time that involve specific locations and events that the players are acting within. These are broken down into Active Scenes where the players are actively engaging with the game and the narrative, and Downtime Scenes where they aren’t.\n\nRather than having to track the exact amount of time passing within the game world, scenes are used to describe the abstract passage of time during and between events instead.\n\n## Intervals of Time\n\nThe following rules use ‘Intervals’ as an abstract unit of measurement of time. An Interval may represent a single day, an entire week, a scenario, an adventure, or any other period of time determined by the game.\n\nGMs should define and communicate what an Interval represents in their game to maintain consistency and set expectations.\n\n## Active Scenes\n\nAn Active Scene is any scene where the players are actively engaging with the narrative and playing the game.\n\nDuring an Active Scene players can’t engage in any Downtime Activities. Any number of Active Scenes can occur in an Interval, and they don't need to be tracked for any gameplay purposes.\n\n## Downtime Scenes\n\nA Downtime Scene is a scene that is essentially ‘off screen’, one in which the players aren’t actively engaging with the game or the narrative.\n\nEach player may engage in a **single Downtime Activity per Downtime Scene**. **3 Downtime Scenes occur per Interval**.\n\n### Downtime Activities:\n\n• Resting (see Damage & Defeat).\n\n• Using Recovery Skills (see Damage & Defeat).\n\n• Learning a New Skill (see Skill Advancement).\n\n• Pursuing a Downtime Objective (see Objectives & Obstacles).\n\n• Anything else that the players want to engage in ‘off screen’.\n\n## Extended Downtime\n\nSometimes downtime lasts more than a few scenes, or there are long breaks within the narrative between sessions or Active Scenes. An Extended Downtime is any downtime that lasts more than a few Intervals.\n\nDuring an Extended Downtime, players may engage in any number of Downtime Activities up to the number of Downtime Scenes that occur during those Intervals of Extended Downtime. Additionally, a GM may allow their players to engage in special Extended Downtime Activities.\n\n### Extended Downtime Activities:\n\n• Training a Skill (see Skill Advancement) — Downtime Activities dependent on Skill.\n\n• Endeavor (see Wealth & Rewards) — 10 Downtime Activities.\n\n## Going Without Rest\n\nMost characters must Rest at least once per Interval to avoid exhaustion. Rest doesn't have to be actual sleep. It represents time spent relaxing, meditating, or recovering from physical, mental or emotional exhaustion.\n\nAny character that goes an entire Interval without Resting (as a Downtime Activity) has **10 cumulative Static Magnitude** of the Fatigue Bane applied to them.\n\nThis cumulative Static Magnitude is applied each Interval the character goes without Resting, until at least 1 Downtime Activity is spent Resting.\n\nUsing Recovery Skills doesn’t count as Rest. See Damage & Defeat."
+      "body": "# Scenes & Downtime\n\nScenes are distinct continuous segments of game time that involve specific locations and events that the players are acting within. These are broken down into Active Scenes where the players are actively engaging with the game and the narrative, and Downtime Scenes where they aren’t.\n\nRather than having to track the exact amount of time passing within the game world, scenes are used to describe the abstract passage of time during and between events instead.\n\n## Intervals of Time\n\nThe following rules use ‘Intervals’ as an abstract unit of measurement of time. An Interval may represent a single day, an entire week, a scenario, an adventure, or any other period of time determined by the game.\n\nGMs should define and communicate what an Interval represents in their game to maintain consistency and set expectations.\n\n## Active Scenes\n\nAn Active Scene is any scene where the players are actively engaging with the narrative and playing the game.\n\nDuring an Active Scene players can’t engage in any Downtime Activities. Any number of Active Scenes can occur in an Interval, and they don't need to be tracked for any gameplay purposes.\n\n## Downtime Scenes\n\nA Downtime Scene is a scene that is essentially ‘off screen’, one in which the players aren’t actively engaging with the game or the narrative.\n\nEach player may engage in a **single Downtime Activity per Downtime Scene**. **3 Downtime Scenes occur per Interval**.\n\n### Downtime Activities:\n\n• Resting (see Damage & Defeat).\n\n• Using Recovery Skills (see Damage & Defeat).\n\n• Learning a New Skill (see Skill Advancement).\n\n• Pursuing a Downtime Objective (see Objectives & Obstacles).\n\n• Anything else that the players want to engage in ‘off screen’.\n\n## Going Without Rest\n\nMost characters must Rest at least once per Interval to avoid exhaustion. Rest doesn't have to be actual sleep. It represents time spent relaxing, meditating, or recovering from physical, mental or emotional exhaustion.\n\nAny character that goes an entire Interval without Resting (as a Downtime Activity) has **10 cumulative Static Magnitude** of the Fatigue Bane applied to them.\n\nThis cumulative Static Magnitude is applied each Interval the character goes without Resting, until at least 1 Downtime Activity is spent Resting.\n\nUsing Recovery Skills doesn’t count as Rest. See Damage & Defeat."
     },
     {
       "id": "wealth-rewards",
       "parent": "gm-guidelines",
       "title": "Wealth & Rewards",
-      "body": "# Wealth & Rewards\n\nIn most games and settings it’s expected that characters have some way to pay for things, earn wealth, and gain powerful rewards. These rules dictate the way you can track a character’s wealth and rewards, while maintaining a level of abstraction to avoid tedious bookkeeping. As always, these rules are optional.\n\n## Wealth ¤\n\nRather than tracking every dollar, gold, or resource earned and spent within a game, wealth can be abstracted into simple units of value, which is notated by the generic currency symbol ¤.\n\nWealth represents actual wealth, gold, cash, resources, reputation, and even other forms of intangible wealth when appropriate. Wealth can even represent the traditional notion of experience, and experience points. What wealth represents is dependent on the game, the setting, the character, and the circumstances that they acquire and spend it.\n\n::example For example: A character that eschews material wealth in a fantasy setting may gather and spend their wealth in the form of divine karma.\n\n## Rewards\n\nWhen playing a game characters are typically rewarded for completing objectives, tasks, quests, etc. Don’t forget to reward your players for a job well done, or when they stumble upon some loot in a dark and dangerous dungeon. There are a million different ways to reward your players, the categories below should help you get started with ways to reward them.\n\nCharacters can be rewarded in numerous ways, such as:\n\n• **Wealth ¤:** Which can be spent on Training, Learning New Skills, etc. Not all wealth needs to be in the form of wealth to spend. Maybe they were gifted with property, assets, and other resources.\n\n• **Skills:** Design your own Skills to give out as loot and rewards. Did they find magical equipment? Perhaps they were blessed by their god for completing a divine task?\n\n• **Reduced Learning:** You can reward your players with reduced Learning Costs/Time to learn specific new Skills or even new Skills of their own choosing. Did the characters gain profound knowledge or training from a master?\n\n• **Tags:** You can even reward characters with Tags. Choose a Tag to apply to one of their Skills, or let them choose. (Increase the Build Points of the Skill by the absolute value of the Tag’s cost.) Were they blessed by fortune or luck? Stumble upon enlightenment? Perhaps a divine gift? Etc.\n\n• **Misc:** Reputation, authority, and other intangible rewards that exist within the narrative of your game. The options are limitless.\n\n## Endeavoring\n\nDuring Extended Downtime, characters may use their [Expertise] Skills to gather Wealth ¤. See Scenes & Downtime.\n\n• A character may spend **10 Downtime Activities** to Endeavor during Extended Downtime.\n\n• A character may Endeavor as many times as they are able during Extended Downtime.\n\nAs always, a GM should apply Difficulty Modifiers based on the circumstances.\n\n**Whenever you Endeavor, roll one of your relevant [Expertise] Skills:**\n\n• **Success:** Gain Wealth ¤ equal to your Degrees of Success.\n\n• **Critical Success:** Gain Wealth ¤ equal to your Degrees of Success ×2.\n\n• **Failure:** Don’t gain any Wealth ¤.\n\n• **Critical Failure:** Don’t gain any Wealth ¤. Suffer a narrative complication or Disadvantage on your next attempt to Endeavor during this Extended Downtime.\n\n## Unique Tags\n\nOnly Skills built as Rewards can have the following Unique Tags without explicit GM Approval.\n\n• [Attached To X]\n\n• [Transferable]\n\n## Restriction Tags\n\nOnly Skills built as Rewards can have the following Restriction Tags without explicit GM Approval.\n\n• [N Uses]\n\n• [No Improvement]\n\n• [No Reset]\n\n• [No Stunt]\n\n## Independent Tags\n\nOnly Skills built as Rewards can have the following Independent Tags without explicit GM Approval.\n\n• [No Improvement]\n\n---\n\n## Example Skill Rewards\n\n---\n\n**• 100 Healing Flask** [Action] – [Recover] [Transferable] [Unerring] [5 Uses] [No Improvement] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone. This Skill ignores all Skill Total Penalties and Disadvantage from Banes or Boons. This Skill can only be used 5 times before it is completely consumed. You lose access to this Skill permanently after the final use. You don’t regain any Wealth ¤ or Build Points spent to build this Skill. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 25 Build Points to create, and has a negative total Tag cost. Worth 50¤ if purchased with no Learning Time.\n\n---\n\n**• 200 Healing Potion** [Action] – [Recover] [Transferable] [Unerring] [1 Use] [No Improvement] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone. This Skill ignores all Skill Total Penalties and Disadvantage from Banes or Boons. This Skill can only be used 1 time before it is completely consumed. You lose access to this Skill permanently after the final use. You don’t regain any Wealth ¤ or Build Points spent to build this Skill. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 25 Build Points to create, and has a negative total Tag cost. Worth 50¤ if purchased with no Learning Time.\n\n---\n\n**• 80 Cloak of Persuasion** [Expertise] – [Limited] [Transferable] [No Improvement]\n\nUse this Skill for the expertise or capability of persuasion and speech. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 100 Build Points to create. Worth 200¤ if purchased with no Learning Time.\n\n---\n\n**• Enchanted Sword** [Passive] [Transferable] [No Improvement] – Magnitude 10 [Cumulative Boost Attack]\n\nThis Skill applies Boost Attack to you with a cumulative Static Magnitude of 10. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **• 60 Enchanted Sword Strike** [Action] – [Attack] [Slashing] [Attached to Enchanted Sword] [No Improvement] [0]\n\n> Use this Skill to [Attack] a target in the same Combat Zone with [Slashing] Damage. This Skill can’t be marked for Improvement. This Skill is attached to the Enchanted Sword Skill. When transferring the Enchanted Sword Skill, this Skill is automatically transferred as part of the same action. If the Enchanted Sword Skill is lost, this Skill is also lost.\n\n**GM Notes:** These Skills Cost 90 & 85 Build Points to create. Worth 350¤ if purchased with no Learning Time."
+      "body": "# Wealth & Rewards\n\nIn most games and settings it’s expected that characters have some way to pay for things, earn wealth, and gain powerful rewards. These rules dictate the way you can track a character’s wealth and rewards, while maintaining a level of abstraction to avoid tedious bookkeeping. As always, these rules are optional.\n\n## Wealth ¤\n\nRather than tracking every dollar, gold, or resource earned and spent within a game, wealth can be abstracted into simple units of value, which is notated by the generic currency symbol ¤.\n\nWealth represents actual wealth, gold, cash, resources, reputation, and even other forms of intangible wealth when appropriate. Wealth can even represent the traditional notion of experience, and experience points. What wealth represents is dependent on the game, the setting, the character, and the circumstances that they acquire and spend it.\n\n::example For example: A character that eschews material wealth in a fantasy setting may gather and spend their wealth in the form of divine karma.\n\n## Rewards\n\nWhen playing a game characters are typically rewarded for completing objectives, tasks, quests, etc. Don’t forget to reward your players for a job well done, or when they stumble upon some loot in a dark and dangerous dungeon. There are a million different ways to reward your players, the categories below should help you get started with ways to reward them.\n\nCharacters can be rewarded in numerous ways, such as:\n\n• **Wealth ¤:** Which can be spent on Training, Learning New Skills, etc. Not all wealth needs to be in the form of wealth to spend. Maybe they were gifted with property, assets, and other resources.\n\n• **Skills:** Design your own Skills to give out as loot and rewards. Did they find magical equipment? Perhaps they were blessed by their god for completing a divine task?\n\n• **Reduced Learning:** You can reward your players with reduced Learning Costs/Time to learn specific new Skills or even new Skills of their own choosing. Did the characters gain profound knowledge or training from a master?\n\n• **Tags:** You can even reward characters with Tags. Choose a Tag to apply to one of their Skills, or let them choose. (Increase the Build Points of the Skill by the absolute value of the Tag’s cost.) Were they blessed by fortune or luck? Stumble upon enlightenment? Perhaps a divine gift? Etc.\n\n• **Misc:** Reputation, authority, and other intangible rewards that exist within the narrative of your game. The options are limitless.\n\n## Unique Tags\n\nOnly Skills built as Rewards can have the following Unique Tags without explicit GM Approval.\n\n• [Attached To X]\n\n• [Transferable]\n\n## Restriction Tags\n\nOnly Skills built as Rewards can have the following Restriction Tags without explicit GM Approval.\n\n• [N Uses]\n\n• [No Improvement]\n\n• [No Reset]\n\n• [No Stunt]\n\n## Independent Tags\n\nOnly Skills built as Rewards can have the following Independent Tags without explicit GM Approval.\n\n• [No Improvement]\n\n---\n\n## Example Skill Rewards\n\n---\n\n**• 100 Healing Flask** [Action] – [Recover] [Transferable] [Unerring] [5 Uses] [No Improvement] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone. This Skill ignores all Skill Total Penalties and Disadvantage from Banes or Boons. This Skill can only be used 5 times before it is completely consumed. You lose access to this Skill permanently after the final use. You don’t regain any Wealth ¤ or Build Points spent to build this Skill. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 25 Build Points to create, and has a negative total Tag cost. Worth 50¤ if purchased with no Learning Time.\n\n---\n\n**• 200 Healing Potion** [Action] – [Recover] [Transferable] [Unerring] [1 Use] [No Improvement] [0]\n\nUse this Skill to [Recover] a target in the same Combat Zone. This Skill ignores all Skill Total Penalties and Disadvantage from Banes or Boons. This Skill can only be used 1 time before it is completely consumed. You lose access to this Skill permanently after the final use. You don’t regain any Wealth ¤ or Build Points spent to build this Skill. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 25 Build Points to create, and has a negative total Tag cost. Worth 50¤ if purchased with no Learning Time.\n\n---\n\n**• 80 Cloak of Persuasion** [Expertise] – [Limited] [Transferable] [No Improvement]\n\nUse this Skill for the expertise or capability of persuasion and speech. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **GM Notes:** This Skill Costs 100 Build Points to create. Worth 200¤ if purchased with no Learning Time.\n\n---\n\n**• Enchanted Sword** [Passive] [Transferable] [No Improvement] – Magnitude 10 [Cumulative Boost Attack]\n\nThis Skill applies Boost Attack to you with a cumulative Static Magnitude of 10. This Skill can’t be marked for Improvement.\n\nYou can transfer this Skill to another entity, as if it was built for them. Only one entity may have this Skill at a time, you lose access to it immediately after transferring it to another entity. During combat you may only transfer this Skill to another entity in the same Combat Zone, which costs 1 Action Point (which may be spent by you or the other entity.)\n\n> **• 60 Enchanted Sword Strike** [Action] – [Attack] [Slashing] [Attached to Enchanted Sword] [No Improvement] [0]\n\n> Use this Skill to [Attack] a target in the same Combat Zone with [Slashing] Damage. This Skill can’t be marked for Improvement. This Skill is attached to the Enchanted Sword Skill. When transferring the Enchanted Sword Skill, this Skill is automatically transferred as part of the same action. If the Enchanted Sword Skill is lost, this Skill is also lost.\n\n**GM Notes:** These Skills Cost 90 & 85 Build Points to create. Worth 350¤ if purchased with no Learning Time."
     }
   ],
   "tags": {
@@ -1131,6 +1131,66 @@
         "ruleText": "This Skill applies Reduce Environmental Bane with a Magnitude equal to your Final Degrees of Success/5. Only [Passive] Skills can have this Tag.",
         "section": "Skill Tags → Boon Tags"
       }
+    },
+    "boon.boost-x-function": {
+      "file": "tags/boon.json",
+      "definition": {
+        "id": "boon.boost-x-function",
+        "label": "Boost X",
+        "category": "Boon",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Action",
+          "Reaction",
+          "Passive"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 20,
+          "unit": "BP"
+        },
+        "parameters": [
+          {
+            "name": "X",
+            "kind": "text",
+            "description": "Selection specified in the rule text"
+          }
+        ],
+        "ruleText": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent]).",
+        "section": "Boon Tags"
+      }
+    },
+    "bane.hinder-x-function": {
+      "file": "tags/bane.json",
+      "definition": {
+        "id": "bane.hinder-x-function",
+        "label": "Hinder X",
+        "category": "Bane",
+        "contexts": [
+          "Skill",
+          "Flaw"
+        ],
+        "functions": [
+          "Action",
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 20,
+          "unit": "BP"
+        },
+        "parameters": [
+          {
+            "name": "X",
+            "kind": "text",
+            "description": "Selection specified in the rule text"
+          }
+        ],
+        "ruleText": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent]).",
+        "section": "Bane Tags"
+      }
     }
   },
   "conditions": {
@@ -1172,87 +1232,56 @@
     }
   },
   "changelog": {
-    "from": "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
-    "to": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
+    "from": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
+    "to": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
     "changes": [
       {
         "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Environmental Zones",
-        "summary": "Text edited.",
-        "before": "Start with the Environmental Zone’s Magnitude for each Environmental Bane/Boon applied to you. Apply your Amplify Environmental Bane, Reduce Environmental Bane, Amplify Environmental Boon and Reduce Environmental Boon as appropriate. For Environmental Fatigue, also apply Amplify Fatigue and Reduce Fatigue. These adjustments affect only you and don’t change the Environmental Zone’s Magnitudes.",
-        "after": "An Environmental Bane/Boon’s Magnitude is equal to the Magnitude being applied by the Environmental Zone, including any applicable adjustments (such as from Amplify/Reduce Environmental Bane/Boon, and Amplify/Reduce Fatigue)."
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Training Skills & Extended Downtime:",
+        "summary": "Removed “Normally, Training a Skill can only be done at the end of a session. However, during an Extended Downtime you may be allowed to Train Skills as an…”",
+        "before": "Normally, Training a Skill can only be done at the end of a session. However, during an Extended Downtime you may be allowed to Train Skills as an Extended Downtime Activity. You still have to pay the Training Cost as usual. See Scenes & Downtime.\n\nDuring an Extended Downtime, a Skill may be Trained any number of times, ignoring the normal once per session limitation. Roll for Skill Improvement immediately after each Training, before determining any additional Training.\n\nExtended Downtime Activities to Train a Skill:\n\n1 Downtime Activity for Skills with less than 100 Build Points.\n\n2 Downtime Activities for Skills with 100-149 Build Points.\n\n10 Downtime Activities for Skills with 150-199 Build Points.\n\nAnd so on, with the time continuing to increase by x5 every 50 Build Points."
       },
       {
         "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Environmental Zones",
-        "summary": "Text edited.",
-        "before": "If the adjusted Magnitude is 0 or less, the Environmental Bane/Boon has no effect on you until its adjusted Magnitude is positive again.",
-        "after": "Any adjustments only affect the Magnitudes applied to the entity, not the Magnitudes of the Environmental Zone."
+        "id": "scenes-downtime",
+        "title": "Scenes & Downtime",
+        "section": "Extended Downtime",
+        "summary": "Removed “Sometimes downtime lasts more than a few scenes, or there are long breaks within the narrative between sessions or Active Scenes. An Extended Downtime is…”",
+        "before": "Sometimes downtime lasts more than a few scenes, or there are long breaks within the narrative between sessions or Active Scenes. An Extended Downtime is any downtime that lasts more than a few Intervals.\n\nDuring an Extended Downtime, players may engage in any number of Downtime Activities up to the number of Downtime Scenes that occur during those Intervals of Extended Downtime. Additionally, a GM may allow their players to engage in special Extended Downtime Activities."
       },
       {
         "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Environmental Zones",
-        "summary": "Text edited.",
-        "before": "Apart from these adjustments, Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, be used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone.",
-        "after": "Environmental Banes/Boons with an adjusted Magnitude of 0 or less have no effect on the entity, but aren’t removed."
+        "id": "scenes-downtime",
+        "title": "Scenes & Downtime",
+        "section": "Extended Downtime Activities:",
+        "summary": "Removed “Training a Skill (see Skill Advancement) — Downtime Activities dependent on Skill.”",
+        "before": "Training a Skill (see Skill Advancement) — Downtime Activities dependent on Skill.\n\nEndeavor (see Wealth & Rewards) — 10 Downtime Activities."
       },
       {
         "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Environmental Zones",
-        "summary": "Added “Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, used as a cost, or otherwise be removed from an entity while…”",
-        "after": "Environmental Banes/Boons can’t have their Magnitudes increased or reduced, be inactivated, used as a cost, or otherwise be removed from an entity while it occupies an affected Combat Zone. Unless otherwise noted."
+        "id": "wealth-rewards",
+        "title": "Wealth & Rewards",
+        "section": "Endeavoring",
+        "summary": "Removed “During Extended Downtime, characters may use their [Expertise] Skills to gather Wealth ¤. See Scenes & Downtime.”",
+        "before": "During Extended Downtime, characters may use their [Expertise] Skills to gather Wealth ¤. See Scenes & Downtime.\n\nA character may spend 10 Downtime Activities to Endeavor during Extended Downtime.\n\nA character may Endeavor as many times as they are able during Extended Downtime.\n\nAs always, a GM should apply Difficulty Modifiers based on the circumstances.\n\nWhenever you Endeavor, roll one of your relevant [Expertise] Skills:\n\nSuccess: Gain Wealth ¤ equal to your Degrees of Success.\n\nCritical Success: Gain Wealth ¤ equal to your Degrees of Success ×2.\n\nFailure: Don’t gain any Wealth ¤.\n\nCritical Failure: Don’t gain any Wealth ¤. Suffer a narrative complication or Disadvantage on your next attempt to Endeavor during this Extended Downtime."
       },
       {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Interacting with Environmental Zones:",
-        "summary": "Text edited.",
-        "before": "Whenever a Magnitude on the Environmental Zone itself is reduced to 0 or less, remove that Bane/Boon from the Environmental Zone.",
-        "after": "Whenever the Magnitude of a Bane/Boon on an Environmental Zone is reduced to 0 or less, it is removed from the Environmental Zone."
+        "kind": "tag",
+        "id": "bane.hinder-x-function",
+        "title": "[Hinder X]",
+        "summary": "Added “Passive] or [” after “Success/5. (X can’t be [”",
+        "before": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
+        "after": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent])."
       },
       {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Environmental Tags",
-        "summary": "Text edited.",
-        "before": "[Interactible]",
-        "after": "[Interactable]"
-      },
-      {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Creating Environmental Zones:",
-        "summary": "Removed “, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane” after “applied by the Environmental Zone”",
-        "before": "Select any number of Banes and/or Boons to be applied by the Environmental Zone, except Amplify Environmental Bane, Reduce Environmental Boon, Amplify Environmental Boon and Reduce Environmental Bane.",
-        "after": "Select any number of Banes and/or Boons to be applied by the Environmental Zone."
-      },
-      {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Creating Environmental Zones:",
-        "summary": "Added “Environmental Zones can’t apply Amplify/Reduce Environmental Bane/Boon.”",
-        "after": "Environmental Zones can’t apply Amplify/Reduce Environmental Bane/Boon."
-      },
-      {
-        "kind": "chapter",
-        "id": "environmental-effects",
-        "title": "Environmental Effects",
-        "section": "Example Environmental Zones:",
-        "summary": "Text edited.",
-        "before": "Cursed Ground [Interactible] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234",
-        "after": "Cursed Ground [Interactable] – Magnitude 20 [Amplify Void] – Magnitude 10 [Reduce Recover] – Combat Zones: 234"
+        "kind": "tag",
+        "id": "boon.boost-x-function",
+        "title": "[Boost X]",
+        "summary": "Added “Passive] or [” after “Success/5. (X can’t be [”",
+        "before": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
+        "after": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent])."
       }
     ]
   },
@@ -1288,7 +1317,8 @@
     "sha256:266e2b216bb2ace03282e606c9b65c96ad795e80f0d75cf4a90cf8af9533149a",
     "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
     "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
-    "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8"
+    "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
+    "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101"
   ],
-  "automationReviewed": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101"
+  "automationReviewed": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8"
 }
