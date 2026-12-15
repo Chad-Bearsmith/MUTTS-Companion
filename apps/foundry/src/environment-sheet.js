@@ -35,7 +35,7 @@ function addCondition(zone,kind){
   const dialog=sheetDialog('Add Environmental '+kind,zone.name)
   const controls=el('div'),bindings=el('div')
   let chosen,read=()=>({})
-  const targets=[...skillTargets([]),...reference.tags.map(t=>({id:effectTagTarget({reference:{...corePin,definitionId:t.id},variables:[]}),label:t.label,category:t.category,detail:'Tag'}))]
+  const targets=[...skillTargets([]),...reference.tags.filter(t=>t.category!=='Function').map(t=>({id:effectTagTarget({reference:{...corePin,definitionId:t.id},variables:[]}),label:t.label,category:t.category,detail:'Tag'}))]
   const choices=new Map(targets.map(t=>[t.id,t]))
   for(const {doc} of sceneRecipients()){
     if(!doc.isOwner)continue

@@ -1,3 +1,4 @@
+import { waitForBuildSave } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('theme follows the system or the saved override across tabs and offline launches', async ({ page, context }) => {
@@ -53,10 +54,7 @@ test('inline identity saves merge with play changes, preserve case, and guard co
   await expect(stale).toHaveValue('Another name')
   await other.getByRole('button', { name: 'Discard Changes' }).click()
   await expect(other.locator('.identity-rename')).toHaveText('mara of the Vale')
-  await expect(other.locator('.build-description textarea')).toHaveValue('')
-  const save = page.getByRole('button', {name:'Save Sheet'})
-  await save.click()
-  await expect(save).toBeDisabled()
+  await expect(other.locator('.build-description textarea')).toHaveValue('Carries a field guide.')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
   await page.reload()
@@ -87,9 +85,7 @@ test('Build Description fits its contents on opening, editing and resizing', asy
   await page.setViewportSize({ width: 1050, height: 800 })
   await expect.poll(height).toBeLessThan(narrow)
   await fits()
-  const save = page.getByRole('button', { name: 'Save Sheet' })
-  await save.click()
-  await expect(save).toBeDisabled()
+  await waitForBuildSave(page)
   await page.reload()
   await description.locator('summary').click()
   await expect(field).toHaveValue(text)

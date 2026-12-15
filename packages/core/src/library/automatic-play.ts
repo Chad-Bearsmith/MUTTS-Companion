@@ -4,7 +4,7 @@ import { automaticCounters, independentPools } from './skill-trackers.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { entityPlay } from '../domain/play.ts'
 import type { Effect, EntityPlay, PlayState } from '../domain/play.ts'
-import { skillFunctions } from '../domain/sheet.ts'
+import { modifierFunctions } from '../domain/sheet.ts'
 import type { CharacterSheet, Flaw, IndependentSkill, ManualTag, Skill, TagCategory } from '../domain/sheet.ts'
 import { flawCost, skillCost } from './build-cost.ts'
 import type { ConditionDefinition } from './condition-reference.ts'
@@ -32,8 +32,8 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
   const targets: SkillTarget[] = [{ id: 'skill:health', label: 'Health', detail: 'Skill', affected: ['Health'] }]
   if (!independent) targets.push({ id: 'skill:stamina', label: 'Stamina', detail: 'Skill', affected: ['Stamina'] })
   targets.push({ id: 'function:Universal', label: 'Universal', detail: 'Function', affected: targets.map(t => t.label) })
-  for (const label of skillFunctions) {
-    if (label !== 'Independent' && label !== 'Passive') targets.push({ id: `function:${label}`, label, detail: 'Function',
+  for (const label of modifierFunctions) {
+    if (label !== 'Universal') targets.push({ id: `function:${label}`, label, detail: 'Function',
       affected: skills.filter((skill) => skill.function === label).map(({ name }) => name) })
   }
   const tags = new Map<string, SkillTarget>()

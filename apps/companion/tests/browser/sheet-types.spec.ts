@@ -1,4 +1,4 @@
-import { openSheetActions } from './sheet-actions'
+import { openSheetActions, waitForBuildSave } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
@@ -67,7 +67,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await page.getByLabel('Enemy Tier').selectOption('Basic')
   await page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points', { exact: true }).fill('60')
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByLabel('Build Points', { exact: true }).fill('65')
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(improvementMarks).toHaveCount(0)
   await page.getByRole('link', { name: 'Independent', exact: true }).click()
@@ -88,7 +88,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   await skills.getByLabel('Skill Name').fill('Observe')
   await expect(improvementMarks).toHaveCount(0)
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   const observe = page.getByLabel(/Observe \[Action\]/)
   await expect(observe.locator('.tag-chips small')).toHaveText(['[Action]'])
@@ -227,7 +227,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await expect(restored.getByRole('button', { name: 'Add to Combat', exact: true })).toBeVisible()
     await restored.getByLabel('Sheet Type').selectOption({ label: 'Character' })
     await expect(endSession).toBeVisible()
-    await restored.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+    await waitForBuildSave(restored)
     await restored.getByRole('link', { name: 'Combat', exact: true }).click()
     await expect(restored.getByRole('checkbox', { name: 'Mark Health for Improvement' })).toBeChecked()
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveValue('15')

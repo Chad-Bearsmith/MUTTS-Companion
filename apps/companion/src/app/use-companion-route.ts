@@ -37,7 +37,7 @@ function sheetLocation(hash: string) {
   return hash.replace(/^(#\/character\/[^/]+(?:\/independent\/[^/]+)?)\/(?:build\/profile|details)$/, '$1/build')
 }
 
-export function useCompanionRoute(draft: RefObject<boolean>) {
+export function useCompanionRoute(draft: RefObject<boolean>, flushBuildRef: RefObject<null | ((leaving?: boolean) => Promise<boolean>)>) {
   const [route, setRoute] = useState<Route>(() => {
     const hash = sheetLocation(location.hash || '#/')
     const from = history.state?.sheetLookupFrom
@@ -87,7 +87,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
   }, [])
 
   useEffect(() => {
-    function change(event: HashChangeEvent) {
+    async function change(event: HashChangeEvent) {
       const requested = new URL(event.newURL).hash || '#/'
       const hash = sheetLocation(requested)
       const from = route.lookupFrom?.hash ?? route.hash
@@ -96,9 +96,14 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
       const editor = editorPath(hash)
       const wasEditing = editorPath(from)
       const withinBuild = editor && wasEditing && editor[1] === wasEditing[1]
-      if (!lookup && !returning && !withinBuild && draft.current && !window.confirm('Discard unsaved changes?')) {
-        history.replaceState(history.state, '', event.oldURL)
-        return
+      if (!lookup && !returning && !withinBuild) {
+        const proceed = flushBuildRef.current ? await flushBuildRef.current(true) :
+          !draft.current || window.confirm('Discard unsaved changes?')
+        if (location.href !== event.newURL) return
+        if (!proceed) {
+          history.replaceState(history.state, '', route.hash)
+          return
+        }
       }
 
       if (hash !== requested) history.replaceState(history.state, '', hash)
@@ -133,7 +138,7 @@ export function useCompanionRoute(draft: RefObject<boolean>) {
 
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
-  }, [draft, route])
+  }, [draft, flushBuildRef, route])
 
   useEffect(() => {
     const place = route.restore

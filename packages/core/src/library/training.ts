@@ -1,13 +1,8 @@
-// Skill Advancement → Training a Skill, Extended Downtime and Skill Improvement.
+// Skill Advancement → Training a Skill and Skill Improvement.
 export function trainingCost(bp: number | null) {
   if (bp === null || !Number.isSafeInteger(bp) || bp < 0) return null
   const cost = 2 * 5 ** Math.max(0, Math.floor(bp / 50) - 1)
   return Number.isSafeInteger(cost) ? cost : null
-}
-
-export function trainingActivities(bp: number | null) {
-  const price = trainingCost(bp)
-  return price === null ? null : Math.ceil(price / 5)
 }
 
 export function improvementResult(die: number, target: number) {

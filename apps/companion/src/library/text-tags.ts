@@ -1,4 +1,4 @@
-import { skillFunctions } from '@mutts/core/domain/sheet'
+import { modifierFunctions } from '@mutts/core/domain/sheet'
 import type { ManualTag, TagCategory } from '@mutts/core/domain/sheet'
 import { officialCharges } from '@mutts/data'
 import { hasTagBinding, isReferenceTag, tagSnapshot } from '@mutts/core/library/reference'
@@ -60,7 +60,7 @@ export function matchTextTag(raw: string, eligible: (t: ReferenceTag) => boolean
     if (x) {
       const kinds = knownKinds(x, named)
       const parameter = definition.parameters.find(p => p.name === 'X')
-      if (definition.id.endsWith('-x-function') && ![...skillFunctions, 'Universal'].some(k => k.toLowerCase() === x.toLowerCase())) continue
+      if (definition.id.endsWith('-x-function') && !modifierFunctions.some(k => k.toLowerCase() === x.toLowerCase())) continue
       if (definition.id.endsWith('-x-universal-or-category') && !/^(health|stamina)$/i.test(x) &&
         !['Trigger', 'Effect', 'Opposition', 'Expertise'].some(k => kinds.has(k))) continue
       if (parameter?.kind === 'tag') {

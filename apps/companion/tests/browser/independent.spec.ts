@@ -1,4 +1,4 @@
-import { openSheetActions } from './sheet-actions'
+import { openSheetActions, waitForBuildSave } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
@@ -16,7 +16,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await skill.getByLabel('Function').selectOption('Independent')
     await skill.getByRole('spinbutton', { name: 'Build Points', exact: true }).fill(total)
   }
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Independent', exact: true }).click()
   const openScout = page.getByRole('link', { name: 'Open Scout Sheet' })
   await expect(openScout).toHaveClass(/secondary-button/)
@@ -37,8 +37,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await expect(profile.getByLabel('Creation Flaw BP', { exact: true })).toBeVisible()
   await profile.locator('+ details.build-description summary').click()
   await page.locator('.build-description textarea').fill('A scout who watches the road.')
-  await page.getByRole('button', {name:'Save Sheet'}).click()
-  await expect(page.getByRole('button', {name:'Save Sheet'})).toBeDisabled()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await page.getByRole('spinbutton', { name: 'Creation Flaw BP', exact: true }).fill('75')
   await skills.getByRole('button', { name: 'Add Skill' }).click()
@@ -73,7 +72,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await flaws.getByLabel('Name', { exact: true }).fill('Amplify Fatigue')
   await flaws.getByLabel('Cost', { exact: true }).fill('25')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
 

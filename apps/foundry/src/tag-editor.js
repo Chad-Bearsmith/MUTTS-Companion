@@ -1,6 +1,6 @@
 import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
-import { categoryOrder, tagCategories } from '@mutts/core/domain/sheet'
+import { categoryOrder, tagCategories, modifierFunctions } from '@mutts/core/domain/sheet'
 import { canUseTagDefinition, findLinkedTag, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { icon } from './icons.js'
@@ -156,10 +156,11 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
           if(tag.nestedTag?.reference?.definitionId===def.id)input.value=text
         }
       }
-      if(!numeric && (choices.size || bindings.length)){
+      const suggestions=definition?.id.endsWith('-x-function') && variable.name==='X'?modifierFunctions:bindings
+      if(!numeric && (choices.size || suggestions.length)){
         const list=el('datalist')
         list.id='bindings-'+crypto.randomUUID()
-        for(const text of nested?choices.keys():new Set(bindings))list.append(new Option(text))
+        for(const text of nested?choices.keys():new Set(suggestions))list.append(new Option(text))
         input.setAttribute('list',list.id)
         input.placeholder=nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
         article.append(list)

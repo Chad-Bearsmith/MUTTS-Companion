@@ -74,7 +74,8 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
   }} />
 }
 
-export function CleanupButton({ action, play, sheet, revision, onApply }: {
+export function CleanupButton({ action, play, sheet, revision, beforeReview, onApply }: {
+  beforeReview?: () => Promise<{revision: number} | undefined>
   action: 'scene' | 'session'
   play: PlayState
   sheet: CharacterSheet
@@ -131,7 +132,13 @@ export function CleanupButton({ action, play, sheet, revision, onApply }: {
   }
   return <>
     <button type="button" ref={trigger} className="secondary-button" aria-haspopup="dialog"
-      onClick={() => { setError(''); setTraining([]); setReviewRevision(revision) }}>{label}</button>
+      onClick={async () => {
+        const current = beforeReview ? await beforeReview() : { revision }
+        if (!current) return
+        setError('')
+        setTraining([])
+        setReviewRevision(current.revision)
+      }}>{label}</button>
     {reviewRevision !== null && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={titleId}
       onCancel={event => { if (busy) event.preventDefault() }}
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>

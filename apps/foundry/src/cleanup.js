@@ -41,19 +41,13 @@ export function effectOperations(doc,effects,clearStatus) {
     ...(pending.size?[{...options,action:'create',data:[...pending.values()]}]:[])]
 }
 
-// End Session and Extended Downtime use the same collapsed Improvement rows.
-export function improvementCard(actor,results,session) {
-  const {plan=[],cost,wealth}=session??{}
-  const spent=results.reduce((sum,r)=>sum+(r.price??0),0)
-  const activities=results.reduce((sum,r)=>sum+(r.activities??0),0)
-  const footer=session
-    ? (results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.')
-    : spent+'¤ paid · '+activities+(activities===1?' activity':' activities')+' · Session marks unchanged.'
+export function improvementCard(actor,results,{plan=[],cost,wealth}) {
+  const footer=results.length?'Improvement marks cleared. Any Tag upgrades are your choice.':'Session cleanup complete. No Improvement rolls.'
   const rows=results.map(r=>{
-    const expense=r.price?`<small>Training · ${r.price}¤${r.activities?' · '+r.activities+(r.activities===1?' activity':' activities'):''}</small>`:''
+    const expense=r.price?`<small>Training · ${r.price}¤</small>`:''
     return `<details class="mc-action mc-applied"><summary><strong>${esc(r.label)}</strong><small>✓ Applied · +${r.bp} BP</small></summary><div class="mc-action-body"><strong>${esc(r.outcome)}</strong>${expense}<small>D100 ${r.die} · Target ${r.target} · BP ${r.before} → ${r.before+r.bp}</small></div></details>`
   })
-  return `<article class="mutts-chat${session?'':' mc-training'}"><small class="mc-kind">${session?'End Session':'Extended Downtime'}</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
+  return `<article class="mutts-chat"><small class="mc-kind">End Session</small><h3 class="mc-title">Skill Improvement</h3><small>${esc(actor.name)}</small>`+
     (cost?`<small>Training · ${cost}¤ spent · Wealth ${wealth} → ${wealth-cost}</small>`:'')+
     rows.join('')+plan.filter(r=>r.skip).map(r=>`<small>${esc(r.label)} · ${esc(r.skip)}</small>`).join('')+
     `<small>${footer}</small></article>`
@@ -142,7 +136,7 @@ export function prepareCleanup(actor,session=false){
     if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.-=delayedEffects']=null
     const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
-    appendSkillUpdates(operations,actor,source,true)
+    appendSkillUpdates(operations,actor,source)
     await globalThis.foundry.documents.modifyBatch(operations)
   }
   return {record,apply}
@@ -214,12 +208,11 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   return showDialog(dialog)
 }
 
-// Training updates investments and static sources without expiring delayed actions.
-export function appendSkillUpdates(operations,actor,source,cleanup=false){
+function appendSkillUpdates(operations,actor,source){
   const items=new Map(actor.items.map(i=>[readItem(i).entry.id,i]))
   for(const s of source.items){
     const item=items.get(JSON.parse(s.system.portable).entry.id)
-    const delayed=cleanup && item.getFlag?.('mutts','delayedEffects')
+    const delayed=item.getFlag?.('mutts','delayedEffects')
     if(item.system.portable!==s.system.portable || delayed)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
     operations.push(...effectOperations(item,readEffects([],s.effects)))
   }

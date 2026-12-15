@@ -63,7 +63,7 @@ Initial rulings were recorded November 28, 2026. R25 and R26 were recorded Novem
 | R16 | Confirmed | A successful Move To at 0 Final DoS moves the user and creates a movement trigger. A Critical Failure adjusted to 0 still fails to resolve its primary effect. Its chosen or specified critical consequence applies. |
 | R17 | Confirmed | If Initial Failure matches initial Degrees of Failure of −1 or lower. |
 | R18 | Confirmed | A Flaw whose own effect creates the circular wound-threshold eligibility conflict described above is incompatible. |
-| R19 | Confirmed | Extended Downtime occurs outside sessions and has no session limit. Improvement rolls from Training during Extended Downtime are made during that same Extended Downtime. |
+| R19 | Retired by SRD edition 34 | Former rule. Extended Downtime occurs outside sessions and has no session limit. Improvement rolls from Training during Extended Downtime are made during that same Extended Downtime. |
 | R20 | Confirmed | Only GMs build Rewards, so those builds have explicit GM approval. |
 | R21 | Confirmed | An Independent Skill's Reset at combat end also clears Defeated, including after a critical recovery failure. |
 | R22 | Confirmed | Blind no longer qualifies for the special Permanent Flaw requirement. The designer replaced Blind with Compel X in the example in the original document. |

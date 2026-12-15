@@ -432,20 +432,7 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
   field-sizing:content;resize:none;overflow:hidden;overflow-wrap:anywhere
 }
 
-.training form,.training label,.training-stats span {display:grid;min-width:0;gap:.45rem}
-.training form {gap:.8rem}
-.session-dialog.training .backup-actions {align-items:stretch}
-.training form h2 {margin:0}
-.training form>small:first-child {color:var(--accent);font-weight:700}
-.training :is(input,select) {width:100%;min-width:0;padding:.5rem;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;font-size:1rem}
-.training-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
-.training-stats span,.training-cost {padding:.65rem;background:var(--surface);border:1px solid var(--line);border-radius:6px}
-.training-cost {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.training-cost small {display:block}
-.training-stats b,.training-cost>b {font-size:1.3rem}
-.training details {border-top:1px solid var(--line);padding:.5rem 0}
 @media(max-width:540px){
   .build-downtime .inline-actions {width:100%;flex-wrap:nowrap}
-  .build-downtime .inline-actions > button {flex:1 1 auto;min-width:0;font-size:.875rem;padding-inline:.375rem}
-  .training .backup-actions button {font-size:.85rem;padding-inline:.5rem}
+  .build-downtime .inline-actions > button {flex:1;min-width:0;font-size:.875rem;padding-inline:.375rem}
 }

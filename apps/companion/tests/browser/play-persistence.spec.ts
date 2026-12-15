@@ -20,6 +20,9 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
 
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Session Notes' })).toHaveCount(0)
+  const downtime = page.getByRole('region', { name: 'Downtime' }).getByRole('button')
+  await expect(downtime).toHaveText(['Rest', 'Go Without Rest'])
+  expect(await downtime.evaluateAll(buttons => new Set(buttons.map(b => b.clientWidth)).size)).toBe(1)
   const other = await context.newPage()
   await other.goto(page.url())
   await other.getByRole('button', { name: 'Rest', exact: true }).click()
@@ -37,10 +40,9 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
     await expect(dialog).toHaveCount(0)
   }
   await expect(page.locator('.build-description textarea')).toHaveValue('Draft survives downtime')
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Discard Draft' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Discard Draft' }).click()
-  await expect(page.locator('.build-description textarea')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled()
+  await page.reload()
+  await expect(page.locator('.build-description textarea')).toHaveValue('Draft survives downtime')
   await stale.getByRole('button', { name: 'Confirm Rest' }).click()
   await expect(stale.getByRole('alert')).toContainText('changed')
   await page.reload()
@@ -77,15 +79,15 @@ test('Damage, missed Intervals and manual Rest persist offline and reject a stal
   await expect(damage).toHaveValue('0')
 })
 
-test('portrait Downtime buttons fill one row with even gaps and readable labels', async ({ page }) => {
+test('portrait Downtime buttons fill one row with equal widths and readable labels', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Rowan')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   const row = page.getByRole('region', { name: 'Downtime' }).locator('.inline-actions')
-  await expect(row.getByRole('button')).toHaveCount(3)
+  await expect(row.getByRole('button')).toHaveText(['Rest', 'Go Without Rest'])
   for (const width of [320, 384, 430, 540]) {
     await page.setViewportSize({ width, height: 824 })
-    const { gaps, buttons, edges } = await row.evaluate(container => {
+    const { gap, buttons, edges } = await row.evaluate(container => {
       const bounds = container.getBoundingClientRect()
       const buttons = Array.from(container.querySelectorAll('button'), button => {
         const box = button.getBoundingClientRect()
@@ -93,11 +95,11 @@ test('portrait Downtime buttons fill one row with even gaps and readable labels'
         label.selectNodeContents(button)
         return { left: box.left, right: box.right, height: box.height, lines: label.getClientRects().length }
       })
-      const [rest, skip, train] = buttons
+      const [rest, skip] = buttons
       return {
-        gaps: [skip.left - rest.right, train.left - skip.right],
+        gap: skip.left - rest.right,
         buttons,
-        edges: [rest.left - bounds.left, bounds.right - train.right],
+        edges: [rest.left - bounds.left, bounds.right - skip.right],
       }
     })
     for (const button of buttons) {
@@ -106,7 +108,7 @@ test('portrait Downtime buttons fill one row with even gaps and readable labels'
       expect(button.lines).toBe(1)
     }
     for (const edge of edges) expect(Math.abs(edge)).toBeLessThan(1)
-    expect(gaps[0]).toBeGreaterThanOrEqual(4)
-    expect(gaps[0]).toBeCloseTo(gaps[1], 0)
+    expect(gap).toBeGreaterThanOrEqual(4)
+    expect(buttons[0].right - buttons[0].left).toBeCloseTo(buttons[1].right - buttons[1].left, 0)
   }
 })

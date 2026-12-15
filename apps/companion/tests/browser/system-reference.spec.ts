@@ -1,5 +1,5 @@
 import { publishedConditions, manifest as originalCore, publishedCore } from '@mutts/data'
-import { openSheetActions } from './sheet-actions'
+import { openSheetActions, waitForBuildSave } from './sheet-actions'
 import { addLibraryTagButton, chooseLibraryTag, libraryTagInput, libraryTagOptions } from './library-tag-picker'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
@@ -171,7 +171,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
   await review.getByText('Build Review · 1 item', { exact: true }).click()
   await expect(review.getByText('[Others] is incompatible with [Attack].', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await expect(page.getByText(/Fire Strike.*\[Others\]/)).toBeVisible()
@@ -212,14 +212,11 @@ test('Build allows distinct named Tags and limits Attached To X to one parent', 
   await skills.locator('.tag-editor > summary:focus').press('Enter')
   const secondId = await blank.getAttribute('id')
   const second = skills.locator(`[id="${secondId}"]`).getByLabel('Variable X', { exact: true })
-  const save = page.getByRole('button', { name: 'Save Sheet', exact: true })
-  await save.click()
   await expect(page.getByRole('alert')).toContainText('Choose a distinct value')
   await second.fill('blind')
-  await save.click()
   await expect(page.getByRole('alert')).toContainText('already added to Shield')
   await second.fill('Fatigue')
-  await save.click()
+  await waitForBuildSave(page)
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.reload()
   await expect(skills.locator('.tag-editor > summary')).toHaveText(['Attached To Sword', 'If Blind', 'If Fatigue', 'No Improvement'])
@@ -304,7 +301,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(skills.getByText(`3 Charges · ${chargesCost} BP (reference cost)`)).toBeVisible()
   await expect(skills.getByText('Confirm the credit at the table')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByLabel(/Test Skill \[Action\].*\[3 Charges\]/).click()
   const playSkills = page.getByRole('region', { name: 'Combat Skills', exact: true })
@@ -367,7 +364,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await expect(restore.getByLabel('Variable Value')).toHaveValue('11')
     await restore.getByLabel('Cost', { exact: true }).fill('15')
     await expect(restore.getByText('Skill Total 50', { exact: true })).toBeVisible()
-    await restore.getByRole('button', { name: 'Save Sheet' }).click()
+    await waitForBuildSave(restore)
     await restore.getByRole('link', { name: 'Combat', exact: true }).click()
     await expect(restore.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
     const manualDownload = restore.waitForEvent('download')
@@ -426,7 +423,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await removedTag.fill('Custom Boon')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByText(/Variable Skill.*10 Uses/).click()
   await expect(page.locator('.tag-chips').getByText('[Remove Custom Boon]', { exact: true })).toBeVisible()
@@ -462,7 +459,7 @@ test('X Activation prices a nested Tag and keeps its binding after save', async 
   await skills.getByLabel('Variable N', { exact: true }).fill('2')
   await expect(skills.getByLabel('Cost', { exact: true }).filter({ visible: true })).toHaveText('-50')
   await expect(skills.getByText('Exhausting 2 Activation', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save Sheet', exact: true }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByLabel(/Ward \[Passive\].*\[Exhausting 2 Activation\]/)).toBeVisible()
   await page.getByRole('link', { name: 'Build', exact: true }).click()

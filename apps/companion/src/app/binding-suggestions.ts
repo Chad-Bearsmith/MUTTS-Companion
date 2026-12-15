@@ -1,7 +1,7 @@
 import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect } from '@mutts/core/domain/play'
 import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
-import { skillFunctions } from '@mutts/core/domain/sheet'
+import { modifierFunctions } from '@mutts/core/domain/sheet'
 import { conditionCategories } from '../library/condition-categories'
 import { coreConditions, coreReference } from '../library/core'
 import type { ReferenceParameter, ReferenceTag } from '@mutts/core/library/reference'
@@ -31,8 +31,7 @@ export function buildBindingNames(parameter: ReferenceParameter, definition: Ref
   if (parameter.kind === 'integer') return []
   if (parameter.kind === 'tag') return tagNames(parameter.categories, scope)
   if (parameter.name !== 'X') return []
-  if (id.endsWith('-x-function')) return [...skillFunctions, 'Universal'].filter((kind) =>
-    kind !== 'Independent' && (kind !== 'Passive' || id === 'bane.hinder-x-function' || id === 'boon.boost-x-function'))
+  if (id.endsWith('-x-function')) return [...modifierFunctions]
   if (id.endsWith('-x-universal-or-category')) return [
     'Health', ...(scope.hasStamina ? ['Stamina'] : []), ...tagNames(['Trigger', 'Opposition', 'Effect', 'Expertise'], scope),
   ]

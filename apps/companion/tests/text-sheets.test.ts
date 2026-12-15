@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { skillCost, flawCost, editableTagCost } from '@mutts/core/library/build-cost'
 import { coreReference } from '../src/library/core.ts'
+import { matchTextTag } from '../src/library/text-tags.ts'
 import { parseTextSheets, textSheetRecord } from '../src/library/text-sheets.ts'
 
 test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bindings', () => {
@@ -154,4 +155,12 @@ test('a missing sheet title can be supplied without consuming its first stat', (
   assert.equal(sheets[0].sheet.health.buildPoints, 35)
   assert.equal(sheets[0].sheet.stamina.buildPoints, 20)
   assert.deepEqual([sheets[0].startLine, sheets[0].endLine], [0, 2])
+})
+
+test('SRD 34 · printed modifiers only bind to Functions with rolls', () => {
+  for (const name of ['Boost', 'Hinder', 'Fortune', 'Misfortune']) {
+    const read = (x: string) => matchTextTag(name + ' ' + x, tag => tag.id.endsWith('-x-function'), new Map())
+    for (const x of ['Action', 'Reaction', 'Expertise', 'Universal']) assert.equal(read(x)?.variables[0].value, x)
+    for (const x of ['Passive', 'Independent']) assert.equal(read(x), undefined)
+  }
 })

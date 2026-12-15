@@ -78,27 +78,6 @@ test('R25 missed Intervals keep one portable Fatigue source through Build and ex
   assert.equal(repaired.root.effects[0].baseline, 20)
 })
 
-test('Extended Downtime trains repeatedly across price brackets, independently of session marks', async () => {
-  const {trainingActivities,improvementResult} = await import('@mutts/core/library/training')
-  const {payForTraining,applyAward} = await import('../src/library/session-improvement.ts')
-  const sheet = emptySheet(), play = emptyPlay()
-  sheet.health.buildPoints = 99
-  play.wealth = 12
-  play.root.improvement.push({name:'Health',skillId:'health',status:'pending'})
-  for (const [bp,activities] of [[99,1],[100,2],[149,2],[150,10],[200,50]]) assert.equal(trainingActivities(bp),activities)
-  const first = trainingOptions(sheet,play,true).find(r=>r.skillId==='health')!
-  const paid = payForTraining(sheet,play,[first],true)
-  applyAward(sheet,'','health',improvementResult(99,99).bp)
-  assert.throws(()=>payForTraining(sheet,paid,[first],true))
-  const next = trainingOptions(sheet,paid,true).find(r=>r.skillId==='health')!
-  assert.equal(next.before,102)
-  const after = payForTraining(sheet,paid,[next],true)
-  assert.equal(after.wealth,0)
-  assert.deepEqual(after.root.improvement,play.root.improvement)
-  assert.throws(()=>payForTraining(sheet,after,[next],true))
-  assert.throws(()=>improvementResult(101,99))
-})
-
 test('Compel and Controlled ties allow a choice and reduce every active unprotected source for that Bane', async () => {
   const {priorityChoices,fulfillPriority} = await import('../src/library/priority.ts')
   const effects = ['Stay','Go','Move','Control'].map((variable,i)=>({

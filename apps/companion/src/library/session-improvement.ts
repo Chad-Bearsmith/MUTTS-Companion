@@ -50,11 +50,11 @@ export function pendingImprovements(sheet: CharacterSheet, play: PlayState) {
 type TrainingOption = ReturnType<typeof pendingImprovements>[number] & { price: number | null; before: number | null }
 
 // Skill Rules → Training a Skill. Price uses the investment before this session's award.
-export function trainingOptions(sheet: CharacterSheet, play: PlayState, extended = false): TrainingOption[] {
+export function trainingOptions(sheet: CharacterSheet, play: PlayState): TrainingOption[] {
   if (isEnemy(sheet.sheetType)) return []
   const options: TrainingOption[] = []
   function add(owner: string, skillId: string, label: string, target: number | null, before: number | null) {
-    if (!extended && entityPlay(play, owner).improvement.some(mark => mark.skillId === skillId)) return
+    if (entityPlay(play, owner).improvement.some(mark => mark.skillId === skillId)) return
     options.push({ owner, skillId, key: JSON.stringify([owner, skillId]), label, target,
       before, price: target === null ? null : trainingCost(before) })
   }
@@ -74,9 +74,9 @@ export function trainingOptions(sheet: CharacterSheet, play: PlayState, extended
   return options.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
 }
 
-export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[], extended = false): PlayState {
+export function payForTraining(sheet: CharacterSheet, play: PlayState, selected: readonly TrainingOption[]): PlayState {
   if (!selected.length) return play
-  const available = trainingOptions(sheet, play, extended)
+  const available = trainingOptions(sheet, play)
   let cost = 0
   for (const row of selected) {
     const current = available.find(option => option.key === row.key)

@@ -46,7 +46,6 @@ export function LibraryActions({name, kind, dirty = false, deleteNote, exportBut
 
   return (
     <>
-      {dirty && <p className="sheet-note">Save or discard your changes to use these actions.</p>}
       <div className="character-action-row">
         {exportButton(busy || dirty)}
         <button className="secondary-button" type="button" disabled={busy || dirty} aria-expanded={prompt === 'duplicate'}

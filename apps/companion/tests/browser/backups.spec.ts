@@ -1,4 +1,4 @@
-import { openSheetActions } from './sheet-actions'
+import { openSheetActions, waitForBuildSave } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
@@ -59,7 +59,7 @@ test('exports an individual character and restores the full library offline into
   await numbering.check()
   await expect(numbering).toBeChecked()
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('80')
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   const single = await download(page, 'Export')

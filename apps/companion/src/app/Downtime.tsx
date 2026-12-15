@@ -1,12 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { editEntity, entityPlay } from '@mutts/core/domain/play'
+import type { Character } from '@mutts/core/domain/character'
+import { editEntity, entityPlay, emptyPlay } from '@mutts/core/domain/play'
 import type { PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { applyPlayChange } from '../storage/characters'
-import { ExtendedTraining } from './ExtendedTraining'
-import type { SessionChange } from '../library/session-improvement'
 import { downtimePlan } from '../library/downtime'
 
 type Row = ReturnType<typeof downtimePlan>['rows'][number]
@@ -34,9 +33,9 @@ function RestReduction({ row, value, onChange }: { row: Row; value: string; onCh
   </div>
 }
 
-export function Downtime({ name, sheet, play, revision, onChange, onTrain }: {
-  onTrain: (change: SessionChange) => Promise<void>
-  name: string; sheet: CharacterSheet; play: PlayState; revision: number
+export function Downtime({ sheet, beforeReview, onChange }: {
+  sheet: CharacterSheet
+  beforeReview: () => Promise<Character | undefined>
   onChange: (change: (play: PlayState) => PlayState, revision: number) => Promise<void>
 }) {
   const [review, setReview] = useState<(ReturnType<typeof downtimePlan> & { rest: boolean; revision: number }) | null>(null)
@@ -63,10 +62,13 @@ export function Downtime({ name, sheet, play, revision, onChange, onTrain }: {
   const preview = useMemo(() => review?.rest && result
     ? applyPlayChange(review.projected, sheet, () => result) : null, [review, result, sheet])
 
-  function open(rest: boolean) {
+  async function open(rest: boolean) {
+    const current = await beforeReview()
+    if (!current) return
+    const { name, revision, play = emptyPlay() } = current
     setError('')
     setReductions(new Map())
-    try { setReview({ ...downtimePlan(sheet, play, name, rest), revision, rest }) }
+    try { setReview({ ...downtimePlan(current.sheet ?? sheet, play, name, rest), revision, rest }) }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not review downtime.') }
   }
   async function confirm(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +77,7 @@ export function Downtime({ name, sheet, play, revision, onChange, onTrain }: {
     if (!review || !result || busy) return
     setBusy(true)
     try {
-      // Apply only the reviewed downtime fields to saved play and to an open Build draft.
+      // Apply only the reviewed downtime fields.
       await onChange(current => review.rows.reduce((play, row) => {
         if (row.skipped) return play
         const after = entityPlay(result, row.id)
@@ -92,7 +94,7 @@ export function Downtime({ name, sheet, play, revision, onChange, onTrain }: {
   return <section className="panel sheet-fields build-downtime" aria-label="Downtime"><h2>Downtime</h2>
     <div className="inline-actions"><button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(true)}>Rest</button>
       <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(false)}>Go Without Rest</button>
-      <ExtendedTraining name={name} sheet={sheet} play={play} onTrain={onTrain} /></div>
+    </div>
     {error && !review && <p role="alert">{error}</p>}
     {review && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={heading}
       onCancel={event => { if (busy) event.preventDefault() }} onClose={() => { setReview(null); setError('') }}>

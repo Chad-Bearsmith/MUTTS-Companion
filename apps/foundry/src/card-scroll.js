@@ -21,11 +21,7 @@ export function captureCardPosition(view){
   if(!card?.isConnected)return
   const root=scrollParent(card)
   if(!root)return
-  // A training receipt grows in place. Follow it only for readers already at the bottom.
-  if(card.classList.contains('mc-training')) {
-    if(root.scrollHeight-root.clientHeight-root.scrollTop<=2)return ()=>{root.scrollTop=root.scrollHeight}
-    return
-  }
+
   if(root.scrollHeight<=root.clientHeight)return
   const viewport=root.getBoundingClientRect(),rect=card.getBoundingClientRect()
   const top=Math.max(viewport.top,0),bottom=Math.min(viewport.bottom,globalThis.innerHeight)

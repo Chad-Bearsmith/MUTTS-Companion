@@ -1,6 +1,5 @@
 import {createRoll} from './group-ui.js'
 import { IdentityEditor } from './identity.js'
-import { trainingDialog } from './training.js'
 import { downtimeDialog } from './downtime.js'
 import { actorBuild, bindBuild } from './build-tab.js'
 import { applyResource, conditionControls, recover } from './play.js'
@@ -99,7 +98,6 @@ export function actorSheetClass(exportFile) {
             sync()
           }
           if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
-          if ('train' in data && this.isEditable) trainingDialog(actor)
           if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))

@@ -3,7 +3,8 @@ import test from 'node:test'
 import {emptyPlay} from '@mutts/core/domain/play'
 import {resolveSkillTarget,skillTargets} from '@mutts/core/library/automatic-play'
 import {packLockKey} from '@mutts/core/domain/sheet'
-import {catalog} from '../src/exchange.ts'
+import {skillWarnings} from '@mutts/core/library/build-warnings'
+import {catalog,reference} from '../src/exchange.ts'
 import {effectTagTarget,modifiedTotal} from '@mutts/core/library/skill-totals'
 import {conditionProposal} from '../src/effect-rules.js'
 import {effectOperations} from '../src/cleanup.js'
@@ -76,4 +77,19 @@ test('Enemy cleanup removes the native marker and retains unrelated Active Effec
     {_id:'mixed',statuses:['other'],'flags.core.overlay':false},
     {_id:'modifier',statuses:[],'flags.core.overlay':false}
   ])
+})
+
+test('SRD 34 · Passive sources can modify rolls, but Passive and Independent are never Function targets',()=>{
+  const targets=skillTargets([])
+  for(const id of ['boon.boost-x-function','bane.hinder-x-function','boon.fortune-x-function','bane.misfortune-x-function']){
+    const entry=tag(id)
+    for(const x of ['Passive','[Independent]','Reaction','Universal']){
+      entry.variables[0].value=x
+      const allowed=x==='Reaction'||x==='Universal'
+      const warnings=skillWarnings(reference,{function:'Passive',tags:[entry]})
+      assert.equal(warnings.some(text=>text.includes('needs a Function')), !allowed)
+      assert.equal(Boolean(resolveSkillTarget(x,targets,id)),allowed)
+      assert.equal(entry.variables[0].value,x)
+    }
+  }
 })

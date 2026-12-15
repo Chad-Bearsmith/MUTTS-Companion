@@ -1,4 +1,4 @@
-import { openSheetActions } from './sheet-actions'
+import { openSheetActions, waitForBuildSave } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -63,7 +63,7 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
   await expect(profile.getByText(/45 \/ 100 BP/)).toBeVisible()
   await expect(profile.getByText(/60 \/ 300 BP/)).toBeVisible()
   await expect(profile.getByText(/200 \/ 200 BP earned/)).toBeVisible()
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await rename(page, 'Rowan Vale')
   const rowanUrl = page.url()
   await page.getByRole('link', { name: '← Characters', exact: true }).click()
@@ -112,11 +112,9 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await create(page, 'Ilex')
   await page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('150')
-  const discardPrompt = page.waitForEvent('dialog')
-  await page.evaluate(() => window.history.back())
-  const dialog = await discardPrompt
-  expect(dialog.message()).toContain('Discard unsaved changes')
-  await dialog.dismiss()
+  await page.goBack()
+  await page.getByRole('link', { name: 'Ilex', exact: true }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
   await expect(page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })).toHaveValue('150')
   await page.getByRole('group', { name: 'Stamina', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true }).fill('30')
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
@@ -161,7 +159,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByLabel('Name', { exact: true }).fill('Hinder Initiative')
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()
   await context.setOffline(true)
@@ -247,17 +245,16 @@ test('the database upgrade keeps an earlier character editable', async ({ page }
   const health = page.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })
   await expect(health).toHaveValue('')
   await health.fill('60')
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
+  await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('heading', { name: '60 Health', exact: true })).toBeVisible()
 })
 
-test('deletion in another tab preserves the unsaved Build draft until discarded', async ({ page, context }) => {
+test('deletion in another tab cannot be undone by a stale Build autosave', async ({ page, context }) => {
   await page.goto('/')
   await create(page, 'Ilex')
   const playUrl = page.url().replace(/\/build$/, '')
   const healthBP = page.getByRole('group', { name: 'Health', exact: true }).getByLabel('Build Points', { exact: true })
-  await healthBP.fill('61')
 
   const otherTab = await context.newPage()
   await otherTab.goto(playUrl)
@@ -266,11 +263,11 @@ test('deletion in another tab preserves the unsaved Build draft until discarded'
   await otherTab.getByRole('button', { name: 'Confirm Deletion' }).click()
   await expect(otherTab.getByRole('region', { name: 'Your Library' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Save Sheet' }).click()
-  await expect(page.getByRole('alert')).toContainText('Your draft is still visible')
+  await healthBP.fill('61')
+  await expect(page.getByRole('alert')).toContainText('Your edits are still here')
   await expect(healthBP).toHaveValue('61')
-  await page.getByRole('button', { name: 'Discard Draft' }).click()
-  await page.getByRole('dialog', { name: 'Discard Draft' }).getByRole('button', { name: 'Discard Draft' }).click()
+  await page.getByRole('button', { name: 'Reload Saved Sheet' }).click()
+  await page.getByRole('dialog', { name: 'Reload Saved Sheet' }).getByRole('button', { name: 'Reload Saved Sheet' }).click()
   await expect(page.getByRole('region', { name: 'Your Library' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ilex', exact: true })).toHaveCount(0)
 })

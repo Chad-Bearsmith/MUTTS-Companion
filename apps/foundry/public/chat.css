@@ -134,7 +134,7 @@ dialog.mutts-prompt .mutts-recipient-list small {margin-inline-start:auto}
 .mutts-chat .group-actions:empty {display:none}
 .mutts-chat .group-actions .primary {color:var(--mc-paper);background:var(--mc-ink)}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(.group-contributions)>h3 {display:none}
-.mutts-chat:has(.group-contributions) h3,.mutts-chat.training-receipt h3 {font:600 18px/1.2 Georgia,serif;color:inherit;margin:0;padding:0;border:0}
+.mutts-chat:has(.group-contributions) h3 {font:600 18px/1.2 Georgia,serif;color:inherit;margin:0;padding:0;border:0}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(>.group-contributions)>.mc-resolution-line {display:none}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(>.group-contributions) {background:none;border:none;padding:0}
 dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {background:var(--accent);color:var(--paper)}

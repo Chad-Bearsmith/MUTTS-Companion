@@ -1,5 +1,5 @@
 import { bareName } from '../domain/bound-name.ts'
-import { categoryOrder } from '../domain/sheet.ts'
+import { categoryOrder, modifierFunctions } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
 import { incompatibleTags, requiredTags, woundConflicts } from './core-build-rules.ts'
 import { findLinkedTag, isPublishedCore, hasTagBinding, tagVariableValue } from './reference.ts'
@@ -20,6 +20,12 @@ function tagName(label: string) {
 }
 
 function checkBindings({ entry, definition }: LinkedTag, warnings: Set<string>) {
+  if (definition.id.endsWith('-x-function')) {
+    const binding = bareName(tagVariableValue(entry, 'X')).trim()
+    if (binding && !modifierFunctions.some(kind => kind.toLowerCase() === binding.toLowerCase())) {
+      warnings.add(tagName(entry.label || definition.label) + ' needs a Function of Action, Reaction, Expertise or Universal.')
+    }
+  }
   // Skill Tags → Tag Variables. R13 supplies the confirmed bounds for Charges and Uses.
   for (const parameter of definition.parameters) {
     if (hasTagBinding(tagVariableValue(entry, parameter.name), parameter)) continue

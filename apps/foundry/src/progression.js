@@ -30,11 +30,11 @@ function improvementRow(sheet,skill,skillId,owner,label,universal){
 import { trainingCost } from '@mutts/core/library/training'
 export { trainingCost }
 
-export function trainingOptions(sheet,play,extended=false){
+export function trainingOptions(sheet,play){
   if(isEnemy(sheet.sheetType))return []
   const options=[]
   function add(skill,id,name,owner,marks,universal=false){
-    if(!canImprove(skill) || !extended && marks?.some(mark=>mark.skillId===id))return
+    if(!canImprove(skill) || marks?.some(mark=>mark.skillId===id))return
     const label=[owner?.name,name].filter(Boolean).join(' · ')
     const row=improvementRow(sheet,skill,id,owner,label,universal)
     options.push({...row,key:JSON.stringify([owner?.id??null,id]),price:trainingCost(row.before)})

@@ -1,10 +1,10 @@
 import { ActionButton } from './ActionButton'
 import { SheetIcon } from './SheetIcon'
 import { confirmAction } from './confirm-action'
-import { sameReferenceData } from '@mutts/core/library/content-pack'
+import { flushSync } from 'react-dom'
 import { pendingImprovements } from '../library/session-improvement'
 import { Downtime } from './Downtime'
-import { getCharacter, sheetIdentity, withIdentity } from '../storage/characters'
+import { getCharacter } from '../storage/characters'
 import type { SheetIdentity } from '../storage/characters'
 import { PlaySheet } from './PlaySheet'
 import { CleanupButton } from './PlayControls'
@@ -28,8 +28,7 @@ import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } fr
 import { automaticCounters } from '@mutts/core/library/skill-trackers'
 import { NumberDraftReset, PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, FormEvent, ReactNode, RefObject } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { categoryOrder, emptyIndependentBuild, emptySheet, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import type { CharacterSheet, Flaw, IndependentBuild, IndependentSkill, ManualTag, Skill, SkillFunction, SubordinateSkill, TagCategory } from '@mutts/core/domain/sheet'
@@ -243,20 +242,19 @@ function TagList({ tags, categories, functionTag, cost, subordinate = false, fla
 
 function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   const entity = skill.function === 'Independent' ? skill.entity : undefined
-  if (hasPlayState) return confirmAction('Remove Subordinate Build', `Remove ${skill.name}’s subordinate build and play data? Saving applies this removal.`)
+  if (hasPlayState) return confirmAction('Remove Subordinate Build', `Remove ${skill.name}’s subordinate build and play data?`)
   if (!entity || (!entity.skills.length && !entity.flaws.length && entity.flawAllowance === null &&
     !entity.art && entity.autonomousOverride === undefined && !entity.showStaticAddButtons)) return true
-  return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? Saving will remove its Skills, Flaws, art, and settings from the character.`)
+  return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? This also removes its Skills, Flaws, art, and settings from the character.`)
 }
 
-function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, dirty, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
   skill: Skill
   focused: boolean
   functions: readonly SkillFunction[]
   subordinate: boolean
   hasPlayState: boolean
   editIndependent: (id: string) => void
-  dirty: boolean
   onChange: Change<Skill>
   onRemove: () => void
   draftEvents: DraftEvents
@@ -336,7 +334,7 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         </>} />
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
-        {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>{dirty ? 'Save & edit Independent' : 'Edit Independent'}</button>}
+        {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>}
       </div>
     </Container>
     <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} className="remove-entry" onClick={onRemove} /></>
@@ -397,7 +395,7 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
       </div>
     </Container>
     <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} className="remove-entry" onClick={async () => {
-      if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet? Saving applies this removal.`)) onRemove()
+      if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet?`)) onRemove()
     }} /></div>
   )
 }
@@ -434,7 +432,9 @@ function BuildDescription({ value, onChange }: { value: string; onChange: (text:
   </details>
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onIdentity, onFinish, onSave, onDiscard, onNavigate, onDirtyChange, enemyAction }: {
+export function BuildSheet({ character, independentId, path, entryId, onIdentity, onFinish, onSave, onReload, onNavigate, onDirtyChange, enemyAction, flushBuildRef, doneHref }: {
+  flushBuildRef: RefObject<null | ((leaving?: boolean) => Promise<boolean>)>
+  doneHref: string
   character: Character
   independentId?: string
   path?: string
@@ -442,8 +442,8 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   enemyAction?: ReactNode
   onIdentity: (original: SheetIdentity, draft: SheetIdentity, revision?: number) => Promise<Character>
   onFinish: (base: Character, change: SessionChange) => Promise<Character>
-  onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) => Promise<Character>
-  onDiscard: (record: Character) => Promise<Character | undefined>
+  onSave: (base: Character, name: string, sheet: CharacterSheet, play?: PlayState) => Promise<Character>
+  onReload: (record: Character) => Promise<Character | undefined>
   onNavigate: (destination: string) => void
   onDirtyChange: Change<boolean>
 }) {
@@ -451,7 +451,10 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   const [sheet, setSheet] = useState(() => character.sheet ?? emptySheet())
   const [original, setOriginal] = useState(sheet)
   const [draftPlay, setDraftPlay] = useState(character.play)
-  const [discardCount, setDiscardCount] = useState(0)
+  const [reloadCount, setReloadCount] = useState(0)
+  const latestBase = useRef(base)
+  const inFlight = useRef<Promise<boolean> | null>(null)
+  const typing = useRef(false)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
@@ -511,6 +514,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   }
 
   function updateSkills(next: Skill[]) {
+    if (!conflict) setError('')
     if (!entity) {
       setSheet({ ...sheet, skills: next })
     } else if (next.every((skill): skill is SubordinateSkill => skill.function !== 'Independent')) {
@@ -519,11 +523,12 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   }
 
   function updateFlaws(next: Flaw[]) {
+    if (!conflict) setError('')
     if (entity) updateEntity({ ...entity, flaws: next })
     else setSheet({ ...sheet, flaws: next })
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirtyChange(dirty)
     if (!dirty) return
     function warn(event: BeforeUnloadEvent) { event.preventDefault() }
@@ -537,7 +542,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   function reportSaveError(failure: unknown, fallback: string) {
     if (failure instanceof CharacterChangedError) {
       setConflict(true)
-      setError('This character changed in another tab. Your draft is still visible. Discard it to reopen the latest saved sheet.')
+      setError('This character changed in another tab. Your edits are still here. Reload the saved sheet to use the latest version.')
     } else if (failure instanceof SheetValidationError) {
       setError(failure.message)
     } else {
@@ -554,32 +559,26 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   }
 
   async function editIdentity(before: SheetIdentity, next: SheetIdentity) {
-    // Commit only the header fields. Rebase the unsaved Build on the new revision.
+    if (!await flushBuildRef.current?.(true)) throw new Error('Finish the highlighted fields first.')
     setSaving(true)
     try {
-      const saved = await onIdentity(before, next, dirty ? base.revision : undefined)
-      if (!dirty) return restoreSaved(saved)
-      const identity = sheetIdentity(saved, independentId)!
-      setBase(saved)
-      setOriginal(saved.sheet ?? emptySheet())
-      setSheet(current => withIdentity(current, independentId, {...identity, description: before.description}))
+      restoreSaved(await onIdentity(before, next))
     } catch (cause) {
-      if (dirty && cause instanceof CharacterChangedError) reportSaveError(cause, '')
-      else if (cause instanceof CharacterChangedError) {
+      if (cause instanceof CharacterChangedError) {
         const latest = await getCharacter(base.id)
         if (latest) restoreSaved(latest)
+        else reportSaveError(cause, '')
       }
       throw cause
     } finally { setSaving(false) }
   }
 
-  async function save(destination?: string) {
-    if (saving || conflict) return
-
+  function validate(leaving: boolean) {
     if (!isCharacterSheet(sheet)) {
       const invalidSkill = skills.find(skill => !isCharacterSheet({ ...emptySheet(), skills: [skill] }))
       const invalidFlaw = flaws.find(flaw => !isCharacterSheet({ ...emptySheet(), flaws: [flaw] }))
       const entry = invalidSkill ?? invalidFlaw
+      if (!leaving) return false
       if (entry) {
         setLedger(invalidSkill ? 'skills' : 'flaws')
         setSearch('')
@@ -588,7 +587,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
         invalidEntry.current = true
       }
       setError(entry ? 'Complete the required fields for ' + (entry.name.trim() || (invalidSkill ? 'the unnamed Skill' : 'the unnamed Flaw')) + '.' : 'Check the sheet fields before saving.')
-      return
+      return false
     }
 
     const originalIndependent = original.skills.find(skill => skill.id === independentId && skill.function === 'Independent')
@@ -596,51 +595,86 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
     const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [])
     if (duplicate) {
       setError(duplicate)
-      return
+      return false
     }
+    return !leaving || formRef.current?.reportValidity() !== false
+  }
 
-    setError('')
-    setSaving(true)
+  // Write one snapshot at a time. Never replace fields edited while IndexedDB was busy.
+  async function write() {
     try {
-      const saved = await onSave(base, base.name, sheet, draftPlay, destination)
-      restoreSaved(saved)
+      const saved = await onSave(base, base.name, sheet, draftPlay)
+      flushSync(() => {
+        setBase(saved)
+        setOriginal(sheet)
+        setDraftPlay(current => current === draftPlay ? saved.play : current)
+        setError('')
+      })
+      return true
     } catch (failure) {
       reportSaveError(failure, 'Could not save the sheet on this device. Try again.')
-    } finally {
-      setSaving(false)
+      return false
     }
   }
 
-  async function discard() {
-    if (dirty && !await confirmAction('Discard Draft', 'Discard the unsaved changes to this sheet?')) return
+  useLayoutEffect(() => {
+    latestBase.current = base
+    flushBuildRef.current = async (leaving = false) => {
+      if (inFlight.current) {
+        if (!await inFlight.current) return false
+        return flushBuildRef.current?.(leaving) ?? false
+      }
+      if (saving || conflict) return false
+      if (!dirty) return !leaving || formRef.current?.reportValidity() !== false
+      if (!validate(leaving)) return false
+      inFlight.current = write().finally(() => { inFlight.current = null })
+      if (!await inFlight.current) return false
+      // A navigation may have arrived while the user was still typing.
+      return leaving ? flushBuildRef.current?.(true) ?? false : true
+    }
+    return () => { flushBuildRef.current = null }
+  })
+
+  useEffect(() => {
+    if (!dirty || conflict || saving) return
+    const save = () => { void flushBuildRef.current?.() }
+    const timer = window.setTimeout(save, typing.current ? 300 : 0)
+    const onVisibility = () => { if (document.hidden) save() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [dirty, sheet, draftPlay, conflict, saving, flushBuildRef])
+
+  async function reloadSaved() {
+    if (dirty && !await confirmAction('Reload Saved Sheet', 'Replace your unsaved edits with the latest saved sheet?')) return
     setSaving(true)
     try {
-      const saved = await onDiscard(base)
+      const saved = await onReload(base)
       if (saved) {
         restoreSaved(saved)
         setConflict(false)
         setError('')
-        setDiscardCount(count => count + 1)
+        setReloadCount(count => count + 1)
       }
     } catch {
-      setError('Could not reopen the saved sheet. Your draft is still visible.')
+      setError('Could not reopen the saved sheet. Your edits are still here.')
     } finally {
       setSaving(false)
     }
   }
 
   const playDraft = draftPlay ?? emptyPlay()
+  // Cleanup and Rest must preview the same revision that confirmation will change.
+  async function beforeReview() {
+    return await flushBuildRef.current?.(true) ? latestBase.current : undefined
+  }
   async function finish(apply: SessionChange) {
-    if (saving) return
+    if (saving || !await flushBuildRef.current?.(true)) throw new Error('Finish the highlighted fields first.')
     setSaving(true)
     try {
-      const next = apply(sheet, playDraft)
-      const updated = await onFinish(base, apply)
-      const savedSheet = updated.sheet ?? emptySheet()
-      setBase(updated)
-      setOriginal(savedSheet)
-      setSheet(sheet === original || sameReferenceData(savedSheet, next.sheet) ? savedSheet : next.sheet)
-      setDraftPlay(draftPlay === base.play || sameReferenceData(updated.play, next.play) ? updated.play : next.play)
+      restoreSaved(await onFinish(latestBase.current, apply))
     } catch (failure) {
       reportSaveError(failure, 'Could not finish the session.')
       throw failure
@@ -706,18 +740,14 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
           {!enemy && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
             blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
         <SkillFields skill={skill} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
-          dirty={dirty} editIndependent={id => {
-            const destination = path + '/independent/' + id + '/build'
-            if (dirty) { if (formRef.current?.reportValidity()) void save(destination) }
-            else onNavigate(destination)
-          }}
+          editIndependent={id => onNavigate(path + '/independent/' + id + '/build')}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
           onRemove={async () => {
             const attached = attachments(coreReference, skills, skill)
             const detail = skill.function === 'Independent' ? ' Its subordinate build and play data will also be removed.' : ''
             const also = attached.length ? ' Also removes ' + attached.map(s => s.name).join(', ') + '.' : ''
-            if (!await confirmAction('Remove Skill', `Remove ${skill.name.trim() || 'this unnamed Skill'} from the sheet?${detail}${also} Saving applies this removal.`)) return
+            if (!await confirmAction('Remove Skill', `Remove ${skill.name.trim() || 'this unnamed Skill'} from the sheet?${detail}${also}`)) return
             focusAfterRemoval(names.sort(visibleSkills.filter(contains)), skill.id, 'skill', headingId)
             updateSkills(skills.filter(s => s !== skill && !attached.includes(s)))
           }}
@@ -743,7 +773,17 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
 
   const editor = (
     <TagLibrariesContext.Provider value={{ bindings, focusNewTag: id => { newEntry.current = 'build-tag-' + id } }}>
-    <form ref={formRef} className="sheet-form" data-focused-entry={focusedKind || undefined} aria-busy={saving} onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (dirty) void save() }} onInvalid={(event) => {
+    <form ref={formRef} className="sheet-form" data-focused-entry={focusedKind || undefined} aria-busy={saving} data-save-pending={dirty || undefined}
+      onChangeCapture={event => {
+        const field = event.target
+        typing.current = field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')
+        if (!conflict) setError('')
+      }}
+      onBlurCapture={() => {
+        if (typing.current) void flushBuildRef.current?.()
+        typing.current = false
+      }}
+      onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void flushBuildRef.current?.(true) }} onInvalid={(event) => {
       let details = (event.target as HTMLElement).closest('details')
       while (details) {
         details.open = true
@@ -755,12 +795,11 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
           ['character:profile', 'enemy', 'art', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
         cleanup: !enemy && (!independent || marks.length > 0) && <><section className="panel sheet-fields" aria-labelledby="build-session">
           <header className="ledger-head"><h2 id="build-session">Improvements</h2>
-            {!independent && <CleanupButton action="session" play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
+            {!independent && <CleanupButton action="session" beforeReview={beforeReview} play={playDraft} sheet={sheet} revision={base.revision} onApply={finish} />}
           </header>
           {marks.length ? marks.map(mark => <p key={mark.key}>{mark.label} · Pending</p>) : <p className="sheet-note">No pending marks.</p>}
         </section>
-          {!independent && !focusedKind && <Downtime onTrain={finish} name={base.name} sheet={original} play={base.play ?? emptyPlay()}
-            revision={base.revision} onChange={async (change, revision) => {
+          {!independent && !focusedKind && <Downtime beforeReview={beforeReview} sheet={original} onChange={async (change, revision) => {
               if (revision !== base.revision) throw new Error('This sheet changed. Review downtime again.')
               await finish((sheet, play) => ({sheet, play:change(play)}))
             }} />}
@@ -858,18 +897,18 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
         </section>,
         }} />
       </fieldset>
-      <div className="backup-actions build-savebar">{error && <p role="alert" className="notice">{error}</p>}<small role="status">{dirty ? 'Unsaved changes' : 'Saved on this device'}</small>
-        <button className="primary-button" disabled={!dirty || saving || conflict}>{saving ? 'Saving…' : 'Save Sheet'}</button>
-        {(entryId || dirty || conflict) && <button type="button" className="secondary-button" disabled={saving} onClick={discard}>
-          {entryId ? 'Cancel' : 'Discard Draft'}
-        </button>}
-      </div>
+      {(entryId || error) && <div className="backup-actions build-savebar">
+        {error && <p role="alert" className="notice">{error}</p>}
+        {conflict && <button type="button" className="secondary-button" onClick={reloadSaved}>Reload Saved Sheet</button>}
+        {error && !conflict && <button type="button" className="secondary-button" onClick={() => void flushBuildRef.current?.(true)}>Retry</button>}
+        {entryId && <button type="button" className="secondary-button" onClick={() => onNavigate(doneHref)}>Done</button>}
+      </div>}
     </form>
     </TagLibrariesContext.Provider>
   )
   const content = !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
-    onIdentity={editIdentity} enemyAction={enemyAction} onEndScene={finish}
+    onIdentity={editIdentity} enemyAction={enemyAction} onEndScene={finish} beforeReview={beforeReview}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>
-  return <NumberDraftReset.Provider value={discardCount}>{content}</NumberDraftReset.Provider>
+  return <NumberDraftReset.Provider value={reloadCount}>{content}</NumberDraftReset.Provider>
 }

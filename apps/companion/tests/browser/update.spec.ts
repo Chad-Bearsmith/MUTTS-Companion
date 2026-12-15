@@ -1,3 +1,4 @@
+import { waitForBuildSave } from './sheet-actions'
 import { createServer } from 'node:http'
 import { readFile, readdir } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
@@ -74,6 +75,7 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await editor.goto(savedUrl)
     await editor.getByRole('link', { name: 'Build', exact: true }).click()
     const healthPoints = editor.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })
+    await editor.getByRole('button', { name: 'Add Skill', exact: true }).click()
     await healthPoints.fill('18')
 
     const oldWorker = context.serviceWorkers()[0]
@@ -91,10 +93,10 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')
     await oldPlayTab.getByRole('link', { name: 'Build', exact: true }).click()
-    await expect(oldPlayTab.getByRole('button', { name: 'Save Sheet', exact: true })).toBeDisabled()
+    await waitForBuildSave(oldPlayTab)
     await oldPlayTab.close()
 
-    await editor.getByRole('button', { name: 'Save Sheet' }).click()
+    await editor.getByLabel('Skill Name', { exact: true }).fill('Scout')
     await expect(editor.getByRole('heading', { name: 'Ilex', exact: true })).toBeVisible()
     await expect(editor.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')

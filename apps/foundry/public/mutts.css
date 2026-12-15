@@ -158,7 +158,3 @@ dialog.mutts-prompt .mutts-roll-targets .prompt-row span {font-size:12px;color:v
 .mutts-environment .detail-footer {
   padding-inline:24px;
 }
-
-dialog.mutts-prompt .training-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
-dialog.mutts-prompt .training-stats div {display:grid;gap:5px;padding:9px;border-radius:6px;border:1px solid var(--line);background:var(--panel)}
-dialog.mutts-prompt .training-stats strong {font:700 19px system-ui}

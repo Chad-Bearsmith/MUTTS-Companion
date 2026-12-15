@@ -145,7 +145,7 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, temporary = false, enemyAction }: {
+export function PlaySheet({ transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, beforeReview, temporary = false, enemyAction }: {
   path?: string
   screen?: string
   children?: ReactNode
@@ -154,6 +154,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   transfer?: Transfer
   enemyAction?: ReactNode
   heading?: string
+  beforeReview?: () => Promise<Character | undefined>
   onEndScene?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
@@ -373,7 +374,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
           <p>{enemy
             ? `${sheet.enemyProfile?.tier ?? 'Basic'} ${sheet.enemyProfile?.threat ?? 'Foe'}`
             : sheet.creationPackage}</p>
-          {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" play={play} sheet={sheet} revision={character.revision}
+          {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" beforeReview={beforeReview} play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
       </IdentityEditor>

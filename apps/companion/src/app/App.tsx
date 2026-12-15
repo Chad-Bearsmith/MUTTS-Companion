@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { saveTransfer } from '../storage/transfer'
 import type { SheetIdentity } from '../storage/characters'
 import { AppearanceControl } from './AppearanceControl'
@@ -46,6 +47,7 @@ export function App() {
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [sheetDirty, setSheetDirty] = useState(false)
+  const flushBuildRef = useRef<null | ((leaving?: boolean) => Promise<boolean>)>(null)
   const draftPending = useRef(false)
   const pendingSaves = useRef(0)
   const onDirtyChange = useCallback((dirty: boolean) => {
@@ -54,7 +56,7 @@ export function App() {
   }, [])
   const updateBlockReason = useCallback(() => {
     if (pendingSaves.current) return 'A save is in progress. Try again once it finishes.'
-    if (draftPending.current) return 'Save or discard your draft before updating.'
+    if (draftPending.current) return 'Finish the pending changes before updating.'
     return null
   }, [])
   useEffect(() => {
@@ -64,7 +66,7 @@ export function App() {
     window.addEventListener('beforeunload', protectWrite)
     return () => window.removeEventListener('beforeunload', protectWrite)
   }, [])
-  const currentRoute = useCompanionRoute(draftPending)
+  const currentRoute = useCompanionRoute(draftPending, flushBuildRef)
   const [pageHash, query] = currentRoute.hash.split('?')
   const params = new URLSearchParams(query)
   const srd = /^#\/srd(?:\/[a-z0-9-]+){0,2}$/.test(pageHash)
@@ -208,13 +210,9 @@ export function App() {
     }
   }
 
-  async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState, destination?: string) {
+  async function save(record: Character, name: string, sheet: CharacterSheet, play?: PlayState) {
     const saved = await trackSave(() => saveCharacter(record, name, sheet, play))
     updateLibrary([saved])
-    onDirtyChange(false)
-    if (destination) navigate(destination)
-    else if (entryId) navigate(currentRoute.editFrom?.hash ?? sheetPath + '/build')
-    else if (independent && currentRoute.editFrom?.hash === parentPath) navigate(parentPath)
     return saved
   }
 
@@ -225,20 +223,20 @@ export function App() {
     return updated
   }
 
-  async function discardBuild(record: Character) {
+  async function reloadBuild(record: Character) {
     const saved = await getCharacter(record.id)
-    onDirtyChange(false)
+    // Unmount a deleted sheet before routing so its conflict guard cannot veto recovery.
     if (!saved) {
-      setCharacters(current => current?.filter(sheet => sheet.id !== record.id) ?? [])
+      flushSync(() => setCharacters(current => current?.filter(sheet => sheet.id !== record.id) ?? []))
       navigate(libraryHref(record.sheet?.sheetType))
       return
     }
-    updateLibrary([saved])
     if (independentId && isIndependentRoute && !saved.sheet?.skills.some(skill => skill.id === independentId && skill.function === 'Independent')) {
+      flushSync(() => updateLibrary([saved]))
       navigate(characterPath)
-    } else if (entryId) {
-      navigate(currentRoute.editFrom?.hash ?? sheetPath + '/build')
+      return
     }
+    updateLibrary([saved])
     return saved
   }
 
@@ -313,7 +311,8 @@ export function App() {
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
               <BuildSheet enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onIdentity={editIdentity} onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
-                onDiscard={discardBuild} onNavigate={navigate} />
+                flushBuildRef={flushBuildRef} doneHref={currentRoute.editFrom?.hash ?? sheetPath + '/build'}
+                onReload={reloadBuild} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
           ) : (
             <>

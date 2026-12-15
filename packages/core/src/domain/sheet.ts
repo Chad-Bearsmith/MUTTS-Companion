@@ -2,6 +2,8 @@ import type { SavedLayoutValue } from './sheet-layout.ts'
 import type { CreationPackage, EnemyProfile, SheetType } from './sheet-type.ts'
 
 export const skillFunctions = ['Action', 'Reaction', 'Passive', 'Independent', 'Expertise'] as const
+// SRD 34 · Function bindings for Boost, Hinder, Fortune and Misfortune.
+export const modifierFunctions = ['Action', 'Reaction', 'Expertise', 'Universal'] as const
 export type SkillFunction = typeof skillFunctions[number]
 
 export const tagCategories = [
