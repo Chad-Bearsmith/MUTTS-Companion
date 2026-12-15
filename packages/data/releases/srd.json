@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 34,
-  "rulesRevision": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
+  "edition": 35,
+  "rulesRevision": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
   "chapters": [
     {
       "id": "introduction",
@@ -43,7 +43,7 @@
       "id": "skill-advancement",
       "title": "Skill Advancement",
       "parent": "skill-rules",
-      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\nSkills can also be marked for Improvement through Training a Skill, see below.\n\nA Skill can only be marked and improved once per session.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill.\n\nA Skill can only be Upgraded when it is Improved.\n\n**Whenever you Upgrade a Skill choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving & Upgrading a Passive Skill:\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill.\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement. As always, a Skill can only be marked and improved once per session. You can’t Train a Skill that has already been marked for Improvement through rolling Doubles (a Critical) in the same session. You may train any number of Skills in this way, by spending the Training Cost for each Skill. This is the only way to mark and improve [Passive] Skills.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
+      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\n• A Skill can only be marked for Improvement once per session.\n\n• Skills can also be marked for Improvement through Training a Skill, see below.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill. (A Skill can only be Upgraded when it is Improved.)\n\n**Whenever you Upgrade a Skill choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving [Universal] Skills:\n\nWhenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must choose which to Improve before rolling.\n\n### Improving & Upgrading Passive Skills:\n\n[Passive] Skills can only be marked for Improvement through Training a Skill, see below.\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill. (For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement.\n> • You can’t Train a Skill that has already been marked for Improvement that session.\n> • You may Train any number of Skills per session by spending the Training Cost for each Skill.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
     },
     {
       "id": "example-skills",
@@ -1232,56 +1232,98 @@
     }
   },
   "changelog": {
-    "from": "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
-    "to": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
+    "from": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
+    "to": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
     "changes": [
       {
         "kind": "chapter",
         "id": "skill-advancement",
         "title": "Skill Advancement",
-        "section": "Training Skills & Extended Downtime:",
-        "summary": "Removed “Normally, Training a Skill can only be done at the end of a session. However, during an Extended Downtime you may be allowed to Train Skills as an…”",
-        "before": "Normally, Training a Skill can only be done at the end of a session. However, during an Extended Downtime you may be allowed to Train Skills as an Extended Downtime Activity. You still have to pay the Training Cost as usual. See Scenes & Downtime.\n\nDuring an Extended Downtime, a Skill may be Trained any number of times, ignoring the normal once per session limitation. Roll for Skill Improvement immediately after each Training, before determining any additional Training.\n\nExtended Downtime Activities to Train a Skill:\n\n1 Downtime Activity for Skills with less than 100 Build Points.\n\n2 Downtime Activities for Skills with 100-149 Build Points.\n\n10 Downtime Activities for Skills with 150-199 Build Points.\n\nAnd so on, with the time continuing to increase by x5 every 50 Build Points."
+        "section": "Skill Improvement",
+        "summary": "Updated Formatting.",
+        "after": "A Skill can only be marked for Improvement once per session."
       },
       {
         "kind": "chapter",
-        "id": "scenes-downtime",
-        "title": "Scenes & Downtime",
-        "section": "Extended Downtime",
-        "summary": "Removed “Sometimes downtime lasts more than a few scenes, or there are long breaks within the narrative between sessions or Active Scenes. An Extended Downtime is…”",
-        "before": "Sometimes downtime lasts more than a few scenes, or there are long breaks within the narrative between sessions or Active Scenes. An Extended Downtime is any downtime that lasts more than a few Intervals.\n\nDuring an Extended Downtime, players may engage in any number of Downtime Activities up to the number of Downtime Scenes that occur during those Intervals of Extended Downtime. Additionally, a GM may allow their players to engage in special Extended Downtime Activities."
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Skill Improvement",
+        "summary": "Updated Formatting.",
+        "before": "A Skill can only be marked and improved once per session."
       },
       {
         "kind": "chapter",
-        "id": "scenes-downtime",
-        "title": "Scenes & Downtime",
-        "section": "Extended Downtime Activities:",
-        "summary": "Removed “Training a Skill (see Skill Advancement) — Downtime Activities dependent on Skill.”",
-        "before": "Training a Skill (see Skill Advancement) — Downtime Activities dependent on Skill.\n\nEndeavor (see Wealth & Rewards) — 10 Downtime Activities."
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Updated Formatting.",
+        "before": "Whenever you Improve a Skill, you may also Upgrade that Skill.",
+        "after": "Whenever you Improve a Skill, you may also Upgrade that Skill. (A Skill can only be Upgraded when it is Improved.)"
       },
       {
         "kind": "chapter",
-        "id": "wealth-rewards",
-        "title": "Wealth & Rewards",
-        "section": "Endeavoring",
-        "summary": "Removed “During Extended Downtime, characters may use their [Expertise] Skills to gather Wealth ¤. See Scenes & Downtime.”",
-        "before": "During Extended Downtime, characters may use their [Expertise] Skills to gather Wealth ¤. See Scenes & Downtime.\n\nA character may spend 10 Downtime Activities to Endeavor during Extended Downtime.\n\nA character may Endeavor as many times as they are able during Extended Downtime.\n\nAs always, a GM should apply Difficulty Modifiers based on the circumstances.\n\nWhenever you Endeavor, roll one of your relevant [Expertise] Skills:\n\nSuccess: Gain Wealth ¤ equal to your Degrees of Success.\n\nCritical Success: Gain Wealth ¤ equal to your Degrees of Success ×2.\n\nFailure: Don’t gain any Wealth ¤.\n\nCritical Failure: Don’t gain any Wealth ¤. Suffer a narrative complication or Disadvantage on your next attempt to Endeavor during this Extended Downtime."
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Updated Formatting.",
+        "before": "A Skill can only be Upgraded when it is Improved."
       },
       {
-        "kind": "tag",
-        "id": "bane.hinder-x-function",
-        "title": "[Hinder X]",
-        "summary": "Added “Passive] or [” after “Success/5. (X can’t be [”",
-        "before": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
-        "after": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent])."
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Improving [Universal] Skills:",
+        "summary": "Added “Whenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must…”",
+        "after": "Whenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must choose which to Improve before rolling."
       },
       {
-        "kind": "tag",
-        "id": "boon.boost-x-function",
-        "title": "[Boost X]",
-        "summary": "Added “Passive] or [” after “Success/5. (X can’t be [”",
-        "before": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Independent]).",
-        "after": "This Skill applies Boost (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent])."
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Improving & Upgrading Passive Skills:",
+        "summary": "Updated Formatting.",
+        "after": "[Passive] Skills can only be marked for Improvement through Training a Skill, see below.\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Training a Skill:",
+        "summary": "Added “(For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)” after “Build Points of the Skill.”",
+        "before": "Determine Build Points: Determine the Build Points of the Skill.",
+        "after": "Determine Build Points: Determine the Build Points of the Skill. (For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)"
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Training a Skill:",
+        "summary": "Updated Formatting.",
+        "before": "As always, a Skill can only be marked and improved once per session.\n\nYou can’t Train a Skill that has already been marked for Improvement through rolling Doubles (a Critical) in the same session.\n\nYou may train any number of Skills in this way, by spending the Training Cost for each Skill.\n\nThis is the only way to mark and improve [Passive] Skills."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Training a Skill:",
+        "summary": "Updated Formatting.",
+        "after": "You can’t Train a Skill that has already been marked for Improvement that session."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Training a Skill:",
+        "summary": "Updated Formatting.",
+        "after": "You may Train any number of Skills per session by spending the Training Cost for each Skill."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Improving & Upgrading a Passive Skill:",
+        "summary": "Updated Formatting.",
+        "before": "When rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude."
       }
     ]
   },
@@ -1318,7 +1360,8 @@
     "sha256:067482e663b074b6053781497088eb10604719fd5ddee53d6875ff3c65904a76",
     "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
     "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
-    "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101"
+    "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
+    "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8"
   ],
-  "automationReviewed": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8"
+  "automationReviewed": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d"
 }
