@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 35,
-  "rulesRevision": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
+  "edition": 36,
+  "rulesRevision": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
   "chapters": [
     {
       "id": "introduction",
@@ -85,7 +85,7 @@
       "id": "damage-defeat",
       "parent": "combat-rules",
       "title": "Damage & Defeat",
-      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold. Your Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may resume your turn as usual. If you haven’t already rolled your Stamina Skill to determine Action Points during that turn, you may do so.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success. You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat. You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\nWhenever you Rest, immediately reduce all Fatigue applied to you to 0 (before making any rolls).\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat. And they can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene. See Scenes & Downtime.\n\n**• Restricted [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill with Restriction Tags limiting its activity is also able to reduce their Damage Value to 0 at the end of any non-combat scene, but only with consideration of those limitations. See Scenes & Downtime.\n\n**• [Recover] Skills:** [Recover] Skills are able to reduce Damage Values to 0, if given enough time. You may allow a character with a [Recover] Skill to reduce the Damage Value of all eligible targets of that Skill to 0 as a Downtime Activity.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill.\n\n**• Restricted [Recover] Skills:** [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time and consideration of those limitations. You may allow a character with a [Recover] Skill to reduce the Damage Value of one (or more) eligible target(s) of that Skill to 0 as a Downtime Activity, but only with consideration of those limitations.\n\n> • The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags."
+      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold. Your Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may resume your turn as usual. If you haven’t already rolled your Stamina Skill to determine Action Points during that turn, you may do so.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success. You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat. You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\nWhenever you Rest, immediately reduce all Fatigue applied to you to 0 (before making any rolls).\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat, and can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene.\n**• [Recover] and [Bolster] [Regenerate] Skills:** You may allow a character with either of these Skills to reduce the Damage Values of all eligible targets of that Skill to 0 as a Downtime Activity. See Scenes & Downtime.\n\nYou should consider any limitations imposed by Restriction Tags when determining the extent to which Damage Values can be reduced."
     },
     {
       "id": "enemy-rules",
@@ -1232,98 +1232,77 @@
     }
   },
   "changelog": {
-    "from": "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
-    "to": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
+    "from": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
+    "to": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
     "changes": [
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Skill Improvement",
-        "summary": "Updated Formatting.",
-        "after": "A Skill can only be marked for Improvement once per session."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Added “, and can be just as effective outside of combat” after “fundamental for recovering during combat”",
+        "before": "Skills that reduce Damage Values are fundamental for recovering during combat.",
+        "after": "Skills that reduce Damage Values are fundamental for recovering during combat, and can be just as effective outside of combat."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Skill Improvement",
-        "summary": "Updated Formatting.",
-        "before": "A Skill can only be marked and improved once per session."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Removed “And they can be just as effective outside of combat.”",
+        "before": "And they can be just as effective outside of combat."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Upgrading a Skill:",
-        "summary": "Updated Formatting.",
-        "before": "Whenever you Improve a Skill, you may also Upgrade that Skill.",
-        "after": "Whenever you Improve a Skill, you may also Upgrade that Skill. (A Skill can only be Upgraded when it is Improved.)"
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Removed the cross-reference “See Scenes & Downtime.”",
+        "editorial": true,
+        "before": "[Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene. See Scenes & Downtime.",
+        "after": "[Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Upgrading a Skill:",
-        "summary": "Updated Formatting.",
-        "before": "A Skill can only be Upgraded when it is Improved."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Text edited.",
+        "before": "Restricted [Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill with Restriction Tags limiting its activity is also able to reduce their Damage Value to 0 at the end of any non-combat scene, but only with consideration of those limitations.",
+        "after": "[Recover] and [Bolster] [Regenerate] Skills: You may allow a character with either of these Skills to reduce the Damage Values of all eligible targets of that Skill to 0 as a Downtime Activity."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Improving [Universal] Skills:",
-        "summary": "Added “Whenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must…”",
-        "after": "Whenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must choose which to Improve before rolling."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Text edited.",
+        "before": "[Recover] Skills: [Recover] Skills are able to reduce Damage Values to 0, if given enough time. You may allow a character with a [Recover] Skill to reduce the Damage Value of all eligible targets of that Skill to 0 as a Downtime Activity.",
+        "after": "You should consider any limitations imposed by Restriction Tags when determining the extent to which Damage Values can be reduced."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Improving & Upgrading Passive Skills:",
-        "summary": "Updated Formatting.",
-        "after": "[Passive] Skills can only be marked for Improvement through Training a Skill, see below.\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Removed “The same is true for a character with a [Bolster] [Regenerate] Skill.”",
+        "before": "The same is true for a character with a [Bolster] [Regenerate] Skill."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Training a Skill:",
-        "summary": "Added “(For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)” after “Build Points of the Skill.”",
-        "before": "Determine Build Points: Determine the Build Points of the Skill.",
-        "after": "Determine Build Points: Determine the Build Points of the Skill. (For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)"
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Removed “Restricted [Recover] Skills: [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time…”",
+        "before": "Restricted [Recover] Skills: [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time and consideration of those limitations. You may allow a character with a [Recover] Skill to reduce the Damage Value of one (or more) eligible target(s) of that Skill to 0 as a Downtime Activity, but only with consideration of those limitations."
       },
       {
         "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Training a Skill:",
-        "summary": "Updated Formatting.",
-        "before": "As always, a Skill can only be marked and improved once per session.\n\nYou can’t Train a Skill that has already been marked for Improvement through rolling Doubles (a Critical) in the same session.\n\nYou may train any number of Skills in this way, by spending the Training Cost for each Skill.\n\nThis is the only way to mark and improve [Passive] Skills."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Training a Skill:",
-        "summary": "Updated Formatting.",
-        "after": "You can’t Train a Skill that has already been marked for Improvement that session."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Training a Skill:",
-        "summary": "Updated Formatting.",
-        "after": "You may Train any number of Skills per session by spending the Training Cost for each Skill."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-advancement",
-        "title": "Skill Advancement",
-        "section": "Improving & Upgrading a Passive Skill:",
-        "summary": "Updated Formatting.",
-        "before": "When rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude."
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Using Recovery Skills - Outside of Combat",
+        "summary": "Removed “The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags.”",
+        "before": "The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags."
       }
     ]
   },
@@ -1361,7 +1340,8 @@
     "sha256:6bc1978541bae2c63db73c137120699dba4e03b182e29c50cb75e33897c0fe09",
     "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
     "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
-    "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8"
+    "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
+    "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d"
   ],
-  "automationReviewed": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d"
+  "automationReviewed": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee"
 }
