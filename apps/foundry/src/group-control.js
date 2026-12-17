@@ -1,24 +1,60 @@
 import { button } from './controls.js'
 
-function groupButton(id,open){
-  const control=button('',open)
-  control.id=id
-  control.className='mutts-group-control icon fa-solid fa-users'
-  control.setAttribute('aria-label','Group Skill Roll')
-  control.dataset.tooltip='Group Skill Roll'
-  control.dataset.tooltipDirection='RIGHT'
-  control.addEventListener('click',event=>event.stopPropagation())
-  return control
-}
+export function registerGroupControl(hooks, game, open) {
+  let bar, control, resize, changes
 
-export function installGroupControl(players,user,carolingian,open){
-  document.getElementById('mutts-group-tab')?.remove()
-  if(!players)return
-  if(!user.isGM){players.querySelector('#mutts-group-roll')?.remove();return}
-  const row=players.querySelector('#players-active .player[data-user-id="'+user.id+'"]')
-  if(!row)return
-  if(!row.querySelector('#mutts-group-roll'))row.append(groupButton('mutts-group-roll',open))
-  // A sibling stays outside Carolingian's clipped avatar strip. Hovering the
-  // shortcut itself must not expand the strip and move the button mid-click.
-  if(carolingian)players.after(groupButton('mutts-group-tab',open))
+  function position() {
+    if (!control) return
+    const bounds = bar.getBoundingClientRect()
+    const size = control.offsetWidth
+    const gap = 10
+    const left = Math.max(0, bounds.left - size - gap)
+    // Center on two-row bars and stay on screen when Carolingian slides the bar down.
+    const bottom = Math.min(bounds.bottom, globalThis.innerHeight)
+    let top = bottom - (Math.max(bounds.height, size) + size) / 2
+    const players = document.getElementById('players-active')?.getBoundingClientRect()
+    if (players && players.right > left && players.top < top + size && players.bottom > top) {
+      top = players.top - size - gap
+    }
+    control.style.left = left + 'px'
+    control.style.top = Math.max(0, top) + 'px'
+  }
+
+  function remove() {
+    resize?.disconnect()
+    changes?.disconnect()
+    bar?.removeEventListener('transitionend', position)
+    control?.remove()
+    control = bar = undefined
+  }
+
+  function mount() {
+    const root = document.getElementById('interface')
+    const hotbar = document.getElementById('hotbar')
+    if (!game.user?.isGM || !root || !hotbar) return remove()
+    if (bar === hotbar && control?.isConnected) return position()
+    remove()
+    bar = hotbar
+    control = button('', open)
+    control.id = 'mutts-group-roll'
+    control.className = 'mutts-group-control ui-control icon fa-solid fa-users'
+    control.setAttribute('aria-label', 'Group Skill Roll')
+    control.dataset.tooltip = 'Group Skill Roll'
+    control.dataset.tooltipDirection = 'UP'
+    // Keep the shortcut outside the hotbar's fade, clipping and auto-hide rules.
+    root.append(control)
+    resize = new globalThis.ResizeObserver(position)
+    resize.observe(root)
+    resize.observe(bar)
+    resize.observe(control)
+    changes = new globalThis.MutationObserver(position)
+    changes.observe(bar, { attributes: true, attributeFilter: ['class', 'style'] })
+    bar.addEventListener('transitionend', position)
+    position()
+  }
+
+  hooks.on('renderHotbar', mount)
+  hooks.once('ready', mount)
+  hooks.on('closeHotbar', remove)
+  hooks.on('renderPlayers', position)
 }
