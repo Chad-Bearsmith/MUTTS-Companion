@@ -120,8 +120,37 @@ dialog.mutts-prompt .mutts-recipient-list small {margin-inline-start:auto}
 .mutts-chat .mc-reactions input{width:100%;text-align:center}
 .mutts-chat .mc-offset{position:absolute;right:.35rem;bottom:.35rem;pointer-events:none;opacity:.8;font-variant-numeric:tabular-nums}
 
-/* Foundry changes the strip's writing mode. Keep the action first even if a theme prepends a toggle. */
-#message-modes #mutts-group-roll {order:-1}
+/* Keep the GM's name flexible and the shortcut within the native row height. */
+#players .player:has(> #mutts-group-roll) {flex-wrap:nowrap;align-items:center}
+#players .player:has(> #mutts-group-roll) .player-name {min-width:0;flex:1 1 auto}
+#players button#mutts-group-roll {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:24px;height:20px;min-width:0;min-height:0;margin:0;padding:0;
+  border:1px solid transparent;border-radius:4px;box-shadow:none;
+  color:var(--button-text-color,inherit);font-size:14px;background:transparent;line-height:1;cursor:pointer;
+}
+#players.crlngn-ui button#mutts-group-roll {height:24px;margin-right:2px}
+#mutts-group-tab {display:none}
+@supports (position-anchor: --mutts-gm) {
+  #players.crlngn-ui.minimized #players-active {anchor-name:--mutts-list}
+  #players.crlngn-ui.minimized .player:has(> #mutts-group-roll) {anchor-name:--mutts-gm}
+  /* Leave the gap beside the collapsed list clear so approaching the tab
+     from the right doesn't cause the list to expand under the pointer. */
+  #players.crlngn-ui.minimized:has(#mutts-group-roll):not(:hover) {pointer-events:none !important}
+  #players.crlngn-ui.minimized:not(:hover) #mutts-group-roll {display:none !important}
+  #players.crlngn-ui.minimized:not(:hover,.hidden-ui) + #mutts-group-tab {
+    position:absolute;left:anchor(--mutts-list right);top:anchor(--mutts-gm center);translate:0 -50%;
+    position-visibility:anchors-visible;display:flex;align-items:center;justify-content:center;
+    pointer-events:auto;width:26px;height:26px;min-height:0;margin:0;padding:0;
+    border:1px solid #ffffff30;border-radius:0 5px 5px 0;box-shadow:none;
+    font-size:14px;background:var(--background-color,#17171e);color:var(--button-text-color,#e3e3e9);
+  }
+}
+#players button#mutts-group-roll:is(:hover,:focus-visible),
+#players.crlngn-ui + #mutts-group-tab:is(:hover,:focus-visible) {
+  box-shadow:inset 0 0 0 20px color-mix(in srgb,currentColor 15%,transparent);
+  border-color:color-mix(in srgb,currentColor 40%,transparent);
+}
 .mutts-desk .heading [data-assist] {margin-inline-start:auto}
 :is(.mutts-chat,.mutts-prompt) .group-contributions {display:grid;gap:6px}
 :is(.mutts-chat,.mutts-prompt) .group-person {display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--mc-chip,var(--panel));padding:6px 8px;border-radius:5px;overflow-wrap:anywhere}

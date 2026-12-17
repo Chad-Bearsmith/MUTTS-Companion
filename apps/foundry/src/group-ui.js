@@ -1,3 +1,4 @@
+import { installGroupControl } from './group-control.js'
 import { button, choose, el, field, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 import { characters, contributions, participate, registerParticipation, titleOf } from './group-roll.js'
 import { canManage, canRoll, groupCheck } from './group-check.js'
@@ -170,24 +171,13 @@ function groupCard(message,state) {
   return card
 }
 
-function installControl(){
-  if(!globalThis.game.user.isGM || document.getElementById('mutts-group-roll'))return
-  const modes=document.getElementById('message-modes')
-  if(!modes)return
-  const control=button('',()=>createRoll())
-  control.id='mutts-group-roll'
-  control.className='ui-control icon fa-solid fa-users'
-  control.setAttribute('aria-label','Group Skill Roll')
-  control.dataset.tooltip='Group Skill Roll'
-  modes.prepend(control)
-}
-
 export function registerGroupRolls() {
   const {game,Hooks}=globalThis
   registerParticipation()
-  Hooks.on('renderChatLog',installControl)
-  Hooks.on('renderChatInput',installControl)
-  Hooks.once('ready',installControl)
+  const installControl=players=>installGroupControl(players,game.user,game.modules.get('crlngn-ui')?.active,()=>createRoll())
+  Hooks.on('renderPlayers',(_app,element)=>installControl(element))
+  Hooks.once('ready',()=>installControl(globalThis.ui.players.element))
+  Hooks.on('closePlayers',()=>document.getElementById('mutts-group-tab')?.remove())
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const state=message.getFlag('mutts','groupRoll')
     if(!state || !message.author?.isGM || !message.visible || !message.isContentVisible)return

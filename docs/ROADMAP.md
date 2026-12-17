@@ -31,7 +31,7 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 
 * **3.1 — Consistency.** Both Delayed N X records now allow only Action and Reaction Skills. Bound Tags participate in modifier matching. If a caster leaves combat, the table can release a delayed roll or apply a scheduled condition at the agreed time. Interpose can merge unresolved targets. Both editors flag contradictory conditions. Companion lets the affected participant choose between tied Compel or Controlled sources.
 * **4 — Retired in SRD edition 34.** Training remains available at End Session.
-* **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls in the chat controls. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
+* **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls beside their name in the player list. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
 Companion [v.142] and Foundry 0.15.162 follow edition 35. Health and Stamina share a single Improvement opportunity. Training uses their combined investment. End Session requires a choice of one Universal Skill before the roll. Passive Skills are marked through Training.
 
