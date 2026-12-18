@@ -30,8 +30,8 @@
     <small data-build-status role="status">{{#unless creationComplete}}{{#if over}}{{over}} BP over budget{{/if}}{{/unless}}</small>
   </section>
   <details class="detail-card build-description">
-    <summary>Description</summary>
-    <textarea aria-label="Description" data-identity-field="description"></textarea>
+    <summary>Description &amp; Notes</summary>
+    <textarea aria-label="Description &amp; Notes" data-identity-field="description"></textarea>
   </details>
   <section class="build-universals"><div class="build-cap"><h3>Universal Skills</h3></div>
     {{#each skills}}<div class="build-universal">{{> mutts-improvement}}<b><i data-icon="{{icon}}"></i>{{name}}</b><label>BP<input aria-label="{{name}} BP" data-build-path="{{path}}" type="number" step="1" min="0" value="{{bp}}" {{#unless ../editable}}disabled{{/unless}}></label><div class="build-stat"><strong>{{total}}</strong> Skill Total<small>Base {{base}}</small></div></div>{{/each}}
