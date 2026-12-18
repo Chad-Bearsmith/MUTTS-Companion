@@ -427,8 +427,8 @@ function BuildDescription({ value, onChange }: { value: string; onChange: (text:
   }, [])
 
   return <details className="panel build-description">
-    <summary>Description</summary>
-    <textarea ref={field} aria-label="Description" value={value} onChange={event => onChange(event.currentTarget.value)} />
+    <summary>Description &amp; Notes</summary>
+    <textarea ref={field} aria-label="Description & Notes" value={value} onChange={event => onChange(event.currentTarget.value)} />
   </details>
 }
 
