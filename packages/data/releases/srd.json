@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 36,
-  "rulesRevision": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
+  "edition": 37,
+  "rulesRevision": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
   "chapters": [
     {
       "id": "introduction",
@@ -1191,6 +1191,75 @@
         "ruleText": "This Skill applies Hinder (X specified Function Tag) with a Magnitude equal to your Final Degrees of Success/5. (X can’t be [Passive] or [Independent]).",
         "section": "Bane Tags"
       }
+    },
+    "effect.remove": {
+      "file": "tags/effect.json",
+      "definition": {
+        "id": "effect.remove",
+        "label": "Remove",
+        "category": "Effect",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Action",
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 20,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "This Skill reduces the Magnitude of up to one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it.",
+        "section": "Effect Tags"
+      }
+    },
+    "effect.remove-bane": {
+      "file": "tags/effect.json",
+      "definition": {
+        "id": "effect.remove-bane",
+        "label": "Remove Bane",
+        "category": "Effect",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Action",
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "This Skill reduces the Magnitude of up to one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it.",
+        "section": "Effect Tags"
+      }
+    },
+    "effect.remove-boon": {
+      "file": "tags/effect.json",
+      "definition": {
+        "id": "effect.remove-boon",
+        "label": "Remove Boon",
+        "category": "Effect",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Action",
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "This Skill reduces the Magnitude of up to one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it.",
+        "section": "Effect Tags"
+      }
     }
   },
   "conditions": {
@@ -1232,77 +1301,32 @@
     }
   },
   "changelog": {
-    "from": "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
-    "to": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
+    "from": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
+    "to": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Added “, and can be just as effective outside of combat” after “fundamental for recovering during combat”",
-        "before": "Skills that reduce Damage Values are fundamental for recovering during combat.",
-        "after": "Skills that reduce Damage Values are fundamental for recovering during combat, and can be just as effective outside of combat."
+        "kind": "tag",
+        "id": "effect.remove",
+        "title": "[Remove]",
+        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
+        "before": "This Skill reduces the Magnitude of one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it.",
+        "after": "This Skill reduces the Magnitude of up to one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it."
       },
       {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Removed “And they can be just as effective outside of combat.”",
-        "before": "And they can be just as effective outside of combat."
+        "kind": "tag",
+        "id": "effect.remove-bane",
+        "title": "[Remove Bane]",
+        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
+        "before": "This Skill reduces the Magnitude of one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it.",
+        "after": "This Skill reduces the Magnitude of up to one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it."
       },
       {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Removed the cross-reference “See Scenes & Downtime.”",
-        "editorial": true,
-        "before": "[Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene. See Scenes & Downtime.",
-        "after": "[Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene."
-      },
-      {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Text edited.",
-        "before": "Restricted [Passive] [Regenerate] Skills: A character with a [Passive] [Regenerate] Skill with Restriction Tags limiting its activity is also able to reduce their Damage Value to 0 at the end of any non-combat scene, but only with consideration of those limitations.",
-        "after": "[Recover] and [Bolster] [Regenerate] Skills: You may allow a character with either of these Skills to reduce the Damage Values of all eligible targets of that Skill to 0 as a Downtime Activity."
-      },
-      {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Text edited.",
-        "before": "[Recover] Skills: [Recover] Skills are able to reduce Damage Values to 0, if given enough time. You may allow a character with a [Recover] Skill to reduce the Damage Value of all eligible targets of that Skill to 0 as a Downtime Activity.",
-        "after": "You should consider any limitations imposed by Restriction Tags when determining the extent to which Damage Values can be reduced."
-      },
-      {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Removed “The same is true for a character with a [Bolster] [Regenerate] Skill.”",
-        "before": "The same is true for a character with a [Bolster] [Regenerate] Skill."
-      },
-      {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Removed “Restricted [Recover] Skills: [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time…”",
-        "before": "Restricted [Recover] Skills: [Recover] Skills with Restriction Tags limiting their use are also able to reduce Damage Values to 0, if given enough time and consideration of those limitations. You may allow a character with a [Recover] Skill to reduce the Damage Value of one (or more) eligible target(s) of that Skill to 0 as a Downtime Activity, but only with consideration of those limitations."
-      },
-      {
-        "kind": "chapter",
-        "id": "damage-defeat",
-        "title": "Damage & Defeat",
-        "section": "Using Recovery Skills - Outside of Combat",
-        "summary": "Removed “The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags.”",
-        "before": "The same is true for a character with a [Bolster] [Regenerate] Skill with Restriction Tags."
+        "kind": "tag",
+        "id": "effect.remove-boon",
+        "title": "[Remove Boon]",
+        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
+        "before": "This Skill reduces the Magnitude of one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it.",
+        "after": "This Skill reduces the Magnitude of up to one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it."
       }
     ]
   },
@@ -1341,7 +1365,8 @@
     "sha256:34d6c6403413cb1afb9be4f6e9d82db8f729f167fc76acef10292198579732a8",
     "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
     "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
-    "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d"
+    "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
+    "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee"
   ],
-  "automationReviewed": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee"
+  "automationReviewed": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46"
 }
