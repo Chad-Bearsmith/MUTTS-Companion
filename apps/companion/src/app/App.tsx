@@ -29,6 +29,7 @@ import { ReferenceDesk, systemPages } from './SystemReference'
 import { BuildLoadBoundary } from './BuildLoadBoundary'
 import { useCompanionRoute } from './use-companion-route'
 import { OfflineStatus } from './OfflineStatus'
+import { InstallApp } from './InstallApp'
 
 const SrdReader = lazy(() => import('./SrdReader'))
 const BuildSheet = lazy(() => import('./BuildSheet').then(({ BuildSheet }) => ({ default: BuildSheet })))
@@ -270,6 +271,7 @@ export function App() {
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </div>
           <AppearanceControl />
+          <InstallApp />
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">

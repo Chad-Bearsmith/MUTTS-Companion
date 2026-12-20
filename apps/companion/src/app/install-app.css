@@ -1,0 +1,78 @@
+.header-inner .install-app {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: .45rem;
+  min-height: 44px;
+  padding: 0 .78rem;
+  font: 650 .84rem/1.1 system-ui;
+  white-space: nowrap;
+  color: #ffd0d0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.header-inner .install-app::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  border: 1px solid #eab1b5a3;
+  background: #ffa5a514;
+  border-radius: 6px;
+}
+.header-inner .install-app:hover::before { background: #ffa5a530; border-color: #fcc3c6; }
+.header-inner .install-app:focus-visible,
+.header-inner:has(.install-app) .appearance-control:focus-within {
+  outline: 2px solid #ffdddd;
+  outline-offset: 0;
+  border-radius: 6px;
+}
+html[data-theme=light] .header-inner .install-app { color: #ffe0df; }
+
+@media (max-width: 34rem) {
+  .header-inner .install-app { width: 44px; padding: 0; }
+  .header-inner .install-app::before { inset: 4px 2px; }
+  .header-inner .install-app svg { width: 19px; height: 19px; }
+  .header-inner .install-app span,
+  .header-inner:has(.install-app) .appearance-control > span { display: none; }
+  .header-inner:has(.install-app) .appearance-control .sheet-icon { width: 16px; height: 16px; }
+}
+
+/* Keep the native theme picker tappable when there is only room for its icon. */
+@media (width < 23rem) {
+  .header-inner:has(.install-app) .appearance-control {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    gap: 6px;
+  }
+  .header-inner:has(.install-app) .appearance-control .sheet-icon { width: 18px; height: 18px; }
+  .header-inner:has(.install-app) .appearance-control::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    margin-top: -3px;
+    border-bottom: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .header-inner:has(.install-app) .appearance-control select {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+.install-heading { display: flex; align-items: center; gap: .75rem; }
+.install-heading img { border-radius: 10px; }
+.install-heading h2 { margin: 0; }
+.install-guide ol { padding-left: 1.4rem; }
+.install-guide li + li { margin-top: .4rem; }
+.install-guide p { color: var(--muted); }
