@@ -3,12 +3,60 @@ import { createPortal } from 'react-dom'
 import './install-app.css'
 
 interface InstallOffer extends Event {
-  prompt(): Promise<unknown>
+  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' } | void>
 }
 
-function isAppleMobile() {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+// Browser identification only chooses manual instructions. An actual offer always wins.
+function manualGuide() {
+  const { userAgent: ua, platform, maxTouchPoints } = navigator
+  if (/iPhone|iPad|iPod/.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1)) {
+    return <>
+      <ol>
+        <li>Open Companion in Safari and tap <strong>Share</strong>.</li>
+        <li>Choose <strong>Add to Home Screen</strong>.</li>
+        <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+      </ol>
+      <p>Export your library first. The installed app may use separate storage.</p>
+    </>
+  }
+  if (/; wv\)|OPR\/|FBAN|FBAV|Instagram/.test(ua)) return null
+  if (/Android/.test(ua)) {
+    if (/Firefox\//.test(ua)) return <ol>
+      <li>Open the Firefox menu and tap <strong>Install</strong>.</li>
+      <li>Confirm <strong>Add to Home Screen</strong>.</li>
+    </ol>
+    if (/SamsungBrowser\//.test(ua)) return <ol>
+      <li>Open the Samsung Internet menu and tap <strong>Add page to</strong>.</li>
+      <li>Choose <strong>Home screen</strong> and confirm.</li>
+    </ol>
+    if (/EdgA\//.test(ua)) return <ol>
+      <li>Open the Edge menu and tap <strong>Add to phone</strong>.</li>
+      <li>Choose <strong>Install</strong> if prompted.</li>
+    </ol>
+    if (/Chrome\//.test(ua)) return <ol>
+      <li>Open the Chrome menu <strong>⋮</strong> and tap <strong>Add to Home screen</strong>.</li>
+      <li>Choose <strong>Install</strong> and confirm.</li>
+    </ol>
+    return null
+  }
+  if (/Edg\//.test(ua)) return <ol>
+    <li>Open the Edge menu <strong>…</strong> and choose <strong>More tools</strong>.</li>
+    <li>Under <strong>Apps</strong>, choose <strong>Install this site as an app</strong>.</li>
+    <li>Confirm with <strong>Install</strong>.</li>
+  </ol>
+  if (/Chrome\//.test(ua)) return <ol>
+    <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
+    <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
+  </ol>
+  if (/Macintosh/.test(ua) && /Safari\//.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1]) >= 17) return <ol>
+    <li>In Safari on macOS Sonoma or later, click <strong>Share</strong>.</li>
+    <li>Choose <strong>Add to Dock</strong> and click <strong>Add</strong>.</li>
+  </ol>
+  if (/Windows/.test(ua) && Number(/Firefox\/(\d+)/.exec(ua)?.[1]) >= 143) return <ol>
+    <li>Click the <strong>Web Apps</strong> button in the Firefox address bar.</li>
+    <li>Choose <strong>Yes</strong> if asked to pin Companion to the taskbar.</li>
+  </ol>
+  return null
 }
 
 function standalone() {
@@ -19,7 +67,8 @@ function standalone() {
 export function InstallApp() {
   const [installed, setInstalled] = useState(standalone)
   const [offer, setOffer] = useState<InstallOffer | null>(null)
-  const [help, setHelp] = useState<'ios' | 'unavailable' | null>(null)
+  const [guide] = useState(manualGuide)
+  const [help, setHelp] = useState<'manual' | 'failed' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useLayoutEffect(() => {
@@ -54,21 +103,22 @@ export function InstallApp() {
 
   async function install() {
     if (!offer) {
-      setHelp('ios')
+      setHelp('manual')
       return
     }
     // Each browser offer is single-use, even if the user dismisses the prompt.
     setOffer(null)
     try {
-      await offer.prompt()
+      const result = await offer.prompt()
+      if (result?.outcome === 'accepted') setInstalled(true)
     } catch {
-      setHelp('unavailable')
+      setHelp('failed')
     }
   }
 
   if (installed) return null
   return <>
-    {(offer || isAppleMobile()) && <button type="button" className="install-app" onClick={install}
+    {(offer || guide) && <button type="button" className="install-app" onClick={install}
       aria-label="Install App" title="Install App" aria-haspopup="dialog">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -82,14 +132,8 @@ export function InstallApp() {
         <img src="./icon-192.png" alt="" width="42" height="42" />
         <h2 id="install-title">Install MUTTS Companion</h2>
       </div>
-      {help === 'ios' ? <>
-        <ol>
-          <li>Open Companion in Safari and tap <strong>Share</strong>.</li>
-          <li>Choose <strong>Add to Home Screen</strong>.</li>
-          <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
-        </ol>
-        <p>Export your library first. The installed app may use separate storage.</p>
-      </> : <p>The installation prompt couldn’t open. Try installing from your browser’s menu.</p>}
+      {help === 'failed' && <p>The installation prompt couldn’t open.</p>}
+      {guide ?? <p>Try installing from your browser’s menu.</p>}
       <form method="dialog" className="dialog-actions"><button className="primary-button">Close</button></form>
     </dialog>, document.body)}
   </>

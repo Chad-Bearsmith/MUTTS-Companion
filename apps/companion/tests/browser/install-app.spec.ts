@@ -3,48 +3,92 @@ import { expect, test, type Page } from '@playwright/test'
 const install = (page: Page) => page.getByRole('button', { name: 'Install App' })
 
 // Browser prompts are one-shot and are normally unavailable in private test contexts.
-function offer(page: Page, fail = false) {
-  return page.evaluate(fail => {
+function offer(page: Page, outcome: 'accepted' | 'dismissed' | 'error' = 'dismissed') {
+  return page.evaluate(outcome => {
     const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
       async prompt() {
         const root = document.documentElement
         root.dataset.promptCalls = String(Number(root.dataset.promptCalls ?? 0) + 1)
-        if (fail) throw new Error('Install unavailable')
-        return { outcome: 'dismissed' }
+        if (outcome === 'error') throw new Error('Install unavailable')
+        return { outcome }
       },
     })
     window.dispatchEvent(event)
     return event.defaultPrevented
-  }, fail)
+  }, outcome)
 }
 
 test('only a user action invokes an available install prompt, once per offer', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('combobox', { name: 'Color theme' })).toBeVisible()
-  await expect(install(page)).toHaveCount(0)
+  await install(page).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Install page as app')
+  await page.keyboard.press('Escape')
   expect(await offer(page)).toBe(true)
   await expect(install(page)).toBeVisible()
   expect(await page.locator('html').getAttribute('data-prompt-calls')).toBeNull()
   await install(page).press('Enter')
   await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
-  await expect(install(page)).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
+  await install(page).click()
+  await expect(dialog).toContainText('Install page as app')
+  await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
+  await page.keyboard.press('Escape')
 
-  await offer(page, true)
+  await offer(page, 'error')
   await install(page).click()
   await expect(page.getByRole('dialog')).toContainText('installation prompt couldn’t open')
+  await expect(dialog).toContainText('Install page as app')
   await page.getByRole('button', { name: 'Close' }).click()
+  await offer(page, 'accepted')
+  await install(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '3')
   await expect(install(page)).toHaveCount(0)
+})
 
-  await offer(page)
-  await expect(install(page)).toBeVisible()
+test('installation closes an open guide and hides the button', async ({ page }) => {
+  await page.goto('/')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('manual instructions follow the browser, including Android variants', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: new URLSearchParams(location.search).get('ua') })
+  })
+  for (const [agent, step] of [
+    ['Windows NT 10.0 Chrome/140 Safari/537.36 Edg/140', 'Install this site as an app'],
+    ['Windows NT 10.0 Firefox/150', 'taskbar'],
+    ['Macintosh Version/17.4 Safari/605.1.15', 'Add to Dock'],
+    ['Android Chrome/140 Mobile Safari/537.36', 'Chrome menu'],
+    ['Android Chrome/140 Mobile EdgA/140', 'Add to phone'],
+    ['Android SamsungBrowser/28 Chrome/140', 'Add page to'],
+    ['Android Firefox/140', 'Firefox menu'],
+  ]) {
+    await page.goto('/?ua=' + encodeURIComponent(agent))
+    await install(page).click()
+    await expect(page.getByRole('dialog')).toContainText(step)
+  }
+})
+
+test('an unrecognized browser needs a genuine offer to display the control', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'Android; wv) Chrome/140' }))
+  await page.goto('/')
+  await expect(page.locator('.header-inner')).toBeVisible()
+  await expect(install(page)).toHaveCount(0)
+  expect(await offer(page)).toBe(true)
+  await install(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
   await expect(install(page)).toHaveCount(0)
 })
 
 test('desktop shows Install App and phones keep a single row with a 44px icon button', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.header-inner')).toBeVisible()
-  await offer(page)
   const button = install(page)
   const theme = page.getByRole('combobox', { name: 'Color theme' })
   for (const width of [1280, 545, 544, 390, 368, 360, 320]) {
