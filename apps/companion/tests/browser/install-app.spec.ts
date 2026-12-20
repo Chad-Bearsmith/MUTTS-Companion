@@ -145,3 +145,54 @@ test('standalone display mode suppresses the install button on launch', async ({
   expect(await offer(page)).toBe(false)
   await expect(install(page)).toHaveCount(0)
 })
+
+test('the published manifest relates Companion to its existing installed ID and Pages scope', async ({ request }) => {
+  const manifest = await (await request.get('/manifest.webmanifest')).json()
+  const url = new URL('https://chad-bearsmith.github.io/MUTTS-Companion/manifest.webmanifest')
+  const start = new URL(manifest.start_url, url)
+  expect(start.href).toBe(new URL('./', url).href)
+  expect(new URL(manifest.scope, url).href).toBe(start.href)
+  expect(manifest.id).toBe('./')
+  const [related] = manifest.related_applications
+  expect(related.platform).toBe('webapp')
+  expect(new URL(related.url, url).href).toBe(url.href)
+  expect(related.id).toBe(new URL(manifest.id, start.origin).href)
+})
+
+test('a regular tab detects Companion and checks again after installation or removal elsewhere', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getInstalledRelatedApps', {
+      async value() {
+        const mode = sessionStorage.getItem('testInstallation')
+        const manifest = new URL('./manifest.webmanifest', location.href).href
+        if (mode === 'unrelated') return [{ platform: 'webapp', url: manifest + '.other' }, { platform: 'play', url: manifest }]
+        if (mode === 'by-id') return [{ platform: 'webapp', id: location.origin + '/' }]
+        return [{ platform: 'webapp', url: manifest }]
+      },
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
+  await expect(install(page)).toHaveCount(0)
+  const recheck = (mode: string) => page.evaluate(mode => {
+    sessionStorage.setItem('testInstallation', mode)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, mode)
+  await recheck('unrelated')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await recheck('by-id')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(install(page)).toHaveCount(0)
+  await recheck('unrelated')
+  await expect(install(page)).toBeVisible()
+})
+
+test('a blocked installation lookup keeps the manual guide available', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'getInstalledRelatedApps', {
+    async value() { throw new Error('Blocked') },
+  }))
+  await page.goto('/')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+})

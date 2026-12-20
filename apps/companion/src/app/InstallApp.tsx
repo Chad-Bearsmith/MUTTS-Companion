@@ -64,8 +64,29 @@ function standalone() {
     ('standalone' in navigator && navigator.standalone === true)
 }
 
+interface RelatedApp {
+  platform: string
+  id?: string
+  url?: string
+}
+
+async function installedInBrowser() {
+  const browser = navigator as Navigator & { getInstalledRelatedApps?(): Promise<RelatedApp[]> }
+  try {
+    const apps = await browser.getInstalledRelatedApps?.()
+    // The existing "./" app ID resolves against the origin, while the manifest lives under the Pages subpath.
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href
+    return apps?.some(app => app.platform === 'webapp' &&
+      (app.url ? app.url === manifest : app.id === location.origin + '/')) ?? false
+  } catch {
+    // Some browsers restrict this check in private tabs and embedded pages.
+    return false
+  }
+}
+
 export function InstallApp() {
   const [installed, setInstalled] = useState(standalone)
+  const [detected, setDetected] = useState<boolean | null>(null)
   const [offer, setOffer] = useState<InstallOffer | null>(null)
   const [guide] = useState(manualGuide)
   const [help, setHelp] = useState<'manual' | 'failed' | null>(null)
@@ -73,6 +94,22 @@ export function InstallApp() {
 
   useLayoutEffect(() => {
     if (installed) return
+    let check = 0
+    async function refresh() {
+      const current = ++check
+      const found = await installedInBrowser()
+      if (current !== check) return
+      setDetected(found)
+      if (found) {
+        setOffer(null)
+        setHelp(null)
+      }
+    }
+    function onVisibilityChange() {
+      if (!document.hidden) void refresh()
+    }
+    void refresh()
+    document.addEventListener('visibilitychange', onVisibilityChange)
     const displayMode = matchMedia('(display-mode: standalone)')
     function defer(event: Event) {
       if (!('prompt' in event) || typeof event.prompt !== 'function') return
@@ -91,6 +128,8 @@ export function InstallApp() {
     window.addEventListener('appinstalled', finish)
     displayMode.addEventListener('change', checkMode)
     return () => {
+      ++check
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('beforeinstallprompt', defer)
       window.removeEventListener('appinstalled', finish)
       displayMode.removeEventListener('change', checkMode)
@@ -116,7 +155,7 @@ export function InstallApp() {
     }
   }
 
-  if (installed) return null
+  if (installed || detected !== false) return null
   return <>
     {(offer || guide) && <button type="button" className="install-app" onClick={install}
       aria-label="Install App" title="Install App" aria-haspopup="dialog">
