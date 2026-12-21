@@ -256,12 +256,25 @@ test('a stalled lookup allows the desktop guide until installation is confirmed'
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('a desktop install offer wins over an older positive installation lookup', async ({ page }) => {
+test('a stalled installation lookup does not block a desktop install offer', async ({ page }) => {
   await delayInstallationCheck(page)
   await page.goto('/')
   await expect(page.locator('.header-inner')).toBeVisible()
   expect(await offer(page)).toBe(true)
-  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
   await install(page).click()
   await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
+  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('Chrome offers before and after local confirmation cannot override an installed copy', async ({ page }) => {
+  await delayInstallationCheck(page)
+  await page.goto('/')
+  await expect(install(page)).toBeVisible()
+  expect(await offer(page)).toBe(true)
+  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
+  await expect(install(page)).toHaveCount(0)
+  expect(await offer(page)).toBe(true)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(install(page)).toHaveCount(0)
 })

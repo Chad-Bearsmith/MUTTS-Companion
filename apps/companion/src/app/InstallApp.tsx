@@ -125,10 +125,10 @@ export function InstallApp() {
     function defer(event: Event) {
       if (!('prompt' in event) || typeof event.prompt !== 'function') return
       event.preventDefault()
-      // A new native offer supersedes any older result or pending lookup in this tab.
-      ++check
-      setDetected(false)
+      // Desktop Chrome can offer installation even for an installed app.
+      // Retain the offer while the local check runs, without resetting a confirmed result.
       setOffer(event as InstallOffer)
+      void refresh()
     }
     function finish() {
       setOffer(null)
