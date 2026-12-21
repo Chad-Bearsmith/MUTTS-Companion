@@ -33,6 +33,8 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 * **4 — Retired in SRD edition 34.** Training remains available at End Session.
 * **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls using the button to the left of the macro bar. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
+Companion [v.151] adds **Add Characters** beside **Add Enemies** for local combat and shared encounter hosts. Each saved Character can join once per tracker and keeps its name and current resources in a temporary copy. The host sets Initiative for hosted copies. Each invited player can still join with one Character.
+
 Companion [v.150] keeps the Install App icon on Android, iPhone and iPad, including landscape and wider tablet layouts. Desktop browsers handle installation directly. Companion skips installation checks and leaves native prompts untouched on desktop.
 
 Companion [v.149] limits installation checks to one pending browser request. If the browser stops responding, Install App offers browser access, bookmark or desktop shortcut guidance, and a library export. Chrome users can check for a web app database error without changing their profile. Companion cannot read or repair Chrome’s internal database.

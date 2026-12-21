@@ -290,10 +290,12 @@ button:disabled {cursor:default;opacity:.56}
 .combat-add :is(select,input,button) {height:48px}
 .combat-add-actions {display:flex;gap:8px}
 @container(min-width:571px){
-  .encounter-footer + .combat-add:has([name=initiative]) {grid-template-columns:minmax(0,1fr) 5rem 5rem auto}
+  .combat-add:not(:has(input)) {grid-template-columns:minmax(0,1fr) auto}
+  .combat-add:has([name=initiative]):has([name=quantity]) {grid-template-columns:minmax(0,1fr) 5rem 5rem auto}
 }
 @container(max-width:570px){
-  .encounter-footer + .combat-add:has([name=initiative]) label:first-child {grid-column:1/-1}
+  .combat-add:not(:has(input)) label:first-child,
+  .combat-add:has([name=initiative]):has([name=quantity]) label:first-child {grid-column:1/-1}
   .app-desk .combat-add {grid-template-columns:minmax(0,1fr) 4.4rem;column-gap:8px;padding:10px}
   .combat-add select {padding-inline:5px;text-overflow:ellipsis}
   .combat-add-actions {grid-column:1/-1}
@@ -323,7 +325,11 @@ button:disabled {cursor:default;opacity:.56}
 }
 .combat-row .play-stepper input {border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
 .combat-row small {display:block;margin-top:.2rem;font-size:.75rem;line-height:1.25}
-.combat-tracker .sheet-footer {justify-content:flex-end}
+.participant-actions {display:flex;gap:.45rem;margin-left:auto}
+@container(max-width:570px){
+  .encounter-footer > button,.participant-actions {width:100%}
+  .participant-actions button {flex:1;padding-inline:.3rem;font-size:.875rem}
+}
 @media(max-width:410px){
   .combat-tracker .page-heading {display:flex;justify-content:space-between;gap:.35rem}
   .combat-tracker .page-heading h2 {font-size:1.32rem}

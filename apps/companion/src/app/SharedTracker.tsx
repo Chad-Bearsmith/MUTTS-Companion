@@ -21,11 +21,11 @@ import type { Command, View } from '../shared/model'
 import { PlaySheet } from './PlaySheet'
 import { CombatRow } from './CombatRow'
 import { confirmAction } from './confirm-action'
-import { alphabetical } from './alphabetical'
+import { AddParticipants, ParticipantForm } from './AddParticipants'
 
 const tracker = '#/library/combat'
 type Track = <T>(operation: () => Promise<T>) => Promise<T>
-export type TrackerPanel = 'enemies' | 'host' | 'join' | null
+export type TrackerPanel = 'character' | 'enemy' | 'host' | 'join' | null
 export function TrackerHeader({track, panel, onPanel}: {
   track: Track; panel: TrackerPanel; onPanel: (panel: TrackerPanel) => void
 }) {
@@ -171,25 +171,12 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
   const canEdit = view && actor && (view.gm || view.owned.includes(actor.id))
   const current = view?.actors.find(a => a.id === view.turn)
   const toggle = (name: string) => { setPanel(panel === name ? '' : name); setCopied(false) }
-  const choices = alphabetical(library.filter(a => isEnemy(a.sheet?.sheetType) === (panel === 'enemy')), a => a.name)
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const fields = new FormData(e.currentTarget)
-    const source = choices.find(a => a.id === fields.get('sheet'))
-    if (!source) return
+  function add(source: Character, quantity: number, initiative: number) {
     const sheet = {id: source.id, name: source.name, sheet: source.sheet ?? emptySheet(), play: {...(source.play ?? emptyPlay()), notes: ''},
       createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
-    try { await send({type:'add', sheet, initiative:Number(fields.get('initiative')), quantity:Number(fields.get('quantity') ?? 1)}); setPanel('') }
-    catch { /* displayed above */ }
+    return send({type:'add', sheet, initiative, quantity})
   }
-  const sheetForm = <form className="combat-add panel" onSubmit={add}>
-    <label>{panel === 'enemy' ? 'Enemy Sheet' : 'Character'}<select name="sheet" required>{choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-    <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>
-    {panel === 'enemy' && <label>Quantity<input type="number" name="quantity" min={1} max={30} required defaultValue={1} /></label>}
-    <div className="combat-add-actions"><button disabled={busy || !choices.length} className="primary-button">{panel === 'enemy' ? 'Add to Combat' : 'Join Encounter'}</button>
-    <button type="button" className="secondary-button" onClick={() => setPanel('')}>Cancel</button></div>
-    {!choices.length && <small>Create or import a sheet in your library first.</small>}
-  </form>
+  const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
   return <section className="combat-tracker shared-tracker" aria-label="Shared Combat Tracker">
     <a className="back-link" href={actorId ? (independent ? base + '/' + actorId + '/independents' : base) : tracker}>← {actorId ? (independent ? actor?.name : 'Shared Encounter') : 'Local Tracker'}</a>
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
@@ -208,13 +195,14 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
         {view.gm ? <>
           <button className="secondary-button" onClick={() => toggle('invite')}>Invite Players</button>
 
-        </> : !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType)) &&
+        </> : canJoin &&
           <button className="secondary-button" onClick={() => toggle('character')}>Join</button>}
       </div></header>
       {panel === 'invite' && <div className="panel shared-actions"><label>Encounter Code<input readOnly value={inviteCode} onFocus={e => e.currentTarget.select()} /></label>
         <ActionButton icon={copied ? 'Check' : 'Copy'} label="Copy Code" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
           catch {setError('Select and copy the encounter code.')} }} /><span role="status">{copied ? 'Copied' : ''}</span></div>}
-      {panel === 'character' && sheetForm}
+      {canJoin && panel === 'character' && <ParticipantForm kind="join" hosted busy={busy} add={add}
+        choices={library.filter(a => !isEnemy(a.sheet?.sheetType))} close={() => setPanel('')} />}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
       <section className="panel shared-turn"><div><small>Round {view.round} · {view.round === 1 ? 'Deployment' : view.round === 2 ? 'Surprise' : 'Normal Round'}</small>
         <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
@@ -230,10 +218,12 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
             if (await confirmAction('Remove', 'Remove ' + a.name + ' from this encounter?')) void send({type:'remove',id:a.id}).catch(() => {})
           } : undefined} />
       })}
-      {view.gm && <footer className="sheet-footer encounter-footer"><button className="secondary-button" disabled={busy} onClick={async () => {
-        if (await confirmAction('End Shared Encounter','End combat for everyone and remove all encounter copies?')) void send({type:'end'}).catch(() => {})
-      }}>End Shared Encounter</button><button className="primary-button" aria-expanded={panel === 'enemy'} disabled={busy} onClick={()=>toggle('enemy')}>Add Enemies</button></footer>}
-      {view.gm && panel === 'enemy' && sheetForm}
+      {view.gm && <AddParticipants library={library} present={view.hostCharacterIds ?? []} hosted
+        panel={panel} select={next => setPanel(next ?? '')} busy={busy} add={add}>
+        <button className="secondary-button" disabled={busy} onClick={async () => {
+          if (await confirmAction('End Shared Encounter','End combat for everyone and remove all encounter copies?')) void send({type:'end'}).catch(() => {})
+        }}>End Shared Encounter</button>
+      </AddParticipants>}
     </>}
   </section>
 }

@@ -73,3 +73,14 @@ test('unknown codes leave no tables and a hosted instance survives hibernation',
   records.commit({put:[...sections],remove:[]},1000)
   assert.deepEqual(new EncounterStorage(db).load(),room)
 })
+
+test('host Character sources survive storage without entering public roster changes', () => {
+  const records = new EncounterStorage(database())
+  const room = {actors:[{id:'copy', targets:{}}], turn:null, round:1, revision:2,
+    gmKey:'seat', owners:{copy:'seat'}, numbers:{}, hostCharacters:{copy:'local-sheet'}}
+  const sections = encounterParts(room)
+  assert.ok(!JSON.stringify([...sections]).includes('local-sheet'))
+  sections.set('private', privatePart(room))
+  records.commit({put:[...sections],remove:[]},1000)
+  assert.deepEqual(records.load(),room)
+})

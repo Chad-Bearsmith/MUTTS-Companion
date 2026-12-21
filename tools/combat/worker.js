@@ -1,6 +1,6 @@
 import { encounterCode, codeHint } from '../../apps/companion/src/shared/encounter-code.ts'
 import { DurableObject } from 'cloudflare:workers'
-import { applyCommand, publicView } from '../../apps/companion/src/shared/model.ts'
+import { applyCommand, membership, publicView } from '../../apps/companion/src/shared/model.ts'
 
 import { differences, encounterParts } from '../../apps/companion/src/shared/parts.ts'
 import { EncounterStorage, privatePart } from './storage.js'
@@ -89,7 +89,7 @@ export class CombatRoom extends DurableObject {
       this.room = room
     } catch (e) { return reject(e.message || 'Invalid encounter change.') }
     const patch = seat => ({...changes, revision:room.revision,
-      ...(membershipChanged && {owned:publicView(room,seat).owned})})
+      ...(membershipChanged && membership(room,seat))})
     // Large additions can contain several megabytes of art. Let those clients fetch one HTTP snapshot.
     const large = JSON.stringify(changes).length > 120000
     for (const socket of this.ctx.getWebSockets()) {

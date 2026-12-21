@@ -1,7 +1,7 @@
 import { allowedInZone } from '@mutts/core/domain/environment'
 import type { EnvironmentalZone } from '../library/environment'
 import { zoneStore, combatStore, transact } from './database'
-import type { CombatEnemy } from './combat'
+import type { CombatParticipant } from './combat'
 
 export function listZones(): Promise<EnvironmentalZone[]> {
   return transact(zoneStore, 'readonly', (store, done) => {
@@ -23,7 +23,7 @@ export function saveZone(zone: EnvironmentalZone) {
     }
   })
 }
-export function positionEnemy(row: CombatEnemy, position: number | undefined) {
+export function positionParticipant(row: CombatParticipant, position: number | undefined) {
   return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
     const r = store.get(row.id)
     r.onsuccess = () => {

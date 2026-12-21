@@ -219,6 +219,9 @@ test('only the GM advances and a retried turn advances exactly once', async ({re
     const view = await added.json()
     expect(view.gm).toBe(false)
     expect(view.owned).toEqual([view.actors[0].id])
+    const add = {type:'add', sheet:{...sheet, id:crypto.randomUUID()}, initiative:10, quantity:1}
+    expect((await write(guest,2,add)).status()).toBe(400)
+    expect((await write(gm,2,{...add,quantity:2})).status()).toBe(400)
     expect((await write(guest,2,{type:'advance'})).ok()).toBe(false)
     const attempted = await Promise.all([write(gm,2,{type:'advance'}),write(gm,2,{type:'advance'})])
     expect(attempted.map(r=>r.status()).sort()).toEqual([200,409])
@@ -226,6 +229,13 @@ test('only the GM advances and a retried turn advances exactly once', async ({re
     expect(current.round).toBe(1)
     expect(current.turn).toBe(view.actors[0].id)
     expect((await write(guest,3,{type:'end'})).ok()).toBe(false)
+    const hosted = await (await write(gm,3,add)).json()
+    expect(hosted.hostCharacterIds).toEqual([add.sheet.id])
+    expect((await write(gm,4,add)).status()).toBe(400)
+    expect((await write(guest,4,{type:'remove', id:hosted.actors[1].id})).status()).toBe(400)
+    const guestView = await (await request.get(endpoint,{headers:guest})).json()
+    expect(guestView.owned).toEqual(view.owned)
+    expect(JSON.stringify(guestView)).not.toContain(add.sheet.id)
   } finally {
     const current = await (await request.get(endpoint,{headers:gm})).json()
     await write(gm,current.revision,{type:'end'})
@@ -325,5 +335,76 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
       }
     }
     await gm.close();await player.close()
+  }
+})
+
+test('the host adds multiple distinct Characters while joined players keep their own seat', async ({browser}) => {
+  const url = process.env.MUTTS_SHARED_TEST_URL!
+  const host = await browser.newPage({viewport:{width:320,height:800}})
+  const player = await browser.newPage()
+  const button = (p: Page, name: string) => p.getByRole('button', {name, exact:true})
+  const code = 'test-' + crypto.randomUUID().slice(0,8)
+  for (const [page, names] of [[host,['Ada','Zed']], [player,['Lou']]] as const) {
+    await page.goto(url)
+    await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles(names.map(name => ({
+      name: name + '.txt', mimeType:'text/plain', buffer:Buffer.from(name + '\n• 50 Health\n• 50 Stamina'),
+    })))
+    const types = page.getByRole('combobox',{name:'Sheet Type',exact:true})
+    for (const n of names.keys()) await types.nth(n).selectOption('character')
+    await button(page,names.length === 1 ? 'Import 1 Sheet' : 'Import 2 Sheets').click()
+    await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
+  }
+  await button(host,'Host Encounter').click()
+  await host.getByLabel('Encounter Code').fill(code)
+  await button(host,'Create Encounter').click()
+  await expect(button(host,'Invite Players')).toBeVisible()
+  try {
+    await button(player,'Join Encounter').click()
+    await player.getByLabel('Encounter Code').fill(code)
+    await button(player,'Join').click()
+    await player.locator('.tracker-header').getByRole('button',{name:'Join',exact:true}).click()
+    await button(player,'Join Encounter').click()
+    await expect(host.locator('.shared-row')).toHaveCount(1)
+    await expect(button(player,'Add Characters')).toHaveCount(0)
+    await expect(button(player,'Join')).toHaveCount(0)
+    const picker = host.getByRole('combobox',{name:'Character Sheet',exact:true})
+    for (const [n,name] of ['Ada','Zed'].entries()) {
+      await button(host,'Add Characters').click()
+      await expect(picker.locator('option')).toHaveText(n ? ['Zed'] : ['Ada','Zed'])
+      await expect(host.getByLabel('Quantity')).toHaveCount(0)
+      await host.getByLabel('Initiative',{exact:true}).fill(String(10+n))
+      if (!n) for (const width of [320,1024]) {
+        await host.setViewportSize({width,height:800})
+        expect(await host.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        await host.locator('.shared-tracker').screenshot({path:test.info().outputPath('host-' + width + '.png')})
+      }
+      await button(host,'Add to Combat').click()
+      await expect(player.getByRole('article',{name,exact:true})).toBeVisible()
+      await expect(picker).toHaveCount(0)
+    }
+    await expect(button(host,'Add Characters')).toBeDisabled()
+    await host.reload()
+    await expect(host.locator('.shared-row')).toHaveCount(3)
+    await expect(button(host,'Add Characters')).toBeDisabled()
+    await button(host,'Start Combat').click()
+    await expect(host.locator('.shared-turn')).toContainText('Zed’s Turn')
+    const ada = (p: Page) => p.getByRole('article',{name:'Ada',exact:true})
+    await expect(ada(player).getByRole('link')).toHaveCount(0)
+    await expect(ada(player).getByLabel('Action Points',{exact:true})).toBeDisabled()
+    await ada(host).getByRole('button',{name:'Increase Action Points'}).click()
+    await expect(ada(player).getByLabel('Action Points',{exact:true})).toHaveValue('1')
+    await button(host,'Remove Ada').click()
+    await host.getByRole('dialog').getByRole('button',{name:'Remove',exact:true}).click()
+    await expect(ada(player)).toHaveCount(0)
+    await button(host,'Add Characters').click()
+    await expect(picker.locator('option')).toHaveText(['Ada'])
+    await button(host,'Add to Combat').click()
+    await expect(ada(player).getByLabel('Action Points',{exact:true})).toHaveValue('0')
+  } finally {
+    await button(host,'End Shared Encounter').click()
+    await host.getByRole('dialog').getByRole('button',{name:'End Shared Encounter'}).click()
+    await expect(button(host,'Host Encounter')).toBeVisible()
+    await host.close()
+    await player.close()
   }
 })

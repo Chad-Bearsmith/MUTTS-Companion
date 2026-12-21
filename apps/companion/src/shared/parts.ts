@@ -5,7 +5,7 @@ import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 
 export type Parts = Map<string, unknown>
 export interface Changes { put: [string, unknown][]; remove: string[] }
-export interface Update extends Changes { revision: number; owned?: string[] }
+export interface Update extends Changes { revision: number; owned?: string[]; hostCharacterIds?: string[] }
 
 const entityLists = ['effects', 'trackers', 'improvement', 'skillUses'] as const
 
@@ -75,5 +75,6 @@ export function applyUpdate(view: View, change: Update): View {
   const parts = encounterParts(view)
   for (const key of change.remove) parts.delete(key)
   for (const [key, value] of change.put) parts.set(key, value)
-  return { ...fromParts(parts), gm: view.gm, owned: change.owned ?? view.owned }
+  return { ...fromParts(parts), gm: view.gm, owned: change.owned ?? view.owned,
+    ...(view.gm && {hostCharacterIds: change.hostCharacterIds ?? view.hostCharacterIds}) }
 }

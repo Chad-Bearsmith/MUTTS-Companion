@@ -1,3 +1,4 @@
+import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
 import {removalRule} from '../library/removal.ts'
@@ -40,8 +41,8 @@ export interface Encounter {
   zones?:EnvironmentalZone[]
   actors: Participant[]
 }
-export interface View extends Encounter { gm: boolean; owned: string[] }
-export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number> }
+export interface View extends Encounter { gm: boolean; owned: string[]; hostCharacterIds?: string[] }
+export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type Command = ZoneCommand | RemoveCommand
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
@@ -78,9 +79,16 @@ export function targetDetails(actors: Character[]) {
     ? [{key: a.id + '/' + s.id, name: a.name + ' · ' + s.name}] : [])])
 }
 export function skillUseKey(skill: string, owner?: string) { return (owner ?? 'root') + '/' + skill }
+// Keep library IDs private to the host, including incremental roster updates.
+export function membership(room: Room, key: string) {
+  return {
+    owned: room.actors.filter(a => room.owners[a.id] === key).map(a => a.id),
+    ...(key === room.gmKey && { hostCharacterIds: Object.values(room.hostCharacters ?? {}) }),
+  }
+}
 export function publicView(room: Room, key: string): View {
   const { revision, round, turn, actors } = room
-  return { revision, round, turn, actors,...(room.zones && {zones:room.zones}), gm: key === room.gmKey, owned: actors.filter(a => room.owners[a.id] === key).map(a => a.id) }
+  return { revision, round, turn, actors,...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
 }
 function update(actor: Participant, change: (p: PlayState) => PlayState) {
   const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
@@ -121,26 +129,20 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       isCharacterSheet(record.sheet) && (!record.play || isPlayState(record.play, record.sheet)), 'Choose a valid sheet.')
     const enemy = isEnemy(record.sheet.sheetType)
     check(Number.isSafeInteger(cmd.initiative) && Number.isInteger(cmd.quantity) && cmd.quantity >= 1 && cmd.quantity <= 30, 'Check the Initiative and quantity.')
-    check(enemy ? gm : cmd.quantity === 1 && !room.actors.some(a => room.owners[a.id] === key && !isEnemy(a.sheet?.sheetType)), 'Each player joins with one Character. Only the GM adds enemies.')
+    if (enemy) check(gm, 'Only the GM adds enemies.')
+    else {
+      check(cmd.quantity === 1, 'Add one Character at a time.')
+      if (gm) check(!Object.values(room.hostCharacters ?? {}).includes(record.id), 'This Character is already in combat.')
+      else check(!room.actors.some(a => room.owners[a.id] === key && !isEnemy(a.sheet?.sheetType)), 'Each player joins with one Character.')
+    }
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
-    const play = structuredClone(record.play ?? emptyPlay())
-    play.notes = ''
-    for(const state of [play.root,...play.independent.map(row=>row.state)]){
-      if(state.skillUses)state.skillUses=state.skillUses.filter(use=>!use.combat&&!use.removal)
-    }
-    if (enemy) {
-      delete play.enemyDamageLocked
-      for (const state of [play.root, ...play.independent.map(i => i.state)]) {
-        state.damage = 0
-        state.defeated = false
-        if (state.ap !== null) state.ap = 0
-      }
-    }
+    const play = combatPlay(record.play, enemy)
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
       const id = crypto.randomUUID()
       const number = (room.numbers[record.id] ?? 0) + 1
       if (enemy) room.numbers[record.id] = number
+      else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
         play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
         initiative: cmd.initiative, surprise: false, tie: room.actors.length, targets: {}})
@@ -173,6 +175,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if (!successor && room.actors.length) nextRound(room)
     } else room.actors = room.actors.filter(a => a.id !== cmd.id)
     delete room.owners[cmd.id]
+    if (room.hostCharacters?.[cmd.id]) {
+      room.hostCharacters = { ...room.hostCharacters }
+      delete room.hostCharacters[cmd.id]
+    }
   } else if (cmd.type === 'end') {
     check(gm, 'Only the GM can end this encounter.')
   } else {

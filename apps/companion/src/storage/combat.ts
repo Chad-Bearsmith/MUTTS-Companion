@@ -1,6 +1,7 @@
 import type { Character } from '@mutts/core/domain/character'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import { emptyPlay } from '@mutts/core/domain/play'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import { combatPlay } from '../library/combat-copy'
 import { refreshOfficialRules } from '../library/current-rules'
 import { resolveCorePlay } from '../library/core'
 import { characterStore, combatStore, zoneStore, transact, transactStores } from './database'
@@ -8,48 +9,49 @@ import {zonePlay} from '../library/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
-export interface CombatEnemy extends Character {
+export interface CombatParticipant extends Character {
   position?:number
   sourceId: string
-  number: number
+  number?: number
 }
 
-export function listCombat(): Promise<CombatEnemy[]> {
+export function listCombat(): Promise<CombatParticipant[]> {
   return transactStores([combatStore,zoneStore],'readonly',(tx,done)=>{
     const rows=tx.objectStore(combatStore).getAll()
     const zones=tx.objectStore(zoneStore).getAll()
-    zones.onsuccess=()=>done((rows.result as CombatEnemy[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position)})))
+    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position)})))
   })
 }
 
 export function addToCombat(source: Character, count: number) {
+  const enemy = isEnemy(source.sheet?.sheetType)
+  if (!enemy && count !== 1) throw new Error('Add one Character at a time.')
   if (!Number.isInteger(count) || count < 1 || count > 30) throw new Error('Choose between 1 and 30 enemies.')
   return transactStores<void>([characterStore, combatStore], 'readwrite', (tx, done, abort) => {
     const store = tx.objectStore(combatStore)
     const read = tx.objectStore(characterStore).get(source.id)
     read.onsuccess = () => {
-      if (!read.result || !isEnemy(read.result.sheet?.sheetType) || read.result.revision !== source.revision) {
+      if (!read.result || isEnemy(read.result.sheet?.sheetType) !== enemy || read.result.revision !== source.revision) {
         abort(new CharacterChangedError('The library sheet changed. Reopen it before adding it to combat.'))
         return
       }
       const template = refreshOfficialRules(read.result as Character)
       const existing = store.getAll()
       existing.onsuccess = () => {
-        let number = (existing.result as CombatEnemy[]).reduce((max, row) =>
-          row.sourceId === template.id ? Math.max(max, row.number) : max, 0)
-        const now = new Date().toISOString()
-        const play = template.play ?? emptyPlay()
-        for (const entity of [play.root, ...play.independent.map(entry => entry.state)]) {
-          entity.damage = 0
-          entity.defeated = false
-          if (entity.ap !== null) entity.ap = 0
+        const matches = (existing.result as CombatParticipant[]).filter(row => row.sourceId === template.id)
+        if (!enemy && matches.some(row => !isEnemy(row.sheet?.sheetType))) {
+          abort(new CharacterChangedError('This Character is already in combat.'))
+          return
         }
-        delete play.enemyDamageLocked
+        let number = matches.reduce((max, row) => Math.max(max, row.number ?? 0), 0)
+        const now = new Date().toISOString()
+        const sheet = template.sheet ?? emptySheet()
+        const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatEnemy = { ...template, id: crypto.randomUUID(), sourceId: template.id, number,
-            name: template.name + ' ' + number, revision: 1, createdAt: now, updatedAt: now,
-            play: resolveCorePlay(play, template.sheet!) }
+          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id,
+            ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
+            sheet, play }
           store.add(copy)
         }
         done()
@@ -58,21 +60,21 @@ export function addToCombat(source: Character, count: number) {
   })
 }
 
-export function removeFromCombat(enemy: CombatEnemy) {
+export function removeFromCombat(row: CombatParticipant) {
   return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
-    const read = store.get(enemy.id)
+    const read = store.get(row.id)
     read.onsuccess = () => {
-      if (read.result && read.result.revision !== enemy.revision) {
-        abort(new CharacterChangedError(enemy.name + ' changed. Review its combat sheet before removing it.'))
+      if (read.result && read.result.revision !== row.revision) {
+        abort(new CharacterChangedError(row.name + ' changed. Review its combat sheet before removing it.'))
         return
       }
-      store.delete(enemy.id)
+      store.delete(row.id)
       done()
     }
   })
 }
 
-export function endCombat(expected: CombatEnemy[], zones:EnvironmentalZone[]=[]) {
+export function endCombat(expected: CombatParticipant[], zones:EnvironmentalZone[]=[]) {
   return transactStores<void>([combatStore,zoneStore], 'readwrite', (tx, done, abort) => {
     const store=tx.objectStore(combatStore), saved=tx.objectStore(zoneStore)
     const all=saved.getAll()
@@ -85,7 +87,7 @@ export function endCombat(expected: CombatEnemy[], zones:EnvironmentalZone[]=[])
     read.onsuccess = () => {
       const revisions = new Map(expected.map(row => [row.id, row.revision]))
       if (read.result.length !== revisions.size || read.result.some(row => revisions.get(row.id) !== row.revision)) {
-        abort(new CharacterChangedError('The encounter changed. Review the current enemies before ending combat.'))
+        abort(new CharacterChangedError('The encounter changed. Review the current participants before ending combat.'))
         return
       }
       store.clear()
