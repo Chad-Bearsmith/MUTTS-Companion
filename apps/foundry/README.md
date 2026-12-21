@@ -1,10 +1,10 @@
 # MUTTS for Foundry VTT
 
-## Private Remove Selections
+## Remove Selections
 
-In 0.15.175, select a visible token before rolling **Remove**. If you lack Observer access, **Request GM & Roll** opens one private review for the active GM covering all such targets. **Confirm Selections** locks the choices and rolls the D100. Either person can cancel without rolling. No GM online or a timed-out request leaves the roll unsubmitted.
+In 0.15.176, choose a visible target and select eligible Banes or Boons in the roll dialog. Players can see their names and current Magnitudes without Observer access. Choose up to one condition per target for **Remove**, several with **Multiremoval**, or all eligible conditions with **Automatic**. **Roll D100** locks those choices. If conditions change before rolling, review the updated list.
 
-The GM can select up to one eligible condition per target for ordinary Remove, several for **Multiremoval**, or confirm the complete eligible list for **Automatic**. The roll stores selection IDs. Condition names and Magnitudes stay in the GM review. Use **Request GM Resolution** on the card as usual. A missing selection can be recorded as unavailable. **On Resolution** timing, targets declared only at the table and existing cards retain the later confirmation flow.
+The card stores selection IDs. For a target you do not own, use **Request GM Resolution** to have the GM apply the reductions. A missing selection can be recorded as unavailable. If you explicitly defer selections to **On Resolution**, choose and confirm them on the card before requesting application. Existing rolls keep their recorded choices.
 
 ## Universal Skill Improvement
 

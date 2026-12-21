@@ -1,4 +1,3 @@
-import {requestRemovals} from './removal-request.js'
 import {removalDeclaration} from './removal.js'
 import {currentScope} from './play.js'
 import {rollTargets} from './roll-targets.js'
@@ -251,14 +250,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const waiting=damage.options.length>1 && !damage.selected
     const issue=declarationIssue(value)
     issueText.textContent=issue??'';issueText.hidden=!issue
-    submit.textContent=removals.privateTargets.length?'Request GM & Roll':'Roll D100'
-    submit.disabled=rolling || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
+    submit.disabled=rolling || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
     totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
   }
   form.oninput=preview
   const submit=el('button','Roll D100')
   submit.type='submit'
-  function reviewRoll() {
+  async function rollReviewed() {
     const value=values()
     const { total,base,modifiers,profile,entry,penalty } = value
     const issue=declarationIssue(value)
@@ -307,33 +305,10 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const turn=context?.value==='turn' && offeredTurn
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
-    return {inputs,turn,key,declaration}
-  }
-  async function rollReviewed() {
-    const {inputs,turn,key,declaration}=reviewRoll()
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
-    let privatePicks
-    const tokens=removals.privateTargets
-    if(tokens.length){
-      const revision=(roller.actor??roller).getFlag('mutts','cleanupRevision')
-      const before=JSON.stringify([inputs,declaration])
-      submit.textContent='Waiting for GM…'
-      try {
-        privatePicks=await requestRemovals(id,inputs,tokens,dialog)
-      } finally {
-        submit.textContent='Request GM & Roll'
-      }
-      if(!dialog.open)return
-      const current=reviewRoll()
-      if(!roller.isOwner || revision!==(roller.actor??roller).getFlag('mutts','cleanupRevision') ||
-         before!==JSON.stringify([current.inputs,current.declaration])){
-        preview()
-        throw new Error('The roll changed. Review it and request new selections.')
-      }
-    }
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
     if(inputs.effects.some(e=>e.action==='remove')){
-      inputs.removals={...await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets),...privatePicks}
+      inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)
     }
     if(recovery){
       recovery.validate()
@@ -382,7 +357,6 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     event.preventDefault()
     if(submit.disabled || rolling || !form.reportValidity())return
     rolling=true;submit.disabled=true
-    // Keep Cancel usable during a GM review, but freeze the roll inputs.
     const fields=[...form.children].filter(node=>node.tagName!=='FOOTER' && !node.inert)
     for(const field of fields)field.inert=true
     try {await rollReviewed()}
@@ -390,7 +364,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     finally {
       rolling=false
       for(const field of fields)field.inert=false
-      if(dialog.open)submit.disabled=damage.options.length>1 && !damage.selected || Boolean(issueText.textContent)
+      if(dialog.open)submit.disabled=removals.unavailable || damage.options.length>1 && !damage.selected || Boolean(issueText.textContent)
     }
   }
   showDialog(dialog)

@@ -25,8 +25,7 @@ export function selectableGroups(effect, groups, protectedIds = new Set()) {
       (!effect.binding || matchesBinding(g.first, effect.binding)),
   )
 }
-export function removalOptions(doc, effect, scope) {
-  if (!doc?.isOwner && !doc?.testUserPermission?.(globalThis.game.user, 'OBSERVER')) return
+function eligibleGroups(doc, effect, scope) {
   const { state, record } = scope(doc)
   const protectedIds =
     record &&
@@ -35,10 +34,33 @@ export function removalOptions(doc, effect, scope) {
     a.name.localeCompare(b.name),
   )
 }
+export function removalOptions(doc, effect, scope) {
+  if (doc?.isOwner || doc?.testUserPermission?.(globalThis.game.user, 'OBSERVER'))
+    return eligibleGroups(doc, effect, scope)
+}
+
+// Only the selection UI has this exception. Keep the public token placeholder
+// everywhere else, including checks for who can inspect or apply a reduction.
+export function removalChoices(doc, effect, scope) {
+  if (effect?.action !== 'remove') return
+  let groups = removalOptions(doc, effect, scope)
+  if (!groups) {
+    const token = globalThis.canvas?.scene?.tokens?.find(t => t.uuid === doc?.uuid)
+    if (!token || token.hidden || !token.object?.isVisible) return
+    const link = token.getFlag('mutts', 'independentItem')
+    const recipient = link ? globalThis.fromUuidSync(link) : token.actor
+    if (!recipient || (recipient.type === 'environment' && !recipient.system.interactible)) return
+    if (link && (recipient.type !== 'skill' || readItem(recipient).entry.function !== 'Independent')) return
+    groups = eligibleGroups(recipient, effect, scope)
+  }
+  return groups.map(g => ({ key: groupKey(g), name: g.name, kind: g.first.kind, value: g.value,
+    ...(doc.isOwner && { sources: g.sources.map(e => e.id) }) }))
+}
+
 const modeOf = (roll, effect) => selectionMode(roll.automatic, roll.multiremoval && !effect.binding)
 export function removalPicker(roll, effect, options, label, prior, changed) {
   const mode = modeOf(roll, effect)
-  const eligible = options.map(groupKey)
+  const eligible = options.map(g => g.key)
   const valid = prior.filter((key) => eligible.includes(key))
   const picks = declaredGroups(mode, eligible, mode === 'one' ? valid.slice(0, 1) : valid)
   const area = el('section'),
@@ -63,10 +85,10 @@ export function removalPicker(roll, effect, options, label, prior, changed) {
   area.append(head)
   if (!options.length) area.append(el('small', 'No matching conditions.'))
   for (const group of options) {
-    const key = groupKey(group),
+    const key = group.key,
       row = el('div'),
       box = el('input')
-    const name = (effect.removeKind ? '' : group.first.kind + ' · ') + group.name
+    const name = (effect.removeKind ? '' : group.kind + ' · ') + group.name
     box.type = 'checkbox'
     box.checked = picks.includes(key)
     box.disabled = mode === 'all'
@@ -86,7 +108,7 @@ export const removalId = (message, target, group) => stableId(message.id + '/rem
 export function removalDeclaration(roller, scope, onChange) {
   const area = el('div')
   let rows = [],
-    privateTargets = new Set(),
+    unavailable = false,
     drafts = new Map(),
     ignored = new Set()
   function render(profile, targets, late) {
@@ -94,16 +116,17 @@ export function removalDeclaration(roller, scope, onChange) {
     const prior = drafts
     drafts = new Map()
     rows = []
-    privateTargets = new Set()
+    unavailable = false
     const next = new Set()
     if (!late)
       for (const [index, effect] of (profile?.effects ?? []).entries()) {
         if (effect?.action !== 'remove') continue
         if (!targets.length) area.append(el('small', 'Declare any conditions at the table before rolling.'))
         for (const { doc, target, label } of targets) {
-          const options = removalOptions(doc, effect, scope)
+          const options = removalChoices(doc, effect, scope)
           if (!options) {
-            privateTargets.add(target)
+            unavailable = true
+            area.append(el('small', label + ' · Conditions unavailable. Review your targets.'))
             continue
           }
           const key = index + '/' + target
@@ -119,16 +142,14 @@ export function removalDeclaration(roller, scope, onChange) {
             },
           )
           drafts.set(key, picks)
-          rows.push({ index, target, picks, doc: doc.uuid, options: options.map(g => [groupKey(g), g.value]) })
+          rows.push({ index, target, picks, doc: doc.uuid, options: options.map(g => [g.key, g.value]) })
           if (doc.uuid === roller.uuid)
             for (const g of options)
-              if (picks.includes(groupKey(g)) && g.first.kind === 'Bane')
-                for (const e of g.sources) next.add(e.id)
+              if (picks.includes(g.key) && g.kind === 'Bane')
+                for (const id of g.sources) next.add(id)
           area.append(list)
         }
       }
-    if (privateTargets.size)
-      area.append(el('small', 'The GM will confirm private selections before the D100 rolls.'))
     const changed = next.size !== ignored.size || [...next].some((id) => !ignored.has(id))
     ignored = next
     return changed
@@ -139,11 +160,12 @@ export function removalDeclaration(roller, scope, onChange) {
     get ignored() {
       return ignored
     },
-    get privateTargets() {
-      return [...privateTargets]
+    get unavailable() {
+      return unavailable
     },
-    signature: () => JSON.stringify([rows, [...privateTargets]]),
+    signature: () => JSON.stringify([rows, unavailable]),
     async snapshot(id, targets, keys) {
+      if (unavailable) throw new Error('Review the available targets.')
       const result = {}
       for (const row of rows) {
         const key = keys[targets.findIndex((t) => t.target === row.target)]
@@ -162,8 +184,8 @@ export function confirmRemovals(message, roll, key, index, doc, scope) {
     effect = roll.effects[index]
   let picks = []
   function draw() {
-    const options = removalOptions(doc, effect, scope)
-    if (!options) return
+    const options = removalChoices(doc, effect, scope)
+    if (!options) return node.replaceChildren(el('small', 'Review the available targets.'))
     const picker = removalPicker(roll, effect, options, '', picks, (value) => {
       picks = value
       draw()
@@ -181,7 +203,7 @@ export function confirmRemovals(message, roll, key, index, doc, scope) {
     node.append(
       button('Confirm Selections', async () => {
         const ids = await Promise.all(picks.map((g) => removalId(message, key, g)))
-        const current = removalOptions(doc, effect, scope)
+        const current = removalChoices(doc, effect, scope)
         if (
           !current ||
           JSON.stringify(options) !== JSON.stringify(current) ||

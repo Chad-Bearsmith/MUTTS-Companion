@@ -372,7 +372,7 @@ export function resolutionView(message,roll,scope,open){
         }
       }
       if(hashes.length){Promise.all(hashes).then(refresh);continue}
-      const signature=JSON.stringify([[...lists],added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed),selectionIds.get(self?roll.roller:r.token??r.doc.uuid),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_reachable')),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
+      const signature=JSON.stringify([[...lists],added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed),declaredFor(g,targetKey(r)),selectionIds.get(self?roll.roller:r.token??r.doc.uuid),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_reachable')),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
       if(g.signature!==signature){
         g.signature=signature
         g.body.replaceChildren()
@@ -392,6 +392,11 @@ export function resolutionView(message,roll,scope,open){
           g.body.append(section)
           if(!doc.isOwner){
             const recipient=recipients.find(r=>r.doc.uuid===uuid)
+            const selectionKey=targetKey(recipient)
+            if(message.isAuthor && roll.removals && g.effect.action==='remove' && !declaredFor(g,selectionKey)){
+              if(selectionKey)section.append(confirmRemovals(message,roll,selectionKey,g.index,recipient.observed??doc,scope))
+              continue
+            }
             const sent=requested.includes(recipient.token)
             if(sent || !message.isAuthor)section.append(el('small',sent?'Awaiting GM Resolution':'The roller or GM can request resolution.'))
             else section.append(button('Request GM Resolution',()=>requestResolution(message,recipient)))
