@@ -7,10 +7,14 @@ interface InstallOffer extends Event {
   prompt(): Promise<{ outcome: 'accepted' | 'dismissed' } | void>
 }
 
-// Browser identification only chooses manual instructions. An actual offer always wins.
+function isAppleMobile() {
+  const { userAgent, platform, maxTouchPoints } = navigator
+  return /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
+}
+
 function manualGuide() {
-  const { userAgent: ua, platform, maxTouchPoints } = navigator
-  if (/iPhone|iPad|iPod/.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1)) {
+  const ua = navigator.userAgent
+  if (isAppleMobile()) {
     return <>
       <ol>
         <li>Open Companion in Safari and tap <strong>Share</strong>.</li>
@@ -21,66 +25,29 @@ function manualGuide() {
     </>
   }
   if (/; wv\)|OPR\/|FBAN|FBAV|Instagram/.test(ua)) return null
-  if (/Android/.test(ua)) {
-    if (/Firefox\//.test(ua)) return <ol>
-      <li>Open the Firefox menu and tap <strong>Install</strong>.</li>
-      <li>Confirm <strong>Add to Home Screen</strong>.</li>
-    </ol>
-    if (/SamsungBrowser\//.test(ua)) return <ol>
-      <li>Open the Samsung Internet menu and tap <strong>Add page to</strong>.</li>
-      <li>Choose <strong>Home screen</strong> and confirm.</li>
-    </ol>
-    if (/EdgA\//.test(ua)) return <ol>
-      <li>Open the Edge menu and tap <strong>Add to phone</strong>.</li>
-      <li>Choose <strong>Install</strong> if prompted.</li>
-    </ol>
-    if (/Chrome\//.test(ua)) return <ol>
-      <li>Open the Chrome menu <strong>⋮</strong> and tap <strong>Add to Home screen</strong>.</li>
-      <li>Choose <strong>Install</strong> and confirm.</li>
-    </ol>
-    return null
-  }
-  if (/Edg\//.test(ua)) return <ol>
-    <li>Open the Edge menu <strong>…</strong> and choose <strong>More tools</strong>.</li>
-    <li>Under <strong>Apps</strong>, choose <strong>Install this site as an app</strong>.</li>
-    <li>Confirm with <strong>Install</strong>.</li>
+  if (/Firefox\//.test(ua)) return <ol>
+    <li>Open the Firefox menu and tap <strong>Install</strong>.</li>
+    <li>Confirm <strong>Add to Home Screen</strong>.</li>
+  </ol>
+  if (/SamsungBrowser\//.test(ua)) return <ol>
+    <li>Open the Samsung Internet menu and tap <strong>Add page to</strong>.</li>
+    <li>Choose <strong>Home screen</strong> and confirm.</li>
+  </ol>
+  if (/EdgA\//.test(ua)) return <ol>
+    <li>Open the Edge menu and tap <strong>Add to phone</strong>.</li>
+    <li>Choose <strong>Install</strong> if prompted.</li>
   </ol>
   if (/Chrome\//.test(ua)) return <ol>
-    <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
-    <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
-  </ol>
-  if (/Macintosh/.test(ua) && /Safari\//.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1]) >= 17) return <ol>
-    <li>In Safari on macOS Sonoma or later, click <strong>Share</strong>.</li>
-    <li>Choose <strong>Add to Dock</strong> and click <strong>Add</strong>.</li>
-  </ol>
-  if (/Windows/.test(ua) && Number(/Firefox\/(\d+)/.exec(ua)?.[1]) >= 143) return <ol>
-    <li>Click the <strong>Web Apps</strong> button in the Firefox address bar.</li>
-    <li>Choose <strong>Yes</strong> if asked to pin Companion to the taskbar.</li>
+    <li>Open the Chrome menu <strong>⋮</strong> and tap <strong>Add to Home screen</strong>.</li>
+    <li>Choose <strong>Install</strong> and confirm.</li>
   </ol>
   return null
-}
-
-function isDesktopBrowser() {
-  return !/Android|iPhone|iPad|iPod/.test(navigator.userAgent) &&
-    !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-}
-
-function ChromeHelp() {
-  if (!isDesktopBrowser() || !/Chrome\//.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent)) return null
-  return <details className="install-troubleshooting">
-    <summary>Chrome Installation Help</summary>
-    <p>Save your work, update Chrome and quit it completely before trying again.</p>
-    <p>If no prompt appears, open <code>chrome://web-app-internals/</code> in a new tab and search for <strong>WebApps LevelDB open error</strong>. If present, Chrome couldn’t open its web app database.</p>
-    <p>Export your library before seeking browser support. Clearing site data can erase saved sheets.</p>
-  </details>
 }
 
 function BrowserAccess({ hasRecords }: { hasRecords: boolean }) {
   return <div className="browser-access">
     <strong>Use Companion Without Installing</strong>
-    <p>Keep using this browser profile to access your saved sheets. {isDesktopBrowser()
-      ? <>Press <kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'}+D</kbd> to bookmark this page, or drag <a href="./" target="_blank" rel="noopener">MUTTS Companion</a> to your desktop to create a shortcut.</>
-      : 'Bookmark this page for quick access.'}</p>
+    <p>Keep using this browser profile to access your saved sheets. Bookmark this page for quick access.</p>
     {hasRecords && <ExportBackupButton label="Export Library" />}
   </div>
 }
@@ -117,6 +84,12 @@ async function installedInBrowser() {
 }
 
 export function InstallApp({ hasRecords }: { hasRecords: boolean }) {
+  // Leave native desktop installation alone, even in a narrow window.
+  if (!isAppleMobile() && !/Android/.test(navigator.userAgent)) return null
+  return <MobileInstallApp hasRecords={hasRecords} />
+}
+
+function MobileInstallApp({ hasRecords }: { hasRecords: boolean }) {
   const [installed, setInstalled] = useState(standalone)
   const [detected, setDetected] = useState<boolean | null>(null)
   const [offer, setOffer] = useState<InstallOffer | null>(null)
@@ -163,7 +136,7 @@ export function InstallApp({ hasRecords }: { hasRecords: boolean }) {
     function defer(event: Event) {
       if (!('prompt' in event) || typeof event.prompt !== 'function') return
       event.preventDefault()
-      // Desktop Chrome can offer installation even for an installed app.
+      // Browsers can offer installation even for an installed app.
       // Retain the offer while the local check runs, without resetting a confirmed result.
       setOffer(event as InstallOffer)
       void refresh()
@@ -249,11 +222,10 @@ export function InstallApp({ hasRecords }: { hasRecords: boolean }) {
     {(offer || direct || guide) && <div className="install-control">
       <button type="button" className="install-app" onClick={install}
         aria-label="Install App" title="Install App" aria-haspopup="dialog">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
         </svg>
-        <span>Install App</span>
       </button>
       {request && request !== 'waiting' && !help && <div className="install-status" role="status">
         {pending ? 'Waiting for your browser.' : 'Installation didn’t finish.'}
@@ -276,7 +248,6 @@ export function InstallApp({ hasRecords }: { hasRecords: boolean }) {
         <BrowserAccess hasRecords={hasRecords} />
         {guide && <details className="install-instructions"><summary>Manual Installation</summary>{guide}</details>}
       </> : guide ?? <p>Try installing from your browser’s menu.</p>}
-      <ChromeHelp />
       <form method="dialog" className="dialog-actions">
         {canRetry && <button type="button" className="secondary-button" onClick={install}>{help === 'recovery' && !request ? 'Try Installing' : 'Try Another Method'}</button>}
         <button className="primary-button">{recovery ? 'Continue in Browser' : 'Close'}</button>

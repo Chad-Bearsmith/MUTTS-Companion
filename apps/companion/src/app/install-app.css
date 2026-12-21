@@ -5,11 +5,9 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  gap: .45rem;
+  width: 44px;
   min-height: 44px;
-  padding: 0 .78rem;
-  font: 650 .84rem/1.1 system-ui;
-  white-space: nowrap;
+  padding: 0;
   color: #ffd0d0;
   background: none;
   border: 0;
@@ -18,7 +16,7 @@
 .header-inner .install-app::before {
   content: "";
   position: absolute;
-  inset: 5px 0;
+  inset: 4px 2px;
   z-index: -1;
   border: 1px solid #eab1b5a3;
   background: #ffa5a514;
@@ -34,10 +32,6 @@
 html[data-theme=light] .header-inner .install-app { color: #ffe0df; }
 
 @media (max-width: 34rem) {
-  .header-inner .install-app { width: 44px; padding: 0; }
-  .header-inner .install-app::before { inset: 4px 2px; }
-  .header-inner .install-app svg { width: 19px; height: 19px; }
-  .header-inner .install-app span,
   .header-inner:has(.install-app) .appearance-control > span { display: none; }
   .header-inner:has(.install-app) .appearance-control .sheet-icon { width: 16px; height: 16px; }
 }
@@ -103,9 +97,7 @@ html[data-theme=light] .header-inner .install-app { color: #ffe0df; }
 }
 .install-guide .browser-access p { margin: .35rem 0 0; }
 .install-guide .browser-access button { margin-top: .65rem; }
-.install-guide .browser-access a { color: var(--accent); font-weight: 650; }
 .install-guide details { border-top: 1px solid var(--line); }
 .install-guide summary { cursor: pointer; font-weight: 650; min-height: 44px; align-content: center; }
 .install-guide details p, .install-guide ol { margin: 0 0 .75rem; }
-.install-guide code { overflow-wrap: anywhere; }
 .install-guide .dialog-actions { margin-top: 0; }

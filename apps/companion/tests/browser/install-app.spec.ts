@@ -2,14 +2,39 @@ import { expect, test, type Page } from '@playwright/test'
 
 const install = (page: Page) => page.getByRole('button', { name: 'Install App' })
 
-// Exercise the manual fallback consistently even when desktop Chrome supports Web Install.
+test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile Safari/537.36' })
+
+test('desktop leaves native installation alone at every width, including touch laptops', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperties(navigator, {
+    userAgent: { value: new URLSearchParams(location.search).get('desktop') },
+    maxTouchPoints: { value: 5 },
+    install: { value: async () => {} },
+    getInstalledRelatedApps: { value: async () => {
+      document.documentElement.dataset.installLookup = 'true'
+      return []
+    } },
+  }))
+  for (const agent of ['Windows NT 10.0 Chrome/140', 'Windows NT 10.0 Edg/140', 'Windows NT 10.0 Firefox/150', 'Macintosh Version/17.4 Safari/605.1.15']) {
+    await page.goto('/?desktop=' + encodeURIComponent(agent))
+    await expect(page.locator('.header-inner')).toBeVisible()
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await offer(page)).toBe(false)
+      await expect(install(page)).toHaveCount(0)
+      await expect(page.locator('.install-control')).toHaveCount(0)
+      expect(await page.locator('html').getAttribute('data-install-lookup')).toBeNull()
+    }
+  }
+})
+
+// Exercise the manual fallback consistently even when Chrome supports Web Install.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    if (location.search !== '?direct') Object.defineProperty(navigator, 'install', { value: undefined })
+    if (!location.search.startsWith('?desktop=') && location.search !== '?direct') Object.defineProperty(navigator, 'install', { value: undefined })
   })
 })
 
-test('desktop Chrome can request installation without an offer or the browser menu', async ({ page }) => {
+test('Android Chrome can request installation without an offer or the browser menu', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'install', {
       async value() {
@@ -35,7 +60,7 @@ test('canceling Web Install keeps the guide available without a second prompt', 
   await install(page).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await install(page).click()
-  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+  await expect(page.getByRole('dialog')).toContainText('Add to Home screen')
 })
 
 // Browser prompts are one-shot and are normally unavailable in private test contexts.
@@ -59,7 +84,7 @@ test('only a user action invokes an available install prompt, once per offer', a
   await expect(page.getByRole('combobox', { name: 'Color theme' })).toBeVisible()
   await install(page).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('Install page as app')
+  await expect(dialog).toContainText('Add to Home screen')
   await page.keyboard.press('Escape')
   expect(await offer(page)).toBe(true)
   await expect(install(page)).toBeVisible()
@@ -68,14 +93,14 @@ test('only a user action invokes an available install prompt, once per offer', a
   await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
   await expect(dialog).toHaveCount(0)
   await install(page).click()
-  await expect(dialog).toContainText('Install page as app')
+  await expect(dialog).toContainText('Add to Home screen')
   await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
   await page.keyboard.press('Escape')
 
   await offer(page, 'error')
   await install(page).click()
   await expect(page.getByRole('dialog')).toContainText('installation prompt couldn’t open')
-  await expect(dialog).toContainText('Install page as app')
+  await expect(dialog).toContainText('Add to Home screen')
   await page.getByRole('button', { name: 'Continue in Browser' }).click()
   await offer(page, 'accepted')
   await install(page).click()
@@ -97,9 +122,6 @@ test('manual instructions follow the browser, including Android variants', async
     Object.defineProperty(navigator, 'userAgent', { value: new URLSearchParams(location.search).get('ua') })
   })
   for (const [agent, step] of [
-    ['Windows NT 10.0 Chrome/140 Safari/537.36 Edg/140', 'Install this site as an app'],
-    ['Windows NT 10.0 Firefox/150', 'taskbar'],
-    ['Macintosh Version/17.4 Safari/605.1.15', 'Add to Dock'],
     ['Android Chrome/140 Mobile Safari/537.36', 'Chrome menu'],
     ['Android Chrome/140 Mobile EdgA/140', 'Add to phone'],
     ['Android SamsungBrowser/28 Chrome/140', 'Add page to'],
@@ -122,7 +144,7 @@ test('an unrecognized browser needs a genuine offer to display the control', asy
   await expect(install(page)).toHaveCount(0)
 })
 
-test('desktop shows Install App and phones keep a single row with a 44px icon button', async ({ page }) => {
+test('phones and tablets keep a single row with a 44px icon button', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.header-inner')).toBeVisible()
   const button = install(page)
@@ -130,10 +152,11 @@ test('desktop shows Install App and phones keep a single row with a 44px icon bu
   for (const width of [1280, 1142, 545, 544, 390, 368, 360, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(button).toBeVisible()
-    await expect(button.locator('span')).toBeVisible({ visible: width > 544 })
+    await expect(button.locator('svg')).toBeVisible()
+    await expect(button).toHaveText('')
     const bounds = (await button.boundingBox())!
     expect(bounds.height).toBeGreaterThanOrEqual(44)
-    if (width <= 544) expect(bounds.width).toBe(44)
+    expect(bounds.width).toBe(44)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
     expect((await page.locator('.header-inner').boundingBox())!.height).toBeLessThan(51)
     expect((await theme.boundingBox())!.x + (await theme.boundingBox())!.width).toBeLessThan(bounds.x)
@@ -160,6 +183,7 @@ test('iPhone offers Home Screen instructions and a library reminder, even offlin
 test('iPad desktop mode offers instructions only outside the installed app', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperties(navigator, {
+      userAgent: { value: 'Macintosh Version/17.4 Safari/605.1.15' },
       platform: { value: 'MacIntel' }, maxTouchPoints: { value: 5 },
       standalone: { value: location.search === '?installed' },
     })
@@ -234,7 +258,7 @@ test('a blocked installation lookup keeps the manual guide available', async ({ 
   }))
   await page.goto('/')
   await install(page).click()
-  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+  await expect(page.getByRole('dialog')).toContainText('Add to Home screen')
 })
 
 function delayInstallationCheck(page: Page) {
@@ -245,18 +269,18 @@ function delayInstallationCheck(page: Page) {
   }))
 }
 
-test('a stalled lookup allows the desktop guide until installation is confirmed', async ({ page }) => {
+test('a stalled lookup allows the mobile guide until installation is confirmed', async ({ page }) => {
   await page.setViewportSize({ width: 1142, height: 573 })
   await delayInstallationCheck(page)
   await page.goto('/')
   await install(page).click()
-  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+  await expect(page.getByRole('dialog')).toContainText('Add to Home screen')
   await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
   await expect(install(page)).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('a stalled installation lookup does not block a desktop install offer', async ({ page }) => {
+test('a stalled installation lookup does not block a mobile install offer', async ({ page }) => {
   await delayInstallationCheck(page)
   await page.goto('/')
   await expect(page.locator('.header-inner')).toBeVisible()
@@ -333,9 +357,7 @@ test('an unresponsive app database gets one lookup, safe browser access and a us
   await install(page).click()
   const help = page.getByRole('dialog', { name: 'Installation Help' })
   await expect(help).toContainText('hasn’t answered the installation check')
-  await expect(help.getByRole('link', {name: 'MUTTS Companion'})).toHaveAttribute('href', './')
-  await help.getByText('Chrome Installation Help').click()
-  await expect(help.getByText('WebApps LevelDB open error')).toBeVisible()
+  await expect(help).toContainText('Bookmark this page')
   const download = page.waitForEvent('download')
   await help.getByRole('button', { name: 'Export Library' }).click()
   const file = await download
