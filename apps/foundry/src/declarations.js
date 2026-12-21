@@ -52,7 +52,7 @@ export function rollTiming(parent,entry,roller){
   }
   const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','After a Declared Delay']])
   const timing=flexible && field(section,'When to Resolve','')
-  const targets=(delayed||flexible) && choose(section,'Declare Targets',[['now','On Use'],['later','On Resolution']])
+  const targets=(delayed||flexible) && choose(section,'Targets & Selections',[['now','On Use'],['later','On Resolution']])
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
   function isDelayed(effective){return delayed && hasRule(effective,'restriction.delayed-n') || hasRule(effective,'unique.delay') && mode?.value==='later'}
@@ -91,7 +91,7 @@ export function waitingForTurn(combat,delay){
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
   section.dataset.resolutionPending=''
-  section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
+  section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   const combat=globalThis.game.combats.get(roll.delay.combat)
   if(roll.delay.dueNow)section.append(el('small','Due Now · Former Initiative Position'))
   else if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))

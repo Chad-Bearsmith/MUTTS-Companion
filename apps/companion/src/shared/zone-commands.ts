@@ -75,6 +75,8 @@ export function resolveRemoval(
   const rule = use.removal
   if (!rule || use.result || typeof cmd.table !== 'boolean' || !Number.isSafeInteger(cmd.fdos))
     throw new Error('Review the pending Remove use.')
+  if(rule.delay || (!cmd.table && rule.pending && !rule.pending.some(s=>s.target===cmd.target && s.group===cmd.group)))
+    throw new Error('Choose an unresolved declaration.')
   let line = 'Handled at Table'
   if (!cmd.table) {
     if (rule.targets.length && !rule.targets.includes(cmd.target))
@@ -100,7 +102,7 @@ export function resolveRemoval(
     line =
       (zone?.name ?? dest!.name + (independent ? ' · ' + independent.name : '')) +
       ' · ' +
-      group.name +
+      group.name + ' · Final DoS ' + cmd.fdos +
       ' · ' +
       (cmd.fdos < 0 ? 'Failed · ' : '') +
       group.magnitude +
@@ -118,7 +120,7 @@ export function resolveRemoval(
         })),
       )
   }
-  const next = removalReceipt(use, cmd.target, cmd.table, line)
+  const next = removalReceipt(use, cmd.target, cmd.table, line, cmd.group)
   update(actor, (p) => editEntity(p, cmd.owner, (s) => replaceUse(s, next)))
 }
 export function projectedActor(actor: Participant, zones: EnvironmentalZone[]): Participant {

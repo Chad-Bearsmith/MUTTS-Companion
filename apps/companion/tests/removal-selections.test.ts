@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { emptyPlay } from '@mutts/core/domain/play'
+import { isPlayState } from '@mutts/core/domain/play-validation'
+import { emptySheet, type Skill } from '@mutts/core/domain/sheet'
+import { coreReference, conditionPin } from '../src/library/core.ts'
+import { fresh, makeTag } from '../src/library/stunting.ts'
+import { conditionKey } from '../src/library/condition-groups.ts'
+import { applyCommand, type Room } from '../src/shared/model.ts'
+
+// SRD 40–41 · Selections, Multiple Targets (or Selections), Delay and Automatic.
+function encounter(extra: string[]) {
+  const room: Room = { revision: 1, round: 1, turn: null, actors: [], gmKey: 'gm', owners: {}, numbers: {} }
+  const sheet = emptySheet(),
+    play = emptyPlay()
+  const skill: Skill = {
+    id: crypto.randomUUID(),
+    name: 'Cleanse',
+    description: '',
+    function: extra.includes('restriction.automatic') ? 'Reaction' : 'Action',
+    total: 75,
+    buildPoints: 125,
+    tags: ['effect.remove-bane', ...extra].map((id) =>
+      makeTag(coreReference.tags.find((t) => t.id === id)!, { N: '2' }, crypto.randomUUID()),
+    ),
+  }
+  sheet.skills = [skill]
+  play.root.ap = 5
+  play.root.effects = ['Blind', 'Fatigue'].map((name) => ({
+    id: crypto.randomUUID(),
+    name,
+    active: true,
+    kind: 'Bane',
+    source: 'Source',
+    static: false,
+    current: 8,
+    baseline: null,
+    catalog: { ...conditionPin, definitionId: 'condition.bane.' + name.toLowerCase() },
+  }))
+  const actor = {
+    id: crypto.randomUUID(),
+    name: 'Rowan',
+    revision: 1,
+    sheet,
+    play,
+    createdAt: '',
+    updatedAt: '',
+    targets: {},
+    surprise: false,
+    initiative: 1,
+    tie: 0,
+  }
+  room.actors.push(actor)
+  const id = actor.id
+  const picks = play.root.effects.map((e) => ({ target: id, group: conditionKey(e) }))
+  const pay = {
+    type: 'combat-pay' as const,
+    id,
+    skill: skill.id,
+    targets: [id],
+    payment: 'ap',
+    pool: 'parent',
+    assistedRemove: true as const,
+    stunt: fresh(),
+    damageId: '',
+    picks,
+  }
+  const resolve = {
+    type: 'resolve-removal' as const,
+    id,
+    skill: skill.id,
+    ...picks[0],
+    fdos: 23,
+    table: false,
+  }
+  const use = () => actor.play.root.skillUses![0]
+  return { room, actor, pay, resolve, use }
+}
+test('Multiremoval locks distinct groups before payment and spends once across success and failure', () => {
+  const { room, actor, pay, resolve, use } = encounter(['unique.multiremoval'])
+  assert.throws(() => applyCommand(room, 'gm', { ...pay, picks: [pay.picks[0], pay.picks[0]] }))
+  applyCommand(room, 'gm', pay)
+  assert.equal(actor.play.root.ap, 4)
+  assert.equal(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet), true)
+  applyCommand(room, 'gm', resolve)
+  assert.equal(actor.play.root.effects[0].current, 3)
+  assert.equal(use().removal?.pending?.length, 1)
+  assert.throws(() => applyCommand(room, 'gm', resolve))
+  applyCommand(room, 'gm', { ...resolve, ...pay.picks[1], fdos: -2 })
+  assert.equal(actor.play.root.effects[1].current, 8)
+  assert.match(use().result!.detail!, /Failed/)
+  assert.equal(actor.play.root.ap, 4)
+})
+test('Ordinary Remove permits at most one. Automatic selects every eligible condition without Multiremoval.', () => {
+  const one = encounter([])
+  assert.throws(() => applyCommand(one.room, 'gm', one.pay))
+  applyCommand(one.room, 'gm', { ...one.pay, picks: [] })
+  assert.ok(one.use().result)
+  const auto = encounter(['restriction.automatic'])
+  applyCommand(auto.room, 'gm', { ...auto.pay, picks: [] })
+  assert.equal(auto.use().removal?.pending?.length, 2)
+})
+test('Delayed declarations lock on use or once at release, including after a reload', () => {
+  for (const deferred of [false, true]) {
+    const { room, pay, use, resolve } = encounter(['restriction.delayed-n'])
+    applyCommand(room, 'gm', {
+      ...pay,
+      targets: deferred ? [] : pay.targets,
+      picks: deferred ? [] : [pay.picks[0]],
+      timing: { when: '2', deferred },
+    })
+    assert.throws(() => applyCommand(room, 'gm', resolve))
+    const release = {
+      type: 'release-removal' as const,
+      id: pay.id,
+      skill: pay.skill,
+      targets: pay.targets,
+      picks: [pay.picks[1]],
+    }
+    applyCommand(room, 'gm', release)
+    assert.throws(() => applyCommand(room, 'gm', release))
+    assert.equal(use().removal?.pending?.[0].group, pay.picks[deferred ? 1 : 0].group)
+  }
+})
+
+test('A late choice cannot remove a penalty from the original roll', async () => {
+  const { removalTotal } = await import('../src/library/removal-declaration.ts')
+  const { actor, pay } = encounter(['unique.delay'])
+  const args = [67, actor.sheet.skills[0], actor.id, actor.play.root.effects] as const
+  assert.equal(removalTotal(...args, [actor.id], [pay.picks[1]], false), 75)
+  assert.equal(removalTotal(...args, [], [], true), 59)
+})

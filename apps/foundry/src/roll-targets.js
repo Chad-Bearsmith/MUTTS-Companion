@@ -64,7 +64,15 @@ export function rollTargets(roller,onChange){
     if(!targetsSelf(profile) && [...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible. Choose Targets to review the selection.')
     return {targets:chosen(available),context}
   }
-  return {area,render,read}
+  function targets(){
+    if(area.hidden || !profile?.effects?.some(e=>e.action==='remove'))return []
+    const available=rows()
+    return chosen(available).map(t=>{
+      const r=targetsSelf(profile)?{doc:roller}:available.find(r=>r.token===t.target)
+      return {...t,doc:r?.observed??r?.doc}
+    })
+  }
+  return {area,render,read,targets}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the

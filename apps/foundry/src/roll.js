@@ -1,3 +1,5 @@
+import {removalDeclaration} from './removal.js'
+import {currentScope} from './play.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {snapshotUses} from './flaw-events.js'
@@ -48,9 +50,10 @@ export function cardData(snapshot,speaker,roller) {
 
 export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
   const omitted=new Set()
+  const removals=removalDeclaration(roller,currentScope,preview)
   const {entry:initialEntry,profile}=inspectRaw('ordinary')
   function inspect(context,extra,damageId){
-    const value=inspectRaw(context,extra,damageId,omitted)
+    const value=inspectRaw(context,extra,damageId,omitted,removals.ignored)
     if(!omitted.size)return value
     const full=inspectRaw(context).entry
     const delta=ignorePenalty(full,omitted,extra)
@@ -174,7 +177,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   let fortunes
   function reviewFortune(){
     fortuneArea.replaceChildren()
-    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,fortuneArea)
+    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,fortuneArea,removals.ignored)
   }
   reviewFortune()
   const rows=el('div');rows.className='prompt-summary';rows.setAttribute('aria-live','polite')
@@ -197,6 +200,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(deployment && !value.profile?.deployment)return 'Include Deployment to use this Skill at the end of Deployment.'
     if(temporary.length || omitted.size)return stuntIssue(inspectRaw(rollContext()).entry,combined(value))
   }
+  let removalSignature
   let manualContext=context?.value
   if(context)context.addEventListener('input',()=>{if(!context.disabled)manualContext=context.value})
   function preview() {
@@ -215,6 +219,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       for(const tag of combined(value).tags)if(notes[tagId(tag)])guidance.append(el('p',notes[tagId(tag)]))
     }
     const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)))
+    const changed=removals.render(value.profile,declarations.targets(),deferred(value))
+    removalSignature=removals.signature()
+    if(changed){reviewFortune();value=values()}
     if(context){
       const previous=context.value
       const option=context.querySelector('option[value="deferred"]')
@@ -272,6 +279,10 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       preview()
       throw new Error('The targets changed. Review the Roll Context before rolling.')
     }
+    if(removals.render(profile,declarations.targets(),targetsDeferred) || removals.signature()!==removalSignature){
+      reviewFortune();preview()
+      throw new Error('The available conditions changed. Review your selections.')
+    }
     const inputs = {
       ...timing(combined(value)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
@@ -296,6 +307,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+    if(inputs.effects.some(e=>e.action==='remove')){
+      inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)
+    }
     if(recovery){
       recovery.validate()
       if(globalThis.game.messages.has(id))throw new Error('Health has already been rolled for this turn.')
@@ -337,7 +351,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   preview()
   form.append(detail,rows)
-  form.append(declarations.area,promptActions(dialog,submit))
+  form.append(declarations.area,removals.area,promptActions(dialog,submit))
   form.onsubmit=async event=>{
     event.preventDefault()
     if(submit.disabled || rolling || !form.reportValidity())return

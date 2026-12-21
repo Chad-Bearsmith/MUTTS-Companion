@@ -1,0 +1,27 @@
+.skill-use .removal-choices{border:1px solid var(--line);border-radius:7px;padding:0 10px;min-width:0;background:#ffffff04}
+.skill-use .removal-choices>div,.skill-use .removal-row>div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.skill-use .removal-choices>div+div,.skill-use .removal-row{border-top:1px solid var(--line)}
+.skill-use .removal-choices b{margin-right:auto;overflow-wrap:anywhere}
+.skill-use .removal-choices input[type=checkbox]{accent-color:var(--accent);width:21px;height:21px;margin:0;flex:none}
+.skill-use .removal-choices :checked+b,.skill-use .removal-choices>div:first-child small{color:var(--accent)}
+.skill-use .removal-choices small{color:var(--muted);font-size:.85em}
+.skill-use .removal-row input{min-width:0;width:64px;text-align:center}
+.skill-use .removal-row button{flex:1;max-width:210px;padding-inline:8px;font-size:.92em}
+.skill-use .removal-row strong{text-align:right;color:var(--positive,var(--accent))}
+.skill-use .removal-row>div{flex-wrap:wrap}
+.skill-use .removal-cost,.skill-use .removal-targets{display:grid;gap:10px;min-width:0;align-content:start}
+@media(min-width:930px){
+  .skill-use:has(.removal-cost){display:grid;grid-template-columns:1.16fr 1fr;gap:14px 24px;align-items:start}
+  .skill-use:has(.removal-cost)>:not(.removal-cost,.removal-targets){grid-column:1/-1}
+  .skill-use .removal-cost{border-left:1px solid var(--line);padding-left:24px}
+  .skill-use .removal-row{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;padding-block:6px}
+}
+.skill-use .skill-use-inline{display:contents}
+.skill-use .removal-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.skill-use .removal-bar small{color:var(--muted)}
+.skill-use .removal-targets fieldset.shared-targets {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;min-width:0}
+.skill-use .removal-targets .shared-targets legend{float:left;font-weight:650;padding:0}
+.skill-use .removal-targets .shared-targets select{width:auto;min-width:46%;max-width:70%}
+.skill-use .removal-receipt{border-left:2px solid currentColor;padding:4px 8px}
+[data-theme=dark] .skill-use :is(.removal-row strong,.removal-receipt){color:#a4e1c4}
+@media(min-width:930px){.sheet-fields.skill-use:has(.removal-cost){column-gap:24px}}

@@ -16,10 +16,10 @@ export function fortuneTasks(doc,groups,mode){
 export function rollMode(groups,profile,situation){
   return fortuneMode(groups,{...profile,lucky:profile.lucky || situation==='advantage',unlucky:profile.unlucky || situation==='disadvantage'})
 }
-export function fortuneReview(doc,profile,mode,parent){
+export function fortuneReview(doc,profile,mode,parent,ignored){
   const queued=nextModes(doc)
   profile={...profile,...queued}
-  function matching(){return fortuneGroups(groupsOf(currentScope(doc).state.effects),profile)}
+  function matching(){return fortuneGroups(groupsOf(currentScope(doc).state.effects.filter(e=>!ignored?.has(e.id))),profile)}
   const initial=matching()
   const signature=gs=>JSON.stringify(gs.map(g=>[effectIdentity(g.first),g.value,g.sources.map(e=>e.id)]))
   const expected=signature(initial)

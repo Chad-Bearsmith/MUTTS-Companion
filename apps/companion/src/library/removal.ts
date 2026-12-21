@@ -31,7 +31,7 @@ export function removalRule(skill: Skill, targets: string[] = []): Removal | und
 }
 export function removableGroups(effects: Effect[], rule: Removal, protectedIds: Set<string>) {
   return conditionGroups(effects).filter(
-    (g) =>
+    (g) => g.magnitude > 0 &&
       (!rule.kind || rule.kind === g.entries[0].kind) &&
       (!rule.binding || g.name.toLowerCase() === rule.binding.toLowerCase()) &&
       g.entries.some((e) => isEffectActive(e) && !projected(e) && !protectedIds.has(e.id)),
@@ -47,14 +47,17 @@ export function reduceSources(effects: Effect[], key: string, amount: number, pr
   })
 }
 
-export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string) {
+export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string, group?:string) {
   const rule = use.removal
   if (!rule || use.result) throw new Error('This Remove use has already been resolved.')
-  const rest = handled ? [] : rule.targets.filter((k) => k !== target)
+  if(rule.delay) throw new Error('Resolve the delay first.')
+  const pending=rule.pending?.filter(s=>s.target!==target || s.group!==group)
+  if(!handled && pending && pending.length===rule.pending?.length) throw new Error('That selection is not pending.')
+  const rest = handled ? [] : pending ? [...new Set(pending.map(s=>s.target))] : rule.targets.filter((k) => k !== target)
   const history = [...rule.history, detail]
   const next = { ...use }
   delete next.removal
-  if (rest.length) next.removal = { ...rule, targets: rest, history }
+  if (rest.length) next.removal = { ...rule, targets: rest, history, ...(pending && {pending}) }
   else if (next.combat?.remaining.length)
     next.combat = { ...next.combat, history: [...next.combat.history, ...history] }
   else if (next.combat || !next.options.length)

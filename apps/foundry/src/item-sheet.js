@@ -187,7 +187,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const base = playable ? statistics(entry,backup).value : null
     function roll(skill) {
       const parentMark=skill.universal || shared.some(s=>s.id===skill.id)
-      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId,omitted) => {
+      rollDialog(item.actor,skill.universal ? 'Health' : skill.name,(context,extra,damageId,omitted,ignored) => {
         const current = gameplayBackup(item.actor)
         const currentEntry = readItem(item).entry
         const now = skill.universal ? currentEntry : availableSkills(current.characters[0].sheet.skills,currentEntry).find(s=>s.id===skill.id)
@@ -198,7 +198,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         const recipient = skill.universal ? {...health,tags:now.tags} : effective
         const state = entityPlay(current.characters[0].play,currentEntry.id)
         if(!skill.universal && spentSkill(now,state))throw new Error('This Skill is expended.')
-        return {entry:declared,base,profile:rollProfile(effective,parentMark?{...state,improvement:current.characters[0].play.root.improvement}:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context)}
+        return {entry:declared,base,profile:rollProfile(effective,parentMark?{...state,improvement:current.characters[0].play.root.improvement}:state,current.characters[0].sheet.sheetType),...adjusted(base,recipient,state.effects,context,ignored)}
       },false,parentMark?item.actor:item,undefined,item)
     }
     const independentHealth=playable && stat('health','Health',base,adjusted(base,health,state.effects).total)

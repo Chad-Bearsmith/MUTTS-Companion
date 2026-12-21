@@ -1,4 +1,4 @@
-import { refreshOfficialRules } from '../library/current-rules'
+import { refreshOfficialRules } from '../library/current-rules.ts'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
 import type { Character } from '@mutts/core/domain/character'
 import { isEnemy, sheetTypeKey } from '@mutts/core/domain/sheet-type'
@@ -9,12 +9,12 @@ import type { PlayState } from '@mutts/core/domain/play'
 import { emptyIndependentBuild, emptySheet, sheetPackLocks } from '@mutts/core/domain/sheet'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { isPlayState } from '@mutts/core/domain/play-validation'
-import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core'
+import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/core.ts'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
-import type {EnvironmentalZone} from '../library/environment'
-import {zonePlay} from '../library/environment'
-import { characterStore, combatStore, zoneStore, transact, transactStores } from './database'
+import type {EnvironmentalZone} from '../library/environment.ts'
+import {zonePlay} from '../library/environment.ts'
+import { characterStore, combatStore, zoneStore, transact, transactStores } from './database.ts'
 
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}

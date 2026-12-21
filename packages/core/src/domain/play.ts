@@ -64,8 +64,21 @@ export interface CombatDeclaration {
   unreducable: boolean
   history: string[]
 }
+export interface RemovalSelection {
+  target: string
+  group: string
+  name: string
+}
 export interface PaidSkillUse {
-  removal?: { label:string; kind?: Effect['kind']; binding?:string; targets:string[]; history:string[] }
+  removal?: {
+    label: string
+    kind?: Effect['kind']
+    binding?: string
+    targets: string[]
+    history: string[]
+    pending?: RemovalSelection[]
+    delay?: { when: string; deferred: boolean; mode: 'one' | 'many' | 'all'; limit: number }
+  }
   combat?: CombatDeclaration
   id: string
   options: Effect[]

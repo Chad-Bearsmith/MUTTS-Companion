@@ -72,14 +72,28 @@ function isCombatDeclaration(value: unknown) {
     Array.isArray(value.history) && value.history.every(isNamed)
 }
 
+function isRemoval(value: unknown) {
+  if (!isObject(value) || !containsOnly(value,['label','kind','binding','targets','history','pending','delay']) ||
+      !isNamed(value.label) || (value.kind !== undefined && value.kind !== 'Bane' && value.kind !== 'Boon') ||
+      (value.binding !== undefined && !isNamed(value.binding)) || !Array.isArray(value.history) || !value.history.every(isNamed) ||
+      !Array.isArray(value.targets) || !value.targets.every(isNamed)) return false
+  const {delay, pending, targets} = value
+  if (delay !== undefined && (!hasShape(delay,['when','deferred','mode','limit']) || !isNamed(delay.when) ||
+      typeof delay.deferred !== 'boolean' || typeof delay.mode !== 'string' || !['one','many','all'].includes(delay.mode) ||
+      typeof delay.limit !== 'number' || !Number.isSafeInteger(delay.limit) || delay.limit < 1 ||
+      (delay.deferred && targets.length > 0))) return false
+  if (pending === undefined) return !delay
+  return Array.isArray(pending) && pending.every(s => hasShape(s,['target','group','name']) &&
+    isNamed(s.name) && isNamed(s.group) && isNamed(s.target) && targets.includes(s.target)) &&
+    new Set(pending.map(s=>JSON.stringify([s.target,s.group]))).size === pending.length
+}
+
 function isPaidUse(value: unknown): value is PaidSkillUse {
   if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal']) ||
       !isId(value.id) || !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
-      (value.removal!==undefined && (!isObject(value.removal)||!containsOnly(value.removal,['label','kind','binding','targets','history'])||!isNamed(value.removal.label)||
-        (value.removal.kind!==undefined&&value.removal.kind!=='Bane'&&value.removal.kind!=='Boon')||(value.removal.binding!==undefined&&!isNamed(value.removal.binding))||
-        !Array.isArray(value.removal.targets)||!value.removal.targets.every(isNamed)||!Array.isArray(value.removal.history)||!value.removal.history.every(isNamed)))||
+      (value.removal !== undefined && !isRemoval(value.removal)) ||
       (value.result === undefined && !value.options.length && !value.combat && !value.removal) ||
       !['self', 'others', 'any'].some(range => range === value.range)) return false
   const result = value.result

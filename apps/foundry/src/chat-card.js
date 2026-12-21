@@ -57,7 +57,7 @@ export function rollProfile(entry, state, sheetType) {
     weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),
     resuscitate:defs.some(d=>d?.id==='unique.resuscitate'),innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),
-    unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
+    unerring:defs.some(d=>d?.id==='unique.unerring'),unreducable:defs.some(d=>d?.id==='unique.unreducable'),automatic:defs.some(d=>d?.id==='restriction.automatic'),multiremoval:defs.some(d=>d?.id==='unique.multiremoval'),
     improvement:isEnemy(sheetType) ? null : entry.function==='Passive' || defs.some(d => d?.id.endsWith('.no-improvement')) ? 'Unavailable' :
       status === 'pending' ? 'Marked' : status === 'resolved' ? 'Resolved' : 'Unmarked'}
 }

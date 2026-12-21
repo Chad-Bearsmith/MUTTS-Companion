@@ -1,9 +1,9 @@
 import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
-import {removalRule} from '../library/removal.ts'
+import {declareRemoval,releaseRemoval,removalTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
-import { transferReward } from '../library/transfer'
+import { transferReward } from '../library/transfer.ts'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
@@ -22,10 +22,10 @@ import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/co
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core'
-import { conditionTargets } from '../library/condition-targets'
-import { paySkill, replaceUse, skillEffectOptions } from '../library/skill-use'
-import { applyPlayChange } from '../storage/characters'
+import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core.ts'
+import { conditionTargets } from '../library/condition-targets.ts'
+import { paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
+import { applyPlayChange } from '../storage/characters.ts'
 
 export interface Participant extends Character {
   position?:number
@@ -44,6 +44,7 @@ export interface Encounter {
 export interface View extends Encounter { gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type Command = ZoneCommand | RemoveCommand
+  | { type:'release-removal'; id:string;owner?:string;skill:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
   | { type: 'advance' } | { type: 'end' }
@@ -51,7 +52,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'transfer'; id: string; to: string; skill: string; recipientPays:boolean }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; assistedRemove?:true; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -208,6 +209,14 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       const printed = availableSkills(actor.sheet.skills, independent).find(s => s.id === cmd.skill)
       check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
       let prepared
+      if(cmd.type==='release-removal'){
+        const paid=entityPlay(actor.play??emptyPlay(),cmd.owner).skillUses?.find(u=>u.id===cmd.skill)
+        check(paid?.removal?.delay,'No pending delay.')
+        const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
+        update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
+        if(paid.removal.delay.deferred)actor.targets[skillUseKey(cmd.skill,cmd.owner)]=[...cmd.targets]
+        return
+      }
       if(cmd.type==='resolve-removal'){
         const paid=entityPlay(actor.play??emptyPlay(),cmd.owner).skillUses?.find(u=>u.id===cmd.skill)
         check(paid?.removal,'This Remove use is no longer pending.')
@@ -223,11 +232,16 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
         const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
         prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id))
+        if(cmd.assistedRemove && prepared.combat && prepared.combat.total!==null){
+          const self=actor.id+(cmd.owner?'/'+cmd.owner:'')
+          const adjusted=removalTotal(total,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred)
+          prepared.combat.total+= (adjusted??0)-(total??0)
+        }
       }
       const skill=prepared?.skill??printed
       const key = skillUseKey(skill.id, cmd.owner)
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
-        const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?removalRule(skill,cmd.targets):undefined
+        const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')

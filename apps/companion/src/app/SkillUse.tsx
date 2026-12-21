@@ -1,3 +1,5 @@
+import {RemovalChoices} from './RemovalChoices'
+import {declareRemoval,removalTotal,removalSettings,type Picks} from '../library/removal-declaration'
 import {RemoveEffect} from './RemoveEffect'
 import {removalRule} from '../library/removal'
 import {listZones} from '../storage/environment'
@@ -71,6 +73,12 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const [fdosDrafts,setFdosDrafts]=useState<Record<string,string>>({})
   const capacity=targetLimit(skill)
   const [declared, setDeclared] = useState<string[]>([])
+  const [picks,setPicks]=useState<Picks>([])
+  const [delay,setDelay]=useState(false),[when,setWhen]=useState(''),[later,setLater]=useState(false)
+  const {mode,flexible,mandatory}=removalSettings(skill)
+  const removal=removalRule(skill,declared)
+  const delayed=!!removal && (!!mandatory || flexible && delay)
+  const deferred=delayed && later
   const [open, setOpen] = useState(false)
   const [payment, setPayment] = useState('ap')
   const [pool, setPool] = useState('parent')
@@ -89,6 +97,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const option = pending?.options.find(item => item.id === optionId) ?? pending?.options[0]
   const selfKey = character.id + (owner ? '/' + owner.id : '')
+  const rollTotal=removal && open ? removalTotal(total,skill,selfKey,state.effects,declared,picks,deferred) : total
   const roster = shared?.view.actors ?? enemies
   const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)]
   const range = skillRange(skill)
@@ -124,6 +133,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
     void commit(async () => {
       const rows: Character[] = shared ? shared.view.actors : await listCombat()
       if(!shared)setZones(await listZones())
+      setPicks([]);setDelay(false);setWhen('');setLater(false)
       setDraft(fresh());setExpanded(false);setDamageId('')
       setDeclared(skillRange(printed) === 'self' ? [selfKey] : [])
       setEnemies(alphabetical(rows, row => row.name))
@@ -139,16 +149,19 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
   }
   function pay() {
     void commit(async () => {
-      const chosen=range==='self'?[selfKey]:declared
-      const removal=removalRule(skill,chosen)
+      const chosen=deferred?[]:range==='self'?[selfKey]:declared
+      const timing=delayed?{when:mandatory||when,deferred}:undefined
+      const selected=picks.filter(p=>chosen.includes(p.target))
+      const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],shared?.view.zones??zones)
+      const waiting=removal?.delay || removal?.pending?.length
       if(inTracker){
-        const prepared=prepareCombatUse(printed,draft,damage?.id??'',total,chosen,(shared?.view.zones??zones).map(zone=>zone.id))
-        if(shared)await shared.send({type:'combat-pay',assistedRemove:true,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
+        const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id))
+        if(shared)await shared.send({type:'combat-pay',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
         else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal),character.revision)
-        if(!removal&&!prepared.combat?.remaining.length)setOpen(false)
+        if(!waiting&&!prepared.combat?.remaining.length)setOpen(false)
       }else{
         await onChange(current=>paySkill(current,skill,owner,payment,pool,undefined,removal),character.revision)
-        if(!removal&&!skillEffectOptions(skill).length)setOpen(false)
+        if(!waiting&&!skillEffectOptions(skill).length)setOpen(false)
       }
     })
   }
@@ -224,14 +237,21 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         {button('Resolve Later', () => setOpen(false))}{button('No Effect', () => finish('miss'))}</div>
     </> : <>
       {inTracker&&mayStunt(printed)&&total!==null&&(expanded?<StuntPanel original={printed} draft={draft} base={total} change={next=>{
-        setDraft(next)
+        setDraft(next);setPicks([])
         const changed=effective(printed,next),range=skillRange(changed)
         setDeclared(prior=>(range==='self'?[selfKey]:prior.filter(k=>range!=='others'||k!==selfKey)).slice(0,targetLimit(changed)))
       }}/>:button('Skill Stunt',()=>setExpanded(true)))}
       {inTracker&&damages.length>1&&<label>Damage Tag<select aria-label="Damage Tag" value={damage?.id??''} onChange={e=>setDamageId(e.target.value)}>
         <option value="">Choose a Damage Tag…</option>{damages.map(t=><option key={t.id} value={t.id}>[{tagDisplayName(t)}]</option>)}</select></label>}
       {inTracker&&damages.length===1&&<dl className="skill-use-terms"><div><dt>Damage Tag</dt><dd>[{tagDisplayName(damages[0])}]</dd></div></dl>}
-      {inTracker && (capacity > 1 ? (
+      <div className={removal?'removal-targets':'skill-use-inline'}>
+      {removal && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
+      {delayed && <>
+        {mandatory?<small>{mandatory}</small>:<label>When to Resolve<input value={when} onChange={e=>setWhen(e.target.value)}/></label>}
+        <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
+        {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
+      </>}
+      {!deferred && (inTracker || removal) && (capacity > 1 ? (
         <details className="combat-target-picker">
           <summary>
             <strong>Targets</strong>
@@ -248,7 +268,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
               return <div className="combat-target-row" key={row.key}>
                 <input type="checkbox" aria-label={row.name} checked={checked}
                   disabled={!checked && declared.length >= capacity}
-                  onChange={() => setDeclared(current => checked ? current.filter(k => k !== row.key) : [...current, row.key])} />
+                  onChange={() => {setPicks(picks.filter(p=>p.target!==row.key));setDeclared(current => checked ? current.filter(k => k !== row.key) : [...current, row.key])}} />
                 <span>{row.name}</span>
               </div>
             })}
@@ -258,11 +278,15 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
       ) : (
         <fieldset className="shared-targets">
           <legend>Target</legend>
-          <select aria-label="Target" value={declared[0] ?? ''} onChange={e => setDeclared(e.target.value ? [e.target.value] : [])}>
+          <select aria-label="Target" value={declared[0] ?? ''} disabled={range==='self' && !!removal} onChange={e => {setPicks([]);setDeclared(e.target.value ? [e.target.value] : [])}}>
             <option value="">At the Table</option>{declaredOptions.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}
           </select>
         </fieldset>
       ))}
+      {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
+      </div>
+      <div className={removal?'removal-cost':'skill-use-inline'}>
+      {removal && total!==rollTotal && <dl className="skill-use-terms"><div><dt>Adjusted Skill Total</dt><dd>{rollTotal}</dd></div></dl>}
       <h4>Cost</h4>
       <label>Payment<select value={payment} onChange={e => {
         const next = e.target.value
@@ -280,7 +304,8 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       <p className="sheet-note">{plan.available ? 'Roll and choose any Critical outcome. Pay even on failure.' : 'This payment is unavailable.'}</p>
-      <div className="condition-actions">{button('Pay Cost', pay, true, !plan.available||inTracker&&damages.length>1&&!damage)}{button('Cancel', () => setOpen(false))}</div>
+      <div className="condition-actions">{button('Pay Cost', pay, true, !plan.available||delayed&&!mandatory&&!when.trim()||inTracker&&damages.length>1&&!damage)}{button('Cancel', () => setOpen(false))}</div>
+      </div>
     </>}
     {error && <p role="alert">{error}</p>}
   </section>

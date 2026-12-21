@@ -1,3 +1,4 @@
+import {removalReceipt} from './removal.ts'
 import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
@@ -112,10 +113,11 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
   if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
-  const use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,...(removal&&{removal}),
+  let use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
     ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+  if(removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let paid = plan.points ? editEntity(play, plan.poolId, state => ({ ...state, ap: (state.ap ?? 0) - (plan.points - (plan.ownShare ?? 0)) })) : play
   const ownShare = plan.points ? plan.ownShare ?? 0 : 0
   if (ownShare) paid = editEntity(paid, owner?.id, state => ({ ...state, ap: (state.ap ?? 0) - ownShare }))

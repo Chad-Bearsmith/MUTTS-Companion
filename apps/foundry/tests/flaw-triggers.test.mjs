@@ -44,3 +44,10 @@ test('A grouped Flaw card keeps confirmed rows, drops ineligible pending rows an
   assert.deepEqual(rows,[old[0],recent[0],recent[1]])
   assert.deepEqual(flawCardEntries(rows,recent,key=>key==='resolved'),rows)
 })
+
+test('Selections · per-condition receipts belong only to the declared Remove effect, including Automatic',()=>{
+  const roll={removals:{},automatic:true,effects:[{action:'damage'},{action:'remove'}]}
+  assert.equal(effectIndex('card','card_1_0123456789abcdef',roll),1)
+  assert.equal(effectIndex('card','card_0_0123456789abcdef',roll),undefined)
+  assert.equal(effectIndex('card','card_1_0123456789abcdef_event',roll),undefined)
+})

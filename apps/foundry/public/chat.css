@@ -144,3 +144,22 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat:has(>.group-contributions) {bac
 dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {background:var(--accent);color:var(--paper)}
 .mutts-chat .mc-action-body label.mc-critical-member {justify-content:flex-start;margin:0;cursor:pointer}
 .mutts-chat .mc-critical-member input[type=checkbox] {width:16px;height:16px;flex:none;margin:0}
+
+:is(.mutts-prompt,.mutts-chat) .mutts-removal {
+  margin-block:6px; border:1px solid var(--line); border-radius:7px; padding:0 10px; background:#ffffff04;
+}
+:is(.mutts-prompt,.mutts-chat) .mutts-removal>div {
+  display:flex; align-items:center; justify-content:space-between; gap:7px; min-height:32px; line-height:1.25;
+}
+:is(.mutts-prompt,.mutts-chat) .mutts-removal>div+div {border-top:1px solid var(--line)}
+:is(.mutts-prompt,.mutts-chat) .mutts-removal b {margin-right:auto; overflow-wrap:anywhere}
+:is(.mutts-prompt,.mutts-chat) .mutts-removal input[type=checkbox] {width:18px;height:18px;flex:none;margin:0;opacity:1}
+:is(.mutts-prompt,.mutts-chat) .mutts-removal :checked+b,
+:is(.mutts-prompt,.mutts-chat) .mutts-removal>div:first-child small {color:var(--accent);font-weight:600}
+.mutts-chat .mc-removal-row {grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:center;border-top:1px solid var(--mc-line);padding-top:5px}
+.mc-removal-row>:not(.mc-live-values,button){grid-column:1/-1}
+.mc-removal-row>.mc-line b {color:var(--mc-win)}
+.mutts-chat .mc-removal-row .mc-live-values {background:none;padding:0}
+.mc-removal-row .mc-live-values .mc-line{font-size:12px;gap:4px;flex-wrap:wrap}
+.mc-removal-row .mc-adjustments:empty{display:none}
+.mutts-chat .mc-removal-row button.primary{background:#efb1b4;color:#292421;min-height:30px;font-weight:650;border-color:transparent}

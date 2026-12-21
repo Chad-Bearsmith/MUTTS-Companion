@@ -41,7 +41,8 @@ import { button, choose, el, field, promptActions, sheetDialog, showDialog, conf
 const { Hooks } = globalThis
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
 const catalogKey = packLockKey(pin)
-export function adjusted(base, skill, effects, context = 'ordinary') {
+export function adjusted(base, skill, effects, context = 'ordinary',ignored) {
+  if(ignored?.size)effects=effects.filter(e=>!ignored.has(e.id))
   const unerring=skill.tags?.some(tag=>findLinkedTag(reference,tag)?.id==='unique.unerring')
   return modifiedTotal(base,skill,unerring?effects.filter(e=>e.kind!=='Bane'):effects,catalogKey,context)
 }
@@ -547,10 +548,11 @@ export function registerCards() {
           const {uuid,outcome}=review
           review={...review,notes:resolvedEffect=>effectReview(globalThis.fromUuidSync(uuid),{...effect,...resolvedEffect},outcome,notes)}
           let key=message.id+'_'+index
-          if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
+          if(review.removalId)key+='_'+review.removalId
+          else if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
           if(review.outcome && !(effect.action==='move' && review.outcome==='Success · 0')){
             const doc=globalThis.fromUuidSync(uuid)
-            await commitReceipt(doc,key,outcome,()=>{review.validate();return {changes:{},value:outcome,details:outcome,review:review.notes}})
+            await commitReceipt(doc,key,outcome,()=>{review.validate();return {changes:{},value:outcome,details:review.removed?review.removed.name+' · '+outcome:outcome,review:review.notes}})
             return
           }
           if(effect?.action==='degrees'){

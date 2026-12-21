@@ -4,7 +4,7 @@ export function effectIndex(messageId,key,roll){
   const match=/^(0|[1-9]\d*)(?:_([a-f0-9]{16}))?$/.exec(key.slice(messageId.length+1))
   if(!match)return
   const index=Number(match[1]),effect=roll.effects?.[index]
-  if(effect && (!match[2] || roll.multiremoval && effect.action==='remove'))return index
+  if(effect && (!match[2] || (roll.removals || roll.multiremoval) && effect.action==='remove'))return index
 }
 
 const normalized=value=>String(value??'').trim().replace(/^\[(.*)\]$/,'$1').trim().toLowerCase()
