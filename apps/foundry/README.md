@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Private Remove Selections
+
+In 0.15.175, select a visible token before rolling **Remove**. If you lack Observer access, **Request GM & Roll** opens one private review for the active GM covering all such targets. **Confirm Selections** locks the choices and rolls the D100. Either person can cancel without rolling. No GM online or a timed-out request leaves the roll unsubmitted.
+
+The GM can select up to one eligible condition per target for ordinary Remove, several for **Multiremoval**, or confirm the complete eligible list for **Automatic**. The roll stores selection IDs. Condition names and Magnitudes stay in the GM review. Use **Request GM Resolution** on the card as usual. A missing selection can be recorded as unavailable. **On Resolution** timing, targets declared only at the table and existing cards retain the later confirmation flow.
+
 ## Universal Skill Improvement
 
 Version 0.15.162 follows SRD edition 35. A Critical on Health or Stamina marks both, including during Rest and Initiative. The two checkboxes also work together. At **End Session**, choose one to roll and improve. **Train Skills** lists **Universal Skills** once at the price for their combined BP. Passive Skills can be marked only through Training.

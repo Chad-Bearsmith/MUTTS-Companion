@@ -86,6 +86,7 @@ export const removalId = (message, target, group) => stableId(message.id + '/rem
 export function removalDeclaration(roller, scope, onChange) {
   const area = el('div')
   let rows = [],
+    privateTargets = new Set(),
     drafts = new Map(),
     ignored = new Set()
   function render(profile, targets, late) {
@@ -93,15 +94,16 @@ export function removalDeclaration(roller, scope, onChange) {
     const prior = drafts
     drafts = new Map()
     rows = []
+    privateTargets = new Set()
     const next = new Set()
     if (!late)
       for (const [index, effect] of (profile?.effects ?? []).entries()) {
-        if (effect.action !== 'remove') continue
+        if (effect?.action !== 'remove') continue
         if (!targets.length) area.append(el('small', 'Declare any conditions at the table before rolling.'))
         for (const { doc, target, label } of targets) {
           const options = removalOptions(doc, effect, scope)
           if (!options) {
-            area.append(el('small', label + ' · Declare conditions with the GM before rolling.'))
+            privateTargets.add(target)
             continue
           }
           const key = index + '/' + target
@@ -117,7 +119,7 @@ export function removalDeclaration(roller, scope, onChange) {
             },
           )
           drafts.set(key, picks)
-          rows.push({ index, target, picks })
+          rows.push({ index, target, picks, doc: doc.uuid, options: options.map(g => [groupKey(g), g.value]) })
           if (doc.uuid === roller.uuid)
             for (const g of options)
               if (picks.includes(groupKey(g)) && g.first.kind === 'Bane')
@@ -125,6 +127,8 @@ export function removalDeclaration(roller, scope, onChange) {
           area.append(list)
         }
       }
+    if (privateTargets.size)
+      area.append(el('small', 'The GM will confirm private selections before the D100 rolls.'))
     const changed = next.size !== ignored.size || [...next].some((id) => !ignored.has(id))
     ignored = next
     return changed
@@ -135,7 +139,10 @@ export function removalDeclaration(roller, scope, onChange) {
     get ignored() {
       return ignored
     },
-    signature: () => JSON.stringify(rows),
+    get privateTargets() {
+      return [...privateTargets]
+    },
+    signature: () => JSON.stringify([rows, [...privateTargets]]),
     async snapshot(id, targets, keys) {
       const result = {}
       for (const row of rows) {
