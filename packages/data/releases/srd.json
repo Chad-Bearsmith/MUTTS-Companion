@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 40,
-  "rulesRevision": "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b",
+  "edition": 41,
+  "rulesRevision": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
   "chapters": [
     {
       "id": "introduction",
@@ -426,7 +426,7 @@
             "description": "Value specified for this Tag"
           }
         ],
-        "ruleText": "A Skill with this Tag isn't resolved immediately. Instead, it resolves at the beginning of your turn N turn(s) after it is used. Roll the Skill upon use, but don’t resolve it until the delay resolves. Resolve Critical effects immediately. It can't be reacted to and doesn't count as a trigger event until the delay is resolved. You may determine targets upon use or when the delay resolves, but you must declare which before rolling. If you choose to determine targets and selections when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting or making selections when rolling the Skill. (You can’t ignore any Skill Total Penalties or Disadvantage based on any selections made when the delay resolves.) Incompatible with [Delay].",
+        "ruleText": "A Skill with this Tag isn't resolved immediately. Instead, it resolves at the beginning of your turn N turn(s) after it is used. Roll the Skill upon use, but don’t resolve it until the delay resolves. Resolve Critical effects immediately. It can't be reacted to and doesn't count as a trigger event until the delay is resolved. You may determine targets and selections upon use or when the delay resolves, but you must declare which before rolling. If you choose to determine targets and selections when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting or making selections when rolling the Skill. (You can’t ignore any Skill Total Penalties or Disadvantage based on any selections made when the delay resolves.) Incompatible with [Delay].",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -604,7 +604,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection when a selection is required for the use of the Skill. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+        "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -1301,61 +1301,24 @@
     }
   },
   "changelog": {
-    "from": "sha256:04990d640056176baa020201935ff132371101e19e439f549c177c53b166f522",
-    "to": "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b",
+    "from": "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b",
+    "to": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Selections",
-        "summary": "Added “Some Skills may involve making a selection, such as with [Remove]. Any selections must be declared before rolling the Skill.”",
-        "after": "Some Skills may involve making a selection, such as with [Remove]. Any selections must be declared before rolling the Skill."
+        "kind": "tag",
+        "id": "restriction.automatic",
+        "title": "[Automatic]",
+        "summary": "Text edited.",
+        "before": "A Skill with this Tag automatically, and immediately, selects every eligible selection when a selection is required for the use of the Skill.",
+        "after": "A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made."
       },
       {
         "kind": "tag",
-        "id": "unique.multiremoval",
-        "title": "[Multiremoval]",
-        "summary": "Removed “You must declare all selected Banes/Boons before rolling.”",
-        "before": "You must declare all selected Banes/Boons before rolling."
-      },
-      {
-        "kind": "tag",
-        "id": "unique.delay",
-        "title": "[Delay]",
+        "id": "restriction.delayed-n",
+        "title": "[Delayed N]",
         "summary": "Added “and selections” after “You may determine targets”",
         "before": "You may determine targets upon use or when the delay resolves, but you must declare which before rolling.",
         "after": "You may determine targets and selections upon use or when the delay resolves, but you must declare which before rolling."
-      },
-      {
-        "kind": "tag",
-        "id": "unique.delay",
-        "title": "[Delay]",
-        "summary": "Text edited.",
-        "before": "If you choose to determine targets when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting when rolling the Skill.",
-        "after": "If you choose to determine targets and selections when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting or making selections when rolling the Skill. (You can’t ignore any Skill Total Penalties or Disadvantage based on any selections made when the delay resolves.) When setting the delay to a predetermined number of turns/rounds, you must also designate when it will resolve: beginning of that turn, end of that turn, beginning of that round, end of that round, etc."
-      },
-      {
-        "kind": "tag",
-        "id": "unique.delay",
-        "title": "[Delay]",
-        "summary": "Removed “When setting the delay to a predetermined number of turns/rounds, you must also designate when it will resolve: beginning of that turn, end of that turn,…”",
-        "before": "When setting the delay to a predetermined number of turns/rounds, you must also designate when it will resolve: beginning of that turn, end of that turn, beginning of that round, end of that round, etc."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.delayed-n",
-        "title": "[Delayed N]",
-        "summary": "Text edited.",
-        "before": "If you choose to determine targets when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting when rolling the Skill.",
-        "after": "If you choose to determine targets and selections when the delay resolves, apply any Skill Total Penalties (but ignore any Skill Total Modifiers) that would apply due to targeting or making selections when rolling the Skill. (You can’t ignore any Skill Total Penalties or Disadvantage based on any selections made when the delay resolves.) Incompatible with [Delay]."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.delayed-n",
-        "title": "[Delayed N]",
-        "summary": "Removed “Incompatible with [Delay].”",
-        "before": "Incompatible with [Delay]."
       }
     ]
   },
@@ -1398,7 +1361,8 @@
     "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
     "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
     "sha256:1ebb3192fbe7fcbe063eb33ce5786d6f7403d9e05d767f31df86bddb57a26a7b",
-    "sha256:04990d640056176baa020201935ff132371101e19e439f549c177c53b166f522"
+    "sha256:04990d640056176baa020201935ff132371101e19e439f549c177c53b166f522",
+    "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b"
   ],
-  "automationReviewed": "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b"
+  "automationReviewed": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775"
 }
