@@ -2,6 +2,42 @@ import { expect, test, type Page } from '@playwright/test'
 
 const install = (page: Page) => page.getByRole('button', { name: 'Install App' })
 
+// Exercise the manual fallback consistently even when desktop Chrome supports Web Install.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.search !== '?direct') Object.defineProperty(navigator, 'install', { value: undefined })
+  })
+})
+
+test('desktop Chrome can request installation without an offer or the browser menu', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'install', {
+      async value() {
+        document.documentElement.dataset.directInstall = String(navigator.userActivation.isActive)
+      },
+    })
+  })
+  await page.goto('/?direct')
+  await expect(install(page)).toBeVisible()
+  expect(await page.locator('html').getAttribute('data-direct-install')).toBeNull()
+  await install(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-direct-install', 'true')
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('canceling Web Install keeps the guide available without a second prompt', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'install', {
+      async value() { throw new DOMException('Canceled', 'AbortError') },
+    })
+  })
+  await page.goto('/?direct')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+})
+
 // Browser prompts are one-shot and are normally unavailable in private test contexts.
 function offer(page: Page, outcome: 'accepted' | 'dismissed' | 'error' = 'dismissed') {
   return page.evaluate(outcome => {
@@ -91,7 +127,7 @@ test('desktop shows Install App and phones keep a single row with a 44px icon bu
   await expect(page.locator('.header-inner')).toBeVisible()
   const button = install(page)
   const theme = page.getByRole('combobox', { name: 'Color theme' })
-  for (const width of [1280, 545, 544, 390, 368, 360, 320]) {
+  for (const width of [1280, 1142, 545, 544, 390, 368, 360, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(button).toBeVisible()
     await expect(button.locator('span')).toBeVisible({ visible: width > 544 })
@@ -165,7 +201,11 @@ test('a regular tab detects Companion and checks again after installation or rem
       async value() {
         const mode = sessionStorage.getItem('testInstallation')
         const manifest = new URL('./manifest.webmanifest', location.href).href
-        if (mode === 'unrelated') return [{ platform: 'webapp', url: manifest + '.other' }, { platform: 'play', url: manifest }]
+        if (mode === 'unrelated') return [
+          { platform: 'webapp', url: manifest + '.other' },
+          { platform: 'webapp', url: manifest, id: location.origin + '/another-app/' },
+          { platform: 'play', url: manifest },
+        ]
         if (mode === 'by-id') return [{ platform: 'webapp', id: location.origin + '/' }]
         return [{ platform: 'webapp', url: manifest }]
       },
@@ -195,4 +235,33 @@ test('a blocked installation lookup keeps the manual guide available', async ({ 
   await page.goto('/')
   await install(page).click()
   await expect(page.getByRole('dialog')).toContainText('Install page as app')
+})
+
+function delayInstallationCheck(page: Page) {
+  return page.addInitScript(() => Object.defineProperty(navigator, 'getInstalledRelatedApps', {
+    value: () => new Promise(resolve => {
+      window.addEventListener('testInstalled', () => resolve([{ platform: 'webapp', id: location.origin + '/' }]))
+    }),
+  }))
+}
+
+test('a stalled lookup allows the desktop guide until installation is confirmed', async ({ page }) => {
+  await page.setViewportSize({ width: 1142, height: 573 })
+  await delayInstallationCheck(page)
+  await page.goto('/')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toContainText('Install page as app')
+  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
+  await expect(install(page)).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a desktop install offer wins over an older positive installation lookup', async ({ page }) => {
+  await delayInstallationCheck(page)
+  await page.goto('/')
+  await expect(page.locator('.header-inner')).toBeVisible()
+  expect(await offer(page)).toBe(true)
+  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
+  await install(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
 })

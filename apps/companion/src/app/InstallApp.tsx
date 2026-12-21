@@ -64,6 +64,11 @@ function standalone() {
     ('standalone' in navigator && navigator.standalone === true)
 }
 
+interface InstallNavigator extends Navigator {
+  getInstalledRelatedApps?(): Promise<RelatedApp[]>
+  install?(): Promise<unknown>
+}
+
 interface RelatedApp {
   platform: string
   id?: string
@@ -71,13 +76,14 @@ interface RelatedApp {
 }
 
 async function installedInBrowser() {
-  const browser = navigator as Navigator & { getInstalledRelatedApps?(): Promise<RelatedApp[]> }
+  const browser = navigator as InstallNavigator
   try {
     const apps = await browser.getInstalledRelatedApps?.()
     // The existing "./" app ID resolves against the origin, while the manifest lives under the Pages subpath.
     const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href
+    const id = location.origin + '/'
     return apps?.some(app => app.platform === 'webapp' &&
-      (app.url ? app.url === manifest : app.id === location.origin + '/')) ?? false
+      (app.url || app.id) && (!app.url || app.url === manifest) && (!app.id || app.id === id)) ?? false
   } catch {
     // Some browsers restrict this check in private tabs and embedded pages.
     return false
@@ -88,12 +94,17 @@ export function InstallApp() {
   const [installed, setInstalled] = useState(standalone)
   const [detected, setDetected] = useState<boolean | null>(null)
   const [offer, setOffer] = useState<InstallOffer | null>(null)
+  const browser = navigator as InstallNavigator
+  const [direct, setDirect] = useState(() => typeof browser.install === 'function')
   const [guide] = useState(manualGuide)
   const [help, setHelp] = useState<'manual' | 'failed' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useLayoutEffect(() => {
     if (installed) return
+    // Give a fast lookup time to avoid flashing the button on installed devices.
+    // A stalled lookup must not block the guide. A late confirmation can still hide it.
+    const fallback = window.setTimeout(() => setDetected(value => value ?? false), 500)
     let check = 0
     async function refresh() {
       const current = ++check
@@ -114,6 +125,9 @@ export function InstallApp() {
     function defer(event: Event) {
       if (!('prompt' in event) || typeof event.prompt !== 'function') return
       event.preventDefault()
+      // A new native offer supersedes any older result or pending lookup in this tab.
+      ++check
+      setDetected(false)
       setOffer(event as InstallOffer)
     }
     function finish() {
@@ -129,6 +143,7 @@ export function InstallApp() {
     displayMode.addEventListener('change', checkMode)
     return () => {
       ++check
+      window.clearTimeout(fallback)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('beforeinstallprompt', defer)
       window.removeEventListener('appinstalled', finish)
@@ -141,23 +156,29 @@ export function InstallApp() {
   }, [help])
 
   async function install() {
-    if (!offer) {
-      setHelp('manual')
-      return
-    }
-    // Each browser offer is single-use, even if the user dismisses the prompt.
-    setOffer(null)
+    // Keep installation in the click handler so Chrome retains the user's activation.
+    // If the user dismisses a prompt, keep the guide available without prompting twice.
+    setDirect(false)
     try {
-      const result = await offer.prompt()
-      if (result?.outcome === 'accepted') setInstalled(true)
-    } catch {
+      if (offer) {
+        setOffer(null)
+        const result = await offer.prompt()
+        if (result?.outcome === 'accepted') setInstalled(true)
+      } else if (direct && browser.install) {
+        await browser.install()
+        setInstalled(true)
+      } else {
+        setHelp('manual')
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       setHelp('failed')
     }
   }
 
   if (installed || detected !== false) return null
   return <>
-    {(offer || guide) && <button type="button" className="install-app" onClick={install}
+    {(offer || direct || guide) && <button type="button" className="install-app" onClick={install}
       aria-label="Install App" title="Install App" aria-haspopup="dialog">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

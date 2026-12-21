@@ -33,6 +33,8 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 * **4 — Retired in SRD edition 34.** Training remains available at End Session.
 * **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls using the button to the left of the macro bar. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
+Companion [v.146] keeps **Install App** available if the installation check stalls or returns conflicting app identifiers. A fresh native install offer takes priority over an earlier lookup. Without an offer, the button can request installation directly through the Web Install API on supported browsers. A confirmed local installation still hides the button.
+
 Companion [v.145] hides **Install App** in regular tabs when the browser reports an existing Companion installation. The check runs on load and when returning to a tab. Desktop Chromium requires the absolute app ID in `related_applications`. The existing `./` ID resolves to the GitHub Pages origin root, while the manifest, start URL and scope stay under `/MUTTS-Companion/`. Browsers without installation detection retain the manual guide.
 
 Companion [v.144] keeps **Install App** available in supported browsers while waiting for a native installation offer and after dismissal. It opens the browser’s prompt when available and otherwise shows steps for the current browser. Standalone launches and completed installations hide the button.
