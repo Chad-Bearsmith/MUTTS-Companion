@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 37,
-  "rulesRevision": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
+  "edition": 38,
+  "rulesRevision": "sha256:1ebb3192fbe7fcbe063eb33ce5786d6f7403d9e05d767f31df86bddb57a26a7b",
   "chapters": [
     {
       "id": "introduction",
@@ -43,7 +43,7 @@
       "id": "skill-advancement",
       "title": "Skill Advancement",
       "parent": "skill-rules",
-      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\n• A Skill can only be marked for Improvement once per session.\n\n• Skills can also be marked for Improvement through Training a Skill, see below.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill. (A Skill can only be Upgraded when it is Improved.)\n\n**Whenever you Upgrade a Skill choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving [Universal] Skills:\n\nWhenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must choose which to Improve before rolling.\n\n### Improving & Upgrading Passive Skills:\n\n[Passive] Skills can only be marked for Improvement through Training a Skill, see below.\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill. (For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement.\n> • You can’t Train a Skill that has already been marked for Improvement that session.\n> • You may Train any number of Skills per session by spending the Training Cost for each Skill.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
+      "body": "# Skill Advancement\n\nCharacters can advance and develop their capabilities throughout a game by training and improving their Skills, and learning entirely new ones.\n\n## Skill Improvement\n\nWhenever you roll Doubles (a Critical) on a Skill, regardless of success/failure, mark it for Improvement.\n\n• A Skill can only be marked for Improvement once per session.\n\n• Skills can also be marked for Improvement through Training a Skill, see below.\n\n**At the end of every session roll each Skill marked for Improvement.**\n\n**• Success:** Increase the Skill’s Build Points by 2. You may also Upgrade the Skill.\n\n**• Critical Success:** Increase the Skill’s Build Points by 3. You may also Upgrade the Skill.\n\n**• Failure:** Increase the Skill’s Build Points by 4. You may also Upgrade the Skill.\n\n**• Critical Failure:** Increase the Skill’s Build Points by 5. You may also Upgrade the Skill.\n\nDon’t apply any Skill Total Modifiers, Penalties, Advantage, or Disadvantage to this Skill Roll.\n\nThese Build Points must be immediately spent on the Skill Total or Static Magnitude of the Skill.\n\n### Upgrading a Skill:\n\nWhenever you Improve a Skill, you may also Upgrade that Skill. (A Skill can only be Upgraded when it is Improved.)\n\n**Whenever you Upgrade a Skill, choose one or both:**\n\n**• Add one Tag:** Select one Tag to add to the Skill.\n\n**• Remove one Tag:** Select one Tag to remove from the Skill.\n\nRecalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), accounting for any added or removed Tags. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.\n\n**Note:** A Skill must still adhere to all mandatory Tag requirements. You may add or remove one additional Tag when Upgrading a Skill if necessary to satisfy those requirements. A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.\n\n### Improving [Universal] Skills:\n\nWhenever either [Universal] Skill is marked for Improvement, mark both for Improvement. You may only Improve one [Universal] Skill per session, and must choose which to Improve before rolling.\n\n### Improving & Upgrading Passive Skills:\n\n[Passive] Skills can only be marked for Improvement through Training a Skill, see below.\n\nWhen rolling a [Passive] Skill for Skill Improvement, consider its Skill Total to be equal to the total amount of Build Points spent on the Static Magnitude (plus any excess Build Points).\n\nWhen Improving or Upgrading a [Passive] Skill, any excess Build Points are kept until enough have been accumulated to be spent on the Static Magnitude.\n\n## Training a Skill:\n\nTraining a Skill requires an expenditure of time and resources to improve the Skill.\n\n**1. Determine Build Points:** Determine the Build Points of the Skill. (For [Universal] Skills, treat them as a single Skill with a combined Build Point total.)\n\n**2. Determine Training Cost:**\n\n> • 2¤ for Skills with less than 100 Build Points.\n\n> • 10¤ for Skills with 100-149 Build Points.\n\n> • 50¤ for Skills with 150-199 Build Points.\n\n> • And so on, with the cost continuing to increase by x5 every 50 Build Points.\n\n**3. Train the Skill:** At the end of any session, before you roll for Skill Improvement, you may spend the Training Cost to mark a Skill for Improvement.\n> • You can’t Train a Skill that has already been marked for Improvement that session.\n> • You may Train any number of Skills per session by spending the Training Cost for each Skill.\n\n### Training Cost:\n\nTraining Cost represents the expenditure of wealth, resources, reputation, and any other means to train a Skill.\n\n::example For example: A Skill that represents a magical weapon could have the Training Cost represent an expenditure of wealth and resources to have a blacksmith reforge and improve it.\n\n## Learning a New Skill:\n\nLearning a New Skill requires an expenditure of time and resources to develop that Skill.\n\n**1. Determine Build Points:** Determine the number of Build Points needed to build the Skill. The maximum number of Build Points that can be spent on a New Skill is equal to the highest number of Build Points among Skills you currently have.\n\n**2. Determine Learning Time:**\n\n> • 1 Downtime Activity per 5 Build Points up to 100.\n\n> • 1 Downtime Activity per Build Point after 100 and up to 150.\n\n> • 5 Downtime Activities per Build Point after 150 and up to 200.\n\n> • And so on, with the time per Build Point continuing to increase by x5 every 50 Build Points.\n\n**3. Determine Learning Cost:**\n\n> • 1¤ per Build Point up to 100.\n\n> • 5¤ per Build Point after 100 and up to 150.\n\n> • 25¤ per Build Point after 150 and up to 200.\n\n> • And so on, with the cost per Build Point continuing to increase by x5 every 50 Build Points.\n\n**4. Learn the Skill:** Track each Downtime Activity spent Learning a New Skill against the Learning Time until it is complete. Once completed, spend the entirety of the Learning Cost and you will successfully Learn the New Skill. See Scenes & Downtime.\n\n### Learning Cost & Time:\n\nLearning Cost represents the expenditure of wealth, resources, reputation, and any other means to learn a new Skill.\n\nLearning Time represents the time it takes to fully learn and utilize a new Skill.\n\n::example For example: A Skill that represents an item could have the Learning Time represent the time it takes to find, craft and/or become proficient in its use. While the Learning Cost could represent an expenditure of wealth to craft or purchase it.\n\n### Reduced Learning Costs & Time:\n\nLearning Costs & Time can be reduced or ignored, at the GM’s discretion, or as a reward. See Wealth & Rewards.\n\nIt’s also possible for either the Learning Costs or Time to be ignored or reduced in exchange for increasing the other.\n\n::example For example: If you are Learning a New Skill that represents purchasing an item from a vendor you may want to ignore the Learning Time entirely. At your GM’s discretion, you could ignore the Learning Time by accepting to pay twice the Learning Cost."
     },
     {
       "id": "example-skills",
@@ -1301,32 +1301,52 @@
     }
   },
   "changelog": {
-    "from": "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
-    "to": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
+    "from": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
+    "to": "sha256:1ebb3192fbe7fcbe063eb33ce5786d6f7403d9e05d767f31df86bddb57a26a7b",
     "changes": [
       {
-        "kind": "tag",
-        "id": "effect.remove",
-        "title": "[Remove]",
-        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
-        "before": "This Skill reduces the Magnitude of one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it.",
-        "after": "This Skill reduces the Magnitude of up to one selected Bane or Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane/Boon when attempting to reduce it."
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Added “,” after “Whenever you Upgrade a Skill”",
+        "before": "Whenever you Upgrade a Skill choose one or both:",
+        "after": "Whenever you Upgrade a Skill, choose one or both:"
       },
       {
-        "kind": "tag",
-        "id": "effect.remove-bane",
-        "title": "[Remove Bane]",
-        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
-        "before": "This Skill reduces the Magnitude of one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it.",
-        "after": "This Skill reduces the Magnitude of up to one selected Bane on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Bane when attempting to reduce it."
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Removed “Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static…” after “to add to the Skill.”",
+        "before": "Add one Tag: Select one Tag to add to the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), including the added Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.",
+        "after": "Add one Tag: Select one Tag to add to the Skill."
       },
       {
-        "kind": "tag",
-        "id": "effect.remove-boon",
-        "title": "[Remove Boon]",
-        "summary": "Added “up to” after “Skill reduces the Magnitude of”",
-        "before": "This Skill reduces the Magnitude of one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it.",
-        "after": "This Skill reduces the Magnitude of up to one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it."
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Removed “Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static…” after “to remove from the Skill.”",
+        "before": "Remove one Tag: Select one Tag to remove from the Skill. Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), excluding the removed Tag. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for.",
+        "after": "Remove one Tag: Select one Tag to remove from the Skill."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Text edited.",
+        "before": "Note: A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval.",
+        "after": "Recalculate the Skill’s total Tag cost (the combined cost of all Tags on the Skill), accounting for any added or removed Tags. Then recalculate the Skill Total or Static Magnitude of the Skill, ensuring that all of the Skill’s Build Points are accounted for."
+      },
+      {
+        "kind": "chapter",
+        "id": "skill-advancement",
+        "title": "Skill Advancement",
+        "section": "Upgrading a Skill:",
+        "summary": "Added “Note: A Skill must still adhere to all mandatory Tag requirements. You may add or remove one additional Tag when Upgrading a Skill if necessary to satisfy…”",
+        "after": "Note: A Skill must still adhere to all mandatory Tag requirements. You may add or remove one additional Tag when Upgrading a Skill if necessary to satisfy those requirements. A Skill’s total Tag cost can’t be less than 0 without explicit GM Approval."
       }
     ]
   },
@@ -1366,7 +1386,8 @@
     "sha256:52c6fb063d50fb9e1806075452a8fe4168e3aa79634e9a58982a9652680da101",
     "sha256:9ea4eb7bbb1f7a3d12564778ef06145cb801730b82c2ec216adb5718c031a5a8",
     "sha256:68e034d7c33815e99e242fae45118fc04b48f29ba7d6de904cd7182b2fed823d",
-    "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee"
+    "sha256:a5bef3ffc7509312c7b33af0f653cbe5e06cfc0df89aa6c800c994fa765983ee",
+    "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46"
   ],
-  "automationReviewed": "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46"
+  "automationReviewed": "sha256:1ebb3192fbe7fcbe063eb33ce5786d6f7403d9e05d767f31df86bddb57a26a7b"
 }
