@@ -254,6 +254,7 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
+  const hasRecords = !!characters?.length || folders.length > 0 || zones.length > 0
   const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !(combatList || combatSheet || zoneSheet) && (
     <nav className="system-nav library-tabs" aria-label="Sheet libraries">
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
@@ -271,7 +272,7 @@ export function App() {
             <span>MUTTS<span className="brand-secondary"> Companion</span></span>
           </div>
           <AppearanceControl />
-          <InstallApp />
+          <InstallApp hasRecords={hasRecords} />
           <OfflineStatus updateBlockReason={updateBlockReason} />
         </div>
         <nav className="app-nav" aria-label="Companion">
@@ -348,7 +349,7 @@ export function App() {
                   else setCharacters(result.sheets.filter((s): s is Character => !('coverage' in s)))
                 }} />
               <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
-                <Backups hasRecords={characters.length > 0 || folders.length > 0 || zones.length > 0}
+                <Backups hasRecords={hasRecords}
                   zoneTab={zoneLibrary} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {

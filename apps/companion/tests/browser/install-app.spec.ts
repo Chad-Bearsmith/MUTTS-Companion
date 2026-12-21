@@ -76,7 +76,7 @@ test('only a user action invokes an available install prompt, once per offer', a
   await install(page).click()
   await expect(page.getByRole('dialog')).toContainText('installation prompt couldn’t open')
   await expect(dialog).toContainText('Install page as app')
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Continue in Browser' }).click()
   await offer(page, 'accepted')
   await install(page).click()
   await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '3')
@@ -311,4 +311,75 @@ test('a pending install gives feedback and help without launching a second reque
   await page.evaluate(() => window.dispatchEvent(new Event('testComplete')))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(install(page)).toHaveCount(0)
+})
+
+test('an unresponsive app database gets one lookup, safe browser access and a usable library backup', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'getInstalledRelatedApps', {
+    value() {
+      const root = document.documentElement
+      root.dataset.checks = String(Number(root.dataset.checks ?? 0) + 1)
+      return new Promise(() => {})
+    },
+  }))
+  await page.goto('/')
+  await page.getByLabel('Character Name').fill('Sky')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.locator('.identity-rename')).toHaveText('Sky')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await offer(page, 'accepted')
+  await page.waitForTimeout(3300)
+  await expect(page.locator('html')).toHaveAttribute('data-checks', '1')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await install(page).click()
+  const help = page.getByRole('dialog', { name: 'Installation Help' })
+  await expect(help).toContainText('hasn’t answered the installation check')
+  await expect(help.getByRole('link', {name: 'MUTTS Companion'})).toHaveAttribute('href', './')
+  await help.getByText('Chrome Installation Help').click()
+  await expect(help.getByText('WebApps LevelDB open error')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await help.getByRole('button', { name: 'Export Library' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('mutts-library.json')
+  const { readFile } = await import('node:fs/promises')
+  expect(JSON.parse(await readFile(await file.path(), 'utf8')).characters[0].name).toBe('Sky')
+  await help.getByRole('button', { name: 'Continue in Browser' }).click()
+  await expect(page.locator('.identity-rename')).toHaveText('Sky')
+  expect(await page.locator('html').getAttribute('data-prompt-calls')).toBeNull()
+  await install(page).click()
+  await help.getByRole('button', { name: 'Try Installing' }).click()
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('an early aborted install plus a stalled lookup opens help without repeated clicks', async ({ page }) => {
+  await delayInstallationCheck(page)
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', {
+    async value() { throw new DOMException('Aborted', 'AbortError') },
+  }))
+  await page.goto('/?direct')
+  await install(page).click()
+  const help = page.getByRole('dialog', { name: 'Installation Help' })
+  await expect(help).toBeVisible()
+  await expect(help.getByRole('button', { name: 'Export Library' })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('testInstalled')))
+  await expect(help).toHaveCount(0)
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('continuing in the browser keeps help closed when a pending attempt fails later', async ({ page }) => {
+  await delayInstallationCheck(page)
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', {
+    value: () => new Promise((_, reject) => {
+      window.addEventListener('testFail', () => reject(new Error('Install unavailable')))
+    }),
+  }))
+  await page.goto('/?direct')
+  await install(page).click()
+  await expect(page.locator('.install-status')).toContainText('Waiting for your browser')
+  await install(page).click()
+  await page.getByRole('button', { name: 'Continue in Browser' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('testFail')))
+  await expect(page.locator('.install-status')).toContainText('Installation didn’t finish')
+  await page.waitForTimeout(3500)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

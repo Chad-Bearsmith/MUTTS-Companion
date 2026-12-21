@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ExportBackupButton } from './Backups'
 import './install-app.css'
 
 interface InstallOffer extends Event {
@@ -44,13 +45,10 @@ function manualGuide() {
     <li>Under <strong>Apps</strong>, choose <strong>Install this site as an app</strong>.</li>
     <li>Confirm with <strong>Install</strong>.</li>
   </ol>
-  if (/Chrome\//.test(ua)) return <>
-    <ol>
-      <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
-      <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
-    </ol>
-    <p>If the menu also does nothing, restart Chrome and try a new Chrome profile. Keep your original profile and site data to protect your saved sheets.</p>
-  </>
+  if (/Chrome\//.test(ua)) return <ol>
+    <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
+    <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
+  </ol>
   if (/Macintosh/.test(ua) && /Safari\//.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1]) >= 17) return <ol>
     <li>In Safari on macOS Sonoma or later, click <strong>Share</strong>.</li>
     <li>Choose <strong>Add to Dock</strong> and click <strong>Add</strong>.</li>
@@ -60,6 +58,31 @@ function manualGuide() {
     <li>Choose <strong>Yes</strong> if asked to pin Companion to the taskbar.</li>
   </ol>
   return null
+}
+
+function isDesktopBrowser() {
+  return !/Android|iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
+
+function ChromeHelp() {
+  if (!isDesktopBrowser() || !/Chrome\//.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent)) return null
+  return <details className="install-troubleshooting">
+    <summary>Chrome Installation Help</summary>
+    <p>Save your work, update Chrome and quit it completely before trying again.</p>
+    <p>If no prompt appears, open <code>chrome://web-app-internals/</code> in a new tab and search for <strong>WebApps LevelDB open error</strong>. If present, Chrome couldn’t open its web app database.</p>
+    <p>Export your library before seeking browser support. Clearing site data can erase saved sheets.</p>
+  </details>
+}
+
+function BrowserAccess({ hasRecords }: { hasRecords: boolean }) {
+  return <div className="browser-access">
+    <strong>Use Companion Without Installing</strong>
+    <p>Keep using this browser profile to access your saved sheets. {isDesktopBrowser()
+      ? <>Press <kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'}+D</kbd> to bookmark this page, or drag <a href="./" target="_blank" rel="noopener">MUTTS Companion</a> to your desktop to create a shortcut.</>
+      : 'Bookmark this page for quick access.'}</p>
+    {hasRecords && <ExportBackupButton label="Export Library" />}
+  </div>
 }
 
 function standalone() {
@@ -93,7 +116,7 @@ async function installedInBrowser() {
   }
 }
 
-export function InstallApp() {
+export function InstallApp({ hasRecords }: { hasRecords: boolean }) {
   const [installed, setInstalled] = useState(standalone)
   const [detected, setDetected] = useState<boolean | null>(null)
   const [offer, setOffer] = useState<InstallOffer | null>(null)
@@ -101,7 +124,9 @@ export function InstallApp() {
   const [direct, setDirect] = useState(() => typeof browser.install === 'function')
   const [guide] = useState(manualGuide)
   const [request, setRequest] = useState<'pending' | 'waiting' | 'incomplete' | null>(null)
-  const [help, setHelp] = useState<'manual' | 'failed' | null>(null)
+  const [stalled, setStalled] = useState(false)
+  const [help, setHelp] = useState<'manual' | 'failed' | 'recovery' | null>(null)
+  const dismissedHelp = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useLayoutEffect(() => {
@@ -109,11 +134,19 @@ export function InstallApp() {
     // Give a fast lookup time to avoid flashing the button on installed devices.
     // A stalled lookup must not block the guide. A late confirmation can still hide it.
     const fallback = window.setTimeout(() => setDetected(value => value ?? false), 500)
-    let check = 0
+    let disposed = false
+    let checking = false
+    let watchdog: number | undefined
     async function refresh() {
-      const current = ++check
+      // A stuck browser database can queue every lookup without ever answering one.
+      if (checking) return
+      checking = true
+      watchdog = window.setTimeout(() => setStalled(true), 3000)
       const found = await installedInBrowser()
-      if (current !== check) return
+      if (disposed) return
+      checking = false
+      window.clearTimeout(watchdog)
+      setStalled(false)
       setDetected(found)
       if (found) {
         setRequest(null)
@@ -147,7 +180,8 @@ export function InstallApp() {
     window.addEventListener('appinstalled', finish)
     displayMode.addEventListener('change', checkMode)
     return () => {
-      ++check
+      disposed = true
+      window.clearTimeout(watchdog)
       window.clearTimeout(fallback)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('beforeinstallprompt', defer)
@@ -166,15 +200,29 @@ export function InstallApp() {
     return () => window.clearTimeout(timer)
   }, [request])
 
+  // A slow check on its own must never interrupt play. Only offer help after a click.
+  useLayoutEffect(() => {
+    if (!stalled || (request !== 'incomplete' && request !== 'waiting')) return
+    const timer = window.setTimeout(() => {
+      if (!dismissedHelp.current) setHelp(current => current ?? 'recovery')
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [stalled, request])
+
   const pending = request === 'pending' || request === 'waiting'
   const canRetry = !pending && (direct || !!offer)
 
   async function install() {
+    if (!help && (stalled || (request === 'incomplete' && !canRetry))) {
+      setHelp('recovery')
+      return
+    }
     if (!canRetry) {
-      setHelp('manual')
+      setHelp(pending ? 'recovery' : 'manual')
       return
     }
     // Use one method per click. Chrome may offer both, so keep the other for an explicit retry.
+    dismissedHelp.current = false
     setRequest('pending')
     setHelp(null)
     try {
@@ -191,11 +239,12 @@ export function InstallApp() {
     } catch (error) {
       // AbortError includes both cancellation and browser refusal.
       setRequest('incomplete')
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setHelp('failed')
+      if (!dismissedHelp.current && !(error instanceof DOMException && error.name === 'AbortError')) setHelp('failed')
     }
   }
 
   if (installed || detected !== false) return null
+  const recovery = help === 'recovery' || help === 'failed'
   return <>
     {(offer || direct || guide) && <div className="install-control">
       <button type="button" className="install-app" onClick={install}
@@ -208,21 +257,29 @@ export function InstallApp() {
       </button>
       {request && request !== 'waiting' && !help && <div className="install-status" role="status">
         {pending ? 'Waiting for your browser.' : 'Installation didn’t finish.'}
-        {' '}{canRetry ? 'Select Install App to try another method.' : 'Select Install App for help.'}
+        {' '}{canRetry && !stalled ? 'Select Install App to try another method.' : 'Select Install App for help.'}
       </div>}
     </div>}
     {help && createPortal(<dialog className="decision-dialog install-guide" ref={dialog}
-      aria-labelledby="install-title" onClose={() => setHelp(null)}>
+      aria-labelledby="install-title" onClose={() => {
+        dismissedHelp.current = true
+        setHelp(null)
+      }}>
       <div className="install-heading">
         <img src="./icon-192.png" alt="" width="42" height="42" />
-        <h2 id="install-title">Install MUTTS Companion</h2>
+        <h2 id="install-title">{recovery ? 'Installation Help' : 'Install MUTTS Companion'}</h2>
       </div>
       {pending && <p>Your browser hasn’t answered the install request. Check for a confirmation window before trying again.</p>}
       {help === 'failed' && <p>The installation prompt couldn’t open.</p>}
-      {guide ?? <p>Try installing from your browser’s menu.</p>}
+      {recovery ? <>
+        {stalled && !pending && <p>Your browser hasn’t answered the installation check. Installation may be delayed or unavailable.</p>}
+        <BrowserAccess hasRecords={hasRecords} />
+        {guide && <details className="install-instructions"><summary>Manual Installation</summary>{guide}</details>}
+      </> : guide ?? <p>Try installing from your browser’s menu.</p>}
+      <ChromeHelp />
       <form method="dialog" className="dialog-actions">
-        {canRetry && <button type="button" className="secondary-button" onClick={install}>Try Another Method</button>}
-        <button className="primary-button">Close</button>
+        {canRetry && <button type="button" className="secondary-button" onClick={install}>{help === 'recovery' && !request ? 'Try Installing' : 'Try Another Method'}</button>}
+        <button className="primary-button">{recovery ? 'Continue in Browser' : 'Close'}</button>
       </form>
     </dialog>, document.body)}
   </>

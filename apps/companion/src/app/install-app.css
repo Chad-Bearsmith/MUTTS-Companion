@@ -93,3 +93,19 @@ html[data-theme=light] .header-inner .install-app { color: #ffe0df; }
   font: 500 .875rem/1.4 system-ui;
   pointer-events: none;
 }
+
+.install-guide .browser-access {
+  margin: .85rem 0;
+  padding: .8rem;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.install-guide .browser-access p { margin: .35rem 0 0; }
+.install-guide .browser-access button { margin-top: .65rem; }
+.install-guide .browser-access a { color: var(--accent); font-weight: 650; }
+.install-guide details { border-top: 1px solid var(--line); }
+.install-guide summary { cursor: pointer; font-weight: 650; min-height: 44px; align-content: center; }
+.install-guide details p, .install-guide ol { margin: 0 0 .75rem; }
+.install-guide code { overflow-wrap: anywhere; }
+.install-guide .dialog-actions { margin-top: 0; }
