@@ -44,10 +44,13 @@ function manualGuide() {
     <li>Under <strong>Apps</strong>, choose <strong>Install this site as an app</strong>.</li>
     <li>Confirm with <strong>Install</strong>.</li>
   </ol>
-  if (/Chrome\//.test(ua)) return <ol>
-    <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
-    <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
-  </ol>
+  if (/Chrome\//.test(ua)) return <>
+    <ol>
+      <li>Open the Chrome menu <strong>⋮</strong> and choose <strong>Cast, save, and share</strong>.</li>
+      <li>Choose <strong>Install page as app…</strong> and confirm with <strong>Install</strong>.</li>
+    </ol>
+    <p>If the menu also does nothing, restart Chrome and try a new Chrome profile. Keep your original profile and site data to protect your saved sheets.</p>
+  </>
   if (/Macintosh/.test(ua) && /Safari\//.test(ua) && Number(/Version\/(\d+)/.exec(ua)?.[1]) >= 17) return <ol>
     <li>In Safari on macOS Sonoma or later, click <strong>Share</strong>.</li>
     <li>Choose <strong>Add to Dock</strong> and click <strong>Add</strong>.</li>
@@ -97,6 +100,7 @@ export function InstallApp() {
   const browser = navigator as InstallNavigator
   const [direct, setDirect] = useState(() => typeof browser.install === 'function')
   const [guide] = useState(manualGuide)
+  const [request, setRequest] = useState<'pending' | 'waiting' | 'incomplete' | null>(null)
   const [help, setHelp] = useState<'manual' | 'failed' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -112,6 +116,7 @@ export function InstallApp() {
       if (current !== check) return
       setDetected(found)
       if (found) {
+        setRequest(null)
         setOffer(null)
         setHelp(null)
       }
@@ -155,46 +160,70 @@ export function InstallApp() {
     if (help) dialog.current?.showModal()
   }, [help])
 
+  useLayoutEffect(() => {
+    if (request !== 'incomplete' && request !== 'pending') return
+    const timer = window.setTimeout(() => setRequest(request === 'pending' ? 'waiting' : null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [request])
+
+  const pending = request === 'pending' || request === 'waiting'
+  const canRetry = !pending && (direct || !!offer)
+
   async function install() {
-    // Keep installation in the click handler so Chrome retains the user's activation.
-    // If the user dismisses a prompt, keep the guide available without prompting twice.
-    setDirect(false)
+    if (!canRetry) {
+      setHelp('manual')
+      return
+    }
+    // Use one method per click. Chrome may offer both, so keep the other for an explicit retry.
+    setRequest('pending')
+    setHelp(null)
     try {
-      if (offer) {
+      if (direct && browser.install) {
+        setDirect(false)
+        await browser.install()
+        setInstalled(true)
+      } else if (offer) {
         setOffer(null)
         const result = await offer.prompt()
         if (result?.outcome === 'accepted') setInstalled(true)
-      } else if (direct && browser.install) {
-        await browser.install()
-        setInstalled(true)
-      } else {
-        setHelp('manual')
+        else setRequest('incomplete')
       }
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setHelp('failed')
+      // AbortError includes both cancellation and browser refusal.
+      setRequest('incomplete')
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setHelp('failed')
     }
   }
 
   if (installed || detected !== false) return null
   return <>
-    {(offer || direct || guide) && <button type="button" className="install-app" onClick={install}
-      aria-label="Install App" title="Install App" aria-haspopup="dialog">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-      </svg>
-      <span>Install App</span>
-    </button>}
+    {(offer || direct || guide) && <div className="install-control">
+      <button type="button" className="install-app" onClick={install}
+        aria-label="Install App" title="Install App" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+        </svg>
+        <span>Install App</span>
+      </button>
+      {request && request !== 'waiting' && !help && <div className="install-status" role="status">
+        {pending ? 'Waiting for your browser.' : 'Installation didn’t finish.'}
+        {' '}{canRetry ? 'Select Install App to try another method.' : 'Select Install App for help.'}
+      </div>}
+    </div>}
     {help && createPortal(<dialog className="decision-dialog install-guide" ref={dialog}
       aria-labelledby="install-title" onClose={() => setHelp(null)}>
       <div className="install-heading">
         <img src="./icon-192.png" alt="" width="42" height="42" />
         <h2 id="install-title">Install MUTTS Companion</h2>
       </div>
+      {pending && <p>Your browser hasn’t answered the install request. Check for a confirmation window before trying again.</p>}
       {help === 'failed' && <p>The installation prompt couldn’t open.</p>}
       {guide ?? <p>Try installing from your browser’s menu.</p>}
-      <form method="dialog" className="dialog-actions"><button className="primary-button">Close</button></form>
+      <form method="dialog" className="dialog-actions">
+        {canRetry && <button type="button" className="secondary-button" onClick={install}>Try Another Method</button>}
+        <button className="primary-button">Close</button>
+      </form>
     </dialog>, document.body)}
   </>
 }

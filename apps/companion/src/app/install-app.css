@@ -76,3 +76,20 @@ html[data-theme=light] .header-inner .install-app { color: #ffe0df; }
 .install-guide ol { padding-left: 1.4rem; }
 .install-guide li + li { margin-top: .4rem; }
 .install-guide p { color: var(--muted); }
+
+.install-control { position: relative; flex: none; display: flex; }
+.install-status {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  width: min(17rem, calc(100vw - 2rem));
+  padding: .65rem .8rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 .25rem 1rem #17111126;
+  font: 500 .875rem/1.4 system-ui;
+  pointer-events: none;
+}

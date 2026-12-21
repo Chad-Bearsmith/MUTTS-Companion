@@ -33,6 +33,8 @@ Companion [v.133], Foundry 0.15.149 and SRD edition 31 continue that review.
 * **4 — Retired in SRD edition 34.** Training remains available at End Session.
 * **5 — Foundry Group and Assisting Skill Rolls.** The GM starts Group rolls using the button to the left of the macro bar. Characters start Assisting rolls from Combat or Expertise. The initiator or GM can invite participants. Each Character can contribute one Skill, including an Independent’s, or an Untrained total. The table chooses tied rollers and determines consequences. Companion stays with physical rolls.
 
+Companion [v.148] uses Web Install first where available. If installation stops, the button keeps any unused browser offer for an explicit retry. Companion shows when the browser is still deciding or installation did not finish, and prevents concurrent prompts.
+
 Companion [v.147] rechecks the local installation when an offer arrives. Chrome 159 can send an offer even after it confirms Companion is installed. A matching installation keeps the button hidden regardless of event order.
 
 Companion [v.146] keeps **Install App** available if the installation check stalls or returns conflicting app identifiers. A fresh native install offer takes priority over an earlier lookup. Without an offer, the button can request installation directly through the Web Install API on supported browsers. A confirmed local installation still hides the button.

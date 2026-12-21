@@ -278,3 +278,37 @@ test('Chrome offers before and after local confirmation cannot override an insta
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(install(page)).toHaveCount(0)
 })
+
+test('an interrupted Web Install leaves the native offer for an explicit second click', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', {
+    async value() { throw new DOMException('No prompt', 'AbortError') },
+  }))
+  await page.goto('/?direct')
+  await expect(install(page)).toBeVisible()
+  expect(await offer(page, 'accepted')).toBe(true)
+  await install(page).click()
+  await expect(page.locator('.install-status')).toContainText('try another method')
+  expect(await page.locator('html').getAttribute('data-prompt-calls')).toBeNull()
+  await install(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-prompt-calls', '1')
+  await expect(install(page)).toHaveCount(0)
+})
+
+test('a pending install gives feedback and help without launching a second request', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', {
+    value: () => new Promise<void>(resolve => {
+      window.addEventListener('testComplete', () => resolve())
+    }),
+  }))
+  await page.goto('/?direct')
+  await expect(install(page)).toBeVisible()
+  await offer(page)
+  await install(page).click()
+  await expect(page.locator('.install-status')).toContainText('Waiting for your browser')
+  await install(page).click()
+  await expect(page.getByRole('dialog')).toContainText('hasn’t answered')
+  expect(await page.locator('html').getAttribute('data-prompt-calls')).toBeNull()
+  await page.evaluate(() => window.dispatchEvent(new Event('testComplete')))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(install(page)).toHaveCount(0)
+})
