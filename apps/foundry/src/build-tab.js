@@ -1,3 +1,4 @@
+import { bindItemExchange } from './item-exchange.js'
 import { isUniversalId, universalStatus, universalRow } from '@mutts/core/library/universal-improvement'
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
 import { alphabetical } from './skill-tags.js'
@@ -76,6 +77,7 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
   const doc=app.document
   const build=root.querySelector('.build-study')
   const state=app.buildState ??= {list:'Skills',search:''}
+  bindItemExchange(app,root,state)
   if (build) {
     const pending=app.buildInputs ??= new Map()
     const expected=new Map()
@@ -89,6 +91,11 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       for (const b of build.querySelectorAll('[data-ledger]')) b.setAttribute('aria-pressed',String(b.dataset.ledger===state.list))
       const addButton=build.querySelector('[data-build-add]')
       if(addButton) addButton.textContent='+ Add '+state.list.slice(0,-1)
+      const upload=build.querySelector('[data-build-import]')
+      if(upload){
+        upload.title='Import '+state.list
+        upload.setAttribute('aria-label',upload.title)
+      }
       search.value=state.search
       search.setAttribute('aria-label','Search '+state.list)
       search.placeholder='Search '+state.list.toLowerCase()

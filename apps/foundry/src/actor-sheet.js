@@ -1,3 +1,4 @@
+import { previewDrop } from './item-exchange.js'
 import {createRoll} from './group-ui.js'
 import { IdentityEditor } from './identity.js'
 import { downtimeDialog } from './downtime.js'
@@ -41,6 +42,11 @@ export function actorSheetClass(exportFile) {
       }
       else globalThis.ui.notifications.warn('The linked Independent Skill is unavailable.')
       return this
+    }
+    async _onDropItem(event,item) {
+      if(item.parent?.uuid===this.actor.uuid)return super._onDropItem(event,item)
+      previewDrop(this,item)
+      return null
     }
     async _renderHTML() {
       const actor = this.document

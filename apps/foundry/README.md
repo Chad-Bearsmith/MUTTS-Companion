@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Skill and Flaw Exchange
+
+Use the up arrow on **Build** beside **Add Skill** or **Add Flaw**. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
+
+Use **Import MUTTS Items** in the Items directory for a mixed batch. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save as Item** creates a separate world copy if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
+
 ## Remove Selections
 
 In 0.15.176, choose a visible target and select eligible Banes or Boons in the roll dialog. Players can see their names and current Magnitudes without Observer access. Choose up to one condition per target for **Remove**, several with **Multiremoval**, or all eligible conditions with **Automatic**. **Roll D100** locks those choices. If conditions change before rolling, review the updated list.

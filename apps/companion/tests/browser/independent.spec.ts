@@ -99,7 +99,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
 
   const download = page.waitForEvent('download')
   await openSheetActions(page)
-  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const buffer = await readFile(await (await download).path())
   const fresh = await browser.newContext({ viewport: { width: 360, height: 800 } })
   try {

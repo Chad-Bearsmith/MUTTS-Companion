@@ -7,6 +7,8 @@ const paths: Record<string, string> = {
   Scene: 'M3 7h18v13H3z M3 7l2-4h16l-2 4 M9 3 7 7 M15 3l-2 4',
   Tag: 'M3 3h8l10 10-8 8L3 11z M7 6v2',
   Search: 'M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
+  Upload:'M4 16v4h16v-4M12 3v12M6 9l6-6 6 6',
+  Download:'M4 16v4h16v-4M12 3v12M6 9l6 6 6-6',
   Trash: 'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',
   Close: 'M6 6l12 12 M18 6 6 18',
   Copy: 'M8 8h12v13H8z M16 8V3H3v14h5',

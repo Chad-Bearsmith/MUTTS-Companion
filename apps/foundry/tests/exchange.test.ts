@@ -259,3 +259,24 @@ test('creation completion round-trips with the selected package and current inve
   input.characters[0].sheet.creationComplete = 'true'
   assert.throws(() => previewImport(JSON.stringify(input)), /invalid sheet/)
 })
+
+test('Item exchange creates an independent copy with no session, effects, Foundry identity or Improvement marks', async () => {
+  const { itemFile, parseItems, copyEntries } = await import('@mutts/core/library/item-exchange')
+  const item = previewImport(file).actor.items[0]
+  const { entry, session } = readItem(item)
+  assert.ok(session?.state.improvement.length)
+  const source = itemFile([entry])
+  assert.deepEqual(Object.keys(source), ['format', 'schemaVersion', 'skills', 'flaws'])
+  const parsed = parseItems(JSON.stringify(source))
+  const copy = copyEntries(parsed, () => crypto.randomUUID()).skills[0]
+  assert.notEqual(copy.id, entry.id)
+  const worldItem = itemSource(copy, 1)
+  assert.equal(readItem(worldItem).session, undefined)
+  assert.equal(worldItem.effects, undefined)
+  const destination = newActor('enemy', 'Enemy')
+  destination.items.push(worldItem)
+  const restored = exportActor(destination).characters[0]
+  assert.equal(restored.play.independent.length, 0)
+  assert.deepEqual(restored.sheet.skills, [copy])
+  assert.equal(restored.sheet.flaws.length, 0)
+})

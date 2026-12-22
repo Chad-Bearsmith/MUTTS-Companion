@@ -1,3 +1,4 @@
+import { ExportEntry, ImportEntries } from './ItemExchange'
 import { ActionButton } from './ActionButton'
 import { SheetIcon } from './SheetIcon'
 import { confirmAction } from './confirm-action'
@@ -248,7 +249,8 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? This also removes its Skills, Flaws, art, and settings from the character.`)
 }
 
-function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+function SkillFields({ skill, siblings, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+  siblings: Skill[]
   skill: Skill
   focused: boolean
   functions: readonly SkillFunction[]
@@ -337,7 +339,8 @@ function SkillFields({ skill, sheet, focused, functions, subordinate, hasPlaySta
         {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>}
       </div>
     </Container>
-    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} className="remove-entry" onClick={onRemove} /></>
+    <div className="remove-entry exchange-tools"><ExportEntry entry={skill} skills={siblings} />
+    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} onClick={onRemove} /></div></>
   )
 }
 
@@ -394,9 +397,10 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
         {entryFields}
       </div>
     </Container>
-    <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} className="remove-entry" onClick={async () => {
+    <div className="remove-entry exchange-tools"><ExportEntry entry={flaw} />
+    <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} onClick={async () => {
       if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet?`)) onRemove()
-    }} /></div>
+    }} /></div></div>
   )
 }
 
@@ -727,8 +731,25 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   function ledgerHead(title: string, headingId: string, kind: 'skills' | 'flaws', listKey?: string) {
     if (focusedKind) return <h3 id={headingId} className="visually-hidden">{title}</h3>
     return <><header className="ledger-head"><h2 className="visually-hidden" id={headingId}>{title}</h2>{ledgerSwitch}
+      <div className="exchange-tools">
+        <ImportEntries key={kind} kind={kind} skills={skills} existing={kind === 'skills' ? skills : flaws}
+          owner={independent?.name ?? base.name} subordinate={!!entity} onImport={copy => {
+            if (conflict || saving) throw new Error('Finish saving this sheet before importing.')
+            const entries = copy[kind]
+            for (const entry of entries) {
+              const entity = 'function' in entry && entry.function === 'Independent' ? entry.entity : undefined
+              const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [])
+              if (duplicate) throw new Error(duplicate)
+            }
+            for (const entry of entries) if (listKey) entry.layoutList = listKey
+            setSearch('')
+            setFunctionFilter('')
+            newEntry.current = (kind === 'skills' ? 'build-skill-' : 'build-flaw-') + entries[0].id
+            if (kind === 'skills') updateSkills([...skills, ...copy.skills])
+            else updateFlaws([...flaws, ...copy.flaws])
+          }} />
       <button type="button" className="secondary-button icon-button" data-add-entry={kind} onClick={() => addEntry(kind, listKey)}>
-        <SheetIcon name="Plus" />{kind === 'skills' ? 'Add Skill' : 'Add Flaw'}</button></header>
+        <SheetIcon name="Plus" />{kind === 'skills' ? 'Add Skill' : 'Add Flaw'}</button></div></header>
       <div id="build-entries" tabIndex={-1}>{searchList}</div></>
   }
   const lists: SheetListRenderers = {
@@ -739,7 +760,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
         <div key={skill.id} className="build-entry">
           {!enemy && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
             blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
-        <SkillFields skill={skill} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
+        <SkillFields skill={skill} siblings={skills} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
           editIndependent={id => onNavigate(path + '/independent/' + id + '/build')}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}

@@ -218,7 +218,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
 
   const download = page.waitForEvent('download')
   await openSheetActions(page)
-  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const backup = JSON.parse((await readFile(await (await download).path())).toString())
   const keeper = backup.characters[0]
   const legacyCounters = [

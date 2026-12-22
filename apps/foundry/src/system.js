@@ -1,3 +1,4 @@
+import {registerItemExchange} from './item-exchange.js'
 import {registerGroupRolls} from './group-ui.js'
 import {registerEnvironment} from './environment-sheet.js'
 import {registerRecipientRequests} from './recipient-request.js'
@@ -116,6 +117,7 @@ Hooks.on('renderActorDirectory', (_app, element) => {
   if (globalThis.game.user.isGM) footer.append(fileButton('Import Companion Library',libraryImport),button('Export Companion Library',libraryExport))
 })
 
+registerItemExchange()
 registerCards()
 
 registerIndependentDrops()

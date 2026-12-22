@@ -18,6 +18,12 @@ Status: draft for owner review. All UI and architecture choices here are proposa
 
 - New sheets use Character or Enemy rules. Change a sheet’s type in **Build → Settings**. Enemy sheets show tier and threat, published Basic budgets, R27 pool balances, and the damage lock until combat ends after defeat. Higher-tier budgets remain manual. [Enemy Rules](RULES.md#enemy-rules)
 
+## Skill and Flaw Files
+
+The approved Build controls on Character, Enemy, and Independent sheets exchange version 1 JSON with `format` set to `mutts-items`, `schemaVersion` set to 1 and separate `skills` and `flaws` arrays. The sheet picker shows the matching kind. The Foundry Items directory accepts both. Files are limited to 32 MiB. A file adds copies, even when names match. This keeps reusable builds independent of the original sheet and its game state.
+
+Keep the build, manual Tags, linked references and nested bindings, BP, FP, manual Static Magnitudes and the Independent’s own subordinate build and portable portrait. Offer attached Skills with the Transferable Skill. Refresh official links under the same policy as a sheet. Issue new IDs on import, including for subordinate entries, Tags and ID-based attachments. Recheck approvals. Do not copy Universal Skills, inherited Shared Skills, Improvement marks, current effects, resource balances or usage counters. The exchange does not transfer ownership during play or change a sheet backup.
+
 ## Goal
 
 Enable a player to manage a MUTTS character with a phone at a physical table, including between-session progression. Make simple characters simple to use and allow complex characters to expose extra mechanics only when relevant. The player and GM retain control of narrative interpretation and adjudication.

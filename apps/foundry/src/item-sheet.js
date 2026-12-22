@@ -1,3 +1,4 @@
+import { builderExchange } from './item-exchange.js'
 import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
 import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { IdentityEditor } from './identity.js'
@@ -298,6 +299,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,pointsId:this.id + '-points',points:entry[pointsKey],
       fixed,manual:entry.magnitude
     })
+    builderExchange(this,parent,entry,child)
     parent.dataset.entry=entry.id
     const find=selector=>parent.querySelector(selector)
     function disclosure(button,panel,open) {
