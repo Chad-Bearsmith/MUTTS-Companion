@@ -18,6 +18,14 @@ Status: draft for owner review. All UI and architecture choices here are proposa
 
 - New sheets use Character or Enemy rules. Change a sheet’s type in **Build → Settings**. Enemy sheets show tier and threat, published Basic budgets, R27 pool balances, and the damage lock until combat ends after defeat. Higher-tier budgets remain manual. [Enemy Rules](RULES.md#enemy-rules)
 
+## Transfer Skill
+
+Companion [v.155] and Foundry 0.15.179 follow **Wealth & Rewards → Unique Tags** in published SRD edition 41. Expand a [Transferable] Skill on the owning sheet. The Skill and its [Attached To X] Skills require [No Improvement]. Resolve unfinished uses before transferring. If more than one copy matches a name, choose which copy owns each attachment. The transfer binds these links to portable IDs and preserves the current counters.
+
+Outside combat a transfer costs no AP. In combat the participants must be in the same Combat Zone. Choose which entity spends 1 AP. An Independent can use the parent pool, its own Autonomous pool, or only its own pool with [Self-Directed]. Independents cannot be nested. Companion filters by assigned zone. Foundry reminds the table to check the zone when selecting a visible token.
+
+Companion combat copies are temporary. **Keep on Library Sheets** also moves the bundle between the saved originals, leaving the combat AP payment in the encounter. Local transfers update the participating records in one transaction. In a shared encounter, the owner can withdraw while waiting. The recipient can accept or decline. Both owners must opt in for library changes. Each browser saves its own side on receipt of the accepted transfer. Keep the encounter open on both devices until the update arrives. A changed or missing library record is protected from replacement. Ending an encounter discards the encounter copies and outstanding requests.
+
 ## Skill and Flaw Files
 
 The approved Build controls on Character, Enemy, and Independent sheets exchange version 1 JSON with `format` set to `mutts-items`, `schemaVersion` set to 1 and separate `skills` and `flaws` arrays. The sheet picker shows the matching kind. The Foundry Items directory accepts both. Files are limited to 32 MiB. A file adds copies, even when names match. This keeps reusable builds independent of the original sheet and its game state.

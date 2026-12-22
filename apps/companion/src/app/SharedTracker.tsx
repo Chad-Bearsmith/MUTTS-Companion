@@ -1,3 +1,5 @@
+import {TransferInbox} from './TransferInbox'
+import {authorizeTransfer} from '../storage/transfer'
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
 import {listZones} from '../storage/environment'
 import {zonePlay} from '../library/environment'
@@ -113,7 +115,7 @@ function InitiativeForm({view, save, cancel, busy}: {view: View; save: (cmd: Com
   </div>)}<div className="shared-actions"><button disabled={busy} className="primary-button">Save Initiative</button><button type="button" onClick={cancel} className="secondary-button">Cancel</button></div></form>
 }
 
-export function SharedTracker({id, segments, library, track}: {id: string; segments: string[]; library: Character[]; track: Track}) {
+export function SharedTracker({id, segments, library, track,updateLibrary}: {updateLibrary:(rows:Character[])=>void;id: string; segments: string[]; library: Character[]; track: Track}) {
   const base = sharedPath + id
   const inviteCode = id.split('~')[0]
   const [rawView, setView] = useState<View | null>(null)
@@ -176,14 +178,20 @@ export function SharedTracker({id, segments, library, track}: {id: string; segme
       createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
     return send({type:'add', sheet, initiative, quantity})
   }
+  const saved=(id:string)=>library.find(c=>c.id===view?.sources?.[id])
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
   return <section className="combat-tracker shared-tracker" aria-label="Shared Combat Tracker">
     <a className="back-link" href={actorId ? (independent ? base + '/' + actorId + '/independents' : base) : tracker}>← {actorId ? (independent ? actor?.name : 'Shared Encounter') : 'Local Tracker'}</a>
+    {view&&<TransferInbox view={view} send={send} saved={saved} updateLibrary={updateLibrary}/>}
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
     {!view ? !connection && <p role="status">Opening shared encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={view.actors} editable={view.gm} save={z=>send({type:'zone',zone:z})}/> : actorId ?
       canEdit && actor && (section !== 'independent' || independent?.function === 'Independent') ?
         <SharedCombat.Provider value={{view, send}}><PlaySheet temporary
-          transfer={{roster:view.actors.filter(a=>view.gm||view.owned.includes(a.id)),submit:(skill,to,pay)=>send({type:'transfer',id:actor.id,skill,to:to.id,recipientPays:pay})}}
+          transfer={{roster:view.actors,owned:view.gm&&!view.owned.includes(actor.id)?view.actors.map(a=>a.id):view.owned,saved:id=>!!saved(id),submit:async offer=>{
+            const ticket=crypto.randomUUID()
+            if(offer.keep)await authorizeTransfer(ticket,saved(offer.id),saved(offer.to))
+            await send({type:'transfer',...offer,ticket})
+          }}}
           character={actor} independent={independent?.function === 'Independent' ? independent : undefined}
           path={base + '/' + actorId + (independent ? '/independent/' + child : '')} screen={independent ? tab : section}
           onChange={async (change, revision) => {

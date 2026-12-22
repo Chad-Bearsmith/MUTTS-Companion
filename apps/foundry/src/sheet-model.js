@@ -1,5 +1,5 @@
 import {independentPools} from '@mutts/core/library/skill-trackers'
-import {lostRewards} from '@mutts/core/library/rewards'
+import {attachmentLabel,lostRewards} from '@mutts/core/library/rewards'
 import {spentSkill} from './spent-skill.js'
 import {activeEntry,hasRule} from './declarations.js'
 import {skillInspection} from './stunting.js'
@@ -79,10 +79,11 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
+    transfer:editable&&!flaw&&!spent&&hasRule(entry,'reward-unique.transferable'),
     passive:fn==='Passive',
 remainder:fn==='Passive' ? (skillBase(entry,cost,sheet).remainder ?? '—') : null,
     tags:entryTags(entry).map(tag =>
-      flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(tag)),
+      flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(attachmentLabel(tag,sheet.skills))),
     showImprovement, trackImprovement:showImprovement && editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending' }
 }

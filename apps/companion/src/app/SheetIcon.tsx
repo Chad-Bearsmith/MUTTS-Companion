@@ -1,5 +1,7 @@
 // Sheet navigation uses the same symbols as the MUTTS Foundry sheets.
 const paths: Record<string, string> = {
+  Transfer:'M3 7h17l-4-4M21 17H4l4 4',
+  Attached:'M4 5v10h15l-4-4m4 4-4 4',
   Library: 'M3 5h4v15H3z M9 3h4v17H9z M15 6l4-1 3 14-4 1z',
   Rulebook: 'M5 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2 M4 18q0-2 2-2h13 M13 3v8l2-2 2 2V3',
   Appearance: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 2v20 M12 5h5 M12 8h8 M12 11h9 M12 14h9 M12 17h7',

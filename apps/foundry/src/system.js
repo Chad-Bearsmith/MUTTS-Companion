@@ -1,6 +1,7 @@
 import {registerItemExchange} from './item-exchange.js'
 import {registerGroupRolls} from './group-ui.js'
 import {registerEnvironment} from './environment-sheet.js'
+import {registerTransfers} from './reward-transfer.js'
 import {registerRecipientRequests} from './recipient-request.js'
 import {registerFlawCards} from './flaw-cards.js'
 import {registerCardPrompts} from './card-prompt.js'
@@ -89,6 +90,7 @@ Hooks.once('init', () => {
   registerGroupRolls()
   registerCardPrompts()
   registerRecipientRequests()
+  registerTransfers()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
     const Model = key === 'Actor' ? ActorModel : PortableModel
     for (const type of types) CONFIG[key].dataModels[type] = class extends Model {}

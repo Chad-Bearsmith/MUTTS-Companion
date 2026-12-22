@@ -1,0 +1,25 @@
+dialog.reward-dialog{width:min(449px,95vw);padding:clamp(13px,3vw,18px);border-top:3px solid var(--accent);font-size:clamp(14px,2vw,15px);line-height:1.38;overflow-wrap:anywhere}
+dialog.reward-dialog[open]{display:grid;gap:12px}
+.reward-dialog header,.reward-dialog footer,.reward-dialog label span,.reward-bundle>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.reward-dialog header small{color:var(--accent);text-transform:uppercase;font-weight:700;letter-spacing:.08em;font-size:11px}
+.reward-dialog h2{font:normal 26px/1.12 var(--serif);margin:2px 0}
+.reward-dialog header button{width:42px;padding:0;flex:none}
+.reward-dialog small{display:block;font-size:.89em;color:var(--muted);font-weight:400}
+.reward-dialog label{display:grid;gap:6px;font-weight:700;font-size:.94em;min-width:0}
+.reward-dialog select,.reward-payers button,.reward-bundle{border:1px solid var(--line);background:var(--surface);border-radius:7px;color:var(--ink);padding:10px;min-width:0}
+.reward-dialog select{min-height:44px;width:100%;font:inherit;font-weight:500}
+.reward-bundle strong{font-size:1.09em}
+.reward-bundle>div+div{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.reward-bundle b{font-size:.92em}
+.reward-meter{display:flex;gap:2px;justify-content:flex-end;margin-top:5px}
+.reward-meter i{background:var(--line);border-radius:1px;width:8px;height:5px}
+.reward-meter i.remaining{background:var(--green)}
+.reward-bundle .sheet-icon,.skill-use-tools button .sheet-icon{width:16px;height:16px;vertical-align:middle}
+.skill-use-tools button:has(.sheet-icon){display:inline-flex;align-items:center;gap:6px}
+.reward-payers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:6px}
+.reward-payers button{text-align:left}
+.reward-payers button[aria-pressed=true]{color:var(--accent);border-color:currentColor;background:var(--tint)}
+.reward-dialog footer{border-top:1px solid var(--line);padding-top:12px;justify-content:flex-end;flex-wrap:wrap}
+.reward-dialog footer button{padding-inline:11px}
+.reward-success{color:var(--green);background:var(--leaf);padding:9px;border-radius:5px}
+.reward-dialog::backdrop{background:#090706aa}

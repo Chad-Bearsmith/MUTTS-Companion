@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Transfer Skill
+
+Expand an owned [Transferable] Skill and choose **Transfer Skill**. Review attached Skills, counters and recipient. During combat, check the Combat Zone at the table and choose who pays 1 AP. You can transfer directly between entities you own. For another player's token, the active GM routes a request to an online owner or reviews it personally when no owner is connected. The request can be withdrawn or declined. Requests expire after two minutes and do not survive a GM reconnect.
+
+On confirmation, a single Foundry batch moves the bundle, applies payment and posts a chat receipt. Native Item effects and flags can move between Actors. If an Independent’s subordinate build cannot store them, the transfer stops before spending AP.
+
 ## Skill and Flaw Exchange
 
 Use the up arrow on **Build** beside **Add Skill** or **Add Flaw**. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.

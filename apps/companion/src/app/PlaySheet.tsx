@@ -1,4 +1,5 @@
 import { permanentSources } from '@mutts/core/library/automatic-play'
+import {attachmentLabel} from '@mutts/core/library/rewards'
 import { TransferSkill } from './TransferSkill'
 import type { Transfer } from '../library/transfer'
 import { lostRewards } from '@mutts/core/library/rewards'
@@ -161,6 +162,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   onChange: ChangePlay
 }) {
   const sectionId = useId()
+  const [moving,setMoving]=useState<Skill>()
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (path && !window.location.hash.includes('/build/')) {
@@ -250,6 +252,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
                 const detailTotal = values.total !== null && shown !== null && values.total !== shown
                   ? `Base ${values.total} · Current ${shown}` : total
                 const parentOwned = independent && sheet.skills.includes(skill)
+                const transferable=!parentOwned && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable')
                 const editorPath = parentOwned ? path?.split('/independent/')[0] : path
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
@@ -260,7 +263,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <PlayEntryCard entry={skill} tags={tags} condition={condition}
+                    <PlayEntryCard entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
@@ -268,13 +271,14 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   ? `${path ?? '#/character/' + character.id}/independent/${skill.id}`
   : undefined}
                       mark={!enemy && <ImprovementMark skill={skill} state={parentOwned ? play.root : state} edit={parentOwned ? editParent : edit} blocked={blocked} />}>
-                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>} skill={skill} character={character} onChange={onChange} />
+                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={(transferable||path&&!temporary)&&<>
+                        {transferable &&
+                          <button type="button" className="secondary-button" onClick={()=>setMoving(skill)}><SheetIcon name="Transfer"/> Transfer Skill</button>}
+                        {path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>}</>} skill={skill} character={character} onChange={onChange} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       <div className="sheet-fields skill-actions">
                         {entryFields(skill.id)}
-                        {!independent && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable') &&
-                          <TransferSkill actor={character} skill={skill} transfer={transfer} combat={temporary} />}
                         {!cost.result && (values.total !== null || values.magnitude !== null) &&
                           <p className="sheet-note">Using the previously saved base value while Tag costs are unresolved.</p>}
                         {skill.function !== 'Passive' && <ContextualTotal skill={identity} base={rules.total} state={scope} />}
@@ -362,6 +366,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
     tab === 'Effects' ? ['banes', 'boons'] :
     tab === 'Flaws' ? ['flaws'] : ['skills']
   return <section className="sheet-fields play-sheet" aria-label="Character sheet">
+    {moving&&transfer&&<TransferSkill close={()=>setMoving(undefined)} actor={character} owner={independent?.id} skill={moving} transfer={transfer} combat={temporary}/>}
     <header className="sheet-identity">
       <IdentityEditor kind={temporary && !independent ? (enemy ? 'Temporary Enemy Sheet' : 'Combat Character Sheet') :
         independent ? 'Independent Skill' : sheetKind} value={{name: independent?.name ?? character.name, art, description}}

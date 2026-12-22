@@ -170,3 +170,23 @@ dialog.mutts-prompt .universal-choice input[type=radio] {
   --checkbox-checked-color:var(--accent);--checkbox-background-color:var(--muted);--checkbox-checkmark-color:var(--paper);
   min-height:0;width:16px;height:16px;padding:0;margin:0;font-size:16px;
 }
+
+.mutts-desk .skill-facts [data-transfer-skill]{margin-left:auto;padding:3px 9px}
+.mutts-desk .skill-facts [data-transfer-skill]+.skill-edit{margin-left:9px}
+dialog.mutts-prompt.reward-dialog{width:min(435px,95vw)}
+.mutts-prompt .reward-bundle{padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:7px}
+.mutts-prompt .reward-bundle>div,.mutts-prompt .reward-label{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}
+.mutts-prompt .reward-bundle>div+div{border-top:1px solid var(--line);margin-top:8px;padding-top:7px}
+.mutts-prompt .reward-bundle small,.mutts-prompt .reward-label small{display:block;font-weight:400;color:var(--muted)}
+.mutts-prompt.reward-dialog label{margin:8px 0}
+.mutts-prompt .reward-payers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:5px}
+.mutts-prompt .reward-payers button{display:grid;height:auto;text-align:left;padding:7px 10px;gap:2px;white-space:normal;overflow-wrap:anywhere;justify-items:start;justify-content:stretch}
+.mutts-prompt .reward-payers button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:currentColor}
+.mutts-chat .mc-transfer{color:var(--mc-win);background:var(--mc-win-bg);padding:6px 8px;border-radius:4px;font-weight:700}
+.mutts-prompt .reward-bundle svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;vertical-align:middle;margin-right:6px}
+.mutts-prompt.reward-review .reward-bundle{margin-bottom:10px}
+.mutts-prompt.reward-review p{margin:0 0 4px}
+.mutts-prompt .reward-meter{display:flex;justify-content:flex-end;gap:2px;margin-top:5px}
+.mutts-prompt .reward-meter i{width:8px;height:5px;background:var(--line);border-radius:1px}
+.mutts-prompt .reward-meter .remaining{background:#44825d}
+.mutts-prompt.theme-dark .reward-meter .remaining{background:#add9be}

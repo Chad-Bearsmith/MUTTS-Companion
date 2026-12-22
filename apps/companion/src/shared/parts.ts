@@ -5,7 +5,7 @@ import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 
 export type Parts = Map<string, unknown>
 export interface Changes { put: [string, unknown][]; remove: string[] }
-export interface Update extends Changes { revision: number; owned?: string[]; hostCharacterIds?: string[] }
+export interface Update extends Changes { sources?:Record<string,string>; revision: number; owned?: string[]; hostCharacterIds?: string[] }
 
 const entityLists = ['effects', 'trackers', 'improvement', 'skillUses'] as const
 
@@ -30,6 +30,7 @@ function readEntity(parts: Parts, prefix: string): EntityPlay {
 export function encounterParts(room: Encounter): Parts {
   const parts: Parts = new Map()
   parts.set('turn', { revision: room.revision, round: room.round, turn: room.turn })
+  if(room.transfers)parts.set('transfers',room.transfers)
   if(room.zones)parts.set('zones',room.zones)
   parts.set('roster', room.actors.map(a => a.id))
   for (const actor of room.actors) {
@@ -59,7 +60,7 @@ export function fromParts(parts: Parts): Encounter {
       independent: settings.independent.map(child => ({ id: child, state: readEntity(parts, id + '/' + child) })) }
     return actor
   })
-  return { ...(parts.get('turn') as Omit<Encounter, 'actors'>), ...(parts.has('zones')&&{zones:parts.get('zones') as Encounter['zones']}), actors }
+  return { ...(parts.get('turn') as Omit<Encounter, 'actors'>), ...(parts.has('transfers')&&{transfers:parts.get('transfers') as Encounter['transfers']}), ...(parts.has('zones')&&{zones:parts.get('zones') as Encounter['zones']}), actors }
 }
 
 export function differences(before: Parts, after: Parts): Changes {
@@ -75,6 +76,6 @@ export function applyUpdate(view: View, change: Update): View {
   const parts = encounterParts(view)
   for (const key of change.remove) parts.delete(key)
   for (const [key, value] of change.put) parts.set(key, value)
-  return { ...fromParts(parts), gm: view.gm, owned: change.owned ?? view.owned,
+  return { ...fromParts(parts), sources:change.sources??view.sources, gm: view.gm, owned: change.owned ?? view.owned,
     ...(view.gm && {hostCharacterIds: change.hostCharacterIds ?? view.hostCharacterIds}) }
 }

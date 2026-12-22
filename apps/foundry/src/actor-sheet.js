@@ -1,3 +1,4 @@
+import {transferDialog} from './reward-transfer.js'
 import { previewDrop } from './item-exchange.js'
 import {createRoll} from './group-ui.js'
 import { IdentityEditor } from './identity.js'
@@ -107,6 +108,7 @@ export function actorSheetClass(exportFile) {
           if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))
+          if (data.transferSkill && this.isEditable)transferDialog(actor,data.transferSkill)
           if (data.openPlay) await actor.items.get(data.openPlay)?.sheet.openPlay()
           if (data.open) await actor.items.get(data.open)?.sheet.openBuilder()
           if (data.roll) {

@@ -1,54 +1,129 @@
-// Wealth & Rewards → Transferable / Attached To X. Work on isolated records so a
-// stale transfer or a rejected Worker request can never change one side alone.
-import type {Character} from '@mutts/core/domain/character'
-import {emptyPlay} from '@mutts/core/domain/play'
-import {isPlayState} from '@mutts/core/domain/play-validation'
-import {sheetPackLocks} from '@mutts/core/domain/sheet'
-import {isCharacterSheet} from '@mutts/core/domain/sheet-validation'
-import {attachments, lostRewards} from '@mutts/core/library/rewards'
-import {findLinkedTag} from '@mutts/core/library/reference'
-import {coreReference, resolveCorePlay} from './core.ts'
+// Wealth & Rewards → Transferable / Attached To X. Only mutate isolated copies.
+import type { Character } from '@mutts/core/domain/character'
+import { emptyPlay, entityPlay } from '@mutts/core/domain/play'
+import { isPlayState } from '@mutts/core/domain/play-validation'
+import { emptyIndependentBuild, sheetPackLocks } from '@mutts/core/domain/sheet'
+import { isCharacterSheet } from '@mutts/core/domain/sheet-validation'
+import {
+  lostRewards,
+  transferPlan,
+  prepareDestination,
+  transferCounters,
+  type AttachmentChoices,
+} from '@mutts/core/library/rewards'
+import { independentPools } from '@mutts/core/library/skill-trackers'
+import { coreReference, resolveCorePlay } from './core.ts'
 
-export type Holder = Character & {position?:number}
-export type Transfer = { roster: Holder[]; submit:(skill:string,to:Holder,recipientPays:boolean)=>Promise<void> }
+export type Holder = Character & { position?: number; sourceId?: string }
+export type Options = { owner?: string; target?: string; parent?: boolean; links?: AttachmentChoices; keep?: boolean }
+export type Offer = Options & { id: string; to: string; skill: string; recipientPays: boolean }
+export type Transfer = {
+  roster: Holder[]
+  owned?: string[]
+  saved?: (id: string) => boolean
+  submit: (offer: Offer) => Promise<void>
+}
+export function holderCopy(row: Holder) {
+  if (!row.sheet) throw new Error('Choose a valid sheet.')
+  const sheet = structuredClone(row.sheet)
+  return { ...row, sheet, play: resolveCorePlay(structuredClone(row.play ?? emptyPlay()), sheet) }
+}
+type Copy = ReturnType<typeof holderCopy>
+export function scope(row: Copy, id?: string) {
+  const child = row.sheet.skills.find((s) => s.id === id)
+  if (id !== undefined && child?.function !== 'Independent') throw new Error('Independent is unavailable.')
+  const owner = child?.function === 'Independent' ? child : undefined
+  const build = owner ? (owner.entity ??= emptyIndependentBuild()) : row.sheet
+  const state = entityPlay(row.play, id)
+  if (owner && !row.play.independent.some((i) => i.id === owner.id)) row.play.independent.push({ id: owner.id, state })
+  const pools = owner ? independentPools(coreReference, owner) : { parent: false, own: true }
+  const payments = [
+    ...(pools.own ? [{ name: owner?.name ?? row.name, state, parent: false }] : []),
+    ...(pools.parent ? [{ name: row.name, state: row.play.root, parent: true }] : []),
+  ]
+  return { name: owner?.name ?? row.name, state, build, payments, owner }
+}
+export function finishTransfer(row: Copy) {
+  row.play = resolveCorePlay(row.play, row.sheet)
+  if (!isCharacterSheet(row.sheet) || !isPlayState(row.play, row.sheet))
+    throw new Error('Transfer would invalidate a sheet. Check its bindings and counters.')
+  row.packLocks = sheetPackLocks(row.sheet)
+  row.revision++
+  row.updatedAt = new Date().toISOString()
+  return row
+}
 
-export function transferReward(from:Holder,to:Holder,id:string,combat:boolean,recipientPays:boolean) {
-  if(!from.sheet || !to.sheet || from.id===to.id)throw new Error('Review the selected sheets.')
-  if(combat && (from.position===undefined || from.position!==to.position))throw new Error('Both participants must be in the same Combat Zone.')
-  const [left,right]=[from,to].map(record=>{
-    const sheet=structuredClone(record.sheet!)
-    return {...record,sheet,play:resolveCorePlay(structuredClone(record.play??emptyPlay()),sheet)}
-  })
-  const skill=left.sheet.skills.find(s=>s.id===id)
-  if(!skill?.tags.some(tag=>findLinkedTag(coreReference,tag)?.id==='reward-unique.transferable') ||
-      lostRewards(coreReference,left.sheet.skills,left.play.root).has(id))throw new Error('This Skill is unavailable.')
-  const moving=[skill,...attachments(coreReference,left.sheet.skills,skill)]
-  const ids=new Set(moving.map(s=>s.id))
-  if(right.sheet.skills.some(s=>ids.has(s.id)))throw new Error('The recipient already has this Skill.')
-  if(left.play.root.skillUses?.some(u=>ids.has(u.id)&&!u.result))throw new Error('Finish the pending Skill use before transferring it.')
-  if(combat){
-    const payer=(recipientPays?right:left).play.root
-    if(!payer.ap || payer.defeated)throw new Error('The selected payer needs 1 AP.')
-    payer.ap--
+export function take(row: Copy, id: string, options: Options) {
+  const { build, state } = scope(row, options.owner)
+  const plan = transferPlan(coreReference, build.skills, id, options.links)
+  if (plan.pending) throw new Error('Choose the parent for each attached Skill.')
+  if (plan.problem) throw new Error(plan.problem)
+  if (lostRewards(coreReference, build.skills, state).has(id)) throw new Error('This Skill is expended.')
+  const { entries } = plan,
+    ids = new Set(entries.map((s) => s.id))
+  const counters = transferCounters(state, entries)
+  const children = row.play.independent.filter((i) => ids.has(i.id))
+  if (
+    counters.skillUses.some((u) => !u.result) ||
+    children.some((i) => i.state.skillUses?.some((u) => !u.result)) ||
+    (!options.owner && row.play.independent.some((i) => i.state.skillUses?.some((u) => ids.has(u.id) && !u.result)))
+  )
+    throw new Error('Finish the pending Skill use before transferring it.')
+  build.skills = plan.remaining
+  state.trackers = state.trackers.filter((t) => !counters.trackers.includes(t))
+  state.improvement = state.improvement.filter((m) => !counters.improvement.includes(m))
+  state.effects = state.effects.filter((e) => !counters.effects.includes(e))
+  if (state.skillUses) state.skillUses = state.skillUses.filter((u) => !ids.has(u.id))
+  row.play.independent = row.play.independent.filter((i) => !ids.has(i.id))
+  return { entries, counters, children }
+}
+export type Parcel = ReturnType<typeof take>
+export function give(row: Copy, parcel: Parcel, target?: string) {
+  const { build, state } = scope(row, target)
+  const { entries, counters, children } = structuredClone(parcel)
+  if (target && entries.some((s) => s.function === 'Independent'))
+    throw new Error('An Independent cannot own another Independent.')
+  build.skills = [...prepareDestination(coreReference, build.skills, entries), ...entries]
+  row.play.independent.push(...children)
+  state.trackers.push(...counters.trackers)
+  state.effects.push(...counters.effects)
+  state.improvement.push(...counters.improvement)
+  if (counters.skillUses.length) (state.skillUses ??= []).push(...counters.skillUses)
+}
+export function exchange(
+  from: Holder,
+  to: Holder,
+  id: string,
+  combat: boolean,
+  recipientPays: boolean,
+  options: Options = {},
+) {
+  if (from.id === to.id && options.owner === options.target) throw new Error('Choose another entity.')
+  if (combat && (from.position === undefined || from.position !== to.position))
+    throw new Error('Both participants must be in the same Combat Zone.')
+  const left = holderCopy(from),
+    right = from.id === to.id ? left : holderCopy(to)
+  const payer = scope(recipientPays ? right : left, recipientPays ? options.target : options.owner)
+  if (combat) {
+    const pool = payer.payments.find((p) => p.parent === (options.parent ?? payer.payments[0]?.parent))
+    if (!pool?.state.ap || pool.state.defeated || payer.state.defeated)
+      throw new Error('The selected payer needs 1 AP.')
+    pool.state.ap--
   }
-  left.sheet.skills=left.sheet.skills.filter(s=>!ids.has(s.id))
-  right.sheet.skills.push(...moving)
-  function move<T>(source:T[],dest:T[],belongs:(entry:T)=>boolean){
-    dest.push(...source.filter(belongs))
-    return source.filter(e=>!belongs(e))
-  }
-  const a=left.play.root,b=right.play.root
-  a.trackers=move(a.trackers,b.trackers,t=>!!t.skillId && ids.has(t.skillId))
-  a.improvement=move(a.improvement,b.improvement,m=>ids.has(m.skillId))
-  a.effects=move(a.effects,b.effects,e=>!!e.automatic && moving.some(s=>s.tags.some(t=>e.id==='auto:'+s.id+'/'+t.id)))
-  if(a.skillUses)a.skillUses=move(a.skillUses,b.skillUses??=[],u=>ids.has(u.id))
-  left.play.independent=move(left.play.independent,right.play.independent,i=>ids.has(i.id))
-  for(const row of [left,right]){
-    row.play=resolveCorePlay(row.play,row.sheet)
-    if(!isCharacterSheet(row.sheet)||!isPlayState(row.play,row.sheet))throw new Error('Transfer would invalidate a sheet. Check its bindings and counters.')
-    row.packLocks=sheetPackLocks(row.sheet)
-    row.revision++
-    row.updatedAt=new Date().toISOString()
-  }
-  return [left,right]
+  const parcel = take(left, id, options)
+  give(right, parcel, options.target)
+  finishTransfer(left)
+  if (right !== left) finishTransfer(right)
+  return { left, right, parcel }
+}
+export function transferReward(
+  from: Holder,
+  to: Holder,
+  id: string,
+  combat: boolean,
+  recipientPays: boolean,
+  options: Options = {},
+) {
+  const { left, right } = exchange(from, to, id, combat, recipientPays, options)
+  return [left, right]
 }

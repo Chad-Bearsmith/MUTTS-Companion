@@ -50,6 +50,7 @@
           {{#if passive}}
   <span><small>Remainder BP</small>{{remainder}}</span>
 {{/if}}
+          {{#if transfer}}<button type="button" data-transfer-skill="{{portableId}}"><i data-icon="transfer"></i>Transfer Skill</button>{{/if}}
           <button type="button" class="skill-edit" data-open="{{id}}"><span aria-hidden="true">✎</span>{{../openLabel}}</button>
         </div>
         {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}

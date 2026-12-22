@@ -39,17 +39,17 @@ export function AddToCombat({ source, disabled, track }: { source: Character; di
   }}>Add to Combat</button>{error && <p role="alert">{error}</p>}</>
 }
 
-type TrackerProps = { path: string; library: Character[]; track: TrackSave; onZoneAction: ZoneAction }
+type TrackerProps = { updateLibrary:(rows:Character[])=>void; path: string; library: Character[]; track: TrackSave; onZoneAction: ZoneAction }
 
-export function CombatTracker({ path, library, track, onZoneAction }: TrackerProps) {
+export function CombatTracker({ path, library, track, updateLibrary, onZoneAction }: TrackerProps) {
   if (path.startsWith(sharedPath)) {
     const [id, ...segments] = path.slice(sharedPath.length).split('/')
-    return <SharedTracker key={id} id={id} segments={segments} library={library} track={track} />
+    return <SharedTracker updateLibrary={updateLibrary} key={id} id={id} segments={segments} library={library} track={track} />
   }
-  return <LocalTracker onZoneAction={onZoneAction} path={path} library={library} track={track} />
+  return <LocalTracker updateLibrary={updateLibrary} onZoneAction={onZoneAction} path={path} library={library} track={track} />
 }
 
-function LocalTracker({ path, library, track, onZoneAction }: TrackerProps) {
+function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: TrackerProps) {
   const [rows, setRows] = useState<CombatParticipant[] | null>(null)
   const [zones,setZones]=useState<EnvironmentalZone[]>([])
   const [panel, setPanel] = useState<TrackerPanel>(null)
@@ -111,7 +111,8 @@ function LocalTracker({ path, library, track, onZoneAction }: TrackerProps) {
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
       row && (section !== 'independent' || independent) ? <PlaySheet temporary
-        transfer={{roster:rows,submit:(skill,to,pay)=>persist(()=>saveTransfer(row,to,skill,true,pay))}} key={independent?.id ?? id} character={row}
+        transfer={{roster:rows,saved:key=>library.some(s=>s.id===rows.find(r=>r.id===key)?.sourceId),
+          submit:offer=>persist(async()=>updateLibrary(await saveTransfer(row,rows.find(r=>r.id===offer.to)!,offer,true,library)))}} key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}
         screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /> :
         <p role="status">This combat sheet is no longer in the encounter.</p> :

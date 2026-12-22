@@ -3,7 +3,7 @@ import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
 import {declareRemoval,releaseRemoval,removalTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
-import { transferReward } from '../library/transfer.ts'
+import {processTransfer,type Ticket,type TransferCommand} from './transfers.ts'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
@@ -35,21 +35,22 @@ export interface Participant extends Character {
   targets: Record<string, string[]>
 }
 export interface Encounter {
+  transfers?:Ticket[]
   revision: number
   round: number
   turn: string | null
   zones?:EnvironmentalZone[]
   actors: Participant[]
 }
-export interface View extends Encounter { gm: boolean; owned: string[]; hostCharacterIds?: string[] }
-export interface Room extends Encounter { gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
+export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
+export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type Command = ZoneCommand | RemoveCommand
   | { type:'release-removal'; id:string;owner?:string;skill:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
-  | { type: 'transfer'; id: string; to: string; skill: string; recipientPays:boolean }
+  | TransferCommand
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
   | { type:'combat-pay'; assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
@@ -83,13 +84,14 @@ export function skillUseKey(skill: string, owner?: string) { return (owner ?? 'r
 // Keep library IDs private to the host, including incremental roster updates.
 export function membership(room: Room, key: string) {
   return {
+    ...(room.sources && {sources:Object.fromEntries(Object.entries(room.sources).filter(([id])=>room.owners[id]===key))}),
     owned: room.actors.filter(a => room.owners[a.id] === key).map(a => a.id),
     ...(key === room.gmKey && { hostCharacterIds: Object.values(room.hostCharacters ?? {}) }),
   }
 }
 export function publicView(room: Room, key: string): View {
   const { revision, round, turn, actors } = room
-  return { revision, round, turn, actors,...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
+  return { revision, round, turn, actors,...(room.transfers && {transfers:room.transfers}),...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
 }
 function update(actor: Participant, change: (p: PlayState) => PlayState) {
   const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
@@ -114,6 +116,7 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
 }
 function applyRoomCommand(room: Room, key: string, cmd: Command) {
   const gm = room.gmKey === key
+  if(cmd.type==='transfer'||cmd.type==='answer-transfer')return processTransfer(room,key,cmd)
   if(cmd.type==='zone'){
     check(gm,'Only the GM can manage Environmental Zones.')
     storeZone(room,cmd.zone)
@@ -147,6 +150,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       room.actors.push({id, name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
         play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
         initiative: cmd.initiative, surprise: false, tie: room.actors.length, targets: {}})
+      room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
     }
   } else if (cmd.type === 'advance') {
@@ -176,6 +180,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if (!successor && room.actors.length) nextRound(room)
     } else room.actors = room.actors.filter(a => a.id !== cmd.id)
     delete room.owners[cmd.id]
+    if(room.sources){room.sources={...room.sources};delete room.sources[cmd.id]}
+    if(room.transfers)room.transfers=room.transfers.filter(t=>t.status!=='pending'||(t.id!==cmd.id&&t.to!==cmd.id))
     if (room.hostCharacters?.[cmd.id]) {
       room.hostCharacters = { ...room.hostCharacters }
       delete room.hostCharacters[cmd.id]
@@ -185,14 +191,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
   } else {
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
-    if (cmd.type === 'transfer') {
-      const dest=room.actors.find(a=>a.id===cmd.to)
-      check(dest && (gm || room.owners[dest.id]===key) && typeof cmd.recipientPays==='boolean', 'An owner of both participants or the GM must confirm this transfer.')
-      const [source,recipient]=transferReward(actor,dest,cmd.skill,true,cmd.recipientPays)
-      for(const row of [source,recipient])row.play=applyPlayChange(row.play,row.sheet,p=>p,true)
-      Object.assign(actor,source)
-      Object.assign(dest,recipient)
-    } else if (cmd.type === 'play') {
+    if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){

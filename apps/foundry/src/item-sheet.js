@@ -241,6 +241,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           const editor=new MuttsItemSheet({document:item,id,position:{width:660,height:640}})
           return editor.openBuilder()
         }
+        if(data.transferSkill && this.isEditable)return transferDialog(shared.some(s=>s.id===data.transferSkill)?item.actor:item,data.transferSkill)
         if(data.open && shared.some(s=>s.id===data.open))return item.actor.items.find(i=>readItem(i).entry.id===data.open)?.sheet.openBuilder()
         if (data.page || data.jump || data.open) {
           if(this.page==='Effects')this.effectsScroll=root.querySelector('.mutts-pane').scrollTop

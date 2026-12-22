@@ -13,6 +13,7 @@ on:
       - package-lock.json
       - tools/author/package*.json
       - apps/companion/tests/browser/shared-combat.spec.ts
+      - apps/companion/tests/browser/transfer.spec.ts
       - .github/workflows/shared-combat.yml
 concurrency:
   group: mutts-combat-production
@@ -52,7 +53,7 @@ jobs:
             if ! kill -0 "$worker_pid" || [[ $attempt == 60 ]]; then cat "$RUNNER_TEMP/combat-worker.log"; exit 1; fi
             sleep 1
           done
-          npm run test:browser -- shared-combat.spec.ts
+          npm run test:browser -- shared-combat.spec.ts transfer.spec.ts
       - name: Deploy Combat Worker with current shared rules
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

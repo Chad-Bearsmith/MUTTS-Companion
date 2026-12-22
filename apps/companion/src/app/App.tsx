@@ -308,7 +308,7 @@ export function App() {
         ) : !characters ? (
           <p role="status">Opening character library…</p>
         ) : combatSheet || zoneSheet ? (
-          <CombatTracker onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} />
+          <CombatTracker updateLibrary={updateLibrary} onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} />
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
@@ -319,8 +319,8 @@ export function App() {
             </Suspense></BuildLoadBoundary>
           ) : (
             <>
-              <PlaySheet transfer={{roster:characters,submit:async(skill,to,pay)=>{
-                updateLibrary(await changeLibrary(()=>saveTransfer(active,to,skill,false,pay)))
+              <PlaySheet transfer={{roster:characters,submit:async offer=>{
+                updateLibrary(await changeLibrary(()=>saveTransfer(active,characters.find(c=>c.id===offer.to)!,offer,false)))
               }}} enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 onIdentity={async (original, draft) => { await editIdentity(original, draft) }}
                 onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient) => {
@@ -337,7 +337,7 @@ export function App() {
         ) : (
           <>
             <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
-            {combatList ? <CombatTracker onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
+            {combatList ? <CombatTracker updateLibrary={updateLibrary} onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
               <LibraryTree key={libraryKey} tab={libraryKey} sheets={zoneLibrary ? zones : characters} folders={folders}
                 sheetLabel={libraryName} onCreateSheet={add}
                 sheetActions={sheet => 'coverage' in sheet ? <ZoneActions zone={sheet} onAction={zoneAction} /> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}

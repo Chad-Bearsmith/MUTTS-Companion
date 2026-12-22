@@ -308,8 +308,8 @@ test('Transferable · outside combat costs no AP. In combat either entity can sp
   const {transferReward}=await import('../src/library/transfer.ts')
   const make=()=>({id:crypto.randomUUID(),name:'Test',play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),position:2})
   const a=make(),b=make()
-  const root=action('Flask',[tag('reward-unique.transferable'),tag('reward.uses',{N:'3'})])
-  const extra=action('Sip',[tag('reward-unique.attached-to-x',{X:'Flask'})])
+  const root=action('Flask',[tag('reward-restriction.no-improvement'),tag('reward-unique.transferable'),tag('reward.uses',{N:'3'})])
+  const extra=action('Sip',[tag('reward-restriction.no-improvement'),tag('reward-unique.attached-to-x',{X:'Flask'})])
   a.sheet.skills.push(root,extra)
   a.play=resolveCorePlay(a.play,a.sheet)
   a.play.root.trackers[0].count=1
@@ -324,4 +324,78 @@ test('Transferable · outside combat costs no AP. In combat either entity can sp
   assert.equal(transferReward(a,b,root.id,true,true)[1].play.root.ap,2)
   a.play.root.ap=1
   assert.equal(transferReward(a,b,root.id,true,false)[0].play.root.ap,0)
+})
+
+test('Transferable · bind each ambiguous attachment once, preserve existing namesakes and stop unresolved uses',async()=>{
+  const {transferReward}=await import('../src/library/transfer.ts')
+  const {attachments}=await import('@mutts/core/library/rewards')
+  const make=()=>({id:crypto.randomUUID(),name:'Test',play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:'',updatedAt:''})
+  const a=make(),b=make()
+  const reward=()=>action('Flask',[tag('reward-unique.transferable'),tag('reward-restriction.no-improvement')])
+  const extra=()=>action('Sip',[tag('reward-unique.attached-to-x',{X:'Flask'}),tag('reward-restriction.no-improvement')])
+  const root=reward(),other=reward(),sip=extra(),stay=extra(),existing=reward(),current=extra()
+  a.sheet.skills.push(root,other,sip,stay);b.sheet.skills.push(existing,current)
+  assert.throws(()=>transferReward(a,b,root.id,false,false),/parent/)
+  const links={[sip.id]:root.id,[stay.id]:other.id}
+  a.play.root.skillUses=[{id:sip.id,range:'any',options:[]}]
+  assert.throws(()=>transferReward(a,b,root.id,false,false,{links}),/pending/)
+  delete a.play.root.skillUses
+  const [left,right]=transferReward(a,b,root.id,false,false,{links})
+  for(const [row,parent,child] of [[left,other,stay],[right,existing,current],[right,root,sip]] as const)
+    assert.deepEqual(attachments(pack,row.sheet.skills,parent).map(s=>s.id),[child.id])
+})
+
+test('Independent transfer within a single sheet retains Uses and honors both AP pools and Self-Directed',async()=>{
+  const {transferReward}=await import('../src/library/transfer.ts')
+  const flask=action('Flask',[tag('reward-unique.transferable'),tag('reward-restriction.no-improvement'),tag('reward.uses',{N:'4'})])
+  const owner:IndependentSkill={...action('Pet',[]),function:'Independent',total:null,entity:emptyIndependentBuild()}
+  const a={id:crypto.randomUUID(),name:'A',play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:'',updatedAt:'',position:2}
+  a.sheet.skills.push(flask,owner)
+  a.play=resolveCorePlay(a.play,a.sheet)
+  a.play.root.ap=2;a.play.root.trackers[0].count=1
+  const [first]=transferReward(a,a,flask.id,true,true,{target:owner.id,parent:true})
+  assert.equal(first.play.root.ap,1)
+  assert.equal(entityPlay(first.play,owner.id).trackers[0].count,1)
+  assert.equal(first.revision,2)
+  first.sheet.skills[0].tags.push(tag('independent.autonomous-n',{N:'2'}))
+  entityPlay(first.play,owner.id).ap=2
+  const back=(parent:boolean)=>transferReward(first,first,flask.id,true,false,{owner:owner.id,parent})[0]
+  assert.equal(back(true).play.root.ap,0)
+  assert.equal(entityPlay(back(false).play,owner.id).ap,1)
+  first.sheet.skills[0].tags.push(tag('independent.self-directed'))
+  assert.throws(()=>back(true),/1 AP/)
+  assert.equal(back(false).play.root.trackers[0].count,1)
+})
+
+test('Hosted transfer · recipient consent, stale and replay protection, and private source mappings',async()=>{
+  const {applyCommand,publicView}=await import('../src/shared/model.ts')
+  const room:import('../src/shared/model.ts').Room={gmKey:'gm',owners:{},numbers:{},actors:[],turn:null,round:1,revision:1}
+  const root=action('Flask',[tag('reward-unique.transferable'),tag('reward-restriction.no-improvement')])
+  for(const key of ['a','b']){
+    const sheet=emptySheet(),play=emptyPlay()
+    play.root.ap=3
+    if(key==='a')sheet.skills.push(root)
+    applyCommand(room,key,{type:'add',sheet:{id:crypto.randomUUID(),name:key,sheet,play,revision:1,createdAt:'',updatedAt:''},quantity:1,initiative:1})
+  }
+  const [a,b]=room.actors
+  for(const row of room.actors)applyCommand(room,'gm',{type:'position',id:row.id,position:2})
+  assert.deepEqual(Object.keys(publicView(room,'b').sources!),[b.id])
+  const request={type:'transfer' as const,id:a.id,to:b.id,skill:root.id,recipientPays:true,keep:true}
+  applyCommand(room,'a',request)
+  assert.equal(b.play?.root.ap,3)
+  assert.equal(a.sheet?.skills.length,1)
+  const accept={type:'answer-transfer' as const,ticket:room.transfers![0].ticket,answer:'accept' as const}
+  assert.throws(()=>applyCommand(room,'a',accept),/appropriate owner/)
+  applyCommand(room,'b',{type:'position',id:b.id,position:4})
+  assert.throws(()=>applyCommand(room,'b',accept),/changed/)
+  applyCommand(room,'a',{...accept,answer:'withdraw'})
+  applyCommand(room,'b',{type:'position',id:b.id,position:2})
+  applyCommand(room,'a',request)
+  accept.ticket=room.transfers!.at(-1)!.ticket
+  applyCommand(room,'b',accept)
+  assert.equal(room.transfers!.at(-1)!.keep,false)
+  assert.equal(b.play?.root.ap,2)
+  assert.equal(a.sheet?.skills.length,0)
+  assert.equal(b.sheet?.skills[0].id,root.id)
+  assert.throws(()=>applyCommand(room,'b',accept),/closed/)
 })
