@@ -11,7 +11,7 @@ import type { Effect, PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { corePin, coreReference as reference, coreConditions as catalog, refreshSheetRules, refreshCondition } from '@mutts/core/library/official-rules'
 import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
-import { refreshOfficialRules } from '@mutts/core/library/official-play'
+import { prepareSheetImport, refreshOfficialRules } from '@mutts/core/library/official-play'
 
 export { reference, catalog }
 const bundled = {
@@ -207,7 +207,7 @@ export function previewLibrary(text: string) {
 function previewRecord(record: BackupCharacter) {
   if (typeof record.sheet.sheetType === 'object') throw new Error('Custom sheet types are not supported. Import a Character or Enemy sheet.')
   delete record.selectedPacks
-  refreshOfficialRules(record)
+  prepareSheetImport(record)
   const official = new Set(bundled.availablePacks.map(packLockKey))
   const warnings: string[] = []
   for (const { tag, owner } of sheetTagUses(record.sheet)) {

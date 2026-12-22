@@ -6,7 +6,7 @@ import { hasShape, isCharacterSheet } from '../domain/sheet-validation.ts'
 import { coreReference, refreshSheetRules } from './official-rules.ts'
 import { attachments } from './rewards.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
-import { flawCost, skillCost } from './build-cost.ts'
+import { flawCost, incomingSkill, skillCost } from './build-cost.ts'
 import { flawWarnings, skillWarnings } from './build-warnings.ts'
 
 export type BuildEntry = Skill | Flaw
@@ -62,11 +62,23 @@ function validate(skills: unknown, flaws: unknown) {
   return sheet
 }
 
-export function itemFile(entries: readonly BuildEntry[]) {
+function validatedCopy(entries: readonly BuildEntry[]) {
   const copy: BuildEntry[] = JSON.parse(JSON.stringify(entries))
-  const sheet = validate(copy.filter(isSkillEntry), copy.filter(e => !isSkillEntry(e)))
-  portable([...sheet.skills, ...sheet.flaws])
+  return validate(copy.filter(isSkillEntry), copy.filter(e => !isSkillEntry(e)))
+}
+
+function prepareFile(sheet: ReturnType<typeof validate>, importing: boolean, nextId?: () => string) {
+  portable([...sheet.skills, ...sheet.flaws], nextId)
+  if (importing) sheet.skills = sheet.skills.map(skill => incomingSkill(coreReference, skill))
   return { format, schemaVersion: 1, skills: sheet.skills, flaws: sheet.flaws }
+}
+
+export function itemFile(entries: readonly BuildEntry[]) {
+  return prepareFile(validatedCopy(entries), false)
+}
+
+export function importItems(entries: readonly BuildEntry[], nextId?: () => string) {
+  return prepareFile(validatedCopy(entries), true, nextId)
 }
 
 export function parseItems(text: string, kind?: EntryKind): BuildEntry[] {
@@ -74,17 +86,15 @@ export function parseItems(text: string, kind?: EntryKind): BuildEntry[] {
   try { data = JSON.parse(text) } catch { throw new Error('Choose a valid MUTTS Item JSON file.') }
   if (!hasShape(data, ['format', 'schemaVersion', 'skills', 'flaws']) || data.format !== format || data.schemaVersion !== 1)
     throw new Error('Choose a MUTTS Skill or Flaw export (version 1).')
-  const sheet = validate(data.skills, data.flaws)
-  const all = portable([...sheet.skills, ...sheet.flaws])
+  const sheet = prepareFile(validate(data.skills, data.flaws), true)
   if (kind && !sheet[kind].length) throw new Error('This file has no ' + (kind === 'skills' ? 'Skills.' : 'Flaws.'))
-  return kind ? sheet[kind] : all
+  return kind ? sheet[kind] : [...sheet.skills, ...sheet.flaws]
 }
 
 export function copyEntries(entries: readonly BuildEntry[], nextId: () => string, subordinate = false) {
-  const file = itemFile(entries)
+  const file = importItems(entries, nextId)
   if (subordinate && file.skills.some(s => s.function === 'Independent'))
     throw new Error('An Independent can only be added to a Character or Enemy.')
-  portable([...file.skills, ...file.flaws], nextId)
   return file
 }
 

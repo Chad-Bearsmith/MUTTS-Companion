@@ -1,3 +1,4 @@
+import { incomingSkill } from './build-cost.ts'
 import type { Skill } from '../domain/sheet.ts'
 import type { EntityPlay } from '../domain/play.ts'
 import { bareName } from '../domain/bound-name.ts'
@@ -52,7 +53,12 @@ export function rewardPoints(points: number, amount: number) {
 // Wealth & Rewards → Unique Tags. The selector keys are portable Skill IDs,
 // never indexes, display labels or native Item IDs.
 export type AttachmentChoices = Record<string, string>
-export function transferPlan(
+export function transferPlan(pack: ReferencePack, skills: readonly Skill[], id: string, choices: AttachmentChoices = {}) {
+  const plan = attachmentPlan(pack, skills, id, choices)
+  return { ...plan, entries: plan.entries.map(skill => incomingSkill(pack, skill)) }
+}
+
+function attachmentPlan(
   pack: ReferencePack,
   skills: readonly Skill[],
   id: string,
@@ -111,7 +117,7 @@ export function prepareDestination(pack: ReferencePack, skills: readonly Skill[]
       s.name === incoming[0].name && s.tags.some((t) => findLinkedTag(pack, t)?.id === 'reward-unique.transferable'),
   )
   if (!parents.length) return [...skills]
-  const plan = transferPlan(pack, skills, parents[0].id)
+  const plan = attachmentPlan(pack, skills, parents[0].id)
   if (plan.pending) throw new Error('Review the recipient’s matching attachment names first.')
   return skills.map((s) => plan.entries.find((e) => e.id === s.id) ?? s)
 }

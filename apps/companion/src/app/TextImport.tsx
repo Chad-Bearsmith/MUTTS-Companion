@@ -94,7 +94,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
 
   const selectedSkills = files.flatMap(file => file.type === 'environment' ? [] : selected(file).flatMap(({ sheet }) =>
     sheet.skills.flatMap(skill => skill.function === 'Independent' && skill.entity ? [skill, ...skill.entity.skills] : [skill])))
-  const usesCredits = selectedSkills.some(skill => skill.tags.some(tag => tag.creditConfirmed))
+  const usesCredits = selectedSkills.some(skill => skill.gmApprovedNegativeCost || skill.tags.some(tag => tag.creditConfirmed))
   const hasPassives = selectedSkills.some(skill => skill.function === 'Passive' && skill.buildPoints !== null)
 
   async function read(filesToRead: File[]) {
@@ -227,7 +227,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
     </section>)}
     {files.some(f => f.type === 'environment' ? f.zonePreview.zones.length : f.sheets.length) && <div className="backup-actions build-savebar">
       {hasPassives && <small>Passive BP uses the minimum investment for the printed Magnitude, with zero unprinted remainder.</small>}
-      {usesCredits && <small>Importing confirms the listed Tag credits used to calculate BP, including any overlapping Restrictions.</small>}
+      {usesCredits && <small>Skill cost approvals start checked. You can change them in the Skill Editor.</small>}
       {missingType && <small>Choose a Sheet Type for each selected file.</small>}
       <button type="button" className="primary-button"
       disabled={busy || !!reviewing || !count || missingType || missingDefinition || zoneErrors} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}

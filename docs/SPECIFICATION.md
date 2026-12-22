@@ -30,7 +30,11 @@ Companion combat copies are temporary. **Keep on Library Sheets** also moves the
 
 The approved Build controls on Character, Enemy, and Independent sheets exchange version 1 JSON with `format` set to `mutts-items`, `schemaVersion` set to 1 and separate `skills` and `flaws` arrays. The sheet picker shows the matching kind. The Foundry Items directory accepts both. Files are limited to 32 MiB. A file adds copies, even when names match. This keeps reusable builds independent of the original sheet and its game state.
 
-Keep the build, manual Tags, linked references and nested bindings, BP, FP, manual Static Magnitudes and the Independent’s own subordinate build and portable portrait. Offer attached Skills with the Transferable Skill. Refresh official links under the same policy as a sheet. Issue new IDs on import, including for subordinate entries, Tags and ID-based attachments. Recheck approvals. Do not copy Universal Skills, inherited Shared Skills, Improvement marks, current effects, resource balances or usage counters. The exchange does not transfer ownership during play or change a sheet backup.
+Keep the build, manual Tags, linked references and nested bindings, BP, FP, manual Static Magnitudes and the Independent’s own subordinate build and portable portrait. Offer attached Skills with the Transferable Skill. Refresh official links under the same policy as a sheet. Issue new IDs on import, including for subordinate entries, Tags and ID-based attachments. Apply the incoming Skill cost defaults. Do not copy Universal Skills, inherited Shared Skills, Improvement marks, current effects, resource balances or usage counters. The exchange does not transfer ownership during play or change a sheet backup.
+
+### Skill Cost Approvals
+
+When importing or transferring Skills, check applicable Reward and Restriction costs, Self Only overlap credits, and negative Tag totals by default. This includes attached and subordinate Skills. Use the current rules to determine which boxes apply. Unknown costs and incomplete bindings still need review. Whole-sheet and library restores preserve explicitly unchecked approvals. The defaults apply once, so the recipient can uncheck them in the Skill Editor. Transfer consent and AP payment are separate.
 
 ### TXT Imports
 
@@ -49,7 +53,7 @@ In whole sheets and item lists, the name extends up to the first Function Tag or
 
 A leading number gives a base Skill Total. Passive Skills and Flaws use Magnitude. Explicit BP or FP preserves the investment. Printed adjustments are local to the source. Indent subordinate Skills and Flaws under an Independent. In a standalone list, following prose belongs to the preceding entry. Use a line beginning with `Description:` to specify an entry description in a whole sheet.
 
-Select the intended definition when a printed Tag matches multiple applicable definitions. The preview recalculates costs before confirmation. Edit Text and Update Preview re-read the file locally and reset choices. Imports create new copies with fresh IDs and require fresh cost approvals. Exports remain JSON.
+Select the intended definition when a printed Tag matches multiple applicable definitions. The preview recalculates costs before confirmation. Edit Text and Update Preview re-read the file locally and reset choices. Imports create new copies with fresh IDs. Exports remain JSON.
 
 ## Goal
 

@@ -199,7 +199,17 @@ test('a legacy world, standalone Item and restored Companion library use the sam
   assert.equal(first.characters[0].play.independent[0].state.trackers.find(t=>t.id===tracker.id)?.count,1)
   assert.deepEqual(first.characters,[companion])
   assert.deepEqual(previewLibrary(JSON.stringify(first)).sheets[0].warnings,[])
-  assert.deepEqual(exportActor(previewImport(JSON.stringify(first)).actor).characters,first.characters)
+  const updated = structuredClone(first.characters)
+  const independentCopy = updated[0].sheet.skills[0]
+  assert.ok(independentCopy.function === 'Independent' && independentCopy.entity)
+  const child = independentCopy.entity.skills[0]
+  child.tags[0].creditConfirmed = true
+  if (skillCost(reference,child).approvalNeeded) child.gmApprovedNegativeCost = true
+  for (const {actor} of [previewImport(JSON.stringify(first)), ...previewLibrary(JSON.stringify(first)).sheets])
+    assert.deepEqual(exportActor(actor).characters,updated)
+  child.tags[0].creditConfirmed = false
+  child.gmApprovedNegativeCost = false
+  assert.deepEqual(previewImport(JSON.stringify({...first,characters:updated})).record.sheet,updated[0].sheet)
   assert.deepEqual(native,unchanged)
 })
 

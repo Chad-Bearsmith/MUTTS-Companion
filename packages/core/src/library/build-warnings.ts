@@ -173,9 +173,9 @@ export function skillWarnings(pack: ReferencePack, skill: Skill, subordinate = f
     if (required && required !== kind) warnings.add(`${label} requires [${required}].`)
     else if ((!definition.contexts.includes('Skill') && !definition.contexts.includes('Reward')) ||
       (definition.functions && !definition.functions.includes(kind))) warnings.add(`${label} is unavailable on [${kind}].`)
-    if (definition.contexts.includes('Reward')) {
-      warnings.add('Reward Tags require an approved Reward build or explicit GM approval.')
-    }
+  }
+  if (linked.some(({ entry, definition }) => definition.contexts.includes('Reward') && !entry.creditConfirmed)) {
+    warnings.add('Reward Tags require an approved Reward build or explicit GM approval.')
   }
   if (kind === 'Expertise') {
     if (hasCategory('Unique', 'Restriction')) warnings.add('[Expertise] requires GM approval for Unique or Restriction Tags.')

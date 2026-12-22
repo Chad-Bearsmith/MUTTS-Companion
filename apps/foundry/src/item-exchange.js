@@ -1,4 +1,4 @@
-import { attachedEntries, copyEntries, itemFile, itemSummary, itemWarnings, parseItems } from '@mutts/core/library/item-exchange'
+import { attachedEntries, copyEntries, importItems, itemFile, itemSummary, itemWarnings, parseItems } from '@mutts/core/library/item-exchange'
 import { itemAccept, parseTextItems, textDetails } from '@mutts/core/library/text-items'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { emptyEntityPlay } from '@mutts/core/domain/play'
@@ -197,7 +197,7 @@ function preview(app, entries, filename, text) {
     primary.textContent = !app ? 'Create ' + chosen.length + (chosen.length === 1 ? ' Item' : ' Items') :
       child || chosen.length === 1 ? 'Review ' + kind + (chosen.length > 1 ? 's' : '') : 'Import ' + chosen.length + ' ' + kind + 's'
   }
-  dialog.append(duplicate, el('p', 'Totals use the current SRD. Review costs that need approval in the editor.'), promptActions(dialog, primary))
+  dialog.append(duplicate, el('p', 'Totals use the current SRD.' + (app && kind === 'Flaw' ? '' : ' Skill cost approvals start checked.')), promptActions(dialog, primary))
   dialog.onchange = sync
   render()
   showDialog(dialog)
@@ -206,7 +206,7 @@ function preview(app, entries, filename, text) {
 export function previewDrop(app, item) {
   if (!app.isEditable || !item?.testUserPermission(globalThis.game.user, 'OBSERVER') || !['skill','flaw'].includes(item.type)) return
   try {
-    const file = itemFile([readItem(item).entry])
+    const file = importItems([readItem(item).entry])
     preview(app, [...file.skills, ...file.flaws], 'From ' + (item.actor?.name ?? 'Items'))
   } catch (error) { fail(error) }
 }

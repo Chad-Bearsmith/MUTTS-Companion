@@ -42,7 +42,7 @@ test('Creating Flaws · distinguish Flaw-specific and Universal X before pricing
   assert.equal(flaws.rows[0].choices[0].selected, '')
 })
 
-test('TXT import flags incomplete entries and invalid nesting, preserves manual Tags and resets approvals', () => {
+test('TXT import flags incomplete entries and invalid nesting, preserves manual Tags and approves valid credits', () => {
   for (const source of ['', '50 Health', '-10 BP Ember [Action]', '50 Pet [Independent]\n  40 Pup [Independent]', '65 ' + action + '\nMissing [Reaction]']) {
     assert.ok(parseTextItems(source, next).errors.length)
   }
@@ -50,7 +50,8 @@ test('TXT import flags incomplete entries and invalid nesting, preserves manual 
   assert.equal(rows[0].entry.tags[0].category, null)
   assert.ok(rows[0].notes.length)
   assert.ok(isSkillEntry(rows[1].entry))
-  assert.equal(rows[1].entry.tags[0].creditConfirmed, undefined)
+  assert.equal(rows[0].entry.tags[0].creditConfirmed, undefined)
+  assert.equal(rows[1].entry.tags[0].creditConfirmed, true)
 })
 
 test('TXT items keep every label before the Function in the name and price only later Tags', () => {
@@ -67,6 +68,8 @@ test('TXT items keep every label before the Function in the name and price only 
   assert.deepEqual(errors, [])
   const { skills, flaws } = copyEntries(rows.map(r => r.entry), next)
   assert.equal(skills[0].name, name)
+  assert.deepEqual(skills[0].tags.filter(t => t.creditConfirmed).map(t => t.reference?.definitionId),
+    ['reward-unique.transferable', 'reward-restriction.no-improvement'])
   assert.equal(skills[0].function, 'Action')
   assert.deepEqual(skills[0].tags.map(t => t.reference?.definitionId), [
     'effect.attack', 'damage.piercing', 'bane.recurring-x', 'reward-unique.transferable',
@@ -84,4 +87,15 @@ test('TXT items keep every label before the Function in the name and price only 
   assert.equal(skills[3].buildPoints, 70)
   assert.equal(skills[4].name, 'Lore [Archive]')
   assert.equal(skills[4].tags.length, 1)
+})
+
+test('TXT explicit BP and nested Independent Skills include editable negative cost approvals', () => {
+  const { rows, errors } = parseTextItems('50 Partner [Independent]\n  95 BP Wait [Action] [Cooldown 2]', next)
+  assert.deepEqual(errors, [])
+  const parent = rows[0].entry
+  assert.ok(isSkillEntry(parent) && parent.function === 'Independent')
+  const wait = parent.entity!.skills[0]
+  assert.equal(wait.buildPoints, 95)
+  assert.equal(wait.tags[0].creditConfirmed, true)
+  assert.equal(wait.gmApprovedNegativeCost, true)
 })

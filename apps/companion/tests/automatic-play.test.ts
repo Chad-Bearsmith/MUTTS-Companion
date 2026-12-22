@@ -316,6 +316,9 @@ test('Transferable · outside combat costs no AP. In combat either entity can sp
   const [source,recipient]=transferReward(a,b,root.id,false,false)
   assert.equal(source.sheet.skills.length,0)
   assert.deepEqual(recipient.sheet.skills.map(s=>s.id),[root.id,extra.id])
+  assert.ok(recipient.sheet.skills.every(s=>s.tags.every(t=>t.creditConfirmed)))
+  assert.equal(recipient.sheet.skills[0].gmApprovedNegativeCost,true)
+  assert.ok(root.tags.every(t=>!t.creditConfirmed))
   assert.equal(recipient.play.root.trackers[0].count,1)
   assert.equal(a.sheet.skills.length,2)
   assert.throws(()=>transferReward(a,b,root.id,true,true),/1 AP/)
@@ -341,6 +344,8 @@ test('Transferable · bind each ambiguous attachment once, preserve existing nam
   assert.throws(()=>transferReward(a,b,root.id,false,false,{links}),/pending/)
   delete a.play.root.skillUses
   const [left,right]=transferReward(a,b,root.id,false,false,{links})
+  assert.ok(right.sheet.skills.find(s=>s.id===existing.id)!.tags.every(t=>!t.creditConfirmed))
+  assert.ok(left.sheet.skills.find(s=>s.id===stay.id)!.tags.every(t=>!t.creditConfirmed))
   for(const [row,parent,child] of [[left,other,stay],[right,existing,current],[right,root,sip]] as const)
     assert.deepEqual(attachments(pack,row.sheet.skills,parent).map(s=>s.id),[child.id])
 })

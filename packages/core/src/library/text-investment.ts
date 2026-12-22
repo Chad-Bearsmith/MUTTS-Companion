@@ -1,6 +1,6 @@
 import { emptySheet } from '@mutts/core/domain/sheet'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
-import { flawCost, skillCost } from '@mutts/core/library/build-cost'
+import { flawCost, incomingSkill, skillCost } from '@mutts/core/library/build-cost'
 import { coreReference } from './official-rules.ts'
 
 const validPoints = (points: number) => Number.isSafeInteger(points) && points >= 0
@@ -20,19 +20,16 @@ export function deriveTextInvestments(sheet: CharacterSheet) {
       const { skills, flaws } = skill.entity
       notes.push(...deriveTextInvestments({ ...emptySheet(), skills, flaws }))
     }
+    Object.assign(skill, incomingSkill(coreReference, skill))
     if (skill.buildPoints !== null) continue
     const printed = skill.function === 'Passive' ? skill.magnitude : skill.total
     if (printed === null) continue
-    const original = skillCost(coreReference, skill)
-    const credits = new Set(original.lines.filter(line => line.needsCreditApproval).map(line => line.id))
-    const candidate = { ...skill, tags: skill.tags.map(tag => credits.has(tag.id) ? { ...tag, creditConfirmed: true } : tag) }
-    const cost = credits.size ? skillCost(coreReference, candidate) : original
+    const cost = skillCost(coreReference, skill)
     const investment = skill.function === 'Passive' ? printed * 5 + (skill.remainder ?? 0) : printed
     if (cost.total !== null && validPoints(investment + cost.total)) {
-      candidate.buildPoints = investment + cost.total
+      const candidate = { ...skill, buildPoints: investment + cost.total }
       const result = skillCost(coreReference, candidate)
       if ((skill.function === 'Passive' ? result.staticMagnitude : result.skillTotal) === printed) {
-        skill.tags = candidate.tags
         skill.buildPoints = candidate.buildPoints
         if (skill.function === 'Passive') { skill.magnitude = null; skill.remainder = null }
         else skill.total = null

@@ -1,4 +1,4 @@
-import { refreshOfficialRules } from '../library/current-rules'
+import { prepareSheetImport, refreshOfficialRules } from '@mutts/core/library/official-play'
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder } from '../domain/library-folders'
 import { sameReferenceData } from '@mutts/core/library/content-pack'
@@ -89,7 +89,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
             continue
           }
           if (existing && 'coverage' in existing && replace) throw new Error('Incompatible sheet types.')
-          const { placement, ...rest } = refreshOfficialRules(structuredClone(character))
+          const { placement, ...rest } = prepareSheetImport(structuredClone(character))
           const nextPlacement = placement ? { ...placement, folderId: placement.folderId ? remap.get(placement.folderId) ?? placement.folderId : null } :
             replace && sheetTypeKey(existing && 'sheet' in existing ? existing.sheet?.sheetType : undefined) === sheetTypeKey(character.sheet.sheetType) ? existing?.placement : undefined
           const saved = { ...rest, ...(nextPlacement && { placement: nextPlacement }) }

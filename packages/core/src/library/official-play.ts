@@ -6,7 +6,7 @@ import type { PlayState } from '@mutts/core/domain/play'
 import { syncAutomaticPlay } from '@mutts/core/library/automatic-play'
 
 import { modifiedTotal, effectiveThresholds, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
-import { skillCost } from '@mutts/core/library/build-cost'
+import { incomingSkill, skillCost } from '@mutts/core/library/build-cost'
 import { resolvePassiveConditions } from './passive-conditions.ts'
 
 export const conditionCatalogKey = packLockKey(conditionPin)
@@ -22,5 +22,18 @@ export function resolveCorePlay(play: PlayState, sheet: CharacterSheet, summary?
 
 export function refreshOfficialRules<T extends Pick<Character, 'sheet' | 'play' | 'packLocks' | 'rulesRevision'>>(record: T): T {
   if (refreshRuleLinks(record) && record.sheet && record.play) record.play = resolveCorePlay(record.play, record.sheet)
+  return record
+}
+
+// Run only when bringing a sheet or library into the app, never when opening a saved sheet.
+export function prepareSheetImport<T extends Pick<Character, 'sheet' | 'play' | 'packLocks' | 'rulesRevision'>>(record: T): T {
+  refreshOfficialRules(record)
+  const { sheet, play } = record
+  if (!sheet) return record
+  const skills = sheet.skills.map(skill => incomingSkill(coreReference, skill, true))
+  if (skills.some((skill, i) => skill !== sheet.skills[i])) {
+    sheet.skills = skills
+    if (play) record.play = resolveCorePlay(play, sheet)
+  }
   return record
 }

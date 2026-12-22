@@ -198,7 +198,8 @@ async function commit(from, to, selection) {
           if (!native) return itemSource(s, index)
           const copy = native.toObject(),
             raw = JSON.parse(copy.system.portable)
-          raw.entry.tags = s.tags
+          raw.entry = { ...s }
+          delete raw.entry.name
           copy.system.portable = JSON.stringify(raw)
           return copy
         })

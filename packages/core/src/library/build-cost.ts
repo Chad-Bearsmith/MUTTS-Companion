@@ -256,6 +256,30 @@ export function skillCost(pack: ReferencePack, skill: Skill, installed: readonly
   return { ...cost, skillTotal: remaining, result: `Calculated Skill Total ${remaining}` }
 }
 
+// Apply once on intake. Keep the source and ordinary edits untouched. Whole-sheet
+// backups also retain explicit opt-outs. Only priced, eligible lines can qualify.
+export function incomingSkill<T extends Skill>(pack: ReferencePack, skill: T, restoring = false): T {
+  let result = skill
+  const cost = skillCost(pack, skill)
+  const credits = new Set(cost.lines.filter(line => line.needsCreditApproval).map(line => line.id))
+  if (credits.size) {
+    const tags = skill.tags.map(tag => credits.has(tag.id) && !(restoring && tag.creditConfirmed === false)
+      ? { ...tag, creditConfirmed: true } : tag)
+    if (tags.some((tag, i) => tag !== skill.tags[i])) result = { ...result, tags }
+  }
+  // Approving Restrictions can turn a previously incomplete total negative.
+  if ((result === skill ? cost : skillCost(pack, result)).approvalNeeded &&
+      !(restoring && skill.gmApprovedNegativeCost === false)) {
+    result = { ...result, gmApprovedNegativeCost: true }
+  }
+  if (result.function === 'Independent' && result.entity) {
+    const entity = result.entity
+    const skills = entity.skills.map(child => incomingSkill(pack, child, restoring))
+    if (skills.some((child, i) => child !== entity.skills[i])) result = { ...result, entity: { ...entity, skills } }
+  }
+  return result
+}
+
 export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly ContentPack[] = []): CostBreakdown {
   // Creating Flaws and Flaw Tags → Bane Tags. Shared Banes use Flaw Points here.
   const lines = flaw.tags.map((tag) => tagLine(pack, tag, 'Flaw', installed))

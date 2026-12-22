@@ -113,7 +113,7 @@ function ItemReview(props: ReviewProps) {
       </div>
     })}
     {file && duplicate && <p className="exchange-warning">Matching names will create new copies. Nothing will be replaced.</p>}
-    <p>{file ? 'Totals use the current SRD. Review costs that need approval in the editor.' :
+    <p>{file ? 'Totals use the current SRD.' + (kind === 'Skill' ? ' Skill cost approvals start checked.' : '') :
       'Only the build and Tag selections are exported. Effects, resources and Improvement marks stay on this sheet.'}</p>
     {error && <p role="alert">{error}</p>}
     <footer><button type="button" className="secondary-button" onClick={close}>Cancel</button>

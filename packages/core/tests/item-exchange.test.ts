@@ -19,7 +19,7 @@ function tag(definitionId: string, x?: string): ManualTag {
     reference:{ ...corePin, definitionId, snapshot:tagSnapshot(def, 'Test') } }
 }
 
-test('Independent builds travel without session data, local layout or approvals. Child IDs and nested Tags are fresh.', () => {
+test('Independent builds travel without session data, local layout or unrelated approvals. Child IDs and nested Tags are fresh.', () => {
   const nestedTag = tag('damage.fire')
   const child = { ...skill, gmApprovedNegativeCost:true, tags:[{ ...tag('effect.attack'), nestedTag, creditConfirmed:true }] }
   const art = 'data:image/png;base64,aW1n'
@@ -53,6 +53,9 @@ test('Wealth & Rewards · Attached To X follows the copied Transferable Skill ev
   const file = itemFile([parent,child,flaw])
   const copy = copyEntries(parseItems(JSON.stringify(file), 'skills'),id)
   assert.equal(copy.flaws.length,0)
+  assert.equal(file.skills[0].tags[0].creditConfirmed, undefined)
+  assert.ok(copy.skills.every(s => s.tags[0].creditConfirmed))
+  assert.ok(!itemWarnings(copy.skills[0], copy.skills).some(w => /approval/.test(w)))
   assert.deepEqual(attachedEntries(copy.skills[0], [parent, child, ...copy.skills]), [copy.skills[1]])
   assert.equal(itemWarnings(child, []).some(w => w.includes('Attached To')),true)
   assert.equal(parseItems(JSON.stringify(file),'flaws')[0].name,flaw.name)
@@ -67,4 +70,21 @@ test('A recorded fallback without BP survives. Reject unknown versions, Universa
   for (const data of invalid) assert.throws(()=>parseItems(JSON.stringify(data)))
   assert.throws(()=>parseItems(JSON.stringify(file),'flaws'), /no Flaws/)
   assert.throws(()=>parseItems('{'), /JSON/)
+})
+
+test('JSON intake calculates fresh approvals, without approving a missing binding or changing the source', () => {
+  const cooldown = { ...tag('restriction.cooldown-2'), creditConfirmed: false }
+  const source = { ...skill, tags:[cooldown], gmApprovedNegativeCost:false }
+  const data = itemFile([source])
+  const preview = parseItems(JSON.stringify(data))
+  const copy = copyEntries(preview,id)
+  for (const entry of [preview[0], copy.skills[0]]) {
+    assert.ok('function' in entry)
+    assert.equal(entry.tags[0].creditConfirmed,true)
+    assert.equal(entry.gmApprovedNegativeCost,true)
+  }
+  assert.equal(source.tags[0].creditConfirmed,false)
+  assert.equal(source.gmApprovedNegativeCost,false)
+  const incomplete = copyEntries([{ ...skill, tags:[tag('reward-unique.attached-to-x', ' ')] }],id).skills[0]
+  assert.equal(incomplete.tags[0].creditConfirmed, undefined)
 })

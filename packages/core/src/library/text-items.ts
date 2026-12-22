@@ -1,5 +1,5 @@
 import { emptySheet } from '../domain/sheet.ts'
-import { isSkillEntry, itemFile, itemSummary } from './item-exchange.ts'
+import { isSkillEntry, importItems, itemSummary } from './item-exchange.ts'
 import type { BuildEntry, EntryKind } from './item-exchange.ts'
 import { appendIndented, conditionNames, indentation, readTextEntry } from './text-entry.ts'
 import type { Definitions, TagChoice } from './text-entry.ts'
@@ -76,9 +76,9 @@ export function parseTextItems(text: string, nextId: () => string, kind?: EntryK
     if (isSkillEntry(row.entry)) sheet.skills.push(row.entry)
     else sheet.flaws.push(row.entry)
     row.notes.push(...deriveTextInvestments(sheet))
-    // Match JSON imports. In particular, never grant approvals from a TXT file.
+    // Match the validation and approval defaults used by JSON imports.
     try {
-      const file = itemFile([row.entry])
+      const file = importItems([row.entry])
       row.entry = file.skills[0] ?? file.flaws[0]
     } catch (error) { errors.push('Line ' + row.line + ' · ' + (error as Error).message) }
   }
