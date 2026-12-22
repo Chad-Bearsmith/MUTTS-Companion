@@ -5,7 +5,7 @@ import { coreConditions } from './official-rules.ts'
 import { canUseTagDefinition } from './reference.ts'
 import { namedCondition, textTagCandidates } from './text-tags.ts'
 import type { ConditionNames } from './text-tags.ts'
-import { entryKinds } from './text-layout.ts'
+import { entryKinds, functionMarker } from './text-layout.ts'
 import type { BuildEntry } from './item-exchange.ts'
 
 export type Definitions = Record<string, string>
@@ -33,7 +33,8 @@ const brackets = /\[([^[\]]+)\]/g
 export function conditionNames(lines: { text: string }[]) {
   const named: ConditionNames = new Map()
   for (const { text: line } of lines) {
-    for (const [, label] of line.matchAll(brackets)) {
+    const marker = functionMarker.exec(line)
+    for (const [, label] of line.slice(marker?.index ?? 0).matchAll(brackets)) {
       const condition = /^(.+?)\s+(Bane|Boon)$/i.exec(label)
       if (!condition || coreConditions.conditions.some(c => !allowedInZone(c.id) && c.label.toLowerCase() === label.toLowerCase())) continue
       const key = condition[1].trim().toLowerCase()
@@ -50,25 +51,24 @@ export function readTextEntry(input: { text: string; investment?: number }, n: n
   const { text } = input
   const notes: string[] = []
   const choices: TagChoice[] = []
-  const labels = [...text.matchAll(brackets)]
-  const functionLabel = labels.find(([, label]) => entryKinds.some(f => f.toLowerCase() === label.toLowerCase()))
-  const kind = entryKinds.find(f => f.toLowerCase() === functionLabel?.[1].toLowerCase())
-  const prefix = text.slice(0, labels[0]?.index)
+  const functionLabel = functionMarker.exec(text)
+  if (!functionLabel) return
+  const kind = entryKinds.find(f => f.toLowerCase() === functionLabel[1].toLowerCase())
+  const prefix = text.slice(0, functionLabel.index)
   const title = /^(?:(\d+)(?:\s*\((\d+)\))?\s+)?(.+?)\s*$/.exec(prefix)
-  if (!functionLabel || !kind || !title || !title[3].trim()) return
+  if (!kind || !title || !title[3].trim()) return
   const magnitude = /\bMagnitude\s+(\d+)\b/i.exec(text.slice(functionLabel.index))
   const fixed = kind === 'Passive' || kind === 'Flaw'
   const amount = input.investment ?? (fixed ? magnitude?.[1] : title[1])
   if (amount === undefined || !Number.isSafeInteger(Number(amount))) return
-  const rank = labels.find(([, label]) => /\sRank$/i.test(label))
-  const name = rank ? title[3].trim() + ' ' + rank[0] : title[3].trim()
+  const name = title[3].trim()
   const entry = { id: nextId(), name, description: '', tags: [] as ManualTag[] }
   // Return unrecognized lines for review instead of discarding extra fields.
   const remainder = text.slice(prefix.length).replace(brackets, '').replace(/\bMagnitude\s+\d+\b/i, '').replace(/[\s–—-]/g, '')
   if (remainder) return
   let bane: ManualTag | null = null
-  for (const token of labels) {
-    if (token === functionLabel || token === rank) continue
+  for (const token of text.matchAll(brackets)) {
+    if (token.index <= functionLabel.index) continue
     const raw = token[1].trim()
     if (!raw) return
     const afterMagnitude = magnitude && token.index > functionLabel.index + magnitude.index

@@ -52,3 +52,36 @@ test('TXT import flags incomplete entries and invalid nesting, preserves manual 
   assert.ok(isSkillEntry(rows[1].entry))
   assert.equal(rows[1].entry.tags[0].creditConfirmed, undefined)
 })
+
+test('TXT items keep every label before the Function in the name and price only later Tags', () => {
+  const name = 'Fang of the Bog [Artifact] [E Rank]'
+  const effects = '[Attack] [Piercing] [Recurring Acid] [Transferable] [No Improvement] [0]'
+  const { rows, errors } = parseTextItems([
+    '90 ' + name + ' [Action] – ' + effects,
+    '90 Fang [Action] – ' + effects,
+    '95 BP Blade [Attack] of Winter [Relic] [Action] [Move]',
+    '260 FP Nerves [Blind] [SS Rank] [Flaw] [10 When Failure] [Blind]',
+    'Ward [10 BP] [Passive] – Magnitude 10 [Boost Stamina]',
+    'Lore [Archive] (Expertise) 40 [Limited]',
+  ].join('\n'), next)
+  assert.deepEqual(errors, [])
+  const { skills, flaws } = copyEntries(rows.map(r => r.entry), next)
+  assert.equal(skills[0].name, name)
+  assert.equal(skills[0].function, 'Action')
+  assert.deepEqual(skills[0].tags.map(t => t.reference?.definitionId), [
+    'effect.attack', 'damage.piercing', 'bane.recurring-x', 'reward-unique.transferable',
+    'reward-restriction.no-improvement', 'range.same-zone',
+  ])
+  assert.equal(skills[0].buildPoints, skills[1].buildPoints)
+  assert.ok(skills[0].buildPoints !== null)
+  assert.equal(skills[2].name, 'Blade [Attack] of Winter [Relic]')
+  assert.equal(skills[2].buildPoints, 95)
+  assert.equal(skills[2].tags.length, 1)
+  assert.equal(flaws[0].name, 'Nerves [Blind] [SS Rank]')
+  assert.equal(flaws[0].flawPoints, 260)
+  assert.equal(flaws[0].description, '')
+  assert.equal(skills[3].name, 'Ward [10 BP]')
+  assert.equal(skills[3].buildPoints, 70)
+  assert.equal(skills[4].name, 'Lore [Archive]')
+  assert.equal(skills[4].tags.length, 1)
+})

@@ -185,3 +185,22 @@ test('TXT sheets preserve Independent builds and explicitly attributed descripti
   assert.equal(parent.entity?.skills[0].buildPoints, 95)
   assert.equal(parent.entity?.flaws[0].name, 'Nerves')
 })
+
+test('TXT sheets keep bracketed names without declaring conditions or adding Tags', () => {
+  const [draft] = parseTextSheets([
+    'Keeper [E Rank]',
+    '90 Fang of the Bog [Artifact] [E Rank] [Action] – [Attack] [Piercing] [Recurring Acid] [Transferable] [No Improvement] [0]',
+    '50 Scout [Moonwater Boon] [Independent]',
+    '  40(45) Watch [Relic] [Reaction] [Moonwater]',
+  ].join('\n')).sheets
+  const [fang, scout] = textSheetRecord(draft, 'enemy').sheet.skills
+  assert.equal(fang.name, 'Fang of the Bog [Artifact] [E Rank]')
+  assert.equal(skillCost(coreReference, fang).skillTotal, 90)
+  assert.equal(fang.tags.length, 6)
+  assert.equal(scout.name, 'Scout [Moonwater Boon]')
+  assert.equal(scout.function, 'Independent')
+  const watch = scout.entity!.skills[0]
+  assert.equal(watch.name, 'Watch [Relic]')
+  assert.equal(watch.tags.length, 1)
+  assert.equal(watch.tags[0].category, null)
+})

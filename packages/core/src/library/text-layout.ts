@@ -9,7 +9,7 @@ export const rankedHeader = /^(.+?)\s+\[([^\]]+\s+Rank)\](?:\s*[-–—]\s*(.+))
 export const resource = /^(\d+)(?:\s*\((\d+)\))?\s+(Health|Stamina)$/i
 const bullet = /^(?:[•*–-]|\d+[.)])\s+/
 const separator = /^[-–—=]{3,}$/
-const functionMarker = /\[(Action|Reaction|Expertise|Independent|Passive|Flaw)\]/i
+export const functionMarker = /\[(Action|Reaction|Expertise|Independent|Passive|Flaw)\]/i
 const aliases = new Map<string, EntryKind>(entryKinds.map(kind => [kind.toLowerCase(), kind]))
 
 function sectionName(text: string) {
@@ -44,13 +44,13 @@ function entryLine(text: string, section?: EntryKind | '') {
   const kindColumn = columns.length >= 3 && aliases.get(columns[1].toLowerCase())
   if (kindColumn && /^\d+$/.test(columns[2])) return entry(columns[0], kindColumn, columns[2], tagList(columns.slice(3).join(',')))
 
-  const marker = /[[(](Action|Reaction|Expertise|Independent|Passive|Flaw)[\])]/i.exec(text)
+  const marker = functionMarker.exec(text) ?? /\((Action|Reaction|Expertise|Independent|Passive|Flaw)\)/i.exec(text)
   const kind = marker ? aliases.get(marker[1].toLowerCase()) : section
   if (!kind) return text
   let rest = marker ? text.replace(marker[0], ' ').trim() : text
   const tags: string[] = []
-  rest = rest.replace(/\[([^\]]+)\]/g, (token, label: string) => {
-    if (/\sRank$/i.test(label)) return token
+  rest = rest.replace(/\[([^\]]+)\]/g, (token, label: string, index: number) => {
+    if (marker ? index < marker.index : /\sRank$/i.test(label)) return token
     tags.push(token)
     return ' '
   }).trim()
@@ -102,13 +102,15 @@ export function sheetLines(source: string[], choices: LineChoices, entriesOnly =
     if (section === 'Details' && !(entriesOnly && functionMarker.test(text))) return { details: true, text: source[i], raw: source[i] }
     if (/^(?:description|notes?):/i.test(text)) return { before, text, raw: source[i] }
     // A declared investment is data, not a printed Skill Total to reverse-price.
-    const investment = /\b(\d+)\s*(BP|FP|Build Points?|Flaw Points?)\b/i.exec(text)
+    // Mask bracketed names and Tags without changing the offsets of real point values.
+    const unbracketed = text.replace(/\[[^\]]+\]/g, token => '.'.repeat(token.length))
+    const investment = /\b(\d+)\s*(BP|FP|Build Points?|Flaw Points?)\b/i.exec(unbracketed)
     if (investment) {
-      const stripped = text.replace(investment[0], investment[1])
+      const stripped = text.slice(0, investment.index) + investment[1] + text.slice(investment.index + investment[0].length)
       const normalized = entryLine(stripped, section === 'Details' ? undefined : section)
       const kind = functionMarker.exec(normalized)?.[1].toLowerCase()
       const flawPoints = /^(fp|flaw)/i.test(investment[2])
-      const otherValues = text.replace(investment[0], '').replace(/\[[^\]]+\]/g, '')
+      const otherValues = unbracketed.replace(investment[0], '')
       if (kind && !/[-−+]$/.test(text.slice(0, investment.index)) && (kind === 'flaw') === flawPoints && !/\b(?:total|magnitude|\d+)\b/i.test(otherValues) &&
           Number.isSafeInteger(Number(investment[1]))) {
         return { before, text: normalized, raw: source[i], investment: Number(investment[1]) }

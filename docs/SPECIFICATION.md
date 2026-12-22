@@ -39,10 +39,13 @@ The same controls accept UTF-8 TXT files with one or more entries. In a sheet's 
 ```text
 65 Ember Lance [E Rank] [Action] – [Attack] [Fire] [1]
 Description: A thin arc of fire.
+90 Fang of the Bog [Artifact] [E Rank] [Action] – [Attack] [Piercing] [Recurring Acid] [Transferable] [No Improvement] [0]
 50 Scout [Independent]
   95 BP Signal [Action] – [Attack] [Fire] [1]
 Frayed Nerves [Flaw] – [10 When Failure] – Magnitude 1 [Misfortune Stamina]
 ```
+
+In whole sheets and item lists, the name extends up to the first Function Tag or `[Flaw]`. In the example above, `[Artifact] [E Rank]` stays in the name `Fang of the Bog [Artifact] [E Rank]`. Put gameplay Tags after the Function.
 
 A leading number gives a base Skill Total. Passive Skills and Flaws use Magnitude. Explicit BP or FP preserves the investment. Printed adjustments are local to the source. Indent subordinate Skills and Flaws under an Independent. In a standalone list, following prose belongs to the preceding entry. Use a line beginning with `Description:` to specify an entry description in a whole sheet.
 
