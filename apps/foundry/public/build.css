@@ -82,3 +82,7 @@
 .mutts-prompt .exchange-row small {display:block}
 .mutts-prompt .exchange-row strong {align-self:start}
 .mutts-prompt .exchange-warning {color:var(--accent)}
+.mutts-prompt .exchange-source summary {cursor:pointer;color:var(--accent);font-weight:700}
+.mutts-prompt .exchange-source textarea {min-height:8em;resize:vertical}
+.mutts-prompt .exchange-row small {white-space:pre-line}
+.mutts-prompt .exchange-source + div label {margin-bottom:8px}

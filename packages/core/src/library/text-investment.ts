@@ -1,6 +1,7 @@
+import { emptySheet } from '@mutts/core/domain/sheet'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
-import { coreReference } from './core.ts'
+import { coreReference } from './official-rules.ts'
 
 const validPoints = (points: number) => Number.isSafeInteger(points) && points >= 0
 
@@ -15,6 +16,10 @@ export function deriveTextInvestments(sheet: CharacterSheet) {
     }
   }
   for (const skill of sheet.skills) {
+    if (skill.function === 'Independent' && skill.entity) {
+      const { skills, flaws } = skill.entity
+      notes.push(...deriveTextInvestments({ ...emptySheet(), skills, flaws }))
+    }
     if (skill.buildPoints !== null) continue
     const printed = skill.function === 'Passive' ? skill.magnitude : skill.total
     if (printed === null) continue

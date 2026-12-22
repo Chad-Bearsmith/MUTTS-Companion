@@ -175,10 +175,12 @@ test('an unavailable threshold can be confirmed once and a threshold-changing Fl
   sheet.health.total = 30
   assert.equal(resolveCorePlay(play, sheet).root.effects.filter(isEffectActive).length, 0)
 
-  const circular = parseTextSheets(`Wanderer [F Rank]
+  const source = `Wanderer [F Rank]
 • 30 Health
 • Frail [F Rank] [Flaw] [Under 50% Wounded] – Magnitude 10 [Hinder Health]
-• Clear [F Rank] [Flaw] [If Not Hinder Health] – Magnitude 3 [Blind]`).sheets[0].sheet
+• Clear [F Rank] [Flaw] [If Not Hinder Health] – Magnitude 3 [Blind]`
+  const [choice] = parseTextSheets(source).sheets[0].choices
+  const circular = parseTextSheets(source, {}, { [choice.key]: 'bane.hinder-x-universal-or-category' }).sheets[0].sheet
   const hurt = emptyPlay()
   hurt.root.damage = 40
   const resolved = resolveCorePlay(hurt, circular)

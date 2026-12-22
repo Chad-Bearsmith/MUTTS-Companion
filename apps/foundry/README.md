@@ -4,6 +4,8 @@
 
 Use the up arrow on **Build** beside **Add Skill** or **Add Flaw**. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
 
+Choose a MUTTS JSON file or a UTF-8 TXT list. For TXT, enter one Skill or Flaw per line and indent subordinate entries beneath their Independent. Use **Edit Text** to correct the source and **Update Preview** to recalculate. Choose a definition for each ambiguous Tag on selected entries. [See examples](../../docs/SPECIFICATION.md#txt-imports).
+
 Use **Import MUTTS Items** in the Items directory for a mixed batch. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save as Item** creates a separate world copy if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
 
 ## Remove Selections

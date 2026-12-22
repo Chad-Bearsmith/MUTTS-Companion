@@ -1,10 +1,11 @@
 import { attachedEntries, copyEntries, itemFile, itemSummary, itemWarnings, parseItems } from '@mutts/core/library/item-exchange'
+import { itemAccept, parseTextItems, textDetails } from '@mutts/core/library/text-items'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { emptyEntityPlay } from '@mutts/core/domain/play'
 import { automaticCounters, independentPools } from '@mutts/core/library/skill-trackers'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { validateBuildTags } from './build-review.js'
-import { button, el, promptActions, sheetDialog, showDialog } from './controls.js'
+import { button, choose, field, el, promptActions, sheetDialog, showDialog } from './controls.js'
 import { fileButton, downloadBackup } from './exchange-file.js'
 import { icon } from './icons.js'
 import { itemSource, readItem, reference } from './exchange.ts'
@@ -29,9 +30,10 @@ function row(dialog, entry, label, checked) {
   const details = el('div'), notes = el('small')
   notes.className = 'exchange-warning'
   details.append(el('b', entry.name), el('small', description), notes)
-  line.append(details, el('strong', points))
+  const amount = el('strong', points)
+  line.append(details, amount)
   dialog.append(line)
-  return { input, notes, entry }
+  return { input, notes, entry, details, amount }
 }
 
 async function createItems(entries, actor) {
@@ -106,19 +108,75 @@ async function accept(app, selected) {
   return item.sheet.openBuilder()
 }
 
-function preview(app, entries, filename) {
+function importButton(label, app, kind) {
+  return fileButton(label, (source, name) => {
+    if (/\.txt$/i.test(name)) preview(app, [], name, { source, kind })
+    else preview(app, parseItems(source, kind), name)
+  }, itemAccept)
+}
+
+function preview(app, entries, filename, text) {
   const child = !!app && !app.document.items
   const existing = destination(app)
-  const kind = entries[0].function ? 'Skill' : 'Flaw'
+  const kind = (text ? text.kind === 'skills' : entries[0].function) ? 'Skill' : 'Flaw'
   const dialog = sheetDialog(app ? 'Import ' + kind + 's' : 'Import MUTTS Items', app?.document.name ?? 'Items Directory')
   dialog.append(el('p', filename))
-  const options = entries.map(entry => {
-    const blocked = child && entry.function === 'Independent'
-    const option = row(dialog, entry, 'Import ', !blocked)
-    option.input.disabled = blocked
-    if (blocked) option.notes.textContent = 'Only Characters and Enemies can add an Independent.'
-    return option
-  })
+  const list = el('div')
+  let options = [], definitions = {}, source = text?.source, editor, invalid = false
+  if (text) {
+    const edit = el('details')
+    edit.className = 'exchange-source'
+    edit.append(el('summary', 'Edit Text'))
+    editor = field(edit, 'Source Text', source, 'textarea')
+    const refresh = button('Update Preview', () => {
+      source = editor.value
+      definitions = {}
+      render()
+      edit.open = invalid
+    })
+    editor.oninput = sync
+    edit.append(refresh)
+    dialog.append(edit)
+  }
+  dialog.append(list)
+  function render(preserve = false) {
+    const excluded = new Set(preserve ? options.filter(o => !o.input.checked).map(o => o.line) : [])
+    const parsed = text && parseTextItems(source, () => crypto.randomUUID(), text.kind, definitions)
+    list.replaceChildren()
+    if (parsed) {
+      invalid = !!parsed.errors.length
+      if (invalid) editor.closest('details').open = true
+      if (parsed.notice) list.append(el('small', parsed.notice))
+      for (const message of parsed.errors) {
+        const warning = el('p', message)
+        warning.className = 'exchange-warning'
+        list.append(warning)
+      }
+    }
+    const rows = parsed?.rows ?? entries.map(entry => ({ entry }))
+    options = rows.map(({ entry, line, choices, notes }) => {
+      const blocked = child && entry.function === 'Independent'
+      const option = row(list, entry, 'Import ', !blocked && !excluded.has(line))
+      option.input.disabled = blocked
+      if (blocked) option.notes.textContent = 'Only Characters and Enemies can add an Independent.'
+      const pending = choices?.some(c => !c.selected)
+      if (pending) option.amount.textContent = '—'
+      if (text) {
+        for (const detail of [...textDetails(entry), ...notes]) option.details.append(el('small', detail))
+      }
+      const selectors = (choices ?? []).map(c => {
+        const select = choose(list, c.label, [['', 'Choose a Definition'], ...c.options.map(o => [o.id, o.label])])
+        select.value = c.selected
+        select.onchange = () => {
+          definitions[c.key] = select.value
+          render(true)
+        }
+        return select.parentElement
+      })
+      return { ...option, pending, selectors, line }
+    })
+    sync()
+  }
   const duplicate = el('p', 'Matching names will create new copies. Nothing will be replaced.')
   duplicate.className = 'exchange-warning'
   const selected = () => options.filter(o => o.input.checked).map(o => o.entry)
@@ -130,17 +188,18 @@ function preview(app, entries, filename) {
   function sync() {
     const chosen = selected()
     const skills = skillsOf([...existing, ...chosen])
-    for (const { input, entry, notes } of options) {
-      if (!input.disabled) notes.textContent = input.checked ? itemWarnings(entry, skills, child).join(' ') : ''
+    for (const { input, entry, notes, selectors, pending } of options) {
+      for (const wrapper of selectors) wrapper.hidden = !input.checked
+      if (!input.disabled) notes.textContent = input.checked && !pending ? itemWarnings(entry, skills, child).join(' ') : ''
     }
     duplicate.hidden = !chosen.some(e => existing.some(other => other.name === e.name))
-    primary.disabled = !chosen.length
+    primary.disabled = !chosen.length || invalid || editor?.value !== source || options.some(o => o.input.checked && o.pending)
     primary.textContent = !app ? 'Create ' + chosen.length + (chosen.length === 1 ? ' Item' : ' Items') :
       child || chosen.length === 1 ? 'Review ' + kind + (chosen.length > 1 ? 's' : '') : 'Import ' + chosen.length + ' ' + kind + 's'
   }
   dialog.append(duplicate, el('p', 'Totals use the current SRD. Review costs that need approval in the editor.'), promptActions(dialog, primary))
   dialog.onchange = sync
-  sync()
+  render()
   showDialog(dialog)
 }
 
@@ -159,7 +218,7 @@ export function bindItemExchange(app, root, state) {
   if (upload) {
     upload.onclick = () => {
       const kind = state.list.toLowerCase()
-      fileButton('', (text, name) => preview(app, parseItems(text, kind), name)).click()
+      importButton('', app, kind).click()
     }
     for (const control of root.querySelectorAll('[data-build-export]')) control.onclick = () => {
       try {
@@ -208,7 +267,7 @@ export function registerItemExchange() {
   globalThis.Hooks.on('renderItemDirectory', (_app, element) => {
     const footer = element.querySelector('.directory-footer')
     if (!footer || !canCreate() || footer.querySelector('[data-item-import]')) return
-    const control = fileButton('Import MUTTS Items', (text, name) => preview(null, parseItems(text), name))
+    const control = importButton('Import MUTTS Items', null)
     control.dataset.itemImport = ''
     control.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-upload"></i>')
     footer.append(control)

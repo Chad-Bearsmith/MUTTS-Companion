@@ -24,6 +24,22 @@ The approved Build controls on Character, Enemy, and Independent sheets exchange
 
 Keep the build, manual Tags, linked references and nested bindings, BP, FP, manual Static Magnitudes and the Independent’s own subordinate build and portable portrait. Offer attached Skills with the Transferable Skill. Refresh official links under the same policy as a sheet. Issue new IDs on import, including for subordinate entries, Tags and ID-based attachments. Recheck approvals. Do not copy Universal Skills, inherited Shared Skills, Improvement marks, current effects, resource balances or usage counters. The exchange does not transfer ownership during play or change a sheet backup.
 
+### TXT Imports
+
+The same controls accept UTF-8 TXT files with one or more entries. In a sheet's Skills or Flaws list, the preview shows matching top-level entries and counts those of the other type. Foundry’s Items directory accepts a mixed list. Both applications use the same SRD definitions and calculations.
+
+```text
+65 Ember Lance [E Rank] [Action] – [Attack] [Fire] [1]
+Description: A thin arc of fire.
+50 Scout [Independent]
+  95 BP Signal [Action] – [Attack] [Fire] [1]
+Frayed Nerves [Flaw] – [10 When Failure] – Magnitude 1 [Misfortune Stamina]
+```
+
+A leading number gives a base Skill Total. Passive Skills and Flaws use Magnitude. Explicit BP or FP preserves the investment. Printed adjustments are local to the source. Indent subordinate Skills and Flaws under an Independent. In a standalone list, following prose belongs to the preceding entry. Use a line beginning with `Description:` to specify an entry description in a whole sheet.
+
+Select the intended definition when a printed Tag matches multiple applicable definitions. The preview recalculates costs before confirmation. Edit Text and Update Preview re-read the file locally and reset choices. Imports create new copies with fresh IDs and require fresh cost approvals. Exports remain JSON.
+
 ## Goal
 
 Enable a player to manage a MUTTS character with a phone at a physical table, including between-session progression. Make simple characters simple to use and allow complex characters to expose extra mechanics only when relevant. The player and GM retain control of narrative interpretation and adjudication.

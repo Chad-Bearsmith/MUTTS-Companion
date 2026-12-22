@@ -2,16 +2,16 @@ import { button, el } from './controls.js'
 
 const limit = 32 * 1024 * 1024
 
-export function fileButton(label, preview) {
+export function fileButton(label, preview, accept = '.json,application/json') {
   return button(label, () => {
     const picker = el('input')
     picker.type = 'file'
-    picker.accept = '.json,application/json'
+    picker.accept = accept
     picker.onchange = async () => {
       const file = picker.files[0]
       if (!file) return
       try {
-        if (file.size > limit) throw new Error('Choose a JSON file of 32 MiB or less.')
+        if (file.size > limit) throw new Error('Choose a file of 32 MiB or less.')
         await preview(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()), file.name)
       } catch (error) { globalThis.ui.notifications.error(error.message) }
     }

@@ -64,7 +64,7 @@ function entryLine(text: string, section?: EntryKind | '') {
   return entry(name, kind, first ? first[1] : last![2], tags.join(' '))
 }
 
-export function sheetLines(source: string[], choices: LineChoices) {
+export function sheetLines(source: string[], choices: LineChoices, entriesOnly = false) {
   const cleaned = source.map(raw => raw.trim().replace(bullet, '').trim())
   const next = new Array<string>(source.length)
   let following = ''
@@ -82,7 +82,7 @@ export function sheetLines(source: string[], choices: LineChoices) {
     let header: string | undefined
     const group = sectionName(text)
     if (choice?.role === 'Sheet Name') header = choice.value.trim()
-    else if (!before && !choice && group === undefined && !functionMarker.test(text) && !bullet.test(source[i].trim())) {
+    else if (!entriesOnly && !before && !choice && group === undefined && !functionMarker.test(text) && !bullet.test(source[i].trim())) {
       const named = /^(?:name|character name|enemy name|sheet name)\s*:\s*(.+)$/i.exec(text)
       const markdown = /^#{1,6}\s+(.+)$/.exec(text)
       const boundary = !inside || i === 0 || !cleaned[i - 1] || separator.test(cleaned[i - 1])
@@ -99,21 +99,22 @@ export function sheetLines(source: string[], choices: LineChoices) {
       return { text: line, raw: source[i] }
     }
     if (group !== undefined) { section = group; return { before, text: '', raw: source[i] } }
-    if (section === 'Details') return { details: true, text: source[i], raw: source[i] }
+    if (section === 'Details' && !(entriesOnly && functionMarker.test(text))) return { details: true, text: source[i], raw: source[i] }
+    if (/^(?:description|notes?):/i.test(text)) return { before, text, raw: source[i] }
     // A declared investment is data, not a printed Skill Total to reverse-price.
     const investment = /\b(\d+)\s*(BP|FP|Build Points?|Flaw Points?)\b/i.exec(text)
     if (investment) {
       const stripped = text.replace(investment[0], investment[1])
-      const normalized = entryLine(stripped, section)
+      const normalized = entryLine(stripped, section === 'Details' ? undefined : section)
       const kind = functionMarker.exec(normalized)?.[1].toLowerCase()
       const flawPoints = /^(fp|flaw)/i.test(investment[2])
       const otherValues = text.replace(investment[0], '').replace(/\[[^\]]+\]/g, '')
-      if (kind && (kind === 'flaw') === flawPoints && !/\b(?:total|magnitude|\d+)\b/i.test(otherValues) &&
+      if (kind && !/[-−+]$/.test(text.slice(0, investment.index)) && (kind === 'flaw') === flawPoints && !/\b(?:total|magnitude|\d+)\b/i.test(otherValues) &&
           Number.isSafeInteger(Number(investment[1]))) {
         return { before, text: normalized, raw: source[i], investment: Number(investment[1]) }
       }
       return { before, text: source[i], raw: source[i], unresolved: true }
     }
-    return { before, text: resourceLine(text) ?? entryLine(text, section), raw: source[i] }
+    return { before, text: resourceLine(text) ?? entryLine(text, section === 'Details' ? undefined : section), raw: source[i] }
   })
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { skillCost, flawCost, editableTagCost } from '@mutts/core/library/build-cost'
 import { coreReference } from '../src/library/core.ts'
-import { matchTextTag } from '../src/library/text-tags.ts'
+import { textTagCandidates } from '@mutts/core/library/text-tags'
 import { parseTextSheets, textSheetRecord } from '../src/library/text-sheets.ts'
 
 test('ranked TXT keeps printed base totals, named Z Tags, ranges and nested bindings', () => {
@@ -159,8 +159,29 @@ test('a missing sheet title can be supplied without consuming its first stat', (
 
 test('SRD 34 · printed modifiers only bind to Functions with rolls', () => {
   for (const name of ['Boost', 'Hinder', 'Fortune', 'Misfortune']) {
-    const read = (x: string) => matchTextTag(name + ' ' + x, tag => tag.id.endsWith('-x-function'), new Map())
+    const read = (x: string) => textTagCandidates(name + ' ' + x, tag => tag.id.endsWith('-x-function'), new Map(), () => crypto.randomUUID())[0]
     for (const x of ['Action', 'Reaction', 'Expertise', 'Universal']) assert.equal(read(x)?.variables[0].value, x)
     for (const x of ['Passive', 'Independent']) assert.equal(read(x), undefined)
   }
+})
+
+test('TXT sheet preview requires a choice for ambiguous Flaw bindings before saving', () => {
+  const source = 'Warwolf [E Rank]\nNerves [Flaw] [10 When Failure] – Magnitude 1 [Misfortune Stamina]'
+  const [draft] = parseTextSheets(source).sheets
+  assert.throws(() => textSheetRecord(draft, 'enemy'), /definition/)
+  const [choice] = draft.choices
+  const [resolved] = parseTextSheets(source, {}, { [choice.key]:'flaw-bane.misfortune-x' }).sheets
+  assert.equal(textSheetRecord(resolved, 'enemy').sheet.flaws[0].flawPoints, 260)
+})
+
+test('TXT sheets preserve Independent builds and explicitly attributed descriptions', () => {
+  const [draft] = parseTextSheets('Courier [F Rank]\n50 Scout [Independent]\n  65 Ember [Action] [Attack] [Fire] [1]\n  Description: Fine sparks.\n  Nerves [Flaw] Magnitude 1 [Blind]\n55 Dash [Action] [Move]').sheets
+  const { sheet } = textSheetRecord(draft, 'character')
+  assert.equal(sheet.skills.length, 2)
+  assert.equal(sheet.flaws.length, 0)
+  const [parent] = sheet.skills
+  assert.equal(parent.function, 'Independent')
+  assert.equal(parent.entity?.skills[0].description, 'Fine sparks.')
+  assert.equal(parent.entity?.skills[0].buildPoints, 95)
+  assert.equal(parent.entity?.flaws[0].name, 'Nerves')
 })

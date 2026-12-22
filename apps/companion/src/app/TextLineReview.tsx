@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { entryKinds, sheetLines } from '../library/text-layout'
-import type { LineChoice, LineChoices, LineRole } from '../library/text-layout'
+import { entryKinds, sheetLines } from '@mutts/core/library/text-layout'
+import type { LineChoice, LineChoices, LineRole } from '@mutts/core/library/text-layout'
 
 interface Props {
   source: string[]

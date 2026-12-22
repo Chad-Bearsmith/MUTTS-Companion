@@ -121,3 +121,21 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
   await page.getByRole('link', { name: 'Robin', exact: true }).click()
   await expect(page.getByRole('heading', { name: '41 Stamina' })).toBeVisible()
 })
+
+test('A TXT sheet keeps its selection and waits for an ambiguous Flaw binding', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles({
+    name:'Scouts.txt', mimeType:'text/plain',
+    buffer:Buffer.from('Scout [E Rank]\n50 Health\nFrail [Flaw] [Under 50% Wounded] – Magnitude 10 [Hinder Health]\nOther [F Rank]\n40 Health'),
+  })
+  await page.getByRole('combobox', {name:'Sheet Type', exact:true}).selectOption('enemy')
+  const other = page.getByLabel('Import Other [F Rank]')
+  await other.uncheck()
+  const save = page.getByRole('button', {name:'Import 1 Sheet', exact:true})
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Line 3 · [Hinder Health]').selectOption('bane.hinder-x-universal-or-category')
+  await expect(other).not.toBeChecked()
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(page.getByText('Imported 1 sheet into the Sheet Library.')).toBeVisible()
+})

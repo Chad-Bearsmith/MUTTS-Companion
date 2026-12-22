@@ -12,8 +12,11 @@ import { parseTextSheets, textSheetRecord } from '../library/text-sheets'
 import type { TextSheet } from '../library/text-sheets'
 
 import { TransferFilePicker } from './TransferFilePicker'
+import { textDetails } from '@mutts/core/library/text-items'
+import { TagChoices } from './TagChoices'
+import type { Definitions } from '@mutts/core/library/text-entry'
 import { TextLineReview } from './TextLineReview'
-import type { LineChoices } from '../library/text-layout'
+import type { LineChoices } from '@mutts/core/library/text-layout'
 
 interface TextImportProps {
   zoneTab: boolean
@@ -27,6 +30,7 @@ interface ImportFile {
   type: FileType
   source: string[]
   choices: LineChoices
+  definitions: Definitions
   readings: Record<number, string>
   firstReview: number
   zonePreview: ReturnType<typeof parseTextZones>
@@ -34,8 +38,8 @@ interface ImportFile {
   messages: string[]
 }
 
-function preview(source: string[], choices: LineChoices) {
-  const { sheets, preamble } = parseTextSheets(source.join('\n'), choices)
+function preview(source: string[], choices: LineChoices, definitions: Definitions = {}) {
+  const { sheets, preamble } = parseTextSheets(source.join('\n'), choices, definitions)
   const messages = preamble.length ? ['Outside a sheet: ' + preamble.join('\n')] : []
   const usable = sheets.filter(({ sheet }) => sheetUniversalTotal(sheet, 'health') !== null || sheetUniversalTotal(sheet, 'stamina') !== null || sheet.skills.length || sheet.flaws.length)
   for (const draft of sheets) {
@@ -45,7 +49,7 @@ function preview(source: string[], choices: LineChoices) {
   const readings = Object.fromEntries(sheets.flatMap(draft => Object.entries(draft.readings)))
   const warning = sheets.flatMap(draft => draft.notes).find(note => /^Line \d+/.test(note))
   const firstReview = warning ? Number(warning.match(/^Line (\d+)/)![1]) - 1 : source.findIndex(line => line.trim())
-  return { source, choices, readings, firstReview, sheets: usable, messages }
+  return { source, choices, definitions, readings, firstReview, sheets: usable, messages }
 }
 
 function SheetPreview({ draft }: { draft: TextSheet }) {
@@ -64,7 +68,8 @@ function SheetPreview({ draft }: { draft: TextSheet }) {
         const value = 'function' in entry ? entry.function === 'Passive' ? 'Magnitude ' + (base?.magnitude ?? '—') : 'Skill Total ' + (base?.total ?? '—') :
           'Magnitude ' + (sheetFlawMagnitude(entry, flawCost(coreReference, entry), sheet) ?? '—')
         return <div key={entry.id}><strong>{entry.name}</strong> · {category} · {value}{points !== null && ' · ' + points + ('function' in entry ? ' BP' : ' FP')}
-          <small>{[entry.description, ...tags.map(tagLabel)].filter(Boolean).join(' ')}</small></div>
+          <small>{tags.map(tagLabel).join(' ')}</small>
+          {textDetails(entry).map((line, index) => <small key={index}>{line}</small>)}</div>
       })}
       {sheet.description && <p className="sheet-description">{sheet.description}</p>}
     </div>
@@ -83,13 +88,14 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
   const selected = (file: ImportFile) => file.sheets.filter(s => !excluded.has(s.id))
   const selectedZones = (file: ImportFile) => file.zonePreview.zones.filter(z => !excluded.has(z.id))
   const zoneErrors = files.some(f => f.type === 'environment' && f.zonePreview.messages.length > 0)
+  const missingDefinition = files.some(f => f.type !== 'environment' && selected(f).some(d => d.choices.some(c => !c.selected)))
   const count = files.reduce((n, file) => n + (file.type === 'environment' ? selectedZones(file).length : selected(file).length), 0)
   const missingType = files.some(file => !file.type && selected(file).length > 0)
 
-  const usesCredits = files.some(file => file.type !== 'environment' && selected(file).some(({ sheet }) => sheet.skills.some(skill =>
-    skill.tags.some(tag => tag.creditConfirmed))))
-  const hasPassives = files.some(file => file.type !== 'environment' && selected(file).some(({ sheet }) => sheet.skills.some(skill =>
-    skill.function === 'Passive' && skill.buildPoints !== null)))
+  const selectedSkills = files.flatMap(file => file.type === 'environment' ? [] : selected(file).flatMap(({ sheet }) =>
+    sheet.skills.flatMap(skill => skill.function === 'Independent' && skill.entity ? [skill, ...skill.entity.skills] : [skill])))
+  const usesCredits = selectedSkills.some(skill => skill.tags.some(tag => tag.creditConfirmed))
+  const hasPassives = selectedSkills.some(skill => skill.function === 'Passive' && skill.buildPoints !== null)
 
   async function read(filesToRead: File[]) {
     if (!filesToRead.length || lock.current) return
@@ -106,7 +112,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
           return { ...base, ...preview(source, {}), type: zoneFile ? 'environment' : '',
             zonePreview:zoneFile ? parseTextZones(source) : {zones:[],messages:[],starts:{}} }
         } catch {
-          return { ...base, zonePreview:{zones:[],messages:[],starts:{}}, source: [], choices: {}, readings: {}, firstReview: 0, sheets: [], messages: ['Could not read this file as a TXT sheet.'] }
+          return { ...base, zonePreview:{zones:[],messages:[],starts:{}}, source: [], choices: {}, definitions: {}, readings: {}, firstReview: 0, sheets: [], messages: ['Could not read this file as a TXT sheet.'] }
         }
       }))
       focusFile.current = next[0].id
@@ -115,7 +121,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
   }
 
   async function save() {
-    if (!count || missingType || zoneErrors || reviewing || lock.current) return
+    if (!count || missingType || missingDefinition || zoneErrors || reviewing || lock.current) return
     lock.current = true
     setBusy(true)
     setError('')
@@ -141,7 +147,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
         for (const draft of f.sheets.filter(s => saved.has(s.id))) {
           for (let i = draft.startLine; i < draft.endLine; i++) { source[i] = ''; delete choices[i] }
         }
-        const next = preview(source, choices)
+        const next = preview(source, choices, f.definitions)
         const remaining = f.sheets.filter(s => !saved.has(s.id))
         return { ...f, ...next, sheets: remaining, messages: source.some(line => line.trim()) ? next.messages : [] }
       })
@@ -181,7 +187,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
           const choices = { ...file.choices }
           if (choice) choices[line] = choice
           else delete choices[line]
-          const next = preview(file.source, choices)
+          const next = preview(file.source, choices, file.definitions)
           for (const draft of next.sheets) draft.id = file.sheets.find(s => s.startLine === draft.startLine)?.id ?? draft.id
           setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
           setReviewing(null)
@@ -210,7 +216,13 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
               const checked = e.currentTarget.checked
               setExcluded(current => { const next = new Set(current); if (checked) next.delete(draft.id); else next.add(draft.id); return next })
             }} />
-          <SheetPreview draft={draft} />
+          <div><SheetPreview draft={draft} />
+            {!excluded.has(draft.id) && <TagChoices choices={draft.choices} onChoose={(key, value) => {
+              const next = preview(file.source, file.choices, { ...file.definitions, [key]: value })
+              for (const sheet of next.sheets) sheet.id = file.sheets.find(s => s.startLine === sheet.startLine)?.id ?? sheet.id
+              setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
+            }} />}
+          </div>
         </div>)}</>}
     </section>)}
     {files.some(f => f.type === 'environment' ? f.zonePreview.zones.length : f.sheets.length) && <div className="backup-actions build-savebar">
@@ -218,7 +230,7 @@ export function TextImport({ onImport, zoneTab }: TextImportProps) {
       {usesCredits && <small>Importing confirms the listed Tag credits used to calculate BP, including any overlapping Restrictions.</small>}
       {missingType && <small>Choose a Sheet Type for each selected file.</small>}
       <button type="button" className="primary-button"
-      disabled={busy || !!reviewing || !count || missingType || zoneErrors} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}
+      disabled={busy || !!reviewing || !count || missingType || missingDefinition || zoneErrors} onClick={() => void save()}>Import {count} {count === 1 ? 'Sheet' : 'Sheets'}</button></div>}
     {status && <p role="status">{status}</p>}{error && <p className="notice" role="alert">{error}</p>}
   </div>
 }

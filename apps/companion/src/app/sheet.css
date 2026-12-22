@@ -468,3 +468,9 @@ details[open]>.ledger-summary::before {transform:rotate(90deg)}
   .exchange-tools [data-add-entry] .sheet-icon {display:none}
   .ledger-switch button {padding-inline:.2rem}
 }
+.exchange-source {margin:.6rem 0}
+.exchange-source summary {color:var(--accent);cursor:pointer;font-weight:700}
+.exchange-source textarea {display:block;width:100%;resize:vertical;margin:.5rem 0}
+.definition-choice {display:grid;gap:.35rem;min-width:0;margin:.55rem 0;font-size:.85rem;font-weight:700}
+.definition-choice select {width:100%;min-width:0}
+.item-exchange .exchange-row small {white-space:pre-line}
