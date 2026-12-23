@@ -3,7 +3,8 @@ import type { LibraryRecord } from '../domain/library-folders'
 import { libraryNodes, libraryTab } from '../domain/library-folders'
 import type { LibraryFolder, LibraryNode } from '../domain/library-folders'
 import { CharacterChangedError } from './characters'
-import { characterStore, zoneStore, folderStore, transact, transactStores } from './database'
+import { refreshEntry } from '../domain/saved-entries'
+import { entryStore, characterStore, zoneStore, folderStore, transact, transactStores } from './database'
 
 export function listFolders(): Promise<LibraryFolder[]> {
   return transact(folderStore, 'readonly', (store, done) => {
@@ -18,7 +19,7 @@ export function saveOrganization(
   tab: string, before: readonly LibraryNode[], after: readonly LibraryNode[],
   revisions: ReadonlyMap<string, number>,
 ): Promise<LibrarySnapshot> {
-  const recordsStore = tab === 'environment' ? zoneStore : characterStore
+  const recordsStore = tab === 'skills' || tab === 'flaws' ? entryStore : tab === 'environment' ? zoneStore : characterStore
   return transactStores([recordsStore, folderStore], 'readwrite', (transaction, done, abort) => {
     const folderRecords = transaction.objectStore(folderStore)
     const sheetRecords = transaction.objectStore(recordsStore)
@@ -27,7 +28,7 @@ export function saveOrganization(
 
     sheets.onsuccess = () => {
       const allFolders = folders.result as LibraryFolder[]
-      const allSheets = (sheets.result as LibraryRecord[]).map(row => 'coverage' in row ? row : refreshOfficialRules(row))
+      const allSheets = (sheets.result as LibraryRecord[]).map(row => 'entry' in row ? refreshEntry(row) : 'coverage' in row ? row : refreshOfficialRules(row))
       const currentNodes = libraryNodes(allFolders, allSheets, tab)
       const prior = new Map(before.map((node) => [node.id, node]))
       const stale = new CharacterChangedError('This library changed in another tab. Cancel Organize or reopen the folder controls to try again.')

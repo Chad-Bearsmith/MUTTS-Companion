@@ -594,3 +594,28 @@ button:disabled {cursor:default;opacity:.56}
 .session-dialog .universal-choice label {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:5px;min-height:44px;margin:0;padding:4px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;cursor:pointer}
 .session-dialog .universal-choice label:has(:checked) {border-color:var(--accent);color:var(--accent)}
 .session-dialog .universal-choice input[type=radio] {appearance:auto;accent-color:var(--accent);min-height:0;width:16px;height:16px;padding:0;margin:0}
+
+/* Saved Skills and Flaws share the sheet library navigation. */
+.section-band .library-tabs {display:flex;flex-wrap:nowrap}
+.section-band .library-tabs a {white-space:nowrap;min-height:44px}
+@media(max-width:44rem){
+  .section-band .library-tabs {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(max-content,2fr);
+    gap:0; padding-inline:0;
+    position:relative;
+  }
+  .section-band .library-tabs a,.section-band .library-tabs a:last-child {
+    justify-content:center;min-width:0;text-align:center;padding-inline:.25rem;gap:.3rem;white-space:nowrap;
+  }
+  .section-band .library-tabs a:first-child {grid-column:span 2}
+}
+@media(max-width:22.5rem){
+  .section-band .library-tabs a,.section-band .library-tabs a:last-child {font-size:.765rem;padding-inline:2px;gap:.18rem}
+}
+@media(max-width:44rem){
+ .section-band .library-tabs::after {content:"";position:absolute;inset:50% 0 auto;height:1px;background:var(--line);pointer-events:none;opacity:.62}
+}
+@media(max-width:22.5rem){
+ .library .library-toolbar>.primary-button {padding-inline:.7rem;}
+ .record-name small {text-wrap:balance}
+}

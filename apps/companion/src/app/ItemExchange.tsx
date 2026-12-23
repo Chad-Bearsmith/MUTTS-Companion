@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { EntryContext } from './entry-context'
+import { entryKind } from '../domain/saved-entries'
+import { TransferFilePicker } from './TransferFilePicker'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { attachedEntries, copyEntries, isSkillEntry, itemFile, itemFileLimit, itemSummary, itemWarnings, parseItems } from '@mutts/core/library/item-exchange'
@@ -10,7 +13,7 @@ import { TagChoices } from './TagChoices'
 import { Check } from './Check'
 
 type TextReview = { source: string; kind: EntryKind; definitions: Definitions } & ReturnType<typeof parseTextItems>
-type Review = { file: string; entries: BuildEntry[]; text?: TextReview }
+type Review = { fromLibrary?: boolean; file: string; entries: BuildEntry[]; text?: TextReview }
 
 function readText(source: string, kind: EntryKind, definitions: Definitions = {}): TextReview {
   return { source, kind, definitions, ...parseTextItems(source, () => crypto.randomUUID(), kind, definitions) }
@@ -21,26 +24,29 @@ interface Props {
   skills: Skill[]
   existing: BuildEntry[]
   subordinate: boolean
-  onImport: (copy: ReturnType<typeof copyEntries>) => void
+  onImport: (copy: ReturnType<typeof copyEntries>) => void | Promise<void>
 }
 
-function download(entries: BuildEntry[]) {
+export function downloadEntries(entries: BuildEntry[], filename?: string) {
   const blob = new Blob([JSON.stringify(itemFile(entries))], {type:'application/json'})
   if (blob.size > itemFileLimit) throw new Error('Choose fewer entries. The file exceeds 32 MiB.')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = entries[0].name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.mutts.json'
+  a.download = filename ?? entries[0].name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.mutts.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-type ReviewProps = ({ entries: BuildEntry[]; close: () => void }) & (
+type ReviewProps = ({ entries: BuildEntry[]; close: () => void; saveCopy?: (chosen: BuildEntry[]) => Promise<void> }) & (
   | (Props & Review)
   | { file?: undefined; owner: string }
 )
 
 function ItemReview(props: ReviewProps) {
-  const { owner, file, close } = props
+  const { owner, file, close, saveCopy } = props
+  const picking = props.file && props.fromLibrary
+  const [busy,setBusy] = useState(false)
+  const [query,setQuery] = useState('')
   const [text, setText] = useState(props.file ? props.text : undefined)
   const [draft, setDraft] = useState(text?.source ?? '')
   const entries = text ? text.rows.map(row => row.entry) : props.entries
@@ -48,7 +54,7 @@ function ItemReview(props: ReviewProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState('')
   const blocked = (e: BuildEntry) => !!file && subordinate && isSkillEntry(e) && e.function === 'Independent'
-  const [excluded, setExcluded] = useState(new Set<string>())
+  const [excluded, setExcluded] = useState(() => new Set(picking ? entries.map(e=>e.id) : []))
   const key = (entry: BuildEntry, i: number) => text ? String(text.rows[i].line) : entry.id
   const checked = (entry: BuildEntry, i: number) => !blocked(entry) && !excluded.has(key(entry, i))
   const chosen = entries.filter(checked)
@@ -58,20 +64,22 @@ function ItemReview(props: ReviewProps) {
   const available = props.file ? [...props.skills, ...chosen.filter(isSkillEntry)] : []
   const duplicate = props.file && chosen.some(e => props.existing.some(old => old.name === e.name))
   const kind = (text ? text.kind === 'skills' : isSkillEntry(entries[0])) ? 'Skill' : 'Flaw'
-  const title = file ? 'Import ' + kind + 's' : 'Export ' + kind
+  const title = saveCopy ? 'Save to Library' : picking ? 'Add from Library' : file ? 'Import ' + kind + 's' : 'Export ' + kind
   useEffect(() => { ref.current?.showModal() }, [])
-  function confirm() {
-    if (invalid) return
+  async function confirm() {
+    if (invalid || busy) return
+    setBusy(true)
     try {
-      if (props.file) props.onImport(copyEntries(chosen, () => crypto.randomUUID(), subordinate))
-      else download(chosen)
+      if (saveCopy) await saveCopy(chosen)
+      else if (props.file) await props.onImport(copyEntries(chosen, () => crypto.randomUUID(), subordinate))
+      else downloadEntries(chosen)
       close()
-    } catch (cause) { setError((cause as Error).message) }
+    } catch (cause) { setError((cause as Error).message);setBusy(false) }
   }
-  return createPortal(<dialog ref={ref} className="portrait-dialog item-exchange" onClose={close} aria-label={title}>
-    <ActionButton icon="Close" label="Close Dialog" onClick={close} />
+  return createPortal(<dialog ref={ref} className="portrait-dialog item-exchange" data-update-pending="true" onCancel={e=>{if(busy)e.preventDefault()}} onClose={close} aria-label={title}>
+    <ActionButton icon="Close" label="Close Dialog" disabled={busy} onClick={close} />
     <strong>{owner}</strong><h2>{title}</h2>
-    {file && <p>{file}</p>}
+    {picking ? <div className="sheet-fields"><input type="search" aria-label={'Find a '+kind} placeholder={'Find a '+kind.toLowerCase()} value={query} onChange={e=>setQuery(e.target.value)} /></div> : file && <p>{file}</p>}
     {text && <>
       <details className="exchange-source" open={!!text.errors.length || undefined}>
         <summary>Edit Text</summary>
@@ -87,6 +95,7 @@ function ItemReview(props: ReviewProps) {
       {text.errors.map(message => <small className="exchange-warning" role="alert" key={message}>{message}</small>)}
     </>}
     {entries.map((entry, i) => {
+      if (picking && !entry.name.toLowerCase().includes(query.trim().toLowerCase())) return null
       const { description, points } = itemSummary(entry)
       const included = checked(entry, i)
       const row = text?.rows[i]
@@ -95,7 +104,7 @@ function ItemReview(props: ReviewProps) {
       return <div key={key(entry, i)}>
         {!file && i === 1 && <b>Include Attached Skills</b>}
         <div className="exchange-row">
-        {(file || i > 0) && <Check label={(file ? 'Import ' : 'Include Attached Skill · ') + entry.name} checked={included}
+        {(file || i > 0) && <Check label={(picking ? 'Add ' : file ? 'Import ' : 'Include Attached Skill · ') + entry.name} checked={included}
           disabled={blocked(entry)} onChange={yes => {
             const next = new Set(excluded)
             if (yes) next.delete(key(entry, i))
@@ -113,23 +122,44 @@ function ItemReview(props: ReviewProps) {
       </div>
     })}
     {file && duplicate && <p className="exchange-warning">Matching names will create new copies. Nothing will be replaced.</p>}
-    <p>{file ? 'Totals use the current SRD.' + (kind === 'Skill' ? ' Skill cost approvals start checked.' : '') :
+    {picking && !entries.some(e=>e.name.toLowerCase().includes(query.trim().toLowerCase())) && <p>No matching {kind.toLowerCase()}s.</p>}
+    <p>{saveCopy ? 'Save a separate copy of the build and Tags. Effects, resources and Improvement marks stay on this sheet.' : file ? 'Totals use the current SRD.' + (kind === 'Skill' ? ' Skill cost approvals start checked.' : '') :
       'Only the build and Tag selections are exported. Effects, resources and Improvement marks stay on this sheet.'}</p>
     {error && <p role="alert">{error}</p>}
-    <footer><button type="button" className="secondary-button" onClick={close}>Cancel</button>
-      <button type="button" className="primary-button" disabled={invalid} onClick={confirm}>
-        {file ? 'Import ' + (chosen.length === 1 ? kind : chosen.length + ' ' + kind + 's') : title}</button></footer>
+    <footer><button type="button" className="secondary-button" disabled={busy} onClick={close}>Cancel</button>
+      <button type="button" className="primary-button" disabled={invalid || busy} onClick={confirm}>
+        {picking ? 'Add Selected (' + chosen.length + ')' : file ? 'Import ' + (chosen.length === 1 ? kind : chosen.length + ' ' + kind + 's') : title}</button></footer>
   </dialog>, document.body)
 }
 
-export function ExportEntry({ entry, skills = [] }: { entry: BuildEntry; skills?: Skill[] }) {
+export function SaveEntry({entry,skills=[]}: {entry: BuildEntry;skills?: Skill[]}) {
+  const library = useContext(EntryContext)
+  const [open,setOpen] = useState(false)
+  const [saved,setSaved] = useState<BuildEntry>()
+  if (!library) return null
+  return <div className="inline-actions">
+    <ActionButton icon="Library" showLabel label="Save to Library" onClick={()=>setOpen(true)} />
+    {saved===entry && <small role="status">Copy Saved</small>}
+    {open && <ItemReview entries={[entry,...attachedEntries(entry,skills)]} owner={entry.name} close={()=>setOpen(false)}
+      saveCopy={async chosen=>{
+        const copies=copyEntries(chosen,()=>crypto.randomUUID())
+        await library.add([...copies.skills,...copies.flaws])
+        setSaved(entry)
+      }} />}
+  </div>
+}
+
+export function ExportEntry({ entry, skills = [], button }: { entry: BuildEntry; skills?: Skill[]; button?: (open:()=>void)=>React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const kind = isSkillEntry(entry) ? 'Skill' : 'Flaw'
-  return <><ActionButton icon="Download" label={'Export ' + kind + ' · ' + entry.name} onClick={() => setOpen(true)} />
+  return <>{button ? button(()=>setOpen(true)) : <ActionButton icon="Download" label={'Export ' + kind + ' · ' + entry.name} onClick={() => setOpen(true)} />}
     {open && <ItemReview entries={[entry, ...attachedEntries(entry, skills)]} owner="MUTTS Companion" close={() => setOpen(false)} />}</>
 }
 
-export function ImportEntries({ kind, ...props }: Props & { kind: EntryKind }) {
+export function ImportEntries({ kind, panel, ...props }: Props & { kind: EntryKind; panel?: boolean }) {
+  const library = useContext(EntryContext)
+  const saved = library?.saved.filter(row=>entryKind(row.entry)===kind).map(row=>row.entry) ?? []
+  const label = kind === 'skills' ? 'Skills' : 'Flaws'
   const input = useRef<HTMLInputElement>(null)
   const [review, setReview] = useState<Review>()
   const [error, setError] = useState('')
@@ -143,12 +173,18 @@ export function ImportEntries({ kind, ...props }: Props & { kind: EntryKind }) {
     } catch (cause) { setError((cause as Error).message) }
   }
   return <>
+    {panel ? <>
+      <TransferFilePicker id="library-json" label={'Import '+label} accept=".json,application/json" disabled={!!review} onChoose={([file])=>void read(file)} />
+      <TransferFilePicker id="library-txt" label={'Import TXT '+label} accept=".txt,text/plain" disabled={!!review} onChoose={([file])=>void read(file)} />
+    </> : <>
+    {saved.length>0 && <ActionButton icon="Library" label="Add from Library" onClick={()=>setReview({fromLibrary:true,file:label,entries:saved.sort((a,b)=>a.name.localeCompare(b.name))})} />}
     <ActionButton icon="Upload" label={kind === 'skills' ? 'Import Skills' : 'Import Flaws'} onClick={() => input.current?.click()} />
     <input type="file" ref={input} hidden accept={itemAccept} onChange={event => {
       const file = event.target.files?.[0]
       event.target.value = ''
       if (file) void read(file)
     }} />
+    </>}
     {error && <span className="exchange-error" role="alert">{error} <button type="button" className="secondary-button" onClick={() => setError('')}>Dismiss</button></span>}
     {review && <ItemReview {...review} {...props} close={() => setReview(undefined)} />}
   </>

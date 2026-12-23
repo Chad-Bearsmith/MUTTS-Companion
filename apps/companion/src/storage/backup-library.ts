@@ -6,9 +6,11 @@ import type { EnvironmentalZone } from '../library/environment'
 import type { BackupCharacter, BackupZone } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import { CharacterChangedError } from './characters'
-import { characterStore, zoneStore, folderStore, transactStores } from './database'
+import { entryKind, entryRecord, refreshEntry, type SavedEntry } from '../domain/saved-entries'
+import { entryStore, characterStore, zoneStore, folderStore, transactStores } from './database'
 
 interface BackupLibrary {
+  saved: SavedEntry[]
   zones: EnvironmentalZone[]
   characters: Character[]
   folders: LibraryFolder[]
@@ -17,18 +19,19 @@ interface BackupLibrary {
 function readLibrary(transaction: IDBTransaction, ready: (library: BackupLibrary) => void) {
   const characters = transaction.objectStore(characterStore).getAll()
   const zones = transaction.objectStore(zoneStore).getAll()
+  const saved = transaction.objectStore(entryStore).getAll()
   const folders = transaction.objectStore(folderStore).getAll()
   // Requests in an IndexedDB transaction finish in submission order.
-  folders.onsuccess = () => ready({ zones:zones.result, characters: (characters.result as Character[]).map(refreshOfficialRules), folders: folders.result })
+  folders.onsuccess = () => ready({ saved:saved.result.map(refreshEntry), zones:zones.result, characters: (characters.result as Character[]).map(refreshOfficialRules), folders: folders.result })
 }
 
 export function readBackupLibrary(): Promise<BackupLibrary> {
-  return transactStores([characterStore, zoneStore, folderStore], 'readonly', readLibrary)
+  return transactStores([characterStore, zoneStore, folderStore, entryStore], 'readonly', readLibrary)
 }
 
 export interface RestoreEntry {
-  character: BackupCharacter | BackupZone
-  existing?: Character | EnvironmentalZone
+  character: BackupCharacter | BackupZone | SavedEntry
+  existing?: Character | EnvironmentalZone | SavedEntry
   replace?: boolean
   copyName?: string
 }
@@ -54,10 +57,10 @@ function mergeFolders(current: LibraryFolder[], incoming: readonly LibraryFolder
 }
 
 export function restoreBackup(entries: readonly RestoreEntry[], folders: readonly LibraryFolder[] = []):
-  Promise<{ records: Character[]; zones: EnvironmentalZone[]; folders: LibraryFolder[] }> {
-  return transactStores([characterStore, zoneStore, folderStore], 'readwrite', (transaction, done, abort) => {
-    readLibrary(transaction, ({ characters, zones, folders: savedFolders }) => {
-      const current = new Map([...characters, ...zones].map((character) => [character.id, character]))
+  Promise<{ saved: SavedEntry[]; records: Character[]; zones: EnvironmentalZone[]; folders: LibraryFolder[] }> {
+  return transactStores([characterStore, zoneStore, folderStore, entryStore], 'readwrite', (transaction, done, abort) => {
+    readLibrary(transaction, ({ characters, zones, saved, folders: savedFolders }) => {
+      const current = new Map([...characters, ...zones, ...saved].map((character) => [character.id, character]))
       // Compare the entire preview before scheduling any writes.
       for (const entry of entries) {
         if (current.get(entry.character.id)?.revision !== entry.existing?.revision) {
@@ -72,10 +75,34 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
         const folderRecords = transaction.objectStore(folderStore)
         for (const folder of additions) folderRecords.add(folder)
         for (const folder of [...savedFolders, ...additions]) reserved.add(folder.id)
+        const restoredEntries: SavedEntry[] = []
+        const ids = new Map<string,string>()
+        for (const {character, existing, replace} of entries) {
+          if ('entry' in character && ((existing && !replace) || savedFolders.some(f => f.id === character.id)))
+            ids.set(character.id, crypto.randomUUID())
+        }
         const restored: Character[] = []
         const restoredZones: EnvironmentalZone[] = []
         const store = transaction.objectStore(characterStore)
         for (const { character, existing, replace, copyName } of entries) {
+          if (existing && replace && ('entry' in character || 'entry' in existing) &&
+              (!('entry' in character && 'entry' in existing) || entryKind(character.entry) !== entryKind(existing.entry)))
+            throw new Error('Incompatible library entries.')
+          if ('entry' in character) {
+            const {entry,placement} = structuredClone(character)
+            entry.id = ids.get(entry.id) ?? entry.id
+            if (existing && !replace) entry.name = copyName?.trim() || entry.name
+            for (const tag of entry.tags) {
+              if (tag.reference?.definitionId !== 'reward-unique.attached-to-x') continue
+              const binding = tag.variables.find(v => v.name === 'X')
+              if (binding) binding.value = ids.get(binding.value) ?? binding.value
+            }
+            if (placement?.folderId) placement.folderId = remap.get(placement.folderId) ?? placement.folderId
+            const row = refreshEntry(entryRecord({entry,placement}, existing && replace ? existing.revision+1 : 1))
+            transaction.objectStore(entryStore).put(row)
+            restoredEntries.push(row)
+            continue
+          }
           if ('coverage' in character) {
             const folder = character.placement?.folderId
             const placement = character.placement && {...character.placement, folderId:folder ? remap.get(folder) ?? folder : null}
@@ -108,7 +135,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
             restored.push(record)
           }
         }
-        done({ records: restored, zones: restoredZones, folders: [...savedFolders, ...additions] })
+        done({ saved: restoredEntries, records: restored, zones: restoredZones, folders: [...savedFolders, ...additions] })
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Could not restore the backup.'))
       }

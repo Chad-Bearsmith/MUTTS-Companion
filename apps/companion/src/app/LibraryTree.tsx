@@ -1,3 +1,4 @@
+import { entryDetails } from '../domain/saved-entries'
 import { LibraryCreateForm } from './LibraryCreateForm'
 import { ActionButton } from './ActionButton'
 import { SheetThumbnail } from './SheetThumbnail'
@@ -259,7 +260,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
       {prompt.action === 'rename' ? <label>Folder Name
         <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       </label> : <p>{prompt.action === 'keep' ? `Delete ${prompt.node?.name} and move its contents up one level?`
-        : `Permanently delete ${prompt.node?.name}, ${subtreeSheets} ${subtreeSheets === 1 ? 'sheet' : 'sheets'}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`}</p>}
+        : `Permanently delete ${prompt.node?.name}, ${subtreeSheets} ${noun.toLowerCase() + (subtreeSheets === 1 ? '' : 's')}, and ${subtreeFolders} ${subtreeFolders === 1 ? 'subfolder' : 'subfolders'}?`}</p>}
       {prompt.action === 'delete' && subtree.some(node => {
         const record = sheetById.get(node.id)
         return record && 'active' in record && record.active
@@ -283,6 +284,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
       const isFolder = kind === 'folder'
       const expanded = open.includes(id)
       const sheet = sheetById.get(id)
+      const saved = sheet && 'entry' in sheet ? sheet.entry : undefined
       const zone = sheet && 'coverage' in sheet ? sheet : undefined
       const build = sheet && 'sheet' in sheet ? sheet.sheet : undefined
       const skillCount = build?.skills.length ?? 0
@@ -305,10 +307,10 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
           {isFolder ? <button type="button" className="library-item folder-record" aria-label={name} aria-description={`${folderSizes.get(id) ?? 0} items`} aria-expanded={expanded} onClick={() => toggleFolder(id)}><span className="folder-icon"><SheetIcon name="Folder" /></span><b>{name}</b>
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
-            : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={zone ? '#/library/environment/' + id : '#/character/' + id}>
+            : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={saved ? '#/library/' + tab + '/' + id : zone ? '#/library/environment/' + id : '#/character/' + id}>
               <SheetThumbnail art={zone?.art ?? build?.art} name={name} />
               <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
-                {zone ? [zone.coverage.length ? (zone.coverage.length === 1 ? 'Combat Zone ' : 'Combat Zones ') + zone.coverage.join(', ') : 'No Coverage', zone.active && 'In Local Encounter'].filter(Boolean).join(' · ') :
+                {saved ? entryDetails(saved) : zone ? [zone.coverage.length ? (zone.coverage.length === 1 ? 'Combat Zone ' : 'Combat Zones ') + zone.coverage.join(', ') : 'No Coverage', zone.active && 'In Local Encounter'].filter(Boolean).join(' · ') :
                   <>{skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</>}</small></span>
             </a>}
           {browsing && <button type="button" className="secondary-button library-kebab" aria-label={`Actions for ${name}`}
@@ -345,14 +347,16 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
   }
 
   const hasSheets = nodes.some(node => node.kind === 'sheet')
-const hasEntries = nodes.length > 0
-const firstSheet = !hasEntries && !prompt && !draft
+  const hasEntries = nodes.length > 0
+  const noun = tab === 'skills' || tab === 'flaws' ? sheetLabel : 'Sheet'
+  const find = 'Find a ' + noun.toLowerCase()
+  const firstSheet = !hasEntries && !prompt && !draft
   const sheetForm = <section className="library-create" id="create-sheet" aria-label={`New ${sheetLabel}`} inert={locked}>
     <LibraryCreateForm label={sheetLabel} onSave={onCreateSheet} onCancel={firstSheet ? undefined : cancelPrompt} />
   </section>
   return <>{firstSheet && sheetForm}
   <section className="library" aria-label="Your Library" inert={locked}>
-    <header className="collection-head"><h2>{draft ? 'Organize Sheets' : 'Saved Sheets'}</h2>
+    <header className="collection-head"><h2>{draft ? 'Organize' : 'Saved'} {noun}s</h2>
     <div className="inline-actions library-toolbar">
       {!draft && !firstSheet && <button type="button" className="primary-button icon-button"
         aria-controls="create-sheet" aria-expanded={prompt?.action === 'sheet'} disabled={busy}
@@ -373,7 +377,7 @@ const firstSheet = !hasEntries && !prompt && !draft
     </header>
     {prompt?.action === 'sheet' && sheetForm}
     {prompt && !prompt.node && renderPrompt()}
-    {!draft && hasSheets && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">Find a sheet</span><input type="search" placeholder="Find a sheet" value={search}
+    {!draft && hasSheets && <label className="collection-search"><SheetIcon name="Search" /><span className="visually-hidden">{find}</span><input type="search" placeholder={find} value={search}
       onChange={event => { setSearch(event.target.value); setMenu(null); setPrompt(null) }} /></label>}
     <div className="library-outline">
       {draft && <>
@@ -382,8 +386,8 @@ const firstSheet = !hasEntries && !prompt && !draft
         </p>
         <p className="visually-hidden" role="status">{selection ? `Selected ${nodes.find(({ id }) => id === selection)?.name}` : ''}</p>
       </>}
-      {query && !matching.length ? <p className="empty-state">No matching sheets.</p> : nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
-        <p className="empty-state">No saved sheets yet.</p>}
+      {query && !matching.length ? <p className="empty-state">No matching {noun.toLowerCase()}s.</p> : nodes.length ? <ul className="library-tree">{renderRows(null)}</ul> :
+        <p className="empty-state">No saved {noun.toLowerCase()}s yet.</p>}
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
   </section></>

@@ -1,5 +1,6 @@
 // Portable build definitions only. A copy is not a Wealth & Rewards transfer.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
+import { parseBackupData } from '../domain/backup.ts'
 import { emptySheet } from '../domain/sheet.ts'
 import type { Skill, Flaw, ManualTag } from '../domain/sheet.ts'
 import { hasShape, isCharacterSheet } from '../domain/sheet-validation.ts'
@@ -84,6 +85,12 @@ export function importItems(entries: readonly BuildEntry[], nextId?: () => strin
 export function parseItems(text: string, kind?: EntryKind): BuildEntry[] {
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new Error('Choose a valid MUTTS Item JSON file.') }
+  // The Items directory can read the standalone entries of a full library too.
+  if (data && typeof data === 'object' && 'format' in data && data.format === 'mutts-companion-backup') {
+    const entries = parseBackupData(data).savedEntries
+    if (!entries?.length) throw new Error('No standalone Skills or Flaws in this library.')
+    data = itemFile(entries.map(row => row.entry))
+  }
   if (!hasShape(data, ['format', 'schemaVersion', 'skills', 'flaws']) || data.format !== format || data.schemaVersion !== 1)
     throw new Error('Choose a MUTTS Skill or Flaw export (version 1).')
   const sheet = prepareFile(validate(data.skills, data.flaws), true)

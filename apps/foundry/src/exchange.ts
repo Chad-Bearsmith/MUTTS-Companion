@@ -192,6 +192,7 @@ function previewZone(record: BackupZone) {
 export function previewSheet(text: string) {
   const backup = readSheetBackup(text, () => crypto.randomUUID())
   const zones = backup.environmentalZones ?? []
+  if (backup.savedEntries?.length) throw new Error('Use Import Companion Library for sheets and the Items directory for saved Skills and Flaws.')
   if (zones.length === 1 && !backup.characters.length && !backup.folders?.length && !zones[0].placement)
     return previewZone(zones[0])
   if (zones.length) throw new Error('Choose a single sheet or use Import Companion Library.')
@@ -201,7 +202,8 @@ export function previewSheet(text: string) {
 export function previewLibrary(text: string) {
   const backup = readSheetBackup(text, () => crypto.randomUUID())
   if (backup.folders?.some(folder => folder.type)) throw new Error('Custom sheet types are not supported.')
-  return { sheets: backup.characters.map(previewRecord), zones:(backup.environmentalZones ?? []).map(previewZone), folders:backup.folders ?? [] }
+  return { sheets: backup.characters.map(previewRecord), zones:(backup.environmentalZones ?? []).map(previewZone), folders:(backup.folders ?? []).filter(f => f.tab !== 'skills' && f.tab !== 'flaws'),
+    ...(backup.savedEntries?.length && {savedCount:backup.savedEntries.length}) }
 }
 
 function previewRecord(record: BackupCharacter) {

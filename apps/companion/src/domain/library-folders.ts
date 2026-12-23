@@ -1,3 +1,4 @@
+import {entryKind, type SavedEntry} from './saved-entries.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder, LibraryPlacement } from '@mutts/core/domain/library-folders'
@@ -11,9 +12,9 @@ export interface LibraryNode extends LibraryPlacement {
 
 export type DropPosition = 'before' | 'after' | 'inside'
 
-export type LibraryRecord = Character | import('../library/environment').EnvironmentalZone
+export type LibraryRecord = Character | SavedEntry | import('../library/environment').EnvironmentalZone
 export function libraryTab(record: LibraryRecord) {
-  return 'coverage' in record ? 'environment' : sheetTypeKey(record.sheet?.sheetType)
+  return 'entry' in record ? entryKind(record.entry) : 'coverage' in record ? 'environment' : sheetTypeKey(record.sheet?.sheetType)
 }
 
 export function libraryNodes(folders: readonly LibraryFolder[], sheets: readonly LibraryRecord[], tab: string): LibraryNode[] {

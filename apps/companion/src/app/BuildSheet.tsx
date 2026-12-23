@@ -1,4 +1,4 @@
-import { ExportEntry, ImportEntries } from './ItemExchange'
+import { ExportEntry, ImportEntries, SaveEntry } from './ItemExchange'
 import { ActionButton } from './ActionButton'
 import { SheetIcon } from './SheetIcon'
 import { confirmAction } from './confirm-action'
@@ -249,7 +249,8 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? This also removes its Skills, Flaws, art, and settings from the character.`)
 }
 
-function SkillFields({ skill, siblings, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+function SkillFields({ standalone, skill, siblings, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+  standalone?: boolean
   siblings: Skill[]
   skill: Skill
   focused: boolean
@@ -336,16 +337,17 @@ function SkillFields({ skill, siblings, sheet, focused, functions, subordinate, 
         </>} />
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
+        {!standalone && <SaveEntry entry={skill} skills={siblings} />}
         {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>}
       </div>
     </Container>
-    <div className="remove-entry exchange-tools"><ExportEntry entry={skill} skills={siblings} />
-    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} onClick={onRemove} /></div></>
+    {!standalone && <div className="remove-entry exchange-tools"><ExportEntry entry={skill} skills={siblings} />
+    <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} onClick={onRemove} /></div>}</>
   )
 }
 
-function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
-  focused: boolean; flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
+function FlawFields({ standalone, flaw, sheet, focused, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
+  standalone?: boolean; focused: boolean; flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
 }) {
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
@@ -395,12 +397,13 @@ function FlawFields({ flaw, sheet, focused, onChange, onRemove, draftEvents, ent
           {draw('description')}{draw('tags')}{draw('review')}
         </>} />
         {entryFields}
+        {!standalone && <SaveEntry entry={flaw} />}
       </div>
     </Container>
-    <div className="remove-entry exchange-tools"><ExportEntry entry={flaw} />
+    {!standalone && <div className="remove-entry exchange-tools"><ExportEntry entry={flaw} />
     <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} onClick={async () => {
       if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet?`)) onRemove()
-    }} /></div></div>
+    }} /></div>}</div>
   )
 }
 
@@ -436,11 +439,12 @@ function BuildDescription({ value, onChange }: { value: string; onChange: (text:
   </details>
 }
 
-export function BuildSheet({ character, independentId, path, entryId, onIdentity, onFinish, onSave, onReload, onNavigate, onDirtyChange, enemyAction, flushBuildRef, doneHref }: {
+export function BuildSheet({ libraryEntry, character, independentId, path, entryId, onIdentity, onFinish, onSave, onReload, onNavigate, onDirtyChange, enemyAction, flushBuildRef, doneHref }: {
   flushBuildRef: RefObject<null | ((leaving?: boolean) => Promise<boolean>)>
   doneHref: string
   character: Character
   independentId?: string
+  libraryEntry?: boolean
   path?: string
   entryId?: string
   enemyAction?: ReactNode
@@ -546,7 +550,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
   function reportSaveError(failure: unknown, fallback: string) {
     if (failure instanceof CharacterChangedError) {
       setConflict(true)
-      setError('This character changed in another tab. Your edits are still here. Reload the saved sheet to use the latest version.')
+      setError(libraryEntry ? 'This entry changed in another tab. Reload the saved entry to review the latest changes.' : 'This character changed in another tab. Your edits are still here. Reload the saved sheet to use the latest version.')
     } else if (failure instanceof SheetValidationError) {
       setError(failure.message)
     } else {
@@ -758,10 +762,10 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
       {fields}
       {names.sort((focusedKind ? skills.filter(entry => entry.id === entryId) : visibleSkills).filter(contains)).map((skill) => (
         <div key={skill.id} className="build-entry">
-          {!enemy && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
+          {!enemy && !libraryEntry && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
             blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
-        <SkillFields skill={skill} siblings={skills} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
-          editIndependent={id => onNavigate(path + '/independent/' + id + '/build')}
+        <SkillFields standalone={libraryEntry && !entity} skill={skill} siblings={skills} sheet={sheet} focused={Boolean(focusedKind)} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
+          editIndependent={id => onNavigate(libraryEntry ? path + '/independent' : path + '/independent/' + id + '/build')}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}
           onRemove={async () => {
@@ -780,7 +784,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
       {ledgerHead(title, headingId, 'flaws', listKey)}
       {fields}
       {names.sort((focusedKind ? flaws.filter(entry => entry.id === entryId) : visibleFlaws).filter(contains)).map((flaw) => (
-        <FlawFields key={flaw.id} flaw={flaw} sheet={sheet} focused={Boolean(focusedKind)} draftEvents={names.events(flaw)}
+        <FlawFields standalone={libraryEntry && !entity} key={flaw.id} flaw={flaw} sheet={sheet} focused={Boolean(focusedKind)} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
           onRemove={() => {
             focusAfterRemoval(names.sort(visibleFlaws.filter(contains)), flaw.id, 'flaw', headingId)
@@ -812,7 +816,7 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
       }
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView sections={focusedKind ? [focusedKind, 'cleanup'] :
+        <SheetLayoutView sections={libraryEntry ? (focusedKind ? [focusedKind] : ['character:profile', 'art', ledger]) : focusedKind ? [focusedKind, 'cleanup'] :
           ['character:profile', 'enemy', 'art', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
         cleanup: !enemy && (!independent || marks.length > 0) && <><section className="panel sheet-fields" aria-labelledby="build-session">
           <header className="ledger-head"><h2 id="build-session">Improvements</h2>
@@ -918,16 +922,16 @@ export function BuildSheet({ character, independentId, path, entryId, onIdentity
         </section>,
         }} />
       </fieldset>
-      {(entryId || error) && <div className="backup-actions build-savebar">
+      {(libraryEntry || entryId || error) && <div className="backup-actions build-savebar">
         {error && <p role="alert" className="notice">{error}</p>}
-        {conflict && <button type="button" className="secondary-button" onClick={reloadSaved}>Reload Saved Sheet</button>}
+        {conflict && <button type="button" className="secondary-button" onClick={reloadSaved}>{libraryEntry ? 'Reload Saved Entry' : 'Reload Saved Sheet'}</button>}
         {error && !conflict && <button type="button" className="secondary-button" onClick={() => void flushBuildRef.current?.(true)}>Retry</button>}
-        {entryId && <button type="button" className="secondary-button" onClick={() => onNavigate(doneHref)}>Done</button>}
+        {(libraryEntry || entryId) && <button type="button" className="secondary-button" onClick={() => onNavigate(doneHref)}>Done</button>}
       </div>}
     </form>
     </TagLibrariesContext.Provider>
   )
-  const content = !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
+  const content = libraryEntry || !path ? editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
     onIdentity={editIdentity} enemyAction={enemyAction} onEndScene={finish} beforeReview={beforeReview}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{editor}</PlaySheet></div>

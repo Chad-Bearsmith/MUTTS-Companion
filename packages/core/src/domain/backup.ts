@@ -6,7 +6,7 @@ import { emptyPlay } from './play.ts'
 import type { Effect, PlayState } from './play.ts'
 import { isEffect, isPlayState } from './play-validation.ts'
 import { emptySheet, packLockKey, sheetPackLocks } from './sheet.ts'
-import type { CharacterSheet, PackLock } from './sheet.ts'
+import type { CharacterSheet, PackLock, Skill, Flaw } from './sheet.ts'
 import { containsOnly, hasShape, isCharacterArt, isCharacterSheet, isId, isObject, isPackLock, isSelectedPackList, isSheetType, uuid } from './sheet-validation.ts'
 import { ContentPackError, validateContentPack, versionKey } from '../library/content-pack.ts'
 import type { ContentPack } from '../library/content-pack.ts'
@@ -49,9 +49,22 @@ function isBackupZone(value: unknown, version: number): value is BackupZone {
     (value.placement === undefined || (hasShape(value.placement, ['folderId', 'order']) && validPlacement(value.placement)))
 }
 
+export interface BackupEntry {
+  entry: Skill | Flaw
+  placement?: LibraryPlacement
+}
+
+function isBackupEntry(value: unknown): value is BackupEntry {
+  if (!isObject(value) || !containsOnly(value, ['entry', 'placement']) || !isObject(value.entry)) return false
+  const key = 'function' in value.entry ? 'skills' : 'flaws'
+  return isCharacterSheet({ ...emptySheet(), [key]: [value.entry] }) &&
+    (value.placement === undefined || (hasShape(value.placement, ['folderId', 'order']) && validPlacement(value.placement)))
+}
+
 export interface CharacterBackup {
   format: typeof format
-  schemaVersion: 19 | 20 | 21 | 22
+  schemaVersion: 19 | 20 | 21 | 22 | 23
+  savedEntries?: BackupEntry[]
   environmentalZones?: BackupZone[]
   exportedAt: string
   characters: BackupCharacter[]
@@ -121,15 +134,19 @@ function validPlacement(value: Record<string, unknown>): value is Record<string,
     Number.isSafeInteger(value.order) && value.order >= 0
 }
 
-function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean, advanced: boolean, zones?: BackupZone[]): LibraryFolder[] {
+function readFolders(value: unknown, characters: BackupCharacter[], calculated: boolean, advanced: boolean, zones?: BackupZone[], entries?: BackupEntry[]): LibraryFolder[] {
   if (!Array.isArray(value)) throw new BackupError('The folder list is invalid.')
   const ids = new Set([...characters, ...(zones ?? [])].map(({ id }) => id))
+  for (const { entry } of entries ?? []) {
+    if (ids.has(entry.id)) throw new BackupError('The library contains duplicate IDs.')
+    ids.add(entry.id)
+  }
   const folders: LibraryFolder[] = value.map((entry: unknown) => {
     const fields = ['id', 'name', 'tab', 'folderId', 'order']
     if (isObject(entry) && Object.hasOwn(entry, 'type')) fields.push('type')
     if (!hasShape(entry, fields) || !isId(entry.id) || ids.has(entry.id) || typeof entry.name !== 'string' ||
       !entry.name.trim() || entry.name.length > 100 || typeof entry.tab !== 'string' || !validPlacement(entry) ||
-      (entry.tab === 'character' || entry.tab === 'enemy' || (zones && entry.tab === 'environment') ? Object.hasOwn(entry, 'type') :
+      (entry.tab === 'character' || entry.tab === 'enemy' || (zones && entry.tab === 'environment') || (entries && (entry.tab === 'skills' || entry.tab === 'flaws')) ? Object.hasOwn(entry, 'type') :
         !isSheetType(entry.type, calculated, advanced) || typeof entry.type !== 'object' || sheetTypeKey(entry.type) !== entry.tab)) {
       throw new BackupError('The backup contains an invalid or duplicate folder.')
     }
@@ -162,14 +179,21 @@ function readFolders(value: unknown, characters: BackupCharacter[], calculated: 
     const folder = zone.placement?.folderId
     if (folder && byId.get(folder)?.tab !== 'environment') throw new BackupError('An Environmental Zone references an invalid folder.')
   }
+  for (const {entry, placement} of entries ?? []) {
+    const folder = placement?.folderId
+    if (folder && byId.get(folder)?.tab !== ('function' in entry ? 'skills' : 'flaws'))
+      throw new BackupError('A saved Skill or Flaw references an invalid folder.')
+  }
   return folders
 }
 
-export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[], zones: readonly BackupZone[] = []): CharacterBackup {
-  const withZones = zones.length > 0 || folders?.some(folder => folder.tab === 'environment')
+export function createBackup(characters: readonly Character[], contentPacks?: ContentPack[], folders?: LibraryFolder[], zones: readonly BackupZone[] = [], entries: readonly BackupEntry[] = []): CharacterBackup {
+  const withEntries = entries.length > 0 || folders?.some(folder => folder.tab === 'skills' || folder.tab === 'flaws')
+  const withZones = withEntries || zones.length > 0 || folders?.some(folder => folder.tab === 'environment')
   return {
     format,
-    schemaVersion: withZones ? zoneVersion(zones) : backupVersion(characters),
+    ...(withEntries && {savedEntries: entries.map(({entry, placement}) => ({entry, ...(folders && placement && {placement})}))}),
+    schemaVersion: withEntries ? 23 : withZones ? zoneVersion(zones) : backupVersion(characters),
     ...(withZones && { folders: folders ?? [], environmentalZones: zones.map(({id,name,art,coverage,interactible,effects,placement}) =>
       ({id,name,...(art !== undefined && {art}),coverage,interactible,effects,...(folders && placement && {placement})})) }),
     exportedAt: new Date().toISOString(),
@@ -206,10 +230,11 @@ export function parseBackupData(value: unknown): CharacterBackup {
     throw new BackupError('Choose a MUTTS Companion backup file.')
   }
   const version = value.schemaVersion
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 22) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > 23) {
     throw new BackupError('This backup uses an unsupported format version.')
   }
   const fields = ['format', 'schemaVersion', 'exportedAt', 'characters']
+  if (version >= 23) fields.push('savedEntries')
   if (version >= 21) fields.push('environmentalZones')
   if (version >= 7) fields.push('contentPacks')
   if (version >= 14) fields.push('folders')
@@ -248,8 +273,12 @@ export function parseBackupData(value: unknown): CharacterBackup {
     new Set([...zones, ...characters].map(row => row.id)).size !== zones.length + characters.length))
     throw new BackupError('The Environmental Zone library is invalid or contains duplicate IDs.')
   const environmentalZones: BackupZone[] | undefined = Array.isArray(zones) ? zones : undefined
-  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18, environmentalZones)
-  return { format, schemaVersion: environmentalZones ? zoneVersion(environmentalZones) : backupVersion(characters), ...(environmentalZones && {environmentalZones}), exportedAt: value.exportedAt, characters,
+  const entries = value.savedEntries
+  if (version >= 23 && (!Array.isArray(entries) || !entries.every(isBackupEntry)))
+    throw new BackupError('The backup contains invalid saved Skills or Flaws.')
+  const savedEntries: BackupEntry[] | undefined = Array.isArray(entries) ? entries : undefined
+  const folders = value.folders === undefined ? undefined : readFolders(value.folders, characters, version >= 17, version >= 18, environmentalZones, savedEntries)
+  return { format, ...(savedEntries && {savedEntries}), schemaVersion: savedEntries ? 23 : environmentalZones ? zoneVersion(environmentalZones) : backupVersion(characters), ...(environmentalZones && {environmentalZones}), exportedAt: value.exportedAt, characters,
     ...(folders && { folders }),
     ...(contentPacks?.length ? { contentPacks } : {}),
   }

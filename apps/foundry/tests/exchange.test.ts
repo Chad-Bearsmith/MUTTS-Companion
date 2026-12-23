@@ -5,6 +5,7 @@ import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { skillCost } from '@mutts/core/library/build-cost'
+import { parseItems } from '@mutts/core/library/item-exchange'
 import { refreshOfficialRules } from '../../companion/src/library/current-rules.ts'
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { corePin } from '@mutts/core/library/official-rules'
@@ -289,4 +290,20 @@ test('Item exchange creates an independent copy with no session, effects, Foundr
   assert.equal(restored.play.independent.length, 0)
   assert.deepEqual(restored.sheet.skills, [copy])
   assert.equal(restored.sheet.flaws.length, 0)
+})
+
+test('Full libraries separate standalone Skills and Flaws from Actors and validate folder ownership', () => {
+  const skill = {id:crypto.randomUUID(), name:'Ember', function:'Action' as const, description:'', tags:[], total:null, buildPoints:50}
+  const flaw = {id:crypto.randomUUID(), name:'Pride', description:'', tags:[], flawPoints:null, magnitude:null, bane:null}
+  const folder = {id:crypto.randomUUID(), name:'Magic', tab:'skills', order:0, folderId:null}
+  const saved = {entry:skill,placement:{folderId:folder.id,order:0}}
+  const backup = createBackup([],undefined,[folder],[],[saved,{entry:flaw}])
+  const text = JSON.stringify(backup)
+  assert.equal(backup.schemaVersion,23)
+  assert.deepEqual(previewLibrary(text),{sheets:[],zones:[],folders:[],savedCount:2})
+  assert.deepEqual(parseItems(text).map(e=>e.name),['Ember','Pride'])
+  assert.deepEqual(parseItems(text,'flaws').map(e=>e.name),['Pride'])
+  assert.throws(()=>parseItems(JSON.stringify({...backup,folders:[{...folder,tab:'flaws'}]})),/folder/)
+  assert.throws(()=>previewLibrary(JSON.stringify({...backup,savedEntries:[saved,saved]})),/duplicate IDs/)
+  assert.throws(()=>previewLibrary(JSON.stringify({...backup,savedEntries:[{entry:{...skill,buildPoints:'invalid'}}]})),/invalid saved/)
 })

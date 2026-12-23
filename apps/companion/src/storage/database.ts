@@ -3,7 +3,8 @@ export const folderStore = 'library-folders'
 export const combatStore = 'combat-enemies'
 export const zoneStore = 'environmental-zones'
 export const transferStore = 'transfer-consent'
-const databaseVersion = 7
+export const entryStore = 'saved-entries'
+const databaseVersion = 8
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -14,6 +15,7 @@ function openDatabase(): Promise<IDBDatabase> {
         request.transaction?.abort()
         return
       }
+      if (event.oldVersion < 8) request.result.createObjectStore(entryStore, { keyPath: 'id' })
       if (event.oldVersion < 7) request.result.createObjectStore(transferStore)
       if (event.oldVersion < 6) request.result.createObjectStore(zoneStore, { keyPath: 'id' })
       if (event.oldVersion < 1) request.result.createObjectStore(characterStore, { keyPath: 'id' })

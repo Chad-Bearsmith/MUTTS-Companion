@@ -1,3 +1,8 @@
+import { EntryContext } from './entry-context'
+import { EntryActions, EntryFiles } from './EntryLibrary'
+import { entryKind, editorRecord, newEntry, type SavedEntry } from '../domain/saved-entries'
+import { addEntries, changeEntry, listEntries } from '../storage/saved-entries'
+import { copyEntries, type BuildEntry, type EntryKind } from '@mutts/core/library/item-exchange'
 import { flushSync } from 'react-dom'
 import { saveTransfer } from '../storage/transfer'
 import type { SheetIdentity } from '../storage/characters'
@@ -41,6 +46,7 @@ function navigate(hash: string) {
 
 export function App() {
   const [characters, setCharacters] = useState<Character[] | null>(null)
+  const [savedEntries, setSavedEntries] = useState<SavedEntry[]>([])
   const [zones, setZones] = useState<EnvironmentalZone[]>([])
   const [folders, setFolders] = useState<LibraryFolder[]>([])
   const [organizing, setOrganizing] = useState(false)
@@ -76,6 +82,12 @@ export function App() {
   const systemPage = systemPages.find(({ href }) => href === pageHash)?.href
   const hash = currentRoute.lookupFrom?.hash ?? currentRoute.hash
   const combatList = hash === combatHref
+  const entryRoute = hash.match(/^#\/library\/(skills|flaws)(?:\/([^/]+)(\/independent)?)?$/)
+  const kind = entryRoute?.[1] as EntryKind | undefined
+  const savedId = entryRoute?.[2]
+  const entryPage = '#/library/' + kind
+  const saved = savedId && savedEntries.find(row=>row.id===savedId && entryKind(row.entry)===kind)
+  const editingChildren = !!entryRoute?.[3]
   const zoneLibrary = hash === zoneLibraryHref
   const zoneSheet = hash.startsWith(zoneLibraryHref + '/')
   const combatSheet = hash.startsWith(combatHref + '/')
@@ -85,11 +97,11 @@ export function App() {
   const isIndependentRoute = route === 'independent'
   const entryId = isIndependentRoute ? independentEntry : independentId
   const editing = isIndependentRoute ? independentMode === 'build' : route === 'build'
-  const libraryKey = zoneLibrary ? 'environment' : [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character'
+  const libraryKey = kind ?? (zoneLibrary ? 'environment' : [...types].find(([, type]) => libraryHref(type) === hash)?.[0] ?? 'character')
   const libraryType = combatList || combatSheet ? 'enemy' : types.get(libraryKey)
-  const sheetHref = activeId || zoneLibrary || zoneSheet || (currentRoute.lookupFrom && !combatList && !combatSheet)
+  const sheetHref = kind ? entryPage : activeId || zoneLibrary || zoneSheet || (currentRoute.lookupFrom && !combatList && !combatSheet)
     ? hash : libraryHref(libraryType)
-  const libraryName = zoneLibrary ? 'Environmental Zone' : sheetTypeName(libraryType)
+  const libraryName = kind ? (kind==='skills'?'Skill':'Flaw') : zoneLibrary ? 'Environmental Zone' : sheetTypeName(libraryType)
   const active = characters?.find((character) => character.id === activeId)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === independentId && skill.function === 'Independent',
@@ -110,8 +122,8 @@ export function App() {
 
   useEffect(() => {
     let disposed = false
-    Promise.all([listCharacters(), listFolders(), listZones()]).then(
-      ([records, folders, savedZones]) => { if (!disposed) { setCharacters(records); setFolders(folders); setZones(savedZones) } },
+    Promise.all([listCharacters(), listFolders(), listZones(), listEntries()]).then(
+      ([records, folders, savedZones, savedRows]) => { if (!disposed) { setCharacters(records); setFolders(folders); setZones(savedZones); setSavedEntries(savedRows) } },
       () => { if (!disposed) setLoadError(true) },
     )
     return () => { disposed = true }
@@ -121,8 +133,8 @@ export function App() {
     let mounted = true
     async function refresh() {
       try {
-        const [records, groups] = await Promise.all([listZones(), listFolders()])
-        if (mounted) {setZones(records); setFolders(groups)}
+        const [records, groups, rows] = await Promise.all([listZones(), listFolders(), listEntries()])
+        if (mounted) {setZones(records); setFolders(groups); setSavedEntries(rows)}
       } catch { if (mounted) setLoadError(true) }
     }
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('mutts-combat') : null
@@ -166,10 +178,43 @@ export function App() {
     } finally {setZones(await listZones())}
   }
 
+  async function addSaved(entries: BuildEntry[]) {
+    const rows = await changeLibrary(()=>addEntries(entries))
+    setSavedEntries(current=>[...new Map([...current,...rows].map(row=>[row.id,row])).values()])
+  }
+
+  async function entryAction(row: SavedEntry, action: 'duplicate' | 'delete') {
+    if (action==='duplicate') {
+      const copy = copyEntries([row.entry],()=>crypto.randomUUID())[entryKind(row.entry)][0]
+      copy.name += ' (copy)'
+      await addSaved([copy])
+      navigate(entryPage+'/'+copy.id)
+    } else {
+      await changeLibrary(()=>changeEntry(row.id,row.revision))
+      setSavedEntries(current=>current.filter(r=>r.id!==row.id))
+      if (savedId) navigate(entryPage)
+    }
+  }
+
+  async function saveEntry(base: Character, _name: string, sheet: CharacterSheet) {
+    const entry = sheet.skills[0] ?? sheet.flaws[0]
+    if (!entry) throw new Error('Missing Skill or Flaw.')
+    const next = await trackSave(()=>changeEntry(base.id,base.revision,entry))
+    if (!next) throw new Error('Could not save the entry.')
+    setSavedEntries(current=>current.map(row=>row.id===next.id?next:row))
+    return editorRecord(next)
+  }
+
   async function add(name: string) {
     if (organizing || libraryWrite) return
     setLibraryWrite('create')
     try {
+      if (kind) {
+        const entry = newEntry(kind,name)
+        await addSaved([entry])
+        navigate(entryPage+'/'+entry.id)
+        return
+      }
       if (zoneLibrary) {
         await addZone(newZone(name))
         return
@@ -199,10 +244,11 @@ export function App() {
     } catch (error) {
       if (error instanceof CharacterChangedError) {
         try {
-          const [records, folders, savedZones] = await Promise.all([listCharacters(), listFolders(), listZones()])
+          const [records, folders, savedZones, savedRows] = await Promise.all([listCharacters(), listFolders(), listZones(), listEntries()])
           setCharacters(records)
           setFolders(folders)
           setZones(savedZones)
+          setSavedEntries(savedRows)
         } catch {
           // Preserve the current view if refreshing the library fails.
         }
@@ -254,12 +300,17 @@ export function App() {
   }
 
   const enemyAction = active && <AddToCombat source={active} disabled={sheetDirty} track={changeLibrary} />
-  const hasRecords = !!characters?.length || folders.length > 0 || zones.length > 0
-  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !(combatList || combatSheet || zoneSheet) && (
+  const hasRecords = !!characters?.length || savedEntries.length>0 || folders.length > 0 || zones.length > 0
+  const libraryTabs = characters && !loadError && !srd && !systemPage && !activeId && !savedId && !(combatList || combatSheet || zoneSheet) && (
     <nav className="system-nav library-tabs" aria-label="Sheet libraries">
       {[...types].map(([key, type]) => <a key={key} className="secondary-button" href={libraryHref(type)}
         aria-label={sheetTypePlural(type)} aria-current={!zoneLibrary && libraryKey === key ? 'page' : undefined}>
         {sheetTypePlural(type)} <small className="tab-count">{characters.filter(({ sheet }) => sheetTypeKey(sheet?.sheetType) === key).length}</small></a>)}
+      {(['skills','flaws'] as const).map(tab=>{
+        const label = tab==='skills'?'Skills':'Flaws'
+        return <a key={tab} className="secondary-button" href={'#/library/'+tab} aria-label={label} aria-current={kind===tab?'page':undefined}>
+          {label} <small className="tab-count">{savedEntries.filter(row=>entryKind(row.entry)===tab).length}</small></a>
+      })}
       <a className="secondary-button" href={zoneLibraryHref} aria-label="Environmental Zones" aria-current={zoneLibrary ? 'page' : undefined}>Environmental Zones <small className="tab-count">{zones.length}</small></a>
     </nav>
   )
@@ -288,7 +339,8 @@ export function App() {
       {libraryTabs && <div className="section-band app-desk desktop-page">{libraryTabs}</div>}
       {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
-      <main hidden={Boolean(systemPage) || srd} className={canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
+      <EntryContext.Provider value={{saved:savedEntries,add:addSaved}}>
+      <main hidden={Boolean(systemPage) || srd} className={savedId || canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && ready && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
@@ -309,6 +361,25 @@ export function App() {
           <p role="status">Opening character library…</p>
         ) : combatSheet || zoneSheet ? (
           <CombatTracker updateLibrary={updateLibrary} onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} />
+        ) : savedId ? (
+          saved && (!editingChildren || ('function' in saved.entry && saved.entry.function==='Independent')) ?
+          <div className="entry-editor">
+            <a className="back-link" href={editingChildren?entryPage+'/'+saved.id:entryPage}>← {editingChildren?saved.name:libraryName+'s'}</a>
+            <h1>{editingChildren?'Independent Build':libraryName+' Editor'}</h1>
+            <BuildLoadBoundary key={hash} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Editor…</p>}>
+              <BuildSheet libraryEntry path={entryPage+'/'+saved.id} character={editorRecord(saved)}
+                independentId={editingChildren?saved.id:undefined} entryId={editingChildren?undefined:saved.id}
+                onIdentity={editIdentity} onFinish={finishSession} onSave={saveEntry} onDirtyChange={onDirtyChange}
+                flushBuildRef={flushBuildRef} doneHref={editingChildren?entryPage+'/'+saved.id:entryPage}
+                onReload={async base=>{
+                  const rows=await listEntries()
+                  setSavedEntries(rows)
+                  const fresh=rows.find(row=>row.id===base.id)
+                  return fresh && editorRecord(fresh)
+                }} onNavigate={navigate} />
+            </Suspense></BuildLoadBoundary>
+            {!editingChildren && <footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>}
+          </div> : <p role="status">This entry could not be found. <a href={entryPage}>Return to {libraryName}s</a></p>
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
@@ -338,30 +409,32 @@ export function App() {
           <>
             <h1 className="visually-hidden" tabIndex={-1} ref={node => { heading.current = node }}>{combatList ? 'Combat' : 'Sheet Library'}</h1>
             {combatList ? <CombatTracker updateLibrary={updateLibrary} onZoneAction={zoneAction} path={hash} library={characters} track={trackSave} /> : <div className="library-workspace">
-              <LibraryTree key={libraryKey} tab={libraryKey} sheets={zoneLibrary ? zones : characters} folders={folders}
+              <LibraryTree key={libraryKey} tab={libraryKey} sheets={kind ? savedEntries : zoneLibrary ? zones : characters} folders={folders}
                 sheetLabel={libraryName} onCreateSheet={add}
-                sheetActions={sheet => 'coverage' in sheet ? <ZoneActions zone={sheet} onAction={zoneAction} /> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
+                sheetActions={sheet => 'entry' in sheet ? <EntryActions row={sheet} onAction={entryAction} /> : 'coverage' in sheet ? <ZoneActions zone={sheet} onAction={zoneAction} /> : <CharacterActions character={sheet} onDuplicate={duplicate} onDelete={remove} />}
                 onDirtyChange={onDirtyChange} locked={libraryWrite !== null} onOrganizingChange={setOrganizing}
                 onSave={async (before, after, revisions) => {
                   const result = await changeLibrary(() => saveOrganization(libraryKey, before, after, revisions))
                   setFolders(result.folders)
-                  if (zoneLibrary) {setZones(result.sheets.filter((s): s is EnvironmentalZone => 'coverage' in s)); notifyCombat()}
-                  else setCharacters(result.sheets.filter((s): s is Character => !('coverage' in s)))
+                  if (kind) setSavedEntries(result.sheets.filter((s): s is SavedEntry=>'entry' in s))
+                  else if (zoneLibrary) {setZones(result.sheets.filter((s): s is EnvironmentalZone => 'coverage' in s)); notifyCombat()}
+                  else setCharacters(result.sheets.filter((s): s is Character => !('coverage' in s) && !('entry' in s)))
                 }} />
               <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
-                <Backups hasRecords={hasRecords}
+                {kind ? <EntryFiles key={kind} kind={kind} /> : <Backups hasRecords={hasRecords}
                   zoneTab={zoneLibrary} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {
                     const result = await trackSave(() => restoreBackup(entries, incomingFolders))
                     updateLibrary(result.records)
+                    if (result.saved.length) setSavedEntries(await listEntries())
                     if (result.zones.length) {setZones(await listZones()); notifyCombat()}
                     setFolders(result.folders)
                     return result
                   } finally {
                     setLibraryWrite(null)
                   }
-                }} />
+                }} />}
               </div>
             </div>}
           </>
@@ -370,6 +443,7 @@ export function App() {
           <CharacterActions key={active.id} dirty={sheetDirty} character={active} onDuplicate={duplicate} onDelete={remove} />
         </footer>}
       </main>
+      </EntryContext.Provider>
     </>
   )
 }

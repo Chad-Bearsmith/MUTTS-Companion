@@ -1,8 +1,10 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.158]`**
+**Current Build: `MUTTS Companion [v.159]`**
 
-The Companion app contains the official MUTTS SRD and a personal Character Sheet Library.
+The Companion app contains the official MUTTS SRD and a personal library of Characters, Enemies, Skills, Flaws and Environmental Zones.
+
+Under **Sheets**, open **Skills** or **Flaws** to build a reusable entry. On a sheet’s Build tab, **Add from Library** and **Save to Library** make independent copies. The library backup includes these entries and their folders.
 
 Expand a [Transferable] Skill and choose **Transfer Skill** to move it, its attached Skills and remaining uses to another sheet. [See transfer rules and shared combat](docs/SPECIFICATION.md#transfer-skill).
 
@@ -14,7 +16,7 @@ In the Build tab, use the up arrow beside **Add Skill** or **Add Flaw** to impor
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.183`**
+**Current Build: `0.15.184`**
 
 **Verified Foundry Version: v14 (Build 371)**
 
