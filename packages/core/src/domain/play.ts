@@ -130,9 +130,9 @@ export function editEntity(play: PlayState, id: string | undefined, change: (sta
     : { ...play, root: state }
 }
 
-// docs/RULES.md → Action Point Threshold, Defeat Threshold, and Always Round Up.
+// SRD edition 42 → Damage & Defeat, Enemy Defeat Threshold, Action Point Threshold and Always Round Up.
 export function baseThresholds(health: number | null, stamina: number | null) {
-  const defeat = health === null ? null : health * 3
+  const defeat = health === null ? null : health * 5
   return {
     defeat: Number.isSafeInteger(defeat) ? defeat : null,
     ap: stamina === null ? null : Math.ceil(stamina / 10),

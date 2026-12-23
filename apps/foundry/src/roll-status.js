@@ -1,5 +1,10 @@
 import {recordedOnCard} from './card-row.js'
 
+// SRD edition 42 → Criticals and [Automatic]. Use the Tags at roll time.
+export function gmChoosesCritical(roll){
+  return roll.degrees<0 || roll.automatic===true
+}
+
 // Skill Rules → costs and end-of-scene cleanup. Keep older rolls readable.
 export function rollExpired(roll){
   if(roll?.sceneRevision===undefined)return false

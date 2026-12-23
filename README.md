@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.157]`**
+**Current Build: `MUTTS Companion [v.158]`**
 
 The Companion app contains the official MUTTS SRD and a personal Character Sheet Library.
 
@@ -14,7 +14,7 @@ In the Build tab, use the up arrow beside **Add Skill** or **Add Flaw** to impor
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.182`**
+**Current Build: `0.15.183`**
 
 **Verified Foundry Version: v14 (Build 371)**
 

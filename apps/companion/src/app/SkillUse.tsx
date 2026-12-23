@@ -294,7 +294,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         setPayment(next)
       }}>
         {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
-        <option value="ap">Action Points</option><option value="critical">No Effort · Critical Success</option></select></label>
+        <option value="ap">Action Points</option><option value="critical">No Effort · {plan.automatic ? 'GM Choice' : 'Critical Success'}</option></select></label>
       {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool.startsWith('split/') ? 'split' : pool} onChange={e => setPool(e.target.value === 'split' ? 'split/' + plan.split?.min : e.target.value)}>
         <option value="parent">{character.name}</option><option value="own">{owner?.name}</option>{plan.split && <option value="split">Split Between Both</option>}</select></label>}
       {plan.ownShare !== null && plan.split && <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e => setPool('split/' + e.target.value)} /></label>}
@@ -303,7 +303,7 @@ function UseAction({ character, play, owner, skill:printed,total,inTracker, edit
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
-      <p className="sheet-note">{plan.available ? 'Roll and choose any Critical outcome. Pay even on failure.' : 'This payment is unavailable.'}</p>
+      <p className="sheet-note">{!plan.available ? 'This payment is unavailable.' : plan.automatic ? 'Pay even on failure.' : 'Roll and choose any Critical outcome. Pay even on failure.'}</p>
       <div className="condition-actions">{button('Pay Cost', pay, true, !plan.available||delayed&&!mandatory&&!when.trim()||inTracker&&damages.length>1&&!damage)}{button('Cancel', () => setOpen(false))}</div>
       </div>
     </>}

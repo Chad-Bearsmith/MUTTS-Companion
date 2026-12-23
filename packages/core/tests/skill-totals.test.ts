@@ -59,9 +59,12 @@ test('R03, R09 and R14 use adjusted Universal Skills for thresholds and preserve
   const health = modifiedTotal(20, { id: 'health', universal: true }, effects, key)
   const lowStamina = modifiedTotal(15, stamina, effects, key)
   assert.equal(lowStamina.total, 0)
-  assert.deepEqual(effectiveThresholds(state, health, lowStamina), { defeat: 12, ap: 0 })
-  const defeated = applyDefeatThreshold(state, 12)
-  assert.deepEqual(defeated, { ...state, defeated: true, damage: 12, ap: 0 })
+  const limits = effectiveThresholds(state, health, lowStamina)
+  assert.deepEqual(limits, { defeat: 20, ap: 0 })
+  assert.equal(applyDefeatThreshold({ ...state, damage: 19 }, limits.defeat).defeated, false)
+  assert.equal(applyDefeatThreshold({ ...state, damage: 20 }, limits.defeat).defeated, true)
+  const defeated = applyDefeatThreshold(state, limits.defeat)
+  assert.deepEqual(defeated, { ...state, defeated: true, damage: 20, ap: 0 })
   assert.equal(applyDefeatThreshold(defeated, 60), defeated)
   assert.deepEqual(effectiveThresholds({ ...state, defeatThreshold: 70, apThreshold: 2 }, health, lowStamina), { defeat: 70, ap: 2 })
 })
@@ -112,15 +115,15 @@ test('pack overrides distinguish display from play and retain official values fo
   const state = emptyEntityPlay(0)
   const health = { total: 50, modifiers: [] }
   sheet.layoutValues = setLayoutValue([], 'custom.table/hero', 'base', 30)
-  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 250)
   assert.equal(effectiveThresholds(state, health, undefined, sheet, 'display').defeat, 60)
   override.scope = 'rules'
   assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 60)
   assert.equal(effectiveThresholds({ ...state, defeatThreshold: 70 }, health, undefined, sheet, 'display').defeat, 70)
   sheet.layoutValues = []
-  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 250)
   sheet.layoutValues = setLayoutValue([], 'custom.table/hero', 'base', 0.1)
-  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 150)
+  assert.equal(effectiveThresholds(state, health, undefined, sheet).defeat, 250)
 })
 
 test('pack modifiers honor targeting, magnitude basis, stacking and cleanup', () => {

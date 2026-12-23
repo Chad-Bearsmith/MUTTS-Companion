@@ -108,9 +108,30 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
         }
       }}}
       const content=globalThis.document.querySelector('main')
-      content.replaceChildren(globalThis.surface.criticalControl(msg,{roller:roller.uuid,degrees:-7}))
+      globalThis.renderCritical=(degrees,automatic=false)=>{
+        const message={...msg,id:degrees<0?'failedCard':msg.id}
+        globalThis.game.messages.set(message.id,message)
+        const roll={roller:roller.uuid,degrees,automatic,criticalChoiceRequired:true}
+        message.getFlag=(_,key)=>key==='rollCard'?roll:undefined
+        content.replaceChildren(globalThis.surface.criticalControl(message,roll))
+      }
+      globalThis.renderCritical(7)
     },page===gm)
   }
+  // Edition 42 · [Automatic] gives the GM all four success choices, even on a player-authored roll.
+  const confirm=page=>page.getByRole('button',{name:'Confirm Critical Choice'})
+  assert.equal(await confirm(player).count(),1)
+  assert.equal(await confirm(gm).count(),0)
+  for(const page of [player,gm])await page.evaluate(()=>globalThis.renderCritical(7,true))
+  assert.equal(await player.getByText('Awaiting GM Choice').count(),1)
+  assert.equal(await confirm(player).count(),0)
+  assert.equal(await confirm(gm).count(),1)
+  assert.deepEqual(await gm.getByLabel('Outcome',{exact:true}).locator('option').evaluateAll(rows=>rows.map(o=>o.value)),
+    ['','double','free','flair','unhindered'])
+  await gm.getByLabel('Outcome',{exact:true}).selectOption('free')
+  await confirm(gm).click()
+  await gm.waitForFunction(()=>globalThis.savedChoice==='free')
+  for(const page of [player,gm])await page.evaluate(()=>globalThis.renderCritical(-7))
   assert.equal(await player.getByText('Awaiting GM Choice').count(),1)
   assert.equal(await player.getByRole('button',{name:'Confirm Critical Choice'}).count(),0)
   await gm.getByLabel('Outcome',{exact:true}).selectOption('misery')

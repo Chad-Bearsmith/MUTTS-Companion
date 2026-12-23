@@ -191,7 +191,7 @@ test('play backups preserve distinct effects and owner state, and reject unknown
     characters: [{ ...restored.characters[0], sheet: emptySheet() }],
   })), /invalid play data/)
 
-  assert.deepEqual(baseThresholds(62, 31), { defeat: 186, ap: 4 })
+  assert.deepEqual(baseThresholds(62, 31), { defeat: 310, ap: 4 })
 })
 
 test('the original schema 1 export retains its metadata and gains empty build and play records', async () => {

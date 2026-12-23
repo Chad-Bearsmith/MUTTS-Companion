@@ -157,3 +157,27 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await button('Use Skill').click()
   await expect(card.getByRole('combobox',{name:'Damage Tag'})).toHaveCount(0)
 })
+
+test('Edition 42 · Automatic uses the GM’s No Effort choice at the table without a trigger prompt', async ({page}) => {
+  await page.goto('/')
+  await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles({
+    name:'Ward.txt', mimeType:'text/plain',
+    buffer:Buffer.from('Mara Vale\n50 Health\n50 Stamina\n75 Thorn Ward [Reaction] [On Attack] [Attack] [Piercing] [Automatic] [If Success] [0]'),
+  })
+  await page.getByRole('combobox', {name:'Sheet Type', exact:true}).selectOption('character')
+  await page.getByRole('button', {name:'Import 1 Sheet', exact:true}).click()
+  await page.getByRole('link', {name:'Mara Vale', exact:true}).click()
+  await page.getByRole('link', {name:'Combat', exact:true}).click()
+  await expect(page.getByText('Defeat Threshold 250', {exact:true})).toBeVisible()
+  const ap=page.getByLabel('Action Points', {exact:true})
+  await ap.fill('2')
+  const card=page.locator('.skill-card').filter({hasText:'Thorn Ward'})
+  await card.locator('.sheet-item > summary').click()
+  await card.getByRole('button', {name:'Use Skill'}).click()
+  await expect(card.locator('section.skill-use')).not.toContainText(/choose any Critical|trigger event/i)
+  await card.getByLabel('Payment').selectOption({label:'No Effort · GM Choice'})
+  await expect(card).toContainText('No Effort · 0 AP')
+  await card.getByRole('button', {name:'Pay Cost'}).click()
+  await expect(card.locator('section.skill-use')).toHaveCount(0)
+  await expect(ap).toHaveValue('2')
+})

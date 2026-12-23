@@ -1,4 +1,5 @@
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
+import {gmChoosesCritical} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
 import {commitReceipt} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
@@ -53,11 +54,11 @@ export function criticalControl(message,roll,delegate){
   section.dataset.resolutionPending=''
   function allowed(){
     if(!doc?.isOwner)return false
-    if(pending || roll.degrees<0)return gm
+    if(pending || gmChoosesCritical(roll))return gm
     if(group)return Boolean(delegate) || (gm && (roller===user || !roller?.active))
     return message.isAuthor || (message.blind && gm)
   }
-  if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':roll.degrees<0?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
+  if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':gmChoosesCritical(roll)?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
   const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
   const boxes=[]
   if(group?.initiator && gm){
@@ -101,6 +102,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
   const group=message.author?.isGM && message.getFlag('mutts','groupRoll')
   function check(){
     const live=message.getFlag('mutts','rollCard')
+    if(live && gmChoosesCritical(live) && !globalThis.game.user.isGM)throw new Error('Awaiting GM Choice.')
     if(!allowed() || live?.criticalChoice || live?.pendingCritical!==roll.pendingCritical ||
       (live?.pendingCritical && live.pendingCritical!==choice))throw new Error('Review the latest Critical choice.')
     if(group && (!globalThis.game.user.isGM || group.phase!=='result'))throw new Error('The GM must resolve this roll.')

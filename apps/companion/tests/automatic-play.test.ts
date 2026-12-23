@@ -121,18 +121,18 @@ test('the imported Minotaur checks its wound boundary and propagates Rampage to 
 • Blood-Fueled Rampage [D Rank] [Passive] [Over 50% Wounded] – Magnitude 30 [Boost Attack] [Rampage Boon]
 • Steady [D Rank] [Passive] [Under 50% Wounded] – Magnitude 5 [Calm Boon]`).sheets[0]
   const initial = emptyPlay()
-  initial.root.damage = 134
+  initial.root.damage = 224
   const names = (play: typeof initial) => play.root.effects.filter(isEffectActive).map(effectDisplayName).sort()
   const below = resolveCorePlay(initial, sheet)
   assert.deepEqual(names(below), ['Calm'])
-  below.root.damage = 135
+  below.root.damage = 225
   const exact = resolveCorePlay(below, sheet)
   assert.deepEqual(names(exact), ['Amplify Blind', 'Boost Attack', 'Calm', 'Rampage'])
   const rampage = exact.root.effects.find(effect => effect.name === 'Rampage')!
   rampage.current = 8
-  exact.root.damage = 136
+  exact.root.damage = 226
   assert.deepEqual(names(resolveCorePlay(exact, sheet)), ['Amplify Blind', 'Boost Attack', 'Rampage'])
-  exact.root.damage = 134
+  exact.root.damage = 224
   const reduced = resolveCorePlay(exact, sheet)
   assert.deepEqual(names(reduced), ['Calm'])
   reduced.root.defeatThreshold = 260
@@ -182,7 +182,7 @@ test('an unavailable threshold can be confirmed once and a threshold-changing Fl
   const [choice] = parseTextSheets(source).sheets[0].choices
   const circular = parseTextSheets(source, {}, { [choice.key]: 'bane.hinder-x-universal-or-category' }).sheets[0].sheet
   const hurt = emptyPlay()
-  hurt.root.damage = 40
+  hurt.root.damage = 60
   const resolved = resolveCorePlay(hurt, circular)
   assert.equal(resolved.root.effects[0].eligibility, 'inactive')
   assert.equal(isEffectActive(resolved.root.effects[1]), true)

@@ -24,6 +24,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const tags = linked(skill)
   const state = entityPlay(play, owner?.id)
   const has = (key: string) => tags.some(({ id }) => id === key)
+  const automatic = has('restriction.automatic')
   const innate = skill.function === 'Reaction' && has('unique.innate')
   const free = has('unique.n-free')
   const deployment = skill.function === 'Action' && has('unique.deployment')
@@ -64,8 +65,8 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
     if (id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
   }
   if (innate || payment === 'free' || payment === 'deployment') points = 0
-  const canAct = !state.defeated || (innate && has('restriction.automatic'))
-  const parentAvailable = !owner || !play.root.defeated || pool === 'own' || (innate && has('restriction.automatic'))
+  const canAct = !state.defeated || (innate && automatic)
+  const parentAvailable = !owner || !play.root.defeated || pool === 'own' || (innate && automatic)
   const split = points > 1 && pools.length === 2 && !play.root.defeated
     ? splitAPRange(points, state.ap ?? 0, play.root.ap ?? 0) : null
   const ownShare = pool.startsWith('split/') ? Number(pool.slice(6)) : null
@@ -73,7 +74,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
     : split && Number.isSafeInteger(ownShare) && ownShare >= split.min && ownShare <= split.max
   const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && parentAvailable && !!funded &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  return { boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
+  return { automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {

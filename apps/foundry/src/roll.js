@@ -210,8 +210,6 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(value.entry?.function==='Reaction'){
       const notes={
         'restriction.if-recipient-x':'Check that the specified condition was applied to the chosen target.',
-        'restriction.if-success':'Check for a successful effect against the chosen target, including unrolled effects.',
-        'restriction.if-failure':'Check for a failed effect against the chosen target.',
         'restriction.if-initial-success':'Check the initial success of the trigger roll.',
         'restriction.if-initial-failure':'Check the initial failure of the trigger roll.',
         'unique.interpose':'On the original card, replace the chosen target or all targets if opposing the initiator.',

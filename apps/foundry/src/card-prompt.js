@@ -1,5 +1,5 @@
 // Render the same ChatMessage again so inline and floating controls use the same receipts.
-import {rollExpired} from './roll-status.js'
+import {gmChoosesCritical,rollExpired} from './roll-status.js'
 import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
 import {captureCardPosition,preserveMessageReplacement,trackCardAction} from './card-scroll.js'
@@ -98,7 +98,7 @@ export function registerCardPrompts(){
     const source=message.getFlag('mutts','promptSource')
     if(source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
     const roll=message.getFlag('mutts','rollCard')
-    const gmChoice=roll?.criticalChoiceRequired && (roll.degrees<0 || message.blind) && game.user.isActiveGM
+    const gmChoice=roll?.criticalChoiceRequired && (gmChoosesCritical(roll) || message.blind) && game.user.isActiveGM
     if(!gmChoice && !(source?source.assignee===game.user.id:message.isAuthor))return
     await openPending(message)
   })

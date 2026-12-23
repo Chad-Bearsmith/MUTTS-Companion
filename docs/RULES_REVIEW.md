@@ -45,6 +45,8 @@ See the decision log below for current status. Players can use the manual sheet 
 
 ## Designer decision log
 
+**SRD edition 42 · Criticals and [Automatic].** The owner confirmed that GM discretion includes choosing one Critical Success outcome on an [Automatic] Skill. All four choices remain available. Foundry routes the choice to the GM before costs and effects. Companion leaves the choice at the table. The table still determines [If Success] and [If Failure] eligibility against the relevant effects for each target.
+
 Initial rulings were recorded November 28, 2026. R25 and R26 were recorded November 29, 2026. The question IDs above provide the source references. These decisions guide later implementation and source-based tests.
 
 | ID | Status | Designer decision |
@@ -95,7 +97,7 @@ Additional source-based regression targets (implement only when the associated m
 
 - Basics: roll 70 against total 70 succeeds at 0 DoS; 71 fails at −1; 44 is Critical; 100 is Critical and unchanged by reversal; 41 reverses to 14. Untrained roll has total 25, no Improvement or Tags. Include roll 01 reversal and totals above 100.
 - Skill Rules: Skill Total can exceed 100; Passive is not rolled normally, and excess BP is retained on Improvement. Trigger Tag total cost capped at 60; first Damage Tag costs 10, additional cost 5; stunted Damage Tags cost 10. Net Tag cost below zero requires explicit GM approval. Do not subtract failed opposing effects from DoS.
-- Combat: base Health 60 gives Defeat Threshold 180; base Stamina 40 gives AP Threshold 4. AP above that threshold is allowed during the turn. Stamina success with Final DoS 26 grants 4 AP; failure grants 2. Validate modifiers and exception paths separately.
+- Combat: base Health 60 gives Defeat Threshold 300; base Stamina 40 gives AP Threshold 4. AP above that threshold is allowed during the turn. Stamina success with Final DoS 26 grants 4 AP; failure grants 2. Validate modifiers and exception paths separately.
 - Effects: normal reapplication to current non-static magnitude 5 with new magnitude 8 gives 8; reapplication with 3 gives 6. Magnitude reaches 0 → remove unless separate static/reset behavior applies. Different effect instances and custom variables must remain distinguishable.
 - Progression: Improvement once per Skill per session; success +2 BP, Critical Success +3, failure +4, Critical Failure +5. Passive training-only marking; no Improvement for [No Improvement].
 - Independent: an Independent Skill acts on parent turn, uses parent AP by default and has own damage/effects; [Autonomous N] and [Self-Directed] modify AP handling. Test parent Defeated with and without Autonomous.
