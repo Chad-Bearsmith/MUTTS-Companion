@@ -14,7 +14,7 @@ In the Build tab, use the up arrow beside **Add Skill** or **Add Flaw** to impor
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.181`**
+**Current Build: `0.15.182`**
 
 **Verified Foundry Version: v14 (Build 371)**
 
