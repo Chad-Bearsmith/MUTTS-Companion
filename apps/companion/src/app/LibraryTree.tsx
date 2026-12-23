@@ -356,7 +356,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
   </section>
   return <>{firstSheet && sheetForm}
   <section className="library" aria-label="Your Library" inert={locked}>
-    <header className="collection-head"><h2>{draft ? 'Organize' : 'Saved'} {noun}s</h2>
+    <header className="collection-head">
     <div className="inline-actions library-toolbar">
       {!draft && !firstSheet && <button type="button" className="primary-button icon-button"
         aria-controls="create-sheet" aria-expanded={prompt?.action === 'sheet'} disabled={busy}
