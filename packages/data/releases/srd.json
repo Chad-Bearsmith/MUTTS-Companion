@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 41,
-  "rulesRevision": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
+  "edition": 42,
+  "rulesRevision": "sha256:889ef4e9d939c6742d656d51d8e766b42693b7e935ba57832e54206ba35d09b8",
   "chapters": [
     {
       "id": "introduction",
@@ -85,13 +85,13 @@
       "id": "damage-defeat",
       "parent": "combat-rules",
       "title": "Damage & Defeat",
-      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold. Your Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may resume your turn as usual. If you haven’t already rolled your Stamina Skill to determine Action Points during that turn, you may do so.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success. You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat. You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\nWhenever you Rest, immediately reduce all Fatigue applied to you to 0 (before making any rolls).\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat, and can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene.\n**• [Recover] and [Bolster] [Regenerate] Skills:** You may allow a character with either of these Skills to reduce the Damage Values of all eligible targets of that Skill to 0 as a Downtime Activity. See Scenes & Downtime.\n\nYou should consider any limitations imposed by Restriction Tags when determining the extent to which Damage Values can be reduced."
+      "body": "# Damage & Defeat\n\nThe consequences of combat, hazards, and other dangerous obstacles usually result in taking Damage. These rules dictate the consequences of taking Damage and recovering from it.\n\n## Damage Value\n\nWhenever Damage is applied to you, increase your Damage Value by that amount. When you reach a certain threshold you are Defeated.\n\n• Your Damage Value starts at 0, and can’t go below 0.\n\n• Your Damage Value can’t exceed your Defeat Threshold (see below).\n\n## Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×5\n\nOnce your Damage Value is equal to your Defeat Threshold you are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to your Health Skill also apply to your Defeat Threshold. Your Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated you can't act, you lose all Action Points, you can't gain any Action Points, and you don’t roll your Stamina Skill.\n\nIf at any time during your turn you remove the Defeated condition, you may resume your turn as usual. If you haven’t already rolled your Stamina Skill to determine Action Points during that turn, you may do so.\n\nA Defeated character can be captured, killed, etc. at the GM’s discretion. See Death & Consequences.\n\n### Recovering from Defeated:\n\n**During combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Outside of combat** you remove the Defeated condition whenever any of the following occurs:\n\n• Your Damage Value is 0, and your Defeat Threshold is greater than 0.\n\n• Your Damage Value is reduced, for any reason, and is below your Defeat Threshold.\n\n• An effect removes the Defeated condition. (Your Damage Value must be below your Defeat Threshold.)\n\n**Whenever you begin your turn during combat while Defeated,** roll your Health Skill:\n\n**• Success:** You remain Defeated.\n\n**• Critical Success:** Reduce your Damage Value by your Final Degrees of Success. You remove the Defeated condition if your Damage Value is below your Defeat Threshold.\n\n**• Failure:** You remain Defeated.\n\n**• Critical Failure:** You remain Defeated and are removed from combat. You are unable to remove the Defeated condition until the end of combat. Your Damage Value can’t be reduced until the end of combat.\n\n## Alternate Defeat Conditions\n\nDamage isn’t the only way to resolve conflicts, and sometimes a combatant can be rendered harmless or otherwise unable to act without being Defeated.\n\nCombatants don’t necessarily need to be Defeated to resolve a conflict. Consider the circumstances of the combat and whether there’s any meaningful reason for it to continue.\n\nSee Enemy Alternate Defeat Conditions in Enemy Rules.\n\n## Resting\n\nResting is the best way to reduce your Damage Value, without the use of a recovery Skill. You may Rest as a Downtime Activity. See Scenes & Downtime.\n\nThe GM should apply a Difficulty Modifier based on the circumstances of the rest, such as safety and comfortability.\n\nWhenever you Rest, immediately reduce all Fatigue applied to you to 0 (before making any rolls).\n\n**Whenever you Rest while your Damage Value is greater than 0, roll your Health Skill:**\n\n**• Success:** Reduce your Damage Value by your Degrees of Success.\n\n**• Critical Success:** Reduce your Damage Value to 0.\n\n**• Failure:** Don’t reduce your Damage Value.\n\n**• Critical Failure:** Increase your Damage Value by the absolute value of your Degrees of Failure.\n\n## Using Recovery Skills - Outside of Combat\n\nSkills that reduce Damage Values are fundamental for recovering during combat, and can be just as effective outside of combat. You can use the following guidelines to handle those Skills:\n\n**• [Passive] [Regenerate] Skills:** A character with a [Passive] [Regenerate] Skill is able to reduce their Damage Value to 0 at the end of any non-combat scene.\n**• [Recover] and [Bolster] [Regenerate] Skills:** You may allow a character with either of these Skills to reduce the Damage Values of all eligible targets of that Skill to 0 as a Downtime Activity. See Scenes & Downtime.\n\nYou should consider any limitations imposed by Restriction Tags when determining the extent to which Damage Values can be reduced."
     },
     {
       "id": "enemy-rules",
       "parent": null,
       "title": "Enemy Rules",
-      "body": "# Enemy Rules\n\nEnemies are NPCs (Non-Player Characters) that a GM can use to challenge their players in both combat and non-combat scenes.\n\nAll rules apply to and are available to Enemies as usual, except where noted in this section.\n\nEnemies are built like any other character, except where noted in this section.\n\n## Enemy Skills\n\n• Rather than giving an Enemy an [Independent] Skill, it’s easier to make more Enemies to act alongside it. Consider using [Independent] Skills only when they are extensions of the same Enemy, and/or when you want ‘Enemies’ to act on the same Initiative and spend Action Points from the same pool (but see Mobs & Groups of Enemies below).\n\n• Unless an Enemy is regularly engaged in non-combat scenes it's unlikely they'll need multiple [Expertise] Skills. When building combat-focused Enemies give them one [Expertise] Skill to cover their entire skillset. Determine whether that skillset is [Broad], [Limited], or [Specific] to decide which Tag is best.\n\n• Enemies don’t use the Skill Advancement rules. GMs should freely adjust Enemy Skills as needed.\n\n## Enemy Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×3\n\nOnce an Enemy’s Damage Value is equal to their Defeat Threshold they are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to an Enemy’s Health Skill also apply to their Defeat Threshold. An Enemy's Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated an Enemy can't act, loses all Action Points, can't gain any Action Points, and doesn't roll their Stamina Skill.\n\nWhen an Enemy is Defeated remove them from combat. A Defeated Enemy’s Damage Value can’t be reduced until the end of combat.\n\nA Defeated Enemy can be apprehended, killed, recovered, etc. at the GM’s discretion.\n\n## Enemy Alternate Defeat Conditions\n\nWhenever an Enemy is rendered unable to meaningfully engage in combat, the GM may consider them Defeated and remove them from combat regardless of their Damage Value.\n\nWhen determining if an Enemy should be considered Defeated in this way, consider whether they can reasonably overcome the circumstances preventing them from meaningfully engaging in combat.\n\n::example For example: An Enemy that only has [Attack] Skills with a Range of [0] has Immobile applied to them with a Magnitude of 20. If all of their opponents move out of their Combat Zone, and the Enemy is unlikely to reduce the Magnitude of Immobile enough to reach them before combat ends, the GM may consider that Enemy Defeated rather than unnecessarily prolonging combat.\n\nEnemies Defeated in this way follow the same rules as any other Defeated Enemy.\n\n## Enemy Tiers & Types\n\nEnemies can be categorized by their type and their tier. This will help you determine what Enemies your players should face, and how many. Typically, you should use Enemies of the same tier as your player characters — and adjust as necessary when they reach higher Build Point Totals. The Mythic tier exists to present a challenge for player characters that have exceeded the Legendary tier.\n\nEnemies have tiers similar to Character Creation Packages:\n\n• **Basic:** Standard Power. Enemies with a standard level of capability.\n\n• **Heroic:** Very High Power. Enemies with a very high level of capability.\n\n• **Legendary:** Extremely High Power. Enemies with an extremely high level of capability.\n\n• **Mythic:** Impossible Power. Enemies with an impossible level of capability.\n\nEnemies are separated into three types, indicating how much of a threat they are:\n\n• **Foe:** A standard enemy. One Foe should pose a threat for a single Character of the same tier.\n\n• **Elite:** A dangerous enemy. One Elite should pose a threat for two Characters of the same tier.\n\n• **Boss:** A very dangerous enemy. One Boss should pose a threat for four Characters of the same tier.\n\n## Mobs & Groups of Enemies\n\nAn Enemy doesn’t have to represent a single entity. An Enemy can represent an entire group of entities, known as a mob. Mobs don’t have any special rules, they still function as a single target for combat. Think of the Enemy as the simplified sum of a group that is acting in unison.\n\nThis is also how you can represent a group of weaker enemies that normally could never be a threat on their own, by building them as a single Foe. Or a group of Foes could instead be built as a single Elite, or a Boss, for example.\n\nIf you want a Mob to be represented as multiple targets that still act in unison (act on the same Initiative and spend Action Points from the same pool) you can build them as [Independent] Skills.\n\n## Basic Enemy Build Points\n\n### Basic Foe:\n\n**• 100 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 20 and Maximum of 80 Build Points per [Universal] Skill.\n\n**• 100 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per [Expertise] Skill.\n\n**• 300 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 100 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n### Basic Elite:\n\n**• 125 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 25 and Maximum of 100 Build Points per [Universal] Skill.\n\n**• 125 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per [Expertise] Skill.\n\n**• 500 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 250 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n### Basic Boss:\n\n**• 150 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 30 and Maximum of 120 Build Points per [Universal] Skill.\n\n**• 150 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per [Expertise] Skill.\n\n**• 750 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 450 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n## Heroic Enemy Build Points\n\n### Heroic Foe:\n\n• XXX Build Points.\n\n### Heroic Elite:\n\n• XXX Build Points.\n\n### Heroic Boss:\n\n• XXX Build Points.\n\n## Legendary Enemy Build Points\n\n### Legendary Foe:\n\n• XXX Build Points.\n\n### Legendary Elite:\n\n• XXX Build Points.\n\n### Legendary Boss:\n\n• XXX Build Points.\n\n## Mythic Enemy Build Points\n\n### Mythic Foe:\n\n• XXX Build Points.\n\n### Mythic Elite:\n\n• XXX Build Points.\n\n### Mythic Boss:\n\n• XXX Build Points."
+      "body": "# Enemy Rules\n\nEnemies are NPCs (Non-Player Characters) that a GM can use to challenge their players in both combat and non-combat scenes.\n\nAll rules apply to and are available to Enemies as usual, except where noted in this section.\n\nEnemies are built like any other character, except where noted in this section.\n\n## Enemy Skills\n\n• Rather than giving an Enemy an [Independent] Skill, it’s easier to make more Enemies to act alongside it. Consider using [Independent] Skills only when they are extensions of the same Enemy, and/or when you want ‘Enemies’ to act on the same Initiative and spend Action Points from the same pool (but see Mobs & Groups of Enemies below).\n\n• Unless an Enemy is regularly engaged in non-combat scenes it's unlikely they'll need multiple [Expertise] Skills. When building combat-focused Enemies give them one [Expertise] Skill to cover their entire skillset. Determine whether that skillset is [Broad], [Limited], or [Specific] to decide which Tag is best.\n\n• Enemies don’t use the Skill Advancement rules. GMs should freely adjust Enemy Skills as needed.\n\n## Enemy Defeat Threshold\n\n::formula Defeat Threshold = Health Skill Total ×5\n\nOnce an Enemy’s Damage Value is equal to their Defeat Threshold they are Defeated.\n\n(Skill Total Modifiers & Penalties that apply to an Enemy’s Health Skill also apply to their Defeat Threshold. An Enemy's Defeat Threshold can’t be less than 0.)\n\n**• Defeated:** While Defeated an Enemy can't act, loses all Action Points, can't gain any Action Points, and doesn't roll their Stamina Skill.\n\nWhen an Enemy is Defeated remove them from combat. A Defeated Enemy’s Damage Value can’t be reduced until the end of combat.\n\nA Defeated Enemy can be apprehended, killed, recovered, etc. at the GM’s discretion.\n\n## Enemy Alternate Defeat Conditions\n\nWhenever an Enemy is rendered unable to meaningfully engage in combat, the GM may consider them Defeated and remove them from combat regardless of their Damage Value.\n\nWhen determining if an Enemy should be considered Defeated in this way, consider whether they can reasonably overcome the circumstances preventing them from meaningfully engaging in combat.\n\n::example For example: An Enemy that only has [Attack] Skills with a Range of [0] has Immobile applied to them with a Magnitude of 20. If all of their opponents move out of their Combat Zone, and the Enemy is unlikely to reduce the Magnitude of Immobile enough to reach them before combat ends, the GM may consider that Enemy Defeated rather than unnecessarily prolonging combat.\n\nEnemies Defeated in this way follow the same rules as any other Defeated Enemy.\n\n## Enemy Tiers & Types\n\nEnemies can be categorized by their type and their tier. This will help you determine what Enemies your players should face, and how many. Typically, you should use Enemies of the same tier as your player characters — and adjust as necessary when they reach higher Build Point Totals. The Mythic tier exists to present a challenge for player characters that have exceeded the Legendary tier.\n\nEnemies have tiers similar to Character Creation Packages:\n\n• **Basic:** Standard Power. Enemies with a standard level of capability.\n\n• **Heroic:** Very High Power. Enemies with a very high level of capability.\n\n• **Legendary:** Extremely High Power. Enemies with an extremely high level of capability.\n\n• **Mythic:** Impossible Power. Enemies with an impossible level of capability.\n\nEnemies are separated into three types, indicating how much of a threat they are:\n\n• **Foe:** A standard enemy. One Foe should pose a threat for a single Character of the same tier.\n\n• **Elite:** A dangerous enemy. One Elite should pose a threat for two Characters of the same tier.\n\n• **Boss:** A very dangerous enemy. One Boss should pose a threat for four Characters of the same tier.\n\n## Mobs & Groups of Enemies\n\nAn Enemy doesn’t have to represent a single entity. An Enemy can represent an entire group of entities, known as a mob. Mobs don’t have any special rules, they still function as a single target for combat. Think of the Enemy as the simplified sum of a group that is acting in unison.\n\nThis is also how you can represent a group of weaker enemies that normally could never be a threat on their own, by building them as a single Foe. Or a group of Foes could instead be built as a single Elite, or a Boss, for example.\n\nIf you want a Mob to be represented as multiple targets that still act in unison (act on the same Initiative and spend Action Points from the same pool) you can build them as [Independent] Skills.\n\n## Basic Enemy Build Points\n\n### Basic Foe:\n\n**• 100 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 20 and Maximum of 80 Build Points per [Universal] Skill.\n\n**• 100 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per [Expertise] Skill.\n\n**• 300 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 100 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 100 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n### Basic Elite:\n\n**• 125 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 25 and Maximum of 100 Build Points per [Universal] Skill.\n\n**• 125 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per [Expertise] Skill.\n\n**• 500 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 250 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 125 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n### Basic Boss:\n\n**• 150 Build Points to spend on [Universal] Skills.**\n\n> • Minimum of 30 and Maximum of 120 Build Points per [Universal] Skill.\n\n**• 150 Build Points to spend on [Expertise] Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per [Expertise] Skill.\n\n**• 750 Build Points to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n**• Up to 450 extra Build Points from Flaws, to spend on Skills.**\n\n> • Minimum of 10 and Maximum of 150 Build Points per Skill.\n\n> • Can’t be spent on [Universal] Skills.\n\n## Heroic Enemy Build Points\n\n### Heroic Foe:\n\n• XXX Build Points.\n\n### Heroic Elite:\n\n• XXX Build Points.\n\n### Heroic Boss:\n\n• XXX Build Points.\n\n## Legendary Enemy Build Points\n\n### Legendary Foe:\n\n• XXX Build Points.\n\n### Legendary Elite:\n\n• XXX Build Points.\n\n### Legendary Boss:\n\n• XXX Build Points.\n\n## Mythic Enemy Build Points\n\n### Mythic Foe:\n\n• XXX Build Points.\n\n### Mythic Elite:\n\n• XXX Build Points.\n\n### Mythic Boss:\n\n• XXX Build Points."
     },
     {
       "id": "example-enemies",
@@ -604,7 +604,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+        "ruleText": "A [Reaction] Skill with this Tag is used automatically, and immediately, every time one of its Trigger Tag conditions is met, as long as it can be used and regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you’re Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made. A Skill with this Tag can’t be Skill Stunted. A Skill with this Tag can’t have more than one Damage Tag. A Skill with this Tag resolves all of its effects to the fullest extent possible. If any decisions need to be made, they are made at the GM's discretion. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -626,7 +626,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects) failed to resolve due to negative Final Degrees of Success, or for any other reason. If targeting a target of the trigger event, at least one effect must have failed to resolve against them.",
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects relevant to this Skill’s Trigger Tags) failed to resolve due to negative Final Degrees of Success, or for any other reason. If targeting a target of the trigger event, at least one relevant effect must have failed to resolve against them.",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -670,7 +670,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects) resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll. If targeting a target of the trigger event, at least one effect must have resolved successfully against them.",
+        "ruleText": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects relevant to this Skill’s Trigger Tags) resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll. If targeting a target of the trigger event, at least one relevant effect must have resolved successfully against them.",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -700,7 +700,7 @@
             "description": "Value specified for this Tag"
           }
         ],
-        "ruleText": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3). Incompatible with [If Not Wounded].",
+        "ruleText": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Not Wounded].",
         "section": "Flaw Tags → Flaw Tags"
       }
     },
@@ -1260,6 +1260,92 @@
         "ruleText": "This Skill reduces the Magnitude of up to one selected Boon on a target equal to your Final Degrees of Success/5. (This adjustment to the Final Degrees of Success occurs after all other adjustments have been applied.) Ignore any Skill Total Penalties, negative adjustments to the Final Degrees of Success of this effect, or Disadvantage imposed by the selected Boon when attempting to reduce it.",
         "section": "Effect Tags"
       }
+    },
+    "restriction.over-n-10-wounded": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.over-n-10-wounded",
+        "label": "Over (N×10)% Wounded",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "formula",
+          "expression": "-(N×5)",
+          "unit": "BP"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Wounded] and [If Not Wounded].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.under-n-10-wounded": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.under-n-10-wounded",
+        "label": "Under (N×10)% Wounded",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "formula",
+          "expression": "-((10-N)×5)",
+          "unit": "BP"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Not Wounded].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "flaw.over-n-10-wounded": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.over-n-10-wounded",
+        "label": "Over (N×10)% Wounded",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "-(N×10)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Wounded] and [If Not Wounded].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
     }
   },
   "conditions": {
@@ -1301,24 +1387,97 @@
     }
   },
   "changelog": {
-    "from": "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b",
-    "to": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
+    "from": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
+    "to": "sha256:889ef4e9d939c6742d656d51d8e766b42693b7e935ba57832e54206ba35d09b8",
     "changes": [
+      {
+        "kind": "chapter",
+        "id": "damage-defeat",
+        "title": "Damage & Defeat",
+        "section": "Defeat Threshold",
+        "summary": "Defeat Threshold now uses 5 times the Health Skill Total (previously 3 times).",
+        "before": "Defeat Threshold = Health Skill Total ×3",
+        "after": "Defeat Threshold = Health Skill Total ×5"
+      },
+      {
+        "kind": "chapter",
+        "id": "enemy-rules",
+        "title": "Enemy Rules",
+        "section": "Enemy Defeat Threshold",
+        "summary": "Defeat Threshold now uses 5 times the Health Skill Total (previously 3 times).",
+        "before": "Defeat Threshold = Health Skill Total ×3",
+        "after": "Defeat Threshold = Health Skill Total ×5"
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.over-n-10-wounded",
+        "title": "[Over (N×10)% Wounded]",
+        "summary": "Removed “(current Health Skill Total ×3)” after “(N×10)% of your Defeat Threshold”",
+        "before": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3).",
+        "after": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.under-n-10-wounded",
+        "title": "[Under (N×10)% Wounded]",
+        "summary": "Removed “(current Health Skill Total ×3)” after “(N×10)% of your Defeat Threshold”",
+        "before": "A Skill with this Tag can only be used, or is only active, if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3).",
+        "after": "A Skill with this Tag can only be used, or is only active, if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold."
+      },
       {
         "kind": "tag",
         "id": "restriction.automatic",
         "title": "[Automatic]",
-        "summary": "Text edited.",
-        "before": "A Skill with this Tag automatically, and immediately, selects every eligible selection when a selection is required for the use of the Skill.",
-        "after": "A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made."
+        "summary": "Added “A Skill with this Tag resolves all of its effects to the fullest extent possible.\n\nIf any decisions need to be made, they are made at the GM's discretion.”",
+        "after": "A Skill with this Tag resolves all of its effects to the fullest extent possible.\n\nIf any decisions need to be made, they are made at the GM's discretion."
       },
       {
         "kind": "tag",
-        "id": "restriction.delayed-n",
-        "title": "[Delayed N]",
-        "summary": "Added “and selections” after “You may determine targets”",
-        "before": "You may determine targets upon use or when the delay resolves, but you must declare which before rolling.",
-        "after": "You may determine targets and selections upon use or when the delay resolves, but you must declare which before rolling."
+        "id": "restriction.if-success",
+        "title": "[If Success]",
+        "summary": "Added “relevant to this Skill’s Trigger Tags” after “(or any of its effects”",
+        "before": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects) resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll.",
+        "after": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects relevant to this Skill’s Trigger Tags) resolved successfully with at least 0 Final Degrees of Success, or resolved successfully without a roll."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-success",
+        "title": "[If Success]",
+        "summary": "Added “relevant” after “trigger event, at least one”",
+        "before": "If targeting a target of the trigger event, at least one effect must have resolved successfully against them.",
+        "after": "If targeting a target of the trigger event, at least one relevant effect must have resolved successfully against them."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-failure",
+        "title": "[If Failure]",
+        "summary": "Added “relevant to this Skill’s Trigger Tags” after “(or any of its effects”",
+        "before": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects) failed to resolve due to negative Final Degrees of Success, or for any other reason.",
+        "after": "A [Reaction] Skill with this Tag can only be used if the trigger event (or any of its effects relevant to this Skill’s Trigger Tags) failed to resolve due to negative Final Degrees of Success, or for any other reason."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-failure",
+        "title": "[If Failure]",
+        "summary": "Added “relevant” after “trigger event, at least one”",
+        "before": "If targeting a target of the trigger event, at least one effect must have failed to resolve against them.",
+        "after": "If targeting a target of the trigger event, at least one relevant effect must have failed to resolve against them."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.over-n-10-wounded",
+        "title": "[Over (N×10)% Wounded]",
+        "summary": "Removed “(current Health Skill Total ×3)” after “(N×10)% of your Defeat Threshold”",
+        "before": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3).",
+        "after": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.under-n-10-wounded",
+        "title": "[Under (N×10)% Wounded]",
+        "summary": "Removed “(current Health Skill Total ×3)” after “(N×10)% of your Defeat Threshold”",
+        "before": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold (current Health Skill Total ×3).",
+        "after": "A Flaw with this Tag is only active if your Damage Value is less than or equal to (N×10)% of your Defeat Threshold."
       }
     ]
   },
@@ -1362,7 +1521,8 @@
     "sha256:b98fd7876bf460ed307cb66797c14f91cd992c3294f2e3bca0ff023bbd379d46",
     "sha256:1ebb3192fbe7fcbe063eb33ce5786d6f7403d9e05d767f31df86bddb57a26a7b",
     "sha256:04990d640056176baa020201935ff132371101e19e439f549c177c53b166f522",
-    "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b"
+    "sha256:901e1cc892cb9221a15ceee4ba20c06e187c95dc6a7c0d5684ee38cbbd7b386b",
+    "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775"
   ],
-  "automationReviewed": "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775"
+  "automationReviewed": "sha256:889ef4e9d939c6742d656d51d8e766b42693b7e935ba57832e54206ba35d09b8"
 }
