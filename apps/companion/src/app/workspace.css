@@ -181,6 +181,7 @@ button:disabled {cursor:default;opacity:.56}
 .library-create .name-form>h2 {margin-bottom:.7rem}
 .library-create .name-form>.text-button {margin-top:.3rem}
 .library .collection-head {min-height:44px;justify-content:flex-end}
+.library .collection-head:not(:has(button)) {display:none}
 .library-toolbar .secondary-button {background:var(--surface)}
 .library .collection-search {position:relative;margin:.55rem 0 .75rem}
 .collection-search>.sheet-icon {position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
