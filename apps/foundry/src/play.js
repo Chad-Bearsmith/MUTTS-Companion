@@ -1,7 +1,8 @@
 import { isUniversalId, markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
-import {restrictionAction} from './restriction-action.js'
+import { activationGroups } from '@mutts/core/library/activation'
+import { activationPrompt } from './activation.js'
 import {flawEvents,effectReview} from './flaw-events.js'
 import {displayDeclaredTargets} from './roll-targets.js'
 import {delayControl} from './declarations.js'
@@ -36,7 +37,7 @@ import { findLinkedTag } from '@mutts/core/library/reference'
 import { permanentSources, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
 import { catalog, exportActor, readItem, reference } from './exchange.ts'
-import { button, choose, el, field, promptActions, sheetDialog, showDialog, confirmPrompt, normalizeNumbers } from './controls.js'
+import { button, choose, el, field, promptActions, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
 
 const { Hooks } = globalThis
 const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
@@ -627,15 +628,6 @@ export function conditionControls(parent, doc, independent) {
     requireOwner(doc)
     if(expected!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
     const operations=[]
-    const previous=JSON.parse(expected)
-    for(const skill of [...record.sheet.skills,...(independent?.entity?.skills??[])]){
-      if(!effects.some(e=>e.active && e.id.startsWith('auto:'+skill.id+'/') && previous.find(old=>old.id===e.id)?.active===false))continue
-      const otherBoons=effects.filter(e=>e.kind==='Boon' && !e.active && e.eligibility!=='inactive' && e.id.startsWith('auto:'+skill.id+'/'))
-      const actions=await restrictionAction(skill,'restriction.x-activation',doc,'Activate Boons',otherBoons)
-      if(!actions){await doc.sheet.render();return}
-      operations.push(...actions)
-    }
-    if(expected!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Sources changed. Review the activation again.')
     operations.push(...effectOperations(doc,portableSources(effects)))
     if(legacy.length){
       const stored=JSON.parse(doc.system.portable)
@@ -646,7 +638,9 @@ export function conditionControls(parent, doc, independent) {
     await enforceThreshold(doc)
   }
   let dialog
-  effectsPage(parent,{sheet:record.sheet,state,liveEffects:()=>currentScope(doc).state.effects,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
+  const activations=new Map(activationGroups(record.sheet,record.play,independent).flatMap(g=>
+    g.boons.map(e=>[e.id,()=>activationPrompt(doc,g.skill.id,e.id)])))
+  effectsPage(parent,{activations,sheet:record.sheet,state,liveEffects:()=>currentScope(doc).state.effects,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
     modal:(label,html)=>{dialog=sheetDialog(label,doc.name);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
     openApply:kind=>openConditionDialog(kind,doc.name,()=>{
@@ -660,14 +654,6 @@ export function conditionControls(parent, doc, independent) {
     assist:(task)=>taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),
     save
   })
-  const restricted=[...record.sheet.skills,...(independent?.entity?.skills??[])].filter(s=>s.tags.some(t=>findLinkedTag(reference,t)?.id==='restriction.x-activation'))
-  const onDeployment=state.effects.filter(e=>e.active && e.kind==='Boon' && restricted.some(s=>e.id.startsWith('auto:'+s.id+'/')))
-  if(doc.isOwner && onDeployment.length){
-    parent.append(button('Inactivate Deployment Boons…',async()=>{
-      if(!await confirmPrompt('Deploy into a Combat Zone',doc.name,onDeployment.map(e=>e.source+' · '+effectDisplayName(e)).join(', '),'Inactivate Boons'))return
-      await save(state.effects.map(e=>onDeployment.includes(e)?{...e,active:false}:e))
-    }))
-  }
   const events=flawEvents(doc)
   if(events)parent.append(events)
   if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))

@@ -1,0 +1,53 @@
+import { test, expect } from '@playwright/test'
+import { createBackup } from '@mutts/core/domain/backup'
+import { example } from '../activation-fixture'
+
+test('Activated · offline phone, Effects, grouped payment, deployment and movement',async ({page,context})=>{
+  const button = (name:string)=>page.getByRole('button',{name,exact:true})
+  const link = (name:string)=>page.getByRole('link',{name,exact:true})
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await context.setOffline(true)
+  await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
+    name:'ward.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createBackup([example()]))),
+  })
+  await button('Restore Backup').click()
+  await link('Mara').click()
+  await link('Combat').click()
+  const dialog = page.locator('dialog.boon-prompt')
+  for(const width of [320,1024]){
+    await page.setViewportSize({width,height:800})
+    const row=page.locator('.skill-heading-card').filter({hasText:'Battle Trance'})
+    const stat=(await row.locator('.entry-stat').boundingBox())!
+    const control=(await button('Manage Battle Trance').boundingBox())!
+    expect(width===320?control.y>=stat.y+stat.height:control.x>=stat.x+stat.width).toBe(true)
+  }
+  await button('Manage Battle Trance').click()
+  for (const box of await dialog.getByRole('checkbox').all()) await box.check()
+  await button('Spend 2 AP & Activate').click()
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Action Points',{exact:true})).toHaveValue('1')
+  await link('Effects').click()
+  const source=page.locator('.condition-card').filter({hasText:'Battle Trance'}).first()
+  await source.locator('summary').click()
+  await source.getByRole('checkbox').first().click()
+  await button('Inactivate').click()
+  await expect(source.getByLabel('Current Magnitude',{exact:true})).toBeDisabled()
+  await source.getByRole('checkbox').first().click()
+  await expect(button('Spend 2 AP & Activate')).toBeDisabled()
+  await dialog.getByText('Cancel').click()
+  await link('Combat Tracker').click()
+  await button('Add Characters').click()
+  await button('Add to Combat').click()
+  const zone=page.getByLabel('Zone for Mara')
+  await zone.selectOption('2')
+  await dialog.getByRole('checkbox').first().check()
+  await button('Confirm Deployment').click()
+  await expect(zone).toHaveValue('2')
+  await zone.selectOption('3')
+  await expect(zone).toHaveValue('3')
+  await link('Mara').click()
+  await expect(button('Manage Battle Trance')).toContainText('0/2')
+  await expect(button('Manage Ember Ward')).toContainText('1/2')
+})

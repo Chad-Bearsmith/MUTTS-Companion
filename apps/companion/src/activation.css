@@ -1,0 +1,101 @@
+dialog.boon-prompt,.actBtn,.actRow{--rose:#efb1b4;--ink:#f4f0e9;--hair:#57514b;--dim:#c6bfb5;--mint:#afe0c8;--moss:#263d34;--base:#2a2928;--block:#33312f;font:14px/1.4 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+dialog.boon-prompt button,button.actBtn.actBtn{font:650 13px/1.3 system-ui;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#33312f;color:var(--ink);border:1px solid var(--hair);border-radius:5px;width:auto;min-height:33px;padding:6px 11px;cursor:pointer;margin:0;white-space:normal}
+button.actBtn.actBtn{font-size:12px;gap:6px;min-height:30px;padding:5px 9px;display:inline-flex;color:var(--rose);border-color:#735458;background:#3d2e30}
+.actBtn svg{height:15px;width:15px;stroke:currentColor;stroke-width:2;fill:none}
+.actBtn small{color:inherit;font:inherit;font-weight:500}
+.actRow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-top:1px solid var(--hair);background:#2d2b29;font-size:13px}
+.actRow button.actBtn.actBtn{margin-left:auto;min-height:36px}
+.actRow .onText{color:var(--mint)}
+.actRow .inactive{color:var(--dim)}
+.actRow span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.skill-heading .actRow{border-radius:0 0 7px 7px}
+.skill-heading:has(.actRow) details{border-bottom-left-radius:0;border-bottom-right-radius:0}
+dialog.boon-prompt{box-sizing:border-box;margin:auto;width:min(420px,95vw);max-height:calc(100dvh - 76px);overflow:auto;border:1px solid #605b54;border-radius:10px;background:var(--base);box-shadow:0 16px 65px #0007;padding:17px;line-height:1.4}
+dialog.boon-prompt .kicker{font-size:11px;letter-spacing:.085em;font-weight:750;text-transform:uppercase;color:var(--rose)}
+dialog.boon-prompt h2,dialog.boon-prompt h3,dialog.boon-prompt p{margin:0;color:inherit;border:0;padding:0}
+dialog.boon-prompt h2{font:500 27px/1.14 Georgia,serif;letter-spacing:-.025em;margin:3px 0 14px}
+dialog.boon-prompt header{position:relative}
+dialog.boon-prompt .close{position:absolute;right:0;top:1px;width:32px;padding:0;font-size:20px;font-weight:400}
+dialog.boon-prompt header>h2,dialog.boon-prompt header>div{max-width:calc(100% - 39px)}
+dialog.boon-prompt .grouping{background:var(--block);border:1px solid var(--hair);border-radius:7px;overflow:hidden;margin-top:11px}
+dialog.boon-prompt .groupTitle{display:flex;gap:6px;align-items:center;padding:10px 11px;border-bottom:1px solid var(--hair)}
+dialog.boon-prompt h3{font:700 15px/1.35 system-ui;letter-spacing:0;margin-right:auto}
+dialog.boon-prompt .badge{font-size:11px;color:#edd0a0;padding:3px 6px;border-radius:4px;background:#493e31;font-weight:650;white-space:normal}
+dialog.boon-prompt .badge.free{color:var(--mint);background:var(--moss)}
+dialog.boon-prompt .line{display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 11px;white-space:normal}
+dialog.boon-prompt .line+.line{border-top:1px solid #47433f}
+dialog.boon-prompt .line b{margin-left:auto;font:600 21px/1 Georgia,serif}
+dialog.boon-prompt .line span{font-weight:600}
+dialog.boon-prompt .line small{font-size:11px;color:var(--dim)}
+dialog.boon-prompt .line.selected small{color:var(--mint)}
+dialog.boon-prompt input[type=checkbox]{appearance:none;position:static;display:grid;place-content:center;cursor:pointer;margin:0;width:20px;height:20px;min-width:20px;min-height:20px;padding:0;border:1px solid #b6aea3;background:#272524;border-radius:4px;box-shadow:none}
+dialog.boon-prompt input:checked{background:var(--rose);border-color:var(--rose)}
+dialog.boon-prompt input:before{content:none}
+dialog.boon-prompt input:after{content:'';display:none}
+dialog.boon-prompt input:checked:after{display:block;position:static;width:10px;height:5px;border-bottom:3px solid #302927;border-left:3px solid #302927;transform:translateY(-1px) rotate(-45deg);background:none;mask:none}
+dialog.boon-prompt .locked{background:#292725}
+dialog.boon-prompt .locked .groupTitle{border:0;padding-bottom:4px}
+dialog.boon-prompt .locked p{display:flex;align-items:center;gap:7px;font-size:12px;padding:3px 11px 11px;color:var(--dim)}
+dialog.boon-prompt .payment{background:#242321;border-radius:6px;padding:11px;margin-top:10px}
+dialog.boon-prompt .payment>div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+dialog.boon-prompt .payment strong{font-size:16px;white-space:normal;color:var(--rose)}
+dialog.boon-prompt .payment p{font-size:12px;margin-top:3px;color:var(--dim)}
+dialog.boon-prompt .payment.bad{border:1px solid #cb8c86}
+dialog.boon-prompt .payment.bad p,dialog.boon-prompt .payment.bad strong{color:#ffb2ad}
+dialog.boon-prompt footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:14px}
+dialog.boon-prompt footer button{min-height:40px}
+dialog.boon-prompt .primary{background:var(--rose);color:#302829;border-color:var(--rose)}
+dialog.boon-prompt .primary:hover:not(:disabled){color:#281c1c;background:#f5c5c7}
+dialog.boon-prompt button:disabled{opacity:.48;cursor:default}
+dialog.boon-prompt .plain{border:0;background:none;color:var(--dim)}
+dialog.boon-prompt.found{width:min(390px,95vw);font-size:13px;padding:14px;border-radius:8px}
+dialog.boon-prompt.found header{cursor:move;touch-action:none}
+dialog.boon-prompt.found h2{font-size:24px;margin-bottom:10px}
+dialog.boon-prompt.found .line{min-height:37px;padding:7px 10px}
+dialog.boon-prompt.found input[type=checkbox]{width:17px;height:17px;min-width:17px;min-height:17px}
+dialog.boon-prompt.found footer button{min-height:32px;font-size:12px}
+@media(max-width:370px){dialog.boon-prompt .line small{display:none}dialog.boon-prompt footer button{padding:7px 8px;font-size:12px}dialog.boon-prompt .groupTitle h3{font-size:14px}dialog.boon-prompt .badge{font-size:10px}dialog.boon-prompt h2{font-size:24px}}
+dialog.boon-prompt h2{text-decoration:none!important}
+dialog.boon-prompt .line b{min-width:25px;text-align:right}
+dialog.boon-prompt .line small{min-width:43px;text-align:right}
+dialog.boon-prompt .line.selected{background:#303934}
+dialog.boon-prompt .line.selected span{color:#f7f4ed}
+dialog.boon-prompt .line.selected b{color:var(--mint)}
+dialog.boon-prompt .line.selected small{color:#b9e3c9}
+dialog.boon-prompt .locked .groupTitle{flex-wrap:wrap}
+dialog.boon-prompt input:focus-visible,dialog.boon-prompt button:focus-visible{outline:2px solid #e8cb9a;outline-offset:2px}
+dialog.boon-prompt:focus{outline:0}
+.skill-heading-card>.actRow{grid-column:1/-1}
+.sheet-identity .secondary-button + .deploy-boons{margin-left:.35rem}
+@media(min-width:850px){
+  .skill-heading-card:has(.actRow){position:relative}
+  .skill-heading-card:has(.actRow) details{border-radius:7px}
+  .skill-heading-card:has(.actRow) summary:has(.entry-title){padding-right:150px}
+  .skill-heading-card:has(.actRow) .actRow{position:absolute;right:0;top:0;min-height:60px;background:transparent;border:0}
+  .actRow>span{display:none}
+}
+dialog.boon-prompt * {box-sizing:border-box;overflow-wrap:anywhere}
+dialog.boon-prompt [hidden]{display:none!important}
+dialog.boon-prompt::backdrop{background:#100e0db0}
+dialog.boon-prompt :is(.condition,.activation-error:not(:empty)){padding:9px;font-size:12px;color:var(--rose)}
+dialog.boon-prompt .groupTitle{flex-wrap:wrap}
+dialog.boon-prompt .payment :is(select,input){width:100%;margin-bottom:6px}
+dialog.boon-prompt .heading small{color:var(--rose);text-transform:uppercase;letter-spacing:.08em}
+dialog.boon-prompt .heading h2{margin:0}
+button.actBtn.actBtn{white-space:nowrap;width:auto;flex:none}
+button.actBtn.on{color:var(--mint);background:var(--moss);border-color:#527062}
+@media(max-width:620px){.actRow button.actBtn.actBtn{min-height:40px}.actRow{gap:4px}dialog.boon-prompt{padding:14px}}
+
+dialog.boon-prompt.found .line input[type=checkbox]:checked{
+  background:#efb1b4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='%23302927' stroke-width='3' fill='none' d='M3 10l5 5 9-10'/%3E%3C/svg%3E") center/100% no-repeat!important
+}
+dialog.boon-prompt.found .line input[type=checkbox]::after{display:none!important}
+.activation-receipt{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a2725;color:#c6bfb5;font:14px/1.4 system-ui;
+  z-index:7500;border:1px solid #6c625b;border-left:3px solid #afe0c8;border-radius:7px;
+  padding:12px 36px 12px 14px;max-height:35dvh;overflow:auto;width:max-content;max-width:calc(100% - 28px);box-shadow:0 8px 25px #0008
+}
+@media(max-width:580px){.activation-receipt{bottom:auto;top:62px}}
+.activation-receipt strong{font-size:15px;color:#f4f0e9}
+.activation-receipt .paid{margin-top:8px;color:#afe0c8;border-top:1px solid #57514b;padding-top:6px;font-weight:650}
+.activation-receipt button{position:absolute;right:6px;top:4px;background:none;color:inherit;border:0;padding:2px;min-width:24px;min-height:24px;font-size:18px}

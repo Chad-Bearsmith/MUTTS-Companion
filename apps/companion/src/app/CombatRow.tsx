@@ -1,3 +1,5 @@
+import { activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
+import { activationDialog } from '../activation-dialog'
 import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { occupied, type EnvironmentalZone } from '../library/environment'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -13,11 +15,20 @@ import { PlayNumber, stepValue } from './PlayNumber'
 
 export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone}: {
   row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
-  zone?: { zones: EnvironmentalZone[]; position?: number; move?: (position?: number) => Promise<void> }
+  zone?: { zones: EnvironmentalZone[]; position?: number; move?: (position?: number, declaration?: ActivationChoice) => Promise<void> }
   initiative?: {value: number; stamina: number}; current?: boolean
 }) {
   const sheet = row.sheet!
-  const { root } = resolveCorePlay(row.play ?? emptyPlay(), sheet)
+  const play = resolveCorePlay(row.play ?? emptyPlay(), sheet)
+  const { root } = play
+  function move(position?: number) {
+    if (!zone?.move) return
+    const submit = zone.move
+    const groups = activationGroups(sheet, play)
+    if (!zone.position && position && groups.length) {
+      activationDialog({ name: row.name, groups, play, submit: choice => submit(position,choice) })
+    } else void submit(position).catch(() => {})
+  }
   const stat = (id: 'health' | 'stamina') => modifiedTotal(sheetUniversalTotal(sheet, id), { id, universal: true }, root.effects, conditionCatalogKey)
   const thresholds = effectiveThresholds(root, stat('health'), stat('stamina'), sheet, 'display')
   function adjust(key: 'damage' | 'ap', value: (current: number) => number) {
@@ -46,7 +57,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
       {zone && <label className="combat-position">Zone
         <select aria-label={'Zone for ' + row.name} value={zone.position ?? ''} disabled={busy || !zone.move}
-          onChange={event => void zone.move?.(Number(event.target.value) || undefined).catch(() => {})}>
+          onChange={event => move(Number(event.target.value) || undefined)}>
           <option value="">—</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}
         </select>
       </label>}

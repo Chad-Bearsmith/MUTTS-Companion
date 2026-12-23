@@ -194,6 +194,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
           }}}
           character={actor} independent={independent?.function === 'Independent' ? independent : undefined}
           path={base + '/' + actorId + (independent ? '/independent/' + child : '')} screen={independent ? tab : section}
+          onActivation={choice=>send({type:'activation',id:actor.id,owner:independent?.id,revision:actor.revision,choice})}
           onChange={async (change, revision) => {
             if (revision !== undefined && revision !== actor.revision) throw new Error('Review the current sheet and try again.')
             await send({type:'play', id:actor.id, play:zonePlay(change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!)),[])})
@@ -219,7 +220,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} view={view} save={send} busy={busy} cancel={() => setPanel('')} />}
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
-        return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? n=>send({type:'position',id:a.id,position:n??null}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
+        return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
           initiative={{value:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
           change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
           onRemove={owned ? async () => {

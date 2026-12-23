@@ -1,3 +1,7 @@
+import '../activation.css'
+import { activationDialog, type ActivationReceipt } from '../activation-dialog'
+import { activate, activationGroups, activationCost, type ActivationChoice } from '@mutts/core/library/activation'
+import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import {attachmentLabel} from '@mutts/core/library/rewards'
 import { TransferSkill } from './TransferSkill'
@@ -37,7 +41,8 @@ import { CharacterChangedError } from '../storage/characters'
 import { alphabetical } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
 
-function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, openHref, children }: {
+function PlayEntryCard({ activation, entry, label, condition, tags, stat, statLabel, mark, openHref, children }: {
+  activation?: ReactNode
   entry: Skill | Flaw
   label: string
   condition?: string
@@ -65,6 +70,7 @@ function PlayEntryCard({ entry, label, condition, tags, stat, statLabel, mark, o
       </summary>
       <div className="compact-skill-body">{children}</div>
     </details>
+    {activation}
     {openHref && <a
   className="secondary-button action-link independent-open"
   href={openHref}
@@ -146,7 +152,7 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
   </div>
 }
 
-export function PlaySheet({ transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, beforeReview, temporary = false, enemyAction }: {
+export function PlaySheet({ onActivation, transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, beforeReview, temporary = false, enemyAction }: {
   path?: string
   screen?: string
   children?: ReactNode
@@ -159,6 +165,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   onEndScene?: (change: SessionChange) => Promise<void>
   character: Character
   independent?: IndependentSkill
+  onActivation?: (choice: ActivationChoice) => Promise<void>
   onChange: ChangePlay
 }) {
   const sectionId = useId()
@@ -180,6 +187,36 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
+  const groups = activationGroups(sheet, play, independent)
+  const [receipt, setReceipt] = useState<ActivationReceipt>()
+  useEffect(() => {
+    if (!receipt) return
+    const timeout = setTimeout(() => setReceipt(undefined), 3300)
+    return () => clearTimeout(timeout)
+  }, [receipt])
+  function manage(skill?: string, toggle?: string) {
+    activationDialog({ groups, play, skill, toggle, owner: independent, name: independent?.name ?? character.name,
+      submit: async (choice, paid) => {
+        if (onActivation) await onActivation(choice)
+        else await onChange(current => activate(sheet, current, independent, choice), character.revision)
+        setReceipt(paid)
+      } })
+  }
+  const activations = new Map(groups.flatMap(g => g.boons.map(e => [e.id, () => manage(g.skill.id,e.id)] as const)))
+  function control(id: string) {
+    const group = groups.find(g => g.skill.id === id)
+    if (!group) return
+    const active = group.boons.filter(b => b.active)
+    const points = activationCost(group,play,independent,'parent').points
+    return <div className="actRow">
+      <span className={active.length ? 'onText' : 'inactive'}>{active.length ? active.map(effectDisplayName).join(' · ')
+        : points ? points + ' AP to Activate' : group.label || 'Free Action'}</span>
+      <button type="button" className={'actBtn' + (active.length ? ' on' : '')} onClick={() => manage(id)} aria-label={'Manage ' + group.skill.name}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round"><path d="M12 3v9M6.3 6.5a8.5 8.5 0 1 0 11.4 0"/></svg>
+        {active.length ? 'Manage' : 'Activate'}<small>{active.length}/{group.boons.length}</small>
+      </button>
+    </div>
+  }
   const lost = lostRewards(coreReference, playable, state)
   const skills = playable.filter(s => !lost.has(s.id) || state.skillUses?.some(u => u.id === s.id && !u.result))
   const independentCost = independent && skillCost(coreReference, independent)
@@ -263,7 +300,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <PlayEntryCard entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
+                    <PlayEntryCard activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
@@ -329,7 +366,7 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
       </section>
     },
     banes: (list) => <Conditions {...conditions} kind="Bane" list={list} />,
-    boons: (list) => <Conditions {...conditions} kind="Boon" list={list} />,
+    boons: (list) => <Conditions {...conditions} activations={activations} kind="Boon" list={list} />,
   }
 
   const standard: ComponentProps<typeof SheetLayoutView>['standard'] = {
@@ -382,10 +419,17 @@ export function PlaySheet({ transfer, character, independent, onChange, path, sc
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" beforeReview={beforeReview} play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
+        {!!groups.length && <button className="secondary-button deploy-boons" type="button" onClick={() => manage()}>Deploy</button>}
       </IdentityEditor>
       {draw(['universal'])}
     </header>
     {independent && entity?.autonomousOverride !== undefined && !independent.tags.some(t=>t.reference?.definitionId==='independent.autonomous-n') && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
+    {receipt && <aside className="activation-receipt" role="status">
+      <button type="button" aria-label="Dismiss" onClick={() => setReceipt(undefined)}>×</button>
+      <strong>{receipt.title}</strong>
+      {receipt.changes.map((line,i) => <div key={i}>{line}</div>)}
+      {receipt.payment && <div className="paid">✓ {receipt.payment}</div>}
+    </aside>}
     {error && <p className="notice" role="alert">{error}</p>}
     {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>

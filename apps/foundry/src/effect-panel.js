@@ -30,7 +30,7 @@ export function displayEffectGroups(effects) {
     .map(g => ({ ...g, sources: alphabetical(g.sources, e => e.source) }))
 }
 
-export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,modal,getDialog,refresh,save,openApply,assist,onError}) {
+export function effectsPage(pane,{activations=new Map(),sheet,state,liveEffects,owner,disclosures,modal,getDialog,refresh,save,openApply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
@@ -49,13 +49,13 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
   function sourceRow(e){
     const name=esc(e.source || 'Unnamed Source'), id=esc(e.id)
     if(e.environment)return `<div class="source-row"><span></span><div class="source-description"><b>${name}</b><small>Environmental · ${e.current?'Active':'Suppressed'}</small></div><strong>${esc(zoneMagnitudeLabel(e))}</strong></div>`
-    const enabled=e.active&&(e.eligibility!=='table'||e.conditionConfirmed)
+    const enabled=e.active&&(activations.has(e.id)||e.eligibility!=='table'||e.conditionConfirmed)
     const hint=e.eligibility==='table'?'Confirm eligibility and enable '+name:'Enable '+name
     const missing = e.catalog?.packId === catalog.id && (!ruleOf(e) || !catalog.conditions.some(c => c.id === e.catalog.definitionId))
     const sourceName=e.source || 'Unnamed Source'
     const actions = e.automatic ? '' : `<div class="source-actions">${actionButton('edit-source',icon('build'),e.id,'Edit Source: '+sourceName)}${actionButton('remove-source',icon('trash'),e.id,'Remove Source: '+sourceName)}</div>`
     return `<div class="source-row"><input class="source-enabled" type="checkbox" data-enable="${id}" aria-label="Enable ${name}" title="${hint}" ${enabled?'checked':''}>
-      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${missing ? '<small>Review this source. Its official condition is unavailable in this release.</small>' : ''}${actions}</div>
+      <div class="source-description"><b>${name}</b><small>${e.static?'Static · Baseline '+(e.baseline ?? '—'):'Temporary'} · ${isEffectActive(e)?'Active':activations.has(e.id)&&!e.active?'Inactive · Locked':e.eligibility==='table'?'Confirm at Table':'Inactive'}${explanations.has(e)?' · '+esc(explanations.get(e)):''}</small>${missing ? '<small>Review this source. Its official condition is unavailable in this release.</small>' : ''}${actions}</div>
       <span class="stepper effect-stepper">${actionButton('source-minus','−',e.id,'Decrease '+e.source,reducible(e))}<b class="source-value">${e.current}</b>${actionButton('source-plus','+',e.id,'Increase '+e.source,increasable(e))}</span>
       </div>`
   }
@@ -92,7 +92,12 @@ export function effectsPage(pane,{sheet,state,liveEffects,owner,disclosures,moda
       const label=kind==='spend-disable'?'Spend 1 AP to Reduce':kind==='compel-x'?'Compulsion Fulfilled':'Forced Action'
       details.append(assist({kind,label,group:effectIdentity(g.first)}))
     }
-    pane.querySelectorAll('[data-enable]').forEach(box=>box.onchange=()=>act('toggle',box.dataset.enable))
+    pane.querySelectorAll('[data-enable]').forEach(box=>box.onchange=()=>{
+      const manage=activations.get(box.dataset.enable)
+      if(!manage)return act('toggle',box.dataset.enable)
+      box.checked=!box.checked
+      manage()
+    })
     pane.querySelectorAll('[data-effect]').forEach(b=>b.onclick=event=>{event.preventDefault();act(b.dataset.effect,b.dataset.source)})
   }
   let saving=false

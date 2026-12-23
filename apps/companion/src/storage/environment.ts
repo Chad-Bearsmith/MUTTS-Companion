@@ -1,3 +1,6 @@
+import { activate, type ActivationChoice } from '@mutts/core/library/activation'
+import { emptyPlay } from '@mutts/core/domain/play'
+import { applyPlayChange } from './characters'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import type { EnvironmentalZone } from '../library/environment'
 import { zoneStore, combatStore, transact } from './database'
@@ -23,14 +26,19 @@ export function saveZone(zone: EnvironmentalZone) {
     }
   })
 }
-export function positionParticipant(row: CombatParticipant, position: number | undefined) {
+export function positionParticipant(row: CombatParticipant, position: number | undefined, declaration?: ActivationChoice) {
   return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
     const r = store.get(row.id)
     r.onsuccess = () => {
       if (r.result?.revision !== row.revision)
         return abort(new Error('Participant changed. Review its zone again.'))
-      store.put({ ...r.result, position, revision: row.revision + 1, updatedAt: new Date().toISOString() })
-      done()
+      const sheet = row.sheet!
+      try {
+        const play = declaration ? applyPlayChange(r.result.play ?? emptyPlay(), sheet,
+          current => activate(sheet,current,undefined,{ ...declaration, skill: undefined }),true) : r.result.play
+        store.put({ ...r.result, play, position, revision: row.revision + 1, updatedAt: new Date().toISOString() })
+        done()
+      } catch (error) { abort(error as Error) }
     }
   })
 }

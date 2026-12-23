@@ -1,3 +1,4 @@
+import { activationPrompt } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
@@ -402,7 +403,13 @@ export function registerTurns(){
       const prompt=promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')
       if(prompt && !current(prompt))dialog.close()
     }
-    if(!game.user.isActiveGM || !combat.started || !previous || !next || !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn)))return
+    if(!combat.started || !next || (previous && !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn))))return
+    if(phaseAt(combat,next.round).mode==='deployment'){
+      const participant=combat.combatants.get(next.combatantId)
+      const doc=participant && participantDocument(participant)
+      if(doc && assignee(doc.actor??doc)?.id===game.user.id)activationPrompt(doc)
+    }
+    if(!game.user.isActiveGM || !previous)return
     const outgoing=combat.combatants.get(previous.combatantId),incoming=combat.combatants.get(next.combatantId)
     const round=next.round, priorRound=previous.round
     await queueClock(combat,()=>advanceRemoved(combat,incoming,round))

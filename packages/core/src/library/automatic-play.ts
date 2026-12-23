@@ -190,8 +190,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
       effects.push({
         id, automatic: true, name, source: owner.name, kind, baseline: noReset ? Math.min(baseline, old.baseline ?? baseline, old.current) : baseline, static: true,
-        current: noReset ? old.current : !old || old.current === old.baseline ? baseline : old.current,
-        active: old?.active ?? !ids.has('restriction.x-activation'),
+        current: noReset || (old && !old.active && ids.has('unique.activated')) ? old.current : !old || old.current === old.baseline ? baseline : old.current,
+        active: old?.active ?? !(ids.has('unique.activated') || ids.has('restriction.x-activation')),
         ...(definition && { catalog: { ...pin, definitionId: definition.id } }),
         ...(variable && { variable }), ...(target && { target }), ...(eligibility && { eligibility }),
         ...(eligibility === 'table' && old?.conditionConfirmed && { conditionConfirmed: true }),

@@ -1,3 +1,4 @@
+import { bindActivation } from './activation.js'
 import {transferDialog} from './reward-transfer.js'
 import { previewDrop } from './item-exchange.js'
 import {createRoll} from './group-ui.js'
@@ -131,6 +132,7 @@ export function actorSheetClass(exportFile) {
       })
       const exchange = find('[data-exchange]')
       this.identityEditor.bind(root)
+      if(this.isEditable)bindActivation(root,actor)
       if(actor.isOwner)exchange.append(button(actor.type==='enemy'?'Export Enemy':'Export Character',async()=>{
         await this.identityEditor.flush()
         if(this.identityEditor.pending.size)throw new Error(this.identityEditor.message)

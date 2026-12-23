@@ -163,3 +163,5 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {backgr
 .mc-removal-row .mc-live-values .mc-line{font-size:12px;gap:4px;flex-wrap:wrap}
 .mc-removal-row .mc-adjustments:empty{display:none}
 .mutts-chat .mc-removal-row button.primary{background:#efb1b4;color:#292421;min-height:30px;font-weight:650;border-color:transparent}
+
+.mutts-chat .activation-paid {margin-top:8px;border-left:3px solid #afe0c8;background:#263d34;color:#afe0c8;padding:6px 9px;border-radius:3px;font-weight:650}

@@ -71,7 +71,8 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ effect, editing, setEditing, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
+function ConditionCard({ activate, effect, editing, setEditing, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
+  activate?: () => void
   effect: Effect
   editing: boolean
   setEditing: (value: boolean) => void
@@ -140,7 +141,7 @@ function ConditionCard({ effect, editing, setEditing, targets, bindings, sources
   }
   const views: FieldViews = {
     active: (label) => <Check label={`${label ?? 'Active'} · ${display}${grouped ? ' · ' + sourceName : ''}`} caption={label} checked={effect.active}
-      onChange={(active) => update((item) => ({ ...item, active }))} />,
+      onChange={activate ?? ((active) => update((item) => ({ ...item, active })))} />,
     name: (label) => !effect.catalog && (editing || (mode === 'build' && !!settings?.length)) && <label>{label ?? 'Name'}
       <input ref={nameInput} key={effect.name} defaultValue={effect.name} onBlur={(event) => {
         const name = event.target.value.trim()
@@ -178,7 +179,7 @@ function ConditionCard({ effect, editing, setEditing, targets, bindings, sources
     baseline: (label) => effect.static && <PlayNumber label={label ?? 'Static Magnitude'} value={effect.baseline} disabled={effect.automatic}
       onChange={(baseline) => update((item) => ({ ...item, baseline }))}
       onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />,
-    current: (label) => <PlayNumber label={label ?? 'Current Magnitude'} value={effect.current}
+    current: (label) => <PlayNumber label={label ?? 'Current Magnitude'} value={effect.current} disabled={!!activate && !effect.active}
       onChange={(current) => update((item) => ({ ...item, current }))}
       onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />,
     keep: (label) => <Check label={label ?? 'Keep Current Magnitude'} caption={label ?? 'Keep Current Magnitude'}
@@ -198,7 +199,7 @@ function ConditionCard({ effect, editing, setEditing, targets, bindings, sources
                 <small>{effect.static ? 'Static' : 'Temporary'}{!isEffectActive(effect) && ' · Inactive'}</small></span>
               <span className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</span>
             </summary> : <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
-              <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : 'Inactive'}</small>
+              <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : activate && !effect.active ? 'Inactive · Locked' : 'Inactive'}</small>
             </summary>}
             <div className="sheet-fields">
               <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
@@ -368,7 +369,8 @@ function AddConditionPrompt({ id, targets, bindings, sources, kind, onAdd, onCan
   </form>
 }
 
-export function Conditions({ protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+export function Conditions({ activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+  activations?: Map<string, () => void>
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
   protectedIds: Set<string>
   kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
@@ -429,7 +431,7 @@ export function Conditions({ protectedIds, canAdd, state, edit, targets, binding
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1
-      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental{!effect.current && ' · Suppressed'}</small><strong>{zoneMagnitudeLabel(effect)}</strong></div> : <ConditionCard key={effect.id} grouped={grouped} effect={effect}
+      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental{!effect.current && ' · Suppressed'}</small><strong>{zoneMagnitudeLabel(effect)}</strong></div> : <ConditionCard activate={activations?.get(effect.id)} key={effect.id} grouped={grouped} effect={effect}
         editing={editedSources.includes(effect.id)} setEditing={value => editSource(effect.id, value)}
         targets={targets} bindings={bindings} sources={sources} mode="play"
         update={change => update(effect.id, change)} remove={() => {

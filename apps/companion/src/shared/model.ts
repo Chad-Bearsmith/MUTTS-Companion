@@ -1,3 +1,4 @@
+import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
@@ -51,6 +52,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
   | TransferCommand
+  | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
   | { type:'combat-pay'; assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
@@ -124,9 +126,15 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     const actor=room.actors.find(a=>a.id===cmd.id)
     check(actor&&(gm||room.owners[cmd.id]===key),'You can move only your own participant.')
     check(cmd.position===null||Number.isInteger(cmd.position)&&cmd.position>=1&&cmd.position<=5,'Choose a Combat Zone.')
+    const revision=actor.revision
+    if(!actor.position && cmd.position && actor.sheet && activationGroups(actor.sheet,resolveCorePlay(actor.play??emptyPlay(),actor.sheet)).length){
+      const declaration=cmd.declaration
+      check(declaration && cmd.revision===actor.revision,'Review the deployment declaration again.')
+      update(actor,p=>activate(actor.sheet!,p,undefined,{...declaration,skill:undefined}))
+    }
     if(cmd.position===null)delete actor.position
     else actor.position=cmd.position
-    actor.revision++
+    actor.revision=revision+1
   }else if (cmd.type === 'add') {
     const record = cmd.sheet
     check(isId(record?.id) && typeof record.name === 'string' && record.name.trim() && record.name.length <= 300 &&
@@ -191,8 +199,21 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
   } else {
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
-    if (cmd.type === 'play') {
+    if (cmd.type === 'activation') {
+      const owner = actor.sheet.skills.find(s => s.id === cmd.owner)
+      check(!cmd.owner || owner?.function === 'Independent','Independent Skill is unavailable.')
+      check(actor.revision === cmd.revision,'Review activation on the current sheet.')
+      update(actor,p=>activate(actor.sheet!,p,owner?.function === 'Independent' ? owner : undefined,cmd.choice))
+    } else if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
+      const play = resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet)
+      for (const entity of [undefined,...actor.sheet.skills.filter(s=>s.function==='Independent')]) {
+        const effects = entityPlay(cmd.play,entity?.id).effects
+        for (const group of activationGroups(actor.sheet,play,entity)) for (const source of group.boons) {
+          const next = effects.find(e=>e.id===source.id)
+          check(next && source.active===next.active && (source.active || next.current===source.current),'Manage these Boons through Activated.')
+        }
+      }
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
         const previous=entityPlay(actor.play??emptyPlay(),owner)

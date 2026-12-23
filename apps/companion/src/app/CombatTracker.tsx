@@ -120,7 +120,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:n=>persist(()=>positionParticipant(row,n))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {

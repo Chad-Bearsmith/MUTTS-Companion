@@ -154,7 +154,7 @@ export function conditionResets(effect: Effect, session: boolean) {
     (effect.automation?.cleanup !== 'session' || session)
 }
 
-export function endScene(state: EntityPlay, hasReset: boolean, session = false): EntityPlay {
+export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
   delete cleaned.skillUses
   return {
@@ -162,7 +162,7 @@ export function endScene(state: EntityPlay, hasReset: boolean, session = false):
     ap: state.ap === null ? null : 0,
     ...(hasReset ? { damage: 0, defeated: false } : {}),
     effects: state.effects.flatMap((effect) => {
-      if (!conditionResets(effect, session)) return [effect]
+      if (frozen?.has(effect.id) || !conditionResets(effect, session)) return [effect]
       if (!effect.static) return []
       return [{ ...effect, current: effect.baseline ?? effect.current }]
     }),
@@ -172,8 +172,8 @@ export function endScene(state: EntityPlay, hasReset: boolean, session = false):
 }
 
 // Skill Improvement. End Session also ends the current scene, then resets session trackers.
-export function endSession(state: EntityPlay, hasReset: boolean): EntityPlay {
-  const scene = endScene(state, hasReset, true)
+export function endSession(state: EntityPlay, hasReset: boolean, frozen?: ReadonlySet<string>): EntityPlay {
+  const scene = endScene(state, hasReset, true, frozen)
   return { ...scene, improvement: [], trackers: scene.trackers.map((tracker) => tracker.scope === 'Session'
     ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker) }
 }

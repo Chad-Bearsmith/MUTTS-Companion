@@ -1,3 +1,4 @@
+import { bindActivation } from './activation.js'
 import { builderExchange } from './item-exchange.js'
 import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
 import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
@@ -269,6 +270,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const body = root.querySelector('[data-body]')
     this.identityEditor.bind(root)
+    if(this.isEditable)bindActivation(root,item,cards.some(c=>c.activation))
     if (this.page === 'Effects') {
       const controls = el('fieldset')
       controls.dataset.effects = ''

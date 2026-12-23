@@ -1,3 +1,4 @@
+import type { ActivationChoice } from '@mutts/core/library/activation'
 import { emptyPlay, entityPlay, editEntity } from '@mutts/core/domain/play'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
@@ -11,7 +12,7 @@ import type { Room, Participant } from './model.ts'
 
 export type ZoneCommand =
   | { type: 'zone'; zone: EnvironmentalZone }
-  | { type: 'position'; id: string; position: number | null }
+  | { type: 'position'; id: string; position: number | null; revision?: number; declaration?: ActivationChoice }
 export type RemoveCommand = {
   type: 'resolve-removal'
   id: string

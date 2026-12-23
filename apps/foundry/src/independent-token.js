@@ -1,3 +1,4 @@
+import { activationPrompt } from './activation.js'
 import {snapshotUses} from './flaw-events.js'
 import {restrictionAction} from './restriction-action.js'
 import {currentScope,storedState} from './play.js'
@@ -39,7 +40,9 @@ export async function placeIndependent(item, board, point) {
     if(summon.flawUses.length)declaration.data[0].flags.mutts.summon=summon
   }
   actions.push({action:'create',documentName:'Token',parent:board.scene,data:[token.toObject()]})
-  return globalThis.foundry.documents.modifyBatch(actions)
+  const result=await globalThis.foundry.documents.modifyBatch(actions)
+  if(declaration)activationPrompt(item)
+  return result
 }
 
 export function registerIndependentDrops() {

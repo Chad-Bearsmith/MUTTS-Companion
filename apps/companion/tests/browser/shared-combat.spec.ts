@@ -410,3 +410,37 @@ test('the host adds multiple distinct Characters while joined players keep their
     await player.close()
   }
 })
+
+test('hosted Activated Boons charge once and reset only on deployment',async ({request})=>{
+  const api = process.env.MUTTS_SHARED_TEST_API
+  test.skip(!api, 'Requires the combat service address.')
+  const {example} = await import('../activation-fixture')
+  const gm = {Authorization: 'Bearer ' + crypto.randomUUID()}
+  const player = {Authorization: 'Bearer ' + crypto.randomUUID()}
+  const created = await request.post(api + '/rooms', {headers:gm})
+  expect(created.ok()).toBe(true)
+  const endpoint = api + '/rooms/' + (await created.json()).id
+  const write = (revision:number,command:object) => request.post(endpoint,{headers:player,data:{revision,command}})
+  try {
+    const sheet = example()
+    const added = await write(1,{type:'add',sheet,initiative:10,quantity:1})
+    expect(added.ok()).toBe(true)
+    const [actor] = (await added.json()).actors
+    const id = actor.id
+    const choice = {skill:sheet.sheet.skills[1].id,pool:'parent',selected:sheet.play.root.effects.slice(2).map(e=>e.id)}
+    const enabled = await write(2,{type:'activation',id,revision:actor.revision,choice})
+    expect(enabled.ok()).toBe(true)
+    const [paid] = (await enabled.json()).actors
+    expect(paid.play.root.ap).toBe(1)
+    expect(paid.play.root.effects.map((e:{active:boolean})=>e.active)).toEqual([false,false,true,true])
+    const declaration = {pool:'parent',selected:[sheet.play.root.effects[0].id]}
+    expect((await write(3,{type:'position',position:2,id,revision:paid.revision,declaration})).ok()).toBe(true)
+    expect((await write(4,{type:'position',position:3,id})).ok()).toBe(true)
+    const [view] = (await (await request.get(endpoint,{headers:gm})).json()).actors
+    expect(view.play.root.ap).toBe(1)
+    expect(view.play.root.effects.map((e:{active:boolean})=>e.active)).toEqual([true,false,false,false])
+  } finally {
+    const {revision} = await (await request.get(endpoint,{headers:gm})).json()
+    await request.post(endpoint,{headers:gm,data:{revision,command:{type:'end'}}})
+  }
+})

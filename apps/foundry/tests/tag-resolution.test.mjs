@@ -107,3 +107,30 @@ test('Stunted Ignore and Versatile grant declarations only while selected',()=>{
   assert.equal(ignorePenalty(entry,omitted,[]),0)
   assert.deepEqual(entry.tags,[weak,lucky])
 })
+
+test('Activated · legacy Charges apply once and native Active Effects retain disabled Magnitudes',async()=>{
+  const {activate,activationGroups}=await import('@mutts/core/library/activation')
+  const {emptySheet}=await import('@mutts/core/domain/sheet')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {readEffects}=await import('../src/exchange.ts')
+  const {entryCard}=await import('../src/sheet-model.js')
+  const wrapper=tag('restriction.x-activation')
+  wrapper.variables[0].value='3 Charges'
+  wrapper.creditConfirmed=true
+  const ward={...skill(tag('unique.activated'),tag('boon.regenerate'),wrapper),function:'Passive',
+    name:'Ward',description:'',magnitude:null,remainder:null}
+  const sheet={...emptySheet(),skills:[ward]}
+  const play=resolveCorePlay(emptyPlay(),sheet)
+  const [group]=activationGroups(sheet,play)
+  const choice={skill:ward.id,selected:[group.boons[0].id],pool:'parent'}
+  const on=activate(sheet,play,undefined,choice)
+  const card=entryCard(ward,'native-id',{sheet,state:on.root,editable:true})
+  assert.deepEqual(card.activation,{id:ward.id,count:1,total:1})
+  const off=activate(sheet,on,undefined,{...choice,selected:[]})
+  const documents=off.root.effects.map(effectSource)
+  assert.ok(documents[0].disabled)
+  assert.equal(readEffects([],documents)[0].current,group.boons[0].current)
+  assert.equal(off.root.trackers[0].count,2)
+  assert.equal(off.root.ap,0)
+})

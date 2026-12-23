@@ -1,3 +1,4 @@
+import { frozenBoons } from '@mutts/core/library/activation'
 import { chooseUniversal, universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 import { SheetIcon } from './SheetIcon'
 import { createPortal } from 'react-dom'
@@ -108,8 +109,11 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
     const { skillId, label, target } = chosen
     improvements.unshift({ skillId, label, target, owner: '', key: JSON.stringify(['', skillId]) })
   }
-  const resetting = reviewRevision !== null ? [play.root, ...play.independent.map(({ state }) => state)].flatMap(state =>
-    state.effects.filter(effect => conditionResets(effect, session))) : []
+  const resetting = reviewRevision !== null ? [{id:'', state:play.root}, ...play.independent].flatMap(({id,state}) => {
+    const owner = sheet.skills.find(s => s.id === id)
+    const frozen = frozenBoons([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],state)
+    return state.effects.filter(effect => !frozen.has(effect.id) && conditionResets(effect, session))
+  }) : []
   const expired = resetting.filter(effect => !effect.static).length
   const restored = resetting.filter(effect => effect.static && effect.baseline !== null).length
   useEffect(() => { if (reviewRevision !== null) dialog.current?.showModal() }, [reviewRevision])

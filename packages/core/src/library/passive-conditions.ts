@@ -11,7 +11,7 @@ type Facts = { names: Set<string>; threshold: number | null }
 type Requirement = (facts: Facts) => Check
 
 // Skill and Flaw Restriction Tags. Only a pinned definition can supply a rule.
-function requirement(tag: ManualTag, state: EntityPlay, pack: ReferencePack): Requirement | undefined {
+export function requirement(tag: ManualTag, state: EntityPlay, pack: ReferencePack): Requirement | undefined {
   const definition = findLinkedTag(pack, tag)
   if (!definition || !['Flaw', 'Restriction'].includes(definition.category)) return
   const id = definition.id.split('.')[1]

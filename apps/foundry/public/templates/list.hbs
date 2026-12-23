@@ -40,7 +40,10 @@
         <button type="button" class="disclose" data-expand="{{id}}" aria-expanded="false"><i data-icon="chevron"></i><span><span class="skill-name">{{name}}</span>
         {{> mutts-tags}}</span></button>
         <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
-        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
+        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button>{{else if activation}}<button type="button" class="actBtn{{#if activation.count}} on{{/if}}" data-activate="{{activation.id}}" aria-label="Manage {{name}}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M12 3v9M6.3 6.5a8.5 8.5 0 1 0 11.4 0"/></svg>
+          {{#if activation.count}}Manage{{else}}Activate{{/if}}<small>{{activation.count}}/{{activation.total}}</small>
+        </button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
       </div>
       <div class="skill-info" data-detail="{{id}}" hidden>
         {{#if description}}<p>{{description}}</p>{{/if}}

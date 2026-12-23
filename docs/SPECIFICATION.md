@@ -136,3 +136,9 @@ Confirm proposed stack, manual-first MVP boundary, exact home-screen layout, cat
 ### Build Profile After Character Creation
 
 A Character’s Build tab can mark Character Creation complete. The sheet keeps the chosen package visible and hides its creation budget while Skills and Universal Skills continue to gain BP. Reopening creation displays the original package against current investments. Companion autosaves the confirmed change. Foundry saves the confirmed change on the Actor. The completion state travels with the character in backups and library exchange. Existing characters open in creation mode until their owner completes creation.
+
+### Activated Passive Skills (SRD edition 42)
+
+- **[Activated]** uses one declaration per acting entity and Passive Skill. Combat and Effects open the same selector. Each Boon keeps its existing source ID, current Magnitude and on/off state. New sources start off. Inactive Magnitudes stay frozen through adjustments and cleanup. Activation creates no Skill use or trigger event.
+- **[X Activation]** applies its bound Restriction once when enabling one or more Boons together. There is no base AP charge. Disabling is free. Resolve Exhausting, Draining, Charges, Use and verifiable conditions from the acting entity's resources. The table confirms timing and other situational restrictions. Shared Skills use the acting Independent's state and normal payment pools.
+- Deployment combines available Skills into one declaration. Restricted groups start inactive. Companion prompts on first assignment from an unassigned Zone and Foundry prompts the responsible user on the Deployment turn. The sheet's Deploy control covers manual deployment, including Independents and redeployment. Movement between assigned Zones does not redeploy. Canceling leaves the previous state intact.
