@@ -1,5 +1,5 @@
 import { EntryContext } from './entry-context'
-import { EntryActions, EntryFiles } from './EntryLibrary'
+import { EntryActions } from './EntryLibrary'
 import { entryKind, editorRecord, newEntry, type SavedEntry } from '../domain/saved-entries'
 import { addEntries, changeEntry, listEntries } from '../storage/saved-entries'
 import { copyEntries, type BuildEntry, type EntryKind } from '@mutts/core/library/item-exchange'
@@ -421,8 +421,7 @@ export function App() {
                   else setCharacters(result.sheets.filter((s): s is Character => !('coverage' in s) && !('entry' in s)))
                 }} />
               <div className="library-backups" hidden={organizing} inert={libraryWrite !== null}>
-                {kind ? <EntryFiles key={kind} kind={kind} /> : <Backups hasRecords={hasRecords}
-                  zoneTab={zoneLibrary} restore={async (entries, incomingFolders) => {
+                <Backups hasRecords={hasRecords} restore={async (entries, incomingFolders) => {
                   setLibraryWrite('restore')
                   try {
                     const result = await trackSave(() => restoreBackup(entries, incomingFolders))
@@ -434,7 +433,7 @@ export function App() {
                   } finally {
                     setLibraryWrite(null)
                   }
-                }} />}
+                }} />
               </div>
             </div>}
           </>

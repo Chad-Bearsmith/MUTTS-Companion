@@ -1,5 +1,6 @@
 import { entryRecord, type SavedEntry } from '../domain/saved-entries'
-import { downloadEntries } from './ItemExchange'
+import type { BuildEntry } from '@mutts/core/library/item-exchange'
+import { downloadEntries, LibraryEntryReview } from './ItemExchange'
 import type { EnvironmentalZone } from '../library/environment'
 import { downloadZone } from './EnvironmentalZones'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -9,7 +10,7 @@ import { Check } from './Check'
 import { useEffect, useRef, useState } from 'react'
 import { sheetTypeName } from '@mutts/core/domain/sheet-type'
 import { BackupError } from '@mutts/core/domain/backup'
-import { backupFile, readBackup } from '../storage/backup-file'
+import { backupFile, readLibraryFile } from '../storage/backup-file'
 import type { CharacterBackup } from '@mutts/core/domain/backup'
 import type { Character } from '@mutts/core/domain/character'
 import { readBackupLibrary } from '../storage/backup-library'
@@ -99,7 +100,8 @@ async function previewBackup(backup: CharacterBackup, filename: string): Promise
   return { backup, entries, filename }
 }
 
-export function Backups({ restore, hasRecords, zoneTab }: { restore: typeof restoreBackup; hasRecords: boolean; zoneTab: boolean }) {
+export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup; hasRecords: boolean }) {
+  const [standalone, setStandalone] = useState<{ file: string; entries: BuildEntry[] }>()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
@@ -121,7 +123,9 @@ export function Backups({ restore, hasRecords, zoneTab }: { restore: typeof rest
     setMessage('')
     setError('')
     try {
-      setPreview(await previewBackup(await readBackup(file), file.name))
+      const data = await readLibraryFile(file)
+      if (Array.isArray(data)) setStandalone({ file: file.name, entries: data })
+      else setPreview(await previewBackup(data, file.name))
     } catch (failure) {
       setError(errorText(failure, 'Could not read or preview this backup. Try again.'))
     } finally {
@@ -180,7 +184,7 @@ export function Backups({ restore, hasRecords, zoneTab }: { restore: typeof rest
   }
 
   return (
-    <section data-update-pending={busy || preview ? true : undefined} className="panel backups" aria-labelledby="backups-title">
+    <section data-update-pending={busy || preview || standalone ? true : undefined} className="panel backups" aria-labelledby="backups-title">
       <h2 id="backups-title">Import &amp; Export</h2>
       <div className="backup-workflows">
         <div className="transfer-export">
@@ -189,10 +193,11 @@ export function Backups({ restore, hasRecords, zoneTab }: { restore: typeof rest
         <TransferFilePicker id="backup-file" inputRef={fileInput} label="Import Sheets & Library"
           accept=".json,application/json" disabled={busy !== null} selection={preview?.filename}
           onChoose={([file]) => { void selectFile(file) }} />
-        <TextImport zoneTab={zoneTab} onImport={async records => {
+        <TextImport onImport={async records => {
           await restore(records.map(character => ({ character })))
         }} />
       </div>
+      {standalone && <LibraryEntryReview {...standalone} imported={setMessage} close={() => setStandalone(undefined)} />}
       {busy === 'reading' && <p role="status">Reading backup…</p>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="notice">{error}</p>}

@@ -1,6 +1,5 @@
 import { EntryContext } from './entry-context'
 import { entryKind } from '../domain/saved-entries'
-import { TransferFilePicker } from './TransferFilePicker'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Skill } from '@mutts/core/domain/sheet'
@@ -64,7 +63,8 @@ function ItemReview(props: ReviewProps) {
   const available = props.file ? [...props.skills, ...chosen.filter(isSkillEntry)] : []
   const duplicate = props.file && chosen.some(e => props.existing.some(old => old.name === e.name))
   const kind = (text ? text.kind === 'skills' : isSkillEntry(entries[0])) ? 'Skill' : 'Flaw'
-  const title = saveCopy ? 'Save to Library' : picking ? 'Add from Library' : file ? 'Import ' + kind + 's' : 'Export ' + kind
+  const mixed = !!file && !text && entries.some(isSkillEntry) && entries.some(e => !isSkillEntry(e))
+  const title = mixed ? 'Import Skills & Flaws' : saveCopy ? 'Save to Library' : picking ? 'Add from Library' : file ? 'Import ' + kind + 's' : 'Export ' + kind
   useEffect(() => { ref.current?.showModal() }, [])
   async function confirm() {
     if (invalid || busy) return
@@ -128,7 +128,7 @@ function ItemReview(props: ReviewProps) {
     {error && <p role="alert">{error}</p>}
     <footer><button type="button" className="secondary-button" disabled={busy} onClick={close}>Cancel</button>
       <button type="button" className="primary-button" disabled={invalid || busy} onClick={confirm}>
-        {picking ? 'Add Selected (' + chosen.length + ')' : file ? 'Import ' + (chosen.length === 1 ? kind : chosen.length + ' ' + kind + 's') : title}</button></footer>
+        {picking ? 'Add Selected (' + chosen.length + ')' : mixed ? 'Import Selected (' + chosen.length + ')' : file ? 'Import ' + (chosen.length === 1 ? kind : chosen.length + ' ' + kind + 's') : title}</button></footer>
   </dialog>, document.body)
 }
 
@@ -156,7 +156,22 @@ export function ExportEntry({ entry, skills = [], button }: { entry: BuildEntry;
     {open && <ItemReview entries={[entry, ...attachedEntries(entry, skills)]} owner="MUTTS Companion" close={() => setOpen(false)} />}</>
 }
 
-export function ImportEntries({ kind, panel, ...props }: Props & { kind: EntryKind; panel?: boolean }) {
+export function LibraryEntryReview({ entries, file, close, imported }: {
+  entries: BuildEntry[]; file: string; close: () => void; imported: (message: string) => void
+}) {
+  const library = useContext(EntryContext)!
+  const existing = library.saved.map(row => row.entry)
+  return <ItemReview owner="Sheet Library" entries={entries} file={file} close={close} existing={existing}
+    skills={existing.filter(isSkillEntry)} subordinate={false}
+    onImport={async ({skills,flaws}) => {
+      await library.add([...skills, ...flaws])
+      const counts = [skills.length && (skills.length === 1 ? '1 Skill' : skills.length + ' Skills'),
+        flaws.length && (flaws.length === 1 ? '1 Flaw' : flaws.length + ' Flaws')]
+      imported('Imported ' + counts.filter(Boolean).join(' and ') + '.')
+    }} />
+}
+
+export function ImportEntries({ kind, ...props }: Props & { kind: EntryKind }) {
   const library = useContext(EntryContext)
   const saved = library?.saved.filter(row=>entryKind(row.entry)===kind).map(row=>row.entry) ?? []
   const label = kind === 'skills' ? 'Skills' : 'Flaws'
@@ -173,10 +188,6 @@ export function ImportEntries({ kind, panel, ...props }: Props & { kind: EntryKi
     } catch (cause) { setError((cause as Error).message) }
   }
   return <>
-    {panel ? <>
-      <TransferFilePicker id="library-json" label={'Import '+label} accept=".json,application/json" disabled={!!review} onChoose={([file])=>void read(file)} />
-      <TransferFilePicker id="library-txt" label={'Import TXT '+label} accept=".txt,text/plain" disabled={!!review} onChoose={([file])=>void read(file)} />
-    </> : <>
     {saved.length>0 && <ActionButton icon="Library" label="Add from Library" onClick={()=>setReview({fromLibrary:true,file:label,entries:saved.sort((a,b)=>a.name.localeCompare(b.name))})} />}
     <ActionButton icon="Upload" label={kind === 'skills' ? 'Import Skills' : 'Import Flaws'} onClick={() => input.current?.click()} />
     <input type="file" ref={input} hidden accept={itemAccept} onChange={event => {
@@ -184,7 +195,6 @@ export function ImportEntries({ kind, panel, ...props }: Props & { kind: EntryKi
       event.target.value = ''
       if (file) void read(file)
     }} />
-    </>}
     {error && <span className="exchange-error" role="alert">{error} <button type="button" className="secondary-button" onClick={() => setError('')}>Dismiss</button></span>}
     {review && <ItemReview {...review} {...props} close={() => setReview(undefined)} />}
   </>
