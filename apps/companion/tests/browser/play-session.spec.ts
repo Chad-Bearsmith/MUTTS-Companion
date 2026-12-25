@@ -235,7 +235,7 @@ test('a complex sheet restores offline with separate Independent AP and hidden l
     await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
     })
-    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Import', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
     await restored.getByRole('link', { name: 'Effects', exact: true }).click()
     await expect(restored.getByRole('button', { name: 'Add Bane', exact: true })).toBeVisible()

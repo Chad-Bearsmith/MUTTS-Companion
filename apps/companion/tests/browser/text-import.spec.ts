@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('imports ranked text offline with a single unselected type per file', async ({ page, context }) => {
@@ -11,8 +12,10 @@ test('imports ranked text offline with a single unselected type per file', async
     { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
     { name: 'Awakened.txt', mimeType: 'text/plain', buffer: Buffer.from('Sentinel [D Rank]\n• 70 Health') },
   ])
-  await expect(page.getByRole('button', { name: 'Entities.txt', exact:true })).toHaveAttribute('aria-expanded','true')
+  await expect(page.getByRole('button', { name: 'Entities.txt', exact:true })).toHaveAttribute('aria-expanded','false')
+  await expect(page.getByText('Needs Review').first()).toBeVisible()
   await expect(picker).toHaveAccessibleDescription('2 Files Chosen')
+  await openTextFiles(page)
   const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
   await expect(types).toHaveCount(2)
   for (const type of await types.all()) await expect(type).toHaveValue('')
@@ -51,6 +54,7 @@ test('a ranked Passive and its dependent Flaw follow Damage on a reopened offlin
 • Blood-Fueled Rampage [D Rank] [Passive] [Over 50% Wounded] – Magnitude 30 [Boost Attack] [Rampage Boon]
 • Blind Rage [E Rank] [Flaw] [If Rampage] – Magnitude 20 [Amplify Blind]`),
   })
+  await openTextFiles(page)
   await page.getByRole('combobox', { name: 'Sheet Type', exact: true }).selectOption('enemy')
   await page.getByRole('button', { name: 'Import 1 Sheet', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: /Imported 1 sheet/i })).toBeVisible()
@@ -104,6 +108,7 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
     name: 'notes.txt', mimeType: 'text/plain',
     buffer: Buffer.from('## Robin\nHealth: 32\nExpertise Skills\nPathfinder: 40\nunknown notation\nName: Scout\nHealth 27'),
   })
+  await openTextFiles(page)
   await page.getByLabel('Sheet Type').selectOption('enemy')
   await page.getByLabel('Import Scout', { exact: true }).uncheck()
   await page.getByRole('button', { name: 'Review Lines' }).click()
@@ -129,6 +134,7 @@ test('A TXT sheet keeps its selection and waits for an ambiguous Flaw binding', 
     name:'Scouts.txt', mimeType:'text/plain',
     buffer:Buffer.from('Scout [E Rank]\n50 Health\nFrail [Flaw] [Under 50% Wounded] – Magnitude 10 [Hinder Health]\nOther [F Rank]\n40 Health'),
   })
+  await openTextFiles(page)
   await page.getByRole('combobox', {name:'Sheet Type', exact:true}).selectOption('enemy')
   const other = page.getByLabel('Import Other [F Rank]')
   await other.uncheck()

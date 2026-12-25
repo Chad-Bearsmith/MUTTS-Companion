@@ -273,7 +273,7 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
                   update({...file,definitions,list:readEntries(file.source, definitions)})
                 }} />}
               </div>)
-      return {id:key,name:entry.name,description}
+      return {id:key,name:entry.name,description,needsReview:pending}
     }) : file.sheets.map(draft=>{
       content.set(draft.id,
           <div><SheetPreview draft={draft} />
@@ -283,9 +283,11 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
               setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
             }} />}
           </div>)
-      return {id:draft.id,name:draft.name,description:[...draft.sheet.skills,...draft.sheet.flaws].map(e=>e.name).join(' ')}
+      return {id:draft.id,name:draft.name,needsReview:!file.type || draft.choices.some(c=>!c.selected),description:[...draft.sheet.skills,...draft.sheet.flaws].map(e=>e.name).join(' ')}
     })
-    return {id:file.id,name:file.name,children}
+    const needsReview = !children.length || reviewing===file.id || (file.type==='environment' ? !!file.zonePreview.messages.length :
+      isEntryList(file.type) ? !!file.list?.errors.length : !!file.messages.length)
+    return {id:file.id,name:file.name,children,needsReview}
   })
 
   const dismiss = ()=>{ setOpen(false); close?.() }

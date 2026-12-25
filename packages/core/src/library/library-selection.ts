@@ -19,7 +19,8 @@ export interface Choice {
   points?: string
   build?: string[]
   blocked?: boolean
-  replace?: boolean
+  match?: { name: string; copyOnly?: boolean }
+  needsReview?: boolean
   updateFolder?: boolean
   warnings?: string[]
 }
@@ -41,7 +42,7 @@ export function libraryChoices(rows: LibraryRow[]): Choice[] {
   return tree
 }
 
-function allChoices(nodes: Choice[]): Choice[] {
+export function allChoices(nodes: Choice[]): Choice[] {
   return nodes.flatMap(n=>[n,...allChoices(n.children ?? [])])
 }
 
@@ -61,6 +62,52 @@ export function includeParents(nodes: Choice[], selection: ReadonlySet<string>) 
   }
   nodes.forEach(visit)
   return result
+}
+
+export type MatchAction = 'Skip' | 'Copy' | 'Replace'
+
+export interface ImportDecisions {
+  copies: Map<string,string>
+  replacements: Set<string>
+}
+
+export function copyNames(leaves: Choice[], saved: string[]) {
+  const reserved = new Set([...saved,...leaves.map(n=>n.name)].map(name=>name.trim().toLocaleLowerCase()))
+  const names = new Map<string,string>()
+  for (const n of leaves) {
+    if (!n.match) continue
+    let i = 1
+    let name = n.name+' (Copy)'
+    while (reserved.has(name.toLocaleLowerCase())) name = n.name+' (Copy '+(++i)+')'
+    reserved.add(name.toLocaleLowerCase())
+    names.set(n.id,name)
+  }
+  return names
+}
+
+// Decide on leaves first. Skipped matches must not create or update their parent folders.
+export function planSelection(nodes: Choice[], selection: ReadonlySet<string>, policy: MatchAction,
+  overrides: ReadonlyMap<string,MatchAction>, names: ReadonlyMap<string,string>) {
+  const copies = new Map<string,string>(), replacements = new Set<string>(), skipped = new Set<string>()
+  const effective = new Set<string>()
+  function action(n: Choice) {
+    const requested = overrides.get(n.id) ?? policy
+    return n.match?.copyOnly && requested==='Replace' ? 'Skip' : requested
+  }
+  for (const n of selectionLeaves(nodes)) {
+    if (n.blocked || !selection.has(n.id)) continue
+    if (n.match) {
+      const decision = action(n)
+      if (decision==='Skip') {
+        skipped.add(n.id)
+        continue
+      }
+      if (decision==='Copy') copies.set(n.id,names.get(n.id) ?? '')
+      else replacements.add(n.id)
+    }
+    effective.add(n.id)
+  }
+  return {action, copies, replacements, skipped, ids:includeParents(nodes,effective)}
 }
 
 export function matchingChoices(nodes: Choice[], query: string): Choice[] {

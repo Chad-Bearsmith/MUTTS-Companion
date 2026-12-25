@@ -204,6 +204,34 @@ export function previewLibrary(text: string) {
   return librarySources(readSheetBackup(text, () => crypto.randomUUID()))
 }
 
+// Work on a fresh preview so a failed import can be retried. Only the portable
+// root IDs change. Embedded IDs still connect the copied Actor to its play state.
+export function duplicateLibraryRecords(library:ReturnType<typeof previewLibrary>, names:ReadonlyMap<string,string>) {
+  const ids = new Map<string,string>()
+  for (const id of names.keys()) ids.set(id,crypto.randomUUID())
+  function rename<T extends {id:string;name:string}>(record:T) {
+    const id = ids.get(record.id)
+    return id ? {...record,id,name:names.get(record.id)!} : record
+  }
+  const sheets = library.sheets.map(row=>{
+    const record = rename(row.record)
+    return record===row.record ? row : {...row,record,actor:actorSource(record)}
+  })
+  const zones = library.zones.map(row=>previewZone(rename(row.record)))
+  const items = library.items.map(row=>{
+    const record = rename(row.record)
+    const stored: StoredItem = JSON.parse(row.item.system.portable)
+    stored.entry.id = record.id
+    for (const tag of stored.entry.tags) {
+      if (tag.reference?.definitionId!=='reward-unique.attached-to-x') continue
+      const binding = tag.variables.find(v=>v.name==='X')
+      if (binding) binding.value = ids.get(binding.value) ?? binding.value
+    }
+    return {record,item:{...row.item,name:record.name,system:{portable:JSON.stringify(stored)}}}
+  })
+  return [...sheets,...zones,...items]
+}
+
 // The shared TXT review supplies fresh records with no folder placement.
 // Validate the whole selection before constructing a single Foundry batch.
 export function previewText(records: (BackupCharacter | BackupEntry | BackupZone)[], permissions: {actors:boolean; items:boolean}) {

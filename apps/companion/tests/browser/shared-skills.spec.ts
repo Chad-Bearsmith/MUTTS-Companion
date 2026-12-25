@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 // Skill Rules → Independent Skills and Unique Tags → Shared / Shared Only.
@@ -11,6 +12,7 @@ test('shared cards use the parent editor and one Improvement mark across two Ind
       '• 50 Scout [Independent]', '• 50 Sentry [Independent]',
     ].join('\n')),
   })
+  await openTextFiles(page)
   await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character')
   await page.getByRole('button',{name:'Import 1 Sheet',exact:true}).click()
   const link = (name: string) => page.getByRole('link',{name,exact:true})

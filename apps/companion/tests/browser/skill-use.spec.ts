@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('a paid Skill resumes offline, applies Universal, and targets only the chosen enemy instance', async ({ page, context }) => {
@@ -11,6 +12,7 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
       '• 45 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [0]']),
     txt('Enemy.txt', ['Hound [F Rank]', '• 50 Health']),
   ])
+  await openTextFiles(page)
   const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
   await types.nth(0).selectOption('character')
   await types.nth(1).selectOption('enemy')
@@ -88,6 +90,7 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Hound.txt',mimeType:'text/plain',
     buffer:Buffer.from(['Hound','• 50 Health','• 50 Stamina','• 70 Strike [Action] – [Attack] [Bludgeoning] [Immobile] [0]',
       '• Stone Hide [Passive] – Magnitude 7 [Reduce Fire]'].join('\n'))})
+  await openTextFiles(page)
   await page.getByRole('combobox',{name:'Sheet Type'}).selectOption('enemy')
   await page.getByRole('button',{name:'Import 1 Sheet'}).click()
   await page.getByRole('link',{name:'Enemies',exact:true}).click()
@@ -164,6 +167,7 @@ test('Edition 42 · Automatic uses the GM’s No Effort choice at the table with
     name:'Ward.txt', mimeType:'text/plain',
     buffer:Buffer.from('Mara Vale\n50 Health\n50 Stamina\n75 Thorn Ward [Reaction] [On Attack] [Attack] [Piercing] [Automatic] [If Success] [0]'),
   })
+  await openTextFiles(page)
   await page.getByRole('combobox', {name:'Sheet Type', exact:true}).selectOption('character')
   await page.getByRole('button', {name:'Import 1 Sheet', exact:true}).click()
   await page.getByRole('link', {name:'Mara Vale', exact:true}).click()

@@ -9,3 +9,12 @@ export async function openSheetActions(page: Page) {
 export async function waitForBuildSave(page: Page) {
   await expect(page.locator('form.sheet-form:not([data-save-pending])')).toBeVisible()
 }
+
+export async function openTextFiles(page:Page) {
+  const files=page.locator('dialog.library-choice .choice-tree > .choice-node > .choice-row > .choice-toggle')
+  await files.first().waitFor()
+  for (const file of await files.all()) {
+    await expect(file).toHaveAttribute('aria-expanded','false')
+    await file.click()
+  }
+}

@@ -28,7 +28,9 @@ Companion combat copies are temporary. **Keep on Library Sheets** also moves the
 
 ## Library Selection
 
-Companion and Foundry use a searchable picker for JSON imports and exports. Select a whole type, folder or individual sheet. The selection includes required ancestor folders and explicitly selected empty folders. Search narrows bulk selection without clearing hidden choices. Companion restores matching IDs as copies by default. Foundry skips existing matches by default and labels replacements. TXT groups entries by file, with type selection, line corrections and Tag choices.
+Companion and Foundry use a searchable picker for JSON imports and exports. Select a whole type, folder or individual sheet. The selection includes required ancestor folders and explicitly selected empty folders. Search narrows bulk selection without clearing hidden choices. All groups start collapsed, including Build imports and TXT files. Closing a group closes its descendants and retains selections. Search opens matching paths temporarily. TXT files needing corrections show **Needs Review** while collapsed.
+
+For library backups, **Existing Sheets** appears when portable IDs match. **Skip Existing** is the default. **Replace Existing** updates matches in place after confirmation. **Create Copies** assigns fresh IDs and unique editable names. Individual choices override the bulk setting. Selecting a folder alone never authorizes replacement. The summary counts new sheets, copies, replacements and skipped matches. Only actionable rows contribute required folder paths. Identical names with distinct IDs are independent sheets.
 
 Each MUTTS sheet export suggests its display name with a JSON extension, preserving spaces and rank brackets. A library selection uses a single record, folder or type name when applicable. Full mixed libraries use MUTTS Library. Foundry retains the source filename for an unchanged filename selection.
 

@@ -337,7 +337,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
     await restore.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'catalog-tester.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
     })
-    await restore.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await restore.getByRole('button', { name: 'Import', exact: true }).click()
     await restore.getByRole('link', { name: 'Catalog tester', exact: true }).click()
     await restore.getByRole('link', { name: 'Build', exact: true }).click()
     const restoredSkills = restore.getByRole('region', { name: 'Skills', exact: true })

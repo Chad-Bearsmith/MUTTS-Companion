@@ -11,7 +11,7 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
   await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
     name:'ward.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createBackup([example()]))),
   })
-  await button('Restore Backup').click()
+  await button('Import').click()
   await link('Mara').click()
   await link('Combat').click()
   const dialog = page.locator('dialog.boon-prompt')

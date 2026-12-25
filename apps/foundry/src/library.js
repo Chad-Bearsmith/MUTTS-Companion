@@ -4,7 +4,7 @@ import {digest,zoneId,zoneRecord} from './zone-exchange.js'
 import { newArtwork, updatedArtwork } from './import-art.js'
 // World-level exchange. Portable UUIDs identify Companion records; Foundry IDs own links and permissions.
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
-import { actorRecord, previewLibrary, readEffects, readItem } from './exchange.ts'
+import { actorRecord, duplicateLibraryRecords, previewLibrary, readEffects, readItem } from './exchange.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
 import { downloadBackup } from './exchange-file.js'
 
@@ -110,8 +110,9 @@ export async function libraryImport(text,fileName) {
     if(existing && existing.tab!==f.tab)throw new Error('Folder type conflict for '+f.name+'.')
     // A native folder can serve both tabs. Never replace shared directory settings.
     const shared=existing && meta(existing.doc).id!==f.id
-    options.push({...f,folder:true,updateFolder:!!existing && !shared,
-      description:existing?'Reuse · '+existing.doc.name:undefined})
+    const changed=existing && (existing.doc.name!==f.name || (parentOf(existing,world)?.id ?? null)!==f.folderId || order(existing.doc)!==f.order)
+    options.push({...f,folder:true,updateFolder:changed && !shared,
+      description:changed?'Reuse · '+existing.doc.name:undefined})
     incoming.set(f.id,{f,index,existing,original:snapshot(existing?.doc),
       nativeId:existing?.doc.id ?? (await digest('mutts/folder/'+f.id)).slice(0,16)})
   }
@@ -119,18 +120,33 @@ export async function libraryImport(text,fileName) {
     const {record,item,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
     const kind=item?'Item':'Actor'
     const conflict=found.length>1?'Multiple matches':existing && existing.type!==(item??actor).type?'Document type differs':''
-    const description=conflict || (existing?'Matches '+existing.name:'Create '+kind)
+    const match=existing && !conflict ? {name:existing.name} : undefined
     options.push({id:record.id,name:record.name,tab:item?item.type+'s':actor.type,
       folderId:record.placement?.folderId ?? null,order:record.placement?.order ?? index,
-      blocked:!!conflict,replace:!!existing,description,warnings:preview.warnings})
-    rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),
+      blocked:!!conflict,match,description:conflict,warnings:preview.warnings})
+    rows.push({preview,index,conflict,found:found.map(r=>r.doc.id),original:snapshot(existing),
       nativeId:existing?.id ?? (await digest('mutts/'+kind.toLowerCase()+'/'+record.id)).slice(0,16)})
   }
-  const commit=async(ids,_entries,_scope,updates)=>{
+  const commit=async(ids,_entries,_scope,updates,{copies,replacements})=>{
     requireGM()
     const folders=new Map([...incoming].filter(([id])=>ids.has(id)))
     // Resolve any image files before rechecking the directory and assembling the atomic update.
-    const selected=rows.filter(row=>ids.has(row.preview.record.id))
+    const prepared=copies.size ? duplicateLibraryRecords(library,copies) : null
+    const selected=[]
+    for(const row of rows){
+      const id=row.preview.record.id
+      if(!ids.has(id))continue
+      if(row.conflict)stale()
+      const preview=prepared?.[row.index] ?? row.preview
+      if(copies.has(id)){
+        const kind=preview.item?'item':'actor'
+        const nativeId=(await digest('mutts/'+kind+'/'+preview.record.id)).slice(0,16)
+        selected.push({...row,preview,nativeId,found:[],original:undefined})
+      }else{
+        if(!!row.found.length!==replacements.has(id))stale()
+        selected.push({...row,preview})
+      }
+    }
     for(const row of selected){
       if(row.preview.item)continue
       const existing=globalThis.game.actors.get(row.nativeId)
@@ -199,7 +215,8 @@ export async function libraryImport(text,fileName) {
     if(ops.length)await globalThis.foundry.documents.modifyBatch(ops)
     globalThis.ui.notifications.info(ops.length?'Library import complete.':'All matches skipped.')
   }
-  return chooseLibrary('Import Sheets & Library','World Library',{filename:fileName,nodes:libraryChoices(options),commit})
+  const savedNames=[...world.actors,...world.items].map(row=>row.doc.name)
+  return chooseLibrary('Import Sheets & Library','World Library',{filename:fileName,nodes:libraryChoices(options),savedNames,commit})
 }
 
 export async function libraryExport() {

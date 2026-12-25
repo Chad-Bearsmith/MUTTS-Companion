@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('a paid Remove use resumes offline and reduces the zone for all occupants', async ({
@@ -14,6 +15,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
       mimeType: 'text/plain',
       buffer: Buffer.from('Stone Hound\n• 50 Health\n• 45 Stamina\n• Shelter [Passive] – Magnitude 2 [Reduce Environmental Bane]\n• 55 Dispel [Action] – [Remove Bane] [1]'),
     })
+  await openTextFiles(page)
   await page.getByRole('combobox', { name: 'Sheet Type', exact: true }).selectOption('enemy')
   await page.getByRole('button', { name: 'Import 1 Sheet' }).click()
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
@@ -119,7 +121,7 @@ test('a library zone imports offline and fits alongside the other libraries at p
   await page.getByLabel('Import Sheets & Library').setInputFiles({
     name:'high-ground.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(zone)),
   })
-  await page.getByRole('button',{name:'Restore Backup',exact:true}).click()
+  await page.getByRole('button',{name:'Import',exact:true}).click()
   await page.getByRole('link',{name:zone.name,exact:true}).click()
   await expect(page.getByLabel('Combat Zone 3',{exact:true})).toBeChecked()
   await expect(page.getByRole('checkbox',{name:'Interactable',exact:true})).toBeChecked()
@@ -182,7 +184,7 @@ test('zones share the library tree, retain their folders in backups and confirm 
     const other = await fresh.newPage()
     await other.goto(new URL('/#/library/environment',page.url()).href)
     await other.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles(path!)
-    await other.getByRole('button',{name:'Restore Backup',exact:true}).click()
+    await other.getByRole('button',{name:'Import',exact:true}).click()
     await other.getByRole('button',{name:'Terrain',exact:true}).click()
     await expect(other.getByRole('list',{name:'Contents of Terrain'}).getByRole('link')).toHaveCount(2)
     await other.getByRole('link',{name:zone,exact:true}).click()
@@ -202,6 +204,7 @@ test('zone TXT previews both layouts and requires unknown conditions to be corre
   await page.goto('/#/library/environment')
   const source = 'Extreme Heat – Magnitude 10 [Mistyped] – Combat Zones: 12345\n\nExtreme Heat [E Rank] [Interactable]\n• Combat Zones: 12345\n• Magnitude 10 [Fatigue]'
   await page.getByLabel('Import TXT Sheets').setInputFiles({name:'heat.txt',mimeType:'text/plain',buffer:Buffer.from(source)})
+  await openTextFiles(page)
   const save = page.getByRole('button',{name:'Import 2 Sheets'})
   await expect(save).toBeDisabled()
   await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · [Interactable]',{exact:true})).toBeVisible()

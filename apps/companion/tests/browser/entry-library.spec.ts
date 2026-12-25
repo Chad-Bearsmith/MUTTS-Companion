@@ -28,6 +28,7 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
   await page.getByLabel('Character Name').fill('Rowan')
   await button('Create').click()
   await button('Add from Library').click()
+  await page.getByRole('dialog').getByRole('button',{name:'Skills',exact:true}).click()
   await page.getByRole('checkbox',{name:'Ember Lance I'}).check()
   await button('Import').click()
   await waitForBuildSave(page)
@@ -44,7 +45,7 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
   try {
     await dest.goto('/')
     await dest.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles(await file.path())
-    await dest.getByRole('button',{name:'Restore Backup',exact:true}).click()
+    await dest.getByRole('button',{name:'Import',exact:true}).click()
     await expect(dest.getByRole('link',{name:'Rowan'})).toBeVisible()
     await dest.getByRole('link',{name:'Skills',exact:true}).click()
     for (const name of ['Blaze','Ember Lance I']) await expect(dest.getByRole('link',{name,exact:true})).toBeVisible()

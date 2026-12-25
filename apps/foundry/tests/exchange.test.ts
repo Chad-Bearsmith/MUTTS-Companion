@@ -10,7 +10,7 @@ import { refreshOfficialRules } from '../../companion/src/library/current-rules.
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { corePin } from '@mutts/core/library/official-rules'
 import { skillBase } from '@mutts/core/library/skill-totals'
-import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, previewSheet, previewText, readItem, reference } from '../src/exchange.ts'
+import { actorRecord, duplicateLibraryRecords, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, previewSheet, previewText, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
 const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
@@ -343,4 +343,28 @@ test('TXT selection routes embedded and standalone builds separately and preflig
   assert.deepEqual(items.map(d=>d.name),['Pride'])
   assert.equal(previewText([{entry}],{actors:false,items:true}).items.length,1)
   assert.equal(previewText([zone],{actors:true,items:false}).actors.length,1)
+})
+
+test('Library copies carry fresh portable IDs and preserve embedded builds and session state',()=>{
+  const zone={id:crypto.randomUUID(),name:'Drought',interactible:true,coverage:[1],effects:[]}
+  const skill={id:crypto.randomUUID(),name:'Climb',function:'Action' as const,description:'',tags:[],total:null,buildPoints:30}
+  const flaw={id:crypto.randomUUID(),name:'Pride',description:'',tags:[],flawPoints:null,magnitude:null,bane:null}
+  const library=previewLibrary(JSON.stringify(createBackup(current.characters,undefined,[],[zone],[{entry:skill},{entry:flaw}])))
+  const before=structuredClone(library)
+  const originals=[...library.sheets,...library.zones,...library.items]
+  const names=new Map(originals.map(({record})=>[record.id,record.name+' (Copy)']))
+  const copies=duplicateLibraryRecords(library,names)
+  for(const [index,row] of copies.entries()){
+    const previous=originals[index].record
+    assert.notEqual(row.record.id,previous.id)
+    assert.equal(row.record.name,names.get(previous.id))
+    if ('item' in row) assert.equal(readItem(row.item).entry.id,row.record.id)
+    else if ('flags' in row.actor) assert.equal(row.actor.flags.mutts.zoneId,row.record.id)
+    else {
+      assert.equal(JSON.parse(row.actor.system.portable).character.id,row.record.id)
+      assert.deepEqual(row.actor.items,library.sheets[index].actor.items)
+      assert.deepEqual(row.actor.effects,library.sheets[index].actor.effects)
+    }
+  }
+  assert.deepEqual(library,before)
 })

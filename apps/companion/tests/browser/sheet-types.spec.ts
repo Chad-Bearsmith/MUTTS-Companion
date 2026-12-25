@@ -205,7 +205,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     legacy.characters[0].play.root.defeatThreshold = 80
     legacy.characters[0].play.root.improvement = [{ skillId: 'health', name: 'Health', status: 'pending' }]
     await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({ name: 'watcher.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)) })
-    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Import', exact: true }).click()
     await restored.getByRole('link', { name: 'Enemies', exact: true }).click()
     await restored.getByRole('link', { name: 'Watcher', exact: true }).click()
     await expect(restored.getByLabel('Damage Value', { exact: true })).toHaveCount(0)

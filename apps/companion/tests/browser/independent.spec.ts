@@ -108,7 +108,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({
       name: 'mutts-character.json', mimeType: 'application/json', buffer,
     })
-    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Import', exact: true }).click()
     await restored.getByRole('link', { name: 'Keeper', exact: true }).click()
     await restored.getByRole('link', { name: 'Independent', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Scout Sheet' }).click()

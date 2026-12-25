@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -13,6 +14,7 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
     await page.goto(url)
     await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles({name:name+'.txt', mimeType:'text/plain',
       buffer:Buffer.from([name, ...lines].join('\n'))})
+    await openTextFiles(page)
     await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption(type)
     await page.getByRole('button',{name:'Import 1 Sheet',exact:true}).click()
     await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
@@ -299,6 +301,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect.poll(async()=>await button(gm,'Increase Fatigue').count() ? 'Saved' : (await gm.getByRole('alert').allTextContents()).join(' / '),{timeout:15000}).toBe('Saved')
     await back(gm)
     await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• Shelter [Passive] – Magnitude 5 [Reduce Environmental Bane]\n• Tireless [Passive] – Magnitude 3 [Reduce Fatigue]\n• 55 Dispel [Action] – [Remove Bane] [1]')})
+    await openTextFiles(player)
     await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()
     await player.getByRole('link',{name:'Combat Tracker',exact:true}).click();await button(player,'Join Encounter').click();await player.getByLabel('Encounter Code').fill(code);await button(player,'Join').click()
     const shared=player.getByRole('region',{name:'Shared Combat Tracker'})
@@ -351,6 +354,7 @@ test('the host adds multiple distinct Characters while joined players keep their
     await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles(names.map(name => ({
       name: name + '.txt', mimeType:'text/plain', buffer:Buffer.from(name + '\n• 50 Health\n• 50 Stamina'),
     })))
+    await openTextFiles(page)
     const types = page.getByRole('combobox',{name:'Sheet Type',exact:true})
     for (const n of names.keys()) await types.nth(n).selectOption('character')
     await button(page,names.length === 1 ? 'Import 1 Sheet' : 'Import 2 Sheets').click()

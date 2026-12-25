@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parseBackup } from '@mutts/core/domain/backup'
@@ -28,6 +29,7 @@ test('all five tabs share the same controls and import all five TXT types in one
     txt('c.txt',skill), txt('d.txt',flaw),
     txt('e.txt','Extreme Heat [E Rank]\n• Combat Zones: 12345\n• Magnitude 10 [Fatigue]')
   ])
+  await openTextFiles(page)
   const types=page.getByRole('combobox',{name:'Sheet Type',exact:true})
   await expect(types).toHaveCount(5)
   expect(await types.evaluateAll(items=>items.map(item=>(item as HTMLSelectElement).value)))
@@ -58,6 +60,7 @@ test('all five tabs share the same controls and import all five TXT types in one
 test('mixed lists retain unchecked entries for the next import',async ({page})=>{
   await page.goto('/')
   await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles(txt('mixed.txt',skill+'\n'+flaw))
+  await openTextFiles(page)
   const type=page.getByRole('combobox',{name:'Sheet Type',exact:true})
   await expect(type).toHaveValue('mixed')
   const skip=page.getByLabel('Import Frayed Nerves')
@@ -84,6 +87,7 @@ test('standalone JSON can include both kinds and import only the chosen definiti
   const picker=page.getByLabel('Import Sheets & Library',{exact:true})
   await picker.setInputFiles(file)
   const dialog=page.getByRole('dialog',{name:'Import Sheets & Library'})
+  await dialog.getByRole('button',{name:'Skills',exact:true}).click()
   await dialog.getByRole('checkbox',{name:'Duel'}).uncheck()
   await dialog.getByRole('button',{name:'Import',exact:true}).click()
   await expect(page.getByText('Imported 1 Flaw.',{exact:true})).toBeVisible()

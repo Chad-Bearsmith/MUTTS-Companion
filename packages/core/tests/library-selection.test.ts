@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBackup } from '@mutts/core/domain/backup'
 import { emptySheet, type Skill, type Flaw } from '@mutts/core/domain/sheet'
-import { buildChoices, exportFilename, includeParents, libraryChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
+import { copyNames, planSelection, buildChoices, exportFilename, includeParents, libraryChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
 import { copyEntries } from '@mutts/core/library/item-exchange'
 
 const id = ()=>crypto.randomUUID()
@@ -52,4 +52,25 @@ test('A selection includes its ancestors, never sibling sheets or unrelated empt
   assert.equal(selectionName(nodes,match('')),'MUTTS Library')
   assert.equal(exportFilename('Élan [E Rank]'),'Élan [E Rank].json')
   assert.equal(exportFilename('Crew: Wolf/Deer.json'),'Crew- Wolf-Deer.json')
+})
+
+test('Matching portable IDs support independent decisions before folder inclusion',()=>{
+  const nodes=libraryChoices([
+    {id:'group',name:'Party',folder:true,folderId:null,tab:'character',order:0},
+    {id:'a',name:'Elara',folderId:'group',tab:'character',order:1,match:{name:'Elara'}},
+    {id:'b',name:'Elara',folderId:null,tab:'character',order:2},
+    {id:'c',name:'Marcus',folderId:null,tab:'character',order:3,match:{name:'Saved Marcus'}},
+    {id:'d',name:'Conflict',folderId:null,tab:'character',order:4,match:{name:'Wrong type',copyOnly:true}},
+    {id:'e',name:'Unresolved',folderId:null,tab:'character',order:5,blocked:true},
+  ])
+  const leaves=selectionLeaves(nodes)
+  const all=new Set(leaves.map(n=>n.id))
+  const names=copyNames(leaves,['ELARA (copy)'])
+  assert.deepEqual([...planSelection(nodes,all,'Skip',new Map(),names).ids],['b'])
+  const plan=planSelection(nodes,all,'Replace',new Map([['a','Copy']]),names)
+  assert.deepEqual([...plan.ids],['a','b','c','group'])
+  assert.deepEqual([...plan.copies],[['a','Elara (Copy 2)']])
+  assert.deepEqual([...plan.replacements],['c'])
+  assert.deepEqual([...plan.skipped],['d'])
+  assert.equal(planSelection(nodes,new Set(['b']),'Copy',new Map([['c','Replace']]),names).replacements.size,0)
 })

@@ -1,3 +1,4 @@
+import { openTextFiles } from './sheet-actions'
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -19,6 +20,7 @@ async function seed(p: Page, names: string[]) {
       ),
     })),
   )
+  await openTextFiles(p)
   await expect(p.getByRole('combobox', { name: 'Sheet Type', exact: true })).toHaveCount(names.length)
   for (const picker of await p.getByRole('combobox', { name: 'Sheet Type', exact: true }).all())
     await picker.selectOption('character')

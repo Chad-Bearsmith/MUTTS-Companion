@@ -144,7 +144,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
     await expect(restored.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
     await clean.setOffline(true)
     await restored.getByLabel('Import Sheets & Library', { exact: true }).setInputFiles({ name: 'tree.json', mimeType: 'application/json', buffer: file })
-    await restored.getByRole('button', { name: 'Restore Backup', exact: true }).click()
+    await restored.getByRole('button', { name: 'Import', exact: true }).click()
     await expect(restored.getByRole('button', { name: 'Empty', exact: true })).toHaveAttribute('aria-expanded', 'false')
     await restored.getByRole('button', { name: 'Empty', exact: true }).click()
     await restored.getByRole('button', { name: 'Chapter', exact: true }).click()
