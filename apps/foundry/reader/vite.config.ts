@@ -7,6 +7,6 @@ export default defineConfig({
   define: { 'process.env.NODE_ENV': JSON.stringify('production'), __SRD_CHANGELOG__: JSON.stringify(publishedHistory()) },
   build: {
     outDir: '../dist/reader', emptyOutDir: true, target: 'es2022',
-    lib: { entry: 'main.tsx', formats: ['es'], fileName: () => 'reader.js', cssFileName: 'reader' },
+    lib: { entry: {reader:'main.tsx', importer:'importer.tsx'}, formats: ['es'], fileName: (_format, name) => name + '.js', cssFileName: 'reader' },
   },
 })

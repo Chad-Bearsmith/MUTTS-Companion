@@ -19,10 +19,10 @@ async function folderIdentity(doc, tab) {
   const hex=await digest([globalThis.game.world.id,doc.id,tab].join('/'))
   return [hex.slice(0,8),hex.slice(8,12),'4'+hex.slice(13,16),'8'+hex.slice(17,20),hex.slice(20,32)].join('-')
 }
-async function directory(includeItems=false) {
+async function directory() {
   const game=globalThis.game
   const folders=new Map(), native=new Map()
-  for(const doc of game.folders.filter(f=>f.type==='Actor' || (includeItems && f.type==='Item'))){
+  for(const doc of game.folders.filter(f=>f.type==='Actor' || f.type==='Item')){
     const tabs=doc.type==='Item'?['skills','flaws']:['character','enemy','environment']
     for(const tab of tabs){
       const id=await folderIdentity(doc,tab)
@@ -38,15 +38,27 @@ async function directory(includeItems=false) {
     try {id=JSON.parse(doc.system.portable).character.id} catch { /* An unreadable sheet can still be identified by name in export review. */ }
     return {doc,id,tab:doc.type}
   }))
+  // Only world Items participate here. Actor-owned Items travel with their Actor.
+  const items=game.items.contents.filter(doc=>['skill','flaw'].includes(doc.type)).map(doc=>{
+    let id
+    try {id=JSON.parse(doc.system.portable).entry.id} catch { /* Warn if selected for export. */ }
+    return {doc,id,tab:doc.type+'s'}
+  })
   const byId=new Map()
-  for(const actor of actors){
-    const list=byId.get(actor.id)??[]
-    list.push(actor)
-    byId.set(actor.id,list)
+  for(const row of [...actors,...items]){
+    if(!row.id)continue
+    const list=byId.get(row.id)??[]
+    list.push(row)
+    byId.set(row.id,list)
   }
-  // game.items contains world definitions only. Embedded Items travel with their Actor.
-  const items=includeItems?game.items.contents.filter(doc=>['skill','flaw'].includes(doc.type))
-    .map(doc=>({doc,tab:doc.type+'s'})):[]
+  // Match the stable export identities of native duplicates as well. Never
+  // choose between multiple documents sharing the original portable ID.
+  for(const row of items){
+    if(byId.get(row.id)?.length>1){
+      const alias=await folderIdentity(row.doc,'standalone-'+row.tab)
+      if(!byId.has(alias))byId.set(alias,[row])
+    }
+  }
   return {folders,native,actors,byId,items}
 }
 function parentOf(row,world) {
@@ -155,18 +167,17 @@ function stale(){throw new Error('The directory changed. Reopen the library prev
 export async function libraryImport(text,fileName) {
   requireGM()
   const library=previewLibrary(text),world=await directory()
-  const dialog=sheetDialog('Import Companion Library',fileName)
+  const dialog=sheetDialog('Import Sheets & Library',fileName)
   const totals=el('div')
   totals.className='library-totals'
   totals.setAttribute('role','status')
-  totals.setAttribute('aria-label','Sheet Import Summary')
+  totals.setAttribute('aria-label','Library Import Summary')
   const counts=['Create','Replace','Skip'].map(name=>{
     const metric=el('div'),value=el('strong')
     metric.append(value,el('span',name));totals.append(metric)
     return value
   })
   dialog.append(totals)
-  if(library.savedCount)dialog.append(el('p','Use the same file in the Items directory to import standalone Skills and Flaws ('+library.savedCount+').'))
   const folderList=section(dialog,'Folders')
   const folders=new Map()
   const byFolder=new Map(library.folders.map(f=>[f.id,f]))
@@ -182,19 +193,21 @@ export async function libraryImport(text,fileName) {
       nativeId:existing?.doc.id ?? (await digest('mutts/folder/'+f.id)).slice(0,16)})
   }
   const sheetList=section(dialog,'Sheets')
+  const itemList=section(dialog,'Standalone Items')
   const rows=[]
-  for(const [index,preview] of [...library.sheets,...library.zones].entries()){
-    const {record,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
-    const conflict=found.length>1?'Multiple matching Actors':existing && existing.type!==actor.type?'Actor type differs':''
-    const box=choice(sheetList,'',!existing,Boolean(conflict))
+  for(const [index,preview] of [...library.sheets,...library.zones,...library.items].entries()){
+    const {record,item,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
+    const kind=item?'Item':'Actor'
+    const conflict=found.length>1?'Multiple matches':existing && existing.type!==(item??actor).type?'Document type differs':''
+    const box=choice(item?itemList:sheetList,'',!existing,Boolean(conflict))
     const info=el('span'),name=el('strong',record.name),destination=el('small')
     info.append(name,destination);box.parentElement.append(info)
     rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),box,destination,conflict,
-      nativeId:existing?.id ?? (await digest('mutts/actor/'+record.id)).slice(0,16)})
+      nativeId:existing?.id ?? (await digest('mutts/'+kind.toLowerCase()+'/'+record.id)).slice(0,16)})
   }
   const warnings=new Set(library.sheets.flatMap(p=>p.warnings))
   for(const message of warnings)dialog.append(el('p',message))
-  const notice=el('p','Replacing a sheet overwrites its character build and play state.')
+  const notice=el('p','Replacing an Item overwrites its build. Replacing a sheet also overwrites its play state.')
   const folderNote=el('small')
   const refresh=()=>{
     const created=rows.filter(row=>row.box.checked && !row.found.length).length
@@ -216,23 +229,25 @@ export async function libraryImport(text,fileName) {
       return incoming ? incoming.folderId : parentOf(world.folders.get(key),world)?.id
     },key=>imported(key)?.name ?? world.folders.get(key).doc.name)
     for(const {preview,found,conflict,box,destination} of rows){
+      const item=preview.item
       let action=found.length ? 'Replace' : 'Create'
-      if(!box.checked)action=conflict ? 'Skip · '+conflict : found.length ? 'Skip · Existing Actor' : 'Skip'
+      if(!box.checked)action=conflict ? 'Skip · '+conflict : found.length ? (item?'Skip · Existing Item':'Skip · Existing Actor') : 'Skip'
       let location
-      try {location=folderPath(preview.record.placement?.folderId)||'Actors Directory'}
+      try {location=folderPath(preview.record.placement?.folderId)||(item?'Items Directory':'Actors Directory')}
       catch {location='Review folder hierarchy'}
-      destination.textContent=[action,tabLabel(preview.actor.type),location].join(' · ')
+      destination.textContent=[action,tabLabel(item?item.type+'s':preview.actor.type),location].join(' · ')
     }
   }
   refresh()
   folderList.before(folderNote)
   dialog.append(notice)
-  const filter=addLibrarySearch([folderList,sheetList])
+  const filter=addLibrarySearch([folderList,sheetList,itemList])
   dialog.addEventListener('change',()=>{refresh();filter()})
   footer(dialog,'Import Selected',async()=>{
     // Resolve any image files before rechecking the directory and assembling the atomic update.
     const selected=rows.filter(row=>row.box.checked)
     for(const row of selected){
+      if(row.preview.item)continue
       const existing=globalThis.game.actors.get(row.nativeId)
       const {actor,record}=row.preview
       const art=actor.type==='environment'?record.art:record.sheet.art
@@ -252,7 +267,7 @@ export async function libraryImport(text,fileName) {
         if(!now && globalThis.game.folders.has(nativeId))stale()
         const overflow=parent && parent.depth>=globalThis.CONST.FOLDER_MAX_DEPTH
         const folder=overflow?null:parent?.id??null
-        const data={name:f.name,folder,sort:f.order,sorting:'m',type:'Actor',
+        const data={name:f.name,folder,sort:f.order,sorting:'m',type:['skills','flaws'].includes(f.tab)?'Item':'Actor',
           flags:{mutts:{library:{id,tab:f.tab,index,fileName,overflowParent:overflow?f.folderId:null}}}}
         if(!now)ops.push({action:'create',documentName:'Folder',keepId:true,data:[{...data,_id:nativeId}]})
         else if(box.checked)ops.push(documentUpdate(now,data))
@@ -273,7 +288,16 @@ export async function libraryImport(text,fileName) {
       if(currentMatches.length!==found.length || now?.id!==found[0] || snapshot(now)!==original)stale()
       const destination={folder:locations.get(record.placement?.folderId)?.id??null,sort:record.placement?.order??0,
         'flags.mutts.library':{fileName,index,unplaced:!record.placement}}
-      if(now && actor.type==='environment'){
+      if(preview.item){
+        const {item}=preview
+        if(now){
+          ops.push(documentUpdate(now,{...destination,name:item.name,'system.portable':item.system.portable}))
+        }else{
+          if(globalThis.game.items.has(nativeId))stale()
+          const data={...item,_id:nativeId,folder:destination.folder,flags:{mutts:{library:destination['flags.mutts.library']}}}
+          ops.push({action:'create',documentName:'Item',keepId:true,data:[data]})
+        }
+      }else if(now && actor.type==='environment'){
         const changes={...destination,...artwork,name:actor.name,'flags.mutts.zoneId':record.id,'system.interactible':record.interactible}
         for(const field of ['conditions','coverage']){
           changes['system.'+field]=globalThis.foundry.utils.diffObject(now.system[field],actor.system[field],{bidirectional:true})
@@ -294,7 +318,7 @@ export async function libraryImport(text,fileName) {
 
 export async function libraryExport() {
   requireGM()
-  const world=await directory(true),dialog=sheetDialog('Export Companion Library')
+  const world=await directory(),dialog=sheetDialog('Export Library')
   const records=[...world.actors,...world.items]
   const scopes=new Set([...records,...world.folders.values()].map(row=>meta(row.doc).fileName).filter(Boolean))
   const scopeLabel=el('label','Select Library'),scope=el('select')
@@ -332,7 +356,7 @@ export async function libraryExport() {
   scope.onchange=selectScope;selectScope()
   addLibrarySearch([folderList,sheetList,itemList])
   footer(dialog,'Export Library',async()=>{
-    const current=await directory(true)
+    const current=await directory()
     const selected=new Map(),sheets=[],zones=[],entries=[]
     function include(row){
       const chain=new Set()
@@ -375,7 +399,8 @@ export async function libraryExport() {
       seen.add(entry.id)
       const folder=parentOf({doc,tab},current)
       include(folder)
-      entries.push({entry,placement:{folderId:folder?.id??null,order:order(doc)}})
+      const placed=!meta(doc).unplaced || folder || order(doc)
+      entries.push({entry,...(placed && {placement:{folderId:folder?.id??null,order:order(doc)}})})
     }
     if(chosen.size)stale()
     const folderRecords=[...selected.values()].sort((a,b)=>ordinal(a)-ordinal(b)).map(f=>({

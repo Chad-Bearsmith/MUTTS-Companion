@@ -191,3 +191,31 @@ dialog.mutts-prompt.reward-dialog{width:min(435px,95vw)}
 .mutts-prompt .reward-meter i{width:8px;height:5px;background:var(--line);border-radius:1px}
 .mutts-prompt .reward-meter .remaining{background:#44825d}
 .mutts-prompt.theme-dark .reward-meter .remaining{background:#add9be}
+
+/* The two directory footers share native Foundry buttons. */
+.directory-footer .mutts-exchange {display:grid;gap:4px;flex:1 0 100%;width:100%;min-width:0}
+.directory-footer .mutts-exchange button {min-width:0;width:100%}
+dialog.mutts-prompt.mutts-txt {
+  width:min(540px,94vw);overflow-wrap:anywhere;
+  .sheet-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  .import-file {padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+  .ledger-head,.import-file-actions,.backup-actions,.transfer-picker {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .ledger-head {justify-content:space-between}
+  h4 {min-width:0;flex:1;margin:0;font:600 14px/1.35 system-ui;color:var(--ink)}
+  .icon-action svg {width:14px;height:14px}
+  .import-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+  .import-row>input {width:16px;height:16px;margin:3px 0}
+  .import-row small {display:block;color:var(--muted)}
+  .import-correction {padding:8px;background:var(--card);border-radius:5px}
+  .notice {color:var(--accent)}
+  .transfer-field label {display:none}
+  .transfer-picker {position:relative}
+  .transfer-picker:focus-within {outline:1px solid var(--metal)}
+  .transfer-face {border:1px solid var(--line);border-radius:5px;padding:6px 10px;background:var(--card);font-weight:bold}
+  .transfer-picker input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .transfer-filename {flex:1;min-width:0;color:var(--muted)}
+  :is(select,textarea) {width:100%;min-width:0}
+  textarea {min-height:100px}
+  .build-savebar {position:sticky;bottom:-14px;background:var(--paper);padding:8px 0;border-top:1px solid var(--line);justify-content:flex-end}
+  .primary-button {background:var(--accent);color:var(--paper)}
+}

@@ -74,8 +74,17 @@ function exportDialog(entry, siblings, owner, save = false) {
   showDialog(dialog)
 }
 
+export function worldEntries() {
+  const entries = []
+  for (const item of globalThis.game.items) {
+    if (!item.isOwner || !['skill','flaw'].includes(item.type)) continue
+    try { entries.push(readItem(item).entry) } catch { /* An unreadable Item cannot supply a binding suggestion. */ }
+  }
+  return entries
+}
+
 function destination(app) {
-  if (!app) return entriesOf(globalThis.game.items.filter(i => i.isOwner))
+  if (!app) return worldEntries()
   if (app.document.items) return entriesOf(app.document.items)
   const { entity } = readItem(app.document).entry
   return entity ? [...entity.skills, ...entity.flaws] : []
@@ -115,11 +124,16 @@ function importButton(label, app, kind) {
   }, itemAccept)
 }
 
+export function importLooseItems(source, filename) {
+  if (!canCreate()) throw new Error('You cannot create Items.')
+  preview(null, parseItems(source), filename)
+}
+
 function preview(app, entries, filename, text) {
   const child = !!app && !app.document.items
   const existing = destination(app)
   const kind = (text ? text.kind === 'skills' : entries[0].function) ? 'Skill' : 'Flaw'
-  const dialog = sheetDialog(app ? 'Import ' + kind + 's' : 'Import MUTTS Items', app?.document.name ?? 'Items Directory')
+  const dialog = sheetDialog(app ? 'Import ' + kind + 's' : 'Import Sheets & Library', app?.document.name ?? 'Items Directory')
   dialog.append(el('p', filename))
   const list = el('div')
   let options = [], definitions = {}, source = text?.source, editor, invalid = false
@@ -264,14 +278,6 @@ export function builderExchange(app, parent, entry, child) {
 }
 
 export function registerItemExchange() {
-  globalThis.Hooks.on('renderItemDirectory', (_app, element) => {
-    const footer = element.querySelector('.directory-footer')
-    if (!footer || !canCreate() || footer.querySelector('[data-item-import]')) return
-    const control = importButton('Import MUTTS Items', null)
-    control.dataset.itemImport = ''
-    control.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-upload"></i>')
-    footer.append(control)
-  })
   globalThis.Hooks.on('getItemContextOptions', (directory, options) => {
     const itemFor = li => directory.collection.get(li.closest('[data-entry-id]').dataset.entryId)
     const index = options.findIndex(o => o.label === 'SIDEBAR.Export')

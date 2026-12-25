@@ -12,7 +12,7 @@ Use the up arrow on **Build** beside **Add Skill** or **Add Flaw**. The down arr
 
 Choose a MUTTS JSON file or a UTF-8 TXT list. For TXT, enter one Skill or Flaw per line and indent subordinate entries beneath their Independent. Use **Edit Text** to correct the source and **Update Preview** to recalculate. Choose a definition for each ambiguous Tag on selected entries. [See examples](../../docs/SPECIFICATION.md#txt-imports).
 
-Use **Import MUTTS Items** in the Items directory for a mixed batch. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save as Item** creates a separate world copy if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
+Use **Import Sheets & Library** in either directory for a mixed JSON file or **Import TXT Sheets** for a TXT list. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save as Item** creates a separate world copy if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
 
 ## Remove Selections
 
@@ -130,15 +130,19 @@ Create a Character or Enemy from the Actors directory. Enter Health and Stamina 
 
 ## Exchange a Companion library
 
-In Companion, choose **Export Library**. In the Foundry Actors directory, a GM can choose **Import Companion Library** and review the sheets and folders before confirming. The importer matches portable IDs. New folders are created, including empty ones. New sheets are selected by default. Existing matches are skipped unless the GM selects an update. A sheet update replaces its portable build and play data in place, preserving the Actor and matching embedded document IDs. Multiple Actors with the same portable ID or a different Actor type are identified and skipped.
+The Actors and Items directories offer the same controls. Characters, Enemies and Environmental Zones go to Actors. Standalone Skills and Flaws go to Items. Embedded Skills and Flaws stay on their Actors.
 
-Choose **Export Companion Library** in the Actors directory to download a file for Companion’s **Restore Backup**. Choose an imported filename, **All World Sheets and Folders**, or **Choose Individually**, then review the checkboxes. The filename filter selects documents created or updated from that file. Selected sheets include their parent folders. Select an empty folder to include it as well. Companion’s 32 MiB file limit applies in both directions.
+- **Export Library** lets the GM download a Companion backup. Choose an imported filename, **All World Sheets, Items and Folders**, or **Choose Individually**. Selected records include their parent folders. Select empty folders to export them too. The filename filter selects documents created or updated from that file.
+- **Import Sheets & Library** accepts Companion JSON backups and individual sheets. The GM can review folders, sheets and standalone Items together. Matching portable IDs default to Skip. Select an existing match to replace it in place. The document keeps its Foundry ID. Conflicting types and ambiguous matches are skipped. New records and folders are selected automatically. An individual Skill or Flaw exchange file creates new copies.
+- **Import TXT Sheets** opens Companion’s TXT preview. Choose one or more UTF-8 files. Confirm the type for each ambiguous file, review the selected entries and resolve any Tag choices. You can correct sheet lines or edit the source of a Skill, Flaw or Environmental Zone before import. TXT imports create new records.
 
-Character and Enemy trees retain their portable IDs and order. A native folder that contains both types is represented in both Companion tabs. An empty world folder without a Companion type defaults to Characters. Foundry displays a new root branch when the incoming hierarchy exceeds its native folder depth. The export reconnects the branch to its original parent. The existing single-sheet exchange remains available on Actor sheets.
+Library export and full restores require a GM. Players can import individual sheets, standalone definitions and TXT entries when their role allows creation of the corresponding documents. Each file is limited to 32 MiB.
+
+Companion folder trees retain their portable IDs and ordering. Each folder belongs to one Companion tab. Mixed native folders export as parallel paths on the relevant tabs. Empty native folders without a Companion type default to Characters or Skills according to their directory. Foundry starts a new root branch at its native folder depth limit. Export reconnects the branch to its original parent.
 
 The Build 370 release check round-tripped a Companion v.52 library with a Character, an Enemy and six folders. The re-export matched every field except the export timestamp. A repeat import created no duplicates. An explicit update retained the native Actor, Item and Active Effect IDs.
 
-Companion portraits supply the Actor image and prototype token texture on both character and library imports. The original image keeps its dimensions and transparency. Updating a matching Actor through **Import Companion Library** refreshes each image that still matches its last import. A customized Actor image or token texture stays in place. The prototype supplies artwork for future token placements.
+Companion portraits supply the Actor image and prototype token texture on both character and library imports. The original image keeps its dimensions and transparency. Updating a matching Actor through **Import Sheets & Library** refreshes each image that still matches its last import. A customized Actor image or token texture stays in place. The prototype supplies artwork for future token placements.
 
 ## Assisted play
 
@@ -151,10 +155,10 @@ Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. O
 - Choose **End Session** on Build after Training. It performs scene and session cleanup, rolls each eligible marked Skill against its unmodified target, applies BP, clears marks and posts the results. Tag upgrades remain a player choice.
 - For an Actor or Independent created in 0.1.0, export a Companion backup before upgrading. Open its sheet and choose **Convert Saved Conditions to Active Effects** when it appears. Conversion preserves each condition’s portable identity, source, current Magnitude and Static baseline. New imports create Active Effects directly.
 
-## Check character exchange on Build 370
+## Check character exchange on Build 371
 
 1. Export one character from the Companion, or use the [Field Team fixture](tests/fixtures/field-team.json).
-2. As GM, select **Import Companion Sheet** in the Actors directory. Review the Character, Enemy or Environmental Zone and any official rules revision warnings. **Create New Actor** creates a separate Actor on each import. Existing Actors are preserved.
+2. As GM, select **Import Sheets & Library** in either directory. Review the Character, Enemy or Environmental Zone and any official rules revision warnings. Confirm with **Import Selected**.
 3. Open the imported Actor and its embedded Items. **Export Character**, **Export Enemy**, and **Export Environmental Zone** download individual sheet backups. Library import and export also include zones and their folders. Active encounter membership stays in the world. Restore it into a fresh Companion profile. Compare the character, official and manual Tags, Independent build and live state with the original. The envelope export time changes.
 4. Repeat after editing a Skill and adding a Flaw in Foundry. Verify that those edits appear in the Companion, then reopen the Foundry world to check persistence. Record the Foundry build used.
 

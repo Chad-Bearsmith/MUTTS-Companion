@@ -10,7 +10,7 @@ import { refreshOfficialRules } from '../../companion/src/library/current-rules.
 import { editableTagCost } from '@mutts/core/library/build-cost'
 import { corePin } from '@mutts/core/library/official-rules'
 import { skillBase } from '@mutts/core/library/skill-totals'
-import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, previewSheet, readItem, reference } from '../src/exchange.ts'
+import { actorRecord, actorSource, exportActor, itemSource, newActor, newItem, previewImport, previewLibrary, previewSheet, previewText, readItem, reference } from '../src/exchange.ts'
 
 const fixture = (name: string) => readFileSync(new URL(`../../companion/tests/fixtures/backups/${name}.json`, import.meta.url), 'utf8')
 const file = readFileSync(new URL('./fixtures/field-team.json', import.meta.url), 'utf8')
@@ -48,7 +48,7 @@ test('single and mixed backups create linked Environmental Zones with portable I
   assert.equal(imported.actor.system.art,zone.art)
   assert.deepEqual(imported.actor.system.members, {})
   assert.deepEqual(imported.actor.system.coverage, {1:true,5:true})
-  assert.throws(() => previewSheet(mixed), /Import Companion Library/)
+  assert.throws(() => previewSheet(mixed), /ask a GM/)
 })
 
 test('character and library exchange use the native prototype flags, including explicit false', () => {
@@ -300,10 +300,47 @@ test('Full libraries separate standalone Skills and Flaws from Actors and valida
   const backup = createBackup([],undefined,[folder],[],[saved,{entry:flaw}])
   const text = JSON.stringify(backup)
   assert.equal(backup.schemaVersion,23)
-  assert.deepEqual(previewLibrary(text),{sheets:[],zones:[],folders:[],savedCount:2})
+  const preview=previewLibrary(text)
+  assert.deepEqual(preview.folders,[folder])
+  assert.deepEqual(preview.sheets,[])
+  assert.deepEqual(preview.zones,[])
+  assert.deepEqual(preview.items.map(p=>readItem(p.item).entry),[skill,flaw])
+  assert.deepEqual(preview.items[0].record.placement,saved.placement)
+  assert.equal(preview.items[1].record.placement,undefined)
   assert.deepEqual(parseItems(text).map(e=>e.name),['Ember','Pride'])
   assert.deepEqual(parseItems(text,'flaws').map(e=>e.name),['Pride'])
   assert.throws(()=>parseItems(JSON.stringify({...backup,folders:[{...folder,tab:'flaws'}]})),/folder/)
   assert.throws(()=>previewLibrary(JSON.stringify({...backup,savedEntries:[saved,saved]})),/duplicate IDs/)
   assert.throws(()=>previewLibrary(JSON.stringify({...backup,savedEntries:[{entry:{...skill,buildPoints:'invalid'}}]})),/invalid saved/)
+})
+
+test('Library restore keeps standalone identities, folder order, empty branches and unchecked approvals',()=>{
+  const outer={id:crypto.randomUUID(),name:'Gear',tab:'skills',folderId:null,order:4}
+  const inner={...outer,id:crypto.randomUUID(),name:'Tools',folderId:outer.id,order:7}
+  const empty={...outer,id:crypto.randomUUID(),name:'Empty',tab:'flaws'}
+  const entry={id:crypto.randomUUID(),name:'Repair',function:'Action' as const,description:'',tags:[],total:null,buildPoints:60,gmApprovedNegativeCost:false}
+  const saved={entry,placement:{folderId:inner.id,order:25}}
+  const data=createBackup(current.characters,undefined,[inner,outer,empty],[],[saved])
+  const preview=previewLibrary(JSON.stringify(data))
+  assert.deepEqual(preview.folders,[inner,outer,empty])
+  assert.equal(preview.sheets.length,current.characters.length)
+  assert.equal(preview.items.length,1)
+  const [{record,item}]=preview.items
+  assert.equal(record.id,entry.id)
+  assert.equal(item.sort,25)
+  assert.deepEqual({entry:readItem(item).entry,placement:record.placement},saved)
+})
+
+test('TXT selection routes embedded and standalone builds separately and preflights both permissions',()=>{
+  const zone={id:crypto.randomUUID(),name:'Mist',interactible:false,coverage:[1],effects:[]}
+  const entry=readItem(newItem('flaw','Pride')).entry
+  const character=parseBackup(file).characters[0]
+  const batch=[character,{entry},zone]
+  assert.throws(()=>previewText(batch,{actors:false,items:true}),/cannot create Actors/)
+  assert.throws(()=>previewText(batch,{actors:true,items:false}),/cannot create Items/)
+  const {actors,items}=previewText(batch,{actors:true,items:true})
+  assert.deepEqual(actors.map(d=>d.type),['character','environment'])
+  assert.deepEqual(items.map(d=>d.name),['Pride'])
+  assert.equal(previewText([{entry}],{actors:false,items:true}).items.length,1)
+  assert.equal(previewText([zone],{actors:true,items:false}).actors.length,1)
 })

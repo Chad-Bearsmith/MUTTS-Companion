@@ -1,4 +1,5 @@
-import {registerItemExchange} from './item-exchange.js'
+import {validateBuildTags} from './build-review.js'
+import {importLooseItems,registerItemExchange,worldEntries} from './item-exchange.js'
 import {registerGroupRolls} from './group-ui.js'
 import {registerEnvironment} from './environment-sheet.js'
 import {registerTransfers} from './reward-transfer.js'
@@ -18,7 +19,7 @@ import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
 import { el, button, sheetDialog, showDialog } from './controls.js'
 import { actorBackup, registerCards } from './play.js'
-import { newActor, newItem, previewSheet, readItem } from './exchange.ts'
+import { newActor, newItem, previewSheet, previewText, readItem, reference } from './exchange.ts'
 import { MuttsItemSheet } from './item-sheet.js'
 import { registerIndependentDrops } from './independent-token.js'
 
@@ -30,7 +31,7 @@ const { foundry, Hooks, CONFIG } = globalThis
 async function importFile(text) {
   const preview = previewSheet(text)
   const { record, warnings } = preview
-  const dialog = sheetDialog('Import Companion Sheet',record.name)
+  const dialog = sheetDialog('Import Sheets & Library',record.name)
   const status = el('p')
   status.setAttribute('role', 'alert')
   dialog.append(el('p',
@@ -38,6 +39,7 @@ async function importFile(text) {
   for (const warning of warnings) dialog.append(el('p', warning))
   const create = button('Create New Actor', async () => {
     try {
+      if (!canCreate('Actor')) throw new Error('You cannot create Actors.')
       const artwork = await newArtwork(record.sheet ? record.sheet.art : record.art,preview.actor.prototypeToken)
       const created = await CONFIG.Actor.documentClass.create({...preview.actor,...artwork,
         flags:{mutts:{...preview.actor.flags?.mutts,...artwork.flags?.mutts}}})
@@ -53,8 +55,50 @@ async function importFile(text) {
   showDialog(dialog)
 }
 
-function importButton() {
-  return fileButton('Import Companion Sheet', importFile)
+function canCreate(kind) {
+  return CONFIG[kind].documentClass.canUserCreate(globalThis.game.user)
+}
+
+async function importJSON(text, name) {
+  let data
+  try { data=JSON.parse(text) } catch { throw new Error('Choose a valid JSON file.') }
+  if (data?.format==='mutts-items') return importLooseItems(text,name)
+  if (globalThis.game.user.isGM) return libraryImport(text,name)
+  if (!canCreate('Actor')) throw new Error('You cannot create Actors.')
+  return importFile(text)
+}
+
+async function importText(records) {
+  const {actors,items}=previewText(records,{actors:canCreate('Actor'),items:canCreate('Item')})
+  for (const record of records) if ('entry' in record) validateBuildTags(reference,null,record.entry)
+  const ops=[]
+  if(actors.length)ops.push({action:'create',documentName:'Actor',data:actors})
+  if(items.length)ops.push({action:'create',documentName:'Item',data:items})
+  await foundry.documents.modifyBatch(ops)
+}
+
+async function openTextImport() {
+  const url = foundry.utils.getRoute('systems/mutts/reader/importer.js')
+  const {mountImporter}=await import(/* @vite-ignore */ new URL(url,document.baseURI).href)
+  const dialog=sheetDialog('Import TXT Sheets')
+  dialog.classList.add('mutts-txt')
+  const root=el('div')
+  dialog.append(root)
+  showDialog(dialog)
+  const unmount=mountImporter(root,importText,worldEntries())
+  dialog.addEventListener('close',unmount,{once:true})
+}
+
+function addExchangeControls(_app, element) {
+  const footer=element.querySelector('.directory-footer')
+  if (!footer || footer.querySelector('.mutts-exchange')) return
+  const gm=globalThis.game.user.isGM
+  if (!gm && !canCreate('Actor') && !canCreate('Item')) return
+  const controls=el('div')
+  controls.className='mutts-exchange'
+  if (gm) controls.append(button('Export Library',libraryExport))
+  controls.append(fileButton('Import Sheets & Library',importJSON),button('Import TXT Sheets',openTextImport))
+  footer.append(controls)
 }
 
 function exportFile(actor) {
@@ -110,14 +154,7 @@ Hooks.on('preCreateItem', item => {
     return false
   }
 })
-Hooks.on('renderActorDirectory', (_app, element) => {
-  const footer = element.querySelector('.directory-footer')
-  if (!footer || footer.querySelector('[data-mutts-import]') || !CONFIG.Actor.documentClass.canUserCreate(globalThis.game.user)) return
-  const control = importButton()
-  control.dataset.muttsImport = ''
-  footer.append(control)
-  if (globalThis.game.user.isGM) footer.append(fileButton('Import Companion Library',libraryImport),button('Export Companion Library',libraryExport))
-})
+for (const directory of ['Actor','Item']) Hooks.on('render'+directory+'Directory', addExchangeControls)
 
 registerItemExchange()
 registerCards()

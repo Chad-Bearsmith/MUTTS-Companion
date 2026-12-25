@@ -1,7 +1,8 @@
 import { readSheetBackup } from '@mutts/core/library/environment-exchange'
-import type { BackupZone } from '@mutts/core/domain/backup'
+import type { Character } from '@mutts/core/domain/character'
+import type { BackupEntry, BackupZone, CharacterBackup } from '@mutts/core/domain/backup'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { createBackup, parseBackup } from '@mutts/core/domain/backup'
+import { createBackup, parseBackup, parseBackupData } from '@mutts/core/domain/backup'
 import type { BackupCharacter } from '@mutts/core/domain/backup'
 import { emptySheet, packLockKey, skillFunctions, sheetTagUses } from '@mutts/core/domain/sheet'
 import type { Flaw, Skill, CharacterSheet, SkillFunction } from '@mutts/core/domain/sheet'
@@ -192,18 +193,45 @@ function previewZone(record: BackupZone) {
 export function previewSheet(text: string) {
   const backup = readSheetBackup(text, () => crypto.randomUUID())
   const zones = backup.environmentalZones ?? []
-  if (backup.savedEntries?.length) throw new Error('Use Import Companion Library for sheets and the Items directory for saved Skills and Flaws.')
+  if (backup.savedEntries?.length) throw new Error('A GM must import a library with saved Skills and Flaws.')
   if (zones.length === 1 && !backup.characters.length && !backup.folders?.length && !zones[0].placement)
     return previewZone(zones[0])
-  if (zones.length) throw new Error('Choose a single sheet or use Import Companion Library.')
+  if (zones.length) throw new Error('Choose a single sheet or ask a GM to import the library.')
   return previewCharacterBackup(backup)
 }
 
 export function previewLibrary(text: string) {
-  const backup = readSheetBackup(text, () => crypto.randomUUID())
+  return librarySources(readSheetBackup(text, () => crypto.randomUUID()))
+}
+
+// The shared TXT review supplies fresh records with no folder placement.
+// Validate the whole selection before constructing a single Foundry batch.
+export function previewText(records: (BackupCharacter | BackupEntry | BackupZone)[], permissions: {actors:boolean; items:boolean}) {
+  const characters: Character[] = [], zones: BackupZone[] = [], entries: BackupEntry[] = []
+  for (const record of records) {
+    if ('entry' in record) entries.push({entry:record.entry})
+    else if ('coverage' in record) zones.push(record)
+    else characters.push({...record,revision:1})
+  }
+  if ((characters.length || zones.length) && !permissions.actors) throw new Error('You cannot create Actors. Deselect the Actor sheets.')
+  if (entries.length && !permissions.items) throw new Error('You cannot create Items. Deselect the standalone Skills and Flaws.')
+  const library = librarySources(parseBackupData(createBackup(characters,undefined,[],zones,entries)))
+  return { actors:[...library.sheets,...library.zones].map(row=>row.actor), items:library.items.map(row=>row.item) }
+}
+
+function librarySources(backup: CharacterBackup) {
   if (backup.folders?.some(folder => folder.type)) throw new Error('Custom sheet types are not supported.')
-  return { sheets: backup.characters.map(previewRecord), zones:(backup.environmentalZones ?? []).map(previewZone), folders:(backup.folders ?? []).filter(f => f.tab !== 'skills' && f.tab !== 'flaws'),
-    ...(backup.savedEntries?.length && {savedCount:backup.savedEntries.length}) }
+  // Restores keep portable identities and explicit approvals. Only a loose
+  // mutts-items file makes independent copies with fresh IDs and credits.
+  const items = (backup.savedEntries ?? []).map(({entry,placement}) => {
+    const sheet = emptySheet()
+    if ('function' in entry) sheet.skills.push(entry)
+    else sheet.flaws.push(entry)
+    refreshSheetRules(sheet)
+    return { record: { id:entry.id, name:entry.name, placement }, item:itemSource(entry, placement?.order ?? 0) }
+  })
+  return { sheets: backup.characters.map(previewRecord), zones:(backup.environmentalZones ?? []).map(previewZone),
+    items, folders:backup.folders ?? [] }
 }
 
 function previewRecord(record: BackupCharacter) {
