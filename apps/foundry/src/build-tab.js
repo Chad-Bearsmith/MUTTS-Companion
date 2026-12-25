@@ -77,7 +77,7 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
   const doc=app.document
   const build=root.querySelector('.build-study')
   const state=app.buildState ??= {list:'Skills',search:''}
-  bindItemExchange(app,root,state)
+  bindItemExchange(app,root)
   if (build) {
     const pending=app.buildInputs ??= new Map()
     const expected=new Map()
@@ -93,7 +93,7 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       if(addButton) addButton.textContent='+ Add '+state.list.slice(0,-1)
       const upload=build.querySelector('[data-build-import]')
       if(upload){
-        upload.title='Import '+state.list
+        upload.title='Import Skills & Flaws'
         upload.setAttribute('aria-label',upload.title)
       }
       search.value=state.search

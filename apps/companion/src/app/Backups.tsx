@@ -1,3 +1,6 @@
+import { exportFilename, selectionName, libraryChoices, type Choice } from '@mutts/core/library/library-selection'
+import { libraryTab } from '../domain/library-folders'
+import { ChoiceDialog } from './LibraryChoice'
 import { entryRecord, type SavedEntry } from '../domain/saved-entries'
 import type { BuildEntry } from '@mutts/core/library/item-exchange'
 import { downloadEntries, LibraryEntryReview } from './ItemExchange'
@@ -7,7 +10,7 @@ import type { LibraryFolder } from '../domain/library-folders'
 import { TransferFilePicker } from './TransferFilePicker'
 import { TextImport } from './TextImport'
 import { Check } from './Check'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { sheetTypeName } from '@mutts/core/domain/sheet-type'
 import { BackupError } from '@mutts/core/domain/backup'
 import { backupFile, readLibraryFile } from '../storage/backup-file'
@@ -41,17 +44,27 @@ export function ExportBackupButton({ label, characterId, disabled = false }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const [preview,setPreview] = useState<{nodes: Choice[], library: Awaited<ReturnType<typeof readBackupLibrary>>}>()
+
   async function exportBackup() {
     setBusy(true)
     setError('')
     try {
-      const { characters, folders, zones, saved } = await readBackupLibrary()
+      const library = await readBackupLibrary()
+      const { characters, folders, zones, saved } = library
       if (characterId) {
         const character = characters.find(({ id }) => id === characterId)
         if (!character) throw new BackupError('This character could not be found on this device.')
-        downloadBackup([character], `mutts-character-${characterId}.json`)
+        downloadBackup([character], exportFilename(character.name))
       } else {
-        downloadBackup(characters, 'mutts-library.json', folders, zones, saved)
+        const nodes = libraryChoices([
+          ...folders.map(folder=>({...folder,folder:true})),
+          ...[...characters,...zones,...saved].map(row=>({
+            id:row.id, name:row.name, tab:libraryTab(row), order:row.placement?.order ?? Number.MAX_SAFE_INTEGER,
+            folderId:row.placement?.folderId ?? null,
+          })),
+        ])
+        setPreview({nodes,library})
       }
     } catch (failure) {
       setError(errorText(failure, 'Could not export this backup. Try again.'))
@@ -65,6 +78,12 @@ export function ExportBackupButton({ label, characterId, disabled = false }: {
       <button className="secondary-button" type="button" disabled={busy || disabled} onClick={exportBackup}>
         {busy ? 'Preparing backup…' : label}
       </button>
+      {preview && <ChoiceDialog owner="Sheet Library" nodes={preview.nodes} close={()=>setPreview(undefined)}
+        commit={ids=>{
+          const {characters,folders,zones,saved} = preview.library
+          const chosen = (row:{id:string})=>ids.has(row.id)
+          downloadBackup(characters.filter(chosen),exportFilename(selectionName(preview.nodes,ids)),folders.filter(chosen),zones.filter(chosen),saved.filter(chosen))
+        }} />}
       {error && <p role="alert" className="notice">{error}</p>}
     </div>
   )
@@ -73,6 +92,7 @@ export function ExportBackupButton({ label, characterId, disabled = false }: {
 interface Preview {
   filename: string
   backup: CharacterBackup
+  nodes: Choice[]
   entries: RestoreEntry[]
 }
 
@@ -97,7 +117,17 @@ async function previewBackup(backup: CharacterBackup, filename: string): Promise
     return { character, existing, copyName }
   })
   entries.sort((a, b) => Number(!!b.existing) - Number(!!a.existing))
-  return { backup, entries, filename }
+  const nodes = libraryChoices([
+    ...(backup.folders ?? []).map(folder=>({...folder,folder:true})),
+    ...entries.map(({character,existing})=>{
+      const tab = 'entry' in character ? 'function' in character.entry ? 'skills' : 'flaws' :
+        'coverage' in character ? 'environment' : character.sheet.sheetType === 'enemy' ? 'enemy' : 'character'
+      const info = 'sheet' in character ? character.sheet.skills.length+' Skills · '+character.sheet.flaws.length+' Flaws' : recordType(character)
+      return {id:character.id, name:character.name, tab, description:existing?'Matches '+existing.name:info,
+        order:character.placement?.order ?? 0,folderId:character.placement?.folderId ?? null}
+    }),
+  ])
+  return { backup, entries, filename, nodes }
 }
 
 export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup; hasRecords: boolean }) {
@@ -106,17 +136,9 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
   const [busy, setBusy] = useState<'reading' | 'restoring' | 'exporting' | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const replacements = preview?.entries.filter(({ replace }) => replace).length ?? 0
 
-  const copies = preview?.entries.filter(entry => entry.existing && !entry.replace).length ?? 0
-  const needsName = preview?.entries.some(entry => entry.existing && !entry.replace && !entry.copyName?.trim())
-  const previewHeading = useRef<HTMLHeadingElement>(null)
+
   const fileInput = useRef<HTMLInputElement>(null)
-  const previewFile = preview?.backup
-  useEffect(() => {
-    if (previewFile) previewHeading.current?.focus()
-  }, [previewFile])
-
   async function selectFile(file: File) {
     setBusy('reading')
     setPreview(null)
@@ -147,7 +169,7 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     try {
       if ('entry' in character) return downloadEntries([character.entry])
       if ('coverage' in character) return downloadZone(character)
-      downloadBackup([character], `mutts-before-restore-${character.id}.json`)
+      downloadBackup([character], exportFilename(character.name))
     } catch (failure) {
       setError(errorText(failure, 'Could not export the saved character. Try again.'))
     } finally {
@@ -155,12 +177,13 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
     }
   }
 
-  async function applyRestore() {
-    if (!preview || busy || needsName) return
+  async function applyRestore(ids:Set<string>) {
+    if (!preview || busy) return
     setBusy('restoring')
     setError('')
     try {
-      const { records, zones, folders, saved } = await restore(preview.entries, preview.backup.folders)
+      const { records, zones, folders, saved } = await restore(preview.entries.filter(row=>ids.has(row.character.id)),
+        preview.backup.folders?.filter(folder=>ids.has(folder.id)))
       setPreview(null)
       requestAnimationFrame(() => fileInput.current?.focus())
       const count = records.length + zones.length + saved.length
@@ -170,13 +193,14 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
       if (failure instanceof CharacterChangedError) {
         try {
           setPreview(await previewBackup(preview.backup, preview.filename))
-          setError(failure.message)
         } catch {
           setError('The library changed after preview. Choose the file again to review the current matches.')
           setPreview(null)
+          return
         }
+        throw failure
       } else {
-        setError('Could not restore the backup. Your saved library is unchanged.')
+        throw new Error('Could not restore the backup. Your saved library is unchanged.',{cause:failure})
       }
     } finally {
       setBusy(null)
@@ -202,68 +226,38 @@ export function Backups({ restore, hasRecords }: { restore: typeof restoreBackup
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="notice">{error}</p>}
 
-      {preview && (
-        <section className="restore-preview" aria-labelledby="restore-title">
-          <h3 id="restore-title" tabIndex={-1} ref={previewHeading} className="section-heading">Restore Preview</h3>
-          <p>Exported {new Date(preview.backup.exportedAt).toLocaleString()}</p>
-          <p>{preview.entries.length - copies - replacements} to add · {copies} to copy · {replacements} to replace</p>
-          {!!preview.backup.folders?.length && <p>{preview.backup.folders.length} library {preview.backup.folders.length === 1 ? 'folder' : 'folders'} in this backup.</p>}
-          {preview.entries.length > 0 ? (
-            <ul>
-              {preview.entries.map(({ character, existing, replace, copyName }) => (
-                <li key={character.id}>
-                  <strong>{character.name}</strong>
-                  <p>{'entry' in character || 'coverage' in character ? recordType(character) : <>{sheetTypeName(character.sheet.sheetType)} · {character.sheet.skills.length} {character.sheet.skills.length === 1 ? 'Skill' : 'Skills'} · {character.sheet.flaws.length} {character.sheet.flaws.length === 1 ? 'Flaw' : 'Flaws'}</>}</p>
-                  {existing ? (
-                    <>
-                      <p>Matches <b>{existing.name}</b>{'updatedAt' in existing && ' · Saved ' + new Date(existing.updatedAt).toLocaleString()}.</p>
-                      <Check label={`Replace saved ${recordType(existing).toLowerCase()} ${existing.name}`} caption={`Replace saved ${recordType(existing).toLowerCase()} ${existing.name}`}
-                        checked={replace ?? false} disabled={busy !== null || ('entry' in existing || 'entry' in character ? recordType(existing) !== recordType(character) : ('coverage' in existing) !== ('coverage' in character))}
-                        onChange={(checked) => setReplacement(character.id, checked)} />
-                      {!replace && <label>Restored copy name<input value={copyName ?? character.name} required
-                        disabled={busy !== null} onChange={event => {
-                          const name = event.target.value
-                          setPreview(current => current && { ...current, entries: current.entries.map(entry =>
-                            entry.character.id === character.id ? { ...entry, copyName: name } : entry) })
-                        }} /></label>}
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        disabled={busy !== null}
-                        onClick={() => void exportExisting(existing)}
-                        aria-label={`Export Saved Version of ${existing.name}`}
-                      >Export Saved Version</button>
-                    </>
-                  ) : <p>New {'entry' in character ? recordType(character) : 'sheet'}</p>}
-                </li>
-              ))}
-            </ul>
-          ) : <p>This backup contains no sheets.</p>}
-          {replacements > 0 && (
-            <p className="notice">
-              {replacements} saved {replacements === 1 ? 'sheet will' : 'sheets will'} be replaced.
-              Export the saved versions above to keep a copy.
-            </p>
-          )}
-          <div className="backup-actions">
-            {(preview.entries.length > 0 || !!preview.backup.folders?.length) && (
-              <button type="button" className="primary-button" disabled={busy !== null || needsName} onClick={applyRestore}>
-                {busy === 'restoring' ? 'Restoring…' : replacements ? 'Restore & Replace Selected' : 'Restore Backup'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={busy !== null}
-              onClick={() => {
-                setPreview(null)
-                setError('')
-                fileInput.current?.focus({ preventScroll: true })
-              }}
-            >Cancel Preview</button>
-          </div>
-        </section>
-      )}
+      {preview && <ChoiceDialog owner="Sheet Library" filename={preview.filename} nodes={preview.nodes}
+        close={()=>{setPreview(null);fileInput.current?.focus({preventScroll:true})}} commit={applyRestore}
+        review={ids=>{
+          const selected = preview.entries.filter(row=>ids.has(row.character.id))
+          const replacements = selected.filter(row=>row.replace).length
+          const copies = selected.filter(row=>row.existing && !row.replace).length
+          const entries = new Map(selected.map(row=>[row.character.id,row]))
+          return {
+            button: replacements ? 'Restore & Replace Selected' : 'Restore Backup',
+            disabled: !!busy || selected.some(row=>row.existing && !row.replace && !row.copyName?.trim()),
+            notice: error || (copies || replacements ? copies+' to copy · '+replacements+' to replace' : ''),
+            detail: id=>{
+              const row = entries.get(id)
+              if (!row?.existing) return null
+              const {existing,character,replace,copyName} = row
+              const caption = 'Replace saved '+recordType(existing).toLowerCase()+' '+existing.name
+              return <div className="choice-match">
+                <Check label={caption} caption={caption} checked={replace ?? false}
+                  disabled={!!busy || ('entry' in existing || 'entry' in character ? recordType(existing)!==recordType(character) : ('coverage' in existing)!==('coverage' in character))}
+                  onChange={checked=>setReplacement(id,checked)} />
+                {!replace && <label>Restored copy name<input value={copyName ?? character.name} required disabled={!!busy}
+                  onChange={event=>{
+                    const name = event.target.value
+                    setPreview(current=>current && {...current, entries:current.entries.map(entry=>
+                      entry.character.id===id ? {...entry,copyName:name} : entry)})
+                  }} /></label>}
+                <button type="button" className="secondary-button" disabled={!!busy} onClick={()=>void exportExisting(existing)}
+                  aria-label={'Export Saved Version of '+existing.name}>Export Saved Version</button>
+              </div>
+            },
+          }
+        }} />}
     </section>
   )
 }

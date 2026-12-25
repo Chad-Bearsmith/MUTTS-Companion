@@ -1,3 +1,4 @@
+import { ChoiceBody, ChoiceFrame } from './LibraryChoice'
 import { ActionButton } from './ActionButton'
 import { useContext, useRef, useState } from 'react'
 import { categoryOrder } from '@mutts/core/domain/sheet'
@@ -24,6 +25,8 @@ import { TextLineReview } from './TextLineReview'
 import type { LineChoices } from '@mutts/core/library/text-layout'
 
 interface TextImportProps {
+  embedded?: boolean
+  close?: ()=>void
   onImport: (records: (BackupCharacter | BackupZone | SavedEntry)[]) => Promise<void>
 }
 
@@ -90,14 +93,14 @@ function changeType(file: ImportFile, type: FileType): ImportFile {
   return { ...file, type }
 }
 
-export function TextImport({ onImport }: TextImportProps) {
+export function TextImport({ onImport, embedded, close }: TextImportProps) {
   const savedEntries = useContext(EntryContext)?.saved ?? []
   const [files, setFiles] = useState<ImportFile[]>([])
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
-  const focusFile = useRef<string | null>(null)
+  const [open,setOpen] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const selected = (file: ImportFile) => file.sheets.filter(s => !excluded.has(s.id))
@@ -112,8 +115,6 @@ export function TextImport({ onImport }: TextImportProps) {
   const missingDefinition = [...sheets,...standalone].some(d => d.choices.some(c => !c.selected))
   const count = sheets.length + zones.length + standalone.length
   const missingType = files.some(file => !file.type && selected(file).length > 0)
-  const hasPreview = files.some(f => isEntryList(f.type) ? entries(f).length :
-    f.type === 'environment' ? f.zonePreview.zones.length : f.sheets.length)
   const builds = standalone.map(r => r.entry)
   const skills = builds.filter(isSkillEntry)
   const available = [...savedEntries.map(r => r.entry).filter(isSkillEntry), ...skills]
@@ -121,13 +122,6 @@ export function TextImport({ onImport }: TextImportProps) {
     .flatMap(skill => skill.function === 'Independent' && skill.entity ? [skill, ...skill.entity.skills] : [skill])
   const noun = !count || standalone.length !== count ? 'Sheet' : !skills.length ? 'Flaw' : skills.length === count ? 'Skill' : 'Entry'
   const label = count === 1 ? noun : noun === 'Entry' ? 'Entries' : noun + 's'
-  function check(id: string) {
-    return { checked: !excluded.has(id), disabled: busy, onChange: () => setExcluded(current => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    }) }
-  }
   function update(file: ImportFile) {
     setFiles(current => current.map(f => f.id === file.id ? file : f))
   }
@@ -152,7 +146,7 @@ export function TextImport({ onImport }: TextImportProps) {
           return { ...base, zonePreview:{zones:[],messages:[],starts:{}}, source: [], choices: {}, definitions: {}, readings: {}, firstReview: 0, sheets: [], messages: [error instanceof Error && !(error instanceof TypeError) ? error.message : 'Choose a UTF-8 TXT file.'] }
         }
       }))
-      focusFile.current = next[0].id
+      setOpen(true)
       setFiles(current => [...current, ...next])
     } finally { lock.current = false; setBusy(false) }
   }
@@ -203,28 +197,18 @@ export function TextImport({ onImport }: TextImportProps) {
     } finally { lock.current = false; setBusy(false) }
   }
 
-  return <div data-update-pending={busy || files.length > 0 || undefined} className="sheet-fields text-import">
-    <TransferFilePicker id="txt-files" label="Import TXT Sheets" accept=".txt,text/plain" multiple disabled={busy}
-      selection={files.length > 1 ? files.length + ' Files Chosen' : files[0]?.name}
-      onChoose={read} />
-    {files.map((file, index) => <section key={file.id} className="panel sheet-fields import-file" aria-label={file.name}>
-      <header className="ledger-head"><h4 tabIndex={-1} ref={heading => {
-        if (heading && focusFile.current === file.id) {
-          focusFile.current = null
-          heading.focus()
-        }
-      }}>{file.name}</h4>
+  function fileTools(file:ImportFile) {
+    return <div className="choice-file sheet-fields">
         <div className="import-file-actions">
           {file.type !== 'environment' && !isEntryList(file.type) && reviewing !== file.id && file.source.some(line => line.trim()) && <button type="button" className="secondary-button"
             disabled={busy || !!reviewing} onClick={() => setReviewing(file.id)}>Review Lines</button>}
           <ActionButton icon="Close" disabled={busy} label={'Remove ' + file.name} onClick={() => {
             if (reviewing === file.id) setReviewing(null)
-            focusFile.current = (files[index + 1] ?? files[index - 1])?.id ?? null
-            if (!focusFile.current) document.getElementById('txt-files')?.focus({ preventScroll: true })
+
             setFiles(current => current.filter(f => f.id !== file.id))
           }} />
         </div>
-      </header>
+
       {(file.type === 'environment' ? file.zonePreview.messages : isEntryList(file.type) ? [] : file.messages).map((message, i) => <p className="notice" key={i}>{message}</p>)}
       {reviewing === file.id && <TextLineReview source={file.source} choices={file.choices}
         first={file.firstReview} readings={file.readings}
@@ -247,11 +231,6 @@ export function TextImport({ onImport }: TextImportProps) {
           <option value="mixed">Skills &amp; Flaws</option>}
       </select></label>
         {file.type === 'environment' ? <>
-          {file.zonePreview.zones.map(z => <div className="import-row" key={z.id}>
-            <input type="checkbox" aria-label={'Import ' + z.name} {...check(z.id)} />
-            <div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? '[Interactable]' : 'Not Interactable'}</small>
-              {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>
-          </div>)}
           <details><summary>Edit Zone Text</summary><label>Zone Text<textarea value={file.source.join('\n')} disabled={busy} onChange={e=>{
             const source=e.currentTarget.value.split('\n')
             setFiles(current=>current.map(f=>f.id===file.id ? {...f,...preview(source,{}),list:undefined,zonePreview:parseTextZones(source, f.zonePreview.zones)} : f))
@@ -269,15 +248,23 @@ export function TextImport({ onImport }: TextImportProps) {
           {!entries(file).length && !file.list.errors.length && <p className="notice">No matching entries. Check the Sheet Type.</p>}
           {entries(file).length > 0 && entries(file).length < file.list.rows.length &&
             <small>Showing {entries(file).length} of {file.list.rows.length} entries. Choose Skills &amp; Flaws to see all.</small>}
-          {entries(file).map(row => {
+        </> : null}</>}
+    </div>
+  }
+
+  const content = new Map<string,React.ReactNode>()
+  const nodes = files.map(file=>{
+    const children = file.type==='environment' ? file.zonePreview.zones.map(z=>{
+      content.set(z.id,<div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? '[Interactable]' : 'Not Interactable'}</small>
+        {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>)
+      return {id:z.id,name:z.name,description:z.effects.map(effectDisplayName).join(' ')}
+    }) : isEntryList(file.type) ? entries(file).map(row=>{
             const {entry,choices,notes} = row
             const {description,points} = itemSummary(entry)
             const key = entryKey(file,row)
             const pending = choices.some(c => !c.selected)
             const warnings = pending || excluded.has(key) ? [] : itemWarnings(entry, available)
-            return <div key={key} className="import-row">
-              <input type="checkbox" aria-label={'Import ' + entry.name} {...check(key)} />
-              <div className="sheet-fields"><div><strong>{entry.name}</strong> · {pending ? '—' : points}</div>
+            content.set(key,<div className="sheet-fields"><div><strong>{entry.name}</strong> · {pending ? '—' : points}</div>
                 <small>{description}</small>
                 {textDetails(entry).map((line,i) => <small key={i}>{line}</small>)}
                 {[...notes,...warnings].map((line,i) => <small className="notice" key={i}>{line}</small>)}
@@ -285,27 +272,44 @@ export function TextImport({ onImport }: TextImportProps) {
                   const definitions = {...file.definitions,[id]:value}
                   update({...file,definitions,list:readEntries(file.source, definitions)})
                 }} />}
-              </div>
-            </div>
-          })}
-        </> : file.sheets.map(draft => <div key={draft.id} className="import-row">
-          <input type="checkbox" aria-label={'Import ' + draft.name} {...check(draft.id)} />
+              </div>)
+      return {id:key,name:entry.name,description}
+    }) : file.sheets.map(draft=>{
+      content.set(draft.id,
           <div><SheetPreview draft={draft} />
             {!excluded.has(draft.id) && <TagChoices choices={draft.choices} onChoose={(key, value) => {
               const next = preview(file.source, file.choices, { ...file.definitions, [key]: value })
               for (const sheet of next.sheets) sheet.id = file.sheets.find(s => s.startLine === sheet.startLine)?.id ?? sheet.id
               setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
             }} />}
-          </div>
-        </div>)}</>}
-    </section>)}
-    {hasPreview && <div className="backup-actions build-savebar">
+          </div>)
+      return {id:draft.id,name:draft.name,description:[...draft.sheet.skills,...draft.sheet.flaws].map(e=>e.name).join(' ')}
+    })
+    return {id:file.id,name:file.name,children}
+  })
+
+  const dismiss = ()=>{ setOpen(false); close?.() }
+  const picker = <TransferFilePicker id="txt-files" label="Import TXT Sheets" accept=".txt,text/plain" multiple disabled={busy}
+    selection={files.length > 1 ? files.length + ' Files Chosen' : files[0]?.name} onChoose={read} />
+  const body = <ChoiceBody nodes={nodes} close={dismiss} commit={save} text={{
+    excluded, exclude:setExcluded, busy, disabled:busy || !!reviewing || missingType || missingDefinition || errors,
+    button:'Import '+count+' '+label,
+    header:id=>fileTools(files.find(file=>file.id===id)!),
+    content:id=>content.get(id),
+    notice:<div className="choice-notes">
       {hasPassives && <small>Passive BP uses the minimum investment for the printed Magnitude, with zero unprinted remainder.</small>}
       {builds.some(entry => savedEntries.some(r => r.name === entry.name)) && <small>Matching names will create new copies. Nothing will be replaced.</small>}
       {usesCredits && <small>Skill cost approvals start checked. You can change them in the Skill Editor.</small>}
       {missingType && <small>Choose a Sheet Type for each selected file.</small>}
-      <button type="button" className="primary-button"
-      disabled={busy || !!reviewing || !count || missingType || missingDefinition || errors} onClick={() => void save()}>Import {count} {label}</button></div>}
-    {status && <p role="status">{status}</p>}{error && <p className="notice" role="alert">{error}</p>}
+      {missingDefinition && <small>Choose a definition for each selected Tag.</small>}
+      {status && <small role="status">{status}</small>}{error && <small role="alert">{error}</small>}
+    </div>,
+  }} />
+  if (embedded) return <>{picker}{files.length ? body : status && <p role="status">{status}</p>}</>
+  return <div data-update-pending={busy || files.length > 0 || undefined} className="sheet-fields text-import">
+    {picker}
+    {!!files.length && (open ? <ChoiceFrame title="Import TXT Sheets" owner="Sheet Library" close={dismiss}>{body}</ChoiceFrame> :
+      <button type="button" className="secondary-button" onClick={()=>setOpen(true)}>Review TXT Files</button>)}
+    {(!files.length || !open) && status && <p role="status">{status}</p>}
   </div>
 }

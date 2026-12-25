@@ -26,6 +26,7 @@ async function download(page: Page, label: string) {
   if (label === 'Export') await openSheetActions(page)
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: label, exact: true }).click()
+  if (label==='Export Library') await page.getByRole('dialog',{name:label}).getByRole('button',{name:label}).click()
   return parseBackup(await readFile(await (await pending).path(), 'utf8'))
 }
 
@@ -76,11 +77,11 @@ test('exports an individual character and restores the full library offline into
   try {
     const restore = await fresh.newPage()
     await readyOffline(restore, fresh, new URL(page.url()).origin)
-    const picker = restore.getByLabel('Import Sheets & Library', { exact: true })
+    const picker = restore.locator('input#backup-file')
     await expect(picker).toHaveAccessibleDescription('No File Chosen')
     await select(restore, full)
     await expect(picker).toHaveAccessibleDescription('mutts-backup.json')
-    await expect(restore.getByRole('heading', { name: 'Restore Preview' })).toBeVisible()
+    await expect(restore.getByRole('heading', { name: 'Import Sheets & Library' })).toBeVisible()
     expect(await restore.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await expect(restore.getByRole('link', { name: 'Élan' })).toHaveCount(0)
     await restore.getByRole('button', { name: 'Restore Backup', exact: true }).click()
@@ -151,6 +152,7 @@ test('invalid files and stale previews leave the whole library intact', async ({
   await page.getByRole('button', { name: 'Restore & Replace Selected' }).click()
   await expect(page.getByRole('alert')).toContainText('library changed after preview')
   await expect(page.getByRole('checkbox', { name: 'Replace saved character Newer saved name' })).not.toBeChecked()
+  await page.getByRole('button',{name:'Cancel',exact:true}).click()
   const result = await download(page, 'Export Library')
   expect(result.characters.map(({ name }) => name)).toEqual(['Newer saved name'])
 })
@@ -201,4 +203,36 @@ test('an older backup restores its sheets offline without installing its bundled
   await expect(page.getByText('Content Packs', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Reference', exact: true }).click()
   await expect(page.getByRole('navigation', { name: 'Reference' }).getByRole('link')).toHaveText(['Tag Library', 'Banes & Boons', 'Changelog'])
+})
+
+test('only selected sheets and their folder paths round trip, including empty folders',async ({page})=>{
+  await page.goto('/')
+  const {createBackup}=await import('@mutts/core/domain/backup')
+  const now=new Date().toISOString()
+  const [parent,child,empty,skip]=Array.from({length:4},()=>crypto.randomUUID())
+  const data=createBackup(['Élan [E Rank]','Skip Me'].map(name=>({
+    id:crypto.randomUUID(),name,revision:1,createdAt:now,updatedAt:now,placement:{folderId:child,order:0},
+  })),undefined,[parent,child,empty,skip].map((id,order)=>({
+    id,tab:'character',name:['Company','Guard','Reserved','Unused'][order],order,folderId:order===1?parent:null,
+  })))
+  const dialog=page.getByRole('dialog')
+  const check=(name:string)=>dialog.getByRole('checkbox',{name,exact:true})
+  await select(page,data)
+  await check('Select All').uncheck()
+  await dialog.getByRole('searchbox').fill('Élan')
+  await check('Select Matches').check()
+  await dialog.getByRole('searchbox').clear()
+  await check('Reserved').check()
+  await dialog.getByRole('button',{name:'Restore Backup'}).click()
+  await expect(page.getByRole('status').filter({hasText:'Restored 1 sheet.'})).toBeVisible()
+  const all=await download(page,'Export Library')
+  expect(all.characters.map(c=>c.name)).toEqual(['Élan [E Rank]'])
+  expect(all.folders?.map(f=>f.name).sort()).toEqual(['Company','Guard','Reserved'])
+  await page.getByRole('button',{name:'Export Library',exact:true}).click()
+  await check('Reserved').uncheck()
+  const pending=page.waitForEvent('download')
+  await dialog.getByRole('button',{name:'Export Library'}).click()
+  const file=await pending
+  expect(file.suggestedFilename()).toBe('Élan [E Rank].json')
+  expect(parseBackup(await readFile(await file.path(),'utf8')).folders?.map(f=>f.name).sort()).toEqual(['Company','Guard'])
 })

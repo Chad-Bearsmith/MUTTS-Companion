@@ -8,6 +8,7 @@ if (manifest.version !== version) throw new Error('Foundry package and system ve
 const out = resolve('artifacts')
 mkdirSync(out, { recursive: true })
 copyFileSync('../companion/src/activation.css', 'dist/activation.css')
+copyFileSync('../companion/src/library-choice.css', 'dist/library-choice.css')
 const archive = resolve(out, `mutts-${version}.zip`)
 rmSync(archive, { force: true })
 execFileSync('zip', ['-q', '-X', '-r', archive, '.'], { cwd: 'dist' })

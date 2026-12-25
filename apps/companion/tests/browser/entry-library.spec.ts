@@ -28,8 +28,8 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
   await page.getByLabel('Character Name').fill('Rowan')
   await button('Create').click()
   await button('Add from Library').click()
-  await page.getByLabel('Add Ember Lance I').check()
-  await button('Add Selected (1)').click()
+  await page.getByRole('checkbox',{name:'Ember Lance I'}).check()
+  await button('Import').click()
   await waitForBuildSave(page)
   await page.getByLabel('Skill Name',{exact:true}).fill('Blaze')
   await waitForBuildSave(page)
@@ -38,6 +38,7 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
   await link('← Characters').click()
   const download=page.waitForEvent('download')
   await button('Export Library').click()
+  await page.getByRole('dialog',{name:'Export Library'}).getByRole('button',{name:'Export Library'}).click()
   const file=await download
   const dest=await browser.newPage()
   try {
@@ -86,7 +87,7 @@ test('The Skill library imports TXT, edits nested builds and exports portable JS
   await button('Done').click()
   await link('Flaws').click()
   await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles(file)
-  await button('Import Skill').click()
+  await button('Import').click()
   await expect(page.getByText('Imported 1 Skill.',{exact:true})).toBeVisible()
   await link('Skills').click()
   await expect(link('Partner')).toHaveCount(2)

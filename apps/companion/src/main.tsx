@@ -4,6 +4,7 @@ import { App } from './app/App'
 import './styles.css'
 import './app/sheet.css'
 import './app/workspace.css'
+import './library-choice.css'
 
 import { applyAppearance, readAppearance } from './app/appearance'
 

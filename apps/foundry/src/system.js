@@ -1,3 +1,5 @@
+import { libraryChoices } from '@mutts/core/library/library-selection'
+import { chooseLibrary } from './library-choice.js'
 import {validateBuildTags} from './build-review.js'
 import {importLooseItems,registerItemExchange,worldEntries} from './item-exchange.js'
 import {registerGroupRolls} from './group-ui.js'
@@ -28,31 +30,18 @@ import { fileButton, downloadBackup } from './exchange-file.js'
 
 const { foundry, Hooks, CONFIG } = globalThis
 
-async function importFile(text) {
+async function importFile(text,filename) {
   const preview = previewSheet(text)
-  const { record, warnings } = preview
-  const dialog = sheetDialog('Import Sheets & Library',record.name)
-  const status = el('p')
-  status.setAttribute('role', 'alert')
-  dialog.append(el('p',
-    preview.actor.type==='environment' ? 'Environmental Zone · '+record.effects.length+' environmental sources' : `${preview.actor.type} · ${record.sheet.skills.length} Skills · ${record.sheet.flaws.length} Flaws`))
-  for (const warning of warnings) dialog.append(el('p', warning))
-  const create = button('Create New Actor', async () => {
-    try {
-      if (!canCreate('Actor')) throw new Error('You cannot create Actors.')
-      const artwork = await newArtwork(record.sheet ? record.sheet.art : record.art,preview.actor.prototypeToken)
-      const created = await CONFIG.Actor.documentClass.create({...preview.actor,...artwork,
-        flags:{mutts:{...preview.actor.flags?.mutts,...artwork.flags?.mutts}}})
-      if (!created) throw new Error('Actor creation was cancelled.')
-      dialog.close()
-      await created.sheet.render({ force: true })
-    } catch (error) { status.textContent = error.message }
-  })
-  create.className='primary'
-  const actions=el('div');actions.className='actions'
-  actions.append(button('Cancel',()=>dialog.close()),create)
-  dialog.append(status,actions)
-  showDialog(dialog)
+  const { record, warnings, actor } = preview
+  const nodes=libraryChoices([{id:record.id,name:record.name,tab:actor.type,order:0,folderId:null,warnings,description:'Create New Actor'}])
+  return chooseLibrary('Import Sheets & Library','Actors Directory',{filename,nodes,commit:async()=>{
+    if (!canCreate('Actor')) throw new Error('You cannot create Actors.')
+    const artwork = await newArtwork(record.sheet ? record.sheet.art : record.art,actor.prototypeToken)
+    const created = await CONFIG.Actor.documentClass.create({...actor,...artwork,
+      flags:{mutts:{...actor.flags?.mutts,...artwork.flags?.mutts}}})
+    if (!created) throw new Error('Actor creation was cancelled.')
+    await created.sheet.render({ force: true })
+  }})
 }
 
 function canCreate(kind) {
@@ -65,7 +54,7 @@ async function importJSON(text, name) {
   if (data?.format==='mutts-items') return importLooseItems(text,name)
   if (globalThis.game.user.isGM) return libraryImport(text,name)
   if (!canCreate('Actor')) throw new Error('You cannot create Actors.')
-  return importFile(text)
+  return importFile(text,name)
 }
 
 async function importText(records) {
@@ -81,8 +70,9 @@ async function openTextImport() {
   const url = foundry.utils.getRoute('systems/mutts/reader/importer.js')
   const {mountImporter}=await import(/* @vite-ignore */ new URL(url,document.baseURI).href)
   const dialog=sheetDialog('Import TXT Sheets')
-  dialog.classList.add('mutts-txt')
+  dialog.classList.add('mutts-txt','library-choice')
   const root=el('div')
+  root.className='choice-host'
   dialog.append(root)
   showDialog(dialog)
   const unmount=mountImporter(root,importText,worldEntries())

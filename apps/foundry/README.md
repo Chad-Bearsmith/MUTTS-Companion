@@ -8,7 +8,7 @@ On confirmation, a single Foundry batch moves the bundle, applies payment and po
 
 ## Skill and Flaw Exchange
 
-Use the up arrow on **Build** beside **Add Skill** or **Add Flaw**. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
+Use **Import Skills & Flaws** on **Build** beside **Add Skill** or **Add Flaw**. Select both kinds together from a Character, Enemy, full library, definition export or TXT list. Expand a source to inspect individual builds. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
 
 Choose a MUTTS JSON file or a UTF-8 TXT list. For TXT, enter one Skill or Flaw per line and indent subordinate entries beneath their Independent. Use **Edit Text** to correct the source and **Update Preview** to recalculate. Choose a definition for each ambiguous Tag on selected entries. [See examples](../../docs/SPECIFICATION.md#txt-imports).
 
@@ -130,7 +130,7 @@ Create a Character or Enemy from the Actors directory. Enter Health and Stamina 
 
 ## Exchange a Companion library
 
-The Actors and Items directories offer the same controls. Characters, Enemies and Environmental Zones go to Actors. Standalone Skills and Flaws go to Items. Embedded Skills and Flaws stay on their Actors.
+The Actors and Items directories offer the same controls. Search and select whole groups or individual rows. **Select Matches** changes only the visible search results. Importing or exporting a partial library keeps the selected records’ folder paths. Characters, Enemies and Environmental Zones go to Actors. Standalone Skills and Flaws go to Items. Embedded Skills and Flaws stay on their Actors.
 
 - **Export Library** lets the GM download a Companion backup. Choose an imported filename, **All World Sheets, Items and Folders**, or **Choose Individually**. Selected records include their parent folders. Select empty folders to export them too. The filename filter selects documents created or updated from that file.
 - **Import Sheets & Library** accepts Companion JSON backups and individual sheets. The GM can review folders, sheets and standalone Items together. Matching portable IDs default to Skip. Select an existing match to replace it in place. The document keeps its Foundry ID. Conflicting types and ambiguous matches are skipped. New records and folders are selected automatically. An individual Skill or Flaw exchange file creates new copies.
@@ -158,7 +158,7 @@ Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. O
 ## Check character exchange on Build 371
 
 1. Export one character from the Companion, or use the [Field Team fixture](tests/fixtures/field-team.json).
-2. As GM, select **Import Sheets & Library** in either directory. Review the Character, Enemy or Environmental Zone and any official rules revision warnings. Confirm with **Import Selected**.
+2. As GM, select **Import Sheets & Library** in either directory. Review the Character, Enemy or Environmental Zone and any official rules revision warnings. Confirm with **Import**.
 3. Open the imported Actor and its embedded Items. **Export Character**, **Export Enemy**, and **Export Environmental Zone** download individual sheet backups. Library import and export also include zones and their folders. Active encounter membership stays in the world. Restore it into a fresh Companion profile. Compare the character, official and manual Tags, Independent build and live state with the original. The envelope export time changes.
 4. Repeat after editing a Skill and adding a Flaw in Foundry. Verify that those edits appear in the Companion, then reopen the Foundry world to check persistence. Record the Foundry build used.
 

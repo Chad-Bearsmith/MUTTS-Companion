@@ -1,3 +1,4 @@
+import { exportFilename } from '@mutts/core/library/library-selection'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import { useEffect, useState } from 'react'
 import { backupFile } from '../storage/backup-file'
@@ -27,7 +28,7 @@ export const zoneLibraryHref = '#/library/environment'
 export function downloadZone(zone: EnvironmentalZone) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(backupFile([], undefined, [zone]))
-  link.download = zone.name + '.json'
+  link.download = exportFilename(zone.name)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

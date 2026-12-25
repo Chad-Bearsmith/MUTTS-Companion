@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createBackup } from '@mutts/core/domain/backup'
+import { emptySheet, type Skill, type Flaw } from '@mutts/core/domain/sheet'
+import { buildChoices, exportFilename, includeParents, libraryChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
+import { copyEntries } from '@mutts/core/library/item-exchange'
+
+const id = ()=>crypto.randomUUID()
+const base = {description:'',tags:[]}
+const skill:Skill = {...base,id:id(),name:'Élan',function:'Action',buildPoints:80,total:null}
+const flaw:Flaw = {...base,id:id(),name:'Oath',flawPoints:25,magnitude:null,bane:null}
+const now = new Date().toISOString()
+
+test('Sheet copies may share build IDs. Mixed selections keep each source and Independent build separate.',()=>{
+  const partner:Skill = {...skill,id:id(),name:'Partner',function:'Independent',
+    entity:{skills:[skill],flaws:[flaw],flawAllowance:30}}
+  const sheets = ['Rowan','Flesh Pit'].map((name,i)=>({
+    id:id(),name,revision:1,createdAt:now,updatedAt:now,
+    sheet:{...emptySheet(),...i && {sheetType:'enemy' as const},skills:[skill,partner],flaws:[flaw]},
+  }))
+  const json = JSON.stringify(createBackup(sheets,undefined,[],[],[{entry:skill},{entry:flaw}]))
+  const {nodes,preselect} = buildChoices(json,false,id)
+  assert.equal(preselect,false)
+  assert.deepEqual(nodes.map(n=>n.name),['Skills','Flaws','Rowan · Character','Flesh Pit · Enemy'])
+  const rows = selectionLeaves(nodes)
+  assert.equal(rows.length,8)
+  assert.equal(new Set(rows.map(row=>row.id)).size,8)
+  const imported = copyEntries(rows.map(row=>row.entry!),id)
+  assert.equal(imported.skills.length,5)
+  assert.equal(imported.flaws.length,3)
+  assert.ok(imported.skills.some(s=>s.function==='Independent' && s.entity?.flaws[0].name==='Oath'))
+  const blocked = selectionLeaves(buildChoices(json,true,id).nodes).filter(row=>row.blocked)
+  assert.deepEqual(blocked.map(row=>row.name),['Partner','Partner'])
+  assert.throws(()=>buildChoices(JSON.stringify(createBackup([])),false,id),/no Skills or Flaws/)
+  assert.throws(()=>buildChoices('{"format":"mutts-companion-backup","schemaVersion":99}',false,id),/unsupported/)
+})
+
+test('A selection includes its ancestors, never sibling sheets or unrelated empty folders',()=>{
+  const nodes = libraryChoices([
+    {tab:'enemy',id:'f1',folder:true,folderId:null,name:'Creatures',order:0},
+    {tab:'enemy',id:'f2',folder:true,folderId:'f1',name:'Forest',order:0},
+    {tab:'enemy',id:'f3',folder:true,folderId:'f1',name:'Empty',order:1},
+    {tab:'enemy',id:'a',folderId:'f2',name:'Wolf [E Rank]',order:0},
+    {tab:'enemy',id:'b',folderId:'f2',name:'Deer',order:1},
+    {tab:'skills',id:'c',folderId:null,name:'Skulk',order:2},
+  ])
+  const match = (q:string)=>includeParents(nodes,new Set(selectionLeaves(matchingChoices(nodes,q)).map(n=>n.id)))
+  assert.deepEqual(match('wolf'),new Set(['f1','f2','a']))
+  assert.deepEqual(match('empty'),new Set(['f1','f3']))
+  assert.equal(selectionName(nodes,match('forest')),'Forest')
+  assert.equal(selectionName(nodes,match('wolf')),'Wolf [E Rank]')
+  assert.equal(selectionName(nodes,match('')),'MUTTS Library')
+  assert.equal(exportFilename('Élan [E Rank]'),'Élan [E Rank].json')
+  assert.equal(exportFilename('Crew: Wolf/Deer.json'),'Crew- Wolf-Deer.json')
+})

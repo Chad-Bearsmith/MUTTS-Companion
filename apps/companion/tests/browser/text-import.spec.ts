@@ -5,13 +5,13 @@ test('imports ranked text offline with a single unselected type per file', async
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
-  const picker = page.getByLabel('Import TXT Sheets', { exact: true })
+  const picker = page.locator('input#txt-files')
   await expect(picker).toHaveAccessibleDescription('No Files Chosen')
   await picker.setInputFiles([
     { name: 'Entities.txt', mimeType: 'text/plain', buffer: Buffer.from('Scout [F Rank]\n• 35 Health\n------------------\nKeeper [E Rank]\n• 55 Health') },
     { name: 'Awakened.txt', mimeType: 'text/plain', buffer: Buffer.from('Sentinel [D Rank]\n• 70 Health') },
   ])
-  await expect(page.getByRole('heading', { name: 'Entities.txt' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Entities.txt', exact:true })).toHaveAttribute('aria-expanded','true')
   await expect(picker).toHaveAccessibleDescription('2 Files Chosen')
   const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
   await expect(types).toHaveCount(2)
@@ -117,6 +117,7 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
   await page.getByRole('button', { name: 'Review Lines' }).click()
   await expect(page.getByLabel('Source Line').getByRole('option')).toHaveCount(2)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button',{name:'Close',exact:true}).click()
   await page.getByRole('link', { name: 'Enemies', exact: true }).click()
   await page.getByRole('link', { name: 'Robin', exact: true }).click()
   await expect(page.getByRole('heading', { name: '41 Stamina' })).toBeVisible()

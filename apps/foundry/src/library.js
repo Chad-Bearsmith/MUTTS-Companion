@@ -1,10 +1,11 @@
+import { libraryChoices, selectionName } from '@mutts/core/library/library-selection'
+import { chooseLibrary } from './library-choice.js'
 import {digest,zoneId,zoneRecord} from './zone-exchange.js'
 import { newArtwork, updatedArtwork } from './import-art.js'
 // World-level exchange. Portable UUIDs identify Companion records; Foundry IDs own links and permissions.
 import { createBackup, parseBackup } from '@mutts/core/domain/backup'
 import { actorRecord, previewLibrary, readEffects, readItem } from './exchange.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
-import { button, el, sheetDialog, showDialog } from './controls.js'
 import { downloadBackup } from './exchange-file.js'
 
 const meta = doc => doc.getFlag('mutts','library') ?? {}
@@ -66,64 +67,6 @@ function parentOf(row,world) {
   if(!row.doc.folder && flag.tab===row.tab && flag.overflowParent) return world.folders.get(flag.overflowParent)
   return world.native.get(row.doc.folder?.id+'/'+row.tab)
 }
-function section(dialog,title) {
-  const list=el('fieldset')
-  list.className='library-list'
-  list.append(el('legend',title))
-  dialog.append(list)
-  return list
-}
-function choice(parent,label,checked,disabled=false) {
-  const line=el('label'),input=el('input')
-  input.type='checkbox'
-  input.checked=checked
-  input.disabled=disabled
-  line.append(input,document.createTextNode(label))
-  parent.append(line)
-  return input
-}
-function addLibrarySearch(lists) {
-  const label=el('label',lists.length>2?'Search Sheets, Items and Folders':'Search Sheets and Folders')
-  const input=el('input')
-  input.type='search'
-  input.placeholder='Name or Folder'
-  label.append(input)
-  lists[0].before(label)
-  const feedback=el('small')
-  feedback.setAttribute('role','status')
-  label.after(feedback)
-  const filter=()=>{
-    const query=input.value.trim().toLocaleLowerCase()
-    let visible=0
-    for(const list of lists){
-      let matches=0
-      for(const row of list.querySelectorAll('label')){
-        row.hidden=!row.textContent.toLocaleLowerCase().includes(query)
-        if(!row.hidden)matches++
-      }
-      list.hidden=matches===0
-      visible+=matches
-    }
-    feedback.hidden=!query
-    feedback.textContent=visible ? visible+(visible===1?' match':' matches') : 'No matches.'
-  }
-  input.addEventListener('input',filter)
-  filter()
-  return filter
-}
-function footer(dialog,label,commit) {
-  for(const list of dialog.querySelectorAll('.library-list')){
-    const labels=[...list.querySelectorAll('label')].sort((a,b)=>a.textContent.localeCompare(b.textContent))
-    for(const label of labels)list.append(label)
-  }
-  const actions=el('div')
-  actions.className='actions'
-  const apply=button(label,async()=>{requireGM();await commit();dialog.close()})
-  apply.className='primary'
-  actions.append(button('Cancel',()=>dialog.close()),apply)
-  dialog.append(actions)
-  showDialog(dialog)
-}
 function replaceActor(actor, source, destination) {
   const token=source.prototypeToken
   const ops=[documentUpdate(actor,{name:source.name,'system.portable':source.system.portable,
@@ -147,105 +90,47 @@ function replaceActor(actor, source, destination) {
   return ops
 }
 function matches(world,id){return world.byId.get(id)??[]}
-function trail(id,getParent,getName){
-  const chain=new Set(),names=[]
+function checkParents(id,parents){
+  const chain=new Set()
   while(id){
     if(chain.has(id))throw new Error('These folder changes would create a cycle. Review the parent folders.')
     chain.add(id)
-    names.push(getName(id))
-    id=getParent(id)
+    id=parents.get(id)
   }
-  return names.reverse().join(' / ')
 }
-function worldPath(row,world){
-  return trail(row?.id,id=>parentOf(world.folders.get(id),world)?.id,id=>world.folders.get(id).doc.name)
-}
-const tabLabel=tab=>({character:'Characters',enemy:'Enemies',environment:'Environmental Zones',skills:'Skills',flaws:'Flaws'})[tab]
 function snapshot(doc){return doc && JSON.stringify(doc.toObject())}
 function stale(){throw new Error('The directory changed. Reopen the library preview.')}
 
 export async function libraryImport(text,fileName) {
   requireGM()
   const library=previewLibrary(text),world=await directory()
-  const dialog=sheetDialog('Import Sheets & Library',fileName)
-  const totals=el('div')
-  totals.className='library-totals'
-  totals.setAttribute('role','status')
-  totals.setAttribute('aria-label','Library Import Summary')
-  const counts=['Create','Replace','Skip'].map(name=>{
-    const metric=el('div'),value=el('strong')
-    metric.append(value,el('span',name));totals.append(metric)
-    return value
-  })
-  dialog.append(totals)
-  const folderList=section(dialog,'Folders')
-  const folders=new Map()
-  const byFolder=new Map(library.folders.map(f=>[f.id,f]))
-  const path=id=>trail(id,key=>byFolder.get(key).folderId,key=>byFolder.get(key).name)
+  const incoming=new Map(),options=[],rows=[]
   for(const [index,f] of library.folders.entries()){
     const existing=world.folders.get(f.id)
     if(existing && existing.tab!==f.tab)throw new Error('Folder type conflict for '+f.name+'.')
-    // A native folder can serve both tabs. Reuse it without replacing its shared directory settings.
+    // A native folder can serve both tabs. Never replace shared directory settings.
     const shared=existing && meta(existing.doc).id!==f.id
-    const label=(existing?(shared?'Reuse':'Update'):'Create')+' · '+tabLabel(f.tab)+' / '+path(f.id)
-    const box=choice(folderList,label,!existing,Boolean(shared)||!existing)
-    folders.set(f.id,{f,index,existing,box,original:snapshot(existing?.doc),
+    options.push({...f,folder:true,updateFolder:!!existing && !shared,
+      description:existing?'Reuse · '+existing.doc.name:undefined})
+    incoming.set(f.id,{f,index,existing,original:snapshot(existing?.doc),
       nativeId:existing?.doc.id ?? (await digest('mutts/folder/'+f.id)).slice(0,16)})
   }
-  const sheetList=section(dialog,'Sheets')
-  const itemList=section(dialog,'Standalone Items')
-  const rows=[]
   for(const [index,preview] of [...library.sheets,...library.zones,...library.items].entries()){
     const {record,item,actor}=preview,found=matches(world,record.id),existing=found[0]?.doc
     const kind=item?'Item':'Actor'
     const conflict=found.length>1?'Multiple matches':existing && existing.type!==(item??actor).type?'Document type differs':''
-    const box=choice(item?itemList:sheetList,'',!existing,Boolean(conflict))
-    const info=el('span'),name=el('strong',record.name),destination=el('small')
-    info.append(name,destination);box.parentElement.append(info)
-    rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),box,destination,conflict,
+    const description=conflict || (existing?'Matches '+existing.name:'Create '+kind)
+    options.push({id:record.id,name:record.name,tab:item?item.type+'s':actor.type,
+      folderId:record.placement?.folderId ?? null,order:record.placement?.order ?? index,
+      blocked:!!conflict,replace:!!existing,description,warnings:preview.warnings})
+    rows.push({preview,index,found:found.map(r=>r.doc.id),original:snapshot(existing),
       nativeId:existing?.id ?? (await digest('mutts/'+kind.toLowerCase()+'/'+record.id)).slice(0,16)})
   }
-  const warnings=new Set(library.sheets.flatMap(p=>p.warnings))
-  for(const message of warnings)dialog.append(el('p',message))
-  const notice=el('p','Replacing an Item overwrites its build. Replacing a sheet also overwrites its play state.')
-  const folderNote=el('small')
-  const refresh=()=>{
-    const created=rows.filter(row=>row.box.checked && !row.found.length).length
-    const replaced=rows.filter(row=>row.box.checked && row.found.length).length
-    const values=[created,replaced,rows.length-created-replaced]
-    values.forEach((count,i)=>counts[i].textContent=String(count))
-    notice.hidden=replaced===0
-    const automatic=[...folders.values()].filter(row=>!row.existing).length
-    const updates=[...folders.values()].filter(row=>row.existing && row.box.checked).length
-    const folderChanges=[]
-    if(automatic)folderChanges.push(automatic+' new '+(automatic===1?'folder':'folders')+' will be created automatically.')
-    if(updates)folderChanges.push(updates+' existing '+(updates===1?'folder':'folders')+' will be updated.')
-    folderNote.textContent=folderChanges.join(' ') || 'Existing folders keep their locations.'
-    folderNote.hidden=!folders.size
-    // Existing folders retain their world name and parent unless their update is selected.
-    const imported=id=>{const row=folders.get(id);return row && (!row.existing || row.box.checked) ? row.f : null}
-    const folderPath=id=>trail(id,key=>{
-      const incoming=imported(key)
-      return incoming ? incoming.folderId : parentOf(world.folders.get(key),world)?.id
-    },key=>imported(key)?.name ?? world.folders.get(key).doc.name)
-    for(const {preview,found,conflict,box,destination} of rows){
-      const item=preview.item
-      let action=found.length ? 'Replace' : 'Create'
-      if(!box.checked)action=conflict ? 'Skip · '+conflict : found.length ? (item?'Skip · Existing Item':'Skip · Existing Actor') : 'Skip'
-      let location
-      try {location=folderPath(preview.record.placement?.folderId)||(item?'Items Directory':'Actors Directory')}
-      catch {location='Review folder hierarchy'}
-      destination.textContent=[action,tabLabel(item?item.type+'s':preview.actor.type),location].join(' · ')
-    }
-  }
-  refresh()
-  folderList.before(folderNote)
-  dialog.append(notice)
-  const filter=addLibrarySearch([folderList,sheetList,itemList])
-  dialog.addEventListener('change',()=>{refresh();filter()})
-  footer(dialog,'Import Selected',async()=>{
+  const commit=async(ids,_entries,_scope,updates)=>{
+    requireGM()
+    const folders=new Map([...incoming].filter(([id])=>ids.has(id)))
     // Resolve any image files before rechecking the directory and assembling the atomic update.
-    const selected=rows.filter(row=>row.box.checked)
+    const selected=rows.filter(row=>ids.has(row.preview.record.id))
     for(const row of selected){
       if(row.preview.item)continue
       const existing=globalThis.game.actors.get(row.nativeId)
@@ -259,7 +144,7 @@ export async function libraryImport(text,fileName) {
     while(pending.size){
       let progress=false
       for(const [id,row] of pending){
-        const {f,index,existing,box,nativeId}=row
+        const {f,index,existing,nativeId}=row
         const parent=locations.get(f.folderId)
         if(f.folderId && !parent)continue
         const now=current.folders.get(id)?.doc
@@ -270,8 +155,8 @@ export async function libraryImport(text,fileName) {
         const data={name:f.name,folder,sort:f.order,sorting:'m',type:['skills','flaws'].includes(f.tab)?'Item':'Actor',
           flags:{mutts:{library:{id,tab:f.tab,index,fileName,overflowParent:overflow?f.folderId:null}}}}
         if(!now)ops.push({action:'create',documentName:'Folder',keepId:true,data:[{...data,_id:nativeId}]})
-        else if(box.checked)ops.push(documentUpdate(now,data))
-        locations.set(id,{id:nativeId,depth:now&&!box.checked?now.ancestors.length+1:folder?parent.depth+1:1})
+        else if(updates.has(id))ops.push(documentUpdate(now,data))
+        locations.set(id,{id:nativeId,depth:now&&!updates.has(id)?now.ancestors.length+1:folder?parent.depth+1:1})
         pending.delete(id);progress=true
       }
       if(!progress)throw new Error('Invalid folder hierarchy.')
@@ -279,8 +164,8 @@ export async function libraryImport(text,fileName) {
     // Updating only some parents can produce a cycle even when both original trees are valid.
     const parents=new Map()
     for(const row of current.folders.values())parents.set(row.id,parentOf(row,current)?.id)
-    for(const [id,row] of folders)if(!row.existing||row.box.checked)parents.set(id,row.f.folderId)
-    for(const id of folders.keys())trail(id,key=>parents.get(key),()=>'')
+    for(const [id,row] of folders)if(!row.existing||updates.has(id))parents.set(id,row.f.folderId)
+    for(const id of folders.keys())checkParents(id,parents)
 
     for(const {preview,index,found,original,nativeId,artwork} of selected){
       const {record,actor}=preview,currentMatches=matches(current,record.id)
@@ -313,20 +198,15 @@ export async function libraryImport(text,fileName) {
     }
     if(ops.length)await globalThis.foundry.documents.modifyBatch(ops)
     globalThis.ui.notifications.info(ops.length?'Library import complete.':'All matches skipped.')
-  })
+  }
+  return chooseLibrary('Import Sheets & Library','World Library',{filename:fileName,nodes:libraryChoices(options),commit})
 }
 
 export async function libraryExport() {
   requireGM()
-  const world=await directory(),dialog=sheetDialog('Export Library')
+  const world=await directory()
   const records=[...world.actors,...world.items]
   const scopes=new Set([...records,...world.folders.values()].map(row=>meta(row.doc).fileName).filter(Boolean))
-  const scopeLabel=el('label','Select Library'),scope=el('select')
-  scope.add(new Option('All World Sheets, Items and Folders',''))
-  scope.add(new Option('Choose Individually','/'))
-  for(const name of scopes)scope.add(new Option(name,name))
-  scope.value=world.items.length?'':scopes.values().next().value??''
-  scopeLabel.append(scope);dialog.append(scopeLabel,el('p','Selected sheets include their own Skills and Flaws. Standalone Items and folders can be selected separately.'))
   const tabsByFolder=new Map()
   function addTab(row){
     while(row && !tabsByFolder.get(row.doc.id)?.has(row.tab)){
@@ -342,20 +222,13 @@ export async function libraryExport() {
   for(const f of world.folders.values())if(!parents.has(f.doc.id) && !tabsByFolder.has(f.doc.id))
     addTab(world.native.get(f.doc.id+(f.doc.type==='Item'?'/skills':'/character')))
   const folders=[...world.folders.values()].filter(f=>tabsByFolder.get(f.doc.id)?.has(f.tab))
-  const folderList=section(dialog,'Folders'),sheetList=section(dialog,'Sheets')
-  const itemList=section(dialog,'Standalone Items')
-  for(const [list,rows] of [[folderList,folders],[sheetList,world.actors],[itemList,world.items]]){
-    for(const r of rows){
-      const folder=list===folderList?r:world.native.get(r.doc.folder?.id+'/'+r.tab)
-      const parts=[tabLabel(r.tab),worldPath(folder,world)]
-      if(list!==folderList)parts.push(r.doc.name)
-      r.box=choice(list,parts.filter(Boolean).join(' / '),false)
-    }
-  }
-  function selectScope(){for(const r of [...folders,...records])r.box.checked=!scope.value || meta(r.doc).fileName===scope.value}
-  scope.onchange=selectScope;selectScope()
-  addLibrarySearch([folderList,sheetList,itemList])
-  footer(dialog,'Export Library',async()=>{
+  const key=row=>row.doc.documentName+'/'+row.tab+'/'+row.doc.id
+  const nodes=libraryChoices([...folders,...records].map(row=>({
+    id:key(row), name:row.doc.name, tab:row.tab, order:order(row.doc), file:meta(row.doc).fileName,
+    folder:row.doc.documentName==='Folder', folderId:parentOf(row,world) ? key(parentOf(row,world)) : null,
+  })))
+  const commit=async(ids,_entries,scope)=>{
+    requireGM()
     const current=await directory()
     const selected=new Map(),sheets=[],zones=[],entries=[]
     function include(row){
@@ -367,12 +240,12 @@ export async function libraryExport() {
         row=parentOf(row,current)
       }
     }
-    for(const f of folders.filter(r=>r.box.checked)){
+    for(const f of folders.filter(r=>ids.has(key(r)))){
       const now=current.folders.get(f.id)
       if(now?.doc.id!==f.doc.id)stale()
       include(now)
     }
-    for(const a of world.actors.filter(r=>r.box.checked).sort((a,b)=>ordinal(a)-ordinal(b))){
+    for(const a of world.actors.filter(r=>ids.has(key(r))).sort((a,b)=>ordinal(a)-ordinal(b))){
       if(!globalThis.game.actors.has(a.doc.id))stale()
       let record
       try {record=a.tab==='environment'?await zoneRecord(a.doc):actorRecord(a.doc)} catch(error){throw new Error(a.doc.name+': '+error.message,{cause:error})}
@@ -384,7 +257,7 @@ export async function libraryExport() {
     }
     // Native Duplicate copies the portable ID too. Keep the oldest identity and give each
     // duplicate a stable export identity, even when only that duplicate is selected.
-    const chosen=new Map(world.items.filter(r=>r.box.checked).map(r=>[r.doc.id,r.doc]))
+    const chosen=new Map(world.items.filter(r=>ids.has(key(r))).map(r=>[r.doc.id,r.doc]))
     const seen=new Set([...sheets,...zones].map(row=>row.id))
     for(const {doc,tab} of current.items.sort((a,b)=>(a.doc._stats?.createdTime??0)-(b.doc._stats?.createdTime??0)||a.doc.id.localeCompare(b.doc.id))){
       if(!chosen.has(doc.id)){
@@ -408,6 +281,7 @@ export async function libraryExport() {
     }))
     const backup=createBackup(sheets,undefined,folderRecords,zones,entries)
     parseBackup(JSON.stringify(backup))
-    downloadBackup(backup,scope.selectedIndex<2?'MUTTS Library':scope.value.replace(/\.json$/i,''))
-  })
+    downloadBackup(backup,selectionName(nodes,ids,scope))
+  }
+  return chooseLibrary('Export Library','World Library',{nodes,scopes:[...scopes],commit})
 }

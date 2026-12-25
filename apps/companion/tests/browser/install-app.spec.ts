@@ -360,8 +360,9 @@ test('an unresponsive app database gets one lookup, safe browser access and a us
   await expect(help).toContainText('Bookmark this page')
   const download = page.waitForEvent('download')
   await help.getByRole('button', { name: 'Export Library' }).click()
+  await page.getByRole('dialog',{name:'Export Library'}).getByRole('button',{name:'Export Library'}).click()
   const file = await download
-  expect(file.suggestedFilename()).toBe('mutts-library.json')
+  expect(file.suggestedFilename()).toBe('Sky.json')
   const { readFile } = await import('node:fs/promises')
   expect(JSON.parse(await readFile(await file.path(), 'utf8')).characters[0].name).toBe('Sky')
   await help.getByRole('button', { name: 'Continue in Browser' }).click()

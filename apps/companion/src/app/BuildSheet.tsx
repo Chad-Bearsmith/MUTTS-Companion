@@ -736,21 +736,26 @@ export function BuildSheet({ libraryEntry, character, independentId, path, entry
     if (focusedKind) return <h3 id={headingId} className="visually-hidden">{title}</h3>
     return <><header className="ledger-head"><h2 className="visually-hidden" id={headingId}>{title}</h2>{ledgerSwitch}
       <div className="exchange-tools">
-        <ImportEntries key={kind} kind={kind} skills={skills} existing={kind === 'skills' ? skills : flaws}
+        <ImportEntries key={kind} existing={[...skills,...flaws]}
           owner={independent?.name ?? base.name} subordinate={!!entity} onImport={copy => {
             if (conflict || saving) throw new Error('Finish saving this sheet before importing.')
-            const entries = copy[kind]
+            const entries = [...copy.skills,...copy.flaws]
             for (const entry of entries) {
               const entity = 'function' in entry && entry.function === 'Independent' ? entry.entity : undefined
               const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [])
               if (duplicate) throw new Error(duplicate)
             }
-            for (const entry of entries) if (listKey) entry.layoutList = listKey
+            for (const entry of copy[kind]) if (listKey) entry.layoutList = listKey
             setSearch('')
             setFunctionFilter('')
-            newEntry.current = (kind === 'skills' ? 'build-skill-' : 'build-flaw-') + entries[0].id
-            if (kind === 'skills') updateSkills([...skills, ...copy.skills])
-            else updateFlaws([...flaws, ...copy.flaws])
+            const target = copy[kind].length ? kind : copy.skills.length ? 'skills' : 'flaws'
+            setLedger(target)
+            newEntry.current = (target === 'skills' ? 'build-skill-' : 'build-flaw-') + copy[target][0].id
+            const nextSkills = [...skills,...copy.skills]
+            const nextFlaws = [...flaws,...copy.flaws]
+            if (!entity) setSheet({...sheet,skills:nextSkills,flaws:nextFlaws})
+            else if (nextSkills.every((skill):skill is SubordinateSkill=>skill.function!=='Independent'))
+              updateEntity({...entity,skills:nextSkills,flaws:nextFlaws})
           }} />
       <button type="button" className="secondary-button icon-button" data-add-entry={kind} onClick={() => addEntry(kind, listKey)}>
         <SheetIcon name="Plus" />{kind === 'skills' ? 'Add Skill' : 'Add Flaw'}</button></div></header>

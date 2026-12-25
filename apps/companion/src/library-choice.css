@@ -1,0 +1,119 @@
+/* The same library picker is mounted in the Companion and Foundry dialog shells. */
+dialog.library-choice[open] {
+  width:min(512px,95vw); max-height:min(790px,94dvh); display:flex; flex-direction:column;
+  padding:19px; border-top:3px solid var(--accent); font:14px/1.4 system-ui,sans-serif;
+  overflow-wrap:anywhere; --choice-height:40px; --choice-small:32px;
+}
+dialog.mutts-prompt.library-choice[open] {
+  width:min(445px,95vw); padding:14px; font-size:13px; border-top:1px solid var(--line);
+  --choice-height:33px; --choice-small:28px; --surface:var(--card); --tint:var(--soft);
+}
+dialog.library-choice {
+  .choice-host {display:contents}
+  .choice-header {display:flex;justify-content:space-between;gap:8px;align-items:start;margin-bottom:13px}
+  .choice-header small {color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+  .choice-header h2 {font:normal 27px/1.2 var(--serif);margin:2px 0 0;text-decoration:none}
+  .choice-header button {width:34px;min-height:34px;display:grid;place-content:center;padding:0;flex:none}
+  .choice-source {display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-weight:650;margin:0 0 8px;font-size:.93em}
+  .choice-source :is(select,span),.choice-search input[type=search],.choice-match input:not([type=checkbox]) {
+    width:100%;min-width:0;border:1px solid var(--line);border-radius:5px;background:var(--surface);
+    font:400 1em/1.4 system-ui,sans-serif;color:var(--ink);padding:6px 9px;min-height:var(--choice-small)
+  }
+  .choice-source span {max-height:4em;overflow:auto}
+  .choice-search {position:relative}
+  .choice-search svg {position:absolute;top:50%;left:10px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .choice-search input[type=search] {padding-left:34px;background:var(--paper)}
+  .choice-tree {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--accent) var(--paper);scrollbar-width:thin;padding-block:3px}
+  .choice-tree>.choice-node {border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:5px 0}
+  .choice-tree>.choice-node>.choice-row {background:var(--surface);font-weight:700}
+  .choice-row,.choice-extra {display:flex;align-items:center;gap:10px;padding:0 8px;min-height:var(--choice-height)}
+  .choice-extra {font-size:.9em;padding-left:36px}
+  .choice-all {border-bottom:1px solid var(--line);font-weight:700;padding-inline:9px}
+  .choice-all small {font-weight:500;color:var(--muted);margin-left:auto}
+  button.choice-toggle {
+    display:flex;align-items:center;justify-content:start;gap:7px;flex:1;min-width:0;min-height:calc(var(--choice-height) - 1px);
+    background:transparent;border:0;text-align:left;font:inherit;font-weight:650;color:inherit;padding:0;white-space:normal
+  }
+  .choice-toggle:hover {color:var(--accent)}
+  .choice-toggle>small {margin-left:auto;color:var(--muted);font-size:.86em;background:var(--paper);padding:1px 6px;border:1px solid var(--line);border-radius:4px}
+  .choice-toggle span {min-width:0;overflow-wrap:anywhere}
+  .choice-toggle span small {display:block;font-weight:400}
+  .choice-toggle>svg {color:var(--metal);flex:none}
+  .choice-toggle>svg:first-child {width:14px;color:var(--muted)}
+  .choice-toggle[aria-expanded=false]>svg:first-child {transform:rotate(-90deg)}
+  .choice-children {margin:0 5px 0 17px;border-left:1px solid var(--line);padding:2px 0 2px 8px}
+  .choice-children .choice-row {padding:3px 5px;min-height:var(--choice-small)}
+  .choice-children .choice-toggle {min-height:calc(var(--choice-small) - 6px)}
+  .choice-children .choice-row:hover {background:var(--surface)}
+  .choice-build .choice-children {padding:0;margin:0;border:0}
+  .choice-build .choice-children .choice-row {border-top:1px solid var(--line);padding:6px 8px;min-height:calc(var(--choice-height) + 12px)}
+  .choice-build .choice-children .choice-row:has(>input:checked) {background:color-mix(in srgb,var(--tint) 70%,var(--paper))}
+  .choice-build .choice-description {font-weight:650}
+  .choice-description {flex:1;min-width:0}
+  .choice-description small {display:block;font-weight:400;font-size:.88em;color:var(--muted)}
+  .choice-row:has(.choice-warning,.definition-choice) {align-items:start;padding-block:8px}
+  .choice-row>b {color:var(--metal);font-size:.9em;white-space:nowrap}
+  .choice-match {display:grid;gap:5px;margin-block:6px;font-weight:400}
+  .choice-match .checkbox-row {display:flex;align-items:center;gap:7px}
+  .choice-warning,.choice-description .choice-warning,summary {color:var(--accent);font-size:.9em}
+  .choice-footer {display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);padding-top:10px;margin-top:5px}
+  .choice-footer strong {flex:1;margin-right:auto;font-size:.95em;min-width:0}
+  .choice-footer strong span {color:var(--accent)}
+  .choice-footer strong small {display:block;color:var(--muted);font-size:11px;font-weight:400}
+  button:disabled {opacity:.5;cursor:default}
+}
+dialog.portrait-dialog.library-choice {
+  .choice-footer button,.choice-match button {min-height:37px;font:650 1em/1.3 system-ui;padding:6px 11px}
+  input[type=checkbox] {appearance:none;display:grid;place-items:center;width:18px;height:18px;flex:none;margin:0;padding:0;
+    cursor:pointer;border:1px solid var(--muted);border-radius:3px;background:var(--paper)}
+  input[type=checkbox]:is(:checked,:indeterminate) {border-color:var(--accent);background:var(--accent)}
+  input[type=checkbox]:checked::after {content:'';width:10px;height:5px;border:solid var(--paper);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+  input[type=checkbox]:indeterminate::after {content:'';width:10px;height:2px;background:var(--paper)}
+}
+@media(max-width:500px) {
+  dialog.portrait-dialog.library-choice[open] {
+    padding:12px;max-height:96dvh;--choice-height:42px;--choice-small:40px;
+    .choice-header h2 {font-size:clamp(19px,5.8vw,24px)}
+    .choice-header {margin-bottom:9px}
+    .choice-row {gap:7px}
+    .choice-children {margin-inline:10px 2px;padding-left:4px}
+    .choice-build .choice-children {margin:0;padding:0}
+    .choice-toggle {gap:5px}
+    input[type=checkbox] {width:20px;height:20px}
+    .choice-footer {font-size:13px;gap:5px;flex-wrap:nowrap}
+    .choice-footer button {padding:6px 7px;min-height:40px;white-space:normal;min-width:0}
+  }
+}
+dialog.library-choice {
+  .choice-file {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 9px}
+  .choice-file>.import-file-actions {display:flex;gap:5px;grid-column:2;grid-row:1}
+  .choice-file>label {grid-row:1;grid-column:1;min-width:0;display:grid;gap:3px;font-size:.92em}
+  .choice-file>:not(label,.import-file-actions) {grid-column:1/-1;min-width:0}
+  .choice-file :is(select,textarea), .choice-editor textarea, .definition-choice select {
+    display:block;max-width:100%;width:100%;min-width:0;min-height:34px;padding:5px;
+    color:var(--ink);background:var(--surface);border-radius:4px;border:1px solid var(--line)
+  }
+  .choice-editor {margin-bottom:5px;overflow:auto;max-height:32dvh}
+  .choice-editor textarea {margin-block:6px;font:inherit}
+  .choice-notes {max-height:16dvh;overflow:auto}
+  .choice-notes small,.choice-editor small {display:block}
+  .choice-file button,.choice-editor button {font-size:.9em;min-height:32px;padding:4px 7px}
+  .choice-file .icon-action {width:32px;display:grid;place-content:center}
+  .choice-description .sheet-fields {min-width:0;display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+  .choice-description .definition-choice, .choice-file details {min-width:0;overflow-wrap:anywhere}
+  .choice-description .notice,.choice-notes [role=alert] {color:var(--accent)}
+  .choice-file .notice {margin:0}
+  .choice-build .choice-node:has(>.choice-children)>.choice-children .choice-node:has(>.choice-children) {padding-left:12px}
+  .choice-file summary,.choice-description summary {cursor:pointer}
+  .choice-description:has(.definition-choice) + b {align-self:start}
+  .choice-description .import-preview summary {display:block}
+  .choice-description .import-preview summary strong {color:var(--ink)}
+  .transfer-field {margin-bottom:8px}
+  @media (max-width:500px) {
+    .definition-choice select,.choice-file select {min-height:44px}
+    .choice-file .import-file-actions {gap:3px}
+    .choice-file button {padding:3px 6px;min-height:38px}
+    .choice-row:has(.definition-choice) {flex-wrap:wrap}
+    .choice-row:has(.definition-choice) .choice-description {flex-basis:75%}
+  }
+}

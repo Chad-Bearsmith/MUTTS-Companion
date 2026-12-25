@@ -135,6 +135,7 @@ test('library folders organize with touch and keyboard, restore offline, and con
 
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export Library', exact: true }).click()
+  await page.getByRole('dialog',{name:'Export Library'}).getByRole('button',{name:'Export Library'}).click()
   const file = await readFile(await (await download).path())
   const clean = await browser.newContext()
   try {

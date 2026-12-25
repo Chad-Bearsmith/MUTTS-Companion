@@ -175,6 +175,7 @@ test('zones share the library tree, retain their folders in backups and confirm 
   await expect(link('Cold Ground (copy)')).not.toContainText('In Local Encounter')
   const download = page.waitForEvent('download')
   await btn('Export Library').click()
+  await page.getByRole('dialog',{name:'Export Library'}).getByRole('button',{name:'Export Library'}).click()
   const path = await (await download).path()
   const fresh = await browser.newContext()
   try {
@@ -212,7 +213,9 @@ test('zone TXT previews both layouts and requires unknown conditions to be corre
   for (const n of [1,2,3,4,5]) await expect(page.getByLabel('Combat Zone '+n,{exact:true})).toBeChecked()
   const result = page.waitForEvent('download')
   await page.getByRole('button',{name:'Export',exact:true}).click()
-  const path = await (await result).path()
+  const exported = await result
+  expect(exported.suggestedFilename()).toBe('Extreme Heat [E Rank].json')
+  const path = await exported.path()
   const {readFile} = await import('node:fs/promises')
   const backup = JSON.parse(await readFile(path!,'utf8'))
   expect(backup.environmentalZones[0].name).toBe('Extreme Heat [E Rank]')

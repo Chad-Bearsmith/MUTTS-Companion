@@ -1,3 +1,4 @@
+import { exportFilename } from '@mutts/core/library/library-selection'
 import { button, el } from './controls.js'
 
 const limit = 32 * 1024 * 1024
@@ -19,12 +20,12 @@ export function fileButton(label, preview, accept = '.json,application/json') {
   })
 }
 
-export function downloadBackup(backup, name, suffix = '.json') {
+export function downloadBackup(backup, name) {
   const blob = new Blob([JSON.stringify(backup)], {type: 'application/json'})
   if (blob.size > limit) throw new Error('This export exceeds 32 MiB. Choose fewer sheets or folders.')
   const link = el('a')
   link.href = URL.createObjectURL(blob)
-  link.download = (name.replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'MUTTS') + suffix
+  link.download = exportFilename(name)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
