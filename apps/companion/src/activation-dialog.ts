@@ -1,3 +1,4 @@
+import { placementForm,type Deployment,type Placement } from './deployment.ts'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import type { PlayState } from '@mutts/core/domain/play'
@@ -14,15 +15,16 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement
 
 export type ActivationReceipt = { title: string; changes: string[]; payment: string }
 
-export function activationDialog({ name, groups, play, owner, skill, toggle, submit, createDialog }: {
+export function activationDialog({ name, groups, play, owner, skill, toggle, submit, createDialog, plan }: {
   name: string; groups: ActivationGroup[]; play: PlayState; owner?: IndependentSkill; skill?: string; toggle?: string
-  submit: (choice: ActivationChoice, receipt: ActivationReceipt) => Promise<void>
+  submit: (choice: ActivationChoice, receipt: ActivationReceipt,placement?:Placement) => Promise<void>
+  plan?:Deployment
   createDialog?: (title: string, context: string) => HTMLDialogElement
 }) {
   const group = groups.find(g => g.skill.id === skill)
-  if (!groups.length || (skill !== undefined && !group)) return
-  const title = group?.skill.name ?? 'Declare Active Boons'
-  const context = name + (group ? ' · Activated' : ' · Deployment')
+  if ((!plan && !groups.length) || (skill !== undefined && !group)) return
+  const title = plan?'Deployment':group?.skill.name ?? 'Declare Active Boons'
+  const context = plan?name+' · Round 1':name + (group ? ' · Activated' : ' · Deployment')
   const dialog = createDialog?.(title,context) ?? document.createElement('dialog')
   dialog.classList.add('boon-prompt')
   dialog.setAttribute('aria-label', title)
@@ -35,6 +37,8 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
     close.setAttribute('aria-label','Close')
     close.onclick = () => dialog.close()
   }
+  const placement=plan && placementForm(plan,dialog,!!createDialog)
+  if(plan && groups.length)node('strong',dialog,'Activated Boons')
   const selected = new Set<string>()
   const rows: (() => void)[] = []
   for (const g of group ? [group] : groups) {
@@ -105,6 +109,7 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
     if (!group) {
       pay.hidden = true
       apply.textContent = 'Confirm Deployment'
+      apply.disabled=busy
       receipt = ''
       return
     }
@@ -144,7 +149,7 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
           g.boons.filter(b => selected.has(b.id)).length + '/' + g.boons.length + ' Active'))
       await submit({ skill, selected: [...selected], pool: payer() }, {
         title: group?.skill.name ?? 'Deployment Confirmed', changes, payment: receipt,
-      })
+      },placement?.())
       dialog.close()
     } catch (e) {
       error.textContent = e instanceof Error ? e.message : 'Review the current sheet again.'

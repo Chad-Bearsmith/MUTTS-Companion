@@ -77,6 +77,13 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   function inGroup(e){return effectIdentity(e)===task.group}
   if(task.group && !group && task.incoming==null)return null
   switch(task.kind){
+    case 'turn-end': {
+      reduce(e=>ruleOf(e)==='disable-x'||(task.fulfilled&&ruleOf(e)==='compel-x'),1)
+      if(task.cap!==undefined)target.ap=task.cap
+      if(!changedEffects&&task.cap===undefined)return null
+      details='End of Turn'
+      break
+    }
     case 'regenerate':
     case 'recurring-x': {
       const heal=task.kind==='regenerate'

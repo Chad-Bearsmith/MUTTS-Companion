@@ -181,7 +181,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {canJoin && panel === 'character' && <ParticipantForm kind="join" busy={busy} add={add}
         choices={library.filter(a => !isEnemy(a.sheet?.sheetType))} close={() => setPanel('')} />}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
-      <TurnControls round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/>
+      <SharedCombat.Provider value={{view,send}}><TurnControls round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/></SharedCombat.Provider>
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
         return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}

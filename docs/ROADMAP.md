@@ -4,6 +4,14 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.185] and Foundry 0.15.211
+
+The approved combat review covers Deployment, End of Deployment, Start of Turn and End of Turn (Combat Rules, Deployment, Surprise and Action Point Threshold). Closing a required start prompt keeps the turn pending. End-of-turn AP reductions, Disable and fulfilled Compel changes wait for confirmation. Confirmed Skill and effect resolutions stand independently. Companion uses the same checks in local and hosted play. Foundry uses the native tracker and retains manual map token placement.
+
+Companion simplifies Initiative entry, centers swapped D100 results above the number and limits play actions on library Enemy templates. Both systems use compact Activate and Manage controls. Only Companion retains manual Deploy. Tracked delayed effects support standard turn timing. Custom triggers still require table adjudication.
+
+Coverage includes Deployment choices, occupied zones, Independent placement, turn receipts, AP retention, delayed Skills, hosted permissions, mobile layouts and offline updates. A disposable Foundry v14 Build 371 world exercised Deployment, cancellation at 8 AP, confirmation at a threshold of 5 and reopening Start of Turn.
+
 ## Companion [v.184]
 
 The owner approved one Initiative prompt at the start of local and hosted combat, removing duplicate entry on Add and Join. New arrivals get their own prompt so existing scores, rolls and the current turn stay intact. Next Turn replaces the local round skip and applies the outgoing Action Point Threshold at turn end (Combat Rules, R03 and R09). Both trackers use the threshold displayed on the combatant.

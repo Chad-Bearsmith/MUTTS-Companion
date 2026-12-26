@@ -1,3 +1,5 @@
+import {removalRule} from './removal.ts'
+import {removalSettings,type Timing} from './removal-declaration.ts'
 import {availableTarget} from './combat-targets.ts'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { availableSkills } from '@mutts/core/library/shared-skills'
@@ -133,7 +135,7 @@ function calculate(locked: boolean, effect: Output, input: number, state: Entity
   }
   return { effect, modifiers, fdos, value, failed, magnitudeLines }
 }
-function applyOutcomes(state: EntityPlay, rows: ReturnType<typeof calculate>[], limit: number | null) {
+function applyOutcomes(state: EntityPlay, rows: Pick<ReturnType<typeof calculate>,'effect'|'failed'|'value'>[], limit: number | null) {
   let {damage, defeated} = state
   const effects = [...state.effects]
   for (const { effect, value, failed } of rows) {
@@ -236,12 +238,14 @@ export function resolveUse(
   recipient: Recipient | undefined,
   self: string,
   input: ResolutionInput,
+  round=use.round,surprise=false,
 ) {
   const combat = use.combat
-  if (use.result || !combat?.remaining.includes(input.target)) throw new Error('This target is no longer pending.')
+  if (use.result || combat?.delay || !combat?.remaining.includes(input.target)) throw new Error('This target is no longer pending.')
   const { mode } = input
   // Keep the primary final value for single-output consumers. Freeze the
   // individual results in the receipt before any recipient state changes.
+  const scheduled=[...combat.scheduled??[]]
   let primaryFinal = 0
   let summary = mode === 'miss' ? 'No Effect' : 'Resolved at the Table'
   let apply: ((p: PlayState) => PlayState) | undefined
@@ -261,7 +265,13 @@ export function resolveUse(
           (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')) + ' (' + r.fdos + ' FDoS)',
       )
       .join(', ')
-    apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, rows, cap))
+    const immediate=rows.filter(({effect,value})=>{
+      const delay=combat.delays?.find(d=>d.id===effect.id)
+      if(!delay||!round||effect.kind==='Damage'||effect.kind==='Recover')return true
+      if(value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
+      return false
+    })
+    if(immediate.length)apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, immediate, cap))
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
   const {opposing=0,support=0}=input
   if(![opposing,support].every(n=>Number.isSafeInteger(n)&&n>=0))throw new Error('Invalid recipient adjustments.')
@@ -270,7 +280,7 @@ export function resolveUse(
   const remaining = combat.remaining.filter((t) => t !== input.target)
   const next = {
     ...use,
-    combat: { ...combat, recipientOrder:combat.recipientOrder??combat.remaining,resolved,remaining, history, ...(mode === 'apply' && { lastFdos: input.fdos }) },
+    combat: { ...combat,...(scheduled.length&&{scheduled}), recipientOrder:combat.recipientOrder??combat.remaining,resolved,remaining, history, ...(mode === 'apply' && { lastFdos: input.fdos }) },
     ...(!remaining.length && { options: [], result: { title: 'Resolved', detail: history.join(' / ') } }),
   }
   return {
@@ -286,6 +296,7 @@ export function prepareCombatUse(
   base: number | null,
   targets: string[],
   zoneIds: readonly string[] = [],
+  timing?:Timing,limit=1,
 ) {
   const checked = checkedDraft(printed, draft)
   const skill = effective(printed, checked)
@@ -296,11 +307,15 @@ export function prepareCombatUse(
   const info = receipt(printed, checked, base ?? 0)
   const linked = skill.tags.map(t => findLinkedTag(coreReference,t)?.id)
   const recovery = linked.includes('effect.recover')
-  const hasOutputs = Boolean(recovery || selected || skillEffectOptions(skill).length)
+  const hasOutputs = Boolean(recovery || selected || skillEffectOptions(skill,[]).length)
   let combat: CombatDeclaration | undefined
-  if (hasOutputs || info.names.length || info.omissions.length) {
+  const {mandatory,flexible}=removalSettings(skill)
+  const delayed=!removalRule(skill)&&(mandatory||timing)
+  if(delayed&&(!mandatory&&!flexible||!timing||typeof timing.when!=='string'||!timing.when.trim()||typeof timing.deferred!=='boolean'||timing.deferred&&targets.length))throw new Error('Review the delay and selection timing.')
+  if (delayed || hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
+      ...(delayed&&timing&&{delay:{when:mandatory||timing.when.trim(),deferred:timing.deferred,limit:Math.min(limit,Number.MAX_SAFE_INTEGER)}}),
       remaining: hasOutputs ? targets.filter(id => !zoneIds.includes(id)) : [],
       ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
@@ -311,4 +326,26 @@ export function prepareCombatUse(
     }
   }
   return { skill, combat }
+}
+
+export function applyScheduled(state:EntityPlay,effect:Effect){
+ return applyOutcomes(state,[{effect,value:effect.current,failed:false}],null)
+}
+export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,amount:number,limit:number|null){
+ const effect:Output=heal?{kind:'Recover',name:'Regenerate',id:'heal',resuscitate:false,locked:!!state.recoveryLocked}:{kind:'Damage',id:'damage',name:tag??'Recurring'}
+ return applyOutcomes(state,[calculate(false,effect,amount,state,true)],limit)
+}
+
+// Delay and Delayed N · release the paid roll without rerolling or paying again.
+export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[]):PaidSkillUse{
+ const delay=use.combat?.delay
+ if(!delay||!use.combat||use.result)throw new Error('This delay has ended.')
+ const combat={...use.combat}
+ delete combat.delay
+ if(delay.deferred){
+  if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||
+   targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
+  if(combat.damage||combat.recovery||use.options.length)combat.remaining=targets
+ }
+ return {...use,combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
 }

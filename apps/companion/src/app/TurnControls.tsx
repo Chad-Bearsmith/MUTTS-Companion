@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { initiativeRows, retainedAP, type OrderActor, type OrderCommand } from '../shared/model'
+import { initiativeRows, type OrderActor, type OrderCommand } from '../shared/model'
 import { ActionButton } from './ActionButton'
 import { InitiativeForm } from './InitiativeForm'
 import { SheetDialog } from './SheetDialog'
-import { playNotice } from './PlayNotice'
+import { TurnReview, type Edit } from './TurnReview'
+import type { TaskCommand, Advance } from '../shared/turn-review'
 
 export function TurnControls({
   round,
@@ -11,12 +12,14 @@ export function TurnControls({
   actors,
   busy,
   send,
+  edit,
 }: {
   round: number
   turn: string | null
   actors: OrderActor[]
   busy: boolean
-  send?: (command: OrderCommand | { type: 'advance' }) => Promise<void>
+  edit?: Edit
+  send?: (command: OrderCommand | Advance | TaskCommand) => Promise<void>
 }) {
   const current = actors.find((a) => a.id === turn)
   const [prompt, open] = useState<'start' | 'edit'>()
@@ -32,17 +35,10 @@ export function TurnControls({
     open(undefined)
     dismiss(pending)
   }
-  async function advance() {
+  function advance() {
     if (!send || busy) return
     if (!current) return open('start')
     if (pending) return dismiss('')
-    const ap = retainedAP(current)
-    try {
-      await send({ type: 'advance' })
-      if (ap !== undefined) playNotice(current.name + ' · Action Points ' + current.play!.root.ap + ' → ' + ap)
-    } catch {
-      /* The tracker displays the conflict. */
-    }
   }
   return (
     <>
@@ -53,10 +49,21 @@ export function TurnControls({
           </small>
           <h3>{current ? current.name + '’s Turn' : round === 1 ? 'Ready for Deployment' : 'Ready for Combat'}</h3>
         </div>
-        {send && (
-          <button className="primary-button" disabled={!eligible.length || busy} onClick={advance}>
-            {!current ? 'Start Combat' : pending ? 'Set Initiative' : 'Next Turn'}
-          </button>
+        {current && !pending && !mode ? (
+          <TurnReview
+            key={round + '/' + current.id}
+            room={{ actors, round, turn }}
+            actor={current}
+            advance={send}
+            busy={busy}
+            edit={edit}
+          />
+        ) : (
+          send && (
+            <button className="primary-button" disabled={!eligible.length || busy} onClick={advance}>
+              {!current ? 'Start Combat' : 'Set Initiative'}
+            </button>
+          )
         )}
       </section>
       <header className="page-heading">

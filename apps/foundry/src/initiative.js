@@ -1,4 +1,5 @@
-import { rememberDefeatedParticipants } from './turns.js'
+import {reviewAdvance} from './turn-boundary.js'
+import { startPending,rememberDefeatedParticipants } from './turns.js'
 import { advanceDeploymentRound } from './deployment.js'
 import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
@@ -123,8 +124,14 @@ export function registerInitiative() {
   class MuttsCombat extends CONFIG.Combat.documentClass {
     startCombat(){return startWithSchedule(this,()=>super.startCombat())}
 
+    nextTurn(...args){
+      return reviewAdvance(this,()=>super.nextTurn(...args),startPending)
+    }
+
     async nextRound({finishDeployment = false} = {}) {
-      return advanceDeploymentRound(this,finishDeployment,()=>super.nextRound())
+      const move=()=>advanceDeploymentRound(this,finishDeployment,()=>super.nextRound())
+      if(finishDeployment||this.getFlag('mutts','deploymentReview')==='open')return move()
+      return reviewAdvance(this,move,startPending)
     }
 
     _sortCombatants(a,b) {

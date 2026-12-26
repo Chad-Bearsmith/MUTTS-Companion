@@ -68,7 +68,8 @@ export function addResolutionButton(message,card){
   launch.setAttribute('aria-label',launch.title)
   launch.dataset.openCard=''
   const result=card.querySelector(':scope > .mc-metrics') ?? card.querySelector(':scope > .mc-outcome') ?? card.querySelector(':scope > h3')
-  const summary=!result && card.querySelector('summary')
+  // Target selection can hide or replace each effect summary. Keep the launch control outside them.
+  const summary=!result && !card.querySelector('[data-scene-recipients]') && card.querySelector('summary')
   if(summary){
     // Standalone effect tasks use their disclosure summary as the heading.
     launch.addEventListener('click',event=>{event.preventDefault();event.stopPropagation()})

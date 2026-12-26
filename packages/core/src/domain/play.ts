@@ -66,6 +66,9 @@ export interface RollReceipt {
 }
 
 export interface CombatDeclaration {
+  delays?:{id:string;turns:number}[]
+  scheduled?:{id:string;target:string;name:string;round:number;effect:Effect}[]
+  delay?:{when:string;deferred:boolean;limit:number}
   recipientOrder?:string[]
   resolved?: {id:string;name:string;summary:string;opposing:number;support:number;fdos:number;mode:string}[]
   lastFdos?: number
@@ -88,6 +91,7 @@ export interface PaidSkillUse {
   sequence?: number
   round?: number
   cooldownRound?: number
+  dueWhen?:string
   roll?: RollReceipt
   rollMode?: string
   paymentReceipt?: string

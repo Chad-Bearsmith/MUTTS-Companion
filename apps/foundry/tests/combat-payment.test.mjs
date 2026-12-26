@@ -70,6 +70,8 @@ test('Deployment · a free use cannot survive a pass or be reopened by rewinding
   const flags={roundPhases:roundSchedule([])}, actorFlags={}
   const combat={id:'fight',started:true,round:1,getFlag:(_,key)=>flags[key]}
   const actor={getFlag:(_,key)=>actorFlags[key]}
+  assert.equal(canUseDeployment(combat,actor,'skill'),false)
+  flags.deploymentReview='open'
   assert.equal(canUseDeployment(combat,actor,'skill'),true)
   actorFlags.deploymentUses={skill:true}
   assert.equal(canUseDeployment(combat,actor,'skill'),false)

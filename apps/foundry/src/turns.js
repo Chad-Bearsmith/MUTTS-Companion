@@ -1,4 +1,5 @@
-import { activationPrompt } from './activation.js'
+import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
+import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
@@ -11,7 +12,7 @@ import {rollExpired} from './roll-status.js'
 import { applyResource, currentScope, staminaAward } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
-import { entities, locked, taskControl, turnTasks } from './effect-actions.js'
+import { entities, locked, taskControl, turnTasks,prepareEffectTask,priorityGroups } from './effect-actions.js'
 import { groupsOf } from './effect-panel.js'
 import { ruleOf, effectIdentity } from './effect-rules.js'
 import { skillBase } from '@mutts/core/library/skill-totals'
@@ -201,7 +202,7 @@ function pendingDelays(combat,member,through=Infinity){
   })
 }
 function appendDelayedActions(card,t,member,through){
-  const pending=pendingDelays(member.parent,member,through)
+  const pending=pendingDelays(member.parent,member,through).filter(m=>dueNow(m.getFlag('mutts','rollCard').delay,member.parent,member,'start'))
   if(!pending.length)return
   const row=cardRow(awardKey(t)+'/delays','Delayed Actions',false,String(pending.length))
   row.node.dataset.delayReminders=''
@@ -210,7 +211,7 @@ function appendDelayedActions(card,t,member,through){
     const {name,roller,delay}=message.getFlag('mutts','rollCard')
     const remaining=Number.isSafeInteger(delay.due)?Math.max(0,delay.due-count):null
     const status=remaining===null?delay.when:remaining===0?'Due Now':remaining+' Turn'+(remaining===1?'':'s')+' Remaining'
-    if(remaining===0)row.node.dataset.turnPending=''
+    row.node.dataset.turnPending=''
     const source=globalThis.fromUuidSync(roller)
     const line=el('div'),caption=el('div')
     line.className='prompt-row'
@@ -240,6 +241,11 @@ function reminder(t,dialog,message){
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
   card.addEventListener('mutts-turn-refresh',refresh)
+  for(const text of t.automatic??[])card.append(el('small','✓ '+text))
+  if(start&&c)for(const doc of activeEntities(c)){
+    const priority=priorityGroups(currentScope(doc).state.effects,'compel-x')
+    if(priority.length)card.append(el('p',priority.map(g=>g.name).join(' / ')+' · Spend at least 1 AP'))
+  }
   let displayed
   for(const [index,task] of (t.tasks??[]).entries()){
     const doc=globalThis.fromUuidSync(task.doc)
@@ -329,16 +335,49 @@ function reminder(t,dialog,message){
   }
   return card
 }
-async function send(combat,c,round,type){
+async function send(combat,c,round,type,automatic=[]){
   if(!participates(combat,c,round))return
-  const tasks=entities(c.actor).flatMap(doc=>turnTasks(doc,type))
-  if(!tasks.length && (type==='start'?(c.isDefeated||currentScope(c.actor).state.defeated) && !pendingDelays(combat,c).length:!balance(c.actor).excess))return
+  const tasks=activeEntities(c).flatMap(doc=>turnTasks(doc,type)).filter(t=>!['autonomous','free','compel-x'].includes(t.kind))
+  if(!tasks.length && (c.isDefeated||currentScope(c.actor).state.defeated) && !pendingDelays(combat,c).length)return
   const owner=assignee(c.actor)
   if(!owner)return
-  const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id,tasks}
+  const t={...reference(combat,c,round,type),name:c.name,assignee:owner.id,tasks,automatic}
   const id=await stableId(awardKey(t)+'/'+type)
   if(globalThis.game.messages.has(id))return
   await postPrompt(c.actor,id,'turnPrompt',t,owner.id)
+}
+
+export async function startPending(combat,c,round){
+  const key=awardKey(reference(combat,c,round,'start'))
+  const message=globalThis.game.messages.get(await stableId(key+'/start'))
+  const t=promptData(message,'turnPrompt')
+  if(!t){
+    if((combat.getFlag('mutts','effectClock')?.[c.id]?.round??0)<round){
+      globalThis.ui.notifications.info('Preparing the start of this turn.')
+      return true
+    }
+    return false
+  }
+  if(!reminder(t,undefined,message).querySelector('[data-turn-pending]'))return false
+  showTurn(t,message)
+  return true
+}
+
+function showTurn(t,message){
+    if(document.querySelector('dialog[data-prompt="'+message.id+'"]'))return
+    const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
+    const review=reminder(t,dialog,message)
+    if(!review.querySelector('[data-turn-pending],[data-delay-reminders]'))return
+    dialog.append(review,button('Later',()=>dialog.close()))
+    let stack=document.querySelector('.mutts-turn-prompts')
+    if(!stack){
+      stack=el('div');stack.className='mutts-turn-prompts'
+      document.body.append(stack)
+    }
+    dialog.dataset.prompt=message.id
+    stack.append(dialog)
+    dialog.onclose=()=>{dialog.remove();if(!stack.children.length)stack.remove()}
+    dialog.show()
 }
 
 export function registerTurns(){
@@ -397,6 +436,12 @@ export function registerTurns(){
     const label=el('small',phase[0].toUpperCase()+phase.slice(1)+' Round')
     label.dataset.muttsPhase=''
     header.append(label)
+    const member=combat.combatant
+    if(phase==='deployment'&&member?.actor?.isOwner&&!member.token?.getFlag('mutts','independentItem')&&!placementOf(member)){
+      header.append(button('Deployment',()=>{
+        if(combat.combatant===member&&!placementOf(member))activationPrompt(member.actor,undefined,undefined,member)
+      }))
+    }
   })
   Hooks.on('combatTurnChange',async(combat,previous,next)=>{
     for(const dialog of document.querySelectorAll('dialog[data-prompt]')){
@@ -407,33 +452,20 @@ export function registerTurns(){
     if(phaseAt(combat,next.round).mode==='deployment'){
       const participant=combat.combatants.get(next.combatantId)
       const doc=participant && participantDocument(participant)
-      if(doc && assignee(doc.actor??doc)?.id===game.user.id)activationPrompt(doc)
+      if(doc?.documentName==='Actor'&&!placementOf(participant)&&assignee(doc)?.id===game.user.id)activationPrompt(doc,undefined,undefined,participant)
     }
     if(!game.user.isActiveGM || !previous)return
-    const outgoing=combat.combatants.get(previous.combatantId),incoming=combat.combatants.get(next.combatantId)
-    const round=next.round, priorRound=previous.round
+    const incoming=combat.combatants.get(next.combatantId)
+    const round=next.round
     await queueClock(combat,()=>advanceRemoved(combat,incoming,round))
     if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))
       await combat.setFlag('mutts','latestTurn.'+incoming.id,round)
-    if(priorRound && outgoing)await send(combat,outgoing,priorRound,'end')
     if(incoming)await begin(combat,incoming,round)
   })
   Hooks.on('createChatMessage',message=>{
     const t=promptData(message,'turnPrompt')
     if(!t || game.user.id!==t.assignee || !current(t))return
-    const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
-    const review=reminder(t,dialog,message)
-    if(!review.querySelector('[data-turn-pending],[data-delay-reminders]'))return
-    dialog.append(review,button('Later',()=>dialog.close()))
-    let stack=document.querySelector('.mutts-turn-prompts')
-    if(!stack){
-      stack=el('div');stack.className='mutts-turn-prompts'
-      document.body.append(stack)
-    }
-    dialog.dataset.prompt=message.id
-    stack.append(dialog)
-    dialog.onclose=()=>{dialog.remove();if(!stack.children.length)stack.remove()}
-    dialog.show()
+    showTurn(t,message)
   })
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const t=promptData(message,'turnPrompt')
@@ -478,7 +510,7 @@ async function notifyTask(doc,task,event){
   await postPrompt(doc,id,'effectTask',{...task,doc:doc.uuid},owner?.id)
 }
 
-async function releaseControlled(combat,controller,event,turn){
+async function releaseControlled(combat,controller,event){
   const controllers=event.startsWith('turn/') && controller.documentName==='Actor'?entities(controller):[controller]
   const ids=new Set(controllers.map(d=>d.uuid))
   for(const doc of combatEntities(combat)){
@@ -488,8 +520,8 @@ async function releaseControlled(combat,controller,event,turn){
     const groups=groupsOf(currentScope(doc).state.effects)
     for(const g of groups.filter(g=>g.value && ruleOf(g.first)==='controlled-by-x' && ids.has(g.first.target))){
       const sources=g.sources.map(e=>e.id)
-      await notifyTask(doc,{kind:'release',turn,label:'Release '+g.name,group:effectIdentity(g.first),sources},
-        [combat.id,event,controller.uuid,...sources].join('/'))
+      const release=prepareEffectTask(doc,{kind:'release',group:effectIdentity(g.first),sources})
+      if(release)await globalThis.foundry.documents.modifyBatch([...release.operations,documentUpdate(doc,release.changes)])
     }
   }
 }
@@ -503,10 +535,11 @@ async function begin(combat,c,round){
     count++
     await combat.setFlag('mutts','effectClock.'+c.id,{round,count})
   }
-  await send(combat,c,round,'start')
+  const automatic=last.round<round?await refreshTurn(c):[]
+  await send(combat,c,round,'start',automatic)
   if(last.round>=round)return
   const turn=awardKey(reference(combat,c,round,'start'))
-  await releaseControlled(combat,c.actor,'turn/'+round,turn)
+  await releaseControlled(combat,c.actor,'turn/'+round)
   await delayedTasks(combat,c.id,count,turn)
 }
 

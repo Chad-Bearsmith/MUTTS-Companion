@@ -4,7 +4,7 @@ import {el,button,sheetDialog,showDialog,promptActions} from './controls.js'
 import {rollRecipients,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
 
-export function rollTargets(roller,onChange){
+export function rollTargets(roller,onChange,deployment){
   const area=el('section'),header=el('div'),summary=el('span')
   area.className='mutts-roll-targets';header.className='prompt-row'
   const chooseTargets=button('Choose Targets',pick)
@@ -13,7 +13,12 @@ export function rollTargets(roller,onChange){
   header.append(caption,chooseTargets);area.append(header)
   const native=new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
   let selected,profile
-  function rows(){return rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id))}
+  function rows(){return rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id)).filter(r=>{
+    if(!deployment)return true
+    const token=globalThis.fromUuidSync(r.token)
+    const actor=token?.actor??r.doc.actor??r.doc
+    return !r.environment&&actor.type===(roller.actor??roller).type
+  })}
   function chosen(available){
     if(targetsSelf(profile))return [{target:roller.uuid,label:roller.name,isMover:true}]
     return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label,isMover:r.doc.uuid===roller.uuid}))

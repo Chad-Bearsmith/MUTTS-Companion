@@ -1,3 +1,5 @@
+import {waitingForDelay} from '../shared/turn-review'
+import {isEnemy as enemyType} from '@mutts/core/domain/sheet-type'
 import {availableTarget} from '../library/combat-targets.ts'
 import {playNotice} from './PlayNotice'
 import {useRollDraft} from './roll-draft'
@@ -24,7 +26,7 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
 import {effective,fresh,mayStunt} from '../library/stunting'
-import {damageTags,prepareCombatUse,resolveUse} from '../library/fdos'
+import {damageTags,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos'
 import type {ResolutionInput,Recipient} from '../library/fdos'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import { SharedCombat } from '../shared/context'
@@ -64,6 +66,7 @@ function recipients(sheet: Character): Recipient[] {
 interface Props {
   total:number|null
   inTracker:boolean
+  review?:'deployment'|'pending'
   liveRoster?:Character[]
   character: Character
   play: PlayState
@@ -84,7 +87,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   </>
 }
 
-export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster }: Props) {
+export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review }: Props) {
   const [context,setContext]=useState<'ordinary'|'other-target'>('ordinary')
   const [die,setDie]=useState(''),[critical,pickCritical]=useState('')
   const [rollMode,setRollMode]=useState('Ordinary')
@@ -107,7 +110,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [delay,setDelay]=useState(false),[when,setWhen]=useState(''),[later,setLater]=useState(false)
   const {mode,flexible,mandatory}=removalSettings(skill)
   const removal=removalRule(skill,declared)
-  const delayed=!!removal && (!!mandatory || flexible && delay)
+  const delayed=(!!removal || inTracker) && (!!mandatory || flexible && delay)
   const deferred=delayed && later
   const [open, setOpen] = useState(false)
   const [payment, setPayment] = useState('ap')
@@ -126,6 +129,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const pending=uses.find(item=>(item.useId??item.id)===selectedUse)
   const fdosDrafts={...allDrafts[selectedUse],...(pending?.roll&&{base:String(pending.roll.degrees),weak:pending.roll.weak?'yes':'',minimal:pending.roll.minimal?'yes':'',critical:pending.roll.choice?(pending.roll.degrees>=0?'success':'failure'):''})}
   const round=shared?.view.round ?? (inTracker?(character as Character & {round?:number}).round??1:undefined)
+  const turnActor=character as Character&{surprise?:boolean;current?:boolean}
+  const waitingForTurn=!!pending&&!!(shared?shared.view.turn:turnActor.current!==undefined)&&waitingForDelay(pending,round,turnActor.surprise)
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
@@ -172,15 +177,15 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
   const dieValid=resultRoll.valid&&(!resultRoll.crit||!!choice)
-  function chooseCritical(v:string){pickCritical(v);if(v==='No Effort')setPayment('critical');else if(payment==='critical')setPayment('ap')}
+  function chooseCritical(v:string){pickCritical(v);if(v==='No Effort'&&review!=='deployment')setPayment('critical');else if(payment==='critical')setPayment(review==='deployment'?'deployment':'ap')}
   const expertise=printed.function==='Expertise'
   // Preserve the reviewed snapshot and revision for resolution. Check the live
   // roster for removals while a target picker is open in another tab.
   const roster = shared?.view.actors ?? (pending ? enemies : liveRoster ?? enemies)
-  const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)]
+  const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)].filter(t=>(payment!=='deployment'&&review!=='deployment')||enemyType(t.sheet.sheet?.sheetType)===enemyType(sheet.sheetType))
   const range = skillRange(skill)
   const legal = candidates.filter(row => range === 'self' ? row.key === selfKey : range !== 'others' || row.key !== selfKey)
-  const declaredOptions=[...legal,...(removalRule(skill)&&range!=='self'?(shared?.view.zones??zones).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
+  const declaredOptions=[...legal,...(payment!=='deployment'&&removalRule(skill)&&range!=='self'?(shared?.view.zones??zones).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
   const invalidTarget=!deferred && declared.some(id=>!declaredOptions.some(t=>t.key===id))
   const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id,pending?.useId)] ?? []
   const choices = !open || !pending ? [] : candidates.filter(row => !shared || remaining.includes(row.key))
@@ -209,6 +214,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     finally { lock.current = false; setBusy(false) }
   }
   function choose(use?:PaidSkillUse){
+    selectDeferred([])
     if(!use){setDie('');chooseCritical('')}
     setFromList(!!use)
     selectUse(use?(use.useId??use.id):'')
@@ -237,13 +243,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setDeclared(skillRange(printed) === 'self' ? [selfKey] : [])
       setEnemies(alphabetical(rows, row => row.name))
       setPool(paymentPools(owner).find(key => key === 'own' && play.root.defeated) ?? paymentPools(owner)[0] ?? '')
-      setPayment(plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
+      setPayment(review==='deployment'?'deployment':plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
       setAmount('')
       remember(undefined);selectUse('');setFromList(false)
       setBinding('')
       setOption('')
       setRecipient('')
-      if(hasPending){setOpen(false);list(true)}else setOpen(true)
+      if(review==='pending'&&uses.length===1)choose(uses[0])
+      else if(hasPending){setOpen(false);list(true)}else setOpen(true)
     })
   }
   function pay() {
@@ -256,10 +263,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const selected=picks.filter(p=>chosen.includes(p.target))
       const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],shared?.view.zones??zones)
       const waiting=removal?.delay || removal?.pending?.length
-      const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id))
+      const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id),timing,capacity)
       if(shared)await shared.send({type:'combat-pay',entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll),character.revision)
-      if(!waiting&&!prepared.combat?.remaining.length){
+      if(!waiting&&!prepared.combat?.delay&&!prepared.combat?.remaining.length){
         playNotice(printed.name,resultRoll.tag,Math.abs(degrees)+(degrees<0?' DoF':' DoS'),choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
         setOpen(false)
       }else selectUse(useId)
@@ -282,7 +289,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       if(shared)await shared.send({type:'combat-resolve',useId:paid.useId,id:character.id,owner:owner?.id,skill:skill.id,input})
       else{
         const recipient=candidates.find(row=>row.key===input.target)
-        const {apply,acknowledge}=resolveUse(paid,recipient,selfKey,input)
+        const {apply,acknowledge}=resolveUse(paid,recipient,selfKey,input,round,turnActor.surprise)
         const external=apply&&recipient&&recipient.sheet.id!==character.id?{id:recipient.sheet.id,owner:recipient.owner?.id,revision:recipient.sheet.revision,change:apply}:undefined
         await onChange(p=>acknowledge(apply&&!external?apply(p):p,owner?.id),character.revision,external)
         if(inTracker)setEnemies(alphabetical(await listCombat(),row=>row.name))
@@ -323,15 +330,28 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setOpen(false)
     })
   }
+  const delayInfo=pending?.combat?.delay
+  const [deferredTargets,selectDeferred]=useState<string[]>([])
+  function release(){
+    if(!pending||!delayInfo)return
+    const targets=range==='self'?[selfKey]:deferredTargets
+    void commit(async()=>{
+      const next=releaseDelayed(pending,selfKey,targets,candidates)
+      if(shared)await shared.send({type:'release-delay',id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
+      else await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
+      selectDeferred([])
+      if(next.result)setOpen(false)
+    })
+  }
   const button = (label: string, action: () => void, primary = false, disabled = false) =>
     <button type="button" className={primary ? 'primary-button' : 'secondary-button'} disabled={busy || disabled} onClick={action}>{label}</button>
   return <>
-    <button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
+    {review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
       aria-label={label} title={label} disabled={busy||status.expended&&!uses.length} onClick={start} aria-haspopup="dialog">
       <SheetIcon name={status.expended?'Expended':status.depleted?'Depleted':status.locked?'Cooldown':'Die'}/>
       {status.locked&&!status.depleted&&!status.expended&&status.ready}
       {!!uses.length&&<span aria-hidden="true" className="pending-count">{uses.length}</span>}
-    </button>
+    </button>}
     {listing&&<PendingUses caption={(owner?.name??character.name)+' · '+printed.name} uses={uses}
       drafts={allDrafts} names={new Map([...candidates.map(t=>[t.key,t.name] as const),...(shared?.view.zones??zones).map(z=>[z.id,z.name] as const)])} notice={notice} spent={status.expended}
       busy={busy} choose={choose} close={()=>list(false)}/>}
@@ -343,7 +363,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       <small>{[pending.rollMode,pending.combat?.total!=null?'Skill Total '+pending.combat.total:'',pending.combat?.damage].filter(Boolean).join(' · ')}</small></div>}
     {pending?.roll&&<div className="roll-receipt"><div className="roll-pair"><b>D100 {pending.roll.raw}{pending.roll.raw!==pending.roll.die?' → '+pending.roll.die:''}</b><b>{Math.abs(pending.roll.degrees)} {pending.roll.degrees<0?'DoF':'DoS'}</b></div>
       {pending.roll.choice&&<small>{pending.roll.choice}</small>}{pending.roll.receipt&&<small className="good">✓ {pending.roll.receipt}</small>}</div>}
-    {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:pending?.removal ? <RemoveEffect key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} busy={busy}/> : pending && option ? <>
+    {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+      {delayInfo.deferred&&range!=='self'&&legal.map(t=>{
+        const checked=deferredTargets.includes(t.key)
+        return <div key={t.key} className="combat-target-row"><input type="checkbox" aria-label={t.name} checked={checked}
+        disabled={!checked&&delayInfo.limit>1&&deferredTargets.length>=delayInfo.limit}
+        onChange={()=>selectDeferred(checked?deferredTargets.filter(x=>x!==t.key):delayInfo.limit===1?[t.key]:[...deferredTargets,t.key])}/><span>{t.name}</span></div>
+      })}
+      {button('Resolve Delay',release,true)}</div>:pending?.removal ? <RemoveEffect key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -395,7 +422,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <option value="">Choose a Damage Tag…</option>{damages.map(t=><option key={t.id} value={t.id}>[{tagDisplayName(t)}]</option>)}</select></label>}
       {damages.length===1&&<dl className="skill-use-terms"><div><dt>Damage Tag</dt><dd>[{tagDisplayName(damages[0])}]</dd></div></dl>}
       <div className={removal?'removal-targets':'skill-use-inline'}>
-      {removal && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
+      {(removal||inTracker) && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
       {delayed && <>
         {mandatory?<small>{mandatory}</small>:<label>When to Resolve<input value={when} onChange={e=>setWhen(e.target.value)}/></label>}
         <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
@@ -426,12 +453,12 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>
-      <label>Payment<select disabled={choice==='No Effort'} value={payment} onChange={e => {
+      <label>Payment<select disabled={choice==='No Effort'||review==='deployment'} value={payment} onChange={e => {
         const next = e.target.value
         if (pool.startsWith('split/') && (next === 'free' || next === 'deployment')) setPool('parent')
         setPayment(next)
       }}>
-        {plan.free && <option value="free">Free Use</option>}{plan.deployment && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
+        {plan.free && <option value="free">Free Use</option>}{plan.deployment && (!inTracker||review==='deployment') && <option value="deployment" disabled={plan.deploymentSpent}>End of Deployment Round</option>}
         <option value="ap">Action Points</option><option disabled={choice!=='No Effort'} value="critical">No Effort · {plan.automatic ? 'GM Choice' : 'Critical Success'}</option></select></label>
       {paymentPools(owner).length > 1 && <label>AP Pool<select value={pool.startsWith('split/') ? 'split' : pool} onChange={e => setPool(e.target.value === 'split' ? 'split/' + plan.split?.min : e.target.value)}>
         <option value="parent">{character.name}</option><option value="own">{owner?.name}</option>{plan.split && <option value="split">Split Between Both</option>}</select></label>}

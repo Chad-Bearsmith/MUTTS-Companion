@@ -15,7 +15,7 @@
   {{#if buildView.skills.length}}
 <div class="universals">
   {{#if parentName}}{{#if editable}}
-    <button type="button" class="minor place-token" data-place title="Place Token at View Center">Place Token</button>
+    <button type="button" class="minor place-token" data-place title="Place Token at View Center" aria-label="Place Token"><i data-icon="place"></i></button>
   {{/if}}{{/if}}
   {{#each buildView.skills}}
     {{#if showImprovement}}<div class="stat-pair">{{> mutts-improvement}}{{/if}}

@@ -1,15 +1,8 @@
-dialog.boon-prompt,.actBtn,.actRow{--rose:#efb1b4;--ink:#f4f0e9;--hair:#57514b;--dim:#c6bfb5;--mint:#afe0c8;--moss:#263d34;--base:#2a2928;--block:#33312f;font:14px/1.4 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+dialog.boon-prompt,.actBtn{--rose:#efb1b4;--ink:#f4f0e9;--hair:#57514b;--dim:#c6bfb5;--mint:#afe0c8;--moss:#263d34;--base:#2a2928;--block:#33312f;font:14px/1.4 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 dialog.boon-prompt button,button.actBtn.actBtn{font:650 13px/1.3 system-ui;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#33312f;color:var(--ink);border:1px solid var(--hair);border-radius:5px;width:auto;min-height:33px;padding:6px 11px;cursor:pointer;margin:0;white-space:normal}
 button.actBtn.actBtn{font-size:12px;gap:6px;min-height:30px;padding:5px 9px;display:inline-flex;color:var(--rose);border-color:#735458;background:#3d2e30}
 .actBtn svg{height:15px;width:15px;stroke:currentColor;stroke-width:2;fill:none}
 .actBtn small{color:inherit;font:inherit;font-weight:500}
-.actRow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-top:1px solid var(--hair);background:#2d2b29;font-size:13px}
-.actRow button.actBtn.actBtn{margin-left:auto;min-height:36px}
-.actRow .onText{color:var(--mint)}
-.actRow .inactive{color:var(--dim)}
-.actRow span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.skill-heading .actRow{border-radius:0 0 7px 7px}
-.skill-heading:has(.actRow) details{border-bottom-left-radius:0;border-bottom-right-radius:0}
 dialog.boon-prompt{box-sizing:border-box;margin:auto;width:min(420px,95vw);max-height:calc(100dvh - 76px);overflow:auto;border:1px solid #605b54;border-radius:10px;background:var(--base);box-shadow:0 16px 65px #0007;padding:17px;line-height:1.4}
 dialog.boon-prompt .kicker{font-size:11px;letter-spacing:.085em;font-weight:750;text-transform:uppercase;color:var(--rose)}
 dialog.boon-prompt h2,dialog.boon-prompt h3,dialog.boon-prompt p{margin:0;color:inherit;border:0;padding:0}
@@ -65,15 +58,7 @@ dialog.boon-prompt .line.selected small{color:#b9e3c9}
 dialog.boon-prompt .locked .groupTitle{flex-wrap:wrap}
 dialog.boon-prompt input:focus-visible,dialog.boon-prompt button:focus-visible{outline:2px solid #e8cb9a;outline-offset:2px}
 dialog.boon-prompt:focus{outline:0}
-.skill-heading-card>.actRow{grid-column:1/-1}
 .sheet-identity .secondary-button + .deploy-boons{margin-left:.35rem}
-@media(min-width:850px){
-  .skill-heading-card:has(.actRow){position:relative}
-  .skill-heading-card:has(.actRow) details{border-radius:7px}
-  .skill-heading-card:has(.actRow) summary:has(.entry-title){padding-right:150px}
-  .skill-heading-card:has(.actRow) .actRow{position:absolute;right:0;top:0;min-height:60px;background:transparent;border:0}
-  .actRow>span{display:none}
-}
 dialog.boon-prompt * {box-sizing:border-box;overflow-wrap:anywhere}
 dialog.boon-prompt [hidden]{display:none!important}
 dialog.boon-prompt::backdrop{background:#100e0db0}
@@ -84,7 +69,6 @@ dialog.boon-prompt .heading small{color:var(--rose);text-transform:uppercase;let
 dialog.boon-prompt .heading h2{margin:0}
 button.actBtn.actBtn{white-space:nowrap;width:auto;flex:none}
 button.actBtn.on{color:var(--mint);background:var(--moss);border-color:#527062}
-@media(max-width:620px){.actRow button.actBtn.actBtn{min-height:40px}.actRow{gap:4px}dialog.boon-prompt{padding:14px}}
 
 dialog.boon-prompt.found .line input[type=checkbox]:checked{
   background:#efb1b4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='%23302927' stroke-width='3' fill='none' d='M3 10l5 5 9-10'/%3E%3C/svg%3E") center/100% no-repeat!important
@@ -99,3 +83,53 @@ dialog.boon-prompt.found .line input[type=checkbox]::after{display:none!importan
 .activation-receipt strong{font-size:15px;color:#f4f0e9}
 .activation-receipt .paid{margin-top:8px;color:#afe0c8;border-top:1px solid #57514b;padding-top:6px;font-weight:650}
 .activation-receipt button{position:absolute;right:6px;top:4px;background:none;color:inherit;border:0;padding:2px;min-width:24px;min-height:24px;font-size:18px}
+button.actBtn.actBtn.actBtn{box-sizing:border-box;width:44px;flex:none;height:30px;min-width:44px;gap:3px;padding:0 2px;font:600 11.5px/1 system-ui}
+button.actBtn.actBtn.actBtn svg{width:15px;height:15px;flex:none}
+button.actBtn.actBtn.actBtn small{font:inherit;letter-spacing:-.25px;font-variant-numeric:tabular-nums}
+.activation-detail{display:block;border-top:1px solid var(--line);padding-top:7px;color:var(--green)}
+@media(max-width:660px){.skill-heading-card.playable button.actBtn.actBtn{height:44px}}
+@media(max-width:620px){dialog.boon-prompt{padding:14px}}
+.turn-review{--prline:var(--line,#81777070);--prsoft:var(--soft,#8881);--prfill:var(--tint,#ad526442);font-size:14px;line-height:1.35}
+.turn-review.pr-found{font-size:13px}
+.turn-review .pr-pair,.turn-review .pr-controls,.turn-review label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;justify-content:space-between}
+.turn-review .pr-controls{justify-content:flex-end}
+.turn-review .pr-controls button,.turn-review .pr-pair button{width:auto;flex:none;margin:0}
+.turn-review .pr-pair select{width:40%;max-width:138px}
+.turn-review.pr-stack,.turn-review .pr-stack,.turn-review .pr-box{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.turn-review.pr-found.pr-stack,.turn-review.pr-found .pr-stack,.turn-review.pr-found .pr-box{gap:8px}
+.turn-review .pr-box,.turn-review .pr-soft,.turn-review .pr-tint{background:var(--prsoft);padding:10px;border-radius:5px}
+.turn-review .pr-tint{background:var(--prfill)}
+.turn-review .pr-box .pr-pair+.pr-pair:has(button){border-top:1px solid var(--prline);padding-top:8px}
+.turn-review small{font-size:12px;color:var(--muted,#c9bdb1)}
+.turn-review .pr-footer{border-top:1px solid var(--prline);padding-top:10px}
+.turn-review .pr-good{color:var(--green,#a3c5ab)}
+.turn-review .pr-item{border:1px solid var(--prline);border-radius:6px;padding:9px;margin:0}
+.turn-review .pr-item summary{display:flex;align-items:center;gap:6px}
+.turn-review .pr-item summary:before{content:'›';font-size:17px;line-height:14px}
+.turn-review .pr-item[open] summary:before{transform:rotate(90deg)}
+.turn-review .pr-item summary small{margin-left:auto}
+.turn-review .pr-item summary+.pr-stack{margin-top:8px;gap:7px}
+.turn-review .pr-deploy{margin:10px 0 6px}
+.turn-review .pr-deploy label{font-weight:bold;margin:0}
+.turn-review .pr-deploy input[type=checkbox]{margin:0}
+.turn-review .mutts-chat{margin:0}
+.turn-review .mc-action-body .pr-pair button{min-width:78px}
+@media(max-width:430px){.turn-review .pr-controls{gap:5px}.turn-review .pr-pair button{padding-inline:10px}.turn-review .roll-dice .duo{grid-template-columns:minmax(0,1fr) minmax(120px,43%)}}
+.turn-review .pr-effect{border:1px solid var(--prline);padding:6px 9px;border-radius:5px}
+.turn-review .pr-auto{gap:4px}
+.turn-review.pr-found .pr-soft,.turn-review.pr-found .pr-box{background:#8881}
+.turn-review .play-number{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.turn-review .play-stepper{flex-shrink:0}
+.turn-review .pr-item .pr-stack>button{width:100%}
+.turn-review .roll-dice .duo{grid-template-columns:minmax(0,1fr) 136px}
+dialog.boon-prompt .turn-review:not(.pr-found) select{height:40px;min-width:90px;padding:4px 10px;background:var(--block);border:1px solid var(--hair);border-radius:5px;color:inherit;font:inherit}
+dialog.boon-prompt .turn-review .pr-deploy label{display:flex;align-items:center;gap:7px}
+@media(max-width:354px){.turn-review .roll-dice .duo{grid-template-columns:1fr}.turn-review .roll-dice .duo>div{display:flex;align-items:center;justify-content:space-between}.turn-review .play-stepper{width:136px}}
+dialog.boon-prompt.found .turn-review input[type=checkbox]:checked{
+  background:#efb1b4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='%23302927' stroke-width='3' fill='none' d='M3 10l5 5 9-10'/%3E%3C/svg%3E") center/100% no-repeat!important
+}
+dialog.boon-prompt.found .turn-review input[type=checkbox]::after{display:none!important}
+.turn-review.pr-deploy{margin:10px 0}
+.turn-review.pr-deploy .pr-controls{justify-content:start}
+.turn-review .pr-pair>b{overflow-wrap:anywhere}
+.turn-review .pr-pair{flex-wrap:wrap}

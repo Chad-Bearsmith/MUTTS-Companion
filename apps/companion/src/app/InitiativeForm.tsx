@@ -37,18 +37,26 @@ export function InitiativeForm({
     const value = manual ? (scores[a.id] ?? saved) : rolling ? (roll.valid ? String(roll.value) : '') : saved
     return { ...a, roll, rolling, value }
   })
-  const preview = rows
-    .filter((a) => a.value !== '' && Number.isSafeInteger(Number(a.value)))
-    .sort(
-      (a, b) =>
-        Number(b.value) - Number(a.value) || b.roll.base - a.roll.base || (ties[a.id] ?? a.tie) - (ties[b.id] ?? b.tie),
-    )
+  const valid = rows.filter((a) => a.value !== '' && Number.isSafeInteger(Number(a.value)))
+  const groups = new Map<string, typeof rows>()
+  for (const row of valid) {
+    const key = Number(row.value) + '/' + row.roll.base
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  const tied = [...groups.values()].filter((group) => group.length > 1)
+  const rank = (a: Actor) => ties[a.id] ?? a.tie
+  function reorder(group: typeof rows, index: number, id: string) {
+    const next = [...group]
+    const from = next.findIndex((a) => a.id === id)
+    ;[next[index], next[from]] = [next[from], next[index]]
+    tie({ ...ties, ...Object.fromEntries(next.map((a, i) => [a.id, i])) })
+  }
   return (
     <form
       className="sheet-fields shared-order roll-order"
       onSubmit={async (e) => {
         e.preventDefault()
-        if (busy || preview.length !== actors.length) return
+        if (busy || valid.length !== actors.length) return
         const data = new FormData(e.currentTarget)
         try {
           await save({
@@ -58,9 +66,9 @@ export function InitiativeForm({
               id: a.id,
               revision: a.revision,
               ...(a.rolling && { roll: entry(a) }),
-              initiative: Number(data.get(a.id)),
+              initiative: Number(a.value),
               surprise: data.has('surprise-' + a.id),
-              tie: Number(data.get('tie-' + a.id)),
+              tie: rank(a),
             })),
           })
           if (!manual)
@@ -102,53 +110,61 @@ export function InitiativeForm({
           {!manual && (
             <Dice
               who={a.name}
+              description={a.rolling ? a.value.replace('-', '−') + ' Initiative' : undefined}
+              saved={!a.rolling && a.value ? 'Saved · ' + a.value.replace('-', '−') + ' Initiative' : undefined}
               r={a.roll}
               change={(v) => set(a, { raw: Number(v) })}
               mode={(m) => set(a, { mode: m })}
               mark={a.sheet ? marks(a.sheet, (a.play ?? emptyPlay()).root, 'Stamina') : ''}
             />
           )}
-          <label>
-            Initiative
-            <input
-              type="number"
-              name={a.id}
-              required
-              readOnly={!manual}
-              value={a.value}
-              onChange={(event) => write({ ...scores, [a.id]: event.target.value })}
-            />
-          </label>
-          <label>
-            Tie Order
-            <input
-              type="number"
-              min="0"
-              name={'tie-' + a.id}
-              required
-              defaultValue={a.tie}
-              onChange={(e) => tie({ ...ties, [a.id]: Number(e.target.value) })}
-            />
-          </label>
+          {manual && (
+            <label>
+              Initiative
+              <input
+                type="number"
+                name={a.id}
+                required
+                value={a.value}
+                onChange={(event) => write({ ...scores, [a.id]: event.target.value })}
+              />
+            </label>
+          )}
           <div>
             <input
               aria-label={'Surprise Turn for ' + a.name}
               type="checkbox"
               name={'surprise-' + a.id}
               defaultChecked={a.surprise}
-            />{' '}
-            Surprise Turn
+            />
+            <span>Surprise</span>
           </div>
         </div>
       ))}
-      {!!preview.length && (
-        <div className="target-step">
-          <b>Initiative Order</b>
-          <small>{preview.map((r) => r.name + ' ' + r.value).join(' · ')}</small>
-        </div>
-      )}
+      {tied.map((group) => {
+        const sorted = [...group].sort((a, b) => rank(a) - rank(b))
+        return (
+          <div key={group[0].id} className="initiative-tie">
+            <b>Tied{tied.length > 1 ? ' at ' + group[0].value : ''} · Who Acts First?</b>
+            {sorted.slice(0, -1).map((row, index) => (
+              <select
+                key={index}
+                aria-label={'Tied at ' + row.value + ' · Position ' + (index + 1)}
+                value={row.id}
+                onChange={(e) => reorder(sorted, index, e.target.value)}
+              >
+                {sorted.slice(index).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            ))}
+          </div>
+        )
+      })}
       <div className="shared-actions">
-        <button disabled={busy || preview.length !== actors.length} className="primary-button">
+        <button disabled={busy || valid.length !== actors.length} className="primary-button">
           {mode === 'start' ? 'Confirm & Start Combat' : 'Save Initiative'}
         </button>
         <button type="button" disabled={busy} onClick={cancel} className="secondary-button">

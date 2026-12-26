@@ -204,7 +204,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   const issueText=el('small')
   issueText.setAttribute('role','status');rows.append(issueText)
-  const declarations=rollTargets(roller,preview)
+  const declarations=rollTargets(roller,preview,deployment)
   const combined=value=>value.entry && {...value.entry,tags:[...value.entry.tags,...temporary]}
   const deferred=value=>timing.deferTargets?.(combined(value))
   function restrictions(value){

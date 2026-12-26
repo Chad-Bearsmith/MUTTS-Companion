@@ -1,3 +1,4 @@
+import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
 import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
@@ -20,6 +21,7 @@ export interface CombatParticipant extends Character {
   current?:boolean
   round?: number
   position?:number
+  review?:Review
   sourceId: string
   sourceRevision?:number
   sourceUpdated?:string
@@ -105,6 +107,8 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
       }
       if (actor.revision !== row.revision) {
         next.play = zonePlay(actor.play, [])
+        next.review=actor.review
+        next.position=actor.position
         if (!actor.pendingInitiative) {
           next.initiative = actor.initiative
           next.tie = actor.tie
@@ -117,7 +121,7 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
   }
 }
 
-export function advanceLocal(expected: CombatParticipant[], command: OrderCommand | { type: 'advance' }) {
+export function advanceLocal(expected: CombatParticipant[], command: OrderCommand | Advance | TaskCommand) {
   return transactStores<void>([combatStore, zoneStore], 'readwrite', (tx, done, abort) => {
     const store = tx.objectStore(combatStore)
     const request = store.getAll(),
@@ -132,9 +136,11 @@ export function advanceLocal(expected: CombatParticipant[], command: OrderComman
         return abort(new CharacterChangedError('The turn changed. Review the tracker.'))
       try {
         const order = localOrder(rows.map(refreshOfficialRules), zones.result)
-        if (command.type === 'advance') advanceTurn(order)
+        if (command.type === 'advance') advanceTurn(order,command)
+        else if(command.type==="turn-task")complete(order,command)
         else confirmOrder(order, command)
         writeTurns(store, rows, order)
+        if(command.type==='turn-task')reconcileRecipients(tx)
         done()
       } catch (error) {
         abort(error instanceof Error ? error : new Error('Review the current Initiative order.'))

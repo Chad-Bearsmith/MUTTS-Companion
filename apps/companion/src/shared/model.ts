@@ -1,3 +1,4 @@
+import {allies,begin,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -12,7 +13,7 @@ import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
-import {prepareCombatUse,resolveUse} from '../library/fdos.ts'
+import {prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos.ts'
 import type {ResolutionInput} from '../library/fdos.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
@@ -35,6 +36,7 @@ export interface Participant extends Character {
   pendingInitiative?:boolean
   sourceRevision?:number
   sourceUpdated?:string
+  review?:Review
   position?:number
   initiative: number
   surprise: boolean
@@ -54,10 +56,11 @@ export interface Room extends Encounter { sources?:Record<string,string>; gmKey:
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
 export type Command = ZoneCommand | RemoveCommand
+  | { type:'release-delay';id:string;owner?:string;skill:string;useId?:string;targets:string[] }
   | { type:'release-removal'; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; quantity: number; initiative?: number }
   | OrderCommand
-  | { type: 'advance' } | { type: 'end' }
+  | Advance | TaskCommand | { type: 'end' }
   | { type: 'remove'; id: string }
   | TransferCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
@@ -124,12 +127,12 @@ function update(actor: Character, change: (p: PlayState) => PlayState) {
 }
 // Combat · Initiative, Deployment and Surprise. Both trackers share the same
 // transition. A removed combatant keeps their place until we find a successor.
-export type OrderActor = Character & { initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
-type Order = { actors: OrderActor[]; turn: string | null; round: number }
+export type OrderActor = Character & { review?:Review; position?:number; initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
+export type Order = { actors: OrderActor[]; turn: string | null; round: number }
 function participants(room: Order) {
   return ordered(room).filter((actor) => !actor.pendingInitiative && (room.round !== 2 || actor.surprise))
 }
-function successor(room: Order) {
+export function successor(room: Order) {
   const list = participants(room)
   const index = list.findIndex((actor) => actor.id === room.turn)
   return list.slice(index + 1).find((actor) => !actor.play?.root.recoveryLocked)?.id ?? null
@@ -157,21 +160,32 @@ export function retainedAP({ sheet, play }: Character) {
   if (cap !== null && play.root.ap > cap) return Math.max(0, cap)
 }
 
-export function advanceTurn(room: Order) {
+export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
   const current = room.actors.find((a) => a.id === room.turn)
   check(current, 'Confirm Initiative before starting combat.')
   check(
     !room.actors.some((a) => a.pendingInitiative && !a.play?.root.recoveryLocked),
     'Set Initiative for the new combatants.',
   )
-  const ap = retainedAP(current)
-  if (ap !== undefined) {
-    current.play = { ...current.play!, root: { ...current.play!.root, ap } }
-    current.revision++
-    current.updatedAt = new Date().toISOString()
+  check(cmd.fulfilled===undefined||Array.isArray(cmd.fulfilled)&&cmd.fulfilled.every(s=>typeof s==='string'),'Review the Compel choices.')
+  const next=successor(room)
+  if(room.round===1){
+    check(current.review?.children,'Confirm Deployment before ending this turn.')
+    if(!next&&outstanding(room)){
+      if(!current.review.closing)finish(current,retainedAP(current),cmd.fulfilled??[])
+      current.review={...current.review,closing:true}
+      current.revision++
+      return
+    }
+  }else if(current.play&&current.sheet&&!current.play.root.recoveryLocked){
+    const tasks=startTasks(current)
+    check(!tasks.rolls.length&&!tasks.effects.length&&!tasks.delayed.length,'Finish the start of this turn first.')
+    check(!due(current,room.round,'start',participants(room)[0]===current).length&&!due(current,room.round,'end',!next).length,'Resolve delayed Skills first.')
   }
-  room.turn = successor(room)
+  if(current.play&&current.sheet&&!(room.round===1&&current.review?.closing))finish(current,retainedAP(current),cmd.fulfilled??[])
+  room.turn = next
   if (!room.turn) nextRound(room)
+  begin(room)
 }
 
 // A saved score of zero is valid. Only an explicitly supplied roll consumes
@@ -214,21 +228,26 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     })
     delete actor.pendingInitiative
   }
-  if (mode === 'start') room.turn = eligible(room)[0]?.id ?? null
+  if (mode === 'start') {room.turn = eligible(room)[0]?.id ?? null;begin(room)}
 }
 
 export function removeTurn(room: Order, id: string) {
+  const removed=room.actors.find(a=>a.id===id)
+  if(removed)releaseControl(room,removed)
   const current = room.turn === id
   if (current) room.turn = successor(room)
   room.actors = room.actors.filter((actor) => actor.id !== id)
   if (current && !room.turn && room.actors.length) nextRound(room)
+  if(current)begin(room)
 }
 
 export function applyCommand(room: Room, key: string, cmd: Command) {
   const projected=room.zones?.some(z=>z.active)
+  const conscious=room.actors.filter(a=>!a.play?.root.defeated)
   if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position)
   try{applyRoomCommand(room,key,cmd)}
   finally{if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,[])}
+  for(const a of conscious)if(a.play?.root.defeated&&room.actors.includes(a))releaseControl(room,a)
   for(const actor of room.actors){
     if(!actor.play)continue
     const next=settleUnavailable(actor.play,room.actors,room.zones??[])
@@ -288,9 +307,12 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
     }
+  } else if(cmd.type==='turn-task'){
+    check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
+    complete(room,cmd)
   } else if (cmd.type === 'advance') {
     check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
-    advanceTurn(room)
+    advanceTurn(room,cmd)
   } else if (cmd.type === 'order') {
     check(gm,'Only the GM can set Initiative.')
     confirmOrder(room,cmd)
@@ -339,9 +361,18 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       const key = skillUseKey(printed.id, cmd.owner, cmd.useId)
       let roll:Parameters<typeof paySkill>[10]
       let prepared
+      if(cmd.type==='release-delay'){
+        const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
+        check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise),'Review the declared timing.')
+        const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors))
+        update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
+        if(next.result)delete actor.targets[key]
+        else actor.targets[key]=next.combat!.remaining
+        return
+      }
       if(cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
-        check(paid?.removal?.delay,'No pending delay.')
+        check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise)),'No pending delay.')
         const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
@@ -356,6 +387,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         return
       }
       if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
+        check(!cmd.owner||actor.review?.children?.[cmd.owner]!==null,'Deploy this Independent before using a Skill.')
+        if(cmd.payment==='deployment'){
+          check(room.round===1&&room.actors.find(a=>a.id===room.turn)?.review?.closing&&skillsFor(actor).some(s=>s.available&&s.skill.id===cmd.skill&&s.owner?.id===cmd.owner),'This Deployment use is unavailable.')
+          check(cmd.targets.every(id=>room.actors.some(b=>b.id===id.split('/')[0]&&allies(actor,b))),'Target yourself or an ally.')
+        }
         const lost = lostRewards(coreReference, availableSkills(actor.sheet.skills, independent), entityPlay(actor.play ?? emptyPlay(), cmd.owner))
         check(!lost.has(printed.id), 'This Reward is expended.')
       }
@@ -363,7 +399,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const base = skillBase(printed, skillCost(coreReference, printed), actor.sheet, 'display').total
         const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
         const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
-        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id))
+        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id),cmd.timing,targetLimit(printed))
         if(cmd.assistedRemove){
           const self=actor.id+(cmd.owner?'/'+cmd.owner:'')
           const adjusted=declaredTotal(total,printed,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred,cmd.difficulty,cmd.otherTarget)
@@ -405,7 +441,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const dest=room.actors.find(a=>a.id===targetId)
           const sub=dest?.sheet?.skills.find(s=>s.id===child&&s.function==='Independent')
           const recipient=dest&&availableTarget(dest,child)&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
-          const {apply,acknowledge}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input)
+          const {apply,acknowledge}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input,room.round,actor.surprise)
           if(apply&&dest&&dest!==actor)update(dest,apply)
           update(actor,p=>acknowledge(apply&&dest===actor?apply(p):p,cmd.owner))
           actor.targets[key]=(actor.targets[key]??[]).filter(k=>k!==input.target)

@@ -24,7 +24,7 @@ export function availability(roller,entry,state,history){
   return skillAvailability(entry,state,combat?.round,last)
 }
 
-function unresolved(history){
+export function unresolved(history){
   const rows=[]
   for(const [index,{message,roll}] of history.entries()){
     if(!message.visible || !message.isContentVisible || message.getFlag('mutts','groupRoll'))continue

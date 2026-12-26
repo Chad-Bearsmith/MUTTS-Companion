@@ -72,7 +72,7 @@ function PlayEntryCard({ action, activation, entry, label, condition, tags, stat
     return ()=>observer.disconnect()
   },[])
   const conditionId = condition ? 'condition-' + entry.id : undefined
-  return <div className={`skill-heading skill-heading-card${action || openHref ? ' playable' : ''}`}>
+  return <div className={`skill-heading skill-heading-card${action || openHref || activation ? ' playable' : ''}`}>
     {mark}
     <details className="sheet-item" id={'play-entry-' + entry.id}>
       <summary ref={summary} aria-describedby={conditionId} aria-label={label}>
@@ -201,7 +201,9 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
-  const groups = activationGroups(sheet, play, independent)
+  const removed=!!independent&&temporary&&(character as Character & {review?:{children?:Record<string,number|null>}}).review?.children?.[independent.id]===null
+  const template = enemy && !temporary
+  const groups = template || removed ? [] : activationGroups(sheet, play, independent)
   const [receipt, setReceipt] = useState<ActivationReceipt>()
   useEffect(() => {
     if (!receipt) return
@@ -221,15 +223,18 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     const group = groups.find(g => g.skill.id === id)
     if (!group) return
     const active = group.boons.filter(b => b.active)
-    const points = activationCost(group,play,independent,'parent').points
-    return <div className="actRow">
-      <span className={active.length ? 'onText' : 'inactive'}>{active.length ? active.map(effectDisplayName).join(' · ')
-        : points ? points + ' AP to Activate' : group.label || 'Free Action'}</span>
-      <button type="button" className={'actBtn' + (active.length ? ' on' : '')} onClick={() => manage(id)} aria-label={'Manage ' + group.skill.name}>
+    const label = (active.length?'Manage':'Activate')+' Boons · '+group.skill.name+' · '+active.length+' of '+group.boons.length+' active'
+    return <button type="button" className={'skill-use-trigger actBtn' + (active.length ? ' on' : '')} onClick={() => manage(id)} aria-label={label} title={label} aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round"><path d="M12 3v9M6.3 6.5a8.5 8.5 0 1 0 11.4 0"/></svg>
-        {active.length ? 'Manage' : 'Activate'}<small>{active.length}/{group.boons.length}</small>
+        <small>{active.length}/{group.boons.length}</small>
       </button>
-    </div>
+  }
+  function activationDetail(id:string) {
+    const group=groups.find(g=>g.skill.id===id)
+    if(!group)return null
+    const names=group.boons.filter(b=>b.active).map(effectDisplayName)
+    const points=activationCost(group,play,independent,'parent').points
+    return <small className="activation-detail">{names.length?'Active Boons · '+names.join(' · '):points?points+' AP to Activate':group.label||'Free Action'}</small>
   }
   const lost = lostRewards(coreReference, playable, state)
   const skills = playable.filter(s => !lost.has(s.id) || s.tags.some(t=>t.reference?.definitionId==='reward.uses') || state.skillUses?.some(u => u.id === s.id && !u.result))
@@ -321,14 +326,14 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 const editorPath = parentOwned ? path?.split('/independent/')[0] : path
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
-                const trackerFields = counters.length > 0 && <PlayCounters trackers={counters} edit={edit} compact />
+                const trackerFields = counters.length > 0 && <PlayCounters readOnly={template} trackers={counters} edit={edit} compact />
                 const blocked = tags.some((tag) => {
                   const id = findLinkedTag(coreReference, tag)?.id
                   return id === 'reward-independent.no-improvement' || id === 'reward-restriction.no-improvement'
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <PlayEntryCard action={(!enemy || temporary) && ['Action','Reaction','Expertise'].includes(skill.function) ?
+                    <PlayEntryCard action={!removed && (!enemy || temporary) && ['Action','Reaction','Expertise'].includes(skill.function) ?
                       <SkillUse liveRoster={temporary?transfer?.roster:undefined} inTracker={temporary} total={shown} play={play} owner={independent} skill={skill} character={character} onChange={onChange}/> : null} activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
@@ -342,6 +347,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                         {path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>}
                       </div>
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
+                      {activationDetail(skill.id)}
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <UseReceipt skill={skill} state={state} use={state.skillUses?.find(item=>item.id===skill.id)}/>
                       <div className="sheet-fields skill-actions">
@@ -407,7 +413,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
               edit={independent ? editParent : edit} blocked={independentTags.some((tag) => findLinkedTag(coreReference, tag)?.id === 'reward-independent.no-improvement')} />}
             <UniversalHeading name={label ?? 'Health'} base={displayHealth} value={shownHealth} />
           </div>
-          {independent && <PlayCounters trackers={play.root.trackers.filter(tracker => tracker.automatic && tracker.skillId === independent.id)} edit={editParent} />}
+          {independent && <PlayCounters readOnly={template} trackers={play.root.trackers.filter(tracker => tracker.automatic && tracker.skillId === independent.id)} edit={editParent} />}
         </section>,
        stamina: (label) => independent ? null : <section className="panel sheet-fields universal-value">
           <div className="skill-heading">
@@ -451,8 +457,9 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" beforeReview={beforeReview} play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
         </>}
-        {!!groups.length && <button className="secondary-button deploy-boons" type="button" onClick={() => manage()}>Deploy</button>}
+        {!temporary && !!groups.length && <button className="secondary-button deploy-boons" type="button" onClick={() => manage()}>Deploy</button>}
       </IdentityEditor>
+      {removed&&<small>Removed from Combat</small>}
       {draw(['universal'])}
     </header>
     {receipt && <aside className="activation-receipt" role="status">

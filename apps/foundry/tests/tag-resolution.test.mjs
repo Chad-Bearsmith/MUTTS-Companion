@@ -126,7 +126,7 @@ test('Activated · legacy Charges apply once and native Active Effects retain di
   const choice={skill:ward.id,selected:[group.boons[0].id],pool:'parent'}
   const on=activate(sheet,play,undefined,choice)
   const card=entryCard(ward,'native-id',{sheet,state:on.root,editable:true})
-  assert.deepEqual(card.activation,{id:ward.id,count:1,total:1})
+  assert.deepEqual(card.activation,{id:ward.id,count:1,total:1,names:"Regenerate"})
   const off=activate(sheet,on,undefined,{...choice,selected:[]})
   const documents=off.root.effects.map(effectSource)
   assert.ok(documents[0].disabled)

@@ -66,7 +66,7 @@ export function rollTiming(parent,entry,roller){
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
       data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:targets.value,
-        ...(caster && {combat:c.id,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
+        ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
     }
     return data
   }

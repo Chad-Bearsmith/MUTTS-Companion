@@ -193,35 +193,57 @@
 .sheet-desk .play-rail .resource-strip:has(.roll-launch) .number-heading {
   min-height: 32px;
 }
-@media (min-width: 980px) {
-  .roll-order .shared-order-row:has(.roll-dice) {
-    align-items: flex-start;
-    --offset: 0px;
-  }
-  .roll-order .shared-order-row:has(.roll-dice > .roll-pair) {
-    --offset: 23px;
-  }
-  .roll-order .shared-order-row:has(.roll-dice) > label {
-    margin-top: var(--offset);
-    font-size: 13px;
-  }
-  .roll-order .shared-order-row:has(.roll-dice) > strong {
-    margin-top: calc(var(--offset) + 17px);
-  }
-  .roll-order .shared-order-row:has(.roll-dice) > div:last-child {
-    margin-top: calc(var(--offset) + 35px);
-  }
-  .roll-order .shared-order-row .roll-dice .dice-head {
-    min-height: 20px;
-  }
-  .roll-order .shared-order-row .roll-dice :is(.play-stepper button, .play-stepper input, select) {
-    height: 44px;
-  }
+/* Initiative keeps the status in a separate row, even when the roll is adjusted. */
+.entry-dialog .dialog-body:has(.roll-order){padding-bottom:14px}
+.roll-order .shared-actions button{min-height:42px}
+.roll-order .shared-order-row {display:grid;grid-template-columns:minmax(0,1fr) 96px 68px;gap:0 16px;align-items:end}
+.roll-order .shared-order-row>strong{min-height:44px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.roll-order .shared-order-row label input[type=number]{height:44px;text-align:center;appearance:textfield}
+.roll-order .shared-order-row input[type=number]::-webkit-inner-spin-button{appearance:none}
+.roll-order .shared-order-row .roll-dice :is(.play-stepper button, .play-stepper input, select){height:44px}
+.roll-order .shared-order-row .roll-dice select{padding-inline:6px 2px}
+.roll-order .shared-order-row .roll-dice .duo>label,.roll-order .shared-order-row > label,.roll-order .shared-order-row .roll-dice .duo>div{font-size:13px;line-height:18px;display:grid;gap:4px;align-items:end}
+.roll-order .shared-order-row > div:last-child{display:grid;justify-items:center;grid-template-rows:18px 44px;align-items:center;gap:4px;font-size:13px;font-weight:700}
+.roll-order .shared-order-row > div:last-child input{grid-row:2;cursor:pointer}
+.initiative-tie{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.initiative-tie select{width:auto;max-width:100%;min-width:130px}
+@media(min-width:681px){
+ .roll-order .shared-order-row:has(.roll-dice){grid-template-columns:minmax(0,1fr) 280px 68px}
+ .roll-order .shared-order-row .roll-dice{display:contents}
+ .roll-order .shared-order-row .roll-dice > .roll-pair{grid-area:1 / 2;margin-bottom:6px}
+ .roll-order .shared-order-row:has(.roll-dice) > strong{grid-area:2 / 1}
+ .roll-order .shared-order-row .roll-dice .duo{grid-area:2 / 2}
+ .roll-order .shared-order-row .roll-dice > span{grid-area:3 / 2;margin-top:4px}
+ .roll-order .shared-order-row .roll-dice > span+span{grid-row:4}
+ .roll-order .shared-order-row:has(.roll-dice) > div:last-child{grid-area:2 / 3}
+}
+@media(max-width:680px){
+ .roll-order .shared-order-row{grid-template-columns:1fr 90px;gap:8px 10px}
+ .roll-order .shared-order-row>strong{grid-column:1/-1;display:block;min-height:0}
+ .roll-order .shared-order-row:has(.roll-dice){grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .roll-order .shared-order-row:has(.roll-dice)>strong{grid-area:1 / 1}
+ .roll-order .shared-order-row:has(.roll-dice)>div:last-child{display:flex;grid-area:1 / 2;min-height:30px;gap:6px}
+ .roll-order .shared-order-row .roll-dice{grid-column:1/-1}
+}
+@media(max-width:360px){
+ .roll-order .shared-order-row .score-name{display:block;margin:0}
+ .roll-order .shared-order-row .roll-dice .duo{grid-template-columns:minmax(0,1fr) 122px;gap:5px}
+ .roll-order .shared-order-row .roll-dice .duo .play-stepper{width:122px;grid-template-columns:34px 46px 34px}
+ .roll-order .shared-order-row .roll-dice select{font-size:13px;padding:3px}
+}
+.roll-dice .dice-head{position:relative;min-height:19px}
+.roll-dice .dice-head .conversion{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;display:inline-block;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
+.roll-dice .dice-head .conversion b{font-size:14px}
+.roll-dice>.roll-pair:has(>.conversion){display:grid;grid-template-columns:minmax(0,1fr) 136px;align-items:end}
+.roll-dice>.roll-pair>.conversion{justify-self:center;white-space:nowrap}
+.roll-dice>.roll-pair:has(>.conversion) + .roll-pair{align-items:start}
+@media(max-width:360px){
+.roll-dice .dice-head .conversion,.roll-dice .dice-head .conversion b{font-size:12px}
+.roll-order .roll-dice .dice-head label{font-size:12px}
 }
 
 .sheet-dialog .skill-use .step-pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
+  grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;
 }
 .sheet-dialog .step-pair .step-field {
   position: relative;

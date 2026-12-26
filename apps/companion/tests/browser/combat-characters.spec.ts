@@ -62,7 +62,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await page.getByRole('combobox',{name:'Entry',exact:true}).selectOption('manual')
   for(const field of await page.getByLabel('Initiative',{exact:true}).all())await field.fill('0')
   await button('Confirm & Start Combat').click()
-  for(let i=0;i<3;i++)await button('Next Turn').click()
+  for(let i=0;i<3;i++){await button('Confirm Deployment').click();await button('End Turn').click()}
   await expect(page.locator('.shared-turn')).toContainText('Round 3 · Normal Round')
   await page.goto(library)
   await expect(link('← Combat Tracker')).toBeVisible()
@@ -70,6 +70,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await button('Increase Damage Value').click()
   await expect(damage).toHaveValue('18')
   await link('← Combat Tracker').click()
+  await button('Later').click()
   await button('Remove Zed').click()
   await page.getByRole('dialog').getByRole('button', {name:'Remove', exact:true}).click()
   await expect(button('Add Characters')).toBeEnabled()

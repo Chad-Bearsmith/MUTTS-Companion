@@ -2,11 +2,23 @@ import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
 import { portableSources } from './conditions.js'
-import { button, el, sheetDialog } from './controls.js'
+import {deployment,checkPlacement} from '../../companion/src/deployment.ts'
+import { el, sheetDialog } from './controls.js'
 import { readItem } from './exchange.ts'
 import { currentScope, enforceThreshold, storedState } from './play.js'
 
-export function activationPrompt(doc,skill,toggle){
+export function placementOf(member){
+  return member?.actor?.getFlag('mutts','placements')?.[member.parent.id]
+}
+function deploymentFor(member,record){
+  const occupied=Array.from(member.parent.combatants).flatMap(c=>{
+    if(!c.actor||c.actor.type===member.actor.type)return []
+    const p=placementOf(c)
+    return p?[p.zone,...Object.values(p.children)]:[]
+  })
+  return deployment(record.sheet,record.play,occupied)
+}
+export function activationPrompt(doc,skill,toggle,member){
   if(!doc?.isOwner)return
   const owner=doc.documentName==='Item'?readItem(doc).entry:undefined
   const {record,state}=currentScope(doc)
@@ -14,19 +26,38 @@ export function activationPrompt(doc,skill,toggle){
   const groups=activationGroups(sheet,play,owner)
   const expected=JSON.stringify([sheet,state,play.root.ap,play.root.defeated])
   return activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
-    submit:async(choice,receipt)=>{
+    plan:member&&deploymentFor(member,record),
+    submit:async(choice,receipt,placement)=>{
       const live=currentScope(doc)
       if(!doc.isOwner || expected!==JSON.stringify([live.record.sheet,live.state,live.record.play.root.ap,live.record.play.root.defeated]))
         throw new Error('The sheet changed. Reopen the declaration.')
-      const result=activate(sheet,play,owner,choice)
+      const result=groups.length?activate(sheet,play,owner,choice):play
       const next=owner?result.independent.find(i=>i.id===owner.id).state:result.root
       const operations=effectOperations(doc,portableSources(next.effects))
       const stored=JSON.parse(doc.system.portable)
       const target=storedState(doc,stored)
+      const changes={}
+      if(member){
+        if(member.parent.combatant!==member||member.parent.round!==1||placementOf(member))throw new Error('Deployment has changed.')
+        const plan=deploymentFor(member,live.record)
+        const children=checkPlacement(plan,placement)
+        changes['flags.mutts.placements.'+member.parent.id]={zone:placement.zone,children}
+        receipt.changes.unshift('Combat Zone '+placement.zone)
+        for(const child of plan.children){
+          const zone=children[child.id]
+          receipt.changes.push(child.name+(zone?' · Zone '+zone:' · Removed'))
+          if(!zone||!child.revive)continue
+          const item=doc.items.find(i=>i.type==='skill'&&i.system.portable&&readItem(i).entry.id===child.id)
+          const raw=JSON.parse(item.system.portable)
+          Object.assign(storedState(item,raw),{damage:0,defeated:false})
+          operations.push(documentUpdate(item,{'system.portable':JSON.stringify(raw)}))
+        }
+      }
       if(target.effects.length || next.damage!==state.damage || next.ap!==state.ap || JSON.stringify(next.trackers)!==JSON.stringify(state.trackers)){
         Object.assign(target,{effects:[],damage:next.damage,ap:next.ap,trackers:next.trackers})
-        operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(stored)}))
+        changes['system.portable']=JSON.stringify(stored)
       }
+      if(Object.keys(changes).length)operations.push(documentUpdate(doc,changes))
       if(owner && result.root.ap!==play.root.ap){
         const parent=JSON.parse(doc.actor.system.portable)
         parent.play.root.ap=result.root.ap
@@ -56,9 +87,6 @@ export function activationPrompt(doc,skill,toggle){
 
 export function bindActivation(root,doc,available=root.querySelector('[data-activate]')){
   if(!doc.isOwner || !available)return
-  const deploy=button('Deploy',()=>activationPrompt(doc))
-  deploy.className='scene-control'
-  root.querySelector('.identity .byline')?.append(deploy)
   for(const control of root.querySelectorAll('[data-activate]')){
     control.onclick=()=>activationPrompt(doc,control.dataset.activate)
   }

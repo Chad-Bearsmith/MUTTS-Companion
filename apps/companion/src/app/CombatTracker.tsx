@@ -1,4 +1,5 @@
 import {TurnControls} from './TurnControls'
+import type {Advance,TaskCommand} from '../shared/turn-review'
 import type {OrderCommand} from '../shared/model'
 import {ordered,stamina} from '../shared/model'
 import {SheetDialog} from './SheetDialog'
@@ -92,7 +93,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
   const order=localOrder(rows??[])
   const {actors,round,turn}=order
   const sorted=!!turn||rows?.some(r=>r.initiative!==undefined)
-  async function advance(command:OrderCommand|{type:"advance"}){
+  async function advance(command:OrderCommand|Advance|TaskCommand){
     if(!rows||busy)throw new Error('Wait for the tracker to finish saving.')
     setBusy(true)
     try{await persist(()=>advanceLocal(rows,command))}
@@ -139,7 +140,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       <section className="combat-tracker" aria-label="Combat Tracker">
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
-        {!!rows.length&&<TurnControls round={round} turn={turn} actors={actors} busy={busy} send={advance}/>}
+        {!!rows.length&&<TurnControls round={round} turn={turn} actors={actors} busy={busy} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
         {(sorted?ordered({actors}):actors).map(row => <CombatRow current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}

@@ -7,6 +7,8 @@ import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { sourceCondition,specifiedTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
+import {tagVariableValue} from '@mutts/core/library/reference'
+import {bareName} from '@mutts/core/domain/bound-name'
 import { linked, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
@@ -15,7 +17,7 @@ export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
   const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
   const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]
   // Keep all unfinished uses and the latest receipt for this Skill.
-  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result ||
+  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result || row.combat?.scheduled?.length ||
     i === updated.findIndex(candidate => candidate.id === use.id && candidate.result)) }
 }
 
@@ -28,7 +30,7 @@ export function pendingUse(state: EntityPlay, id: string, useId?: string) {
   return state.skillUses?.find(use => use.id === id && !use.result && use.useId === useId)
 }
 
-export function skillEffectOptions(skill: Skill): Effect[] {
+export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclaration["delays"]>): Effect[] {
   const options: Effect[] = []
   for (const { tag, id } of linked(skill)) {
     // Older TXT imports can retain an exact catalog name as an uncategorized manual Tag.
@@ -37,8 +39,17 @@ export function skillEffectOptions(skill: Skill): Effect[] {
     const exact = matches.length === 1 ? matches[0] : undefined
     const kind = exact?.kind ?? tag.category
     if (kind !== 'Boon' && kind !== 'Bane') continue
-    // Delayed effects have their own timing and stay under table control.
-    if (id?.endsWith('.delayed-n-x')) continue
+    if (id?.endsWith('.delayed-n-x')){
+      if(!delays)continue
+      const turns=Number(tagVariableValue(tag,'N'))
+      const label=bareName(tagVariableValue(tag,'X'))
+      const inner=tag.nestedTag??{...tag,reference:undefined,label,category:null}
+      const [bound]=skillEffectOptions({...skill,tags:[inner]})
+      if(!Number.isSafeInteger(turns)||turns<1||!bound||bound.kind!==kind)continue
+      delays.push({id:tag.id,turns})
+      options.push({...bound,id:tag.id})
+      continue
+    }
     const { name, definition, variable } = exact ? { name: exact.label, definition: exact, variable: undefined }
       : sourceCondition(tag, kind, coreReference, coreConditions)
     const target=variable&&id&&['condition.boon.boost-x','condition.bane.hinder-x'].includes(definition?.id??'')?specifiedTarget(coreReference,tag,id,variable):undefined
@@ -66,22 +77,25 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     throw new Error('This Skill use is already recorded.')
   if (status.locked) throw new Error('This Skill is on Cooldown until Round ' + status.ready + '.')
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
-  const options = skillEffectOptions(skill)
+  const delays:NonNullable<CombatDeclaration['delays']>=[]
+  const options = skillEffectOptions(skill,round&&combat?delays:undefined)
+  if(combat&&delays.length)combat={...combat,delays}
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
   if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
     ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
-  let use: PaidSkillUse = { id: skill.id, rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+  const dueWhen=removal?.delay?.when??combat?.delay?.when
+  let use: PaidSkillUse = { id: skill.id,...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
-    ...(!removal && !combat?.remaining.length && (combat || !options.length) && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+    ...(!removal && !combat?.delay && !combat?.remaining.length && (combat || !options.length) && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   if(removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let spent=spendPlan(play,owner,plan)
   if(roll){
     const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored)
     const {raw,die,degrees,choice}=r
-    if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'))throw new Error('Review the Critical outcome and payment.')
+    if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'&&payment!=='deployment'))throw new Error('Review the Critical outcome and payment.')
     const extra=choice==='Overextended Effort'
     if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
     if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))

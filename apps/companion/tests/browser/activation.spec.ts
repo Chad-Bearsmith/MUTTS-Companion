@@ -19,10 +19,11 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
     await page.setViewportSize({width,height:800})
     const row=page.locator('.skill-heading-card').filter({hasText:'Battle Trance'})
     const stat=(await row.locator('.entry-stat').boundingBox())!
-    const control=(await button('Manage Battle Trance').boundingBox())!
-    expect(width===320?control.y>=stat.y+stat.height:control.x>=stat.x+stat.width).toBe(true)
+    const control=(await page.getByRole('button',{name:/Boons · Battle Trance/}).boundingBox())!
+    expect(control.x).toBeGreaterThanOrEqual(stat.x+stat.width-1)
+    expect(control.width).toBe(44)
   }
-  await button('Manage Battle Trance').click()
+  await page.getByRole('button',{name:/Boons · Battle Trance/}).click()
   for (const box of await dialog.getByRole('checkbox').all()) await box.check()
   await button('Spend 2 AP & Activate').click()
   await expect(dialog).toHaveCount(0)
@@ -49,6 +50,6 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
   await zone.selectOption('3')
   await expect(zone).toHaveValue('3')
   await link('Mara').click()
-  await expect(button('Manage Battle Trance')).toContainText('0/2')
-  await expect(button('Manage Ember Ward')).toContainText('1/2')
+  await expect(page.getByRole('button',{name:/Boons · Battle Trance/})).toContainText('0/2')
+  await expect(page.getByRole('button',{name:/Boons · Ember Ward/})).toContainText('1/2')
 })

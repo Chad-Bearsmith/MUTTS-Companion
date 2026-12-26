@@ -54,7 +54,7 @@ function pools(user){
 
 export function canUseDeployment(combat,root,claim){
   return Boolean(combat?.started && phaseAt(combat,combat.round).mode==='deployment' &&
-    combat.getFlag('mutts','deploymentReview')!=='complete' &&
+    combat.getFlag('mutts','deploymentReview')==='open' &&
     !root.getFlag('mutts','deploymentPassed')?.[combat.id] && !root.getFlag('mutts','deploymentUses')?.[claim])
 }
 

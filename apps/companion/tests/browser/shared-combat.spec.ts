@@ -122,9 +122,12 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await expect(gm.locator('.shared-turn')).toContainText('Rowan')
   await player.context().setOffline(false)
   await expect(player.locator('.shared-turn')).toContainText('Rowan')
-  for (let i=0;i<3;i++) await button(gm,'Next Turn').click()
+  for (let i=0;i<3;i++){await button(i?gm:player,'Confirm Deployment').click();await button(gm,'End Turn').click()}
   await expect(player.locator('.shared-turn')).toContainText('Surprise')
-  await button(gm,'Next Turn').click()
+  await player.getByLabel('D100',{exact:true}).fill('80')
+  await button(player,'Add Action Points').click()
+  await button(gm,'End Turn').click()
+  await button(player,'Later').click()
   await expect(player.locator('.shared-turn')).toContainText('Normal Round')
   const turns = frames.map(f => JSON.parse(f)).filter(msg => msg.put?.some(([key]: [string]) => key === 'turn'))
   expect(turns.some(msg => msg.put.length === 1 && !msg.remove.length)).toBe(true)
@@ -422,6 +425,7 @@ test('the host adds multiple distinct Characters while joined players keep their
     }
     await button(host,'Confirm & Start Combat').click()
     await expect(host.locator('.shared-turn')).toContainText('Zed’s Turn')
+    await button(host,'Confirm Deployment').click()
     const ada = (p: Page) => p.getByRole('article',{name:'Ada',exact:true})
     await expect(ada(player).getByRole('link')).toHaveCount(0)
     await expect(ada(player).getByLabel('Action Points',{exact:true})).toBeDisabled()
@@ -443,7 +447,9 @@ test('the host adds multiple distinct Characters while joined players keep their
     await ap(host).fill('9')
     await ap(host).blur()
     await expect(ap(player)).toHaveValue('9')
-    await button(host,'Next Turn').click()
+    await button(host,'End Turn').click()
+    await expect(ap(player)).toHaveValue('9')
+    await host.getByRole('dialog').getByRole('button',{name:'End Turn'}).click()
     await expect(ap(player)).toHaveValue('5')
     await expect(player.locator('.shared-turn')).toContainText('Lou’s Turn')
   } finally {

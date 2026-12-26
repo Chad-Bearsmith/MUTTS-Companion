@@ -486,7 +486,7 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
         })
         closePrompt()
       }} /></SheetDialog>}
-    {kind === 'Bane' && priorityChoices(state.effects).map(({ id, choices }) =>
+    {canAdd && kind === 'Bane' && priorityChoices(state.effects).map(({ id, choices }) =>
       <div className="training-cost" key={id}>
         <b>{id.endsWith('compel-x') ? 'Compel · Before Other Actions' : 'Controlled by'} · {choices.length > 1 ? 'Choose Priority' : 'Priority'}</b>
         <div className="inline-actions">{choices.map(choice =>
@@ -507,6 +507,10 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
           editSource(effect.id, false)
           edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))
         }} />)
+      if(!canAdd)return <details className="effect-group" key={group.key} id={'effect-'+group.entries[0].id}>
+        <summary className="source-group-head"><SheetIcon name={kind}/><strong>{group.name}</strong> · {group.magnitude}</summary>
+        {entries.map(e=><p key={e.id}>{e.source} · {e.current} · {isEffectActive(e)?'Active':'Inactive'}{e.ruleText && ' · '+e.ruleText}</p>)}
+      </details>
       const active = group.entries.filter(isEffectActive)
       const canReduce=active.some(e=>!e.id.startsWith('environment/')&&!protectedIds.has(e.id))
       const choices=alphabetical(group.entries.filter(increasable),item=>item.source)
@@ -542,7 +546,7 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
   </section>
 }
 
-export function PlayCounters({ trackers, edit, compact = false }: { trackers: SkillTracker[]; edit: EditEntity; compact?: boolean }) {
+export function PlayCounters({ trackers, edit, compact = false, readOnly }: { readOnly?:boolean; trackers: SkillTracker[]; edit: EditEntity; compact?: boolean }) {
   function update(id: string, change: (count: number) => number) {
     edit((current) => ({
       ...current,
@@ -553,7 +557,7 @@ export function PlayCounters({ trackers, edit, compact = false }: { trackers: Sk
   }
 
   return alphabetical(trackers, ({ name }) => name).map((tracker) => (
-    compact ? <div role="group" aria-label={tracker.name} className="compact-counter" key={tracker.id}>
+    readOnly ? <small key={tracker.id}>{tracker.name} · Max {tracker.resetTo}</small> : compact ? <div role="group" aria-label={tracker.name} className="compact-counter" key={tracker.id}>
       <PlayNumber label={tracker.name} value={tracker.count} max={tracker.resetTo}
         onChange={count => update(tracker.id, () => count)} onStep={delta => update(tracker.id, count => stepValue(count, delta))} />
       <small>{tracker.scope} · Max {tracker.resetTo}</small>

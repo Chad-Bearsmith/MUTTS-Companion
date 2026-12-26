@@ -105,7 +105,7 @@ export function ResolveAttack({
                   <details className="fdos-outcome" open={confirmed[effect.id] !== signature} key={key + effect.id}>
                     <summary className="fdos-title">
                       <strong>
-                        {outputName(effect)} {!recover && effect.kind}
+                        {outputName(effect)} {!recover && effect.kind} {use.delays?.some(d=>d.id===effect.id) && '· Delayed'}
                       </strong>
                       <b>
                         {confirmed[effect.id] === signature

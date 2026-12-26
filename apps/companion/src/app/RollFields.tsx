@@ -36,6 +36,7 @@ export function Dice({
   change,
   mode,
   who = '',
+  saved,
   description,
   mark,
 }: {
@@ -43,6 +44,7 @@ export function Dice({
   change: (v: string) => void
   mode?: (v: string) => void
   who?: string
+  saved?: string
   description?: string
   mark?: string
 }) {
@@ -125,7 +127,7 @@ export function Dice({
               {box}
             </div>
           </div>
-          {status}
+          {status || (saved && <span className="neutral">{saved}</span>)}
         </>
       ) : (
         <div className="roll-pair">

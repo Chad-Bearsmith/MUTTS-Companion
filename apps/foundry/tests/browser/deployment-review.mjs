@@ -33,9 +33,14 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
       const item={id:'skill',...skill}
       const items=[item,{...stuntSkill,id:'stunted'}]
       items.has=id=>items.some(i=>i.id===id);items.get=id=>items.find(i=>i.id===id)
-      const enemy={uuid:'Actor.enemy',type:'enemy',name:'Enemy',isOwner:isGM,items,getFlag:()=>undefined,
+      const used={}
+      const enemy={uuid:'Actor.enemy',type:'enemy',name:'Enemy',isOwner:isGM,items,getFlag:(_,key)=>key==='deploymentUses'?used:undefined,
+        setFlag:async(_,key,value)=>{
+          used[key.split('.')[1]]=value
+          hooks.updateActor()
+        },
         testUserPermission:user=>user.isGM}
-      const actor={id:'scout',items:[],isOwner:true,testUserPermission:user=>user===owner}
+      const actor={id:'scout',getFlag:()=>undefined,items:[],isOwner:true,testUserPermission:user=>user===owner}
       const current={id:'scout',actor}, hidden={id:'enemy',actor:enemy}
       const combat={id:'fight',started:true,round:1,turn:1,combatant:current,turns:[hidden,current],settings:{skipDefeated:true},
         combatants:isGM?[hidden,current]:[current],getFlag:(_,key)=>key==='deploymentReview'?globalThis.reviewState:undefined,
@@ -49,7 +54,7 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
           const data={round:2,turn:0}
           hooks.combatRound(combat,data);updates.push(data);combat.round=2;combat.turn=0
         })}
-      globalThis.game={user:isGM?gm:owner,users,combats:new Map([[combat.id,combat]]),settings:{get:()=>({colorScheme:{applications:'light'}})}}
+      globalThis.game={user:isGM?gm:owner,users,combats:Object.assign([combat],{get:id=>id===combat.id?combat:undefined}),settings:{get:()=>({colorScheme:{applications:'light'}})}}
       globalThis.deployment.registerDeployment()
       globalThis.encounter={combat,writes,updates,notes}
     },{isGM:page===gm,skill:itemSource(entry,0),stuntSkill:newItem('skill','Step')})
@@ -61,11 +66,8 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
   assert.equal(await player.getByText('Step · Stunt Deployment').count(),0)
   assert.match(await gm.getByRole('dialog',{name:'End of Deployment',exact:true}).innerText(),/Prepare the Field/)
   assert.doesNotMatch(await gm.getByRole('dialog',{name:'End of Deployment',exact:true}).innerText(),/Step|Stunt Deployment/)
-  await gm.getByRole('button',{name:'Continue to Next Round'}).click()
-  await gm.getByRole('dialog',{name:'End Deployment?'}).getByRole('button',{name:'Cancel'}).click()
-  assert.deepEqual(await gm.evaluate(()=>globalThis.encounter.updates),[])
-  await gm.getByRole('button',{name:'Continue to Next Round'}).click()
-  await gm.getByRole('dialog',{name:'End Deployment?'}).getByRole('button',{name:'End Deployment',exact:true}).click()
+  assert.equal(await gm.getByRole('button',{name:'Roll'}).count(),1)
+  await gm.getByRole('button',{name:'Pass'}).click()
   await gm.waitForFunction(()=>globalThis.encounter.combat.round===2)
   assert.deepEqual(await gm.evaluate(()=>globalThis.encounter.updates),[{round:2,turn:0,'flags.mutts.deploymentReview':'complete'}])
 })

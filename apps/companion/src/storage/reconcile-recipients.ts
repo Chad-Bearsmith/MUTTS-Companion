@@ -1,4 +1,5 @@
-import type { Character } from '@mutts/core/domain/character'
+import type {OrderActor} from '../shared/model.ts'
+import {releaseControl} from '../shared/turn-review.ts'
 import { settleUnavailable } from '../library/pending-resolution.ts'
 import { combatStore, zoneStore } from './database.ts'
 
@@ -8,10 +9,13 @@ export function reconcileRecipients(tx: IDBTransaction) {
   const actors = store.getAll(),
     zones = tx.objectStore(zoneStore).getAll()
   zones.onsuccess = () => {
-    for (const actor of actors.result as Character[]) {
+    const rows=actors.result as OrderActor[]
+    const revisions=rows.map(a=>a.revision)
+    for(const row of rows)if(row.play?.root.defeated)releaseControl({actors:rows},row)
+    for (const [index,actor] of rows.entries()) {
       if (!actor.play) continue
       const play = settleUnavailable(actor.play, actors.result, zones.result)
-      if (play !== actor.play)
+      if (play !== actor.play||revisions[index]!==actor.revision)
         store.put({ ...actor, play, revision: actor.revision + 1, updatedAt: new Date().toISOString() })
     }
   }

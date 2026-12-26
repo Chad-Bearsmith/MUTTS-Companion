@@ -87,7 +87,7 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const mark = state.improvement.find(m => m.skillId === entry.id)
   const boons=editable && fn==='Passive' && hasRule(entry,'unique.activated')
     ? state.effects.filter(e=>e.automatic && e.kind==='Boon' && e.id.startsWith('auto:'+entry.id+'/')):[]
-  const activation=boons.length?{id:entry.id,count:boons.filter(e=>e.active).length,total:boons.length}:null
+  const activation=boons.length?{id:entry.id,count:boons.filter(e=>e.active).length,total:boons.length,names:boons.filter(e=>e.active).map(e=>e.name).join(" · ")}:null
   const counters=state.trackers.filter(t=>t.automatic&&t.skillId===entry.id).map(t=>({...t,
     minus:editable&&t.count>0,plus:editable&&t.count<t.resetTo,editable}))
   return {...buildCard(entry,id,sheet.skills), entry, playState:state, spent, counters, activation, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, value:(fixed ? base : result.total) ?? '—', independent, rollable:!fixed && !independent, inspect,
