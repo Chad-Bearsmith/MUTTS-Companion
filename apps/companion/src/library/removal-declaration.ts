@@ -122,10 +122,10 @@ export function releaseRemoval(
       throw new Error('Review the targets and range.')
     next.removal.targets = [...targets]
     next.removal.pending = selections(next.removal, delay.mode, picks, actors, zones)
-    if (use.combat?.remaining.length)
+    if (use.combat && (use.combat.damage || use.combat.recovery || use.options.length))
       next.combat = {
         ...use.combat,
-        remaining: targets.length ? targets.filter((t) => !zones.some((z) => z.id === t)) : ['table'],
+        remaining: targets.filter((t) => !zones.some((z) => z.id === t)), recipientOrder:undefined,
       }
   }
   return next.removal.pending?.length ? next : removalReceipt(next, '', true, 'No conditions selected')

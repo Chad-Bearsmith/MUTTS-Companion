@@ -495,7 +495,9 @@ p { line-height: 1.5; }
 .shared-actions input, .shared-order-row input[type=number], .shared-targets select { min-height: 2.75rem; max-width: 100%; }
 .shared-turn { margin-block: .6rem; }
 .shared-turn { justify-content: space-between; }
-.shared-turn h3 { margin: 0; }
+.shared-turn h3 { margin: 0; overflow-wrap: anywhere; }
+.turn-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.turn-actions button { padding-inline: .7rem; }
 .shared-order-row { padding-block: .45rem; border-bottom: 1px solid var(--line); }
 .shared-order-row > strong { flex: 1 1 10rem; }
 .shared-order-row input[type=number] { width: 6rem; }

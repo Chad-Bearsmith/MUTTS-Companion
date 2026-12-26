@@ -1,3 +1,4 @@
+import {useRollDraft} from './roll-draft'
 import { RecipientAdjustments, adjustedDos, valueFor } from './RecipientAdjustments'
 import { useState } from 'react'
 
@@ -12,7 +13,6 @@ export function ResolveAttack({
   candidates,
   self,
   onApply,
-  onLater,
   busy,
 }: {
   drafts: Record<string, string>
@@ -21,15 +21,15 @@ export function ResolveAttack({
   candidates: Recipient[]
   self: string
   busy: boolean
-  onLater: () => void
   onApply: (input: ResolutionInput) => void
 }) {
   const use = paid.combat!
+  const draftKey=self+'.'+(paid.useId??paid.id)
   const [selected, select] = useState('')
-  const [fields, bind] = useState<Record<string, Record<string, string>>>({})
+  const [fields, bind] = useRollDraft<Record<string, Record<string, string>>>(draftKey+'.fields',{})
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
   const initial = drafts.base ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
-  const raw = adjustedDos(initial, drafts, key)
+  const raw = adjustedDos(initial, drafts, key, false)
   const count = use.remaining.length + (use.resolved?.length ?? 0)
   const target = candidates.find((c) => c.key === key)
   const bindings = fields[key] ?? {}
@@ -45,10 +45,10 @@ export function ResolveAttack({
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
   const results = preview?.results ?? []
   // Confirm rows independently, then apply together against one pre-effect snapshot.
-  const [checks, setChecks] = useState<Record<string, Record<string, string>>>({})
+  const [checks, setChecks] = useRollDraft<Record<string, Record<string, string>>>(draftKey+'.checks',{})
   const confirmed = checks[key] ?? {}
-  const confirm = (next: Record<string, string>) => setChecks((old) => ({ ...old, [key]: next }))
-  const signature = JSON.stringify([key, raw, bindings, results])
+  const confirm = (next: Record<string, string>) => setChecks({ ...checks, [key]: next })
+  const signature = JSON.stringify([key, raw, input.opposing, input.support, bindings, results])
   const multiple = results.filter((r) => confirmed[r.row.effect.id] !== signature).length > 1
   const safe =
     results.length > 0 &&
@@ -189,31 +189,9 @@ export function ResolveAttack({
           )}
         </>
       )}
-      <div className="condition-actions" data-group={multiple ? 'many' : 'one'}>
-        {(!target || multiple) && (
-          <button
-            type="button"
-            className="primary-button"
-            disabled={busy || (!!target && !safe)}
-            onClick={() => onApply({ ...input, mode: target ? 'apply' : 'table' })}
-          >
-            {target ? 'Apply All Effects' : 'Handled at Table'}
-          </button>
-        )}
-        <button type="button" className="secondary-button" disabled={busy} onClick={onLater}>
-          Resolve Later
-        </button>
-        {target && (
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={busy}
-            onClick={() => onApply({ ...input, mode: 'miss' })}
-          >
-            No Effect
-          </button>
-        )}
-      </div>
+      {multiple && <div className="condition-actions" data-group="many">
+        <button type="button" className="primary-button" disabled={busy || !safe} onClick={()=>onApply(input)}>Apply All Effects</button>
+      </div>}
     </>
   )
   if (!multi)

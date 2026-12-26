@@ -4,6 +4,7 @@ import { createContext, useContext, useId, useState } from 'react'
 export const NumberDraftReset = createContext(0)
 
 type NumberProps = {
+  wholeInput?: boolean
   disabled?: boolean
   onClear?: () => void
   min?: number
@@ -21,7 +22,7 @@ export function PlayNumber(props: NumberProps) {
   return <NumberInput key={useContext(NumberDraftReset)} {...props} />
 }
 
-function NumberInput({ trigger,label, icon, shortLabel, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: NumberProps) {
+function NumberInput({ wholeInput, trigger,label, icon, shortLabel, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: NumberProps) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)
@@ -50,6 +51,16 @@ function NumberInput({ trigger,label, icon, shortLabel, value, onChange, onClear
           value={draft ?? value ?? ''}
           onChange={(event) => {
             const input = event.currentTarget
+            if(wholeInput && !input.validity.valid){
+              // A leading minus is incomplete until the next digit.
+              if (input.validity.badInput && min < 0) {
+                setDraft('')
+                onChange(0)
+                return
+              }
+              input.value=draft??String(value??'')
+              return
+            }
             setDraft(input.value)
             setInvalid(!input.validity.valid)
             if (!input.validity.valid) return

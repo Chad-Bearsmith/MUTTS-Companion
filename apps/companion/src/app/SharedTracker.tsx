@@ -1,3 +1,5 @@
+import {TurnControls} from './TurnControls'
+import {trackSeat,endSeat} from './CombatSync'
 import {InitiativeForm} from './InitiativeForm'
 import {TransferInbox} from './TransferInbox'
 import {authorizeTransfer} from '../storage/transfer'
@@ -37,28 +39,6 @@ export function TrackerHeader({track, panel, onPanel}: {
   const hostButton = useRef<HTMLButtonElement>(null)
   const joinButton = useRef<HTMLButtonElement>(null)
   const room = useSyncExternalStore(watchRecentRoom, recentRoom)
-  useEffect(() => {
-    if (!room) return
-    // The older bookmark could also refer to a room this browser only viewed.
-    let revision = 0, gm = false
-    return subscribeRoom(room, {
-      revision: () => revision,
-      snapshot: view => {
-        cacheView(room, view)
-        revision = view.revision
-        gm = view.gm
-        if (!gm && !view.owned.length) forgetRoom(room)
-      },
-      update: patch => {
-        if (!revision || patch.revision !== revision + 1) return false
-        revision = patch.revision
-        if (!gm && patch.owned?.length === 0) forgetRoom(room)
-        return true
-      },
-      // A disconnected seat can resume when it comes back online.
-      status: () => {}, ended: () => forgetRoom(room),
-    })
-  }, [room])
   function cancelEntry() {
     if (hosting) return
     onPanel(null)
@@ -123,6 +103,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       cacheView(id, data)
       latest.current = data
       setView(data)
+      trackSeat(id,data.sources??{})
       if (!data.gm && !data.owned.length) forgetRoom(id)
       else if (!wasMember) rememberRoom(id)
     }
@@ -137,14 +118,14 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   }, [accept])
   useEffect(() => subscribeRoom(id, {
     revision: () => latest.current?.revision ?? 0, update: receive, snapshot: accept, status: setConnection,
-    ended: () => { ended.current = true; latest.current = null; setView(null); forgetRoom(id); setConnection('This encounter has ended or is unavailable.') },
+    ended: () => { ended.current = true; latest.current = null; setView(null); endSeat(id); setConnection('This encounter has ended or is unavailable.') },
   }), [id, accept, receive])
   async function send(command: Command) {
     if (!view || lock.current) throw new Error('Wait for the current update.')
     lock.current = true; setBusy(true); setError('')
     try {
       const data = await track(() => sendCommand(id, view.revision, command))
-      if ('ended' in data) { forgetRoom(id); window.location.assign(tracker) }
+      if ('ended' in data) { endSeat(id); window.location.assign(tracker) }
       else if (!receive(data)) {
         const state = await readRoom(id, latest.current?.revision ?? 0)
         if (state) accept(state)
@@ -202,10 +183,10 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {canJoin && panel === 'character' && <ParticipantForm kind="join" hosted busy={busy} add={add}
         choices={library.filter(a => !isEnemy(a.sheet?.sheetType))} close={() => setPanel('')} />}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
-      <section className="panel shared-turn"><div><small>Round {view.round} · {view.round === 1 ? 'Deployment' : view.round === 2 ? 'Surprise' : 'Normal Round'}</small>
-        <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
-        {view.gm && <button className="primary-button" disabled={!view.actors.length || busy} onClick={() => void send({type:'advance'}).catch(() => {})}>{current ? 'Next Turn' : 'Start Combat'}</button>}</section>
-      <header className="page-heading"><h3>Initiative Order</h3>{view.gm && !!view.actors.length && <ActionButton icon="Build" label="Edit Initiative" aria-expanded={panel === 'order'} onClick={() => toggle('order')} />}</header>
+      <TurnControls round={view.round} current={current?.name} busy={busy}
+        canAdvance={view.actors.some(a=>!a.play?.root.recoveryLocked)} editing={panel==='order'}
+        advance={view.gm?()=>void send({type:'advance'}).catch(()=>{}):undefined}
+        edit={view.gm&&view.actors.length?()=>toggle('order'):undefined}/>
       {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} actors={view.actors} save={send} busy={busy} cancel={() => setPanel('')} />}
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
@@ -219,7 +200,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {view.gm && <AddParticipants library={library} present={view.hostCharacterIds ?? []} hosted
         panel={panel} select={next => setPanel(next ?? '')} busy={busy} add={add}>
         <button className="secondary-button" disabled={busy} onClick={async () => {
-          if (await confirmAction('End Shared Encounter','End combat for everyone and remove all encounter copies?')) void send({type:'end'}).catch(() => {})
+          if (await confirmAction('End Shared Encounter','End combat for everyone? Character progress returns to each owner’s library after cleanup.')) void send({type:'end'}).catch(() => {})
         }}>End Shared Encounter</button>
       </AddParticipants>}
     </>}

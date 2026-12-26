@@ -1,3 +1,4 @@
+import {TurnControls} from './TurnControls'
 import {InitiativeForm} from './InitiativeForm'
 import {ordered,stamina} from '../shared/model'
 import {saveInitiative} from '../storage/combat'
@@ -18,7 +19,7 @@ import type { Character } from '@mutts/core/domain/character'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import { nextLocalRound, addToCombat, notifyCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
+import { localOrder,advanceLocal, addToCombat, notifyCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
 import type { CombatParticipant } from '../storage/combat'
 import { combatStore } from '../storage/database'
 import { savePlay } from '../storage/characters'
@@ -90,8 +91,15 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       throw cause
     } finally { await reload() }
   }
-  const actors=(rows??[]).map((a,i)=>({...a,initiative:a.initiative??0,tie:a.tie??i,surprise:a.surprise??false}))
-  const sorted=rows?.some(a=>a.initiative!==undefined)
+  const order=localOrder(rows??[])
+  const {actors,round,turn}=order
+  const sorted=!!turn||rows?.some(r=>r.initiative!==undefined)
+  async function advance(skip=false){
+    if(!rows||busy)return
+    setBusy(true)
+    try{await persist(()=>advanceLocal(rows,skip))}
+    catch{/* persist displays conflicts */}finally{setBusy(false)}
+  }
   if (path.startsWith(zoneLibraryHref + '/')) {
     const id = path.slice(zoneLibraryHref.length + 1)
     const zone = zones.find(z=>z.id===id)
@@ -109,10 +117,14 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     skill.id === owner && skill.function === 'Independent') : undefined
   const edit = (participant: CombatParticipant, change: Parameters<ChangePlay>[0], revision?: number, owner?: string, recipient?: CombatPlayChange) =>
     persist(() => savePlay(participant.id, owner, change, revision, combatStore, recipient))
+  function returned(records:Character[]){
+    updateLibrary(records)
+    if(records.some(r=>r.name.endsWith('(Combat Recovery)')))setError('Library changes were preserved. Combat progress was saved as a separate Combat Recovery Character.')
+  }
   async function remove(participant: CombatParticipant) {
     if (!await confirmAction('Remove', `Remove ${participant.name} from combat?`)) return
     setBusy(true)
-    try { await persist(() => removeFromCombat(participant)) }
+    try { await persist(async () => returned(await removeFromCombat(participant))) }
     catch { /* persist displays the storage error */ } finally { setBusy(false) }
   }
   const base = combatHref + '/' + id
@@ -129,12 +141,12 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       <section className="combat-tracker" aria-label="Combat Tracker">
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
-        {!!rows.length && <div className="roll-pair local-round"><strong>Round {rows[0].round ?? 1}</strong>
-          <button className="secondary-button" disabled={busy} onClick={()=>editOrder(!editingOrder)}>Edit Initiative</button>
-          <button className="secondary-button" disabled={busy} onClick={()=>void persist(()=>nextLocalRound(rows[0].round ?? 1))}>Next Round</button></div>}
+        {!!rows.length&&<TurnControls round={round} current={actors.find(a=>a.id===turn)?.name}
+          busy={busy} canAdvance={actors.some(a=>!a.play?.root.recoveryLocked)}
+          editing={editingOrder} edit={()=>editOrder(!editingOrder)} advance={()=>void advance()} skip={()=>void advance(true)}/>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {editingOrder&&!!actors.length&&<InitiativeForm actors={actors} busy={busy} save={cmd=>persist(()=>saveInitiative(rows,cmd.entries))} cancel={()=>editOrder(false)}/>}
-        {(sorted?ordered({actors}):actors).map(row => <CombatRow initiative={sorted?{value:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {editingOrder&&!!actors.length&&<InitiativeForm key={actors.map(a=>a.id).join('/')} actors={actors} busy={busy} save={cmd=>persist(()=>saveInitiative(rows,cmd.entries))} cancel={()=>editOrder(false)}/>}
+        {(sorted?ordered({actors}):actors).map(row => <CombatRow current={row.id===turn} initiative={sorted?{value:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {
@@ -159,12 +171,12 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
               finally {setBusy(false);setReview(undefined)}
             }}>Resolve All Selected</button>
           </>}
-          <p className="sheet-note pending-footer">Ending combat removes all temporary combat sheets and deactivates the Zones. Library sheets are kept.</p>
+          <p className="sheet-note pending-footer">Ending combat saves Character progress after cleanup, removes encounter copies and deactivates the Zones.</p>
           <div className="condition-actions">
             <button type="button" className="secondary-button" disabled={busy} onClick={()=>setReview(undefined)}>Cancel</button>
             <button type="button" className="primary-button" disabled={busy || review.selected.length!==review.participants.length} onClick={async()=>{
               setBusy(true)
-              try {await persist(()=>endCombat(review.participants,review.active));setPanel(null)}
+              try {await persist(async()=>returned(await endCombat(review.participants,review.active)));setPanel(null)}
               catch { /* persist reports stale copies */ }
               finally {setBusy(false);setReview(undefined)}
             }}>Confirm</button>

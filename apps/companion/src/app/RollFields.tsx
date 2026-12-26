@@ -1,3 +1,4 @@
+import {playNotice} from './PlayNotice'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
 import { useState, useId } from 'react'
@@ -10,7 +11,7 @@ import './rolls.css'
 export function difficulty(value: number, change: (n: number) => void) {
   return (
     <PlayNumber
-      label="Difficulty Modifier"
+      wholeInput label="Difficulty Modifier"
       value={value}
       min={-Number.MAX_SAFE_INTEGER}
       onChange={change}
@@ -184,6 +185,7 @@ export function ResourceRoll({ kind, ...ctx }: ResourceProps & { kind: 'ap' | 'r
             : { ...current, ap: (current.ap ?? 0) + gain },
         )
       }, ctx.revision)
+      playNotice(result,recordRoll(ctx.play,ctx.sheet,r,skill,owner).receipt,bad&&(recovery?'Recovery locked until combat ends':'Disadvantage on next Skill Roll'))
       show(false)
     } catch (e) {
       fail(e instanceof Error ? e.message : 'Unable to save roll.')

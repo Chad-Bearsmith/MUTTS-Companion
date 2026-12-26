@@ -1,3 +1,6 @@
+import {isEnemy} from '@mutts/core/domain/sheet-type'
+import {CombatSync,useCombatRoute} from './CombatSync'
+import {PlayNotice} from './PlayNotice'
 import { EntryContext } from './entry-context'
 import { EntryActions } from './EntryLibrary'
 import { entryKind, editorRecord, newEntry, type SavedEntry } from '../domain/saved-entries'
@@ -103,6 +106,7 @@ export function App() {
     ? hash : libraryHref(libraryType)
   const libraryName = kind ? (kind==='skills'?'Skill':'Flaw') : zoneLibrary ? 'Environmental Zone' : sheetTypeName(libraryType)
   const active = characters?.find((character) => character.id === activeId)
+  useCombatRoute(active && !isEnemy(active.sheet?.sheetType) ? activeId : '', hash)
   const independent = isIndependentRoute ? active?.sheet?.skills.find((skill): skill is IndependentSkill =>
     skill.id === independentId && skill.function === 'Independent',
   ) : undefined
@@ -137,9 +141,14 @@ export function App() {
       } catch { if (mounted) setLoadError(true) }
     }
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('mutts-combat') : null
-    channel?.addEventListener('message', refresh)
+    function combatChange(){
+      void refresh()
+      void listCharacters().then(records=>{if(mounted)updateLibrary(records)})
+    }
+    window.addEventListener('mutts-combat-library',combatChange)
+    channel?.addEventListener('message', combatChange)
     window.addEventListener('focus', refresh)
-    return () => {mounted=false; channel?.close(); window.removeEventListener('focus',refresh)}
+    return () => {mounted=false; window.removeEventListener('mutts-combat-library',combatChange); channel?.close(); window.removeEventListener('focus',refresh)}
   }, [])
 
   const atImporter = pageHash === '#/library/import'
@@ -338,6 +347,7 @@ export function App() {
       {libraryTabs && <div className="section-band app-desk desktop-page">{libraryTabs}</div>}
       {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
+      <CombatSync hash={hash}/><PlayNotice/>
       <EntryContext.Provider value={{saved:savedEntries,folders,add:addSaved}}>
       <main hidden={Boolean(systemPage) || srd} className={savedId || canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && ready && (

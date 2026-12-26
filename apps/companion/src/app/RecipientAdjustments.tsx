@@ -4,14 +4,15 @@ const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function valueFor(drafts: Drafts, field: string, id: string) {
   return Math.max(0, Number(drafts[field] || 0) + Number(drafts[field + ':' + id] || 0))
 }
-export function adjustedDos(initial: string, drafts: Drafts, key: string) {
+export function adjustedDos(initial: string, drafts: Drafts, key: string, final=true) {
   if (!initial.trim()) return ''
   const base = Number(initial)
   const n =
     (drafts.weak && base > 0 ? Math.ceil(base / 2) : base) +
     valueFor(drafts, 'support', key) -
     valueFor(drafts, 'opposing', key)
-  const result = drafts.critical === 'success' ? Math.max(0, n) : drafts.critical === 'failure' ? Math.min(-1, n) : n
+  if (!final) return String(n)
+  const result = drafts.critical === 'success' ? Math.max(0, n) : drafts.critical === 'failure' ? Math.min(0, n) : n
   return String(drafts.minimal ? Math.min(1, result) : result)
 }
 export function RecipientAdjustments({
@@ -41,7 +42,7 @@ export function RecipientAdjustments({
           }
           return (
             <div className="step-field" key={field}>
-              <PlayNumber label={label} value={value} onChange={write} onStep={(step) => write(value + step)} />
+              <PlayNumber wholeInput label={label} value={value} onChange={write} onStep={(step) => write(value + step)} />
               {(only !== undefined || ids.length > 1) && !!offset && <small>{signed(offset)}</small>}
             </div>
           )

@@ -110,9 +110,9 @@ function calculate(locked: boolean, effect: Output, input: number, state: Entity
     return sign < 0 && locked ? 0 : sign
   })
   const adjusted = modifiers.reduce((v, m) => v + m.value, input)
-  const bounded=roll?.choice?roll.degrees>=0?Math.max(0,adjusted):Math.min(-1,adjusted):adjusted
+  const bounded=roll?.choice?roll.degrees>=0?Math.max(0,adjusted):Math.min(0,adjusted):adjusted
   const fdos=roll?.minimal?Math.min(1,bounded):bounded
-  const failed = fdos < 0
+  const failed = fdos < 0 || (!!roll?.choice && roll.degrees < 0)
   let value = failed ? 0 : effect.kind === 'Damage' || effect.kind === 'Recover' ? fdos : Math.ceil(fdos / 5)
   const magnitudeLines: Modifier[] = []
   if (effect.kind === 'Recover') value = effect.locked ? 0 : Math.min(state.damage, value)
@@ -295,7 +295,7 @@ export function prepareCombatUse(
   if (hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
-      remaining: hasOutputs ? (targets.length ? targets.filter(id => !zoneIds.includes(id)) : ['table']) : [],
+      remaining: hasOutputs ? targets.filter(id => !zoneIds.includes(id)) : [],
       ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,

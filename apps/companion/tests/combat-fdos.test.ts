@@ -61,6 +61,16 @@ test('each output uses its own active target adjustments before division and rou
     [4, 4],
   )
   assert.equal(play.root.damage, 0)
+  // Critical Success / Failure and [Minimal] apply after each recipient's modifiers.
+  use.roll = {raw:33,die:33,choice:'',degrees:17,receipt:'',minimal:true}
+  assert.equal(rows(17)[0].value,1)
+  use.roll = {...use.roll,minimal:undefined,choice:'No Effort'}
+  assert.equal(rows(3)[0].fdos,0)
+  assert.equal(rows(3)[0].failed,false)
+  use.roll = {...use.roll,degrees:-17,choice:'Overextended Effort'}
+  assert.equal(rows(12)[0].failed,true)
+  assert.equal(rows(12)[0].value,0)
+  delete use.roll
   use.combat!.unreducable = true
   assert.equal(rows(12)[0].value, 12)
 })

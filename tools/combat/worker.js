@@ -1,3 +1,4 @@
+import { isEnemy } from '../../packages/core/src/domain/sheet-type.ts'
 import { encounterCode, codeHint } from '../../apps/companion/src/shared/encounter-code.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { applyCommand, membership, publicView } from '../../apps/companion/src/shared/model.ts'
@@ -28,8 +29,20 @@ export class CombatRoom extends DurableObject {
   webSocketMessage(socket) { socket.close(1008, 'Submit commands through the encounter API.') }
   webSocketClose(socket) { socket.close(1000) }
   webSocketError(socket) { socket.close(1011) }
+  deliveries(room, actors) {
+    return actors.flatMap(actor=>{
+      const sourceId=room.sources?.[actor.id]
+      if(!sourceId || isEnemy(actor.sheet?.sheetType))return []
+      const {id,name,revision,createdAt,updatedAt,sheet,play,sourceRevision,sourceUpdated}=actor
+      return [{instance:room.instance??'',seat:room.owners[id],
+        record:{id,name,revision,createdAt,updatedAt,sheet,play,sourceId,sourceRevision,sourceUpdated}}]
+    })
+  }
+  pickup(instance,key,ack){
+    return Response.json(this.records.pickup(instance??'',key,ack,Date.now()))
+  }
   finish() {
-    this.records.clear()
+    this.records.clear(this.deliveries(this.room,this.room.actors))
     this.room = null
     for (const socket of this.ctx.getWebSockets()) {
       try { socket.close(4004, 'Encounter ended') } catch { /* already disconnected */ }
@@ -42,7 +55,7 @@ export class CombatRoom extends DurableObject {
     const now = Date.now()
     this.records.commit({put:[...parts],remove:[]}, now)
     this.room = room
-    await this.ctx.storage.setAlarm(now + lifetime)
+    await this.ctx.storage.setAlarm(Math.min(this.records.expire(now)??Infinity,now + lifetime))
     return publicView(room, key)
   }
   async accessCode(code, key, create) {
@@ -85,7 +98,8 @@ export class CombatRoom extends DurableObject {
       changes.put = changes.put.filter(([k]) => k !== 'turn')
       changes.put.push(['turn', {round:room.round, turn:room.turn, revision:room.revision}])
       const put = membershipChanged ? [...changes.put, ['private', privatePart(room)]] : changes.put
-      this.records.commit({put,remove:changes.remove}, Date.now())
+      const deliveries=command.type==='remove'?this.deliveries(previous,previous.actors.filter(a=>a.id===command.id)):[]
+      this.records.commit({put,remove:changes.remove}, Date.now(),deliveries)
       this.room = room
     } catch (e) { return reject(e.message || 'Invalid encounter change.') }
     const patch = seat => ({...changes, revision:room.revision,
@@ -99,10 +113,11 @@ export class CombatRoom extends DurableObject {
     return Response.json(wantsChanges ? patch(key) : publicView(room,key))
   }
   async alarm() {
-    if (!this.room) return
-    const due = (this.records.lastChange() ?? 0) + lifetime
-    if (due > Date.now()) await this.ctx.storage.setAlarm(due)
-    else this.finish()
+    const now=Date.now()
+    const due=this.room?(this.records.lastChange()??0)+lifetime:Infinity
+    if(due<=now)this.finish()
+    const next=Math.min(this.room?due:Infinity,this.records.expire(now)??Infinity)
+    if(Number.isFinite(next))await this.ctx.storage.setAlarm(next)
   }
 }
 
@@ -130,6 +145,12 @@ async function route(request, env) {
   if (create) {
     const response = await room.handle(key, 'create')
     return Response.json({id, view: await response.json()}, {status: response.status})
+  }
+  if (url.searchParams.has('returns')) {
+    const ack=url.searchParams.get('ack')
+    if (request.method==='GET' && !ack)return room.pickup(instance,key,null)
+    if (request.method==='POST' && uuid.test(ack??''))return room.pickup(instance,key,ack)
+    return reject('Invalid return request.')
   }
   if (request.method === 'GET') return room.handle(key, 'GET', Number(url.searchParams.get('since')), undefined, false, instance)
   if (request.method !== 'POST') return reject('Unsupported request.', 405)

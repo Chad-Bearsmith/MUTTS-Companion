@@ -1,4 +1,6 @@
-import {initiativeChange,type InitiativeEntry} from '../shared/model'
+import {saveReturns} from './combat-return'
+import {reconcileRecipients} from './reconcile-recipients'
+import {advanceTurn,nextRound,removeTurn,recheckOrder,initiativeChange,type InitiativeEntry} from '../shared/model'
 import {applyPlayChange} from './characters'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
@@ -8,16 +10,19 @@ import { emptySheet } from '@mutts/core/domain/sheet'
 import { combatPlay } from '../library/combat-copy'
 import { refreshOfficialRules } from '../library/current-rules'
 import { resolveCorePlay } from '../library/core'
-import { characterStore, combatStore, zoneStore, transact, transactStores } from './database'
+import { characterStore, combatStore, zoneStore, transferStore, transactStores } from './database'
 import {zonePlay} from '../library/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
 export interface CombatParticipant extends Character {
   initiative?:number;surprise?:boolean;tie?:number
+  current?:boolean
   round?: number
   position?:number
   sourceId: string
+  sourceRevision?:number
+  sourceUpdated?:string
   number?: number
 }
 
@@ -55,7 +60,7 @@ export function addToCombat(source: Character, count: number) {
         const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id, round: existing.result[0]?.round ?? 1,
+          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
             sheet, play }
           store.add(copy)
@@ -66,38 +71,66 @@ export function addToCombat(source: Character, count: number) {
   })
 }
 
-export function nextLocalRound(expected: number) {
-  return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
-    const request = store.getAll()
-    request.onsuccess = () => {
+export function localOrder(rows:CombatParticipant[],zones:EnvironmentalZone[]=[]){
+  const sorted=[...rows].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))
+  return {
+    round:rows[0]?.round??1,
+    turn:rows.find(a=>a.current)?.id??null,
+    actors:sorted.map((a,i)=>({...a,play:zones.length?zonePlay(a.play,zones,a.position):a.play,
+      initiative:a.initiative??0,tie:a.tie??i,surprise:a.surprise??false})),
+  }
+}
+
+function writeTurns(store:IDBObjectStore,rows:CombatParticipant[],order:ReturnType<typeof localOrder>){
+  for(const row of rows){
+    const current=order.turn===row.id
+    if(Boolean(row.current)!==current||row.round!==order.round)
+      store.put({...row,current,round:order.round,revision:row.revision+1})
+  }
+}
+
+export function advanceLocal(expected:CombatParticipant[],skip=false) {
+  return transactStores<void>([combatStore,zoneStore], 'readwrite', (tx, done, abort) => {
+    const store=tx.objectStore(combatStore)
+    const request = store.getAll(), zones=tx.objectStore(zoneStore).getAll()
+    zones.onsuccess = () => {
       const rows: CombatParticipant[] = request.result
-      if (rows.some(row => (row.round ?? 1) !== expected)) {
-        abort(new CharacterChangedError('The round changed. Review the tracker.'))
-        return
-      }
-      for (const row of rows) store.put({ ...row, round: expected + 1, revision: row.revision + 1 })
+      if(!rows.length||rows.length!==expected.length||rows.some(r=>expected.find(e=>e.id===r.id)?.revision!==r.revision))
+        return abort(new CharacterChangedError('The turn changed. Review the tracker.'))
+      const order=localOrder(rows,zones.result)
+      if(skip)nextRound(order)
+      else advanceTurn(order)
+      writeTurns(store,rows,order)
       done()
     }
   })
 }
 
 export function removeFromCombat(row: CombatParticipant) {
-  return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
-    const read = store.get(row.id)
-    read.onsuccess = () => {
-      if (read.result && read.result.revision !== row.revision) {
+  return transactStores<Character[]>([combatStore, characterStore, transferStore,zoneStore], 'readwrite', (tx, done, abort) => {
+    const store=tx.objectStore(combatStore)
+    const read = store.getAll(), zones=tx.objectStore(zoneStore).getAll()
+    zones.onsuccess = () => {
+      const rows=read.result as CombatParticipant[]
+      const saved=rows.find(a=>a.id===row.id)
+      if (!saved || saved.revision !== row.revision) {
         abort(new CharacterChangedError(row.name + ' changed. Review its combat sheet before removing it.'))
         return
       }
+      const order=localOrder(rows,zones.result)
+      removeTurn(order,row.id)
+      writeTurns(store,rows.filter(a=>a.id!==row.id),order)
       store.delete(row.id)
-      done()
+      reconcileRecipients(tx)
+      saveReturns(tx,isEnemy(saved.sheet?.sheetType)?[]:[saved],done,abort)
     }
   })
 }
 
 // Read the stored copies so projected Environmental effects never get persisted.
 export function cleanupParticipants(expected:CombatParticipant[]){
-  return transact<void>(combatStore,'readwrite',(store,done,abort)=>{
+  return transactStores<void>([combatStore,zoneStore],'readwrite',(tx,done,abort)=>{
+    const store=tx.objectStore(combatStore)
     const read=store.getAll()
     read.onsuccess=()=>{
       const stored=read.result as CombatParticipant[]
@@ -110,13 +143,14 @@ export function cleanupParticipants(expected:CombatParticipant[]){
         const state=resolveCorePlay(row.play??emptyPlay(),row.sheet)
         store.put({...row,revision:row.revision+1,play:cleanupPlay(state,row.sheet,false)})
       }
+      reconcileRecipients(tx)
       done()
     }
   })
 }
 
 export function endCombat(expected: CombatParticipant[], zones:EnvironmentalZone[]=[]) {
-  return transactStores<void>([combatStore,zoneStore], 'readwrite', (tx, done, abort) => {
+  return transactStores<Character[]>([combatStore,zoneStore,characterStore,transferStore], 'readwrite', (tx, done, abort) => {
     const store=tx.objectStore(combatStore), saved=tx.objectStore(zoneStore)
     const all=saved.getAll()
     all.onsuccess=()=>{
@@ -131,8 +165,8 @@ export function endCombat(expected: CombatParticipant[], zones:EnvironmentalZone
         abort(new CharacterChangedError('The encounter changed. Review the current participants before ending combat.'))
         return
       }
-      store.clear()
-      done()
+      const characters=(read.result as CombatParticipant[]).filter(row=>!isEnemy(row.sheet?.sheetType))
+      saveReturns(tx,characters,records=>{store.clear();done(records)},abort)
     }
   })
 }
@@ -151,16 +185,20 @@ export function saveInitiative(rows:CombatParticipant[],entries:InitiativeEntry[
   zones.onsuccess=()=>{
    try{
     if(actors.result.length!==entries.length)throw new CharacterChangedError('Review the current Initiative order.')
-    for(const saved of actors.result as CombatParticipant[]){
+    const revised:CombatParticipant[]=[]
+   for(const saved of actors.result as CombatParticipant[]){
      const entry=entries.find(e=>e.id===saved.id)
      if(!entry||saved.revision!==rows.find(r=>r.id===saved.id)?.revision)throw new CharacterChangedError('Review the current Initiative order.')
      const actor=refreshOfficialRules(saved)
      const change=initiativeChange(actor,entry)
      const play=change?zonePlay(applyPlayChange(zonePlay(actor.play,zones.result,saved.position),actor.sheet??emptySheet(),change,true),[]):actor.play
-     store.put({...saved,play,initiative:entry.initiative,surprise:entry.surprise,tie:entry.tie,revision:saved.revision+1,updatedAt:new Date().toISOString()})
-    }
-    done()
-   }catch(e){abort(e instanceof Error?e:new Error('Could not save Initiative.'))}
+     revised.push({...saved,play,initiative:entry.initiative,surprise:entry.surprise,tie:entry.tie,revision:saved.revision+1,updatedAt:new Date().toISOString()})
+   }
+   const order=localOrder(revised,zones.result)
+   recheckOrder(order)
+   for(const row of revised)store.put({...row,current:order.turn===row.id,round:order.round})
+   done()
+  }catch(e){abort(e instanceof Error?e:new Error('Could not save Initiative.'))}
   }
  })
 }

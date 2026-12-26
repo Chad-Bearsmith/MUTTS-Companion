@@ -152,3 +152,10 @@ export function subscribeRoom(id: string, listener: Subscription) {
     window.removeEventListener('offline', offline)
   }
 }
+
+export function fetchReturns(room:string){
+  return request<import('../storage/combat-return').CombatReturn[]>('/'+room+'?returns=1',false)
+}
+export function confirmReturn(room:string,actor:string){
+  return request('/'+room+'?returns=1&ack='+encodeURIComponent(actor),true)
+}

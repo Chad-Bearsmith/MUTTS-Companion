@@ -1,9 +1,10 @@
+import {reconcileRecipients} from './reconcile-recipients'
 import { activate, type ActivationChoice } from '@mutts/core/library/activation'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { applyPlayChange } from './characters'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import type { EnvironmentalZone } from '../library/environment'
-import { zoneStore, combatStore, transact } from './database'
+import { zoneStore, combatStore, transact, transactStores } from './database'
 import type { CombatParticipant } from './combat'
 
 export function listZones(): Promise<EnvironmentalZone[]> {
@@ -13,7 +14,8 @@ export function listZones(): Promise<EnvironmentalZone[]> {
   })
 }
 export function saveZone(zone: EnvironmentalZone) {
-  return transact<void>(zoneStore, 'readwrite', (store, done, abort) => {
+  return transactStores<void>([zoneStore,combatStore], 'readwrite', (tx, done, abort) => {
+    const store=tx.objectStore(zoneStore)
     const r = store.get(zone.id)
     r.onsuccess = () => {
       if ((r.result?.revision ?? 0) !== zone.revision)
@@ -22,6 +24,7 @@ export function saveZone(zone: EnvironmentalZone) {
       if (zone.effects.some(e => !e.catalog || !allowedInZone(e.catalog.definitionId)))
         return abort(new Error('Choose conditions that can be applied by an Environmental Zone.'))
       store.put({ ...zone, name: zone.name.trim(), revision: zone.revision + 1 })
+      reconcileRecipients(tx)
       done()
     }
   })
@@ -44,13 +47,15 @@ export function positionParticipant(row: CombatParticipant, position: number | u
 }
 
 export function changeZone(zone: EnvironmentalZone, action: 'duplicate' | 'delete') {
-  return transact<EnvironmentalZone | undefined>(zoneStore, 'readwrite', (store, done, abort) => {
+  return transactStores<EnvironmentalZone | undefined>([zoneStore,combatStore], 'readwrite', (tx, done, abort) => {
+    const store=tx.objectStore(zoneStore)
     const read = store.get(zone.id)
     read.onsuccess = () => {
       const current: EnvironmentalZone | undefined = read.result
       if (!current || current.revision !== zone.revision) return abort(new Error('This zone changed. Review its current sheet and try again.'))
       if (action === 'delete') {
         store.delete(current.id)
+        reconcileRecipients(tx)
         done(undefined)
       } else {
         const copy = {...current, id:crypto.randomUUID(), name:current.name + ' (copy)', active:false, revision:1}

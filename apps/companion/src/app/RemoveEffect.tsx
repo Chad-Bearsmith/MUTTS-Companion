@@ -24,7 +24,6 @@ export function RemoveEffect({
   onChange,
   commit,
   onDone,
-  onLater,
   busy,
 }: {
   drafts:Record<string,string>
@@ -39,7 +38,6 @@ export function RemoveEffect({
   onChange: ChangePlay
   commit: (fn: () => Promise<void>) => Promise<void>
   onDone: (finished: boolean) => void
-  onLater: () => void
   busy: boolean
 }) {
   const shared = useContext(SharedCombat)
@@ -150,9 +148,6 @@ export function RemoveEffect({
           <button className="primary-button" disabled={busy} onClick={delay.deferred && !choosing ? () => setChoosing(true) : release}>
             {delay.deferred && choosing ? 'Confirm Selections' : 'Resolve Delay'}
           </button>
-          <button className="secondary-button" onClick={onLater}>
-            Resolve Later
-          </button>
         </div>
       </>
     )
@@ -175,12 +170,10 @@ export function RemoveEffect({
             (g) => g.key === group.key,
           )?.magnitude ?? 0)
         : 0
-    function confirm(table = false) {
+    function confirm() {
       void commit(async () => {
-        if (!table && (!target || !valid || !group)) return
-        const line = table
-          ? 'Handled at Table'
-          : target!.name +
+        if (!target || !valid || !group) return
+        const line = target!.name +
             ' · ' +
             group!.name +
             ' · Final DoS ' +
@@ -190,7 +183,7 @@ export function RemoveEffect({
             group!.magnitude +
             ' → ' +
             after
-        const next = removalReceipt(use, target?.key ?? '', table, line, group?.key)
+        const next = removalReceipt(use, target?.key ?? '', false, line, group?.key)
         if (shared) {
           await shared.send({
             type: 'resolve-removal',
@@ -200,7 +193,7 @@ export function RemoveEffect({
             target: target?.key ?? '',
             group: group?.key ?? '',
             fdos: valid ? fdos : 0,
-            table,
+            table:false,
           })
           setDos('')
           choose('')
@@ -214,13 +207,13 @@ export function RemoveEffect({
             effects: reduceSources(s.effects, group!.key, amount, protectedIds),
           }))
         let external: CombatPlayChange | undefined
-        if (!table && zone)
+        if (zone)
           external = {
             id: zone.id,
             revision: zone.revision,
             zoneReduction: { source: group!.entries[0].id, amount },
           }
-        if (!table && person && person.sheet.id !== actor)
+        if (person && person.sheet.id !== actor)
           external = {
             id: person.sheet.id,
             owner: person.owner?.id,
@@ -229,7 +222,7 @@ export function RemoveEffect({
           }
         await onChange(
           (p) =>
-            editEntity(!table && person && !external ? apply(p) : p, owner, (s) => {
+            editEntity(person && !external ? apply(p) : p, owner, (s) => {
               const paid = s.skillUses?.find((u) => u.id === use.id && u.useId===use.useId)
               if (JSON.stringify(paid?.removal) !== JSON.stringify(rule))
                 throw new Error('This Remove use has already changed.')
@@ -280,7 +273,7 @@ export function RemoveEffect({
                 const id = JSON.stringify([t, r.group])
                 const value = adjustedDos(drafts.base??'',drafts,t)
                 const result = proposal(t, r.group, value, true)
-                const fail = result.valid && result.fdos < 0
+                const fail = result.valid && (result.fdos < 0 || drafts.critical==='failure')
                 return (
                   <div key={id} className="removal-row">
                     <div>
@@ -310,14 +303,6 @@ export function RemoveEffect({
             </section>
           )
         })}
-        </div>
-        <div className="condition-actions">
-          <button className="secondary-button" onClick={onLater}>
-            Resolve Later
-          </button>
-          <button className="secondary-button" disabled={busy} onClick={() => confirm(true)}>
-            Handled at Table
-          </button>
         </div>
       </>
     )
@@ -367,12 +352,6 @@ export function RemoveEffect({
       <div className="condition-actions">
         <button className="primary-button" disabled={!valid || busy} onClick={() => confirm()}>
           {fdos < 0 ? 'Confirm Failure' : 'Apply Reduction'}
-        </button>
-        <button className="secondary-button" onClick={onLater}>
-          Resolve Later
-        </button>
-        <button className="secondary-button" disabled={busy} onClick={() => confirm(true)}>
-          Handled at Table
         </button>
       </div>
     </>

@@ -1,3 +1,4 @@
+import {reconcileRecipients} from './reconcile-recipients.ts'
 import { refreshOfficialRules } from '../library/current-rules.ts'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
 import type { Character } from '@mutts/core/domain/character'
@@ -206,7 +207,8 @@ export function savePlay(
   storeName: typeof characterStore | typeof combatStore = characterStore,
   recipient?: CombatPlayChange,
 ): Promise<Character> {
-  const stores:string[] = recipient && storeName !== combatStore ? [storeName, combatStore] : [storeName]
+  if(recipient && storeName!==combatStore)throw new Error('Open the combat sheet to affect encounter participants.')
+  const stores:string[] = [storeName]
   const withZones=storeName===combatStore||!!recipient
   if(withZones)stores.push(zoneStore)
   return transactStores(stores, 'readwrite', (tx, done, abort) => {
@@ -235,18 +237,22 @@ export function savePlay(
         }
       }
     }
-    // The recipient effect and the sender receipt must commit together, including across stores.
+    function finish(saved:Character){
+      if(storeName===combatStore)reconcileRecipients(tx)
+      done(saved)
+    }
+    // The recipient effect and the sender receipt must commit together.
     write(tx.objectStore(storeName), id, owner, expectedRevision, change, saved => {
-      if (!recipient) return done(saved)
+      if (!recipient) return finish(saved)
       if ('zoneReduction' in recipient) {
         const zone=(zones!.result as EnvironmentalZone[]).find(z=>z.id===recipient.id)
         const {source,amount}=recipient.zoneReduction
         if(!zone?.active||!zone.interactible||zone.revision!==recipient.revision||!zone.effects.some(e=>e.id===source)||!Number.isSafeInteger(amount)||amount<0)return abort(new Error('Zone changed. Review the current Magnitude.'))
         if(amount)tx.objectStore(zoneStore).put({...zone,revision:zone.revision+1,effects:zone.effects.map(e=>e.id===source?{...e,current:e.current-amount}:e).filter(e=>e.current>0)})
-        return done(saved)
+        return finish(saved)
       }
       if (storeName === combatStore && id === recipient.id) return abort(new Error('Apply same-sheet effects in one update.'))
-      write(tx.objectStore(combatStore), recipient.id, recipient.owner, recipient.revision, recipient.change, () => done(saved))
+      write(tx.objectStore(combatStore), recipient.id, recipient.owner, recipient.revision, recipient.change, () => finish(saved))
     })
   })
 }

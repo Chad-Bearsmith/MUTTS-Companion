@@ -1,7 +1,8 @@
+import {playNotice} from './PlayNotice'
 import { Dice } from './RollFields'
 import { emptyPlay } from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
-import { evaluateRoll, initiativeScore, marks, type RollEntry } from '../library/rolls'
+import { evaluateRoll, initiativeScore, marks, recordRoll, type RollEntry } from '../library/rolls'
 import { ordered, stamina, type InitiativeEntry } from '../shared/model'
 import { useState } from 'react'
 type Actor = Character & { initiative: number; surprise: boolean; tie: number }
@@ -49,6 +50,10 @@ export function InitiativeForm({
               tie: Number(data.get('tie-' + a.id)),
             })),
           })
+          if(!manual)playNotice('Initiative Saved',...rows.map(a=>{
+            const receipt=a.sheet&&recordRoll(a.play??emptyPlay(),a.sheet,a.roll,'Stamina').receipt
+            return receipt&&a.name+' · '+receipt
+          }))
           cancel()
         } catch {
           /* shown at room level */

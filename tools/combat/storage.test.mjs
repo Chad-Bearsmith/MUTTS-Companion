@@ -84,3 +84,22 @@ test('host Character sources survive storage without entering public roster chan
   records.commit({put:[...sections],remove:[]},1000)
   assert.deepEqual(records.load(),room)
 })
+
+test('combat returns are private to a seat and instance until acknowledged or expired', () => {
+  const db = database()
+  const records = new EncounterStorage(db)
+  const record = {id:'a', sheet:{art:'X'.repeat(300001)}}
+  records.enqueue([{instance:'first',seat:'owner',record}],100)
+  const resumed = new EncounterStorage(db)
+  assert.deepEqual(resumed.pickup('second','owner',null,101),[])
+  assert.deepEqual(resumed.pickup('first','visitor',null,101),[])
+  resumed.pickup('first','visitor','a',101)
+  assert.deepEqual(resumed.pickup('first','owner',null,101),[record])
+  resumed.pickup('first','owner','a',102)
+  assert.deepEqual(resumed.pickup('first','owner',null,103),[])
+  resumed.enqueue([{instance:'second',seat:'owner',record}],200)
+  const due = 200 + 7 * 86400000
+  assert.equal(resumed.expire(due-1),due)
+  assert.deepEqual(resumed.pickup('second','owner',null,due),[])
+  assert.equal(resumed.expire(due),null)
+})

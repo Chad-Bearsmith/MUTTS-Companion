@@ -75,15 +75,50 @@ export class EncounterStorage {
     if (now !== null && size > maxBytes && size > this.size) throw new Error('Encounter storage is full. Use smaller portraits or fewer combatants.')
     return size
   }
-  commit(change, now) {
+  // Owner-only delivery survives disconnects and code reuse. These rows never
+  // enter public encounter parts. Chunk large sheets just like live sections.
+  enqueue(deliveries, now) {
+    if (!deliveries.length) return
+    this.sql.exec('CREATE TABLE IF NOT EXISTS returns_pending (instance TEXT, seat TEXT, actor TEXT, n INTEGER, body TEXT, expires INTEGER, PRIMARY KEY(instance,seat,actor,n)) WITHOUT ROWID')
+    for (const {instance, seat, record} of deliveries) {
+      for (const [i,body] of chunks(record).entries()) {
+        this.sql.exec('INSERT INTO returns_pending VALUES(?,?,?,?,?,?)',instance,seat,record.id,i,body,now+7*86400000)
+      }
+    }
+  }
+  hasReturns() {
+    return !!this.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='returns_pending'").toArray().length
+  }
+  pickup(instance, seat, ack, now) {
+    if (!this.hasReturns()) return []
+    if (ack) {
+      this.sql.exec('DELETE FROM returns_pending WHERE instance=? AND seat=? AND actor=?',instance,seat,ack)
+      return []
+    }
+    const results=new Map()
+    for(const row of this.sql.exec('SELECT actor,body FROM returns_pending WHERE instance=? AND seat=? AND expires>? ORDER BY actor,n',instance,seat,now)){
+      results.set(row.actor,(results.get(row.actor)??'')+row.body)
+    }
+    return Array.from(results.values(),value=>JSON.parse(value))
+  }
+  expire(now) {
+    if(!this.hasReturns())return null
+    this.sql.exec('DELETE FROM returns_pending WHERE expires<=?',now)
+    return this.sql.exec('SELECT min(expires) AS due FROM returns_pending').one().due
+  }
+  commit(change, now, deliveries=[]) {
     this.size = this.storage.transactionSync(() => {
       if (!this.size) this.createTable()
+      this.enqueue(deliveries,now)
       return this.write(change, now)
     })
   }
   lastChange() { return this.sql.exec("SELECT touched FROM sections WHERE name='turn' AND n=0").toArray()[0]?.touched }
-  clear() {
-    this.sql.exec('DELETE FROM sections')
+  clear(deliveries=[], now=Date.now()) {
+    this.storage.transactionSync(()=>{
+      this.enqueue(deliveries,now)
+      this.sql.exec('DELETE FROM sections')
+    })
     this.size = 0
   }
 }

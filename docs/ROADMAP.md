@@ -4,6 +4,14 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.183] and Foundry 0.15.209
+
+The approved recipient review removes redundant Resolve Later and No Effect buttons. Closing the dialog leaves the payment pending. Companion records table declarations and unavailable selections automatically. Foundry retains resolved summaries. The packaged system was exercised in a disposable Foundry v14 Build 371 world with two targets, individual confirmations, invalid adjustments and Apply All Effects.
+
+Companion uses the hosted Initiative and turn controls in local combat so both trackers follow the same Deployment, Surprise and regular turn order. A participating Character opens its combat sheet to prevent editing the wrong copy. Character progress returns to the library after scene cleanup, with a separate recovery copy when the source has changed. Enemy templates remain reusable. The Combat Worker holds offline returns for up to seven days. See the [current behavior](SPECIFICATION.md) and [shared combat storage notes](../tools/combat/README.md).
+
+Regression checks covered 32 Chromium scenarios on desktop and simulated phone widths, including 320 px local turn controls, offline reloads, backup fixtures, update protection, recipient drafts, two seats and a disconnected owner returning after encounter cleanup. A physical phone was not part of this pass.
+
 ## Companion progress at the migration baseline
 
 | Area | Implemented | Remaining work |
@@ -21,7 +29,7 @@ The remaining UI review covered 14 Companion items and four Foundry items. The s
 
 - Companion editors show a pencil for identity fields. Tag Cost opens its breakdown next to the approval control. Flaws use the same picker for Flaw and Bane Tags, with Replace Bane. Narrow rows keep category labels intact.
 - Skill Stunting and Choose Targets open separate prompts. The paid use stores a payment summary and physical Roll Mode. Effect rows can be confirmed individually. The last confirmation applies the effects together using the same pre-effect values.
-- The local Combat Tracker can clean up selected combat copies without ending the encounter. Ending the whole encounter still discards all temporary copies. End Session shows a Skill Improvement receipt. Rest and Go Without Rest use collapsible rows. Apply Bane and Apply Boon group Description and Application Details separately.
+- The local Combat Tracker can clean up selected combat copies without ending the encounter. Ending the whole encounter returns Character progress and discards temporary copies. End Session shows a Skill Improvement receipt. Rest and Go Without Rest use collapsible rows. Apply Bane and Apply Boon group Description and Application Details separately.
 - Foundry shows plain Flaw Tag names, marks unavailable duplicates Added, and recalculates visible group counts while filtering.
 
 ## Companion v.166 and Foundry 0.15.194

@@ -75,7 +75,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
-    ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
+    ...(!removal && !combat?.remaining.length && (combat || !options.length) && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   if(removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let spent=spendPlan(play,owner,plan)
   if(roll){
@@ -83,6 +83,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     const {raw,die,degrees,choice}=r
     if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'))throw new Error('Review the Critical outcome and payment.')
     const extra=choice==='Overextended Effort'
+    if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
     if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
     const saved=recordRoll(spent,roll.sheet,r,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined)
     spent=saved.play

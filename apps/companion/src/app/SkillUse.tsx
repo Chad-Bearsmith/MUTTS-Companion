@@ -1,3 +1,6 @@
+import {playNotice} from './PlayNotice'
+import {useRollDraft} from './roll-draft'
+import {settleUnavailable} from '../library/pending-resolution'
 import {Dice} from './RollFields'
 import {evaluateRoll,recordRoll,marks} from '../library/rolls'
 import { ignoreSummary, skillAvailability } from '@mutts/core/library/skill-availability'
@@ -92,9 +95,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [selectedUse,selectUse]=useState('')
   const [listing,list]=useState(false)
   const [fromList,setFromList]=useState(false)
-  const [allDrafts,saveDrafts]=useState<Record<string,Record<string,string>>>({})
+  const [allDrafts,saveDrafts]=useRollDraft<Record<string,Record<string,string>>>([character.id,owner?.id,printed.id].join('.'),{})
 
-  const setFdosDrafts=(next:Record<string,string>)=>saveDrafts(previous=>({...previous,[selectedUse]:next}))
+  const setFdosDrafts=(next:Record<string,string>)=>saveDrafts({...allDrafts,[selectedUse]:next})
   const capacity=targetLimit(skill)
   const [declared, setDeclared] = useState<string[]>([])
   const [picks,setPicks]=useState<Picks>([])
@@ -211,8 +214,17 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   }
   function start() {
     void commit(async () => {
-      const rows: Character[] = shared ? shared.view.actors : await listCombat()
-      if(!shared)setZones(await listZones())
+      const rows: Character[] = shared ? shared.view.actors : inTracker ? await listCombat() : []
+      const availableZones=shared?.view.zones??(inTracker && !shared?await listZones():[])
+      let hasPending=uses.length>0
+      if(!shared){
+        setZones(availableZones)
+        const cleaned=settleUnavailable(play,[character,...rows],availableZones)
+        if(cleaned!==play){
+          await onChange(()=>cleaned,character.revision)
+          hasPending=!!entityPlay(cleaned,owner?.id).skillUses?.some(u=>u.id===skill.id&&!u.result)
+        }
+      }
       setDie('');pickCritical('');setChoosing(false);setDifficulty(0);setContext('ordinary');setRollMode('Ordinary')
       setPicks([]);setDelay(false);setWhen('');setLater(false)
       setDraft(fresh());setExpanded(false);setDamageId('')
@@ -225,7 +237,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setBinding('')
       setOption('')
       setRecipient('')
-      if(uses.length){setOpen(false);list(true)}else setOpen(true)
+      if(hasPending){setOpen(false);list(true)}else setOpen(true)
     })
   }
   function pay() {
@@ -240,12 +252,19 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id))
       if(shared)await shared.send({type:'combat-pay',entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll),character.revision)
-      if(!waiting&&!prepared.combat?.remaining.length)setOpen(false);else selectUse(useId)
+      if(!waiting&&!prepared.combat?.remaining.length){
+        playNotice(printed.name,resultRoll.tag,Math.abs(degrees)+(degrees<0?' DoF':' DoS'),choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
+        setOpen(false)
+      }else selectUse(useId)
     })
   }
   function finishExpertise(){
     void commit(async()=>{
-      await onChange(current=>recordRoll(current,sheet,resultRoll,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined).play,character.revision)
+      await onChange(current=>{
+        const paid=choice==='Overextended Effort'?editEntity(current,plan.poolId,s=>({...s,ap:s.ap===null?null:Math.max(0,s.ap-1)})):current
+        return recordRoll(paid,sheet,resultRoll,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined).play
+      },character.revision)
+      playNotice(skill.name,resultRoll.tag,choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
       setOpen(false)
     })
   }
@@ -259,7 +278,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         const {apply,acknowledge}=resolveUse(paid,recipient,selfKey,input)
         const external=apply&&recipient&&recipient.sheet.id!==character.id?{id:recipient.sheet.id,owner:recipient.owner?.id,revision:recipient.sheet.revision,change:apply}:undefined
         await onChange(p=>acknowledge(apply&&!external?apply(p):p,owner?.id),character.revision,external)
-        setEnemies(alphabetical(await listCombat(),row=>row.name))
+        if(inTracker)setEnemies(alphabetical(await listCombat(),row=>row.name))
       }
       if(paid.combat!.remaining.length===1)setOpen(false)
     })
@@ -317,7 +336,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       <small>{[pending.rollMode,pending.combat?.total!=null?'Skill Total '+pending.combat.total:'',pending.combat?.damage].filter(Boolean).join(' · ')}</small></div>}
     {pending?.roll&&<div className="roll-receipt"><div className="roll-pair"><b>D100 {pending.roll.raw}{pending.roll.raw!==pending.roll.die?' → '+pending.roll.die:''}</b><b>{Math.abs(pending.roll.degrees)} {pending.roll.degrees<0?'DoF':'DoS'}</b></div>
       {pending.roll.choice&&<small>{pending.roll.choice}</small>}{pending.roll.receipt&&<small className="good">✓ {pending.roll.receipt}</small>}</div>}
-    {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:pending?.removal ? <RemoveEffect key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onLater={()=>setOpen(false)} onDone={finished=>{if(finished)setOpen(false);else if(!shared)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+    {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:pending?.removal ? <RemoveEffect key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -329,8 +348,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           <option value="">Choose…</option>{targets.map(t => <option key={t.id} value={t.id}>{t.label} · {t.detail}</option>)}</select></label>)}
       {!table && needsVariable && <label>Variable X<input value={binding} onChange={e => setBinding(e.target.value)} /></label>}
       {!table && <label>Magnitude<input type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value)} /></label>}
-      <div className="condition-actions">{button(table ? 'Handled at Table' : 'Apply ' + option.kind, () => finish(table ? 'table' : 'apply'), true, !table && !valid)}
-        {button('Resolve Later', () => setOpen(false))}{button('No Effect', () => finish('miss'))}</div>
+      <div className="condition-actions">{button(table ? 'Confirm' : 'Apply ' + option.kind, () => finish(table ? 'table' : 'apply'), true, !table && !valid)}
+        </div>
     </> : <>
       <div className="tag-chips"><small className="function-tag">{skill.function}</small>
         {skill.tags.map(t=><small key={t.id} className={draft.tags.includes(t)?'stunted':''}>{tagDisplayName(t)}</small>)}</div>
@@ -343,7 +362,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           <option>Ordinary</option><option>Advantage</option><option>Disadvantage</option>
         </select></label>
       </div>
-      <PlayNumber label="Difficulty Modifier" value={difficulty} min={-Number.MAX_SAFE_INTEGER} onChange={v=>{setDifficulty(v);chooseCritical('')}} onStep={delta=>{setDifficulty(difficulty+delta);chooseCritical('')}}/>
+      <PlayNumber wholeInput label="Difficulty Modifier" value={difficulty} min={-Number.MAX_SAFE_INTEGER} onChange={v=>{setDifficulty(v);chooseCritical('')}} onStep={delta=>{setDifficulty(difficulty+delta);chooseCritical('')}}/>
       {mayStunt(printed)&&total!==null&&<><div className="roll-pair"><b>Skill Stunting</b>{button('Choose Stunt Tags…',()=>{restoreStunt({draft,declared,picks,ignore:beforeIgnore});setExpanded(true)})}</div>
         {expanded&&<SheetDialog title="Skill Stunting" caption={skill.name} onClose={cancelStunt}><StuntPanel original={printed} draft={draft} base={rollTotal??total} change={next=>{
           remember(undefined);setDraft(next);setPicks([])
@@ -398,7 +417,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </div>
       <><Dice r={resultRoll} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
       {resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
-      {expertise?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
+      {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>
       <label>Payment<select disabled={choice==='No Effort'} value={payment} onChange={e => {
         const next = e.target.value

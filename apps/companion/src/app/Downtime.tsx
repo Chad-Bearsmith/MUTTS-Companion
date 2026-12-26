@@ -1,3 +1,4 @@
+import {playNotice} from './PlayNotice'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -102,6 +103,12 @@ export function Downtime({
           }, current),
         review.revision,
       )
+      if(review.rest)playNotice('Rest Complete',...review.rows.filter(row=>!row.skipped&&row.damage).map(row=>{
+        const r=restRoll(review.projected,row,entries,modifier)
+        const owner=sheet.skills.find(s=>s.id===row.id)
+        const receipt=recordRoll(review.projected,sheet,r,'Health',owner?.function==='Independent'?owner:undefined).receipt
+        return [row.name+' · Damage '+row.damage+' → '+entityPlay(result,row.id).damage,receipt].filter(Boolean).join(' · ')
+      }))
       dialog.current?.close()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save downtime.')
@@ -153,7 +160,7 @@ export function Downtime({
                 </button>
               </header>
               {review.rest ? (
-                difficulty(modifier, setModifier)
+                <><p>Fatigue clears before Health rolls. Enter each D100 as rolled.</p>{difficulty(modifier, setModifier)}</>
               ) : (
                 <p>Record one missed Interval of cumulative Static Fatigue.</p>
               )}

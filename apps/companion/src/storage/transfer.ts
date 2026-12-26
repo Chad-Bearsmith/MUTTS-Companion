@@ -64,7 +64,13 @@ export function saveTransfer(from: Holder, to: Holder, offer: Offer, combat: boo
             [a.result, b.result].some((row) => library.find((s) => s.id === row.id)?.revision !== row.revision)
           )
             throw new Error('The library changed. Review both saved sheets.')
-          done(mirror(saved, a.result, b.result, offer, parcel))
+          const originals=mirror(saved, a.result, b.result, offer, parcel)
+          for(const row of rows){
+            const updated=originals.find(s=>s.id===row.sourceId)
+            const before=row.id===from.id?first.result:second.result
+            if(updated&&updated.revision===before.sourceRevision+1)store.put({...row,sourceRevision:updated.revision,sourceUpdated:updated.updatedAt})
+          }
+          done(originals)
         } catch (error) {
           abort(error as Error)
         }
@@ -100,7 +106,12 @@ export function settleTransfer(event: Ticket) {
         try {
           if (a?.result?.revision !== from?.revision || b?.result?.revision !== to?.revision)
             throw new Error('Combat transfer completed. Your saved sheet changed and was left untouched.')
-          done(mirror(store, a?.result, b?.result, event, parcel))
+          const originals=mirror(store, a?.result, b?.result, event, parcel)
+          for(const row of originals){
+            const actor=row.id===from?.id?event.id:event.to
+            consent.put({sourceRevision:row.revision,sourceUpdated:row.updatedAt},'transfer/'+actor)
+          }
+          done(originals)
         } catch (e) {
           abort(e as Error)
         }
