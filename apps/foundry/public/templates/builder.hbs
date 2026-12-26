@@ -30,28 +30,7 @@
     <label data-approval hidden><input type="checkbox"> GM-Approved Negative Tag Cost</label>
     {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}
     <section data-tags></section>
-    {{#if investments}}
-    <div class="build-study" data-independent-build>
-      <section class="build-budget">
-        <div class="build-cap"><h3>Build Profile</h3></div>
-        <div class="build-pools">
-          <div><small>Subordinate Skills</small><div class="budget-figure"><strong>{{investments.skillBP}}</strong> BP invested</div></div>
-          <div><small>Flaw Points</small><div class="budget-figure"><strong>{{investments.flawPoints}}</strong> FP invested</div></div>
-          <div><small>Creation Flaw BP</small><div class="budget-figure">
-            <input class="budget-input" aria-label="Creation Flaw BP" data-creation-bp type="number" min="0" step="1" value="{{entry.entity.flawAllowance}}" placeholder="—"> BP
-          </div></div>
-        </div>
-      </section>
-      <section>
-        <div class="build-cap">
-          <h3>Skills and Flaws</h3>
-          {{#if editable}}<button type="button" data-add-subordinate="skill">Add Skill</button>
-          <button type="button" data-add-subordinate="flaw">Add Flaw</button>{{/if}}
-        </div>
-        <div data-subordinates></div>
-      </section>
-    </div>
-    {{/if}}
+    {{#if standalone}}<button type="button" data-edit-independent>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}
   </main>
   <footer>{{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}<span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
 </div>

@@ -40,7 +40,7 @@
   .builder-fallback {display:flex;gap:10px;align-items:center}
   .builder-fallback label {max-width:140px}
   [data-approval] {display:flex;align-items:center;padding:6px}
-  [data-tags],[data-independent-build]:not(:empty) {border:0;margin:13px 0 0;padding:0}
+  [data-tags] {border:0;margin:13px 0 0;padding:0}
   .builder-section-heading,footer {justify-content:space-between}
   .builder-section-heading {margin-bottom:8px}
   h3 {font:650 17px/1.25 system-ui !important}
@@ -71,11 +71,7 @@
   .builder-option p,.builder-tag-fields p {font-size:13px;margin:2px 0}
   .builder-option>div {min-width:0;overflow-wrap:anywhere}
   .builder-option button {flex:none}
-  [data-independent-build] .build-cap {flex-wrap:wrap;justify-content:flex-start}
-  [data-independent-build] h3 {margin-right:auto}
-  [data-subordinates] .entry-name {min-width:0;overflow-wrap:anywhere;white-space:normal}
-  [data-subordinates] .mutts-tag-row {display:flex;flex-wrap:wrap;margin-top:3px}
-  [data-subordinates] b {white-space:nowrap}
+  [data-edit-independent] {margin-top:13px}
   footer {flex:none;background:var(--panel);padding:9px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
   footer [role=status] {margin-inline-end:auto}
   footer button {flex:none}

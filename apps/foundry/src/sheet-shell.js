@@ -4,12 +4,27 @@ import { icon } from './icons.js'
 const directory = 'systems/mutts/templates/'
 let partials
 
+function fitWindow({width,height}) {
+  return {width:Math.min(width,globalThis.innerWidth),
+    height:Math.min(height,Math.floor(globalThis.innerHeight*0.94))}
+}
+
 export function playWindow(options) {
-  return { ...options, position: {
-    width: Math.min(1100, globalThis.innerWidth),
-    height: Math.min(850, Math.floor(globalThis.innerHeight * 0.94)),
-    ...options.position,
-  } }
+  return {...options,position:{...fitWindow({width:1100,height:850}),...options.position}}
+}
+
+export function editorWindow(options) {
+  return {...options,position:{...fitWindow({width:660,height:640}),...options.position}}
+}
+
+// Switching between an Independent and its editor keeps the current window center.
+export function independentPosition(current,editing,saved) {
+  const {width,height}=saved ? fitWindow(saved) : (editing ? editorWindow({}) : playWindow({})).position
+  if(!current)return {width,height}
+  const left=Math.round(current.left+(current.width-width)/2)
+  const top=Math.round(current.top+(current.height-height)/2)
+  return {width,height,left:Math.max(0,Math.min(left,globalThis.innerWidth-width)),
+    top:Math.max(0,Math.min(top,globalThis.innerHeight-height))}
 }
 
 export function stat(id, name, base, total) {

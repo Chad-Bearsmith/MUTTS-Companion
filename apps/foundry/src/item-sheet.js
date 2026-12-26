@@ -1,5 +1,3 @@
-import { independentInvestments } from '@mutts/core/library/build-profile'
-import { icon } from './icons.js'
 import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
 import { builderExchange } from './item-exchange.js'
@@ -9,7 +7,7 @@ import { IdentityEditor } from './identity.js'
 import { skillWarnings, flawWarnings } from '@mutts/core/library/build-warnings'
 import {reviewBuild,buildValueLabel,validateBuildTags} from './build-review.js'
 import {skillInspection} from './stunting.js'
-import {alphabetical,tagLabels,tagChips} from './skill-tags.js'
+import {alphabetical,tagLabels} from './skill-tags.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { independentBuild, bindBuild } from './build-tab.js'
 import { rollProfile } from './chat-card.js'
@@ -23,8 +21,8 @@ import { skillCost, flawCost } from '@mutts/core/library/build-cost'
 import {spentSkill} from './spent-skill.js'
 import {transferDialog} from './reward-transfer.js'
 import {activeEntry,hasRule} from './declarations.js'
-import { entryCard, parentAPMeter, railView, skillList } from './sheet-model.js'
-import { playWindow, sheetElement, stat } from './sheet-shell.js'
+import { buildCard, entryCard, parentAPMeter, railView, skillList } from './sheet-model.js'
+import { editorWindow, independentPosition, playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
@@ -55,7 +53,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
   }
 
-  static DEFAULT_OPTIONS = { classes:['mutts-actor','mutts-item'],tag:'div',position:{width:660,height:480},window:{resizable:true} }
+  static DEFAULT_OPTIONS = { classes:['mutts-actor','mutts-item'],tag:'div',window:{resizable:true} }
   page = null
   original = null
   draft = null
@@ -65,6 +63,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   effectsScroll = 0
   queries = new Map()
   editRoot = false
+  standaloneBuild = false
 
   identityEditor = new IdentityEditor(this)
 
@@ -146,6 +145,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   }
 
   openBuilder(childId=null) {
+    if(!childId)this.standaloneBuild=false
     this.page='Build'
     this.childId=childId
     this.editRoot=!childId
@@ -154,8 +154,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
 
   _initializeApplicationOptions(options) {
     const item = options.document
-    const independent = item?.actor && item.type === 'skill' && item.system.portable && readItem(item).entry.function === 'Independent'
-    return super._initializeApplicationOptions(independent ? playWindow(options) : options)
+    const playable = item?.actor && item.type === 'skill' && item.system.portable && readItem(item).entry.function === 'Independent'
+    return super._initializeApplicationOptions(playable ? playWindow(options) : editorWindow(options))
   }
 
   async _renderHTML() {
@@ -170,6 +170,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
     }
     const independent = entry.function === 'Independent'
+    if(!independent)this.standaloneBuild=false
+    if(this.standaloneBuild && !this.childId)return this.libraryBuild(entry)
     const playable = independent && item.actor
     const tabs = playable ? ['Combat','Expertise','Flaws','Effects','Build'] : ['Build']
     if (!tabs.includes(this.page)) this.page = tabs[0]
@@ -240,7 +242,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           const id=this.id+'-builder'
           const open=globalThis.foundry.applications.instances.get(id)
           if(open){open.bringToFront();return}
-          const editor=new MuttsItemSheet({document:item,id,position:{width:660,height:640}})
+          const editor=new MuttsItemSheet({document:item,id})
           return editor.openBuilder()
         }
         if(data.transferSkill && this.isEditable)return transferDialog(shared.some(s=>s.id===data.transferSkill)?item.actor:item,data.transferSkill)
@@ -283,6 +285,30 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     return {root,scroll:sheetScroller(this.element?.querySelector('.mutts-pane'))?.scrollTop ?? 0}
   }
 
+  async libraryBuild(entry) {
+    const item=this.document
+    const entity=entry.entity ?? emptyIndependentBuild()
+    const cards=alphabetical([...entity.skills,...entity.flaws]).map(child=>buildCard(child,child.id,entity.skills))
+    const base=statistics(entry,null).value
+    const buildView=independentBuild(entry,stat('health','Health',base,base),{},cards,emptyEntityPlay(null),this.isEditable)
+    const root=await sheetElement('independent-build',{
+      name:item.name,kind:'Independent Skill',editable:this.isEditable,buildView,
+      portrait:entity.art || (item.img===item.constructor.DEFAULT_ICON ? null : item.img),
+      independentHeaderTags:{functionTag:'Independent',tags:tagLabels(entry)}
+    })
+    this.identityEditor.bind(root)
+    bindPlaySheet(this,root)
+    const edit=async(type,id)=>{
+      await this.identityEditor.finish()
+      if(this.identityEditor.pending.size)return
+      if(id || !type)return this.openBuilder(id)
+      if(this.isEditable)return this.addChild(type)
+    }
+    bindBuild(this,root,buildView,{edit,remove:id=>this.removeEntry(id)})
+    root.querySelector('[data-edit-root]').onclick=()=>edit()
+    return {root,scroll:this.element?.querySelector('[data-independent-build] .mutts-pane')?.scrollTop ?? 0}
+  }
+
   async builder(backup) {
     const root = this.draft
     const entry = [...(root.entity?.skills ?? []),...(root.entity?.flaws ?? [])].find(s => s.id === this.childId) ?? root
@@ -296,11 +322,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const savedChild=child && JSON.parse(this.original).entity?.[entry.function?'skills':'flaws']?.some(s=>s.id===entry.id)
     const removable=editable && !this.creating && (!child || savedChild) &&
       this.document.canUserModify(globalThis.game.user,child?'update':'delete')
-    // Only world Items need inline subordinate editing. Owned Skills have a Build tab.
     if (entry.function === 'Independent') entry.entity ??= emptyIndependentBuild()
     const standalone = entry.function === 'Independent' && !this.document.actor
     const parent = await sheetElement('builder',{
-      investments: standalone && independentInvestments(entry.entity),
+      standalone,
       entry,editable,removable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
       parentName:child ? root.name : root.function==='Independent' && this.document.actor && !this.creating ? 'Independent Build' : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
@@ -381,7 +406,15 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         touched()
       }
     }
-    if(find('[data-back]'))find('[data-back]').onclick=()=>{this.childId=null;this.editRoot=child;this.render()}
+    if(find('[data-back]'))find('[data-back]').onclick=async()=>{
+      if(this.standaloneBuild && this.dirty){
+        if(!await confirmPrompt('Discard Changes',entry.name,'Return to the Independent without saving these changes?','Discard Changes'))return
+        this.dirty=false
+      }
+      this.childId=null
+      this.editRoot=child && !this.standaloneBuild
+      await this.render()
+    }
     if (entry.function) {
       const fn = parent.querySelector('[data-function]')
       fn.value = entry.function
@@ -400,38 +433,16 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const bindings = skillTargets(availableSkills(backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined),root.function === 'Independent' ? root : undefined)
     updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
-    if (standalone) {
-      const allowance = find('[data-creation-bp]')
-      allowance.oninput = () => {
-        if (!allowance.validity.valid) return
-        entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber
-        touched()
-      }
-      const sub = find('[data-subordinates]')
-      for (const list of ['skills','flaws']) for (const child of alphabetical(entry.entity[list])) {
-        const line = el('div')
-        line.className = 'build-entry'
-        const edit = button(child.name, () => this.openBuilder(child.id))
-        edit.className = 'entry-name'
-        edit.append(tagChips(child.function ?? 'Flaw',tagLabels(child)))
-        const points = child.function ? (child.buildPoints ?? 0) + ' BP' : (child.flawPoints ?? 0) + ' FP'
-        line.append(edit, el('b', points))
-        if (editable) {
-          const remove = button('', () => {
-            entry.entity[list] = entry.entity[list].filter(s => s !== child)
-            rebuild()
-          })
-          remove.className = 'builder-icon-button'
-          remove.innerHTML = icon('trash')
-          remove.title = 'Remove From Draft · ' + child.name
-          remove.setAttribute('aria-label', remove.title)
-          line.append(remove)
-        }
-        sub.append(line)
-      }
-      for (const control of parent.querySelectorAll('[data-add-subordinate]')) {
-        control.onclick = () => this.addChild(control.dataset.addSubordinate)
-      }
+    if(standalone)find('[data-edit-independent]').onclick=async()=>{
+      parent.inert=true
+      try {
+        if(this.dirty)await this.saveBuild()
+        if(this.dirty)return
+        this.standaloneBuild=true
+        this.editRoot=false
+        await this.render()
+      } catch(error){globalThis.ui.notifications.error(error.message)}
+      finally {parent.inert=false}
     }
     if(this.document.actor && editable && !this.creating && hasRule(entry,'reward-unique.transferable')){
       find('[data-transfer]').append(button('Transfer Skill',()=>transferDialog(entry===root?this.document.actor:this.document,entry.id)))
@@ -447,6 +458,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if(cancel)cancel.onclick=async()=>{
       this.dirty=false
       this.editorStates.clear()
+      if(this.standaloneBuild)this.childId=null
       if(this.creating)return this.close()
       const current=readItem(this.document).entry
       if(this.childId && ![...(current.entity?.skills??[]),...(current.entity?.flaws??[])].some(child=>child.id===this.childId)){
@@ -529,20 +541,22 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     await this.document.update({name:source.name,'system.portable':JSON.stringify(current)})
     this.dirty = false
+    if(this.standaloneBuild)this.childId=null
     await this.render()
   }
 
   _replaceHTML({root,scroll},content,options) {
     // Remember separately resized play and editor windows for an Independent.
-    if(this.document.actor && readItem(this.document).entry.function==='Independent') {
+    if(readItem(this.document).entry.function==='Independent') {
       const editing=root.classList.contains('item-builder')
-      const wasEditing=Boolean(content.querySelector('.item-builder'))
+      const previous=content.querySelector('.mutts-desk')
+      const wasEditing=previous ? previous.classList.contains('item-builder') : !this.document.actor
       if(editing!==wasEditing){
         const {width,height}=this.position
         if(editing)this.playSize={width,height}
         else this.editorSize={width,height}
-        const size=editing ? this.editorSize ?? {width:660,height:480} : this.playSize ?? playWindow({}).position
-        options.position={...options.position,...size}
+        const saved=editing ? this.editorSize : this.playSize
+        options.position={...options.position,...independentPosition(previous && this.position,editing,saved)}
       }
     }
     replaceSheet(content,root,scroll)

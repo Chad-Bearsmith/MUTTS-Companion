@@ -364,7 +364,7 @@ export function App() {
           saved && (!editingChildren || ('function' in saved.entry && saved.entry.function==='Independent')) ?
           <div className="entry-editor">
             <a className="back-link" href={editingChildren?entryPage+'/'+saved.id:entryPage}>← {editingChildren?saved.name:libraryName+'s'}</a>
-            <h1>{editingChildren?'Independent Build':libraryName+' Editor'}</h1>
+            {!editingChildren && <h1>{libraryName} Editor</h1>}
             <BuildLoadBoundary key={hash} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Editor…</p>}>
               <BuildSheet libraryEntry entryActions={<footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>} path={entryPage+'/'+saved.id} character={editorRecord(saved)}
                 independentId={editingChildren?saved.id:undefined} entryId={editingChildren?undefined:saved.id}

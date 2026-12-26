@@ -227,7 +227,8 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .entry-identity-summary{align-items:start}
 .entry-identity-summary p{margin:5px 0;white-space:pre-wrap;color:var(--muted)}
 .entry-identity-summary small{color:var(--accent)}
-.entry-identity-summary button,.identity-done{flex:none;justify-self:end}
+.entry-identity-summary button{flex:none}
+.entry-identity-summary button[aria-expanded=true]{background:var(--tint);color:var(--accent)}
 .entry-dialog .editor-section.sheet-fields{gap:8px}
 .entry-dialog .tag-card summary>small:first-child,.entry-dialog .tag-option summary>small:first-of-type{white-space:nowrap}
 .entry-dialog .tag-card .tag-editor>summary{grid-template-columns:6.7em minmax(0,1fr) auto 10px}

@@ -55,6 +55,14 @@ function skillFacts(entry,profile,state){
   return facts
 }
 
+export function buildCard(entry,id,skills) {
+  const fn=entry.function ?? 'Flaw', flaw=fn==='Flaw'
+  const tags=entryTags(entry).map(tag=>tagDisplayName(attachmentLabel(tag,skills)))
+  return {id,name:entry.name,flaw,functionTag:fn,subtitle:flaw ? entry.bane?.label ?? fn : fn,
+    tags,filter:[entry.name,entry.description,fn,...tags].join(' ').toLowerCase(),
+    points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—',unit:flaw ? 'FP' : 'BP'}
+}
+
 export function entryCard(entry, id, { sheet, state, editable, lost }, independentEffects = []) {
   const fn = entry.function ?? 'Flaw'
   const flaw = fn === 'Flaw', independent = fn === 'Independent'
@@ -80,15 +88,13 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const activation=boons.length?{id:entry.id,count:boons.filter(e=>e.active).length,total:boons.length}:null
   const counters=state.trackers.filter(t=>t.automatic&&t.skillId===entry.id).map(t=>({...t,
     minus:editable&&t.count>0,plus:editable&&t.count<t.resetTo,editable}))
-  return {id, entry, playState:state, spent, counters, activation, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
-    points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
-    description:entry.description, filter:[entry.name,entry.description,fn,...entryTags(entry).map(t=>tagDisplayName(attachmentLabel(t,sheet.skills)))].join(' ').toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
+  return {...buildCard(entry,id,sheet.skills), entry, playState:state, spent, counters, activation, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, value:(fixed ? base : result.total) ?? '—', independent, rollable:!fixed && !independent, inspect,
+    cost:cost.total ?? '—',
+    description:entry.description, facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
     transfer:editable&&!flaw&&!spent&&hasRule(entry,'reward-unique.transferable'),
     passive:fn==='Passive',
 remainder:fn==='Passive' ? (skillBase(entry,cost,sheet).remainder ?? '—') : null,
-    tags:entryTags(entry).map(tag =>
-      tagDisplayName(attachmentLabel(tag,sheet.skills))),
     showImprovement, trackImprovement:showImprovement && editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending' }
 }

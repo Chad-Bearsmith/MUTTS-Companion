@@ -285,6 +285,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
       const expanded = open.includes(id)
       const sheet = sheetById.get(id)
       const saved = sheet && 'entry' in sheet ? sheet.entry : undefined
+      const independentArt = saved && 'function' in saved && saved.function === 'Independent' ? saved.entity?.art : undefined
       const zone = sheet && 'coverage' in sheet ? sheet : undefined
       const build = sheet && 'sheet' in sheet ? sheet.sheet : undefined
       const skillCount = build?.skills.length ?? 0
@@ -308,7 +309,7 @@ export function LibraryTree({ sheetLabel, onCreateSheet, tab, sheets, folders, s
             <small aria-hidden="true">{folderSizes.get(id) ?? 0}</small><SheetIcon name="Chevron" /></button> : draft
             ? <span className="library-item">{name}</span>
             : <a className="library-item sheet-record" aria-label={name} aria-description={query && folderId ? nodePath(node) : undefined} href={saved ? '#/library/' + tab + '/' + id : zone ? '#/library/environment/' + id : '#/character/' + id}>
-              <SheetThumbnail art={zone?.art ?? build?.art} name={name} />
+              <SheetThumbnail art={zone?.art ?? build?.art ?? independentArt} name={name} />
               <span className="record-name"><b>{name}</b><small>{query && folderId && nodeById.get(folderId)?.name + ' · '}
                 {saved ? entryDetails(saved) : zone ? [zone.coverage.length ? (zone.coverage.length === 1 ? 'Combat Zone ' : 'Combat Zones ') + zone.coverage.join(', ') : 'No Coverage', zone.active && 'In Local Encounter'].filter(Boolean).join(' · ') :
                   <>{skillCount} {skillCount === 1 ? 'Skill' : 'Skills'} · {flawCount} {flawCount === 1 ? 'Flaw' : 'Flaws'}</>}</small></span>

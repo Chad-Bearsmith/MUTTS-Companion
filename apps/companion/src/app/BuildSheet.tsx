@@ -6,7 +6,8 @@ import { confirmAction } from './confirm-action'
 import { flushSync } from 'react-dom'
 import { pendingImprovements } from '../library/session-improvement'
 import { Downtime } from './Downtime'
-import { getCharacter } from '../storage/characters'
+import { getCharacter, withIdentity } from '../storage/characters'
+import { IdentityEditor } from './IdentityEditor'
 import type { SheetIdentity } from '../storage/characters'
 import { PlaySheet } from './PlaySheet'
 import { CleanupButton } from './PlayControls'
@@ -222,13 +223,19 @@ function TagCost({cost,open,toggle}:{cost:CostBreakdown;open:boolean;toggle:()=>
 function EntryIdentity({entry,children}:{entry:Skill|Flaw;children:ReactNode}){
   const [editing,setEditing]=useState(!entry.name.trim())
   const kind='function' in entry?entry.function:'Flaw'
-  return editing || !entry.name.trim() ? <section className="editor-section sheet-fields">
-    {children}
-    <button type="button" className="secondary-button identity-done" disabled={!entry.name.trim()} onClick={()=>setEditing(false)}>Done</button>
-  </section> : <div className="entry-identity-summary">
-    <div><strong>{entry.name}</strong><span className="tag-chips"><small className="function-tag">{kind}</small></span>{entry.description&&<p>{entry.description}</p>}</div>
-    <ActionButton icon="Build" label="Edit Name and Description" onClick={()=>setEditing(true)}/>
-  </div>
+  const open = editing || !entry.name.trim()
+  return <>
+    <div className="entry-identity-summary">
+      <div>
+        <strong>{entry.name || 'New ' + (kind === 'Flaw' ? 'Flaw' : 'Skill')}</strong>
+        <span className="tag-chips"><small className="function-tag">{kind}</small></span>
+        {!open && entry.description && <p>{entry.description}</p>}
+      </div>
+      <ActionButton icon="Build" label="Edit Name and Description" aria-expanded={open}
+        disabled={!entry.name.trim()} onClick={() => setEditing(!open)} />
+    </div>
+    {open && <section className="editor-section sheet-fields">{children}</section>}
+  </>
 }
 
 function BuildEntryHeading({ name, kind, points, tags }: {
@@ -609,10 +616,15 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
     if (!await flushBuildRef.current?.(true)) throw new Error('Finish the highlighted fields first.')
     setSaving(true)
     try {
-      restoreSaved(await onIdentity(before, next))
+      if (libraryEntry && independentId) {
+        // The library uses a single-entry sheet adapter. Keep any BP/notes just flushed.
+        const current = latestBase.current
+        const updated = withIdentity(current.sheet!, independentId, next)
+        restoreSaved(await onSave(current, next.name, updated))
+      } else restoreSaved(await onIdentity(before, next))
     } catch (cause) {
       if (cause instanceof CharacterChangedError) {
-        const latest = await getCharacter(base.id)
+        const latest = libraryEntry ? await onReload(base) : await getCharacter(base.id)
         if (latest) restoreSaved(latest)
         else reportSaveError(cause, '')
       }
@@ -1035,7 +1047,14 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
     {editor}
     {standalone && entryActions}
   </SheetDialog>
-  const content = libraryEntry || !path ? dialog || editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
+  const libraryBuild = libraryEntry && independent && !dialog && <>
+    <header className="sheet-identity">
+      <IdentityEditor kind="Independent Skill" busy={saving || conflict} update={editIdentity}
+        value={{name: independent.name, description: independent.description, art: entity?.art}} />
+    </header>
+    {editor}
+  </>
+  const content = libraryEntry || !path ? libraryBuild || dialog || editor : <div inert={saving}><PlaySheet character={{ ...base, sheet, play: draftPlay }} independent={independent} path={path} screen="build"
     heading={focusedKind === 'skills' ? 'Skill Editor' : focusedKind === 'flaws' ? 'Flaw Editor' : undefined}
     onIdentity={editIdentity} enemyAction={enemyAction} onEndScene={finish} beforeReview={beforeReview}
     onChange={async change => { setDraftPlay(current => applyPlayChange(current ?? emptyPlay(), sheet, change)) }}>{dialog || editor}</PlaySheet></div>
