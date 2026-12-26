@@ -76,6 +76,19 @@ test('The Skill library imports TXT, edits nested builds and exports portable JS
   await button('Import 2 Skills').click()
   await expect(link('Ember Lance')).toContainText('Skill Total 65')
   await link('Partner').click()
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({width,height:800})
+    const header = page.locator('.entry-identity-summary')
+    const bounds = await header.evaluate(node => {
+      const box = (selector: string) => node.querySelector(selector)!.getBoundingClientRect()
+      const name=box('strong'), pencil=box('[aria-expanded]'), tag=box('.function-tag'), edit=box('.entry-identity-function button')
+      const beside=(left:DOMRect,right:DOMRect)=>right.x>=left.right && right.x-left.right<=10 &&
+        Math.abs(left.y+left.height/2-right.y-right.height/2)<1
+      return [beside(name,pencil),beside(tag,edit),edit.right<=innerWidth,pencil.width===pencil.height]
+    })
+    expect(bounds).toEqual([true,true,true,true])
+  }
+  await page.setViewportSize({width:360,height:800})
   await button('Edit Independent').click()
   await page.getByLabel('Creation Flaw BP',{exact:true}).fill('12')
   await button('Edit Portrait').click()

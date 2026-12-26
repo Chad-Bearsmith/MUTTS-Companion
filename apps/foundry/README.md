@@ -1,10 +1,10 @@
 # MUTTS for Foundry VTT
 
-## Independent Skills in 0.15.199
+## Independent Skills in 0.15.200
 
 Skill and Flaw editors open at up to 660 × 640. Independent sheets and their Build views open at up to 1100 × 850. Each view remembers its own size while you switch between them.
 
-For an Independent on an Actor, use its **Build** tab to manage Skills, Flaws and Creation Flaw BP. **Edit Independent** opens the owning Skill. For a standalone Skill in the Items directory, **Edit Independent** saves the Skill and opens the full Build view. Click the portrait to add or remove an image. Use **Choose Image** for a portable upload. **Browse Files** points to a file on this Foundry server. Only **[Autonomous N]** provides a separate AP pool. **[Self-Directed]** prevents spending parent AP. Older manual AP settings remain in exported data and have no effect in play.
+For an Independent on an Actor, use its **Build** tab to manage Skills, Flaws and Creation Flaw BP. **Edit Independent** opens the owning Skill. In the Skill editor, **Edit Independent** beside the Function Tag saves the Skill and opens its Build view. This works for standalone Skills and Skills on Actors. Click the portrait to add or remove an image. Use **Choose Image** for a portable upload. **Browse Files** points to a file on this Foundry server. Only **[Autonomous N]** provides a separate AP pool. **[Self-Directed]** prevents spending parent AP. Older manual AP settings remain in exported data and have no effect in play.
 
 ## Sheet controls in 0.15.192
 

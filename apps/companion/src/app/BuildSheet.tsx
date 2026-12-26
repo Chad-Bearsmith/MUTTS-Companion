@@ -220,19 +220,22 @@ function TagCost({cost,open,toggle}:{cost:CostBreakdown;open:boolean;toggle:()=>
   </button>
 }
 
-function EntryIdentity({entry,children}:{entry:Skill|Flaw;children:ReactNode}){
+function EntryIdentity({entry,children,action}:{entry:Skill|Flaw;children:ReactNode;action?:ReactNode}){
   const [editing,setEditing]=useState(!entry.name.trim())
   const kind='function' in entry?entry.function:'Flaw'
   const open = editing || !entry.name.trim()
   return <>
     <div className="entry-identity-summary">
-      <div>
+      <div className="entry-identity-title">
         <strong>{entry.name || 'New ' + (kind === 'Flaw' ? 'Flaw' : 'Skill')}</strong>
-        <span className="tag-chips"><small className="function-tag">{kind}</small></span>
-        {!open && entry.description && <p>{entry.description}</p>}
+        <ActionButton icon="Build" label="Edit Name and Description" aria-expanded={open}
+          disabled={!entry.name.trim()} onClick={() => setEditing(!open)} />
       </div>
-      <ActionButton icon="Build" label="Edit Name and Description" aria-expanded={open}
-        disabled={!entry.name.trim()} onClick={() => setEditing(!open)} />
+      <div className="entry-identity-function">
+        <span className="tag-chips"><small className="function-tag">{kind}</small></span>
+        {action}
+      </div>
+      {!open && entry.description && <p>{entry.description}</p>}
     </div>
     {open && <section className="editor-section sheet-fields">{children}</section>}
   </>
@@ -304,6 +307,8 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
   const [showCost,setShowCost]=useState(false)
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
+  const independentAction = skill.function === 'Independent' &&
+    <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>
   const cost = skillCost(coreReference, skill)
   const values = skillBase(skill, cost, sheet, 'display')
   const tags = orderedTags(skill.tags, categoryOrder[skill.function])
@@ -365,15 +370,14 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
       </Heading>
       <div className="sheet-fields">
         <NativeFields section="skills" entryId={skill.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
-          {focused&&<EntryIdentity entry={skill}><div className="editor-identity">{draw('name')}{draw('function')}</div>{draw('description')}</EntryIdentity>}
+          {focused&&<EntryIdentity entry={skill} action={independentAction}><div className="editor-identity">{draw('name')}{draw('function')}</div>{draw('description')}</EntryIdentity>}
           <div className="editor-points">{draw('bp')}<TagCost cost={cost} open={showCost} toggle={()=>setShowCost(!showCost)}/><div className="editor-result">{draw('total')}{draw('magnitude')}{draw('remainder')}</div></div>
           {costNote}{draw('review')}{draw('tags')}
           {counters.length > 0 && <section className="editor-section"><h4>Counters</h4>{draw('counters')}</section>}
         </>} />
         {(arranged || !!nativeFields?.length) && costNote}
         {entryFields}
-
-        {skill.function === 'Independent' && <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>}
+        {!focused && independentAction}
       </div>
     </Container>
     {!standalone && !focused && <div className="remove-entry exchange-tools">

@@ -5,7 +5,11 @@
         {{#if parentName}} › <button type="button" data-back>{{parentName}}</button>{{/if}}</div>
       <div class="builder-title"><h2 data-title>{{entry.name}}</h2>
         {{#if editable}}<button type="button" data-edit-info aria-label="Edit Name and Description" title="Edit Name and Description"><i data-icon="build"></i></button>{{/if}}</div>
-      <div class="builder-subtitle"><span class="mutts-tag-row"><span class="tag mutts-function-tag">{{functionLabel}}</span></span><span data-description-text>{{entry.description}}</span></div>
+      <div class="builder-subtitle">
+        <span class="mutts-tag-row"><span class="tag mutts-function-tag">{{functionLabel}}</span></span>
+        {{#if independent}}<button type="button" data-edit-independent>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}
+      </div>
+      <p data-description-text>{{entry.description}}</p>
     </header>
     <div class="builder-info" hidden>
       <label>Name<input type="text" data-key="name" value="{{entry.name}}" required></label>
@@ -30,7 +34,6 @@
     <label data-approval hidden><input type="checkbox"> GM-Approved Negative Tag Cost</label>
     {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}
     <section data-tags></section>
-    {{#if standalone}}<button type="button" data-edit-independent>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}
   </main>
   <footer>{{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}<span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
 </div>

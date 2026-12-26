@@ -7,14 +7,23 @@
   border-top:3px solid var(--accent);
   .mutts-pane {padding:13px 18px 15px;scrollbar-gutter:auto}
   .builder-path,.builder-title,.builder-subtitle,.builder-section-heading,footer {display:flex;align-items:center;gap:8px}
-  .builder-path,.builder-title,.builder-subtitle {flex-wrap:wrap}
+  .builder-path,.builder-subtitle {flex-wrap:wrap}
   .builder-path,.builder-subtitle,p,small,label {color:var(--muted)}
   .builder-path,small,label {font-size:12px}
   .builder-path b {font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
   .builder-path button,.builder-link {border:0;background:none;padding:2px 0;color:var(--accent)}
-  .builder-title h2 {font:600 29px/1.13 Georgia,serif !important;letter-spacing:normal;margin:4px 0;overflow-wrap:anywhere}
-  .builder-title button {border:0;background:none;color:var(--muted);padding:4px}
-  .builder-subtitle {font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+  .builder-title h2 {min-width:0;font:600 29px/1.13 Georgia,serif !important;letter-spacing:normal;margin:4px 0;overflow-wrap:anywhere}
+  .builder-title button {
+    display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+    width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+    color:var(--accent);background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:none
+  }
+  .builder-title button svg {width:18px;height:18px;stroke-width:1.6}
+  .builder-title button:is(:hover,[aria-expanded=true]) {background:var(--soft);border-color:var(--accent)}
+  @media(pointer:coarse){.builder-title button {width:44px;height:44px}}
+  [data-description-text] {font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0}
+  [data-description-text]:empty {display:none}
+  .builder-subtitle {font-size:13px}
   .builder-head {margin-bottom:12px}
   label {display:grid;gap:4px;font-weight:600;margin:0}
   :is(input,select,textarea) {min-width:0;max-width:100%;width:100%;height:auto;padding:5px 8px}
@@ -71,7 +80,7 @@
   .builder-option p,.builder-tag-fields p {font-size:13px;margin:2px 0}
   .builder-option>div {min-width:0;overflow-wrap:anywhere}
   .builder-option button {flex:none}
-  [data-edit-independent] {margin-top:13px}
+  [data-edit-independent] {flex:none;width:auto}
   footer {flex:none;background:var(--panel);padding:9px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
   footer [role=status] {margin-inline-end:auto}
   footer button {flex:none}

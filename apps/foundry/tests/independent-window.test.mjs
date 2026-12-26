@@ -22,3 +22,28 @@ test('an Independent opens at full sheet size and remembers its editor separatel
   Object.assign(globalThis,{innerWidth:960,innerHeight:720})
   assert.deepEqual(independentPosition(resized,false,build),{width:960,height:676,left:0,top:44})
 })
+
+test('Edit Independent opens the appropriate Build view and returns pop-outs to the same sheet', async t => {
+  const previous=globalThis.foundry
+  t.after(()=>{globalThis.foundry=previous})
+  globalThis.foundry={applications:{sheets:{ItemSheetV2:class {}}}}
+  const {MuttsItemSheet}=await import('../src/item-sheet.js')
+  for(const actor of [null,{name:'Keeper'}]) {
+    const sheet=new MuttsItemSheet()
+    let renders=0
+    Object.assign(sheet,{document:{actor},editRoot:true,rendered:true,render(){renders++}})
+    await sheet.openIndependentBuild()
+    assert.equal(sheet.standaloneBuild,!actor)
+    assert.equal(sheet.page,'Build')
+    assert.equal(sheet.editRoot,false)
+    assert.equal(renders,1)
+    if(!actor)continue
+    const popup=new MuttsItemSheet()
+    let closed=false,focused=false
+    sheet.bringToFront=()=>{focused=true}
+    Object.assign(popup,{buildSheet:sheet,close(){closed=true}})
+    await popup.openIndependentBuild()
+    assert.ok(closed && focused)
+    assert.equal(renders,2)
+  }
+})

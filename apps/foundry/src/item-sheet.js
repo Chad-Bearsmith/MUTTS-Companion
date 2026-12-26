@@ -152,6 +152,22 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     return this.render({force:true})
   }
 
+  async openIndependentBuild() {
+    // An editor launched from Build is a pop-out. Return to the original sheet.
+    if(this.buildSheet?.rendered) {
+      const sheet=this.buildSheet
+      await this.close()
+      if(!sheet.dirty)await sheet.openIndependentBuild()
+      sheet.bringToFront()
+      return
+    }
+    this.standaloneBuild=!this.document.actor
+    this.page='Build'
+    this.editRoot=false
+    this.childId=null
+    return this.render({force:true})
+  }
+
   _initializeApplicationOptions(options) {
     const item = options.document
     const playable = item?.actor && item.type === 'skill' && item.system.portable && readItem(item).entry.function === 'Independent'
@@ -243,6 +259,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           const open=globalThis.foundry.applications.instances.get(id)
           if(open){open.bringToFront();return}
           const editor=new MuttsItemSheet({document:item,id})
+          editor.buildSheet=this
           return editor.openBuilder()
         }
         if(data.transferSkill && this.isEditable)return transferDialog(shared.some(s=>s.id===data.transferSkill)?item.actor:item,data.transferSkill)
@@ -323,11 +340,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const removable=editable && !this.creating && (!child || savedChild) &&
       this.document.canUserModify(globalThis.game.user,child?'update':'delete')
     if (entry.function === 'Independent') entry.entity ??= emptyIndependentBuild()
-    const standalone = entry.function === 'Independent' && !this.document.actor
+    const independent = entry.function === 'Independent' && !child
     const parent = await sheetElement('builder',{
-      standalone,
+      independent,
       entry,editable,removable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
-      parentName:child ? root.name : root.function==='Independent' && this.document.actor && !this.creating ? 'Independent Build' : '',
+      parentName:child ? root.name : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
       functions:entry.function && skillFunctions.filter(fn => !child || fn !== 'Independent'),
       pointsLabel:entry.function ? 'Build Points' : 'Flaw Points',pointsKey,pointsId:this.id + '-points',points:entry[pointsKey],
@@ -341,9 +358,13 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       button?.setAttribute('aria-expanded',String(open))
     }
     const info=find('.builder-info'), editInfo=find('[data-edit-info]')
-    disclosure(editInfo,info,editable && ui.info)
+    const toggleInfo=()=>{
+      disclosure(editInfo,info,editable && ui.info)
+      find('[data-description-text]').hidden=!info.hidden
+    }
+    toggleInfo()
     if(editInfo)editInfo.onclick=()=>{
-      ui.info=!ui.info;disclosure(editInfo,info,ui.info)
+      ui.info=!ui.info;toggleInfo()
       if(ui.info)find('[data-key="name"]').focus()
     }
     const breakdown=find('[data-cost]'), costButton=find('[data-cost-toggle]')
@@ -433,14 +454,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const bindings = skillTargets(availableSkills(backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined),root.function === 'Independent' ? root : undefined)
     updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
-    if(standalone)find('[data-edit-independent]').onclick=async()=>{
+    if(independent)find('[data-edit-independent]').onclick=async()=>{
       parent.inert=true
       try {
-        if(this.dirty)await this.saveBuild()
-        if(this.dirty)return
-        this.standaloneBuild=true
-        this.editRoot=false
-        await this.render()
+        if(this.dirty || this.creating)await this.saveBuild({openIndependent:true})
+        else await this.openIndependentBuild()
       } catch(error){globalThis.ui.notifications.error(error.message)}
       finally {parent.inert=false}
     }
@@ -512,7 +530,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     dialog.append(actions);showDialog(dialog)
   }
 
-  async saveBuild() {
+  async saveBuild({openIndependent=false}={}) {
     const root=this.draft
     if (!this.document.isOwner || this.document.actor && !this.document.actor.isOwner) throw new Error('This Item is read-only.')
     if (!root.name.trim() || [...(root.entity?.skills??[]),...(root.entity?.flaws??[])].some(e=>!e.name.trim())) throw new Error('Enter a name for every Skill and Flaw.')
@@ -537,10 +555,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       const [item]=await actor.createEmbeddedDocuments('Item',[{...source,sort:Math.max(0,...actor.items.map(i=>i.sort))+1,system:{portable:JSON.stringify(current)}}])
       if(!item)throw new Error('Item creation was cancelled.')
       await this.close()
-      return item.sheet.openBuilder(this.childId)
+      return openIndependent ? item.sheet.openIndependentBuild() : item.sheet.openBuilder(this.childId)
     }
     await this.document.update({name:source.name,'system.portable':JSON.stringify(current)})
     this.dirty = false
+    if(openIndependent)return this.openIndependentBuild()
     if(this.standaloneBuild)this.childId=null
     await this.render()
   }
