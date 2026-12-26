@@ -168,13 +168,22 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await page.getByRole('link', { name: 'Effects', exact: true }).click()
 
   await expect(page.getByLabel('Stamina modifier context')).toHaveCount(0)
-  await expect(page.locator('.initiative-total')).toHaveText('Initiative 445')
+  const staminaHeading = universals.getByRole('heading', { name: '450 Stamina' })
+  const initiativeRow = universals.locator('.initiative-total')
+  await expect(initiativeRow).toHaveText('Initiative 445')
+  await expect(initiativeRow).toHaveCSS('border-top-width', '1px')
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     const health = (await universals.getByRole('heading', { name: '120 Health' }).locator('strong').boundingBox())!
-    const stamina = (await universals.getByRole('heading', { name: '450 Stamina' }).locator('strong').boundingBox())!
-    const initiative = (await universals.locator('.initiative-total b').boundingBox())!
+    const stamina = (await staminaHeading.locator('strong').boundingBox())!
+    const base = (await staminaHeading.locator('small').boundingBox())!
+    const divider = (await initiativeRow.boundingBox())!
+    const label = (await initiativeRow.locator('span').boundingBox())!
+    const initiative = (await initiativeRow.locator('b').boundingBox())!
     expect(Math.abs(health.y - stamina.y)).toBeLessThan(1)
+    expect(Math.abs(label.x - base.x)).toBeLessThan(1)
+    expect(Math.abs(divider.x - base.x)).toBeLessThan(1)
+    expect(Math.abs(divider.x + divider.width - stamina.x - stamina.width)).toBeLessThan(1)
     expect(initiative.y).toBeGreaterThanOrEqual(stamina.y + stamina.height)
     expect(Math.abs(initiative.x + initiative.width / 2 - stamina.x - stamina.width / 2)).toBeLessThan(1)
   }
