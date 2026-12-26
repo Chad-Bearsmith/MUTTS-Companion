@@ -5,6 +5,9 @@ export function registerGroupControl(hooks, game, open) {
 
   function position() {
     if (!control) return
+    // The shortcut is a sibling of the hotbar, so it cannot inherit its theme's slot color.
+    const color = globalThis.getComputedStyle(bar).getPropertyValue('--slot-color').trim()
+    control.style.setProperty('--control-bg-color', color || 'var(--color-cool-5-90)')
     const bounds = bar.getBoundingClientRect()
     const size = control.offsetWidth
     const gap = 10
@@ -49,6 +52,7 @@ export function registerGroupControl(hooks, game, open) {
     resize.observe(control)
     changes = new globalThis.MutationObserver(position)
     changes.observe(bar, { attributes: true, attributeFilter: ['class', 'style'] })
+    changes.observe(document.body, { attributes: true, attributeFilter: ['class'] })
     bar.addEventListener('transitionend', position)
     position()
   }

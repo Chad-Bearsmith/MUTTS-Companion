@@ -15,7 +15,10 @@ test('Group Skill Roll stays left of the macro bar for GMs across redraws, resiz
       * {box-sizing:border-box}
       #interface {position:fixed;inset:0;pointer-events:none}
       #players-active {position:absolute;bottom:0;left:0;width:220px;height:80px}
-      #hotbar {position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:700px;height:60px}
+      .ui-control {background:var(--control-bg-color)}
+      .ui-control:hover {background:rgb(11,10,19)}
+      body.light #hotbar {--slot-color:rgba(255,255,255,.6)}
+      #hotbar {--slot-color:rgba(11,10,19,.9);position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:700px;height:60px}
       #hotbar.compact {width:420px;height:128px}
       #hotbar.collapsed {bottom:-50px}
       #hotbar.compact.collapsed {bottom:-126px}
@@ -57,6 +60,13 @@ test('Group Skill Roll stays left of the macro bar for GMs across redraws, resiz
     assert.deepEqual(await button.boundingBox(),{x,y,width:60,height:60})
   }
   await verify(220,644)
+  const background=()=>button.evaluate(el=>globalThis.getComputedStyle(el).backgroundColor)
+  assert.equal(await background(),'rgba(11, 10, 19, 0.9)')
+  await button.hover()
+  assert.equal(await background(),'rgb(11, 10, 19)')
+  await page.mouse.move(0,0)
+  await page.locator('body').evaluate(body=>body.classList.add('light'))
+  assert.equal(await background(),'rgba(255, 255, 255, 0.6)')
   assert.equal(await button.evaluate(el=>globalThis.getComputedStyle(el).fontSize),'24px')
   await button.click()
   await bar.evaluate(el=>{el.className='collapsed'})
