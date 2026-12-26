@@ -25,10 +25,20 @@ async function populate(message,panel){
   }
 }
 
-export async function openCardPrompt(message,automatic=false){
+function addPendingLink(dialog,back){
+  if(!back)return
+  dialog.querySelector('[data-pending-back]')?.remove()
+  const footer=el('footer')
+  footer.dataset.pendingBack=''
+  footer.className='actions'
+  footer.append(button('‹ Pending Uses',()=>{dialog.close();return back()}))
+  dialog.append(footer)
+}
+
+export async function openCardPrompt(message,automatic=false,back){
   if(!message.visible || !message.isContentVisible)return
   const previous=panels.get(message.id)
-  if(previous?.dialog.open){previous.dialog.focus({preventScroll:true});return populate(message,previous)}
+  if(previous?.dialog.open){addPendingLink(previous.dialog,back);previous.dialog.focus({preventScroll:true});return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
   const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const dialog=sheetDialog(title),body=el('div')
@@ -44,6 +54,7 @@ export async function openCardPrompt(message,automatic=false){
   observer.observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-resolution-pending','data-turn-pending']})
   dialog.dataset.muttsCard=message.id
   dialog.append(body)
+  addPendingLink(dialog,back)
   dialog.onclose=()=>{observer.disconnect();if(panels.get(message.id)===panel)panels.delete(message.id);dialog.remove()}
   document.body.append(dialog);dialog.show()
   await populate(message,panel)

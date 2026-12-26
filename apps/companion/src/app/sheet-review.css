@@ -29,6 +29,13 @@
  .active-list a small {display:block;font-weight:400;color:var(--muted)}
  .active-list a strong {font:600 19px var(--serif)}
 }
+/* Keep all three resources aligned when a long number needs a full line. */
+@media(max-width:520px){
+ .sheet-desk .play-rail .resource-strip .number-heading{min-height:2.3em}
+ .sheet-desk .play-rail .resource-strip:has([data-long-value]) .play-stepper {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sheet-desk .play-rail .resource-strip:has([data-long-value]) .play-stepper input {grid-column:1/-1;grid-row:1}
+ .sheet-desk .play-rail .resource-strip:has([data-long-value]) .play-stepper button {grid-column:auto;grid-row:2}
+}
 @media(max-width:920px){
  .sheet-desk .play-rail .resource-strip h2{display:none}
  .sheet-desk .play-rail .active-list h2{font:600 12px system-ui;color:var(--muted)}

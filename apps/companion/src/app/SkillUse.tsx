@@ -86,6 +86,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const damage=damages.length===1?damages[0]:damages.find(t=>t.id===damageId)
   const [selectedUse,selectUse]=useState('')
   const [listing,list]=useState(false)
+  const [fromList,setFromList]=useState(false)
   const [allDrafts,saveDrafts]=useState<Record<string,Record<string,string>>>({})
   const fdosDrafts=allDrafts[selectedUse]??{}
   const setFdosDrafts=(next:Record<string,string>)=>saveDrafts(previous=>({...previous,[selectedUse]:next}))
@@ -172,6 +173,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     finally { lock.current = false; setBusy(false) }
   }
   function choose(use?:PaidSkillUse){
+    setFromList(!!use)
     selectUse(use?(use.useId??use.id):'')
     list(false);setOpen(true);setError('')
   }
@@ -191,11 +193,11 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setPool(paymentPools(owner).find(key => key === 'own' && play.root.defeated) ?? paymentPools(owner)[0] ?? '')
       setPayment(plan.free && state.trackers.some(t => t.automatic && t.skillId === skill.id && t.scope === 'Turn' && t.count > 0) ? 'free' : 'ap')
       setAmount('')
-      remember(undefined);selectUse('')
+      remember(undefined);selectUse('');setFromList(false)
       setBinding('')
       setOption('')
       setRecipient('')
-      if(uses.length)list(true);else setOpen(true)
+      if(uses.length){setOpen(false);list(true)}else setOpen(true)
     })
   }
   function pay() {
@@ -279,7 +281,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       drafts={allDrafts} names={new Map([...candidates.map(t=>[t.key,t.name] as const),...(shared?.view.zones??zones).map(z=>[z.id,z.name] as const)])} notice={notice} spent={status.expended}
       busy={busy} choose={choose} close={()=>list(false)}/>}
     {!open && error && <p role="alert">{error}</p>}
-    {open && <SheetDialog title={skill.name} caption={(owner?.name??character.name)+' · '+(pending?'Resolution':skill.function+' Skill')}
+    {open && <SheetDialog title={skill.name} caption={(owner?.name??character.name)+' · '+(pending?[pending.round && 'Round '+pending.round,'Use '+(pending.sequence??1)].filter(Boolean).join(' · '):skill.function+' Skill')}
       onClose={()=>setOpen(false)} busy={busy}>
     <section className="sheet-fields skill-use" aria-label={'Use ' + skill.name}>
     {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:pending?.removal ? <RemoveEffect drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onLater={()=>setOpen(false)} onDone={finished=>{if(finished)setOpen(false);else if(!shared)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} skillName={skill.name} candidates={candidates} self={selfKey} onApply={finishCombat} onLater={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
@@ -378,6 +380,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       <div className="condition-actions">{button('Pay Cost', pay, true, blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
       </div>}
     </>}
+    {fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}
     {error && <p role="alert">{error}</p>}
   </section></SheetDialog>}
   </>

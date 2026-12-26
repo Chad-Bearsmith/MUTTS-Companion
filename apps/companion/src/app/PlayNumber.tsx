@@ -32,7 +32,7 @@ function NumberInput({ label, icon, shortLabel, value, onChange, onClear, onStep
   return (
     <div className="play-number" data-update-pending={invalid || undefined}>
       <label className="number-heading" htmlFor={id}>{icon && <SheetIcon name={icon}/>}{shortLabel ? <><span className="wide-label">{label}</span><span className="narrow-label">{shortLabel}</span></> : label}</label>
-      <div className={onStep ? 'play-stepper' : undefined}>
+      <div className={onStep ? 'play-stepper' : undefined} data-long-value={String(draft ?? value ?? '').length > 3 || undefined}>
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}
           aria-label={`Decrease ${label}`} onClick={() => step(-1)}>−</button>}
         <input

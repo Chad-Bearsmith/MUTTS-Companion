@@ -41,20 +41,20 @@ function statusText(status){
   return [status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
 }
 
-async function offer(roller,card,start){
+async function offer(roller,card,start,returning=false){
   const history=skillMessages(roller,card.portableId)
   const uses=unresolved(history)
   const status=availability(roller,card.entry,currentScope(roller).state,history)
   const spent=card.spent||status.expended
   if(!uses.length){
-    if(!spent)start()
+    if(!returning&&!spent)start()
     return
   }
   const dialog=sheetDialog('Pending Uses',roller.name+' · '+card.name)
   const list=el('div')
   list.className='pending-uses'
   for(const {message,roll,number} of uses){
-    const row=button('',async()=>{dialog.close();await openCardPrompt(message)})
+    const row=button('',async()=>{dialog.close();await openCardPrompt(message,false,()=>offer(roller,card,start,true))})
     const summary=el('span')
     const round=roll.useRound??roll.cooldown?.round
     const delay=roll.delay&&!roll.delay.released

@@ -518,3 +518,18 @@ test('End Session pays for Training once and accepts BP gained at the table offl
   await expect(stamina).toHaveValue('42')
   await expect(wealth).toHaveValue('2')
 })
+
+test('six-digit Wealth stays readable beside the other phone resources', async ({page}) => {
+  await page.goto('/')
+  await create(page,'Rowan')
+  const wealth = page.getByRole('spinbutton',{name:'Wealth',exact:true})
+  await wealth.fill('123456')
+  await wealth.blur()
+  for (const width of [320,360,390,520]) {
+    await page.setViewportSize({width,height:800})
+    await expect(wealth).toHaveValue('123456')
+    expect(await wealth.evaluate(input => input.scrollWidth <= input.clientWidth)).toBe(true)
+    const boxes = await page.locator('.resource-strip .play-stepper input').evaluateAll(inputs => inputs.map(input=>input.getBoundingClientRect().top))
+    expect(new Set(boxes).size).toBe(1)
+  }
+})
