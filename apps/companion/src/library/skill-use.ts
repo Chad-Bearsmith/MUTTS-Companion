@@ -55,7 +55,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary') {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
   const prior = state.skillUses?.find(use => use.id === skill.id)
@@ -66,7 +66,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
-  let use: PaidSkillUse = { id: skill.id, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+  if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
+  const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
+    ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
+  let use: PaidSkillUse = { id: skill.id, rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),

@@ -1,3 +1,4 @@
+import {SheetDialog} from './SheetDialog'
 import { frozenBoons } from '@mutts/core/library/activation'
 import { chooseUniversal, universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 import { SheetIcon } from './SheetIcon'
@@ -84,6 +85,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   revision: number
   onApply: (change: SessionChange, expectedRevision: number) => Promise<void>
 }) {
+  const [results,setResults]=useState<{awards:{key:string;label:string;gain:number;target:number|null}[];cost:number}>()
   const session = action === 'session'
   const enemy = isEnemy(sheet.sheetType)
   const label = session ? 'End Session' : 'End Scene/Combat'
@@ -140,6 +142,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, sheet)
         return { sheet: result, play: cleanupPlay(paid, result, session) }
       }, reviewRevision)
+      if(session&&!enemy)setResults({awards,cost:price})
       dialog.current?.close()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save these changes. Try again.')
@@ -156,6 +159,15 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         setChoice('')
         setReviewRevision(current.revision)
       }}>{label}</button>
+    {results && <SheetDialog title="Skill Improvement" caption="End Session" onClose={()=>setResults(undefined)}>
+      {results.awards.map(row=><details className="improvement-result" key={row.key}>
+        <summary><strong>{row.label}</strong><span>✓ Applied · +{row.gain} BP</span></summary>
+        <small>Unmodified target {row.target??'—'} · {row.gain} BP gained</small>
+      </details>)}
+      {!!results.cost && <p>Training · {results.cost}¤ paid</p>}
+      <p className="sheet-note">Improvement marks cleared. Any Tag upgrades are your choice.</p>
+      <div className="condition-actions"><button className="primary-button" type="button" onClick={()=>setResults(undefined)}>Done</button></div>
+    </SheetDialog>}
     {reviewRevision !== null && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={titleId}
       onCancel={event => { if (busy) event.preventDefault() }}
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>

@@ -20,7 +20,7 @@ export function StuntPanel({
   change: (draft: StuntDraft) => void
   base: number
 }) {
-  const [picking, pick] = useState(false),
+  const [picking, pick] = useState(true),
     [id, select] = useState(''),
     [vars, bind] = useState<Record<string, string>>({}),
     [query, search] = useState('')
@@ -85,7 +85,7 @@ export function StuntPanel({
     <div className="stunt-editor">
       <div className="stunt-heading">
         <div>
-          <h4>Skill Stunt</h4>
+
           <small className="sheet-note">Temporary Tags for this use</small>
         </div>
         {!picking && (

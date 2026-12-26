@@ -76,6 +76,8 @@ export interface PaidSkillUse {
   sequence?: number
   round?: number
   cooldownRound?: number
+  rollMode?: string
+  paymentReceipt?: string
   removal?: {
     label: string
     kind?: Effect['kind']

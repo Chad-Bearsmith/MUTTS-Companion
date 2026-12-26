@@ -207,3 +207,50 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
  .effect-group .source-group-head .sheet-icon{width:18px;height:18px;padding:1px}
  .effect-group .source-group-head small{font-size:11px}
 }
+
+.entry-identity-summary,.paid-receipt,.improvement-result summary,.downtime-dialog header {
+ display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere
+}
+.entry-identity-summary{align-items:start}
+.entry-identity-summary p{margin:5px 0;white-space:pre-wrap;color:var(--muted)}
+.entry-identity-summary small{color:var(--accent)}
+.entry-identity-summary button,.identity-done{flex:none;justify-self:end}
+.entry-dialog .editor-section.sheet-fields{gap:8px}
+.entry-dialog .tag-card summary>small:first-child,.entry-dialog .tag-option summary>small:first-of-type{white-space:nowrap}
+.entry-dialog .tag-card .tag-editor>summary{grid-template-columns:6.7em minmax(0,1fr) auto 10px}
+.entry-dialog .tag-option details{min-width:0}
+.entry-dialog .tag-option summary strong,.tag-card .tag-editor>summary strong {overflow-wrap:anywhere}
+.paid-receipt{flex-wrap:wrap;background:var(--wash);padding:8px 10px;border-radius:5px;font-size:14px}
+.paid-receipt strong,.improvement-result summary span{color:var(--green)}
+.paid-receipt small{color:var(--muted)}
+.sheet-dialog .fdos-outcome{display:block}
+.sheet-dialog .fdos-outcome small{display:block;margin-block:5px}
+.sheet-dialog .fdos-title:before,.improvement-result summary:before{content:'›';color:var(--muted)}
+.sheet-dialog .fdos-outcome[open] .fdos-title:before,.improvement-result[open] summary:before{transform:rotate(90deg)}
+.fdos-title strong,.improvement-result summary strong{flex:1}
+.fdos-title,.improvement-result summary,.application-detail summary,.downtime-dialog summary{cursor:pointer}
+.scene-selection,.improvement-result,.application-detail,.downtime-dialog .downtime-row{padding:9px 0;border-top:1px solid var(--line)}
+.scene-selection{display:grid;gap:7px}
+.application-detail .condition-values,.application-detail .condition-rule{margin-top:9px}
+.session-dialog.downtime-dialog{max-width:min(94vw,460px);padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.downtime-dialog header h2{font:600 22px var(--serif);margin:0}
+.downtime-dialog header small,.downtime-dialog form>p{color:var(--muted);font-size:13px}
+.downtime-dialog header button{width:36px;min-height:36px;padding:0;font-size:19px}
+.downtime-dialog .downtime-row{display:block;min-width:0;overflow-wrap:anywhere}
+.downtime-dialog .downtime-row small{margin:6px 0}
+.downtime-dialog .rest-reduction{background:var(--wash);padding:8px;border-radius:5px}
+.downtime-dialog .backup-actions{border-top:1px solid var(--line);padding-top:10px;justify-content:flex-end}
+@media(max-width:540px){
+ .entry-dialog .tag-card .tag-editor>summary,.entry-dialog .tag-option summary{grid-template-columns:minmax(0,1fr) auto 10px;gap:3px 6px}
+ .entry-dialog .tag-card summary>small:first-child,.entry-dialog .tag-option summary>small:first-of-type{grid-column:1/-1;grid-row:1;font-size:11px;color:var(--muted)}
+ .entry-dialog .tag-card summary>small:first-child:empty{display:none}
+ .entry-dialog .tag-option summary strong{grid-column:1}
+ .entry-dialog .tag-option button{max-width:6.6rem;padding-inline:6px}
+}
+.entry-dialog:has(.entry-identity-summary)>header h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.entry-identity-summary strong{font:600 21px/1.18 var(--serif)}
+.entry-identity-summary .tag-chips{display:flex;margin-top:5px}
+.entry-dialog .editor-points>.editor-cost{border:none;border-inline-start:1px solid var(--line);border-radius:0;padding:8px;min-width:0;background:transparent;color:var(--ink);text-align:start;font:600 12px system-ui;display:block}
+.entry-dialog .editor-points>.editor-cost:is(:hover,[aria-expanded=true]){background:var(--wash)}
+.entry-dialog .editor-cost strong small{font-size:11px}
+.editor-breakdown{background:var(--wash);padding:10px;border-radius:6px}

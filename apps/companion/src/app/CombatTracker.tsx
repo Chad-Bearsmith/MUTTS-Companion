@@ -1,3 +1,6 @@
+import {SheetDialog} from './SheetDialog'
+import {Check} from './Check'
+import {cleanupParticipants} from '../storage/combat'
 import { AddParticipants } from './AddParticipants'
 import { saveTransfer } from '../storage/transfer'
 import {ZoneList,ZoneSheet,zoneLibraryHref,type ZoneAction} from './EnvironmentalZones'
@@ -51,6 +54,7 @@ export function CombatTracker({ path, library, track, updateLibrary, onZoneActio
 
 function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: TrackerProps) {
   const [rows, setRows] = useState<CombatParticipant[] | null>(null)
+  const [review,setReview]=useState<{participants:CombatParticipant[];active:EnvironmentalZone[];selected:string[]}>()
   const [zones,setZones]=useState<EnvironmentalZone[]>([])
   const [panel, setPanel] = useState<TrackerPanel>(null)
   const [busy, setBusy] = useState(false)
@@ -130,13 +134,34 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
             try { await persist(() => addToCombat(source, count)) }
             finally { setBusy(false) }
           }}>
-          {(!!rows.length || zones.some(z=>z.active)) && <button className="secondary-button" disabled={busy} onClick={async () => {
-            if (!await confirmAction('End Scene/Combat', 'Remove all temporary combat sheets from this encounter? Your library sheets are kept.')) return
-            setBusy(true)
-            try { await persist(() => endCombat(rows,zones.filter(z=>z.active))); setPanel(null) }
-            catch { /* persist displays the storage error */ } finally { setBusy(false) }
-          }}>End Scene/Combat</button>}
+          {(!!rows.length || zones.some(z=>z.active)) && <button className="secondary-button" disabled={busy}
+            onClick={()=>setReview({participants:rows,active:zones.filter(z=>z.active),selected:rows.map(r=>r.id)})}>End Scene/Combat</button>}
         </AddParticipants>
+        {review && <SheetDialog caption="Combat Tracker" title="End Scene/Combat" busy={busy} onClose={()=>setReview(undefined)}>
+          {!!review.participants.length && <>
+            <h3>Review Cleanup</h3>
+            <p className="sheet-note">Reset AP, temporary effects and scene counters on selected combat copies. Keep the encounter open.</p>
+            <div className="scene-selection">{review.participants.map(row=><Check key={row.id} label={row.name} caption={row.name}
+              checked={review.selected.includes(row.id)} disabled={busy} onChange={checked=>setReview({...review,
+                selected:checked?[...review.selected,row.id]:review.selected.filter(id=>id!==row.id)})}/>)}</div>
+            <button type="button" className="secondary-button" disabled={busy||!review.selected.length} onClick={async()=>{
+              setBusy(true)
+              try {await persist(()=>cleanupParticipants(review.participants.filter(row=>review.selected.includes(row.id))))}
+              catch { /* persist reports stale copies */ }
+              finally {setBusy(false);setReview(undefined)}
+            }}>Resolve All Selected</button>
+          </>}
+          <p className="sheet-note pending-footer">Ending combat removes all temporary combat sheets and deactivates the Zones. Library sheets are kept.</p>
+          <div className="condition-actions">
+            <button type="button" className="secondary-button" disabled={busy} onClick={()=>setReview(undefined)}>Cancel</button>
+            <button type="button" className="primary-button" disabled={busy || review.selected.length!==review.participants.length} onClick={async()=>{
+              setBusy(true)
+              try {await persist(()=>endCombat(review.participants,review.active));setPanel(null)}
+              catch { /* persist reports stale copies */ }
+              finally {setBusy(false);setReview(undefined)}
+            }}>End Scene/Combat</button>
+          </div>
+        </SheetDialog>}
       </section>}
   </>
 }

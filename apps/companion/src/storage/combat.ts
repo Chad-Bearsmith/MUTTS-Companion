@@ -1,3 +1,5 @@
+import {cleanupPlay} from '../library/session-improvement'
+import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { emptySheet } from '@mutts/core/domain/sheet'
@@ -85,6 +87,26 @@ export function removeFromCombat(row: CombatParticipant) {
         return
       }
       store.delete(row.id)
+      done()
+    }
+  })
+}
+
+// Read the stored copies so projected Environmental effects never get persisted.
+export function cleanupParticipants(expected:CombatParticipant[]){
+  return transact<void>(combatStore,'readwrite',(store,done,abort)=>{
+    const read=store.getAll()
+    read.onsuccess=()=>{
+      const stored=read.result as CombatParticipant[]
+      for(const selection of expected){
+        const row=stored.find(r=>r.id===selection.id)
+        if(!row?.sheet || row.revision!==selection.revision){
+          abort(new CharacterChangedError('A participant changed. Review cleanup again.'))
+          return
+        }
+        const state=resolveCorePlay(row.play??emptyPlay(),row.sheet)
+        store.put({...row,revision:row.revision+1,play:cleanupPlay(state,row.sheet,false)})
+      }
       done()
     }
   })

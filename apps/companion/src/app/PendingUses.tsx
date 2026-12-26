@@ -19,7 +19,7 @@ export function PendingUses({caption,uses,drafts,names,notice,spent,busy,choose,
         return <button type="button" key={use.useId??use.id} disabled={busy} onClick={()=>choose(use)}>
           <span><small>{use.round && 'Round '+use.round+' · '}Use {use.sequence??1}</small>
             <strong>{targets.map(key=>names.get(key)??(key==='table'?'At the Table':'Unavailable target')).join(', ')||'At the Table'}</strong>
-            <small>{delay?.when || [total!=null?'Skill Total '+total:'',fdos!=null&&fdos!==''?'FDoS '+fdos:'',use.combat?.damage, use.removal?.label].filter(Boolean).join(' · ') || 'Cost paid'}</small>
+            <small>{delay?.when || [use.rollMode!=='Ordinary'?use.rollMode:'',total!=null?'Skill Total '+total:'',fdos!=null&&fdos!==''?'FDoS '+fdos:'',use.combat?.damage, use.removal?.label].filter(Boolean).join(' · ') || 'Cost paid'}</small>
           </span>
           <b className={delay||awaiting?'waiting':''}>{status}</b>›
         </button>

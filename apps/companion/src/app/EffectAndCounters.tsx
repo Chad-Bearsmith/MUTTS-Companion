@@ -385,7 +385,6 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
   const group=conditionGroups([...effects,applied]).find(g=>g.entries.includes(applied))
   const before=conditionGroups(effects).find(g=>g.key===group?.key)
   const rule = definition?.ruleText ?? ''
-  const split = rule.length > 230 ? rule.indexOf('. ') : -1
   const title = definition?.label ?? 'Custom ' + kind + ' (Z)'
   const valid = !missingDetail && Number.isSafeInteger(magnitude) && magnitude > 0
   const applying = !picking && !!choice
@@ -396,8 +395,7 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
     </div> : choice && <>
       <div className="condition-selected"><h3>{title}</h3>
         <button type="button" className="text-button" onClick={() => setPicking(true)}>Change</button></div>
-      {rule && <div className="condition-rule">{split > 0 ? <>{rule.slice(0, split + 1)}
-        <details><summary>Full Rule</summary>{rule.slice(split + 2)}</details></> : rule}</div>}
+      {rule && <details className="application-detail"><summary>Description</summary><p className="condition-rule">{rule}</p></details>}
       {(choice === 'manual' || parameter || targetKind) && <div className="condition-detail">
         {choice === 'manual' ? <label>Name<input value={name} placeholder={`Custom ${kind} name`} onChange={event => setName(event.target.value)} /></label> :
           targetKind ? <TargetField label={targetKind === 'skill' ? 'Affected Skill' : 'Affected Skill, Function, or Tag'} targets={candidates}
@@ -414,13 +412,13 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
           value={amount || ''} onChange={event=>setAmount(event.target.valueAsNumber || 0)}/>
         {degrees && amount > 0 && <small>→ Magnitude {magnitude}</small>}
       </div>
-      <div className="condition-values">
+      <details className="application-detail"><summary>Application Details</summary><div className="condition-values">
         <SuggestInput label="Source (optional)" placeholder="Choose or Enter a Source" value={source}
           choices={textSuggestions([...sources,...effects.map(e=>e.source)])} onChange={setSource} />
         <label>Duration<select value={isStatic?'static':'temporary'} onChange={event=>setStatic(event.target.value==='static')}>
           <option value="temporary">Temporary</option><option value="static">Static</option>
         </select></label>
-      </div>
+      </div></details>
       <details className="condition-outlook">
         <summary><span>Effective Magnitude<small>{valid ? (before?.entries.length??0)+' existing · 1 new' : 'Complete the Application'}</small></span>
           <strong aria-live="polite">{valid ? (before?.magnitude??0)+' → '+(group?.magnitude??0) : '—'}</strong></summary>

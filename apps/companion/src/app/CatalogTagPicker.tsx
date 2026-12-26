@@ -18,7 +18,7 @@ const coreTags = coreReference.tags.map((tag) => ({
 }))
 
 export function CatalogTagPicker({
-  categories, functionTag, subordinate = false, existingTags = [], buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
+  categories, functionTag, flaw = false, subordinate = false, existingTags = [], buttonLabel = 'Add Tag', customButtonLabel = 'Add Custom Tag', onCopy, onAddCustom,
 }: {
   categories: readonly TagCategory[]
   existingTags?: readonly ManualTag[]
@@ -27,7 +27,8 @@ export function CatalogTagPicker({
   buttonLabel?: string
   customButtonLabel?: string
   onCopy: (tag: ManualTag) => void
-  onAddCustom: () => string
+  flaw?: boolean
+  onAddCustom: (category?: TagCategory) => string
 }) {
   const section = useId()
   const { focusNewTag } = useContext(TagLibrariesContext)
@@ -108,10 +109,10 @@ export function CatalogTagPicker({
         </label>}
       </div>
       <button type="button" className="text-button" onClick={() => {
-        const id = onAddCustom()
+        const id = onAddCustom(flaw && activeCategory==='Bane'?'Bane':undefined)
         focusNewTag?.(id)
         close()
-      }}>{customButtonLabel}</button>
+      }}>{flaw && activeCategory==='Bane'?(existingTags.some(t=>t.category==='Bane')?'Replace with Custom Bane':'Add Custom Bane Tag'):customButtonLabel}</button>
       {!candidates.length && <p>No matching Tags</p>}
       {candidates.map(tag => {
         const taken = alreadyAddedTag(tag, existingTags)
@@ -120,7 +121,7 @@ export function CatalogTagPicker({
           <details><summary><strong>{tag.label}</strong><small>{tag.category}</small><small>{referenceCost(tag)}</small></summary>
             <p>{tag.ruleText ?? tag.summary}</p></details>
           <button type="button" className="secondary-button" disabled={!!taken} aria-description={taken?'Already Added':undefined}
-            onClick={() => add(tag)}>{taken ? 'Added' : repeat ? 'Add Another' : 'Add'}</button>
+            onClick={() => add(tag)}>{taken ? 'Added' : flaw && tag.category==='Bane' && existingTags.some(t=>t.category==='Bane')?'Replace Bane':repeat ? 'Add Another' : 'Add'}</button>
         </div>
       })}
     </section>}

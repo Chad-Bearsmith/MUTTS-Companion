@@ -90,7 +90,9 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound']) ||
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound', 'rollMode', 'paymentReceipt']) ||
+      (value.rollMode !== undefined && !['Ordinary','Advantage','Disadvantage'].some(mode=>value.rollMode===mode)) ||
+      (value.paymentReceipt !== undefined && !isNamed(value.paymentReceipt)) ||
       !isId(value.id) || (value.useId !== undefined && !isId(value.useId)) ||
       ![value.sequence,value.round,value.cooldownRound].every(n => n === undefined || typeof n === 'number' && Number.isSafeInteger(n) && n >= 1) ||
       !isList(value.options, isEffect) ||

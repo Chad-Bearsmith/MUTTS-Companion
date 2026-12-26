@@ -8,7 +8,6 @@ export function ResolveAttack({
   paid,
   drafts,
   setDrafts,
-  skillName,
   candidates,
   self,
   onApply,
@@ -18,7 +17,6 @@ export function ResolveAttack({
   drafts: Record<string, string>
   setDrafts: (drafts: Record<string, string>) => void
   paid: PaidSkillUse
-  skillName: string
   candidates: Recipient[]
   self: string
   busy: boolean
@@ -38,6 +36,9 @@ export function ResolveAttack({
   const input: ResolutionInput = { mode: 'apply', target: key, fdos: Number(raw), bindings }
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
   const results = preview?.results ?? []
+  // Confirm rows independently, then apply together against one pre-effect snapshot.
+  const [confirmed,confirm]=useState<Record<string,string>>({})
+  const signature=JSON.stringify([key,raw,bindings,results])
   const safe =
     results.length > 0 &&
     results.every((r) => !r.needed && Number.isSafeInteger(r.row.fdos) && Number.isSafeInteger(r.row.value))
@@ -49,11 +50,6 @@ export function ResolveAttack({
   const title = target?.name ?? (key === 'table' ? 'At the Table' : 'Left Encounter')
   return (
     <div className="sheet-fields fdos-resolve">
-      <h4>Resolve {skillName}</h4>
-      <small className="sheet-note">
-        Cost Paid{use.total != null ? ' · Skill Total ' + use.total : ''}
-        {use.damage ? ' · [' + use.damage + ']' : ''}
-      </small>
       {count > 1 && (
         <div className="fdos-progress">
           {use.history.length ? (
@@ -83,7 +79,7 @@ export function ResolveAttack({
             ))}
           </select>
         </label>
-      ) : (
+      ) : !target && (
         <div className="fdos-recipient">
           <small>Recipient</small> <strong>{title}</strong>
         </div>
@@ -109,13 +105,13 @@ export function ResolveAttack({
                 const damage = effect.kind === 'Damage'
                 const recover = effect.kind === 'Recover'
                 return (
-                  <div className="fdos-outcome" key={effect.id}>
-                    <div className="fdos-title">
+                  <details className="fdos-outcome" open={confirmed[effect.id]!==signature} key={key+effect.id}>
+                    <summary className="fdos-title">
                       <strong>
                         {outputName(effect)} {!recover && effect.kind}
                       </strong>
-                      <b>{failed ? 'Failed' : recover ? value + ' Damage restored' : damage ? value + ' Damage' : 'Magnitude ' + value}</b>
-                    </div>
+                      <b>{confirmed[effect.id]===signature?'✓ Confirmed':failed ? 'Failed' : recover ? value + ' Damage restored' : damage ? value + ' Damage' : 'Magnitude ' + value}</b>
+                    </summary>
                     <small>
                       {raw} FDoS{modifiers.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} → {fdos}{' '}
                       FDoS
@@ -159,7 +155,13 @@ export function ResolveAttack({
                           />
                         </label>
                       ))}
-                  </div>
+                    <button type="button" className="secondary-button" disabled={busy||!safe}
+                      onClick={()=>{
+                        const next={...confirmed,[effect.id]:signature}
+                        if(results.every(r=>next[r.row.effect.id]===signature))onApply(input)
+                        else confirm(next)
+                      }}>{failed?'Resolve Failure':'Confirm'}</button>
+                  </details>
                 )
               })}
             </div>

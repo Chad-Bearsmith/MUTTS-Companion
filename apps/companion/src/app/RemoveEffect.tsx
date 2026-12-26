@@ -81,7 +81,7 @@ export function RemoveEffect({
     return (
       <>
         <h4>{rule.label} · Delayed</h4>
-        <small>{delay.when} · Cost Paid</small>
+        <small>{delay.when}</small>
         {delay.deferred && !choosing ? <small>Choose targets and conditions on resolution.</small> : delay.deferred ? (
           <>
             {delay.limit === 1 ? (
@@ -249,7 +249,7 @@ export function RemoveEffect({
       <>
         <div className="removal-bar">
           <strong>{rule.label}</strong>
-          <small>Cost Paid</small>
+
         </div>
         {rule.history.map((line, i) => (
           <small key={i} className="removal-receipt">
@@ -315,7 +315,7 @@ export function RemoveEffect({
   return (
     <>
       <h4>{rule.label}</h4>
-      <small>Cost Paid</small>
+
       <div className="remove-fields">
         <label>
           Recipient

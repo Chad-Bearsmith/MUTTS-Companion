@@ -11,6 +11,7 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
     await link(kind+'s').click()
     await page.getByLabel(kind+' Name',{exact:true}).fill(name)
     await button('Create').click()
+    await button('Edit Name and Description').click()
     await expect(page.getByLabel(kind+' Name',{exact:true})).toHaveValue(name)
     await page.getByLabel(kind+' Name',{exact:true}).fill(name+' I')
     await button('Save Changes').click()
@@ -33,6 +34,7 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
   await button('Add').click()
   await waitForBuildSave(page)
   await page.locator('summary.ledger-summary').click()
+  await page.getByRole('button',{name:'Edit Name and Description'}).click()
   await page.getByLabel('Skill Name',{exact:true}).fill('Blaze')
 
   await button('Save to Library').click()
@@ -74,6 +76,7 @@ test('The Skill library imports TXT, edits nested builds and exports portable JS
   await button('Done').click()
   await button('Duplicate').click()
   await button('Confirm Duplication').click()
+  await page.getByRole('button',{name:'Edit Name and Description'}).click()
   await expect(page.getByLabel('Skill Name',{exact:true})).toHaveValue('Partner (copy)')
   await button('Delete').click()
   await button('Confirm Deletion').click()

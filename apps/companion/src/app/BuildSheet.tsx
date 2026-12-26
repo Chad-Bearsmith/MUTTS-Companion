@@ -211,6 +211,25 @@ function TagFields({ categoryLabel, tag, categories, onChange, onRemove, draftEv
   )
 }
 
+function TagCost({cost,open,toggle}:{cost:CostBreakdown;open:boolean;toggle:()=>void}){
+  return <button type="button" className="editor-cost" aria-expanded={open} onClick={toggle}
+    aria-label={'Cost Breakdown · '+(cost.total===null?'Table Review':cost.total+' '+cost.unit)}>
+    Tag Cost<strong>{cost.total??'—'} {cost.unit} <small>{open?'▴':'▾'}</small></strong>
+  </button>
+}
+
+function EntryIdentity({entry,children}:{entry:Skill|Flaw;children:ReactNode}){
+  const [editing,setEditing]=useState(!entry.name.trim())
+  const kind='function' in entry?entry.function:'Flaw'
+  return editing || !entry.name.trim() ? <section className="editor-section sheet-fields">
+    {children}
+    <button type="button" className="secondary-button identity-done" disabled={!entry.name.trim()} onClick={()=>setEditing(false)}>Done</button>
+  </section> : <div className="entry-identity-summary">
+    <div><strong>{entry.name}</strong><span className="tag-chips"><small className="function-tag">{kind}</small></span>{entry.description&&<p>{entry.description}</p>}</div>
+    <ActionButton icon="Build" label="Edit Name and Description" onClick={()=>setEditing(true)}/>
+  </div>
+}
+
 function BuildEntryHeading({ name, kind, points, tags }: {
   name: string; kind: string; points: number | null; tags: ManualTag[]
 }) {
@@ -234,14 +253,14 @@ function TagList({ tags, categories, functionTag, cost, subordinate = false, fla
     <section className="editor-section">
       <header className="editor-section-head"><h4>Selected Tags <small>{tags.length}</small></h4></header>
       {orderedTags(tags, functionTag ? categoryOrder[functionTag] : categories, drafts.sortKey).map((tag, i, ordered) => (
-        <TagFields categoryLabel={ordered[i-1]?.category===tag.category?'':tag.category} key={tag.id} tag={tag} categories={categories} reviewSelfOnly={cost?.lines.some(line => line.id === tag.id && line.needsCreditApproval)} draftEvents={drafts.events(tag)}
+        <TagFields categoryLabel={ordered[i-1]?.category===tag.category?'':tag.category} key={tag.id} tag={tag} categories={flaw && tag.category==='Bane'?undefined:flaw?['Flaw']:categories} reviewSelfOnly={cost?.lines.some(line => line.id === tag.id && line.needsCreditApproval)} draftEvents={drafts.events(tag)}
           onChange={(value) => onChange(updateEntry(tags, value))}
           onRemove={() => onChange(tags.filter(({ id }) => id !== tag.id))}
         />
       ))}
       <CatalogTagPicker categories={categories} functionTag={functionTag} subordinate={subordinate} existingTags={tags}
-        buttonLabel={flaw ? 'Add Flaw Tag' : undefined} customButtonLabel={flaw ? 'Add Custom Flaw Tag' : undefined}
-        onCopy={(tag) => onChange([...tags, tag])} onAddCustom={() => { const tag = newTag(); onChange([...tags, tag]); return tag.id }}
+        flaw={flaw}
+        onCopy={(tag) => onChange([...tags, tag])} onAddCustom={category => { const tag = newTag(category??(flaw?'Flaw':null)); onChange([...tags, tag]); return tag.id }}
       />
     </section>
   )
@@ -274,6 +293,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
   arranged?: boolean
   summary?: SummaryFields
 }) {
+  const [showCost,setShowCost]=useState(false)
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
   const cost = skillCost(coreReference, skill)
@@ -320,12 +340,12 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
   const costNote = !cost.result && (values.total !== null || values.magnitude !== null) &&
     <p className="sheet-note">Showing the previously saved value while costs are unresolved.</p>
   const review = <>
-    <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
-    <BuildCostPreview key={skill.id} cost={cost} tags={tags} award={skill.buildPoints === null ? undefined : amount =>
+    <BuildCostPreview open={showCost} key={skill.id} cost={cost} tags={tags} award={skill.buildPoints === null ? undefined : amount =>
       onChange({ ...skill, buildPoints: rewardPoints(skill.buildPoints ?? 0, amount) })} />
     {(cost.approvalNeeded || skill.gmApprovedNegativeCost) &&
       <Check label="GM approved the negative Tag total" caption="GM approved the negative Tag total"
         checked={skill.gmApprovedNegativeCost ?? false} onChange={(gmApprovedNegativeCost) => onChange({ ...skill, gmApprovedNegativeCost })} />}
+    <BuildWarnings warnings={skillWarnings(coreReference, skill, subordinate)} />
   </>
   views['tags-divider'] = views['review-divider'] = views['counters-divider'] = views['remove-divider'] =
     () => <hr className="sheet-divider" />
@@ -337,9 +357,9 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
       </Heading>
       <div className="sheet-fields">
         <NativeFields section="skills" entryId={skill.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
-          <div className="editor-identity">{draw('name')}{draw('function')}</div>
-          <div className="editor-points">{draw('bp')}<div className="editor-cost">Tag Cost<strong>{cost.total??'—'} BP</strong></div><div className="editor-result">{draw('total')}{draw('magnitude')}{draw('remainder')}</div></div>
-          {costNote}{draw('description')}{draw('tags')}{draw('review')}
+          {focused&&<EntryIdentity entry={skill}><div className="editor-identity">{draw('name')}{draw('function')}</div>{draw('description')}</EntryIdentity>}
+          <div className="editor-points">{draw('bp')}<TagCost cost={cost} open={showCost} toggle={()=>setShowCost(!showCost)}/><div className="editor-result">{draw('total')}{draw('magnitude')}{draw('remainder')}</div></div>
+          {costNote}{draw('review')}{draw('tags')}
           {counters.length > 0 && <section className="editor-section"><h4>Counters</h4>{draw('counters')}</section>}
         </>} />
         {(arranged || !!nativeFields?.length) && costNote}
@@ -357,6 +377,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
 function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
   editRow:(id:string)=>void; standalone?: boolean; focused: boolean; flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
 }) {
+  const [showCost,setShowCost]=useState(false)
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
   const cost = flawCost(coreReference, flaw)
@@ -373,25 +394,16 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
     </label>,
     tags: (label) => <>
       {label && <h3>{label}</h3>}
-        <TagList tags={flaw.tags} categories={['Flaw']} flaw onChange={(tags) => onChange({ ...flaw, tags })} />
-        {flaw.bane ? (
-          <div className="editor-section"><h4>Bane Tag</h4><TagFields tag={flaw.bane}
-            onChange={(bane) => onChange({ ...flaw, bane })}
-            onRemove={() => onChange({ ...flaw, bane: null })}
-          /></div>
-        ) : (
-          <div className="editor-section" role="region" aria-label="Bane Tag"><h4>Bane Tag</h4>
-            <CatalogTagPicker categories={['Bane']} buttonLabel="Add Bane Tag" customButtonLabel="Add Custom Bane Tag"
-              onCopy={(bane) => onChange({ ...flaw, bane })} onAddCustom={() => { const bane = newTag('Bane'); onChange({ ...flaw, bane }); return bane.id }}
-            />
-          </div>
-        )}
+      <TagList tags={flaw.bane?[...flaw.tags,flaw.bane]:flaw.tags} categories={['Flaw','Bane']} flaw onChange={entries=>{
+        const bane=entries.filter(tag=>tag.category==='Bane').at(-1)??null
+        onChange({...flaw,bane,tags:entries.filter(tag=>tag.category!=='Bane')})
+      }}/>
     </>,
   }
   views['tags-divider'] = views['review-divider'] = views['remove-divider'] = () => <hr className="sheet-divider" />
   views.review = () => <>
+    <BuildCostPreview open={showCost} cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
     <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
-    <BuildCostPreview cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
   </>
   return (
     <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
@@ -400,9 +412,9 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
       </Heading>
       <div className="sheet-fields">
         <NativeFields section="flaws" entryId={flaw.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
-          {draw('name')}
-          <div className="editor-points">{draw('points')}<div className="editor-cost">Tag Cost<strong>{cost.total??'—'} FP</strong></div><div className="editor-result">{draw('magnitude')}</div></div>
-          {draw('description')}{draw('tags')}{draw('review')}
+          {focused&&<EntryIdentity entry={flaw}>{draw('name')}{draw('description')}</EntryIdentity>}
+          <div className="editor-points">{draw('points')}<TagCost cost={cost} open={showCost} toggle={()=>setShowCost(!showCost)}/><div className="editor-result">{draw('magnitude')}</div></div>
+          {draw('review')}{draw('tags')}
         </>} />
         {entryFields}
 

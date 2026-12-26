@@ -96,17 +96,18 @@ export function Downtime({ sheet, beforeReview, onChange }: {
       <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => open(false)}>Go Without Rest</button>
     </div>
     {error && !review && <p role="alert">{error}</p>}
-    {review && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={heading}
+    {review && createPortal(<dialog ref={dialog} className="session-dialog downtime-dialog" aria-labelledby={heading}
       onCancel={event => { if (busy) event.preventDefault() }} onClose={() => { setReview(null); setError('') }}>
-      <form onSubmit={confirm}><h2 id={heading}>{review.rest ? 'Rest' : 'Go Without Rest'}</h2>
+      <form onSubmit={confirm}><header><div><small>Downtime</small><h2 id={heading}>{review.rest ? 'Rest' : 'Go Without Rest'}</h2></div>
+        <button type="button" aria-label="Close" className="secondary-button" disabled={busy} onClick={()=>dialog.current?.close()}>×</button></header>
         <p>{review.rest ? 'Enter the reduction from each Health roll. A negative value adds damage. Critical Success clears all damage.' : 'Record one missed Interval of cumulative Static Fatigue.'}</p>
-        {review.rows.map(row => <div className="downtime-row" key={row.id ?? ''}>
-          <div><b>{row.name}</b><small>{row.skipped ? '[Reset] · Skipped' : review.rest
+        {review.rows.map(row => <details className="downtime-row" key={row.id ?? ''} open={!row.skipped}>
+          <summary><b>{row.name}</b></summary><small>{row.skipped ? '[Reset] · Skipped' : review.rest
             ? `Fatigue ${row.fatigue} → 0 · Damage Value ${row.damage}${row.damage && preview ? ' → ' + entityPlay(preview, row.id).damage : ''}${row.damage ? ' · Health ' + (row.health ?? '—') : ''}`
-            : `Static Fatigue ${row.interval?.before} → ${row.interval?.baseline}${row.interval?.current !== row.interval?.baseline ? ' · Current ' + row.interval?.current : ''}`}</small></div>
+            : `Static Fatigue ${row.interval?.before} → ${row.interval?.baseline}${row.interval?.current !== row.interval?.baseline ? ' · Current ' + row.interval?.current : ''}`}</small>
           {review.rest && !row.skipped && row.damage > 0 && <RestReduction row={row} value={reductions.get(row.id) ?? '0'}
             onChange={value => setReductions(current => new Map(current).set(row.id, value))} />}
-        </div>)}
+        </details>)}
         {error && <p className="notice" role="alert">{error}</p>}
         <div className="backup-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
           <button className="primary-button" disabled={busy || !result}>{review.rest ? 'Confirm Rest' : 'Record Missed Interval'}</button></div>

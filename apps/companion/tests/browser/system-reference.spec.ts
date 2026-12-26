@@ -164,7 +164,7 @@ test('Build Review updates offline and a warning still allows saving', async ({ 
 
   await addTag('restriction.others')
   await expect(skills.locator('.tag-editor > summary strong > span')).toHaveText(['Attack', 'Acid', 'Fire', 'Others', '0'])
-  await skills.getByText('Cost Breakdown · Table Review', { exact: true }).click()
+  await skills.getByRole('button',{name:'Cost Breakdown · Table Review',exact:true}).click()
   await expect(skills.locator('.cost-lines li')).toHaveText([
     /^Action · /, /^Attack · /, /^Acid · 5 BP/, /^Fire · 10 BP/, /^Others · /, /^0 · /,
   ])
@@ -301,7 +301,7 @@ test('Build pins a catalog Tag and restores it offline with its cost preview and
   await expect(skills.getByRole('spinbutton', { name: 'Cost', exact: true })).toHaveCount(0)
   await expect(skills.locator('.tag-editor > summary strong > span')).toHaveText('3 Charges')
   await expect(skills.getByText('3 Charges counter · Maximum 3 · Combat or scene', { exact: true })).toBeVisible()
-  await skills.getByText('Cost Breakdown · Table Review').click()
+  await skills.getByRole('button',{name:'Cost Breakdown · Table Review'}).click()
   await expect(skills.getByText(`3 Charges · ${chargesCost} BP (reference cost)`)).toBeVisible()
   await expect(skills.getByText('Confirm the credit at the table')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
@@ -405,7 +405,7 @@ test('Uses offers its confirmed range while other linked variables keep guided t
   await skills.locator('.tag-editor > summary:focus').press('Enter')
   const uses = skills.getByRole('combobox', { name: 'Variable N', exact: true })
   await expect(uses).toHaveAccessibleDescription(/Total uses before the Skill is lost.*Whole number from 1 to 10/)
-  await skills.getByText('Cost Breakdown · Table Review', { exact: true }).click()
+  await skills.getByRole('button',{name:'Cost Breakdown · Table Review',exact:true}).click()
   await uses.selectOption('1')
   await expect(skills.getByText(/1 Uses · -250 BP/)).toBeVisible()
   await uses.selectOption('10')
