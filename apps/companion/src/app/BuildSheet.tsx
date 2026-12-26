@@ -26,6 +26,7 @@ import { Check } from './Check'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
+import { independentInvestments } from '@mutts/core/library/build-profile'
 import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
 import { automaticCounters } from '@mutts/core/library/skill-trackers'
 import { NumberDraftReset, PlayNumber, stepValue } from './PlayNumber'
@@ -460,11 +461,12 @@ function BuildDescription({ value, onChange }: { value: string; onChange: (text:
   </details>
 }
 
-export function BuildSheet({ entryActions, libraryEntry, character, independentId, path, entryId: routeId, onIdentity, onFinish, onSave, onReload, onNavigate, onDirtyChange, enemyAction, flushBuildRef, doneHref }: {
+export function BuildSheet({ independentEditor, entryActions, libraryEntry, character, independentId, path, entryId: routeId, onIdentity, onFinish, onSave, onReload, onNavigate, onDirtyChange, enemyAction, flushBuildRef, doneHref }: {
   flushBuildRef: RefObject<null | ((leaving?: boolean) => Promise<boolean>)>
   doneHref: string
   character: Character
   independentId?: string
+  independentEditor?: string
   entryActions?: ReactNode
   libraryEntry?: boolean
   path?: string
@@ -495,6 +497,7 @@ export function BuildSheet({ entryActions, libraryEntry, character, independentI
     skill.function === 'Independent' && skill.id === independentId,
   )
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
+  const investments = entity && independentInvestments(entity)
   const { skills, flaws } = entity ?? sheet
   const focusedKind = skills.some(skill => skill.id === entryId) ? 'skills' : flaws.some(flaw => flaw.id === entryId) ? 'flaws' : null
   const functions = entity ? skillFunctions.filter((kind) => kind !== 'Independent') : skillFunctions
@@ -895,7 +898,7 @@ export function BuildSheet({ entryActions, libraryEntry, character, independentI
       }
     }}>
       <fieldset disabled={saving} className="sheet-edit" aria-label="Build">
-        <SheetLayoutView sections={libraryEntry ? (focusedKind ? [focusedKind] : ['character:profile', 'art', ledger]) : focusedKind ? [focusedKind] :
+        <SheetLayoutView sections={libraryEntry ? (focusedKind ? [focusedKind] : ['character:profile', 'art', 'universal', ledger]) : focusedKind ? [focusedKind] :
           ['character:profile', 'enemy', 'art', 'universal', ledger, 'cleanup', 'settings']} lists={lists} standard={{
         cleanup: !enemy && (!independent || marks.length > 0) && <><section className="panel sheet-fields" aria-labelledby="build-session">
           <header className="ledger-head"><h2 id="build-session">Improvements</h2>
@@ -910,28 +913,18 @@ export function BuildSheet({ entryActions, libraryEntry, character, independentI
         </>,
         enemy: (nativeFields) => !independent && enemy && <EnemyBuild sheet={sheet} settings={nativeFields}
           onChange={(enemyProfile) => setSheet({ ...sheet, enemyProfile })} />,
-        'character:profile': (nativeFields) => independent && entity ? (
+        'character:profile': (nativeFields) => entity && investments ? (
           <section className="panel sheet-fields" aria-labelledby="independent-profile-title">
-            <h2 id="independent-profile-title">Build Profile</h2>
-            <div className="sheet-grid compact-play-grid universal-build-fields">
-              <div className="sheet-fields">
-                <h3>Health</h3>
-                <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
-                <PointField label="Build Points" value={independent.buildPoints}
-                  onChange={(buildPoints) => setSheet({
-                    ...sheet,
-                    skills: updateEntry(sheet.skills, { ...independent, buildPoints })
-                  })}
-                />
-              </div>
-              <div className="sheet-fields">
-                <h3>Independent</h3>
-                <p>Subordinate BP <strong>{entity.skills.reduce((sum, skill) => sum + (skill.buildPoints ?? 0), 0)}</strong></p>
-                <p>Flaw Points <strong>{entity.flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0)}</strong></p>
-                <PointField label="Creation Flaw BP" value={entity.flawAllowance}
-                  onChange={(flawAllowance) => updateEntity({ ...entity, flawAllowance })}
-                />
-              </div>
+            <header className="ledger-head profile-heading">
+              <h2 id="independent-profile-title">Build Profile</h2>
+              {(independentEditor || libraryEntry) && <button type="button" className="secondary-button"
+                onClick={() => onNavigate(independentEditor ?? doneHref)}>Edit Independent</button>}
+            </header>
+            <div className="budget-pools independent-pools">
+              <div><small>Subordinate Skills</small><strong>{investments.skillBP} <small>BP invested</small></strong></div>
+              <div><small>Flaw Points</small><strong>{investments.flawPoints} <small>FP invested</small></strong></div>
+              <div><PointField label="Creation Flaw BP" value={entity.flawAllowance}
+                onChange={(flawAllowance) => updateEntity({ ...entity, flawAllowance })} /></div>
             </div>
           </section>
         ) : !enemy && <CharacterBuildProfile sheet={sheet} settings={nativeFields}
@@ -951,10 +944,19 @@ export function BuildSheet({ entryActions, libraryEntry, character, independentI
           onChange={description => setSheet(independent
             ? {...sheet, skills:updateEntry(sheet.skills, {...independent, description})}
             : {...sheet, description})} />,
-        universal: (nativeFields) => !independent && (
+        universal: (nativeFields) => (
           <section className="panel sheet-fields" aria-labelledby="universal-edit">
             <h2 id="universal-edit">Universal Skills</h2>
-            <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
+            {independent ? (
+              <fieldset className="panel sheet-fields universal-value independent-health">
+                <legend>Health</legend>
+                <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
+                <PointField label="Build Points" value={independent.buildPoints}
+                  onChange={buildPoints => setSheet({
+                    ...sheet, skills: updateEntry(sheet.skills, { ...independent, buildPoints }),
+                  })} />
+              </fieldset>
+            ) : <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
               (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
                 <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
                   <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
@@ -966,7 +968,7 @@ export function BuildSheet({ entryActions, libraryEntry, character, independentI
               )]),
             )} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-build-fields">
               {draw('health')}{draw('stamina')}
-            </div>} />
+            </div>} />}
           </section>
         ),
         settings: (nativeFields) => !independent && <section className="panel sheet-fields" aria-labelledby="settings-title">

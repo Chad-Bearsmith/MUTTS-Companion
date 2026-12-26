@@ -248,7 +248,7 @@ export function ZoneSheet({
               checked={z.interactible}
               onChange={(e) => void update({ ...z, interactible: e.target.checked })}
             />
-            <small>[Interactable]</small>
+            <small>Interactable</small>
           </span>
         </section>
         {(['Bane', 'Boon'] as const).map((k) => (

@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Independent Skills in 0.15.198
+
+For an Independent on an Actor, use its **Build** tab to manage Skills, Flaws and Creation Flaw BP. **Edit Independent** opens the owning Skill. An Independent in the Items directory keeps those controls in its own editor. Only **[Autonomous N]** provides a separate AP pool. **[Self-Directed]** prevents spending parent AP. Older manual AP settings remain in exported data and have no effect in play.
+
 ## Sheet controls in 0.15.192
 
 Search Skills and Flaws by name or Tag. Expand a card to find Edit and, when eligible, Transfer Skill at the right of the description. In either editor the books icon saves a copy to the library. Selected Tags remain visible when Tag Selection opens, and both lists start collapsed. Search ranks exact names ahead of mentions in rules.

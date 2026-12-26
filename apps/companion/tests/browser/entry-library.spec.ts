@@ -101,4 +101,7 @@ test('The Skill library imports TXT, edits nested builds and exports portable JS
   await link('Partner').last().click()
   await button('Edit Independent').click()
   await expect(page.getByText('Echo',{exact:true})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Universal Skills'}).getByRole('group',{name:'Health'})).toBeVisible()
+  await page.getByRole('region',{name:'Build Profile'}).getByRole('button',{name:'Edit Independent'}).click()
+  await expect(page.getByRole('dialog')).toContainText('Partner')
 })

@@ -196,6 +196,10 @@ test('Use Skill respects Independent AP ownership, one-time payment, backup and 
   assert.ok(skill.function === 'Action')
   const wolf = { ...action('Wolf', []), total: null, function: 'Independent' as const, tags: [tag('independent.autonomous-n', { N: '2' })],
     entity: { ...emptyIndependentBuild(), autonomousOverride: false, skills: [skill] } }
+  // Independent Tags → Autonomous N and Self-Directed supersede both legacy AP settings.
+  const legacy = { ...wolf, tags: [], entity: { ...wolf.entity, autonomousOverride: true } }
+  assert.deepEqual(paymentPools(legacy), ['parent'])
+  assert.equal(entityPlay(resolveCorePlay(emptyPlay(), { ...sheet, skills: [legacy] }), legacy.id).ap, null)
   sheet.skills.push(wolf)
   const play = resolveCorePlay(emptyPlay(), sheet)
   play.root.ap = 3

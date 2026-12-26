@@ -17,10 +17,9 @@
 .active-list a:hover {border-color:var(--accent)}
 .active-list a strong {margin-left:auto}
 .active-list a small {display:none}
-.active-list .sheet-icon {color:var(--accent);flex:none}
 @media(min-width:921px){
  .sheet-spread[data-rail=true]{grid-template-columns:minmax(0,1fr) 235px;gap:18px}
- .play-rail{grid-column:2;position:sticky;top:65px;max-height:calc(100dvh - 80px);overflow:auto;scrollbar-width:thin}
+ .play-rail{grid-column:2;position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin}
  .sheet-desk .play-rail :is(.resource-strip,.play-trackers,.active-list){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;grid-column:1}
  .sheet-desk .play-rail .resource-strip .panel {padding:10px;gap:5px}
  .sheet-desk .play-rail h2{font-size:22px}
@@ -48,6 +47,7 @@
  .play-rail .active-list a {font-size:11px;padding:5px}
 }
 .ledger-name .tag-chips,.skill-heading-card .tag-chips,.sheet-dialog .tag-chips,.sheet-identity .tag-chips {display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.tag-chips.zone-property small,
 :is(.ledger-name,.skill-heading-card,.sheet-dialog,.sheet-identity) .tag-chips small{background:var(--wash);border:1px solid var(--line);border-radius:4px;padding:2px 5px;font:600 11px/1.4 system-ui;color:var(--ink);overflow-wrap:anywhere}
 :is(.ledger-name,.skill-heading-card,.sheet-dialog,.sheet-identity) .tag-chips .function-tag{background:color-mix(in srgb,var(--metal) 14%,var(--surface));color:var(--metal)}
 .sheet-dialog .tag-chips .stunted{color:var(--green);background:var(--leaf)}
@@ -197,14 +197,17 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .condition-sections.panel{padding:0;background:none;border:0}
 .condition-sections .condition-head h2{font:600 1.25rem var(--serif)}
 .effect-group .source-group-head::before{position:absolute;right:7px}
-.effect-group .source-group-head .sheet-icon{width:24px;height:24px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);padding:3px;border-radius:5px}
-[data-kind=Boon] .effect-group .source-group-head .sheet-icon{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
+.active-list .sheet-icon,.effect-group .source-group-head .sheet-icon {
+  flex:none;width:24px;height:24px;padding:3px;border-radius:5px;
+  color:var(--accent);background:color-mix(in srgb,currentColor 12%,transparent)
+}
+.active-list [data-kind=Boon] .sheet-icon,[data-kind=Boon] .effect-group .source-group-head .sheet-icon {color:var(--green)}
 .effect-group .source-group-head strong{font:600 15px/1.3 system-ui}
 .effect-group .group-strength{right:22px;pointer-events:none}
 .effect-group .group-strength button{pointer-events:auto}
 @media(max-width:400px){
  .effect-group .source-group-head{grid-template-columns:18px minmax(0,1fr);padding-left:6px;gap:4px}
- .effect-group .source-group-head .sheet-icon{width:18px;height:18px;padding:1px}
+ .active-list .sheet-icon,.effect-group .source-group-head .sheet-icon{width:18px;height:18px;padding:1px}
  .effect-group .source-group-head small{font-size:11px}
 }
 

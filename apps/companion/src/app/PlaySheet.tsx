@@ -455,7 +455,6 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
       </IdentityEditor>
       {draw(['universal'])}
     </header>
-    {independent && entity?.autonomousOverride !== undefined && !independent.tags.some(t=>t.reference?.definitionId==='independent.autonomous-n') && <small className="sheet-note">Saved AP rule · {entity.autonomousOverride ? 'Autonomous' : 'Uses parent AP'}</small>}
     {receipt && <aside className="activation-receipt" role="status">
       <button type="button" aria-label="Dismiss" onClick={() => setReceipt(undefined)}>×</button>
       <strong>{receipt.title}</strong>
@@ -481,7 +480,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     {(!enemy || temporary || activeGroups.length>0) && <aside className="play-rail">
       {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2>Resources</h2>{draw(['trackers', 'wealth'])}</section>}
       {activeGroups.length>0 && <section className="active-list"><h2>Active Effects</h2>
-        {activeGroups.map(g=><a key={g.key} href={path+'/effects'} onClick={e=>{
+        {activeGroups.map(g=><a key={g.key} data-kind={g.entries[0].kind} href={path+'/effects'} onClick={e=>{
           const jump=()=>document.getElementById('effect-'+g.entries[0].id)?.scrollIntoView({block:'center'})
           if(tab==='Effects'){e.preventDefault();jump()}
           else pendingJump={path,jump}

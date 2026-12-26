@@ -1,3 +1,4 @@
+import { independentInvestments } from '@mutts/core/library/build-profile'
 import { bindItemExchange } from './item-exchange.js'
 import { isUniversalId, universalStatus, universalRow } from '@mutts/core/library/universal-improvement'
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
@@ -49,19 +50,14 @@ export function actorBuild(view,editable) {
 }
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
-  const invested=entry.entity?.skills.reduce((n,s)=>n+(s.buildPoints ?? 0),0) ?? 0
-  const flawPoints=entry.entity?.flaws.reduce((n,f)=>n+(f.flawPoints ?? 0),0) ?? 0
+  const entity = entry.entity ?? emptyIndependentBuild()
+  const {skillBP, flawPoints} = independentInvestments(entity)
   return overview('Independent Build',editable,cards,state,[{...parentCard,...health,rollId:health.id,id:entry.id,markName:entry.name,icon:'health',
     path:'entry.buildPoints',bp:entry.buildPoints}],[
-    {name:'Subordinate Skills',left:invested,caption:'BP invested'},
-{name:'Flaw Points',left:flawPoints,caption:'FP invested'},
-{
-  name:'Creation Flaw BP',
-  left:entry.entity?.flawAllowance ?? '—',
-  caption:'BP',
-  path:'entry.entity.flawAllowance',
-  inputValue:entry.entity?.flawAllowance ?? ''
-},
+    {name:'Subordinate Skills',left:skillBP,caption:'BP invested'},
+    {name:'Flaw Points',left:flawPoints,caption:'FP invested'},
+    {name:'Creation Flaw BP',left:entity.flawAllowance ?? '—',caption:'BP',
+      path:'entry.entity.flawAllowance',inputValue:entity.flawAllowance ?? ''},
   ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
 }
 

@@ -382,7 +382,7 @@ export function App() {
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
-              <BuildSheet enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
+              <BuildSheet independentEditor={independent ? parentPath : undefined} enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onIdentity={editIdentity} onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 flushBuildRef={flushBuildRef} doneHref={currentRoute.editFrom?.hash ?? sheetPath + '/build'}
                 onReload={reloadBuild} onNavigate={navigate} />

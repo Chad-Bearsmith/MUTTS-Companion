@@ -104,6 +104,10 @@ test('Coverage and Interactable use the sheet checkbox colors and keep their cap
   for (const colorScheme of ['light','dark'] as const) {
     await page.emulateMedia({colorScheme})
     await expect(page.locator('html')).toHaveCSS('color-scheme',colorScheme)
+    const tag = panel.getByText('Interactable',{exact:true})
+    await expect(tag).toHaveCSS('border-top-width','1px')
+    await expect(tag).toHaveCSS('border-radius','4px')
+    await expect(tag).toHaveCSS('font-weight','600')
     const styles = await checks.evaluateAll(inputs => inputs.map(input => {
       const box = getComputedStyle(input,'::before')
       return [box.content, box.backgroundColor, box.color, box.width, box.height]
@@ -128,7 +132,7 @@ test('a library zone imports offline and fits alongside the other libraries at p
   await page.getByRole('link',{name:zone.name,exact:true}).click()
   await expect(page.getByLabel('Combat Zone 3',{exact:true})).toBeChecked()
   await expect(page.getByRole('checkbox',{name:'Interactable',exact:true})).toBeChecked()
-  const tag = page.locator('.tag-chips').getByText('[Interactable]',{exact:true})
+  const tag = page.locator('.tag-chips').getByText('Interactable',{exact:true})
   await tag.click()
   await expect(page.getByLabel('Interactable')).toBeChecked()
   await page.getByRole('link',{name:'← Environmental Zones'}).click()
@@ -210,7 +214,7 @@ test('zone TXT previews both layouts and requires unknown conditions to be corre
   await openTextFiles(page)
   const save = page.getByRole('button',{name:'Import 2 Sheets'})
   await expect(save).toBeDisabled()
-  await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · [Interactable]',{exact:true})).toBeVisible()
+  await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · Interactable',{exact:true})).toBeVisible()
   await expect(page.getByText('Combat Zones 1, 2, 3, 4, 5 · Not Interactable',{exact:true})).toBeVisible()
   await page.getByText('Edit Zone Text',{exact:true}).click()
   await page.getByRole('textbox',{name:'Zone Text',exact:true}).fill(source.replace('Mistyped','Fatigue'))

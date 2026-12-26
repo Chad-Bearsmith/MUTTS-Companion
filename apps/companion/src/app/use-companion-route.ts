@@ -122,15 +122,18 @@ export function useCompanionRoute(draft: RefObject<boolean>, flushBuildRef: RefO
       }
       const sameSheet = editor && (from === editor[1] || from.startsWith(editor[1] + '/'))
       let editFrom: Place | undefined
-      if (editor && wasEditing && editor[1].startsWith(wasEditing[1] + '/independent/')) {
+      if (editor && hash === route.editFrom?.hash) {
+        editFrom = route.editFrom.parent
+      } else if (editor && wasEditing?.[1] === editor[1] + '/independent/' + editor[2]) {
+        // Editing the owning Skill from its Independent Build should return here.
+        editFrom = { ...place, parent: route.editFrom }
+      } else if (editor && wasEditing && editor[1].startsWith(wasEditing[1] + '/independent/')) {
         const childId = editor[1].slice(editor[1].lastIndexOf('/') + 1)
         editFrom = { ...place, hash: wasEditing[1] + '/build/' + childId, parent: route.editFrom }
       } else if (editor && !wasEditing && sameSheet) {
         editFrom = { ...place, entry: editor[2] }
       } else if (editor && wasEditing?.[1] === editor[1]) {
         editFrom = route.editFrom
-      } else if (editor && hash === route.editFrom?.hash) {
-        editFrom = route.editFrom.parent
       }
       lookupOrigin.current = undefined
       setRoute({ hash, editFrom, restore: route.editFrom?.hash === hash ? route.editFrom : undefined })

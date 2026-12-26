@@ -273,6 +273,17 @@ test('the rail lists active Banes then Boons alphabetically and magnitude button
   await expect(page.locator('.active-list a > span')).toHaveText([/^Amplify Fatigue/,/^Boost Initiative/,/^Reduce Blind/,/^Reduce Fire/])
   for (const width of [320,1280]) {
     await page.setViewportSize({width,height:850})
+    const colors = await page.evaluate(() => {
+      const swatches = (selector: string) => Array.from(document.querySelectorAll(selector), icon => {
+        const style = getComputedStyle(icon)
+        return [style.color, style.backgroundColor]
+      })
+      return {rail: swatches('.active-list .sheet-icon'), effects: swatches('.source-group-head .sheet-icon')}
+    })
+    expect(colors.rail).toHaveLength(4)
+    expect(colors.rail).toEqual(colors.effects)
+    expect(colors.rail[0][0]).not.toEqual(colors.rail[1][0])
+    expect(colors.rail[0][1]).not.toEqual(colors.rail[1][1])
     const buttons = page.locator('.group-strength button')
     await expect(buttons).toHaveCount(8)
     for (const size of await buttons.evaluateAll(nodes=>nodes.map(n=>[n.clientWidth,n.clientHeight]))) {

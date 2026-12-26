@@ -49,6 +49,7 @@ dialog.library-choice {
   .choice-build .choice-children .choice-row:has(>input:checked) {background:color-mix(in srgb,var(--tint) 70%,var(--paper))}
   .choice-build .choice-description {font-weight:650}
   .choice-description {flex:1;min-width:0}
+  .choice-tag {display:inline-block;background:var(--wash,var(--surface));border:1px solid var(--line);border-radius:4px;padding:2px 5px;font:600 11px/1.4 system-ui;color:var(--ink)}
   .choice-description small {display:block;font-weight:400;font-size:.88em;color:var(--muted)}
   .choice-row:has(.choice-warning,.definition-choice) {align-items:start;padding-block:8px}
   .choice-row>b {color:var(--metal);font-size:.9em;white-space:nowrap}

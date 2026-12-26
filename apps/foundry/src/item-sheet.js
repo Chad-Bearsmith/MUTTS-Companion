@@ -1,3 +1,5 @@
+import { independentInvestments } from '@mutts/core/library/build-profile'
+import { icon } from './icons.js'
 import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
 import { builderExchange } from './item-exchange.js'
@@ -26,7 +28,7 @@ import { playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, applyResource, conditionControls, recover } from './play.js'
 import { rollDialog } from './roll.js'
-import { button, choose, el, field, confirmPrompt, sheetDialog, showDialog } from './controls.js'
+import { button, choose, el, confirmPrompt, sheetDialog, showDialog } from './controls.js'
 import { tagEditor } from './tag-editor.js'
 import { placeAtViewCenter } from './independent-token.js'
 
@@ -294,7 +296,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const savedChild=child && JSON.parse(this.original).entity?.[entry.function?'skills':'flaws']?.some(s=>s.id===entry.id)
     const removable=editable && !this.creating && (!child || savedChild) &&
       this.document.canUserModify(globalThis.game.user,child?'update':'delete')
+    // Only world Items need inline subordinate editing. Owned Skills have a Build tab.
+    if (entry.function === 'Independent') entry.entity ??= emptyIndependentBuild()
+    const standalone = entry.function === 'Independent' && !this.document.actor
     const parent = await sheetElement('builder',{
+      investments: standalone && independentInvestments(entry.entity),
       entry,editable,removable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
       parentName:child ? root.name : root.function==='Independent' && this.document.actor && !this.creating ? 'Independent Build' : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
@@ -394,30 +400,38 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const bindings = skillTargets(availableSkills(backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined),root.function === 'Independent' ? root : undefined)
     updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
-    if (entry.function === 'Independent') {
-      const sub = find('[data-independent-build]')
-      entry.entity ??= emptyIndependentBuild()
-      sub.append(el('h3','Subordinate Skills and Flaws'))
-      const autonomous = choose(sub,'Autonomous AP',[['auto','Use the Autonomous Tag'],['yes','Enable Separate AP'],['no','Use Parent AP']])
-      autonomous.value = entry.entity.autonomousOverride === undefined ? 'auto' : entry.entity.autonomousOverride ? 'yes' : 'no'
-      autonomous.onchange = () => {
-        if (autonomous.value === 'auto') delete entry.entity.autonomousOverride
-        else entry.entity.autonomousOverride = autonomous.value === 'yes'
+    if (standalone) {
+      const allowance = find('[data-creation-bp]')
+      allowance.oninput = () => {
+        if (!allowance.validity.valid) return
+        entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber
         touched()
       }
-      const allowance = field(sub,'Creation Flaw BP',entry.entity.flawAllowance,'number')
-      allowance.oninput = () => { entry.entity.flawAllowance = allowance.value === '' ? null : allowance.valueAsNumber; touched() }
+      const sub = find('[data-subordinates]')
       for (const list of ['skills','flaws']) for (const child of alphabetical(entry.entity[list])) {
         const line = el('div')
-        line.append(button(child.name,() => this.openBuilder(child.id)),tagChips(child.function ?? 'Flaw',tagLabels(child)))
-        if(editable)line.append(button('Remove From Draft',() => {
-          entry.entity[list] = entry.entity[list].filter(s => s !== child); rebuild()
-        }))
+        line.className = 'build-entry'
+        const edit = button(child.name, () => this.openBuilder(child.id))
+        edit.className = 'entry-name'
+        edit.append(tagChips(child.function ?? 'Flaw',tagLabels(child)))
+        const points = child.function ? (child.buildPoints ?? 0) + ' BP' : (child.flawPoints ?? 0) + ' FP'
+        line.append(edit, el('b', points))
+        if (editable) {
+          const remove = button('', () => {
+            entry.entity[list] = entry.entity[list].filter(s => s !== child)
+            rebuild()
+          })
+          remove.className = 'builder-icon-button'
+          remove.innerHTML = icon('trash')
+          remove.title = 'Remove From Draft · ' + child.name
+          remove.setAttribute('aria-label', remove.title)
+          line.append(remove)
+        }
         sub.append(line)
       }
-      if(editable)for (const type of ['skill','flaw']) sub.append(button('Add Subordinate '+(type==='skill'?'Skill':'Flaw'),() => {
-        return this.addChild(type)
-      }))
+      for (const control of parent.querySelectorAll('[data-add-subordinate]')) {
+        control.onclick = () => this.addChild(control.dataset.addSubordinate)
+      }
     }
     if(this.document.actor && editable && !this.creating && hasRule(entry,'reward-unique.transferable')){
       find('[data-transfer]').append(button('Transfer Skill',()=>transferDialog(entry===root?this.document.actor:this.document,entry.id)))

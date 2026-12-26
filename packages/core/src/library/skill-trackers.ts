@@ -12,7 +12,8 @@ export function hasAutonomousTag(pack: ReferencePack, skill: IndependentSkill) {
 
 export function independentPools(pack: ReferencePack, owner: IndependentSkill) {
   const selfDirected = owner.tags.some(tag => findLinkedTag(pack, tag)?.id === 'independent.self-directed')
-  const own = hasAutonomousTag(pack, owner) || owner.entity?.autonomousOverride === true
+  // Legacy AP overrides round-trip in backups. Only [Autonomous N] grants a pool.
+  const own = hasAutonomousTag(pack, owner)
   return { own, parent: !selfDirected }
 }
 

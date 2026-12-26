@@ -1,5 +1,5 @@
 import { universalTotal } from './skill-totals.ts'
-import type { CharacterSheet, Skill } from '../domain/sheet.ts'
+import type { CharacterSheet, IndependentBuild, Skill } from '../domain/sheet.ts'
 
 // Character Creation Packages, Basic Enemy Build Points, and Flaw Points.
 export function earnedFlawBP(flaws: CharacterSheet['flaws'], cap: number) {
@@ -8,6 +8,15 @@ export function earnedFlawBP(flaws: CharacterSheet['flaws'], cap: number) {
 
 export function spentSkillBP(skills: readonly Skill[]) {
   return skills.reduce((sum, skill) => sum + (skill.buildPoints ?? 0), 0)
+}
+
+// Building Flaws for an Independent Skill. The creation award is fixed separately
+// from both current Health BP and the current total of subordinate Flaw Points.
+export function independentInvestments(entity: IndependentBuild) {
+  return {
+    skillBP: spentSkillBP(entity.skills),
+    flawPoints: entity.flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0),
+  }
 }
 
 export function isDefendSkill(skill: Skill) {

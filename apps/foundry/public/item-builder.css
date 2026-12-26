@@ -71,7 +71,11 @@
   .builder-option p,.builder-tag-fields p {font-size:13px;margin:2px 0}
   .builder-option>div {min-width:0;overflow-wrap:anywhere}
   .builder-option button {flex:none}
-  [data-independent-build]>div {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0}
+  [data-independent-build] .build-cap {flex-wrap:wrap;justify-content:flex-start}
+  [data-independent-build] h3 {margin-right:auto}
+  [data-subordinates] .entry-name {min-width:0;overflow-wrap:anywhere;white-space:normal}
+  [data-subordinates] .mutts-tag-row {display:flex;flex-wrap:wrap;margin-top:3px}
+  [data-subordinates] b {white-space:nowrap}
   footer {flex:none;background:var(--panel);padding:9px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
   footer [role=status] {margin-inline-end:auto}
   footer button {flex:none}

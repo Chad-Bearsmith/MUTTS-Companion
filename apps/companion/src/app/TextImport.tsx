@@ -257,7 +257,7 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
   const tabs = new Map<string,Choice[]>()
   for (const file of files) {
     const children = file.type==='environment' ? file.zonePreview.zones.map(z=>{
-      content.set(z.id,<div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? '[Interactable]' : 'Not Interactable'}</small>
+      content.set(z.id,<div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? <span className="choice-tag">Interactable</span> : 'Not Interactable'}</small>
         {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>)
       return {id:z.id,name:z.name,description:z.effects.map(effectDisplayName).join(' ')}
     }) : isEntryList(file.type) ? entries(file).map(row=>{
