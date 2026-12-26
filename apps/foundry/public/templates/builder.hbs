@@ -4,10 +4,9 @@
       <div class="builder-path"><b>{{kind}} Editor</b>{{#if owner}} · {{owner}}{{/if}}
         {{#if parentName}} › <button type="button" data-back>{{parentName}}</button>{{/if}}</div>
       <div class="builder-title"><h2 data-title>{{entry.name}}</h2>
-        {{#if editable}}<button type="button" data-edit-info aria-label="Edit Name and Description" title="Edit Name and Description"><i data-icon="build"></i></button>{{/if}}</div>
-      <div class="builder-subtitle">
-        <span class="mutts-tag-row"><span class="tag mutts-function-tag">{{functionLabel}}</span></span>
         {{#if independent}}<button type="button" data-edit-independent>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}
+        {{#if editable}}<button type="button" data-edit-info aria-label="Edit Name and Description" title="Edit Name and Description"><i data-icon="build"></i></button>{{/if}}
+        <span class="mutts-tag-row"><span class="tag mutts-function-tag">{{functionLabel}}</span></span>
       </div>
       <p data-description-text>{{entry.description}}</p>
     </header>

@@ -16,6 +16,8 @@ test('Standalone Skills and Flaws stay separate from their sheet copies and rest
     await page.getByLabel(kind+' Name',{exact:true}).fill(name+' I')
     const pencil = button('Edit Name and Description')
     await expect(pencil).toHaveAttribute('aria-expanded','true')
+    expect(await pencil.evaluate(el => Math.abs(el.getBoundingClientRect().right -
+      el.closest('.entry-identity-summary')!.getBoundingClientRect().right))).toBeLessThan(1)
     await expect(button('Done')).toHaveCount(0)
     await pencil.click()
     await expect(pencil).toHaveAttribute('aria-expanded','false')
@@ -76,17 +78,21 @@ test('The Skill library imports TXT, edits nested builds and exports portable JS
   await button('Import 2 Skills').click()
   await expect(link('Ember Lance')).toContainText('Skill Total 65')
   await link('Partner').click()
-  for (const width of [320, 1280]) {
+  const header = page.locator('.entry-identity-summary')
+  for (const width of [320, 390, 1280]) {
     await page.setViewportSize({width,height:800})
-    const header = page.locator('.entry-identity-summary')
-    const bounds = await header.evaluate(node => {
+    const layout = await header.evaluate(node => {
       const box = (selector: string) => node.querySelector(selector)!.getBoundingClientRect()
-      const name=box('strong'), pencil=box('[aria-expanded]'), tag=box('.function-tag'), edit=box('.entry-identity-function button')
-      const beside=(left:DOMRect,right:DOMRect)=>right.x>=left.right && right.x-left.right<=10 &&
-        Math.abs(left.y+left.height/2-right.y-right.height/2)<1
-      return [beside(name,pencil),beside(tag,edit),edit.right<=innerWidth,pencil.width===pencil.height]
+      const name=box('strong'), pencil=box('[aria-expanded]'), tag=box('.function-tag'), edit=box('.edit-independent')
+      const aligned=(a:DOMRect,b:DOMRect)=>Math.abs(a.y+a.height/2-b.y-b.height/2)<1
+      return {
+        pencilAtEnd:aligned(name,pencil) && Math.abs(pencil.right-node.getBoundingClientRect().right)<1,
+        nextToPencil:aligned(edit,pencil) && edit.height===pencil.height && Math.abs(pencil.left-edit.right-8)<1,
+        nextToTag:aligned(edit,tag) && edit.left>tag.right && Math.abs(edit.right-pencil.right)<1,
+        fits:node.scrollWidth<=node.clientWidth && pencil.right<=innerWidth,
+      }
     })
-    expect(bounds).toEqual([true,true,true,true])
+    expect(layout).toEqual({pencilAtEnd:true,nextToPencil:width===1280,nextToTag:width!==1280,fits:true})
   }
   await page.setViewportSize({width:360,height:800})
   await button('Edit Independent').click()

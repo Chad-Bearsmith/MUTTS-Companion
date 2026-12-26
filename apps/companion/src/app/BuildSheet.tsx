@@ -228,12 +228,10 @@ function EntryIdentity({entry,children,action}:{entry:Skill|Flaw;children:ReactN
     <div className="entry-identity-summary">
       <div className="entry-identity-title">
         <strong>{entry.name || 'New ' + (kind === 'Flaw' ? 'Flaw' : 'Skill')}</strong>
+        {action}
         <ActionButton icon="Build" label="Edit Name and Description" aria-expanded={open}
           disabled={!entry.name.trim()} onClick={() => setEditing(!open)} />
-      </div>
-      <div className="entry-identity-function">
         <span className="tag-chips"><small className="function-tag">{kind}</small></span>
-        {action}
       </div>
       {!open && entry.description && <p>{entry.description}</p>}
     </div>
@@ -308,7 +306,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
   const independentAction = skill.function === 'Independent' &&
-    <button type="button" className="secondary-button" onClick={() => editIndependent(skill.id)}>Edit Independent</button>
+    <button type="button" className="secondary-button edit-independent" onClick={() => editIndependent(skill.id)}>Edit Independent</button>
   const cost = skillCost(coreReference, skill)
   const values = skillBase(skill, cost, sheet, 'display')
   const tags = orderedTags(skill.tags, categoryOrder[skill.function])
