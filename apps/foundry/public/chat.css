@@ -172,7 +172,6 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {backgr
 .mutts-chat .step-field .difficulty-stepper{display:grid;grid-template-columns:27px minmax(0,1fr) 27px;gap:3px;align-items:center}
 .mutts-chat .step-field .difficulty-stepper :is(button,input){width:100%;min-width:0;min-height:28px;padding:1px;appearance:textfield}
 .mutts-chat .step-field input::-webkit-inner-spin-button{appearance:none}
-.mutts-chat .recipient-actions{display:flex;justify-content:flex-end;gap:5px}
 .mutts-chat .target-review .mc-reactions{padding:1px 0 6px;border:none}
 .mutts-chat .target-review>.mc-reactions>strong{display:block;font-size:13px;margin:2px 0}
 .mutts-chat .target-review .target-item .mc-reactions>strong{display:none}
@@ -185,7 +184,6 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {backgr
 .mutts-chat .target-review .target-effect{background:var(--mc-chip);border:none!important;border-radius:5px!important;padding:2px 6px!important}
 .mutts-chat .target-review .target-effect>summary{font-size:12px;gap:4px}
 .mutts-chat .target-review .target-effect>.mc-action-body{padding:0 0 5px}
-.mutts-chat .target-review .recipient-actions button{font-size:11px;width:auto;min-width:0}
 .mutts-chat .target-review .do-all{background:#efb1b5;color:#271d20;border:1px solid #efb1b5;min-height:30px}
 .mutts-chat .target-review .target-item>summary:hover{background:var(--mc-chip)}
 .mutts-chat .target-review .mc-reactions .mc-pair label:has(.mc-offset:not([hidden])){font-size:10px;letter-spacing:-.18px;gap:2px}
@@ -200,3 +198,4 @@ dialog.mutts-prompt[data-mutts-card] .mutts-chat .group-actions .primary {backgr
 .mutts-chat .compact-result .mc-line{font-size:inherit;flex-wrap:wrap}
 .mutts-chat .compact-result>button{width:auto;min-width:0;padding-inline:6px}
 .mutts-chat .target-review .target-item>summary strong{overflow-wrap:anywhere}
+.mutts-chat .mc-reactions input[aria-invalid="true"]{outline:2px solid var(--color-level-error,#d55)}

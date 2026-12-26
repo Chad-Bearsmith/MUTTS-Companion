@@ -78,6 +78,7 @@ export function recipientValues(message, state, notify) {
         for (const [kind, title] of fields) {
           const input = field(pair, title, get(key, kind), 'number')
           input.setAttribute('aria-label', title)
+          input.required = true
           input.disabled = !editable
           const hint = el('small')
           hint.className = 'mc-offset'
@@ -85,12 +86,17 @@ export function recipientValues(message, state, notify) {
           const { minus, plus } = recipientStepper(input, title, label)
           const path = key + '.' + kind
           input.oninput = () => {
-            if (!input.validity.valid || !Number.isSafeInteger(input.valueAsNumber)) return
+            if (!input.validity.valid || !Number.isSafeInteger(input.valueAsNumber)) {
+              input.setAttribute('aria-invalid', 'true')
+              notify()
+              return
+            }
+            input.removeAttribute('aria-invalid')
             drafts.set(path, input.valueAsNumber - (key === 'shared' ? 0 : stored('shared', kind)))
             notify()
           }
           input.onchange = async () => {
-            if (!drafts.has(path) || !(message.isAuthor || globalThis.game.user.isGM)) return
+            if (!input.validity.valid || !drafts.has(path) || !(message.isAuthor || globalThis.game.user.isGM)) return
             const value = drafts.get(path)
             try {
               await message.update({ ['flags.mutts.reactionValues.' + path]: value })
@@ -116,7 +122,7 @@ export function recipientValues(message, state, notify) {
       }
     }
     for (const { key, kind, input, hint, minus, plus } of controls) {
-      if (input !== document.activeElement) input.value = get(key, kind)
+      if (input !== document.activeElement && !input.hasAttribute('aria-invalid')) input.value = get(key, kind)
       minus.disabled = input.disabled || get(key, kind) <= 0
       plus.disabled = input.disabled || get(key, kind) >= Number.MAX_SAFE_INTEGER
       const delta = get(key, kind) - stored('shared', kind)
@@ -128,5 +134,8 @@ export function recipientValues(message, state, notify) {
       else input.removeAttribute('aria-description')
     }
   }
-  return { host, get, draw, lines }
+  function valid(key) {
+    return controls.every(c => (c.key !== 'shared' && c.key !== key) || c.input.validity.valid)
+  }
+  return { host, get, draw, lines, valid }
 }

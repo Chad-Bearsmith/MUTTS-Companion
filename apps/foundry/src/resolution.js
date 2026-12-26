@@ -263,7 +263,8 @@ export function resolutionView(message,roll,scope,open){
   const toggle=el('button');toggle.type='button';toggle.className='mc-recipient-toggle'
   toggle.dataset.cardAnchor=message.id+'/recipients'
   toggle.append(el('strong',self?'Recipient':'Recipients'),count);bar.append(toggle)
-  if(!self && !(roll.reachable && roll.declaredZones))bar.append(button(roll.declaredTargets?.length?'Edit Targets':'Add',pickRecipients))
+  const editTargets=button('Edit Targets',pickRecipients)
+  if(!self && !(roll.reachable && roll.declaredZones))bar.append(editTargets)
   const notify=()=>{for(const other of document.querySelectorAll('[data-recipient-message]'))if(other.dataset.recipientMessage===message.id)other.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))}
   const reactions=recipientValues(message,state,notify)
   reactions.host.id='mutts-recipient-values-'+ ++disclosureId
@@ -433,7 +434,7 @@ export function resolutionView(message,roll,scope,open){
           const declared=roll.declaredZones?.[key]??(roll.tableZone && String(roll.tableZone))
           const blocked=()=>doc.isOwner && appliedReceipt(doc,message.id+'_blocked')
           const needsReachability=roll.reachable && roll.effects.some(e=>e.action==='moveTo')
-          const canResolve=()=>!blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
+          const canResolve=()=>reactions.valid(key) && !blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
           if(needsReachability && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
             if(!canResolve())section.append(button('Confirm Destination Reachable',()=>commitReceipt(doc,message.id+'_reachable','Destination Reachable',()=>{
               if(!isAdded() || blocked())throw new Error('Review the current recipient.')
@@ -484,14 +485,16 @@ export function resolutionView(message,roll,scope,open){
     if(!missing.length){
       const targets=new Set(addedRows.map(r=>r.doc.uuid))
       const done=groups.every(g=>g.node.classList.contains('mc-applied'))
-      if(!targets.size || done && !disclosure.done)disclosure.open=false
-      else if(!done && (disclosure.done || [...targets].some(id=>!disclosure.targets.has(id))))disclosure.open=true
+      if(!targets.size)disclosure.open=false
+      else if(done!==disclosure.done || [...targets].some(id=>!disclosure.targets.has(id)))disclosure.open=true
       Object.assign(disclosure,{targets,done})
     }
     if(!missing.length){
       review(roster,history,belongs)
       if(roster.length)count.textContent=roster.filter(r=>!r.pending).length+' of '+roster.length+' Resolved'
     }
+    editTargets.hidden=!!roster.length && !missing.length && roster.every(r=>!r.pending)
+    editTargets.textContent=addedRows.length||roll.declaredTargets?.length?'Edit Targets':'Add'
     toggle.disabled=!addedRows.length
     displayDisclosure()
     const card=pane.closest('.mutts-chat')

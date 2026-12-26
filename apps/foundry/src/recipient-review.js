@@ -1,6 +1,6 @@
-import { button, el } from './controls.js'
+import { button } from './controls.js'
 import { cardRow } from './card-row.js'
-import { appliedReceipt, commitReceipt } from './card-receipt.js'
+import { appliedReceipt } from './card-receipt.js'
 import { finalDegrees } from './final-degrees.ts'
 
 // Keep the original effect groups as the authority for card completion, GM
@@ -102,24 +102,10 @@ export function recipientReview({ state, message, roll, reactions, notify, group
         // Special resolutions (movement, removal and bindings) retain their own
         // validation and choices. Stop the sequence if an extra dialog is needed.
         const remaining = () => editors.filter(({ editor }) => !editor.check())
-        async function settle(miss = false) {
-          if (jobs.has(uuid)) return
+        async function settle() {
+          if (jobs.has(uuid) || !reactions.valid(key)) return
           jobs.add(uuid)
           try {
-            if (miss) {
-              const keys = editors.map(({ g }) => g.key)
-              await commitReceipt(doc, keys[0], 'No Effect', () => {
-                if (
-                  !doc.isOwner ||
-                  !row.node.isConnected ||
-                  !item.pending ||
-                  editors.some(({ editor }) => !editor.canResolve())
-                )
-                  throw new Error('Review this recipient again.')
-                return { changes: {}, details: 'No Effect', relatedKeys: keys.slice(1) }
-              })
-              return
-            }
             const checks = editors.map(({ editor }) => editor.signature())
             for (const [i, { editor, g }] of editors.entries()) {
               if (editor.signature() !== checks[i]) throw new Error('The recipient changed. Review the remaining effects.')
@@ -132,28 +118,16 @@ export function recipientReview({ state, message, roll, reactions, notify, group
             notify()
           }
         }
-        const actions = el('div')
-        actions.className = 'recipient-actions'
-        actions.append(button('Resolve Later', () => toggle(key)))
         const all = button('Apply All Effects', () => settle())
         all.className = 'do-all'
         for (const { editor } of editors)
           editor.bind(() => {
-            if (jobs.has(uuid)) return
+            if (jobs.has(uuid) || !reactions.valid(key)) return
             if (remaining().length === 1) return settle()
             editor.confirm()
             notify()
           })
-        if (
-          doc.isOwner &&
-          editors.length &&
-          !roll.reachable &&
-          !roll.removals &&
-          groups.every((g) => g.editors.has(uuid) || appliedReceipt(doc, g.key))
-        ) {
-          actions.append(button('No Effect', () => settle(true)))
-        }
-        row.body.append(actions, all)
+        row.body.append(all)
         updates.push(() => {
           all.hidden = remaining().length < 2
           all.disabled = jobs.has(uuid) || editors.some(({ editor }) => !editor.valid())
