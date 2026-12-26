@@ -1,5 +1,6 @@
 import {SheetDialog} from './SheetDialog'
 import { frozenBoons } from '@mutts/core/library/activation'
+import { improvementResult } from '@mutts/core/library/training'
 import { chooseUniversal, universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 import { SheetIcon } from './SheetIcon'
 import { createPortal } from 'react-dom'
@@ -85,6 +86,18 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
   }} />
 }
 
+// Skill Improvement uses the unmodified target for both the preview and the saved award.
+function reviewRoll(entry: ReturnType<typeof pendingImprovements>[number], raw: string) {
+  const target = entry.target
+  const die = Number(raw)
+  const valid = /^[0-9]{1,3}$/.test(raw) && die >= 1 && die <= 100
+  const missingTarget = target === null || !Number.isSafeInteger(target)
+  const award = !missingTarget && valid ? { ...entry, die, ...improvementResult(die, target) } : null
+  return { entry, raw, missingTarget, award }
+}
+
+type SessionAward = NonNullable<ReturnType<typeof reviewRoll>['award']>
+
 export function CleanupButton({ action, play, sheet, revision, beforeReview, onApply }: {
   beforeReview?: () => Promise<{revision: number} | undefined>
   action: 'scene' | 'session'
@@ -93,7 +106,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   revision: number
   onApply: (change: SessionChange, expectedRevision: number) => Promise<void>
 }) {
-  const [results,setResults]=useState<{awards:{key:string;label:string;gain:number;target:number|null}[];cost:number}>()
+  const [results, setResults] = useState<{ awards: SessionAward[]; cost: number }>()
   const session = action === 'session'
   const enemy = isEnemy(sheet.sheetType)
   const label = session ? 'End Session' : 'End Scene/Combat'
@@ -104,7 +117,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = reviewRevision !== null && session ? pendingImprovements(sheet, play) : []
-  const [gains, setGains] = useState<Record<string,string>>({})
+  const [rolls, setRolls] = useState<Record<string, string>>({})
   const [training, setTraining] = useState<string[]>([])
   const options = reviewRevision !== null && session ? trainingOptions(sheet, play) : []
   const selected = options.filter(item => training.includes(item.key))
@@ -120,6 +133,9 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
     const { skillId, label, target } = chosen
     improvements.unshift({ skillId, label, target, owner: '', key: JSON.stringify(['', skillId]) })
   }
+  const review = improvements.map(entry => reviewRoll(entry, rolls[entry.key] ?? ''))
+  const awards = review.flatMap(row => row.award ? [row.award] : [])
+  const canConfirm = !busy && !insufficient && (!universal || !!chosen) && awards.length === review.length
   const resetting = reviewRevision !== null ? [{id:'', state:play.root}, ...play.independent].flatMap(({id,state}) => {
     const owner = sheet.skills.find(s => s.id === id)
     const frozen = frozenBoons([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],state)
@@ -132,22 +148,15 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     event.stopPropagation()
-    if (busy || reviewRevision === null || (universal && !chosen)) return
+    if (!canConfirm || reviewRevision === null) return
     if (reviewRevision !== revision) { setError('The sheet changed. Reopen the review before confirming.'); return }
-    const data = new FormData(event.currentTarget)
     setBusy(true)
     try {
-      const awards = improvements.map(entry => {
-        const raw = data.get(entry.key)
-        const gain = Number(raw)
-        if (raw === null || raw === '' || !Number.isSafeInteger(gain) || gain < 0) throw new Error('Enter a whole BP gain for each Skill.')
-        return { ...entry, gain }
-      })
       await onApply((source, current) => {
         if (universal) chooseUniversal(source, choice)
         const paid = payForTraining(source, current, selected)
         const result = awards.length ? structuredClone(source) : source
-        for (const { owner, skillId, gain } of awards) applyAward(result, owner, skillId, gain, sheet)
+        for (const { owner, skillId, bp } of awards) applyAward(result, owner, skillId, bp, sheet)
         return { sheet: result, play: cleanupPlay(paid, result, session) }
       }, reviewRevision)
       if(session&&!enemy)setResults({awards,cost:price})
@@ -162,21 +171,21 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         const current = beforeReview ? await beforeReview() : { revision }
         if (!current) return
         setError('')
-        setGains({})
+        setRolls({})
         setTraining([])
         setChoice('')
         setReviewRevision(current.revision)
       }}>{label}</button>
     {results && <SheetDialog title="Skill Improvement" caption="End Session" onClose={()=>setResults(undefined)}>
       {results.awards.map(row=><details className="improvement-result" key={row.key}>
-        <summary><strong>{row.label}</strong><span>✓ Applied · +{row.gain} BP</span></summary>
-        <small>Unmodified target {row.target??'—'} · {row.gain} BP gained</small>
+        <summary><strong>{row.label}</strong><span>✓ Applied · +{row.bp} BP</span></summary>
+        <small>D100 {row.die} vs {row.target} · {row.outcome}</small>
       </details>)}
       {!!results.cost && <p>Training · {results.cost}¤ paid</p>}
       <p className="sheet-note">Improvement marks cleared. Any Tag upgrades are your choice.</p>
       <div className="condition-actions"><button className="primary-button" type="button" onClick={()=>setResults(undefined)}>Done</button></div>
     </SheetDialog>}
-    {reviewRevision !== null && createPortal(<dialog ref={dialog} className="session-dialog" aria-labelledby={titleId}
+    {reviewRevision !== null && createPortal(<dialog ref={dialog} className={session ? "session-dialog end-session" : "session-dialog"} aria-labelledby={titleId}
       onCancel={event => { if (busy) event.preventDefault() }}
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>
       <form onSubmit={confirm}><h2 id={titleId}><SheetIcon name={session ? 'Session' : 'Scene'} />{label}</h2>
@@ -199,20 +208,31 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
               {row.label}<b>{row.problem ? '—' : row.target}</b>
             </label>)}</div>
           </fieldset>}
-          <p>{rows.length ? 'Enter the BP gained at the table for each Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
-          {improvements.map(entry => {
-            const gain = gains[entry.key] ?? ''
-            const change = (value:string)=>setGains({...gains,[entry.key]:value})
+          <p>{rows.length ? 'Enter each D100 roll against the unmodified target.' : 'No Skills marked for Improvement.'}</p>
+          {review.map(({ entry, raw, missingTarget, award }) => {
+            const change = (value: string) => setRolls(current => ({ ...current, [entry.key]: value }))
+            const invalid = !!raw && !award
+            const step = (delta: number) => {
+              const next = Number(raw) + delta
+              if (!invalid && next >= 1 && next <= 100) change(String(next))
+            }
+            const label = 'D100 roll for ' + entry.label
             return <div className="award-row" key={entry.key}>
-              <span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
+              <span><b>{entry.label}</b><small>{missingTarget ? 'Review Skill Total in Build' : 'Target ' + entry.target}</small></span>
               <span className="award-stepper">
-                <button type="button" className="secondary-button" aria-label={'Decrease BP gained for '+entry.label}
-                  disabled={!Number(gain)} onClick={()=>change(String(stepValue(Number(gain),-1)))}>−</button>
-                <input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number"
-                  placeholder="BP" value={gain} onChange={e=>change(e.target.value)} inputMode="numeric"/>
-                <button type="button" className="secondary-button" aria-label={'Increase BP gained for '+entry.label}
-                  onClick={()=>change(String(stepValue(Number(gain),1)))}>+</button>
+                <button type="button" className="secondary-button" aria-label={'Decrease ' + label}
+                  disabled={!award || award.die === 1} onClick={() => step(-1)}>−</button>
+                <input required aria-label={label} type="text" inputMode="numeric" autoComplete="off" placeholder="D100"
+                  value={raw} aria-invalid={invalid} disabled={missingTarget} onChange={e => change(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                    e.preventDefault()
+                    step(e.key === 'ArrowUp' ? 1 : -1)
+                  }}/>
+                <button type="button" className="secondary-button" aria-label={'Increase ' + label}
+                  disabled={missingTarget || invalid || award?.die === 100} onClick={() => step(1)}>+</button>
               </span>
+              <output aria-label={'BP gain for ' + entry.label}>{award ? '+' + award.bp + ' BP' : invalid ? '1–100' : '—'}</output>
             </div>
           })}</>}
         <details open={!session}><summary>Cleanup</summary><ul className="cleanup-summary">
@@ -223,7 +243,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         </ul></details>
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="primary-button" disabled={busy || insufficient || (!!universal && !chosen)}>Confirm {label}</button></div>
+          <button className="primary-button" disabled={!canConfirm}>Confirm {label}</button></div>
       </form></dialog>, document.body)}
   </>
 }

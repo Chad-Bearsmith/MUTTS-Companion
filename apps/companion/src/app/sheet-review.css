@@ -210,9 +210,43 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
  .sheet-dialog .skill-use .roll-fields{grid-template-columns:minmax(0,1fr) minmax(0,.75fr)}
  .sheet-dialog .skill-use .roll-fields select{font-size:13px;padding-inline:4px}
 }
-.session-dialog .award-row .award-stepper {display:grid;grid-template-columns:32px minmax(42px, 62px) 32px;gap:4px;align-items:center}
-.session-dialog .award-stepper :is(input,button){min-width:0;width:100%;text-align:center;padding:4px;min-height:38px}
-.session-dialog .award-row{grid-template-columns:minmax(0,1fr) auto}
+.session-dialog.end-session {
+  max-width:calc(100vw - 20px);
+  form {gap:0}
+  h2 {margin:0 0 12px}
+  p {font-size:14px;color:var(--muted);margin:10px 0}
+  .award-row {grid-template-columns:minmax(0,1fr) auto 54px;gap:12px;font-size:15px;padding:6px 0}
+  .award-row>span:first-child {gap:2px}
+  .award-row small {font-size:12px}
+  .award-stepper {grid-template-columns:40px 62px 40px;gap:4px;align-items:center}
+  .award-stepper :is(input,button) {min-width:0;width:100%;text-align:center;padding:4px;min-height:40px}
+  .award-stepper button {color:var(--accent);font-size:17px}
+  .award-stepper input::placeholder {font-size:13px;color:var(--muted)}
+  output {text-align:end;color:var(--green);font-weight:700;white-space:nowrap}
+  .award-row:has(input:placeholder-shown) output {color:var(--muted);font-weight:400}
+  .award-row:has([aria-invalid=true]) output {color:var(--accent);font-size:12px}
+  input[aria-invalid=true] {border-color:var(--accent)}
+  form>details:last-of-type {border-top:1px solid var(--line)}
+  form>details:last-of-type summary {min-height:44px;align-content:center;color:var(--accent);font-weight:650;cursor:pointer}
+  .backup-actions {margin-top:0;padding-bottom:0}
+  .backup-actions button {font-size:14px}
+  @media(max-width:430px) {
+    padding:12px;
+    .award-row {grid-template-columns:minmax(0,1fr) auto 48px;gap:8px;font-size:14px}
+    .award-stepper {grid-template-columns:38px 52px 38px;gap:3px}
+    .award-stepper :is(input,button) {min-height:44px}
+    p,.backup-actions button {font-size:13px}
+    .backup-actions {bottom:-12px}
+    .backup-actions button {padding-inline:10px}
+  }
+  @media(max-width:369px) {
+    padding:10px;
+    .award-row {grid-template-columns:minmax(0,1fr) auto 42px;gap:5px;font-size:13px}
+    .award-stepper {grid-template-columns:32px 46px 32px;gap:2px}
+    .award-stepper input::placeholder {font-size:12px}
+    .backup-actions {bottom:-10px}
+  }
+}
 .sheet-dialog .play-number input{font-variant-numeric:tabular-nums}
 
 .sheet-dialog .availability-warning small{display:block;margin-top:3px;color:inherit}
