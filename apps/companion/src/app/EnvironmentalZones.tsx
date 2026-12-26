@@ -260,10 +260,10 @@ export function ZoneSheet({
               .map((e) => (
                 <div className="zone-line" key={e.id}>
                   <b>{effectDisplayName(e)}</b>
-                  <span>
+                  <span className="zone-strength">
                     {[-1, 0, 1].map((d) =>
                       d ? (
-                        <button
+                        <button className="secondary-button"
                           key={d}
                           aria-label={(d > 0 ? 'Increase ' : 'Decrease ') + effectDisplayName(e)}
                           onClick={() =>

@@ -9,7 +9,7 @@ export function captureSheetState(root) {
   const opened = [...root.querySelectorAll('details[open]:not([data-group])')].map(d => d.querySelector('summary')?.textContent)
   const active = root.ownerDocument.activeElement
   const label = root.contains(active) && active.labels?.[0]?.firstChild.textContent
-  const key=root.contains(active) && ['data-build-path','data-build-search','data-balance','data-improve','data-identity-field','data-search','data-key'].find(k=>active.hasAttribute(k))
+  const key=root.contains(active) && ['data-build-path','data-build-search','data-build-function','data-balance','data-improve','data-identity-field','data-search','data-key'].find(k=>active.hasAttribute(k))
   const focus=key && [key,active.getAttribute(key),Boolean(active.closest('.identity'))]
   const balance=active?.hasAttribute('data-balance') ? {original:active.defaultValue,draft:active.value,parent:active.hasAttribute('data-parent-ap')} : null
   return {values,opened,label,focus,balance,railScroll:root.querySelector('aside')?.scrollTop,caret:(label || focus) ? [active.selectionStart,active.selectionEnd] : null}
@@ -76,7 +76,8 @@ export function syncList(panel, expanded, term) {
   const search = panel.querySelector('[data-search]')
   if (search) search.value = term
   const cards = [...panel.querySelectorAll('[data-filter]')]
-  for (const card of cards) card.hidden = !card.dataset.filter.includes(term.toLowerCase())
+  const query = term.trim().toLowerCase()
+  for (const card of cards) card.hidden = !card.dataset.filter.includes(query)
   for(const group of panel.querySelectorAll('section.group')){
     const count=group.querySelector('.group-head .count')
     const shown=group.querySelectorAll('[data-filter]:not([hidden])').length

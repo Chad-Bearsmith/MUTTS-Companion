@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Sheet controls in 0.15.202
+
+In **Build**, filter Skills by Function or search the current list. **Clear filters** restores the list when nothing matches. Improvement marks stay centered when resolved. Narrow Skill and Flaw editors keep Cancel and Save together, and **Declare a Flaw Event** uses a single disclosure arrow.
+
+The Damage Value panel shows **Defeated** below the threshold. When the table confirms recovery, use **Recover** there. A combat lock or Damage Value at the threshold replaces the button with a short explanation. AP remains locked at zero while Defeated.
+
 ## Independent Skills in 0.15.201
 
 Skill and Flaw editors open at up to 660 × 640. Independent sheets and their Build views open at up to 1100 × 850. Each view remembers its own size while you switch between them.

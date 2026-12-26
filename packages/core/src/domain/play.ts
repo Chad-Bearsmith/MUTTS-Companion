@@ -147,6 +147,12 @@ export function baseThresholds(health: number | null, stamina: number | null) {
   }
 }
 
+// Damage & Defeat → Recovering from Defeated. The table still confirms the recovery.
+export function recoveryBlock(damage: number, threshold: number | null, locked: boolean) {
+  if (locked) return 'locked'
+  return threshold !== null && damage >= threshold ? 'threshold' : null
+}
+
 // Damage Value, Defeat Threshold, and designer decisions R03/R14.
 export function applyDefeatThreshold(state: EntityPlay, threshold: number | null, recoveryLocked = false): EntityPlay {
   // Damage & Defeat → Recovering from Defeated. A threshold change alone can restore eligibility.

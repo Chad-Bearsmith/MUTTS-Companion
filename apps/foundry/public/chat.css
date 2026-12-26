@@ -63,7 +63,7 @@
 
 /* The same compact resolution row is used in the sidebar and the turn prompt. */
 :is(.mutts-chat,.mutts-prompt) details.mc-action {display:block;border:0;border-top:1px solid var(--mc-line,var(--line));border-radius:0;padding:0;margin:0;min-width:0}
-:is(.mutts-chat,.mutts-prompt) .mc-action > summary {display:flex;align-items:center;gap:7px;min-height:30px;padding:4px 0;cursor:pointer;list-style:none}
+:is(.mutts-chat,.mutts-prompt,.mutts-desk) .mc-action > summary {display:flex;align-items:center;gap:7px;min-height:30px;padding:4px 0;cursor:pointer;list-style:none}
 .mc-action > summary::-webkit-details-marker {display:none}
 .mc-action > summary::before {content:'›';font-size:16px;line-height:1}
 .mc-action[open] > summary::before {transform:rotate(90deg)}

@@ -96,6 +96,8 @@
 .mutts-turn-prompts {position:fixed;z-index:100000;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;gap:8px;max-height:85vh;overflow:auto;pointer-events:none}
 .mutts-turn-prompts dialog[open] {position:relative;inset:auto;width:min(310px,88vw);margin:0;pointer-events:auto}
 
+.mutts-desk .defeat-controls {display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;margin-top:4px;font-size:12px}
+.mutts-desk .defeat-controls small {flex-basis:100%}
 .mutts-desk .stat-pair {display:grid;grid-template-columns:22px auto;grid-template-rows:auto auto auto;align-content:center;column-gap:12px;row-gap:1px;padding-inline-start:9px;border-inline-start:1px solid var(--line)}
 .mutts-desk .stat-pair .universal {grid-column:2;grid-row:1 / span 3;grid-template-rows:subgrid;border:0;min-width:65px;padding:0;text-align:start}
 .mutts-desk .stat-pair .improvement-check {position:relative;grid-column:1;grid-row:2;align-self:center;min-width:0;min-height:0;height:22px;margin:0}

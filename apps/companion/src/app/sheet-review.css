@@ -164,15 +164,32 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .entry-dialog .build-savebar [role=alert]{width:100%}
 .sheet-main .ledger-summary{cursor:pointer}
 .sheet-main .ledger-summary::before{display:none}
-.sheet-main .ledger-entry .ledger-summary{grid-template-columns:minmax(0,1fr) auto}
-.effect-group {--effect-step:34px;position:relative;scroll-margin-block:90px}
+/* The mark belongs to the name and Tags even when the actions move below them. */
+.sheet-main .build-entry:has(>.exchange-tools) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;
+  align-items:center;container-type:inline-size;
+}
+.sheet-main .build-entry>.ledger-entry {grid-area:1/1;display:block;min-width:0}
+.sheet-main .build-entry>.checkbox-row {grid-area:1/1;margin:0;justify-self:start}
+.sheet-main .ledger-entry .ledger-summary {grid-template-columns:minmax(0,1fr);padding-inline-end:6px}
+.sheet-main .build-entry>.exchange-tools {grid-area:1/2;margin:5px;min-width:0}
+.build-entry .exchange-tools .entry-stat {margin-inline-end:5px}
+@container(max-width:460px) {
+  .sheet-main .build-entry>.ledger-entry {grid-column:1/-1}
+  .sheet-main .build-entry>.exchange-tools {grid-area:2/1/3/-1;justify-content:flex-end;margin-top:0}
+  .build-entry .exchange-tools .entry-stat {display:flex;align-items:baseline;gap:4px;margin-inline:8px auto}
+}
+.effect-group,.zone-strength {--effect-step:34px}
+.effect-group {position:relative;scroll-margin-block:90px}
 .effect-group .source-group-head {margin-right:calc(2 * var(--effect-step) + 80px);padding-right:0;grid-template-columns:24px minmax(0,1fr);min-height:calc(var(--effect-step) + 40px);padding-left:10px;gap:7px;background:transparent}
-.group-strength{display:grid;position:absolute;right:10px;top:8px;grid-template-columns:var(--effect-step) 45px var(--effect-step);text-align:center;align-items:center;gap:3px}
-.group-strength .secondary-button{display:grid;place-items:center;width:100%;height:var(--effect-step);min-height:0;padding:0;line-height:1}
-@media(max-width:660px){.effect-group{--effect-step:40px}}
-.group-strength strong{grid-row:1;grid-column:2;font:600 19px var(--serif)}
+.group-strength{position:absolute;right:10px;top:8px}
+.group-strength,.zone-strength{display:grid;grid-template-columns:var(--effect-step) minmax(45px,auto) var(--effect-step);text-align:center;align-items:center;gap:3px}
+.group-strength .secondary-button,.zone-strength .secondary-button{display:grid;place-items:center;width:100%;height:var(--effect-step);min-height:0;padding:0;line-height:1}
+@media(max-width:660px){.effect-group,.zone-strength{--effect-step:40px}}
+.group-strength strong,.zone-strength strong{grid-row:1;grid-column:2;font:600 19px var(--serif)}
 .group-strength small{grid-column:1/-1;font-size:10px}
 @media(max-width:530px){
+ .entry-dialog .editor-identity{grid-template-columns:minmax(0,1fr)}
  .sheet-dialog.entry-dialog{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
  .sheet-dialog .dialog-body,.sheet-dialog>header{padding:10px}
  .entry-dialog .editor-points>div {padding:5px}

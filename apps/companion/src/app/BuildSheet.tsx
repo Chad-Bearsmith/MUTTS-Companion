@@ -239,13 +239,12 @@ function EntryIdentity({entry,children,action}:{entry:Skill|Flaw;children:ReactN
   </>
 }
 
-function BuildEntryHeading({ name, kind, points, tags }: {
-  name: string; kind: string; points: number | null; tags: ManualTag[]
+function BuildEntryHeading({ name, kind, tags }: {
+  name: string; kind: string; tags: ManualTag[]
 }) {
-  return <><span className="ledger-name"><b>{name || (kind === 'Flaw' ? 'New Flaw' : 'New Skill')}</b>
+  return <span className="ledger-name"><b>{name || (kind === 'Flaw' ? 'New Flaw' : 'New Skill')}</b>
     <span className="tag-chips"><small className="function-tag">{kind}</small>
       {tags.map(t=><small key={t.id}>{tagDisplayName(t)}</small>)}</span></span>
-    <span className="entry-stat">{points ?? '—'}<small>{kind === 'Flaw' ? 'FP' : 'BP'}</small></span></>
 }
 
 function TagList({ tags, categories, functionTag, cost, subordinate = false, flaw = false, onChange }: {
@@ -328,7 +327,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
     bp: (label) => <PointField label={label ?? 'Build Points'} value={skill.buildPoints}
       onChange={(buildPoints) => onChange({ ...skill, buildPoints })} />,
     total: (label) => skill.function !== 'Passive' && <p>
-      {label ?? (skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total')} <strong>{values.total ?? '—'}</strong>
+      {label ?? (skill.function === 'Independent' ? 'Health' : 'Skill Total')} <strong>{values.total ?? '—'}</strong>
     </p>,
     magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
     remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
@@ -364,7 +363,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
   return (
     <><Container id={"build-skill-" + skill.id} className="sheet-item ledger-entry" {...draftEvents}>
       <Heading onClick={focused?undefined:e=>{e.preventDefault();editRow(skill.id)}} className="ledger-summary" tabIndex={focused ? -1 : undefined} aria-label={skillLabel(skill, tags, displayedTotal(values.total), values.magnitude, summary)}>
-        <BuildEntryHeading name={skill.name} kind={skill.function} points={skill.buildPoints} tags={tags} />
+        <BuildEntryHeading name={skill.name} kind={skill.function} tags={tags} />
       </Heading>
       <div className="sheet-fields">
         <NativeFields section="skills" entryId={skill.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
@@ -379,6 +378,7 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
       </div>
     </Container>
     {!standalone && !focused && <div className="remove-entry exchange-tools">
+    <span className="entry-stat">{skill.buildPoints ?? '—'}<small>BP</small></span>
     <ActionButton icon="Build" label={'Edit Skill · '+skill.name} onClick={()=>editRow(skill.id)}/><ExportEntry entry={skill} skills={siblings} />
     <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} onClick={onRemove} /></div>}</>
   )
@@ -418,7 +418,7 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
   return (
     <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
       <Heading onClick={focused?undefined:e=>{e.preventDefault();editRow(flaw.id)}} className="ledger-summary" tabIndex={focused ? -1 : undefined} aria-label={flawLabel(flaw, tags, magnitude, summary)}>
-        <BuildEntryHeading name={flaw.name} kind="Flaw" points={flaw.flawPoints} tags={flaw.bane?[...tags,flaw.bane]:tags} />
+        <BuildEntryHeading name={flaw.name} kind="Flaw" tags={flaw.bane?[...tags,flaw.bane]:tags} />
       </Heading>
       <div className="sheet-fields">
         <NativeFields section="flaws" entryId={flaw.id} mode="build" settings={nativeFields} views={views} defaults={(draw) => <>
@@ -431,6 +431,7 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
       </div>
     </Container>
     {!standalone && !focused && <div className="remove-entry exchange-tools">
+    <span className="entry-stat">{flaw.flawPoints ?? '—'}<small>FP</small></span>
     <ActionButton icon="Build" label={'Edit Flaw · '+flaw.name} onClick={()=>editRow(flaw.id)}/><ExportEntry entry={flaw} />
     <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} onClick={async () => {
       if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet?`)) onRemove()

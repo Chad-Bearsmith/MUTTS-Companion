@@ -235,3 +235,36 @@ test('completed creation keeps the package and reopens with current investments'
   await expect(profile.getByText('2 BP over budget')).toBeVisible()
   await expect(profile.getByRole('combobox')).toHaveValue('Well-Rounded Basic Package')
 })
+
+test('phone Build marks stay centered beside wrapped names and Tags, above the actions', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Character Name').fill('Rowan')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Add Skill', exact: true }).click()
+  await page.getByLabel('Skill Name', { exact: true }).fill('The Very Long Name of the Wandering Scout')
+  await page.getByRole('combobox', { name: 'Function', exact: true }).selectOption('Independent')
+  await expect(page.locator('.editor-result')).toContainText('Health')
+  await expect(page.locator('.editor-result')).not.toContainText('Skill Total')
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({width, height:800})
+    const name = (await page.getByLabel('Skill Name', { exact: true }).boundingBox())!
+    const fn = (await page.getByRole('combobox', { name: 'Function', exact: true }).boundingBox())!
+    expect(fn.y).toBeGreaterThan(name.y + name.height)
+    expect(fn.width).toBeCloseTo(name.width)
+    const header = page.locator('.header-inner')
+    expect(await header.evaluate(e=>e.clientHeight)).toBeLessThan(70)
+  }
+  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+  await waitForBuildSave(page)
+  for (const width of [320,390,1280]) {
+    await page.setViewportSize({width,height:800})
+    const row = page.locator('.build-entry').first()
+    const mark = (await row.getByRole('checkbox').boundingBox())!
+    const summary = (await row.locator('.ledger-summary').boundingBox())!
+    const tools = (await row.locator('.exchange-tools').boundingBox())!
+    expect(Math.abs(mark.y + mark.height/2 - summary.y - summary.height/2)).toBeLessThan(1)
+    expect((await row.locator('.ledger-name').boundingBox())!.width).toBeGreaterThan(200)
+    if (width < 400) expect(tools.y).toBeGreaterThanOrEqual(summary.y + summary.height - 1)
+    expect(tools.x + tools.width).toBeLessThanOrEqual(width)
+  }
+})

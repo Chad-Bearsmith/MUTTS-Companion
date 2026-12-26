@@ -34,5 +34,12 @@
     {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}
     <section data-tags></section>
   </main>
-  <footer>{{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}<span role="status"></span>{{#if editable}}<button type="button" data-cancel>Cancel Changes</button><button type="button" class="primary" data-save>Save Changes</button>{{/if}}</footer>
+  <footer>
+    {{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}
+    <span role="status"></span>
+    {{#if editable}}<div class="builder-actions">
+      <button type="button" data-cancel>Cancel Changes</button>
+      <button type="button" class="primary" data-save>Save Changes</button>
+    </div>{{/if}}
+  </footer>
 </div>

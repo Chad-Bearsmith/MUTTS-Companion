@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '@mutts/core/domain/play'
+import { recoveryBlock, applyDefeatThreshold, emptyEntityPlay, endScene, endSession } from '@mutts/core/domain/play'
 import type { Effect } from '@mutts/core/domain/play'
 import { setLayoutValue } from '@mutts/core/domain/sheet-layout'
 import type { LayoutField } from '@mutts/core/domain/sheet-layout'
@@ -168,4 +168,13 @@ test('Damage & Defeat · a positive threshold restores an unlocked zero-damage c
   assert.equal(applyDefeatThreshold(zero, 30, true).defeated, true)
   assert.equal(applyDefeatThreshold(zero, 30).defeated, false)
   assert.equal(applyDefeatThreshold(zero, 30).ap, 0)
+})
+
+test('Damage & Defeat · manual recovery respects threshold and combat locks', () => {
+  assert.equal(recoveryBlock(20,20,false), 'threshold')
+  assert.equal(recoveryBlock(21,20,false), 'threshold')
+  assert.equal(recoveryBlock(19,20,false), null)
+  assert.equal(recoveryBlock(19,null,false), null)
+  assert.equal(recoveryBlock(0,20,true), 'locked')
+  assert.equal(recoveryBlock(20,20,true), 'locked')
 })

@@ -4,7 +4,7 @@ import { isUniversalId, universalStatus, universalRow } from '@mutts/core/librar
 import { creationPackages, enemyTiers, enemyThreats } from '@mutts/core/domain/sheet-type'
 import { alphabetical } from './skill-tags.js'
 import { setImprovement } from './play.js'
-import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
+import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 
 function pool(name,spent,cap) {
   return {name,spent,cap,max:Math.max(1,cap),left:Math.abs(cap-spent),caption:spent>cap?'over':'left',meter:true}
@@ -14,7 +14,8 @@ function selector(label,path,choices,current) {
 }
 function overview(heading,editable,cards,state,skills,pools,extra) {
   const flawCount=cards.filter(c=>c.flaw).length
-  return {heading,editable,cards,skills,pools,flawCount,skillCount:cards.length-flawCount,
+  const functions=extra.independent ? skillFunctions.filter(fn=>fn!=='Independent') : skillFunctions
+  return {heading,editable,cards,skills,pools,functions,flawCount,skillCount:cards.length-flawCount,
     pending:alphabetical(state.improvement.filter(m=>m.status==='pending')),...extra}
 }
 export function actorBuild(view,editable) {
@@ -83,6 +84,9 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       expected.set(path,control.value)
     }
     const search=build.querySelector('[data-build-search]')
+    const filter=build.querySelector('[data-build-function]')
+    const empty=build.querySelector('[data-build-empty]')
+    const clear=empty.querySelector('[data-clear-filters]')
     const sync=()=>{
       for (const b of build.querySelectorAll('[data-ledger]')) b.setAttribute('aria-pressed',String(b.dataset.ledger===state.list))
       const addButton=build.querySelector('[data-build-add]')
@@ -92,17 +96,24 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
         upload.title='Import Skills & Flaws'
         upload.setAttribute('aria-label',upload.title)
       }
+      const skills=state.list==='Skills'
+      const total=skills ? view.skillCount : view.flawCount
+      const query=state.search.trim().toLowerCase()
       search.value=state.search
-      search.setAttribute('aria-label','Search '+state.list)
-      search.placeholder='Search '+state.list.toLowerCase()
+      search.closest('label').hidden=total<2 && !state.search
+      build.querySelector('[data-search-label]').textContent='Search '+state.list
+      filter.value=state.functionFilter ?? ''
+      filter.closest('label').hidden=!skills || (total<2 && !filter.value)
       let count=0
       for(const row of build.querySelectorAll('[data-kind]')) {
-        row.hidden=row.dataset.kind!==state.list || !row.dataset.text.toLowerCase().includes(state.search.toLowerCase())
+        row.hidden=row.dataset.kind!==state.list ||
+          (skills && Boolean(filter.value) && row.dataset.function!==filter.value) ||
+          !row.dataset.text.toLowerCase().includes(query)
         if(!row.hidden) count++
       }
-      const empty=build.querySelector('[data-build-empty]')
       empty.hidden=Boolean(count)
-      empty.textContent='No matching entries.'
+      empty.querySelector('span').textContent=total ? 'No matching '+state.list.toLowerCase()+'.' : 'No '+state.list.toLowerCase()+' yet.'
+      clear.hidden=!total
     }
     sync()
     const toggle=build.querySelector('[data-profile-toggle]')
@@ -133,6 +144,14 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       }
     }
     search.oninput=()=>{state.search=search.value;sync()}
+    filter.onchange=()=>{state.functionFilter=filter.value;sync()}
+    clear.onclick=()=>{
+      state.search=''
+      state.functionFilter=''
+      sync()
+      if(!search.closest('label').hidden)search.focus()
+      else build.querySelector('[aria-pressed=true]')?.focus()
+    }
     build.addEventListener('click',async e=>{
       const b=e.target.closest('button')
       if(b?.dataset.ledger){state.list=b.dataset.ledger;state.search='';sync()}

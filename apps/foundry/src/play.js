@@ -28,7 +28,7 @@ import { effectOperations, documentUpdate } from './cleanup.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView,rollFlawEvents } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
-import { applyDefeatThreshold, emptyEntityPlay } from '@mutts/core/domain/play'
+import { applyDefeatThreshold, emptyEntityPlay, recoveryBlock } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
@@ -175,7 +175,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   if(target.disabled){
     const line=el('div','Recipient');line.className='pool';line.append(el('b',target.selectedOptions[0]?.text??''));dialog.append(line);target.parentElement.hidden=true
   }
-  const actions=[...(!review?.roll?.declaredDamageId?[['damage','Damage']]:[]),['heal','Reduce Damage'],['ap','Action Points'],['recover','Record Recovery'],['Bane','Bane'],['Boon','Boon']]
+  const actions=[...(!review?.roll?.declaredDamageId?[['damage','Damage']]:[]),['heal','Reduce Damage'],['ap','Action Points'],['recover','Recover'],['Bane','Bane'],['Boon','Boon']]
   const action=choose(dialog,'Effect Type',actions)
   action.parentElement.hidden=Boolean(proposal)
   const pickerSlot=el('div');dialog.append(pickerSlot)
@@ -741,14 +741,16 @@ export async function recover(doc,receiptId,validate) {
   requireOwner(doc)
   function prepare(){
     validate?.()
-    const { state, limits } = currentScope(doc)
-    if (locked(doc)) throw new Error('Recovery is locked.')
-    if (limits.defeat !== null && state.damage >= limits.defeat) throw new Error('Reduce Damage below the Defeat Threshold first.')
+    const scope = currentScope(doc)
+    const { state, limits } = scope
+    const block = recoveryBlock(state.damage, limits.defeat, locked(doc, scope))
+    if (block === 'locked') throw new Error('Recovery is locked.')
+    if (block === 'threshold') throw new Error('Reduce Damage below the Defeat Threshold first.')
     const stored = JSON.parse(doc.system.portable)
     storedState(doc, stored).defeated = false
     const changes = { 'system.portable': JSON.stringify(stored), ...recoveryFlag(doc,state,{defeated:false}) }
     return {changes,details:'Defeated cleared'}
   }
-  if(receiptId)await commitReceipt(doc,receiptId,'Record Recovery',prepare)
+  if(receiptId)await commitReceipt(doc,receiptId,'Recover',prepare)
   else await doc.update(prepare().changes)
 }

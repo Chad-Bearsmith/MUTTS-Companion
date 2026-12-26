@@ -3,11 +3,16 @@
     {{#each resources}}<section class="meter {{key}}" {{#if parentAP}}data-parent-ap-meter="{{signature}}"{{/if}}><h3><i data-icon="{{icon}}"></i>{{name}}</h3>
       <div class="count-line stepper">{{#if ../editable}}
         <button type="button" data-resource="{{key}}" data-delta="-1" {{#if parentAP}}data-parent-ap{{/if}} title="Decrease {{name}}" aria-label="Decrease {{name}}" {{#if atMinimum}}disabled{{/if}}>−</button>
-        <label class="typed-resource"><input type="number" min="0" step="1" data-balance="{{key}}" aria-label="{{name}}" value="{{value}}" {{#if parentAP}}data-parent-ap{{/if}}></label>
+        <label class="typed-resource"><input type="number" min="0" step="1" data-balance="{{key}}" aria-label="{{name}}" value="{{value}}" {{#if apLocked}}disabled{{/if}} {{#if parentAP}}data-parent-ap{{/if}}></label>
         <button type="button" data-resource="{{key}}" data-delta="1" {{#if parentAP}}data-parent-ap{{/if}} title="Increase {{name}}" aria-label="Increase {{name}}" {{#if atMaximum}}disabled{{/if}}>+</button>
       {{else}}<b class="large-number">{{value}}</b>{{/if}}</div>{{#if thresholdName}}<div class="track" aria-hidden="true"><i style="width:{{fill}}%"></i></div><small>{{thresholdName}} <b>{{threshold}}</b></small>{{/if}}
+      {{#if defeated}}<div class="defeat-controls">
+        <b>Defeated</b>
+        {{#if recoveryReason}}<small>{{recoveryReason}}</small>
+        {{else if ../editable}}<button type="button" data-recover>Recover</button>{{/if}}
+      </div>{{/if}}
+      {{#if apLocked}}<small>AP locked at 0</small>{{/if}}
     </section>{{/each}}
-    {{#if defeated}}<p><b>Defeated</b></p>{{#if editable}}<button type="button" data-recover>Record Recovery</button>{{/if}}{{/if}}
     <section class="conditions"><h2>Active Effects</h2>
       {{#each effects}}<button type="button" class="condition-link {{tone}}" data-jump="Effects" data-effect-source="{{sourceId}}" title="{{source}}">
         <span class="emblem"><i data-icon="{{tone}}"></i></span><span><b>{{name}}</b><small>{{kind}} · {{sourceCount}}</small></span>

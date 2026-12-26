@@ -152,7 +152,7 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
       magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
       remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
       total: (label) => skill.function !== 'Passive' && <div className="skill-total-breakdown">
-        <p>{label ?? (skill.function === 'Independent' ? 'Health Skill Total' : 'Skill Total')} <strong>{total}</strong></p>
+        <p>{label ?? (skill.function === 'Independent' ? 'Health' : 'Skill Total')} <strong>{total}</strong></p>
         <ModifierNotes value={modifiers} />
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,

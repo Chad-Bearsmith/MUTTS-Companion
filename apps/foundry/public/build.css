@@ -34,7 +34,12 @@
 .mutts-desk .build-stat strong {font:600 21px/1.1 Georgia,serif}
 .mutts-desk .improvement-check {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;flex-direction:column;gap:2px;margin:0;min-width:30px;min-height:32px;cursor:pointer}
 .mutts-desk .improvement-check input[type=checkbox] {width:18px;height:18px}
-.mutts-desk .improvement-check small {font-size:10px;line-height:1.2}
+.mutts-desk :is(.row,.build-entry,.build-universal) .improvement-check:has(small) {position:relative;min-height:46px;min-width:44px}
+.mutts-desk .improvement-check small {position:absolute;top:calc(50% + 10px);font-size:10px;line-height:1.2}
+.mutts-desk .build-filters {display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.mutts-desk .build-filters label {display:grid;gap:4px;flex:1 1 130px;font-size:12px;font-weight:600}
+.mutts-desk .build-filters :is(select,input) {width:100%;min-width:0}
+.mutts-desk .build-filters [hidden] {display:none}
 .mutts-desk .build-universals {display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px}
 .mutts-desk .build-universals:has(.improvement-check) {grid-template-columns:auto minmax(0,1fr) auto auto}
 .mutts-desk .build-universals > :is(.build-cap,[data-build-status]) {grid-column:1/-1}

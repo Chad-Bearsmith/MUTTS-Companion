@@ -32,6 +32,11 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await page.getByLabel('Magnitude', { exact: true }).fill('5')
   await btn('Add Bane').click()
   await expect(btn('Decrease Fatigue')).toBeVisible()
+  for (const name of ['Decrease Fatigue','Increase Fatigue']) {
+    const box = (await btn(name).boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(40)
+    expect(box.height).toEqual(box.width)
+  }
   await page.getByRole('link', { name: 'Combat Tracker', exact:true }).click()
   await btn('Add Enemies').click()
   await expect(btn('Add Enemies')).toBeFocused()
