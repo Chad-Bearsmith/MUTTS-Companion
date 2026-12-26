@@ -7,6 +7,8 @@ import { actorSource, catalog, effectSource, readEffects, readItem, reference } 
 import { actorBackup } from './play.js'
 import { improvementResult } from './dice.ts'
 import { button, el, sheetDialog, showDialog } from './controls.js'
+import { trainingDialog } from './training-dialog.js'
+import { hasPendingUses } from './skill-controls.js'
 import { esc } from './effect-panel.js'
 
 export function documentUpdate(doc,changes){
@@ -147,7 +149,6 @@ export function cleanupDialog(actor,session,recipient=actor.name){
   const {record,apply}=prepareCleanup(actor,session)
   const scopes=sessionScopes(record.sheet,record.play)
   const plan=session?improvementPlan(record.sheet,record.play,scopes):[]
-  const sources=cleanupSources(record,session,actor.type==='enemy')
   const label=session?'End Session':'End Scene/Combat',dialog=sheetDialog(label,recipient)
   const enemy=actor.type==='enemy'
   const other=enemy?el('details'):dialog
@@ -158,23 +159,30 @@ export function cleanupDialog(actor,session,recipient=actor.name){
     }
     other.append(el('summary','Other Scene Changes'));dialog.append(summary,other)
   }
-  other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
-    sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))
-  const training=new Set()
+  if (!session) {
+    const sources=cleanupSources(record,false,enemy)
+    other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
+      sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))
+  }
+  let training=new Set()
   let choice=''
-  const confirm=button(label,async()=>{
+  const confirm=button(session ? label : 'Confirm',async()=>{
     await apply(new Set(training),choice)
     dialog.close('confirmed')
   })
   confirm.disabled=plan.some(r=>r.problem)
   if(session){
     const options=trainingOptions(record.sheet,record.play)
-    const panel=el('details'),summary=el('summary','Train Skills'),balance=record.play.wealth??0
+    const balance=record.play.wealth??0
+    const panel=el('div'), total=el('small'), list=el('div')
     panel.className='session-training'
-    const choices=el('div');choices.className='training-options'
-    panel.append(summary,choices)
-    const total=el('small')
+    const train=button('Train Skills',()=>trainingDialog(actor,record.sheet,options,training,balance,keys=>{
+      training=keys
+      refresh()
+    }))
+    train.disabled=!options.length
     total.setAttribute('aria-live','polite')
+    panel.append(train,total)
     const marked=plan.some(row=>row.key===universalRow.key)
     const shared=universalAdvancement(record.sheet)
     const group=el('fieldset'),buttons=el('div')
@@ -195,32 +203,25 @@ export function cleanupDialog(actor,session,recipient=actor.name){
         choice=''
         for(const radio of group.querySelectorAll('input'))radio.checked=false
       }
-      const cost=options.reduce((sum,row)=>sum+(training.has(row.key)?row.price:0),0)
-      summary.textContent=training.size?'Train Skills · '+training.size+' Selected':'Train Skills'
-      total.textContent='Training '+cost+'¤ · Wealth '+balance+' → '+(balance-cost)+(balance<cost?' · Insufficient Wealth':'')
+      const selected=options.filter(row=>training.has(row.key))
+      const cost=selected.reduce((sum,row)=>sum+row.price,0)
+      train.textContent=training.size?'Train Skills ('+training.size+')':'Train Skills'
+      total.textContent=training.size?'Training '+cost+'¤ · Wealth '+balance+' → '+(balance-cost)+(balance<cost?' · Insufficient Wealth':''):''
       confirm.disabled=(!group.hidden && !choice) || cost>balance || !Number.isSafeInteger(cost) || plan.some(r=>r.problem)
+      list.replaceChildren()
+      for(const row of [...plan,...selected]){
+        if(row.key===universalRow.key)continue
+        const line=el('div');line.className='pool';line.append(el('span',row.label))
+        if(row.problem)line.append(button('Review Build',()=>correctBuild(actor,row,dialog)))
+        else line.append(el('b',row.skip??'Target '+row.target))
+        list.append(line)
+      }
+      if(!plan.length && !selected.length)list.append(el('small','No Skills marked for Improvement.'))
     }
-    for(const row of options){
-      const line=el('label'),check=el('input')
-      check.type='checkbox';check.disabled=row.problem || row.price===null
-      check.onchange=()=>{if(check.checked)training.add(row.key);else training.delete(row.key);refresh()}
-      line.append(check,el('span',row.key===universalRow.key && row.before!==null?row.label+' · '+row.before+' BP':row.label),el('b',check.disabled?'Review BP':row.price+'¤'))
-      choices.append(line)
-    }
-    if(!options.length)panel.append(el('small','No Skills available for Training.'))
     refresh()
-    other.append(panel,total)
     const heading=el('h3','Skill Improvement');heading.className='session-heading'
-    other.append(heading,el('p','Session counters reset. Each pending Skill rolls once against its unmodified total. Selected Training Skills roll with the marked Skills.'))
-    other.append(group)
-    for(const row of plan){
-      if(row.key===universalRow.key)continue
-      const line=el('div');line.className='pool';line.append(el('span',row.label))
-      if(row.problem)line.append(button('Review Build',()=>correctBuild(actor,row,dialog)))
-      else line.append(el('b',row.skip??'Roll against '+row.target))
-      other.append(line)
-    }
-    if(!plan.length)other.append(el('small','No Skills previously marked.'))
+    other.append(panel,heading,group,list)
+    if(hasPendingUses(actor))other.append(el('p','Ending the session will clear unresolved Skill uses or delayed effects.'))
     if(plan.some(row=>row.problem))other.append(el('p','Review the indicated BP and Tag costs, then reopen End Session.'))
   }
 

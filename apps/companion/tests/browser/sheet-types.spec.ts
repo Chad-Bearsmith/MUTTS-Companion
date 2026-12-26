@@ -185,7 +185,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
   await expect(third.getByLabel('Action Points', { exact: true })).toHaveValue('1')
   await expect(second).toHaveCount(0)
   await page.getByRole('button', { name: 'End Scene/Combat' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'End Scene/Combat' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(first).toHaveCount(0)
   await mainNav.getByRole('link',{name:'Sheets'}).click()
   await libraries.getByRole('link', { name: 'Enemies', exact: true }).click()

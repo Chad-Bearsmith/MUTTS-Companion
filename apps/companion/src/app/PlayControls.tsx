@@ -2,6 +2,7 @@ import {SheetDialog} from './SheetDialog'
 import { frozenBoons } from '@mutts/core/library/activation'
 import { improvementResult } from '@mutts/core/library/training'
 import { chooseUniversal, universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
+import { TrainingDialog } from './TrainingDialog'
 import { SheetIcon } from './SheetIcon'
 import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
@@ -118,6 +119,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = reviewRevision !== null && session ? pendingImprovements(sheet, play) : []
   const [rolls, setRolls] = useState<Record<string, string>>({})
+  const [choosingTraining, setChoosingTraining] = useState(false)
   const [training, setTraining] = useState<string[]>([])
   const options = reviewRevision !== null && session ? trainingOptions(sheet, play) : []
   const selected = options.filter(item => training.includes(item.key))
@@ -136,7 +138,9 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const review = improvements.map(entry => reviewRoll(entry, rolls[entry.key] ?? ''))
   const awards = review.flatMap(row => row.award ? [row.award] : [])
   const canConfirm = !busy && !insufficient && (!universal || !!chosen) && awards.length === review.length
-  const resetting = reviewRevision !== null ? [{id:'', state:play.root}, ...play.independent].flatMap(({id,state}) => {
+  const unresolved = session && reviewRevision !== null && [play.root, ...play.independent.map(row => row.state)]
+    .some(state => state.skillUses?.some(use => !use.result))
+  const resetting = !session && reviewRevision !== null ? [{id:'', state:play.root}, ...play.independent].flatMap(({id,state}) => {
     const owner = sheet.skills.find(s => s.id === id)
     const frozen = frozenBoons([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],state)
     return state.effects.filter(effect => !frozen.has(effect.id) && conditionResets(effect, session))
@@ -189,16 +193,12 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
       onCancel={event => { if (busy) event.preventDefault() }}
       onClose={() => { setReviewRevision(null); trigger.current?.focus({ preventScroll: true }) }}>
       <form onSubmit={confirm}><h2 id={titleId}><SheetIcon name={session ? 'Session' : 'Scene'} />{label}</h2>
-        {session && !enemy && <><details className="session-training"><summary>Train Skills{selected.length > 0 && ` · ${selected.length} Selected`}</summary>
-          {options.map(row => <div className="training-option" key={row.key}><Check label={'Train ' + row.label} caption={row.key === universalRow.key && row.before !== null ? row.label + ' · ' + row.before + ' BP' : row.label}
-            checked={training.includes(row.key)} disabled={row.price === null} onChange={checked => {
-              if (row.key === universalRow.key) setChoice('')
-              setTraining(current => checked ? [...current, row.key] : current.filter(key => key !== row.key))
-            }} />
-            <small>{row.price === null ? 'Review BP' : row.price + '¤'}</small></div>)}
-          {!options.length && <p>No Skills available for Training.</p>}
-        </details>
-          {!!selected.length && <p className="sheet-note" role="status">Training {price}¤ · Wealth {balance} → {balance - price}{insufficient && ' · Insufficient Wealth'}</p>}
+        {session && !enemy && <>
+          <div className="training-bar">
+            <button className="secondary-button" type="button" aria-haspopup="dialog" disabled={busy || !options.length}
+              onClick={() => setChoosingTraining(true)}>Train Skills{selected.length > 0 && ' (' + selected.length + ')'}</button>
+            {!!selected.length && <span className="sheet-note" role="status">Training {price}¤ · Wealth {balance} → {balance - price}{insufficient && ' · Insufficient Wealth'}</span>}
+          </div>
           {universal && <fieldset className="universal-choice">
             <legend>Universal Skills</legend>
             <small>{universal.problem ? 'Review Health and Stamina BP in Build.' : 'Choose one before rolling against its unmodified total.'}</small>
@@ -210,11 +210,14 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
           </fieldset>}
           <p>{rows.length ? 'Enter each D100 roll against the unmodified target.' : 'No Skills marked for Improvement.'}</p>
           {review.map(({ entry, raw, missingTarget, award }) => {
-            const change = (value: string) => setRolls(current => ({ ...current, [entry.key]: value }))
-            const invalid = !!raw && !award
+            const change = (value: string) => {
+              if (value === '' || /^(?:[1-9][0-9]?|100)$/.test(value)) {
+                setRolls(current => ({ ...current, [entry.key]: value }))
+              }
+            }
             const step = (delta: number) => {
               const next = Number(raw) + delta
-              if (!invalid && next >= 1 && next <= 100) change(String(next))
+              change(String(next))
             }
             const label = 'D100 roll for ' + entry.label
             return <div className="award-row" key={entry.key}>
@@ -223,27 +226,37 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
                 <button type="button" className="secondary-button" aria-label={'Decrease ' + label}
                   disabled={!award || award.die === 1} onClick={() => step(-1)}>−</button>
                 <input required aria-label={label} type="text" inputMode="numeric" autoComplete="off" placeholder="D100"
-                  value={raw} aria-invalid={invalid} disabled={missingTarget} onChange={e => change(e.target.value)}
+                  value={raw} disabled={missingTarget} onChange={e => change(e.target.value)}
                   onKeyDown={e => {
                     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
                     e.preventDefault()
                     step(e.key === 'ArrowUp' ? 1 : -1)
                   }}/>
                 <button type="button" className="secondary-button" aria-label={'Increase ' + label}
-                  disabled={missingTarget || invalid || award?.die === 100} onClick={() => step(1)}>+</button>
+                  disabled={missingTarget || award?.die === 100} onClick={() => step(1)}>+</button>
               </span>
-              <output aria-label={'BP gain for ' + entry.label}>{award ? '+' + award.bp + ' BP' : invalid ? '1–100' : '—'}</output>
+              <output aria-label={'BP gain for ' + entry.label}>{award ? '+' + award.bp + ' BP' : '—'}</output>
             </div>
           })}</>}
-        <details open={!session}><summary>Cleanup</summary><ul className="cleanup-summary">
-          <li>Reset Action Points and {session ? 'scene and session counters' : 'scene counters'} for this sheet and its Independents.</li>
+        {unresolved && <p role="alert">Ending the session will clear unresolved Skill uses.</p>}
+        {!session && <details open><summary>Cleanup</summary><ul className="cleanup-summary">
+          <li>Reset Action Points and scene counters for this sheet and its Independents.</li>
           <li>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {restored} Static {restored === 1 ? 'Magnitude' : 'Magnitudes'}.</li>
           {sheet.skills.some(skill => skill.function === 'Independent') && <li>Independents with Reset also clear Damage Value and Defeated.</li>}
-          {!enemy && <li>{session ? 'Clear Improvement marks after applying the gains.' : 'Keep Improvement marks for End Session.'}</li>}
-        </ul></details>
+          {!enemy && <li>Keep Improvement marks for End Session.</li>}
+        </ul></details>}
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="primary-button" disabled={!canConfirm}>Confirm {label}</button></div>
+          <button className="primary-button" disabled={!canConfirm}>{session ? 'Confirm End Session' : 'Confirm'}</button></div>
       </form></dialog>, document.body)}
+    {choosingTraining && <TrainingDialog sheet={sheet} options={options} selected={training} balance={balance}
+      onClose={() => setChoosingTraining(false)} onConfirm={keys => {
+        const retained = new Set([...pending.map(row => row.key), ...keys])
+        if (retained.has(universalRow.key) && chosen) retained.add(JSON.stringify(['', chosen.skillId]))
+        else setChoice('')
+        setRolls(current => Object.fromEntries(Object.entries(current).filter(([key]) => retained.has(key))))
+        setTraining(keys)
+        setChoosingTraining(false)
+      }}/>}
   </>
 }

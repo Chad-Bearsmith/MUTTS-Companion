@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## End Session in 0.15.207
+
+**Train Skills** opens a searchable list with prices, Independent headings and a Wealth preview. Confirm returns the selection to End Session. Cancel keeps the previous selection. Only **End Session** pays for Training and rolls for Improvement. A warning appears for unresolved Skill uses or delayed effects. **End Scene/Combat** keeps its cleanup preview and uses **Confirm**.
+
+Tested the packaged system in a disposable Foundry v14 Build 371 world, including cancelling Training edits and paying once on confirmation.
+
 ## Sheet controls in 0.15.202
 
 In **Build**, filter Skills by Function or search the current list. **Clear filters** restores the list when nothing matches. Improvement marks stay centered when resolved. Narrow Skill and Flaw editors keep Cancel and Save together, and **Declare a Flaw Event** uses a single disclosure arrow.

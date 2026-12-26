@@ -353,8 +353,13 @@ button:disabled {cursor:default;opacity:.56}
   .app-desk .library-tabs a:last-child {white-space:nowrap}
 }
 
-.session-training {border-block:1px solid var(--line)}
-.session-training summary {min-height:44px;align-content:center;color:var(--accent);font-weight:650;cursor:pointer}
+.training-bar {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-block:1px solid var(--line);padding-block:8px}
+.training-bar .secondary-button {min-height:38px}
+.training-picker {display:grid;gap:10px;min-width:0}
+.training-picker input[type=search] {width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px}
+.training-picker .training-options {max-height:48dvh;overflow:auto}
+.training-picker .training-options h3 {font-size:14px;color:var(--accent);margin:10px 0 4px;overflow-wrap:anywhere}
+.training-option small {white-space:nowrap}
 .training-option,.downtime-row {display:flex;align-items:center;justify-content:space-between;gap:.65rem;min-height:44px;border-top:1px solid var(--line);padding:.35rem 0}
 .training-option .checkbox-row,.downtime-row>div {min-width:0;overflow-wrap:anywhere}
 .training-option small,.downtime-row small {color:var(--muted)}

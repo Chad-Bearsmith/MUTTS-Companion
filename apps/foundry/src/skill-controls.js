@@ -36,6 +36,18 @@ function unresolved(history){
   return rows
 }
 
+// Cleanup expires the same visible, unresolved cards as the pending-use picker.
+export function hasPendingUses(actor) {
+  const docs = [actor, ...actor.items]
+  if (docs.some(doc => Object.keys(doc.getFlag('mutts', 'delayedEffects') ?? {}).length)) return true
+  const rollers = new Set(docs.map(doc => doc.uuid))
+  return globalThis.game.messages.some(message => {
+    const roll = message.flags?.mutts?.rollCard
+    return roll?.sceneRevision !== undefined && rollers.has(roll.roller) && !rollExpired(roll) &&
+      unresolved([{ message, roll }]).length > 0
+  })
+}
+
 function statusText(status){
   if(status.expended)return 'All Uses expended'
   return [status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')

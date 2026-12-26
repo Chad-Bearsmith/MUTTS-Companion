@@ -159,7 +159,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
               try {await persist(()=>endCombat(review.participants,review.active));setPanel(null)}
               catch { /* persist reports stale copies */ }
               finally {setBusy(false);setReview(undefined)}
-            }}>End Scene/Combat</button>
+            }}>Confirm</button>
           </div>
         </SheetDialog>}
       </section>}

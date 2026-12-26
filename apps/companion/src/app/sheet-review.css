@@ -224,10 +224,7 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
   .award-stepper input::placeholder {font-size:13px;color:var(--muted)}
   output {text-align:end;color:var(--green);font-weight:700;white-space:nowrap}
   .award-row:has(input:placeholder-shown) output {color:var(--muted);font-weight:400}
-  .award-row:has([aria-invalid=true]) output {color:var(--accent);font-size:12px}
-  input[aria-invalid=true] {border-color:var(--accent)}
-  form>details:last-of-type {border-top:1px solid var(--line)}
-  form>details:last-of-type summary {min-height:44px;align-content:center;color:var(--accent);font-weight:650;cursor:pointer}
+  p[role=alert] {color:var(--accent)}
   .backup-actions {margin-top:0;padding-bottom:0}
   .backup-actions button {font-size:14px}
   @media(max-width:430px) {
