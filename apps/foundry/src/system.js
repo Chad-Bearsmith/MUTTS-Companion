@@ -7,6 +7,7 @@ import {registerEnvironment} from './environment-sheet.js'
 import {registerTransfers} from './reward-transfer.js'
 import {registerRecipientRequests} from './recipient-request.js'
 import {registerFlawCards} from './flaw-cards.js'
+import {registerSkillControls} from './skill-controls.js'
 import {registerCardPrompts} from './card-prompt.js'
 import { registerSrd } from './srd.js'
 import { actorBar, registerTokenBars } from './token-bars.js'
@@ -123,6 +124,7 @@ Hooks.once('init', () => {
   registerFlawCards()
   registerGroupRolls()
   registerCardPrompts()
+  registerSkillControls()
   registerRecipientRequests()
   registerTransfers()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {

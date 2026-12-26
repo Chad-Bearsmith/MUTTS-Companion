@@ -77,6 +77,15 @@ export function rollTargets(roller,onChange){
 
 // The public message contains only message-specific IDs. Resolve names for the
 // current viewer when opening roll details, including after recipients are edited.
+export async function declaredLabels(message,roll){
+    if(!roll.declaredTargets?.length)return []
+    const visible=rollRecipients(roll).flatMap(r=>targetsSelf(roll)?[[roll.roller,r.label]]:
+      [[r.token,r.label],...(r.aliasTokens??[]).map(id=>[id,globalThis.fromUuidSync(id)?.name])])
+    const entries=await Promise.all(visible.filter(([id,label])=>id && label).map(async ([id,label])=>[await selectionId(message,id),label]))
+    const labels=new Map(entries)
+    return roll.declaredTargets.map(id=>labels.get(id)??'Unavailable')
+}
+
 export function displayDeclaredTargets(message,roll,card){
   if(!roll.declaredTargets?.length)return
   const line=card.querySelector('[data-targets-at-roll]'),fold=line.closest('details')
@@ -86,12 +95,9 @@ export function displayDeclaredTargets(message,roll,card){
     const current=++revision
     names.textContent=roll.declaredTargets.length
     if(!fold.open)return
-    const visible=rollRecipients(roll).flatMap(r=>targetsSelf(roll)?[[roll.roller,r.label]]:
-      [[r.token,r.label],...(r.aliasTokens??[]).map(id=>[id,globalThis.fromUuidSync(id)?.name])])
-    const entries=await Promise.all(visible.filter(([id,label])=>id && label).map(async ([id,label])=>[await selectionId(message,id),label]))
+    const selected=await declaredLabels(message,roll)
     if(current!==revision)return
-    const labels=new Map(entries)
-    names.textContent=roll.declaredTargets.map(id=>labels.get(id)??'Unavailable').join(', ')
+    names.textContent=selected.join(', ')
   }
   line.dataset.sceneRecipients=''
   fold.addEventListener('toggle',refresh)

@@ -39,7 +39,7 @@ function skillFacts(entry,profile,state){
     if(cost.kind==='ap')continue
     if(cost.kind==='counter'){
       const tracker=state.trackers.find(t=>t.id===cost.counter)
-      add(cost.freeUse?'Free Uses':cost.counterLabel,cost.manual?'Review Binding':(tracker?.count??0)+' Remaining')
+      if(!tracker?.automatic)add(cost.freeUse?'Free Uses':cost.counterLabel,cost.manual?'Review Binding':(tracker?.count??0)+' Remaining')
       shown.add(cost.counter)
     }else if(cost.kind==='boon'){
       add('After Resolution',cost.label)
@@ -49,7 +49,7 @@ function skillFacts(entry,profile,state){
       }
     }else add('On Use',cost.label)
   }
-  for(const tracker of state.trackers.filter(t=>t.skillId===entry.id && !shown.has(t.id)))add(tracker.name,String(tracker.count))
+  for(const tracker of state.trackers.filter(t=>t.skillId===entry.id && !t.automatic && !shown.has(t.id)))add(tracker.name,String(tracker.count))
   add('Range',rangeSummary(tags))
   add('Damage',tags.filter(t=>t.category==='Damage').map(tagDisplayName).join(' or '))
   return facts
@@ -78,7 +78,9 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const boons=editable && fn==='Passive' && hasRule(entry,'unique.activated')
     ? state.effects.filter(e=>e.automatic && e.kind==='Boon' && e.id.startsWith('auto:'+entry.id+'/')):[]
   const activation=boons.length?{id:entry.id,count:boons.filter(e=>e.active).length,total:boons.length}:null
-  return {id, activation, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent && !spent, inspect,
+  const counters=state.trackers.filter(t=>t.automatic&&t.skillId===entry.id).map(t=>({...t,
+    minus:editable&&t.count>0,plus:editable&&t.count<t.resetTo,editable}))
+  return {id, entry, playState:state, spent, counters, activation, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
     description:entry.description, filter:[entry.name,entry.description,fn,...entryTags(entry).map(t=>tagDisplayName(attachmentLabel(t,sheet.skills)))].join(' ').toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
@@ -142,7 +144,7 @@ export function actorView(actor, editable) {
   const cards = alphabetical(actor.items).map(item => {
     const {entry} = readItem(item)
     const card = entryCard(entry,item.id,{sheet,state,editable,lost},play.independent.find(s=>s.id===entry.id)?.state.effects)
-    if(lost.has(entry.id) || spentSkill(entry,state) || hasRule(entry,'unique.shared-only'))card.rollable=false
+    if(hasRule(entry,'unique.shared-only'))card.rollable=false
     else rollInputs.set(item.id,card.inspect)
     return card
   })

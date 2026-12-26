@@ -23,6 +23,11 @@ test('Wealth displays six digits and keeps both buttons beside longer balances',
   const field = page.getByRole('spinbutton', { name: 'Wealth', exact: true })
   for (const width of [1280, 770, 520, 360]) {
     await page.setViewportSize({ width, height: 900 })
+    const resources = await page.locator('.meter .typed-resource input').evaluateAll(fields =>
+      fields.map(field => ({ size: globalThis.getComputedStyle(field).fontSize, suffix: field.parentElement.textContent.trim() })))
+    assert.equal(resources.length, 3)
+    assert.equal(new Set(resources.map(field => field.size)).size, 1)
+    assert.equal(resources[2].suffix, '')
     for (const value of ['123456', String(Number.MAX_SAFE_INTEGER)]) {
       await field.fill(value)
       assert.equal(await field.getAttribute('title'), value)

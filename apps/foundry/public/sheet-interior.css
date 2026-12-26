@@ -169,3 +169,26 @@
     .skill-name {font-size:14px}
   }
 }
+
+.mutts-desk .skill .row {
+  .roll:is([data-skill-action],[data-open-play]) {position:relative;min-width:44px;width:44px;flex:none;height:30px;gap:3px;padding:0 2px;overflow:visible}
+  .roll:is([data-state],[data-open-play]) svg {width:18px;height:18px}
+  .roll[data-state=cooldown] {background:#423a31;color:#efd0a1;border-color:#866841}
+  .roll[data-state=cooldown] svg {width:15px}
+  .roll:is([data-state=depleted],[data-state=expended]) {color:#ffc1bc;border-color:#8a5a55;background:#4c3433}
+  .pending-count {position:absolute;top:-8px;right:-6px;min-width:19px;height:19px;border-radius:12px;display:grid;place-items:center;padding:0 4px;background:#623b40;color:#ffdedc;border:1px solid #db9496;box-shadow:0 0 0 2px var(--card);font:700 11px system-ui;pointer-events:none}
+}
+.mutts-desk .skill-counter {display:flex;gap:4px;align-items:center;padding-top:7px;margin-top:8px;border-top:1px solid var(--line)}
+.mutts-desk .skill-counter>div {flex:1;display:grid;gap:4px}
+.mutts-desk .skill-counter :is(button,input){width:34px;height:32px;text-align:center;padding:0}
+.mutts-desk .skill-counter input {width:46px;appearance:textfield}
+.mutts-desk .skill-counter input::-webkit-inner-spin-button{display:none}
+.mutts-prompt .pending-uses{display:grid;gap:7px}
+.mutts-prompt .pending-uses button{padding:11px;text-align:left;width:100%;white-space:normal}
+.mutts-prompt .pending-uses button>span:first-child{display:grid;flex:1;gap:3px;overflow-wrap:anywhere;font-size:16px}
+.mutts-prompt .pending-uses b{background:var(--leaf);color:var(--green);border-radius:5px;padding:4px 7px;font-size:12px}
+.mutts-prompt .pending-uses b.waiting {color:var(--metal);background:var(--panel)}
+.mutts-prompt .availability-warning {background:#493d2f;color:#f3d4a4;padding:8px;border-radius:6px}
+
+.mutts-prompt .availability-warning small{display:block;margin-top:3px;color:inherit}
+.mutts-prompt .availability-warning button{flex:none}

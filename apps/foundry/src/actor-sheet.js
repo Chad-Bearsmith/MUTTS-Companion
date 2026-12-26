@@ -11,6 +11,7 @@ import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
+import {bindSkills} from './skill-controls.js'
 import { rollDialog } from './roll.js'
 import { el, button } from './controls.js'
 
@@ -57,6 +58,7 @@ export function actorSheetClass(exportFile) {
       for(const list of view.lists)list.assist=view.showDowntime && list.roll && !actor.isToken
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
+      bindSkills(root,actor,view.cards,this.isEditable)
       bindBuild(this,root,view.buildView,{remove:id=>actor.items.get(id,{strict:true}).sheet.removeEntry(),edit:(type,id)=>{
         if(id) {
           const item=actor.items.get(id)
@@ -109,11 +111,12 @@ export function actorSheetClass(exportFile) {
           if (data.open) await actor.items.get(data.open)?.sheet.openBuilder()
           if (data.roll) {
             const id = data.roll, skill = [...view.universals,...view.cards].find(s => s.id === id)
-            rollDialog(actor,skill.name,(...args) => {
+            const start=()=>rollDialog(actor,skill.name,(...args) => {
               const inspect = actorView(actor,this.isEditable).rollInputs.get(id)
               if (!inspect) throw new Error('This Skill has changed. Reopen the roll.')
               return inspect(...args)
             })
+            if(control.chooseRoll)await control.chooseRoll(start);else start()
           }
           if ('assist' in data) createRoll(actor)
           if ('untrained' in data) rollDialog(actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)

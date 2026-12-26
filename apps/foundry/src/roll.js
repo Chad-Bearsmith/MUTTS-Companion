@@ -1,3 +1,6 @@
+import {ignoreSummary} from '@mutts/core/library/skill-availability'
+import {availability} from './skill-controls.js'
+import {definitions,tagInstance} from './tag-editor.js'
 import {removalDeclaration} from './removal.js'
 import {currentScope} from './play.js'
 import {rollTargets} from './roll-targets.js'
@@ -12,7 +15,7 @@ import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
 import { canFund, preparePayment, postDeploymentRoll } from './payment.js'
 import { fortuneReview } from './fortune.js'
-import { activeTurn, casterCombats, awardKey, requireTurn } from './turns.js'
+import { activeTurn, casterEncounter, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
 import { el, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 
@@ -143,6 +146,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const open=choicesArea.querySelector('details')?.open
     choicesArea.replaceChildren()
     tagChoices(choicesArea,full,omitted,()=>{
+      undo=null
       damage=damageDeclaration(inspect(rollContext(),temporary).entry,temporary,selection)
       selection=damage.selected?.id;damageChoices();reviewFortune();preview()
     },temporary)
@@ -151,8 +155,20 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   declare()
   form.append(damageArea)
   damageChoices()
+  const warning=el('div')
+  warning.className='prompt-row availability-warning'
+  let undo,edit
+  function showStunts(){
+    declare()
+    if(edit)edit.textContent=temporary.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
+    stuntLabels.replaceChildren(tagChips(null,tagLabels({function:initialEntry.function,tags:temporary})))
+    stuntLabels.hidden=!temporary.length
+    damage=damageDeclaration(inspect(rollContext(),temporary).entry,temporary,selection)
+    selection=damage.options.length>1?damage.selected?.id:undefined
+    damageChoices();reviewFortune();preview()
+  }
   if(combat){
-    const edit=button('Choose Stunt Tags…',()=>{
+    edit=button('Choose Stunt Tags…',()=>{
       const live=inspect(rollContext(),temporary).entry
       if(!allowsStunt(live))throw new Error('This Skill cannot be Stunted.')
       stuntDialog(live,temporary,tags=>{
@@ -161,18 +177,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         const total=inspect(rollContext(),tags,selected?.id).total
         return total==null?null:total+Number(difficulty.value)
       },tags=>{
-        temporary=tags;declare()
-        edit.textContent=tags.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
-        stuntLabels.replaceChildren(tagChips(null,tagLabels({function:live.function,tags})));stuntLabels.hidden=!tags.length
-        damage=damageDeclaration(inspect(rollContext(),tags).entry,tags,selection)
-        selection=damage.options.length>1?damage.selected?.id:undefined
-        damageChoices()
-        reviewFortune();preview()
+        undo=null;temporary=tags;showStunts()
       },roller.name)
     })
     const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
     stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
   }
+  form.append(warning)
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
   let fortunes
   function reviewFortune(){
@@ -196,7 +207,40 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const declarations=rollTargets(roller,preview)
   const combined=value=>value.entry && {...value.entry,tags:[...value.entry.tags,...temporary]}
   const deferred=value=>timing.deferTargets?.(combined(value))
-  function declarationIssue(value){
+  function restrictions(value){
+    const entry=combined(value)
+    if(!entry?.tags.some(t=>['restriction.cooldown-1','restriction.cooldown-2','restriction.charges','reward.uses'].includes(tagId(t))))return
+    return availability(roller,entry,currentScope(roller).state)
+  }
+  function renderRestrictions(value,status){
+    warning.replaceChildren()
+    warning.hidden=!status?.blockers.length&&!undo
+    if(warning.hidden)return
+    const ignore=combined(value).tags.some(t=>tagId(t)==='unique.ignore')
+    const label=undo?'Undo':!ignore?'Stunt Ignore':status.depleted&&status.locked?'Ignore Both':status.locked?'Ignore Cooldown':'Ignore Charges'
+    const info=undo?'Ignored for this roll':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
+    const summary=undo?.summary??(ignore||allowsStunt(initialEntry)?ignoreSummary(initialEntry,status.blockers,ignore,!!temporary.length):'')
+    const description=el('span')
+    description.append(el('strong',info))
+    if(summary)description.append(el('small',summary))
+    warning.append(description)
+    if(undo || ignore || allowsStunt(initialEntry))warning.append(button(label,()=>{
+      if(undo){
+        temporary=undo.tags
+        omitted.clear()
+        for(const id of undo.omitted)omitted.add(id)
+        undo=null
+      }else{
+        undo={tags:temporary,omitted:[...omitted],summary}
+        if(!ignore)temporary=[...temporary,tagInstance(definitions.find(t=>t.def.id==='unique.ignore'))]
+        for(const t of status.blockers)omitted.add(t.id)
+      }
+      showStunts()
+    }))
+  }
+  function declarationIssue(value,status=restrictions(value)){
+    if(status?.expended)return 'This Skill is expended.'
+    if(status?.blockers.length)return 'Resolve the restrictions before rolling.'
     if(deployment && !value.profile?.deployment)return 'Include Deployment to use this Skill at the end of Deployment.'
     if(temporary.length || omitted.size)return stuntIssue(inspectRaw(rollContext()).entry,combined(value))
   }
@@ -246,7 +290,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(Number(difficulty.value))line('Difficulty Modifier',Number(difficulty.value),[],true)
     if(temporary.length && (penalty==null || penalty))line('Skill Stunting Penalty',penalty==null?'—':-penalty)
     const waiting=damage.options.length>1 && !damage.selected
-    const issue=declarationIssue(value)
+    const status=restrictions(value)
+    renderRestrictions(value,status)
+    const issue=declarationIssue(value,status)
     issueText.textContent=issue??'';issueText.hidden=!issue
     submit.disabled=rolling || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
     totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
@@ -317,6 +363,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(actor.getFlag('mutts','appliedCards')?.[awardKey(turn)] || globalThis.game.messages.has(id))throw new Error('Stamina has already been rolled for this turn.')
     }
     const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
+    const round=casterEncounter(combats)?.round
+    if(round)inputs.useRound=round
     await preparePayment(inputs,combats)
     if(!canFund(roller,inputs))throw new Error('Insufficient Action Points or free uses for this Skill.')
     checkCosts(roller,inputs.costs,inputs.skillId)
@@ -362,7 +410,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     finally {
       rolling=false
       for(const field of fields)field.inert=false
-      if(dialog.open)submit.disabled=removals.unavailable || damage.options.length>1 && !damage.selected || Boolean(issueText.textContent)
+      if(dialog.open)preview()
     }
   }
   showDialog(dialog)

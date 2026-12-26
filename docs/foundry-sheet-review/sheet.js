@@ -69,7 +69,7 @@ function updateHeader() {
     const n = key === 'wealth' ? (play.wealth??0) : resourceState[key]
     const sizing = key==='wealth' ? ' title="'+n+'" style="--wealth-digits:'+String(n).length+'"' : ''
     const step=d=>`<button data-resource="${key}" data-owner="${parentAP ? 'parent' : 'self'}" data-delta="${d}" aria-label="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" title="${d > 0 ? 'Increase' : 'Decrease'} ${escape(name)}" ${(n === 0 && d < 0 || key === 'ap' && resourceState.defeated && d > 0 || key === 'wealth' && n === Number.MAX_SAFE_INTEGER && d > 0) ? 'disabled' : ''}>${d > 0 ? '+' : '−'}</button>`
-    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'combat' : key)}${escape(name)}</h3><div class="count-line stepper">${step(-1)}<label class="typed-resource"><input type="number" step="1" min="0" aria-label="${escape(name)}" data-balance="${key}" data-original="${n}" value="${n}"${sizing}>${key==='wealth'?' ¤':''}</label>${step(1)}</div>
+    return `<section class="meter ${key}"><h3>${icon(key === 'ap' ? 'stamina' : key)}${escape(name)}</h3><div class="count-line stepper">${step(-1)}<label class="typed-resource"><input type="number" step="1" min="0" aria-label="${escape(name)}" data-balance="${key}" data-original="${n}" value="${n}"${sizing}></label>${step(1)}</div>
       ${key === 'wealth' ? '' : `<div class="track" aria-hidden="true"><i style="width:${Math.min(100,n/threshold*100)}%"></i></div><small>${caption} <b>${threshold}</b></small>`}</section>`
   }
   const activeGroups=groupsOf(sources().filter(isEffectActive))

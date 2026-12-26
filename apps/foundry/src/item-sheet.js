@@ -1,3 +1,4 @@
+import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
 import { builderExchange } from './item-exchange.js'
 import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
@@ -216,6 +217,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
     if(playable) bindPlaySheet(this,root)
+    if(list)bindSkills(root,item,cards,this.isEditable)
     bindBuild(this,root,buildView,{markOwner:id=>id===entry.id || shared.some(s=>s.id===id) ? item.actor : item,
       remove:id=>this.removeEntry(id),
       edit:(type,id)=>id ? this.openBuilder(id) : this.isEditable && this.addChild(type)})
@@ -251,7 +253,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         }
         if ('owner' in data) await item.actor.sheet.render({force:true})
         if (data.expand) { if (this.expanded.has(data.expand)) this.expanded.delete(data.expand); else this.expanded.add(data.expand); sync() }
-        if (data.roll) roll(data.roll === 'health' ? health : children.find(s => s.id === data.roll))
+        if(data.roll){
+          const start=()=>roll(data.roll==='health'?health:children.find(s=>s.id===data.roll))
+          if(control.chooseRoll)await control.chooseRoll(start);else start()
+        }
         if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
         if ('place' in data) await placeAtViewCenter(item)
         if (data.resource) {

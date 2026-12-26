@@ -64,13 +64,8 @@
 .mutts-desk .typed-resource {justify-content:center}
 .mutts-desk .typed-resource input {text-align:center;min-width:0}
 .mutts-desk .meter .large-number {grid-column:1/-1;text-align:center}
-.mutts-desk .wealth .typed-resource {
-  container-type:inline-size;
-  white-space:nowrap;
-}
-.mutts-desk .wealth .typed-resource input {
+.mutts-desk .meter.wealth .typed-resource input {
   font-variant-numeric:tabular-nums;
-  font-size:clamp(16px, calc((100cqi - 32px) / var(--wealth-digits) * 1.9), 28px);
   width:max(3.5ch, calc(var(--wealth-digits) * 1ch + 12px));
   min-width:0;
 }
@@ -163,7 +158,7 @@ dialog.mutts-downtime {border-top:3px solid var(--accent)}
  .mutts-desk aside .rail .meter h3 svg{color:#cfb9a7;width:14px}
  .mutts-desk .rail .meter .count-line{justify-content:space-between;margin:0;gap:3px}
  .mutts-desk .rail .meter .count-line button{width:27px;height:27px}
- .mutts-desk .meter:not(.wealth) .typed-resource input{width:3.75ch;min-width:0;text-align:center;border:0;font-size:25px}
+ .mutts-desk .meter .typed-resource input{min-width:0;text-align:center;border:0;font-size:25px}
  .mutts-desk .rail .meter small{margin-top:0;font-size:11px}
  .mutts-desk .rail .meter .track{height:3px}
  .mutts-desk aside .rail .conditions{grid-column:1/-1;padding:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:none}

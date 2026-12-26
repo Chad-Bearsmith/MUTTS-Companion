@@ -31,7 +31,7 @@ export function tagChoices(parent,entry,omitted,onChange,extra=[]){
   section.className='tag-declarations'
   section.append(el('summary','Declare Tags for This Roll'))
   for(const tag of entry.tags){
-    if(['unique.ignore','unique.versatile'].includes(tagId(tag)) || (tag.category==='Restriction'?!ignore:!versatile))continue
+    if(['unique.ignore','unique.versatile','reward.uses'].includes(tagId(tag)) || (tag.category==='Restriction'?!ignore:!versatile))continue
     const box=field(section,tagDisplayName(tag),true,'checkbox');box.checked=!omitted.has(tag.id)
     box.onchange=()=>{if(box.checked)omitted.delete(tag.id);else omitted.add(tag.id);onChange()}
   }
@@ -47,7 +47,7 @@ export function rollTiming(parent,entry,roller){
   function encounter(){return casterEncounter(casterCombats(roller.uuid))}
   if(cooldown){
     const c=encounter()
-    const last=c && Array.from(globalThis.game.messages).map(m=>m.getFlag('mutts','rollCard')).filter(r=>r?.roller===roller.uuid && r.skillId===entry.id && r.cooldown?.combat===c.id).at(-1)
+    const last=c && Array.from(globalThis.game.messages).map(m=>m.getFlag('mutts','rollCard')).filter(r=>r?.roller===roller.uuid && r.skillId===entry.id && r.cooldown?.combat===c.id && !rollExpired(r)).at(-1)
     section.append(el('p',last?'Last used in Round '+last.cooldown.round+' · Available in Round '+(last.cooldown.round+cooldown):'Cooldown '+cooldown+' · No recorded use in this encounter'))
   }
   const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','After a Declared Delay']])

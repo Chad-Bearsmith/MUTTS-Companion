@@ -19,7 +19,7 @@ export function stat(id, name, base, total) {
 }
 
 export function meter(key, name, value, thresholdName, threshold, options = {}) {
-  return { key, name, value, icon: key === 'ap' ? 'combat' : key, currency: key === 'wealth',
+  return { key, name, value, icon: key === 'ap' ? 'stamina' : key,
     thresholdName, threshold: threshold ?? '—', fill: threshold > 0 ? Math.min(100, value * 100 / threshold) : 0,
     atMinimum: value <= 0, atMaximum: value >= Number.MAX_SAFE_INTEGER, ...options }
 }

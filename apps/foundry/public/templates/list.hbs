@@ -41,10 +41,10 @@
         <button type="button" class="disclose" data-expand="{{id}}" aria-expanded="false"><i data-icon="chevron"></i><span><span class="skill-name">{{name}}</span>
         {{> mutts-tags}}</span></button>
         <span class="total"><strong>{{value}}</strong><small>{{label}}</small></span>
-        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}"><i data-icon="die"></i>Roll</button>{{else if independent}}<button type="button" class="minor" data-open-play="{{id}}">Open</button>{{else if activation}}<button type="button" class="actBtn{{#if activation.count}} on{{/if}}" data-activate="{{activation.id}}" aria-label="Manage {{name}}">
+        {{#if rollable}}<button type="button" class="roll" data-roll="{{id}}" data-skill-action="{{portableId}}" aria-haspopup="dialog" aria-label="Roll {{name}}"><i data-icon="die"></i></button>{{else if independent}}<button type="button" class="roll" data-open-play="{{id}}" aria-label="Open {{name}} Sheet" title="Open {{name}} Sheet"><i data-icon="popout"></i></button>{{else if activation}}<button type="button" class="actBtn{{#if activation.count}} on{{/if}}" data-activate="{{activation.id}}" aria-label="Manage {{name}}">
           <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round"><path d="M12 3v9M6.3 6.5a8.5 8.5 0 1 0 11.4 0"/></svg>
           {{#if activation.count}}Manage{{else}}Activate{{/if}}<small>{{activation.count}}/{{activation.total}}</small>
-        </button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
+        </button>{{/if}}
       </div>
       <div class="skill-info" data-detail="{{id}}" hidden>
         <div class="detail-tools">
@@ -59,6 +59,15 @@
   <span><small>Remainder BP</small>{{remainder}}</span>
 {{/if}}
         </div>
+        <small data-last-use></small>
+        {{#each counters}}
+        <div class="skill-counter" data-skill-counter="{{id}}">
+          <div><strong>{{name}}</strong><small>{{scope}} · Max {{resetTo}}</small></div>
+          <button type="button" aria-label="Decrease {{name}}" data-step="-1" {{#unless minus}}disabled{{/unless}}>−</button>
+          <input type="number" aria-label="{{name}}" min="0" max="{{resetTo}}" value="{{count}}" {{#unless editable}}disabled{{/unless}}>
+          <button type="button" aria-label="Increase {{name}}" data-step="1" {{#unless plus}}disabled{{/unless}}>+</button>
+        </div>
+        {{/each}}
         {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}
         {{#if modifiers.length}}<dl class="skill-modifiers"><div><dt>Base</dt><dd>{{base}}</dd></div>
           {{#each modifiers}}<div><dt>{{label}}{{#if source}} <small>({{source}})</small>{{/if}}</dt><dd>{{value}}</dd></div>{{/each}}
