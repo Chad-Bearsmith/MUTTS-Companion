@@ -54,6 +54,8 @@ test('narrow editor actions fit, resolved marks remain centered and Flaw Events 
   assert.deepEqual(await page.locator('footer button').allTextContents(),['','Cancel','Save'])
   assert.equal(await page.locator('footer [role=status]').count(),0)
   const remove=page.getByRole('button',{name:'Remove Skill',exact:true})
+  assert.deepEqual(await page.locator('footer button').evaluateAll(buttons=>buttons.map(b=>b.offsetHeight)),[34,34,34])
+  assert.equal((await remove.boundingBox()).width,34)
   assert.equal(await remove.getAttribute('title'),'Remove Skill')
   assert.equal(await remove.locator('[data-icon=trash]').count(),1)
   assert.ok(await page.locator('footer button').evaluateAll(buttons=>buttons.every(b=>{
