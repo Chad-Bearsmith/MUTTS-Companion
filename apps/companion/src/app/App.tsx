@@ -108,7 +108,6 @@ export function App() {
   ) : undefined
   const characterPath = characterRoute + activeId
   const sheetPath = independent ? `${characterPath}/independent/${independent.id}` : characterPath
-  const parentPath = editing && independent ? characterPath + '/build/' + independent.id : characterPath
   async function editIdentity(original: SheetIdentity, draft: SheetIdentity, revision?: number) {
     const saved = await changeLibrary(() => saveIdentity(activeId, independent?.id, original, draft, revision))
     updateLibrary([saved])
@@ -342,7 +341,7 @@ export function App() {
       <EntryContext.Provider value={{saved:savedEntries,folders,add:addSaved}}>
       <main hidden={Boolean(systemPage) || srd} className={savedId || canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && ready && (
-          <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
+          <a href={isIndependentRoute && active ? characterPath : libraryHref(active?.sheet?.sheetType)} className="back-link">
             {isIndependentRoute && active ? `← ${active.name}` : `← ${sheetTypePlural(active?.sheet?.sheetType)}`}
           </a>
         )}
@@ -382,7 +381,7 @@ export function App() {
         ) : active && canOpen ? (
           editing ? (
             <BuildLoadBoundary key={sheetPath} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Build…</p>}>
-              <BuildSheet independentEditor={independent ? parentPath : undefined} enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
+              <BuildSheet independentEditor={independent ? characterPath + '/build/' + independent.id : undefined} enemyAction={enemyAction} key={sheetPath} path={sheetPath} entryId={entryId} character={active} independentId={independent?.id}
                 onIdentity={editIdentity} onFinish={finishSession} onSave={save} onDirtyChange={onDirtyChange}
                 flushBuildRef={flushBuildRef} doneHref={currentRoute.editFrom?.hash ?? sheetPath + '/build'}
                 onReload={reloadBuild} onNavigate={navigate} />

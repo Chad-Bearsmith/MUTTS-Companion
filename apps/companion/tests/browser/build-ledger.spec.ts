@@ -125,7 +125,7 @@ test('filters keep the active Skill mounted and invalid fields reopen in their l
   await expect(tag.getByLabel('Name', { exact: true })).toHaveValue('Tactical')
 })
 
-test('an Independent opens from its parent Build and returns to the same entry', async ({ page }) => {
+test('Independent Build separates editing the Skill from returning to the main sheet', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Keeper')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -135,13 +135,21 @@ test('an Independent opens from its parent Build and returns to the same entry',
   await parent.getByRole('combobox', { name: 'Function', exact: true }).selectOption('Independent')
   await parent.getByRole('button', { name: 'Edit Independent' }).click()
   await expect(page.getByLabel('Creation Flaw BP', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: '← Keeper' }).click()
+  await page.getByRole('region', { name: 'Build Profile' }).getByRole('button', { name: 'Edit Independent' }).click()
   const editChild = parent.getByRole('button', { name: 'Edit Independent', exact: true })
   await expect(editChild).toBeVisible()
   await editChild.click()
   await page.getByLabel('Creation Flaw BP', { exact: true }).fill('55')
   await page.getByRole('link', { name: '← Keeper' }).click()
-  await expect(editChild).toBeVisible()
+  await expect(page).toHaveURL(/#\/character\/[^/]+$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Independent', exact: true }).click()
+  await page.getByRole('link', { name: 'Open Scout Sheet' }).click()
+  await page.getByRole('link', { name: 'Build', exact: true }).click()
+  await expect(page.getByLabel('Creation Flaw BP', { exact: true })).toHaveValue('55')
+  await page.getByRole('link', { name: '← Keeper' }).click()
+  await expect(page).toHaveURL(/#\/character\/[^/]+$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('header removals keep keyboard focus and confirm Skills and Flaws', async ({ page }) => {
