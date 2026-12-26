@@ -1,4 +1,4 @@
-import { exportFilename, buildChoices, looseChoices } from '@mutts/core/library/library-selection'
+import { exportFilename, buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
 import { ChoiceDialog } from './LibraryChoice'
 import { EntryContext } from './entry-context'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -113,9 +113,9 @@ export function LibraryEntryReview({ entries, file, close, imported }: {
 
 export function ImportEntries(props: Props) {
   const library = useContext(EntryContext)
-  const saved = library?.saved.map(row=>row.entry) ?? []
+  const saved = library?.saved ?? []
   const input = useRef<HTMLInputElement>(null)
-  const [choices,setChoices] = useState<ReturnType<typeof buildChoices> & {filename:string;source?:string}>()
+  const [choices,setChoices] = useState<ReturnType<typeof buildChoices> & {filename:string;source?:string;fromLibrary?:boolean}>()
   const [error, setError] = useState('')
   async function read(file: File) {
     try {
@@ -127,7 +127,12 @@ export function ImportEntries(props: Props) {
     } catch (cause) { setError((cause as Error).message) }
   }
   return <>
-    {saved.length>0 && <ActionButton icon="Library" label="Add from Library" onClick={()=>setChoices({nodes:looseChoices(saved,props.subordinate),filename:'Sheet Library',preselect:false})} />}
+    {saved.length>0 && <ActionButton icon="Library" label="Add from Library" onClick={()=>{
+      try {
+        setError('')
+        setChoices({nodes:savedChoices(saved,library?.folders ?? [],props.subordinate),fromLibrary:true,filename:'Sheet Library',preselect:false})
+      } catch (cause) { setError((cause as Error).message) }
+    }} />}
     <ActionButton icon="Upload" label="Import Skills & Flaws" onClick={() => input.current?.click()} />
     <input type="file" ref={input} hidden accept={itemAccept} onChange={event => {
       const file = event.target.files?.[0]

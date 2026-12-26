@@ -73,7 +73,7 @@
 .mutts-desk .builder-head .item-tools {float:right;margin:5px 0 4px 8px}
 .mutts-desk .item-tools button:has(svg),.mutts-desk [data-build-export] {color:var(--accent)}
 .mutts-desk .item-tools button[aria-label],.mutts-desk [data-build-export] {width:38px;flex:none}
-.mutts-desk button[data-build-import] {height:32px}
+.mutts-desk button:is([data-build-import],[data-build-library]) {height:32px}
 .mutts-desk .builder-head .item-tools button {height:30px;white-space:nowrap}
 .mutts-desk .build-entry>b {white-space:nowrap}
 .mutts-prompt .exchange-row {display:flex;align-items:center;gap:10px;padding:10px;border-radius:6px;border:1px solid var(--line);background:var(--card);margin:6px 0}

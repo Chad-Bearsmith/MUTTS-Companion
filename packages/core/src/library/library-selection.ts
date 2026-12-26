@@ -1,5 +1,6 @@
-import { parseBackupData } from '../domain/backup.ts'
-import { sheetTypeName } from '../domain/sheet-type.ts'
+import { parseBackupData, type BackupEntry } from '../domain/backup.ts'
+import type { LibraryFolder } from '../domain/library-folders.ts'
+import { isEnemy } from '../domain/sheet-type.ts'
 import { importItems, isSkillEntry, itemSummary, parseItems, type BuildEntry } from './item-exchange.ts'
 
 export interface LibraryRow extends Choice {
@@ -12,6 +13,7 @@ export interface Choice {
   id: string
   name: string
   children?: Choice[]
+  actor?: boolean
   folder?: boolean
   file?: string
   entry?: BuildEntry
@@ -25,7 +27,7 @@ export interface Choice {
   warnings?: string[]
 }
 
-const categories = {character:'Characters', enemy:'Enemies', skills:'Skills', flaws:'Flaws', environment:'Environmental Zones'}
+export const categories = {character:'Characters', enemy:'Enemies', skills:'Skills', flaws:'Flaws', environment:'Environmental Zones'}
 
 export function libraryChoices(rows: LibraryRow[]): Choice[] {
   const roots = new Map(Object.entries(categories).map(([id,name]) => [id, {id,name,children:[] as Choice[]}]))
@@ -38,7 +40,7 @@ export function libraryChoices(rows: LibraryRow[]): Choice[] {
     parent.children.push(folder ? folders.get(id)! : row)
   }
   const tree = [...roots.values()].filter(root=>root.children.length)
-  if (allChoices(tree).length !== tree.length + rows.length) throw new Error('Check the library for a folder cycle.')
+  if (allChoices(tree).filter(n=>n.folder).length !== folders.size) throw new Error('Check the library for a folder cycle.')
   return tree
 }
 
@@ -110,41 +112,82 @@ export function planSelection(nodes: Choice[], selection: ReadonlySet<string>, p
   return {action, copies, replacements, skipped, ids:includeParents(nodes,effective)}
 }
 
-export function matchingChoices(nodes: Choice[], query: string): Choice[] {
+// A container name makes its contents selectable. Only direct matches open their
+// ancestors, so searching a sheet name leaves its Skills and Flaws collapsed.
+export function searchChoices(nodes: Choice[], query: string) {
   const term = query.trim().toLocaleLowerCase()
-  if (!term) return nodes
-  return nodes.flatMap(node=>{
-    if ([node.name,node.description,node.points,...node.build ?? []].join(' ').toLocaleLowerCase().includes(term)) return [node]
-    const children = matchingChoices(node.children ?? [],term)
-    return children.length ? [{...node,children}] : []
+  const expanded = new Set<string>()
+  function search(rows: Choice[]): Choice[] {
+    return rows.flatMap(node=>{
+      const direct = [node.name,node.description,node.points,...node.build ?? []].join(' ').toLocaleLowerCase().includes(term)
+      const children = node.children ? search(node.children) : []
+      if (children.length || (direct && node.actor)) expanded.add(node.id)
+      if (direct) return [node]
+      return children.length ? [{...node,children}] : []
+    })
+  }
+  return {visible:term ? search(nodes) : nodes,expanded}
+}
+
+export function matchingChoices(nodes: Choice[], query: string) {
+  return searchChoices(nodes,query).visible
+}
+
+// Only keep folders on the path to a usable build. Empty folders belong in
+// library exchange, where the folder itself can be selected for restoration.
+function buildTree(rows: LibraryRow[], folders: LibraryFolder[]) {
+  const byId = new Map(folders.map(folder=>[folder.id,folder]))
+  const used = new Set<string>()
+  for (const row of rows) {
+    let id = row.folderId
+    while (id && !used.has(id)) {
+      const folder = byId.get(id)
+      if (!folder) throw new Error('A library folder is missing.')
+      used.add(id)
+      id = folder.folderId
+    }
+  }
+  return libraryChoices([...folders.filter(f=>used.has(f.id)).map(f=>({...f,folder:true})),...rows])
+}
+
+function savedRows(saved: BackupEntry[], subordinate: boolean, nextId?:()=>string): LibraryRow[] {
+  if (!saved.length) return []
+  // Rekey as one batch to preserve attachments, then restore the source ordering.
+  const {skills,flaws} = importItems(saved.map(r=>r.entry),nextId)
+  let skill=0, flaw=0
+  return saved.map(({entry,placement})=>{
+    const isSkill = isSkillEntry(entry)
+    return {...entryChoice(isSkill ? skills[skill++] : flaws[flaw++],subordinate),
+      tab:isSkill?'skills':'flaws', order:placement?.order ?? Number.MAX_SAFE_INTEGER,
+      folderId:placement?.folderId ?? null}
   })
 }
 
+export function savedChoices(saved: BackupEntry[], folders: LibraryFolder[], subordinate: boolean) {
+  return buildTree(savedRows(saved,subordinate),folders)
+}
+
 // A portable entry ID is unique within its own build, not across copies of an Actor.
-// Re-key each source separately, including its attachment links, before combining choices.
 export function buildChoices(source: string, subordinate: boolean, nextId: ()=>string) {
   let data: unknown
   try { data = JSON.parse(source) } catch { throw new Error('Choose a valid MUTTS JSON file.') }
-  const nodes: Choice[] = []
-  const library = !!data && typeof data === 'object' && 'format' in data && data.format === 'mutts-companion-backup'
-  if (library) {
-    const backup = parseBackupData(data)
-    const saved = backup.savedEntries?.map(row=>row.entry)
-    if (saved?.length) {
-      const {skills,flaws} = importItems(saved,nextId)
-      nodes.push(...looseChoices([...skills,...flaws],subordinate))
-    }
-    for (const {name,sheet} of backup.characters) {
-      if (!sheet.skills.length && !sheet.flaws.length) continue
-      const {skills,flaws} = importItems([...sheet.skills,...sheet.flaws],nextId)
-      const id = 'source-'+nodes.length
-      const groups = looseChoices([...skills,...flaws],subordinate)
-      nodes.push({id,name:name+' · '+sheetTypeName(sheet.sheetType),
-        children:groups.map(group=>({...group,id:id+'/'+group.id}))})
-    }
-  } else nodes.push(...looseChoices(parseItems(source),subordinate))
-  if (!nodes.length) throw new Error('This file has no Skills or Flaws.')
-  return {nodes,preselect:!library}
+  if (!data || typeof data !== 'object' || !('format' in data) || data.format !== 'mutts-companion-backup') {
+    const entries=parseItems(source)
+    return {nodes:looseChoices(entries,subordinate),preselect:entries.length===1}
+  }
+  const backup = parseBackupData(data)
+  const saved = backup.savedEntries ?? []
+  const rows = savedRows(saved,subordinate,nextId)
+  for (const {id,name,sheet,placement} of backup.characters) {
+    if (!sheet.skills.length && !sheet.flaws.length) continue
+    const {skills,flaws} = importItems([...sheet.skills,...sheet.flaws],nextId)
+    rows.push({id,name,actor:true,tab:isEnemy(sheet.sheetType)?'enemy':'character',
+      order:placement?.order ?? Number.MAX_SAFE_INTEGER,folderId:placement?.folderId ?? null,
+      children:looseChoices([...skills,...flaws],subordinate).map(group=>({...group,id:id+'/'+group.id}))})
+  }
+  if (!rows.length) throw new Error('This file has no Skills or Flaws.')
+  const preselect = !backup.folders?.length && backup.characters.length+saved.length+(backup.environmentalZones?.length ?? 0)===1
+  return {nodes:buildTree(rows,backup.folders ?? []),preselect}
 }
 
 export function entryChoice(entry: BuildEntry, subordinate=false): Choice {

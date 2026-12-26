@@ -339,7 +339,7 @@ export function App() {
       {libraryTabs && <div className="section-band app-desk desktop-page">{libraryTabs}</div>}
       {systemPage && <ReferenceDesk page={systemPage} params={params} />}
       {srd && <Suspense fallback={<p role="status">Opening Rulebook…</p>}><SrdReader hash={currentRoute.hash} /></Suspense>}
-      <EntryContext.Provider value={{saved:savedEntries,add:addSaved}}>
+      <EntryContext.Provider value={{saved:savedEntries,folders,add:addSaved}}>
       <main hidden={Boolean(systemPage) || srd} className={savedId || canOpen || combatSheet || zoneSheet ? "layout sheet-desk desktop-page desktop-inset" : "layout app-desk desktop-page desktop-inset"}>
         {activeId && ready && (
           <a href={isIndependentRoute && active ? parentPath : libraryHref(active?.sheet?.sheetType)} className="back-link">

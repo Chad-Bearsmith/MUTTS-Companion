@@ -1,3 +1,4 @@
+import { categories, type Choice } from '@mutts/core/library/library-selection'
 import { ChoiceBody, ChoiceFrame } from './LibraryChoice'
 import { ActionButton } from './ActionButton'
 import { useContext, useRef, useState } from 'react'
@@ -253,7 +254,8 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
   }
 
   const content = new Map<string,React.ReactNode>()
-  const nodes = files.map(file=>{
+  const tabs = new Map<string,Choice[]>()
+  for (const file of files) {
     const children = file.type==='environment' ? file.zonePreview.zones.map(z=>{
       content.set(z.id,<div><strong>{z.name}</strong><small>Combat Zones {z.coverage.join(', ') || '—'} · {z.interactible ? '[Interactable]' : 'Not Interactable'}</small>
         {z.effects.map(effect=><div key={effect.id}>{effect.kind} · {effectDisplayName(effect)} · Magnitude {effect.current}</div>)}</div>)
@@ -273,7 +275,7 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
                   update({...file,definitions,list:readEntries(file.source, definitions)})
                 }} />}
               </div>)
-      return {id:key,name:entry.name,description,needsReview:pending}
+      return {id:key,name:entry.name,description,needsReview:pending,tab:isSkillEntry(entry)?'skills':'flaws'}
     }) : file.sheets.map(draft=>{
       content.set(draft.id,
           <div><SheetPreview draft={draft} />
@@ -287,8 +289,19 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
     })
     const needsReview = !children.length || reviewing===file.id || (file.type==='environment' ? !!file.zonePreview.messages.length :
       isEntryList(file.type) ? !!file.list?.errors.length : !!file.messages.length)
-    return {id:file.id,name:file.name,children,needsReview}
-  })
+    // The same file can supply both Skills and Flaws. Its editor and line IDs
+    // stay shared, while each tab selects just the lines of that type.
+    const types = file.type==='mixed' ? ['skills','flaws'] : [file.type==='skill' || file.type==='flaw' ? file.type+'s' : file.type || 'review']
+    for (const type of types) {
+      const rows = children.filter(n=>!('tab' in n) || n.tab===type)
+      if (!rows.length && types.length>1 && (children.length || type==='flaws')) continue
+      const group = tabs.get(type) ?? []
+      group.push({id:file.id,name:file.name,children:rows,needsReview})
+      tabs.set(type,group)
+    }
+  }
+  const nodes = Object.entries({review:'Review',...categories}).flatMap(([id,name])=>
+    tabs.has(id) ? [{id,name,children:tabs.get(id)}] : [])
 
   const dismiss = ()=>{ setOpen(false); close?.() }
   const picker = <TransferFilePicker id="txt-files" label="Import TXT Sheets" accept=".txt,text/plain" multiple disabled={busy}

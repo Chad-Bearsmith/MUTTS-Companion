@@ -6,6 +6,7 @@ const paths = {
   independent:'M4 5h7v7H4z M13 13h7v7h-7z M7 12v5h6', flaws:'m13 2-4 8 5 3-4 9 M4 3h16v18H4z', effects:'m12 2 2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z',
   popout:'M14 3h7v7 M21 3 11 13 M10 5H4v15h15v-7',
   package:'m4 7 8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4m-8 4v10',
+  library:'M3 5h4v15H3z M9 3h4v17H9z M15 6l4-1 3 14-4 1z',
   upload:'M4 16v4h16v-4M12 3v12M6 9l6-6 6 6',
   download:'M4 16v4h16v-4M12 3v12M6 9l6 6 6-6',
   trash:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',

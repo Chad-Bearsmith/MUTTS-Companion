@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { allChoices, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, matchingChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
+import { allChoices, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, categories, searchChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
 import { isSkillEntry, itemWarnings, type BuildEntry } from '@mutts/core/library/item-exchange'
 import { parseTextItems, textDetails } from '@mutts/core/library/text-items'
 import { TagChoices } from './TagChoices'
@@ -12,6 +12,7 @@ interface Props {
   scopes?: string[]
   savedNames?: string[]
   build?: boolean
+  fromLibrary?: boolean
   source?: string
   text?: {
     excluded: Set<string>
@@ -39,7 +40,7 @@ interface Props {
 }
 
 export function ChoiceDialog({owner,...props}: Props & {owner:string}) {
-  const title = props.build ? 'Import Skills & Flaws' : props.filename ? 'Import Sheets & Library' : 'Export Library'
+  const title = props.fromLibrary ? 'Add from Library' : props.build ? 'Import Skills & Flaws' : props.filename ? 'Import Sheets & Library' : 'Export Library'
   return <ChoiceFrame owner={props.filename ?? owner} title={title} close={props.close}><ChoiceBody {...props} /></ChoiceFrame>
 }
 
@@ -110,7 +111,7 @@ function BuildText(props:Props & {source:string}) {
   }} />
 }
 
-function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordinate=false, preselect=!build, review, commit, close, tools, text}: Props) {
+function Tree({nodes, scopes, savedNames, build, fromLibrary, filename, existing=[], subordinate=false, preselect=!build, review, commit, close, tools, text}: Props) {
   const leaves = useMemo(()=>selectionLeaves(nodes),[nodes])
   const preset = (scope:string) => new Set(leaves.filter(n=>!n.blocked && (!scope || n.file===scope)).map(n=>n.id))
   const [scope,setScope] = useState('')
@@ -126,17 +127,34 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
   const copies = renamed.size ? new Map([...defaults,...renamed]) : defaults
   const [editing,setEditing] = useState<{node:Choice;name:string}>()
   const [confirming,setConfirming] = useState(false)
-  const [folded,setFolded] = useState(new Set<string>())
+  const [searchOpen,setSearchOpen] = useState(new Set<string>())
+  const [tab,setTab] = useState('')
+  const [beforeSearch,setBeforeSearch] = useState('')
+  const panelId = useId()
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const tree = useRef<HTMLDivElement>(null)
-  const visible = matchingChoices(nodes,query)
   const searching = !!query.trim()
+  const top = nodes.flatMap(n=>n.children ?? [])
+  const direct = !!filename && !text && !fromLibrary && preselect && top.length===1 && !top[0].folder
+  const actor = direct && top[0].actor ? top[0] : undefined
+  const tabs = Object.entries(categories).filter(([id])=>fromLibrary ? ['skills','flaws'].includes(id) : !build || id!=='environment')
+  if (text && nodes.some(n=>n.id==='review')) tabs.unshift(['review','Review'])
+  const roots = new Map(nodes.map(n=>[n.id,n.children ?? []]))
+  const active = roots.has(tab) ? tab : tabs.find(([id])=>roots.has(id))?.[0] ?? ''
+  const filtered = useMemo(()=>new Map(nodes.map(n=>[n.id,searchChoices(n.children ?? [],query).visible])),[nodes,query])
+  const visible = filtered.get(active) ?? []
+  const caption = searching ? 'All Results' : categories[active as keyof typeof categories] ?? 'Review'
+  const hits = selectionLeaves(visible)
+  const eligible = hits.filter(n=>!n.blocked && !n.folder)
+  const marked = eligible.filter(n=>selected.has(n.id)).length
+  useLayoutEffect(()=>{ if (tree.current) tree.current.scrollTop=0 },[active,query])
   const matches = leaves.filter(n=>n.match)
   const plan = planSelection(nodes,selected,policy,overrides,copies)
   const {ids,replacements,skipped} = plan
   const chosen = leaves.filter(n=>ids.has(n.id))
   const entries = chosen.flatMap(n=>n.entry ? [n.entry] : [])
+  const skills=entries.filter(isSkillEntry).length, flaws=entries.length-skills
   const available = [...existing,...entries].filter(isSkillEntry)
   const names = new Set(existing.map(e=>e.name))
   const duplicate = entries.some(e=>{
@@ -147,7 +165,7 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
   const restore = review?.(ids)
   const changes = new Set([...updates].filter(id=>ids.has(id)))
   const empty = chosen.filter(n=>n.folder).length
-  const search = build ? 'Search Skills and Flaws' : text ? 'Search Sheets and Files' : 'Search Sheets and Folders'
+  const search = build ? 'Search Skills, Flaws and sources…' : text ? 'Search Sheets and Files' : 'Search Sheets and Folders'
 
   function check(name:string, rows:Choice[]) {
     const ids = rows.filter(n=>!n.blocked).map(n=>n.id)
@@ -160,13 +178,13 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
 
   function row(n: Choice) {
     const items = selectionLeaves([n])
-    const open = searching ? !folded.has(n.id) : expanded.has(n.id)
+    const open = (searching ? searchOpen : expanded).has(n.id)
     const count = items.filter(i=>i.match).length
     const needsReview = n.needsReview || items.some(i=>i.needsReview && selected.has(i.id))
     const decision = plan.action(n)
     function fold() {
       const keys = open ? allChoices([n]).map(child=>child.id) : [n.id]
-      if (searching) setFolded(toggle(folded,keys,open))
+      if (searching) setSearchOpen(toggle(searchOpen,keys,!open))
       else setExpanded(toggle(expanded,keys,!open))
     }
     const warnings = n.warnings ?? (n.entry && n.points!=='—' && selected.has(n.id) ? itemWarnings(n.entry,available,subordinate) : [])
@@ -181,6 +199,8 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
           <small>{n.folder && !n.children.length ? 'Empty' : items.filter(item=>!item.folder).length}</small>
         </button> : text ? <div className="choice-description">{text.content(n.id)}</div> : <>
           <div className="choice-description">{n.name}
+            {direct && !actor && <small>{({character:'Character',enemy:'Enemy',skills:'Skill',flaws:'Flaw',environment:'Environmental Zone'})[active]}</small>}
+            {needsReview && <small className="choice-warning">Needs Review</small>}
             {n.description && <small>{n.description}</small>}
             {!!n.build?.length && <details><summary>View Build</summary>{n.build.map((line,i)=><small key={i}>{line}</small>)}</details>}
             {n.blocked && n.entry && <small>Only Characters and Enemies can add an Independent.</small>}
@@ -245,11 +265,40 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
 
   function filter(value:string) {
     setQuery(value)
-    setFolded(new Set())
-    if (tree.current) tree.current.scrollTop=0
+    const result=searchChoices(nodes.flatMap(n=>n.children ?? []),value)
+    setSearchOpen(result.expanded)
+    if (!searching) setBeforeSearch(active)
+    if (!value.trim()) setTab(searching ? beforeSearch : active)
+    else {
+      const hits=new Set(result.visible.map(n=>n.id))
+      const matching=nodes.filter(n=>n.children?.some(child=>hits.has(child.id)))
+      if (matching.length && !matching.some(n=>n.id===active)) setTab(matching[0].id)
+    }
   }
-  const all = searching ? 'Select Matches' : 'Select All'
-  const hits = selectionLeaves(visible)
+  function selectTab(id:string) {
+    setTab(id)
+    document.getElementById(panelId+'-'+id)?.focus({preventScroll:true})
+  }
+  const tabBar = <div role="tablist" aria-label="Sheet Types" className="choice-tabs" data-count={tabs.length}
+    onKeyDown={event=>{
+      const enabled=tabs.map(([id])=>id).filter(id=>roots.has(id))
+      const step=['ArrowLeft','ArrowUp'].includes(event.key)?-1:['ArrowRight','ArrowDown'].includes(event.key)?1:0
+      if (!step || !enabled.length) return
+      event.preventDefault()
+      selectTab(enabled[(enabled.indexOf(active)+step+enabled.length)%enabled.length])
+    }}>
+    {tabs.map(([id,label])=>{
+      const rows=filtered.get(id) ?? []
+      const items=selectionLeaves(rows)
+      const count=build && (id==='character' || id==='enemy') ? allChoices(rows).filter(n=>n.actor).length : items.filter(n=>!n.folder).length
+      return <button type="button" role="tab" key={id} id={panelId+'-'+id}
+        disabled={!roots.has(id) || busy || text?.busy} tabIndex={active===id?0:-1} aria-controls={panelId}
+        aria-selected={active===id} aria-label={label} onClick={()=>selectTab(id)}>
+        {label}<small className={items.some(n=>n.needsReview && selected.has(n.id)) || rows.some(n=>n.needsReview) ? 'choice-pending' : undefined}>{count}</small>
+      </button>
+    })}
+  </div>
+  const selectionCount=<small>{marked}<span className="choice-of"> of </span><span className="choice-slash">/</span>{eligible.length}<span className="choice-selected"> selected</span></small>
   const imported = chosen.length-empty
   const name = editing?.name.trim() ?? ''
   const taken = editing && [...savedNames ?? [],...leaves.map(n=>n.name),...[...copies].filter(([id])=>id!==editing.node.id).map(([,value])=>value)]
@@ -291,16 +340,28 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
       </footer>
     </>}
     <div className="choice-list" hidden={!!editing || confirming}>
-      {!!matches.length && <label className="choice-source choice-policy">
-        <b>Existing Sheets <small>{matches.length} {matches.length===1?'match':'matches'}</small></b>
+      {!direct && <>
+        {tabBar}
+        <div className="choice-row choice-all">
+          {check('Select All',leaves)}Select All
+          <span className="choice-tab-check">{check(caption,hits)}{caption}</span>
+          {selectionCount}
+        </div>
+      </>}
+      {actor && <div className="choice-row choice-all choice-actor">{check('Select All',leaves)}
+        <b>{actor.name}</b><span>{active==='enemy'?'Enemy':'Character'}</span>{selectionCount}
+      </div>}
+      {!!matches.length && !direct && <div className="choice-source choice-policy">
+        {/* Keep Chromium's touch targeting from redirecting taps beside the field to the select. */}
+        <b onClick={event=>event.stopPropagation()}>Existing Sheets <small>{matches.length} {matches.length===1?'match':'matches'}</small></b>
         <select aria-label="Existing Sheets" value={policy} disabled={busy} onChange={e=>setPolicy(e.target.value as MatchAction)}>
           <option value="Skip">Skip Existing</option>
           <option value="Replace">Replace Existing</option>
           <option value="Copy">Create Copies</option>
         </select>
-      </label>}
+      </div>}
       {tools}
-      {scopes && <label className="choice-source">Select Library<select value={scope} disabled={busy} onChange={e=>{
+      {!!scopes?.length && <label className="choice-source">Select Library<select value={scope} disabled={busy} onChange={e=>{
         const value=e.target.value
         setScope(value)
         setSelected(value==='/' ? new Set() : preset(value))
@@ -310,20 +371,18 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
         {scopes.map(name=><option key={name}>{name}</option>)}
         <option value="/">Choose Individually</option>
       </select></label>}
-      <div className="choice-search"><SheetIcon name="Search" />
+      {!direct && <div className="choice-search"><SheetIcon name="Search" />
         <input type="search" placeholder={search} aria-label={search} value={query} onChange={e=>filter(e.target.value)} />
-      </div>
-      <div className="choice-row choice-all">{check(all,hits)}{all}
-        <small>{searching ? hits.length+' Found' : (imported+skipped.size)+' of '+leaves.filter(n=>!n.folder).length+' selected'}</small>
-      </div>
-      <div className={'choice-tree'+(build || text || leaves[0]?.entry?' choice-build':'')} ref={tree}>
-        {visible.map(row)}
+      </div>}
+      <div className={'choice-tree'+(build || text || leaves[0]?.entry?' choice-build':'')} ref={tree}
+        id={panelId} role={direct?undefined:'tabpanel'} aria-labelledby={direct?undefined:panelId+'-'+active}>
+        {(actor?.children ?? visible).map(row)}
         {!visible.length && <p>{searching?'No matches found.':'No sheets or folders available.'}</p>}
       </div>
       {text?.notice}
       {duplicate && <small className="choice-warning">Matching names will create new copies. Nothing will be replaced.</small>}
       {restore?.notice && <small className="choice-warning">{restore.notice}</small>}
-      {!!matches.length && <div className="choice-totals" aria-live="polite">
+      {!!matches.length && !direct && <div className="choice-totals" aria-live="polite">
         <span>{imported-plan.copies.size-replacements.size} New</span>
         <span>{plan.copies.size} {plan.copies.size===1?'Copy':'Copies'}</span>
         <span>{replacements.size} Replacement{replacements.size===1?'':'s'}</span>
@@ -332,12 +391,14 @@ function Tree({nodes, scopes, savedNames, build, filename, existing=[], subordin
       {!!changes.size && <small className="choice-warning">Updating {changes.size} existing folder{changes.size===1?'':'s'}.</small>}
       {error && <small role="alert">{error}</small>}
       <footer className="choice-footer">
-        <strong aria-live="polite"><span>{imported}</span> {filename || text ? 'to import' : 'Selected'}
+        <strong aria-live="polite">{build && (!direct || actor) ?
+          <><span>{skills}</span> Skill{skills===1?'':'s'} · <span>{flaws}</span> Flaw{flaws===1?'':'s'}</> :
+          <><span>{imported}</span> {filename || text ? 'to import' : 'Selected'}</>}
           {!!empty && <small>+ {empty} Empty Folder{empty===1?'':'s'}</small>}
         </strong>
         <button type="button" disabled={busy || text?.busy} className="secondary-button" onClick={close}>{text?'Close':'Cancel'}</button>
-        <button type="button" className="primary-button primary" aria-label={text?.button} disabled={!chosen.length || busy || restore?.disabled || text?.disabled} onClick={apply}>
-          {restore?.button ?? (filename || text?'Import':'Export Library')}
+        <button type="button" className="primary-button primary" aria-label={text?.button ?? (!filename && !build ? 'Export Library' : undefined)} disabled={!chosen.length || busy || restore?.disabled || text?.disabled} onClick={apply}>
+          {fromLibrary?'Add':restore?.button ?? (filename || text?'Import':'Export')}
         </button>
       </footer>
     </div>

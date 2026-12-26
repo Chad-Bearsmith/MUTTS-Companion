@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBackup } from '@mutts/core/domain/backup'
 import { emptySheet, type Skill, type Flaw } from '@mutts/core/domain/sheet'
-import { copyNames, planSelection, buildChoices, exportFilename, includeParents, libraryChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
+import { copyNames, planSelection, buildChoices, exportFilename, includeParents, libraryChoices, searchChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
 import { copyEntries } from '@mutts/core/library/item-exchange'
 
 const id = ()=>crypto.randomUUID()
@@ -21,7 +21,7 @@ test('Sheet copies may share build IDs. Mixed selections keep each source and In
   const json = JSON.stringify(createBackup(sheets,undefined,[],[],[{entry:skill},{entry:flaw}]))
   const {nodes,preselect} = buildChoices(json,false,id)
   assert.equal(preselect,false)
-  assert.deepEqual(nodes.map(n=>n.name),['Skills','Flaws','Rowan · Character','Flesh Pit · Enemy'])
+  assert.deepEqual(nodes.map(n=>n.name),['Characters','Enemies','Skills','Flaws'])
   const rows = selectionLeaves(nodes)
   assert.equal(rows.length,8)
   assert.equal(new Set(rows.map(row=>row.id)).size,8)
@@ -73,4 +73,27 @@ test('Matching portable IDs support independent decisions before folder inclusio
   assert.deepEqual([...plan.replacements],['c'])
   assert.deepEqual([...plan.skipped],['d'])
   assert.equal(planSelection(nodes,new Set(['b']),'Copy',new Map([['c','Replace']]),names).replacements.size,0)
+})
+
+test('Build keeps source folders and only opens paths to direct search matches',()=>{
+  const [party,team,combat]=[id(),id(),id()]
+  const row={id:id(),name:'Rowan',revision:1,createdAt:now,updatedAt:now,
+    sheet:{...emptySheet(),skills:[skill],flaws:[flaw]}}
+  const source=JSON.stringify(createBackup([{...row,placement:{folderId:team,order:0}}],undefined,[
+    {id:party,name:'Party',tab:'character',order:0,folderId:null},
+    {id:team,name:'Team',tab:'character',order:0,folderId:party},
+    {id:combat,name:'Combat',tab:'skills',order:0,folderId:null},
+  ],[],[{entry:skill,placement:{folderId:combat,order:0}}]))
+  const {nodes,preselect}=buildChoices(source,false,id)
+  assert.equal(preselect,false)
+  assert.deepEqual(nodes.map(n=>n.name),['Characters','Skills'])
+  assert.equal(nodes[1].children?.[0].name,'Combat')
+  const actor=searchChoices(nodes,'rowan')
+  assert.deepEqual(selectionLeaves(actor.visible).map(n=>n.name),['Élan','Oath'])
+  assert.deepEqual(actor.expanded,new Set(['character',party,team,row.id]))
+  const entry=searchChoices(nodes,'Oath')
+  assert.deepEqual(entry.expanded,new Set([...actor.expanded,row.id+'/flaws']))
+  assert.equal(buildChoices(JSON.stringify(createBackup([row])),false,id).preselect,true)
+  assert.equal(buildChoices(JSON.stringify(createBackup([{...row,placement:{folderId:party,order:0}}],undefined,
+    [{id:party,name:'Party',tab:'character',order:0,folderId:null}])),false,id).preselect,false)
 })

@@ -109,7 +109,7 @@ test('corrects an ambiguous line offline before saving the selected sheets', asy
     buffer: Buffer.from('## Robin\nHealth: 32\nExpertise Skills\nPathfinder: 40\nunknown notation\nName: Scout\nHealth 27'),
   })
   await openTextFiles(page)
-  await page.getByLabel('Sheet Type').selectOption('enemy')
+  await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('enemy')
   await page.getByLabel('Import Scout', { exact: true }).uncheck()
   await page.getByRole('button', { name: 'Review Lines' }).click()
   await expect(page.getByLabel('Source Line')).toHaveValue('4')

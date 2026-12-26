@@ -1,4 +1,4 @@
-import { buildChoices, looseChoices } from '@mutts/core/library/library-selection'
+import { buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
 import { chooseLibrary } from './library-choice.js'
 import { attachedEntries, copyEntries, importItems, itemFile, itemSummary, parseItems } from '@mutts/core/library/item-exchange'
 import { itemAccept } from '@mutts/core/library/text-items'
@@ -119,6 +119,57 @@ async function accept(app, selected) {
   return item.sheet.openBuilder()
 }
 
+const readable = item => ['skill','flaw'].includes(item.type) &&
+  item.testUserPermission(globalThis.game.user, 'OBSERVER')
+
+async function addFromLibrary(app) {
+  const folders = new Map(), saved = [], sources = new Map()
+  const accessible = globalThis.game.items.filter(readable)
+  // Deep Companion paths can span several native folder roots.
+  const linked = new Map()
+  for (const folder of globalThis.game.folders) {
+    if (folder.type!=='Item') continue
+    const meta = folder.getFlag('mutts','library')
+    if (meta?.id) linked.set(meta.tab+'/'+meta.id,folder)
+  }
+  // A mixed native Item folder appears under each type with accessible entries.
+  for (const item of accessible) {
+    const tab = item.type+'s'
+    const key = folder => folder ? tab+'/'+folder.id : null
+    let folder=item.folder
+    while (folder && !folders.has(key(folder))) {
+      const meta=folder.getFlag('mutts','library')
+      const parent=folder.folder ?? (meta?.tab===tab && meta.overflowParent ? linked.get(tab+'/'+meta.overflowParent) : null)
+      folders.set(key(folder),{tab,id:key(folder),name:folder.name,order:folder.sort,folderId:key(parent)})
+      folder=parent
+    }
+    let entry
+    try {entry=readItem(item).entry}
+    catch {
+      globalThis.ui.notifications.warn('An unreadable World Item was skipped.')
+      continue
+    }
+    // Native duplicates can have the same portable ID.
+    if (sources.has(entry.id)) entry.id=crypto.randomUUID()
+    sources.set(entry.id,{item,portable:item.system.portable,name:item.name})
+    saved.push({entry,placement:{folderId:key(item.folder),order:item.sort}})
+  }
+  if (!saved.length) throw new Error('There are no accessible Skills or Flaws in the Items directory.')
+  const subordinate=!app.document.items
+  return chooseLibrary('Add from Library','World Items',{
+    nodes:savedChoices(saved,[...folders.values()],subordinate),build:true,fromLibrary:true,
+    existing:destination(app),subordinate,
+    commit:(_ids,entries)=>{
+      for (const entry of entries) {
+        const {item,portable,name}=sources.get(entry.id)
+        if (globalThis.game.items.get(item.id)!==item || !readable(item) || name!==item.name || portable!==item.system.portable)
+          throw new Error('The library changed. Reopen Add from Library.')
+      }
+      return accept(app,entries)
+    },
+  })
+}
+
 function importButton(app) {
   return fileButton('', (source, filename) => {
     const subordinate = !app.document.items
@@ -154,6 +205,11 @@ export function previewDrop(app, item) {
 export function bindItemExchange(app, root) {
   if (!app.isEditable) return
   const doc = app.document
+  const library = root.querySelector('[data-build-library]')
+  if (library) {
+    library.hidden = !globalThis.game.items.some(readable)
+    library.onclick = () => addFromLibrary(app).catch(fail)
+  }
   const upload = root.querySelector('[data-build-import]')
   if (upload) {
     upload.onclick = () => importButton(app).click()
