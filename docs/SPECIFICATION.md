@@ -42,7 +42,7 @@ Each MUTTS sheet export suggests its display name with a JSON extension, preserv
 
 ## Sheet controls in Companion v.175 and Foundry 0.15.202
 
-Keep Improvement marks centered beside the name and Tags, including wrapped rows and resolved marks. On narrow Companion sheets, move BP or FP and the three entry actions below the name and Tags. Stack the Skill Name and Function fields in narrow editors. Independent Skills display **Health**. Compact the Theme control before it wraps. Environmental Zones use the same magnitude buttons as Effects.
+Keep Improvement marks centered beside the name and Tags, including wrapped rows and resolved marks. Keep BP or FP and the trash button beside each Build entry, including on phones. Click the name or Tags to open the editor and export from its header. On phones the Companion editor uses 48 px controls for removal, Cancel and Save. Stack the Skill Name and Function fields in narrow editors. Independent Skills display **Health**. Compact the Theme control before it wraps. Environmental Zones use the same magnitude buttons as Effects.
 
 Show **Defeated** under the Defeat Threshold. In Companion, mark Defeated manually with the checkbox. Once marked, use **Recover** to confirm a recovery permitted at the table. At or above the threshold, or during a recovery lock, show the reason in place of the action. Keep AP locked at zero while Defeated. These controls preserve existing automatic recovery and Enemy restrictions.
 

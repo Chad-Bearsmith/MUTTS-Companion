@@ -164,21 +164,16 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .entry-dialog .build-savebar [role=alert]{width:100%}
 .sheet-main .ledger-summary{cursor:pointer}
 .sheet-main .ledger-summary::before{display:none}
-/* The mark belongs to the name and Tags even when the actions move below them. */
+/* Align the mark, points and removal action with the full name and Tags. */
 .sheet-main .build-entry:has(>.exchange-tools) {
   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;
-  align-items:center;container-type:inline-size;
+  align-items:center;
 }
 .sheet-main .build-entry>.ledger-entry {grid-area:1/1;display:block;min-width:0}
 .sheet-main .build-entry>.checkbox-row {grid-area:1/1;margin:0;justify-self:start}
 .sheet-main .ledger-entry .ledger-summary {grid-template-columns:minmax(0,1fr);padding-inline-end:6px}
 .sheet-main .build-entry>.exchange-tools {grid-area:1/2;margin:5px;min-width:0}
 .build-entry .exchange-tools .entry-stat {margin-inline-end:5px}
-@container(max-width:460px) {
-  .sheet-main .build-entry>.ledger-entry {grid-column:1/-1}
-  .sheet-main .build-entry>.exchange-tools {grid-area:2/1/3/-1;justify-content:flex-end;margin-top:0}
-  .build-entry .exchange-tools .entry-stat {display:flex;align-items:baseline;gap:4px;margin-inline:8px auto}
-}
 .effect-group,.zone-strength {--effect-step:34px}
 .effect-group {position:relative;scroll-margin-block:90px}
 .effect-group .source-group-head {margin-right:calc(2 * var(--effect-step) + 80px);padding-right:0;grid-template-columns:24px minmax(0,1fr);min-height:calc(var(--effect-step) + 40px);padding-left:10px;gap:7px;background:transparent}
@@ -188,14 +183,18 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 @media(max-width:660px){.effect-group,.zone-strength{--effect-step:40px}}
 .group-strength strong,.zone-strength strong{grid-row:1;grid-column:2;font:600 19px var(--serif)}
 .group-strength small{grid-column:1/-1;font-size:10px}
+@media(max-width:660px){
+ .sheet-dialog.entry-dialog .build-savebar button {font-size:16px;min-height:48px;padding:.5rem 1rem}
+ .entry-dialog .build-savebar .remove-focused {width:48px;height:48px;padding:0}
+ .entry-dialog .build-savebar .remove-focused .sheet-icon {width:20px;height:20px}
+}
 @media(max-width:530px){
  .entry-dialog .editor-identity{grid-template-columns:minmax(0,1fr)}
  .sheet-dialog.entry-dialog{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
  .sheet-dialog .dialog-body,.sheet-dialog>header{padding:10px}
  .entry-dialog .editor-points>div {padding:5px}
  .entry-dialog .play-stepper{grid-template-columns:27px minmax(26px,1fr) 27px}
- .entry-dialog .build-savebar button{font-size:12px;min-height:42px;padding:5px}
- .entry-dialog .build-savebar {gap:4px;bottom:-10px}
+ .entry-dialog .build-savebar {bottom:-10px}
  .entry-dialog .tag-card .tag-editor>summary{grid-template-columns:58px 1fr auto 10px;gap:4px}
  .entry-dialog .tag-option summary{grid-template-columns:1fr auto 10px}
  .tag-option summary small:first-of-type{grid-column:1;grid-row:2}

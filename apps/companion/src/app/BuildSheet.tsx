@@ -282,10 +282,9 @@ function confirmRemoveIndependentBuild(skill: Skill, hasPlayState: boolean) {
   return confirmAction('Remove Subordinate Build', `Remove the subordinate build for ${skill.name}? This also removes its Skills, Flaws, art, and settings from the character.`)
 }
 
-function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
+function SkillFields({ editRow, standalone, skill, sheet, focused, functions, subordinate, hasPlayState, editIndependent, onChange, onRemove, draftEvents, entryFields, nativeFields, arranged, summary }: {
   editRow:(id:string)=>void
   standalone?: boolean
-  siblings: Skill[]
   skill: Skill
   focused: boolean
   functions: readonly SkillFunction[]
@@ -379,7 +378,6 @@ function SkillFields({ editRow, standalone, skill, siblings, sheet, focused, fun
     </Container>
     {!standalone && !focused && <div className="remove-entry exchange-tools">
     <span className="entry-stat">{skill.buildPoints ?? '—'}<small>BP</small></span>
-    <ActionButton icon="Build" label={'Edit Skill · '+skill.name} onClick={()=>editRow(skill.id)}/><ExportEntry entry={skill} skills={siblings} />
     <ActionButton icon="Trash" label={'Remove Skill · ' + (skill.name || 'New Skill')} onClick={onRemove} /></div>}</>
   )
 }
@@ -432,7 +430,6 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
     </Container>
     {!standalone && !focused && <div className="remove-entry exchange-tools">
     <span className="entry-stat">{flaw.flawPoints ?? '—'}<small>FP</small></span>
-    <ActionButton icon="Build" label={'Edit Flaw · '+flaw.name} onClick={()=>editRow(flaw.id)}/><ExportEntry entry={flaw} />
     <ActionButton icon="Trash" label={'Remove Flaw · ' + (flaw.name || 'New Flaw')} onClick={async () => {
       if (await confirmAction('Remove Flaw', `Remove ${flaw.name.trim() || 'this unnamed Flaw'} from the sheet?`)) onRemove()
     }} /></div>}</div>
@@ -861,7 +858,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
         <div key={skill.id} className="build-entry">
           {!focusedKind && !enemy && !libraryEntry && <ImprovementMark skill={skill} state={state} edit={change => updateSettings(change(state))}
             blocked={skill.tags.some(t => findLinkedTag(coreReference, t)?.id.endsWith('.no-improvement'))} />}
-        <SkillFields standalone={libraryEntry && !entity} skill={skill} siblings={skills} sheet={sheet} focused={Boolean(focusedKind)} editRow={editRow} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
+        <SkillFields standalone={libraryEntry && !entity} skill={skill} sheet={sheet} focused={Boolean(focusedKind)} editRow={editRow} functions={functions} subordinate={Boolean(entity)} draftEvents={names.events(skill)}
           editIndependent={id => void saveEditor(()=>onNavigate(libraryEntry ? path + '/independent' : path + '/independent/' + id + '/build'))}
           hasPlayState={skill.function === 'Independent' && (base.play?.independent.some(({ id }) => id === skill.id) ?? false)}
           onChange={(value) => updateSkills(updateEntry(skills, value))}

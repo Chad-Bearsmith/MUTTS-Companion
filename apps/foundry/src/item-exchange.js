@@ -211,18 +211,7 @@ export function bindItemExchange(app, root) {
     library.onclick = () => addFromLibrary(app).catch(fail)
   }
   const upload = root.querySelector('[data-build-import]')
-  if (upload) {
-    upload.onclick = () => importButton(app).click()
-    for (const control of root.querySelectorAll('[data-build-export]')) control.onclick = () => {
-      try {
-        const entries = destination(app)
-        const id = control.dataset.buildExport
-        const entry = doc.items ? readItem(doc.items.get(id, {strict:true})).entry : entries.find(e => e.id === id)
-        if (!entry) throw new Error('This entry has been removed.')
-        exportDialog(entry, skillsOf(entries), doc.name)
-      } catch (error) { fail(error) }
-    }
-  }
+  if (upload) upload.onclick = () => importButton(app).click()
   if (doc.items) return
   root.addEventListener('dragover', event => event.preventDefault())
   root.addEventListener('drop', async event => {

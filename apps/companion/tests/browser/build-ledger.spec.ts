@@ -236,7 +236,7 @@ test('completed creation keeps the package and reopens with current investments'
   await expect(profile.getByRole('combobox')).toHaveValue('Well-Rounded Basic Package')
 })
 
-test('phone Build marks stay centered beside wrapped names and Tags, above the actions', async ({ page }) => {
+test('phone Build marks, points and Delete stay centered beside wrapped names and Tags', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name').fill('Rowan')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -251,6 +251,14 @@ test('phone Build marks stay centered beside wrapped names and Tags, above the a
     const fn = (await page.getByRole('combobox', { name: 'Function', exact: true }).boundingBox())!
     expect(fn.y).toBeGreaterThan(name.y + name.height)
     expect(fn.width).toBeCloseTo(name.width)
+    const footer = page.locator('.entry-dialog .build-savebar')
+    for (const button of await footer.getByRole('button').all()) {
+      expect((await button.boundingBox())!.height).toBe(48)
+      await expect(button).toHaveCSS('font-size','16px')
+    }
+    const remove = footer.getByRole('button', {name:'Remove Skill'})
+    expect((await remove.boundingBox())!.width).toBe(48)
+    expect((await remove.locator('svg').boundingBox())!.width).toBe(20)
     const header = page.locator('.header-inner')
     expect(await header.evaluate(e=>e.clientHeight)).toBeLessThan(70)
   }
@@ -261,10 +269,14 @@ test('phone Build marks stay centered beside wrapped names and Tags, above the a
     const row = page.locator('.build-entry').first()
     const mark = (await row.getByRole('checkbox').boundingBox())!
     const summary = (await row.locator('.ledger-summary').boundingBox())!
-    const tools = (await row.locator('.exchange-tools').boundingBox())!
-    expect(Math.abs(mark.y + mark.height/2 - summary.y - summary.height/2)).toBeLessThan(1)
-    expect((await row.locator('.ledger-name').boundingBox())!.width).toBeGreaterThan(200)
-    if (width < 400) expect(tools.y).toBeGreaterThanOrEqual(summary.y + summary.height - 1)
-    expect(tools.x + tools.width).toBeLessThanOrEqual(width)
+    const points = (await row.locator('.entry-stat').boundingBox())!
+    const remove = (await row.getByRole('button',{name:/Remove Skill/}).boundingBox())!
+    for (const control of [mark,points,remove]) {
+      expect(Math.abs(control.y + control.height/2 - summary.y - summary.height/2)).toBeLessThan(1)
+    }
+    expect((await row.locator('.ledger-name').boundingBox())!.width).toBeGreaterThan(125)
+    expect(points.x).toBeGreaterThanOrEqual(summary.x + summary.width)
+    expect(remove.x).toBeGreaterThan(points.x + points.width)
+    expect(remove.x + remove.width).toBeLessThanOrEqual(width)
   }
 })

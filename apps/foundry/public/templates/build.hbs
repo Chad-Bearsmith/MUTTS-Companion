@@ -44,7 +44,20 @@
       </select></label>
       <label><span data-search-label></span><input type="search" data-build-search></label>
     </div>
-    <div>{{#each cards}}<div class="build-entry" data-function="{{functionTag}}" data-kind="{{#if flaw}}Flaws{{else}}Skills{{/if}}" data-text="{{filter}} {{subtitle}}">{{#unless flaw}}{{> mutts-improvement}}{{/unless}}<button type="button" data-build-edit="{{id}}" class="entry-name"><b>{{name}}</b>{{#if functionTag}}{{> mutts-tags}}{{else}}<small>{{subtitle}}</small>{{/if}}</button><b>{{points}} {{unit}}</b><button type="button" data-build-edit="{{id}}" aria-label="Edit {{name}}"><i data-icon="build"></i></button>{{#if ../editable}}<button type="button" data-build-export="{{id}}" aria-label="Export {{#if flaw}}Flaw{{else}}Skill{{/if}} · {{name}}" title="Export {{#if flaw}}Flaw{{else}}Skill{{/if}} · {{name}}"><i data-icon="download"></i></button><button type="button" data-build-remove="{{id}}" aria-label="Remove {{#if flaw}}Flaw{{else}}Skill{{/if}}: {{name}}" title="Remove {{#if flaw}}Flaw{{else}}Skill{{/if}}: {{name}}"><i data-icon="trash"></i></button>{{/if}}</div>{{/each}}<p class="subtle" data-build-empty role="status"><span></span> <button type="button" data-clear-filters>Clear filters</button></p></div>
+    <div>
+      {{#each cards}}
+        <div class="build-entry" data-function="{{functionTag}}" data-kind="{{#if flaw}}Flaws{{else}}Skills{{/if}}" data-text="{{filter}} {{subtitle}}">
+          {{#unless flaw}}{{> mutts-improvement}}{{/unless}}
+          <button type="button" data-build-edit="{{id}}" class="entry-name">
+            <b>{{name}}</b>{{#if functionTag}}{{> mutts-tags}}{{else}}<small>{{subtitle}}</small>{{/if}}
+          </button>
+          <b>{{points}} {{unit}}</b>
+          {{#if ../editable}}
+            <button type="button" data-build-remove="{{id}}" aria-label="Remove {{#if flaw}}Flaw{{else}}Skill{{/if}}: {{name}}" title="Remove {{#if flaw}}Flaw{{else}}Skill{{/if}}: {{name}}"><i data-icon="trash"></i></button>
+          {{/if}}
+        </div>
+      {{/each}}
+      <p class="subtle" data-build-empty role="status"><span></span> <button type="button" data-clear-filters>Clear filters</button></p></div>
   </section>
   {{#if showImprovement}}<section><div class="build-cap"><h3>Improvements</h3>{{#unless independent}}
   {{#if editable}}<button type="button" data-end-session>End Session</button>{{/if}}

@@ -26,7 +26,7 @@ On confirmation, a single Foundry batch moves the bundle, applies payment and po
 
 ## Skill and Flaw Exchange
 
-Use **Import Skills & Flaws** on **Build** beside **Add Skill** or **Add Flaw**. Select both kinds together from a Character, Enemy, full library, definition export or TXT list. Expand a source to inspect individual builds. The down arrow exports a portable JSON file. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
+Use **Import Skills & Flaws** on **Build** beside **Add Skill** or **Add Flaw**. Select both kinds together from a Character, Enemy, full library, definition export or TXT list. Expand a source to inspect individual builds. Click a Skill or Flaw name or its Tags to open the editor. The down arrow in its header exports a portable JSON file. The trash button beside the points in Build asks for confirmation before removal. Single imports open as drafts. Save to add the copy or cancel to discard it. For multiple entries, review the selected list before importing. An Independent can only contain subordinate Skills and Flaws.
 
 Choose a MUTTS JSON file or a UTF-8 TXT list. For TXT, enter one Skill or Flaw per line and indent subordinate entries beneath their Independent. Use **Edit Text** to correct the source and **Update Preview** to recalculate. Choose a definition for each ambiguous Tag on selected entries. [See examples](../../docs/SPECIFICATION.md#txt-imports).
 
