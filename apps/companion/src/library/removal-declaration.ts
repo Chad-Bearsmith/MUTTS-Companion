@@ -1,3 +1,4 @@
+import {availableTarget} from './combat-targets.ts'
 import { emptyPlay, entityPlay, type PaidSkillUse } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
 import type { Character } from '@mutts/core/domain/character'
@@ -29,7 +30,7 @@ export function removalTarget(key: string, rule: Removal, actors: Character[], z
   const [id, owner, ...extra] = key.split('/')
   const actor = actors.find((a) => a.id === id)
   const sub = actor?.sheet?.skills.find((s) => s.id === owner)
-  if (!zone && (!actor?.sheet || extra.length || (key !== id && sub?.function !== 'Independent'))) return
+  if (!zone && (!actor?.sheet || !availableTarget(actor,owner) || extra.length || (key !== id && sub?.function !== 'Independent'))) return
   const independent = sub?.function === 'Independent' ? sub : undefined
   const effects =
     zone?.effects ?? entityPlay(resolveCorePlay(actor!.play ?? emptyPlay(), actor!.sheet!), owner).effects

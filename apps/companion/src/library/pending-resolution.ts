@@ -1,3 +1,4 @@
+import {availableTarget} from './combat-targets.ts'
 import type { Character } from '@mutts/core/domain/character'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { editEntity } from '@mutts/core/domain/play'
@@ -37,7 +38,7 @@ export function settleUnavailable(play: PlayState, actors: Character[], zones: E
         const missing = combat.remaining.filter((key) => {
           const [actor, child] = key.split('/')
           const row = actors.find((a) => a.id === actor)
-          return !row || (child && !row.sheet?.skills.some((s) => s.function === 'Independent' && s.id === child))
+          return !row || !availableTarget(row,child)
         })
         if (missing.length) {
           const remaining = combat.remaining.filter((t) => !missing.includes(t))
@@ -45,7 +46,7 @@ export function settleUnavailable(play: PlayState, actors: Character[], zones: E
             ...(combat.resolved ?? []),
             ...missing.map((key) => ({
               id: key,
-              name: key === 'table' ? 'At the Table' : 'Left Encounter',
+              name: actors.find(a=>a.id===key)?.name ?? (key === 'table' ? 'At the Table' : 'Left Encounter'),
               summary: key === 'table' ? 'Resolved at the Table' : 'Left Encounter',
               mode: 'table' as const,
               opposing: 0,

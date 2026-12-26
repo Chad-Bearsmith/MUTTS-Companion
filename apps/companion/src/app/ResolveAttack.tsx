@@ -232,9 +232,6 @@ export function ResolveAttack({
                       <small>
                         Opposing Final DoS <b>{stamp.opposing}</b> · Support FDoS <b>{stamp.support}</b>
                       </small>
-                      <small>
-                        {initial} − {stamp.opposing} + {stamp.support} → <b>{stamp.fdos} FDoS</b>
-                      </small>
                     </>
                   ) : (
                     <small>Resolved without applying effects.</small>

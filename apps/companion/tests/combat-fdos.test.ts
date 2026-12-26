@@ -55,6 +55,12 @@ test('each output uses its own active target adjustments before division and rou
       [false, 1],
     ],
   )
+  const receipt = (fdos: number) => resolveUse(use, target, 'attacker', { ...input, fdos })
+    .acknowledge(emptyPlay()).root.skillUses![0].combat!.resolved![0]
+  assert.match(receipt(12).summary, /4 Damage \(4 FDoS\).*4 Magnitude \(16 FDoS\).*4 Magnitude \(17 FDoS\)/)
+  play.root.recoveryLocked = true
+  assert.throws(() => receipt(12), /left the encounter/)
+  delete play.root.recoveryLocked
   const changed = resolveUse(use, target, 'attacker', input).apply!(play)
   assert.deepEqual(
     changed.root.effects.slice(-2).map((e) => e.current),
@@ -64,6 +70,8 @@ test('each output uses its own active target adjustments before division and rou
   // Critical Success / Failure and [Minimal] apply after each recipient's modifiers.
   use.roll = {raw:33,die:33,choice:'',degrees:17,receipt:'',minimal:true}
   assert.equal(rows(17)[0].value,1)
+  assert.equal(receipt(17).fdos, 1)
+  assert.match(receipt(17).summary, /1 Damage \(1 FDoS\)/)
   use.roll = {...use.roll,minimal:undefined,choice:'No Effort'}
   assert.equal(rows(3)[0].fdos,0)
   assert.equal(rows(3)[0].failed,false)

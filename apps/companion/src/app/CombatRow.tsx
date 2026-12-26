@@ -9,14 +9,14 @@ import type { ChangePlay } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { SheetThumbnail } from './SheetThumbnail'
 import { emptyPlay } from '@mutts/core/domain/play'
-import { effectiveThresholds, modifiedTotal, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
-import { conditionCatalogKey, resolveCorePlay } from '../library/core'
+import { combatThresholds } from '../shared/model'
+import { resolveCorePlay } from '../library/core'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone}: {
   row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
   zone?: { zones: EnvironmentalZone[]; position?: number; move?: (position?: number, declaration?: ActivationChoice) => Promise<void> }
-  initiative?: {value: number; stamina: number}; current?: boolean
+  initiative?: {value: number|null; stamina: number}; current?: boolean
 }) {
   const sheet = row.sheet!
   const play = resolveCorePlay(row.play ?? emptyPlay(), sheet)
@@ -29,8 +29,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
       activationDialog({ name: row.name, groups, play, submit: choice => submit(position,choice) })
     } else void submit(position).catch(() => {})
   }
-  const stat = (id: 'health' | 'stamina') => modifiedTotal(sheetUniversalTotal(sheet, id), { id, universal: true }, root.effects, conditionCatalogKey)
-  const thresholds = effectiveThresholds(root, stat('health'), stat('stamina'), sheet, 'display')
+  const thresholds = combatThresholds(sheet, root)
   function adjust(key: 'damage' | 'ap', value: (current: number) => number) {
     void change?.(play => ({ ...play, root: { ...play.root, [key]: key === 'ap' && play.root.defeated ? 0 : value(play.root[key] ?? 0) } })).catch(() => {})
   }
@@ -38,8 +37,8 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
     [z.name, ...root.effects.filter(e => e.id.startsWith('environment/' + z.id + '/'))
       .map(e => effectDisplayName(e) + ' ' + zoneMagnitudeLabel(e))].join(' · ')
   ).join(' / ')
-  const identity = <>{initiative && <strong className="combat-initiative" aria-label={'Initiative ' + initiative.value}
-    title={'Stamina ' + initiative.stamina}>{initiative.value}</strong>}
+  const identity = <>{initiative && <strong className="combat-initiative" aria-label={'Initiative ' + (initiative.value??'pending')}
+    title={'Stamina ' + initiative.stamina}>{initiative.value??'—'}</strong>}
     <SheetThumbnail art={sheet.art} name={row.name.replace(/ \d+$/u, '')} />
     <span>{row.name}{initiative ? <small>{isEnemy(sheet.sheetType) ? 'Enemy' : 'Character'}</small> : <span aria-hidden="true"> ›</span>}</span></>
   return <article className={initiative ? 'combat-row shared-row' : 'combat-row'} aria-label={row.name} data-current={current || undefined}>

@@ -44,6 +44,9 @@ test('leaving combat retires only that recipient and keeps the remaining declara
   assert.deepEqual(use.removal!.pending, [pick])
   assert.equal(use.result, undefined)
   assert.equal(settleUnavailable(next, [actor], []), next)
+  actor.play.root.recoveryLocked = true
+  assert.equal(settleUnavailable(next, [actor], []).root.skillUses![0].result?.title, 'Resolved')
+  delete actor.play.root.recoveryLocked
   actor.play.root.effects = []
   const after = settleUnavailable(next, [actor], [])
   assert.equal(after.root.skillUses![0].removal, undefined)

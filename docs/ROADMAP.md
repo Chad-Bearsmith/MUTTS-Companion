@@ -4,6 +4,14 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.184]
+
+The owner approved one Initiative prompt at the start of local and hosted combat, removing duplicate entry on Add and Join. New arrivals get their own prompt so existing scores, rolls and the current turn stay intact. Next Turn replaces the local round skip and applies the outgoing Action Point Threshold at turn end (Combat Rules, R03 and R09). Both trackers use the threshold displayed on the combatant.
+
+The approved resolution fixes exclude recipients removed by a Critical Failure during Defeat recovery, retire their pending selections including [Remove], and keep other recipients pending. Completed entries report each effect’s Final DoS so that separate modifiers, Critical outcomes and [Minimal] are reflected in the history.
+
+Regression coverage includes GM permissions, incomplete and stale orders, score preservation, Surprise, delayed arrivals, reload, AP retention, recipient availability and Final DoS. Browser checks cover the local tracker offline, shared GM and player seats, narrow phone layouts, backup fixtures and offline updates.
+
 ## Companion [v.183] and Foundry 0.15.209
 
 The approved recipient review removes redundant Resolve Later and No Effect buttons. Closing the dialog leaves the payment pending. Companion records table declarations and unavailable selections automatically. Foundry retains resolved summaries. The packaged system was exercised in a disposable Foundry v14 Build 371 world with two targets, individual confirmations, invalid adjustments and Apply All Effects.

@@ -1,23 +1,25 @@
-import {playNotice} from './PlayNotice'
+import { playNotice } from './PlayNotice'
 import { Dice } from './RollFields'
 import { emptyPlay } from '@mutts/core/domain/play'
-import type { Character } from '@mutts/core/domain/character'
 import { evaluateRoll, initiativeScore, marks, recordRoll, type RollEntry } from '../library/rolls'
-import { ordered, stamina, type InitiativeEntry } from '../shared/model'
+import { ordered, stamina, type OrderActor as Actor, type OrderCommand } from '../shared/model'
 import { useState } from 'react'
-type Actor = Character & { initiative: number; surprise: boolean; tie: number }
 export function InitiativeForm({
+  mode,
   actors,
   save,
   cancel,
   busy,
 }: {
+  mode: OrderCommand['mode']
   actors: Actor[]
-  save: (cmd: { type: 'order'; entries: InitiativeEntry[] }) => Promise<void>
+  save: (cmd: OrderCommand) => Promise<void>
   cancel: () => void
   busy: boolean
 }) {
-  const [manual, switchEntry] = useState(false)
+  const [manual, switchEntry] = useState(mode === 'edit')
+  const [error, setError] = useState('')
+  const [scores, write] = useState<Record<string, string>>({})
   const [dice, change] = useState<Record<string, RollEntry>>({}),
     [ties, tie] = useState<Record<string, number>>({})
   const entry = (a: Actor) => dice[a.id] ?? { raw: 0, mode: 'Ordinary' }
@@ -28,39 +30,55 @@ export function InitiativeForm({
     return { ...r, base, boost, value: initiativeScore(r) }
   }
   const set = (a: Actor, fields: Partial<RollEntry>) => change({ ...dice, [a.id]: { ...entry(a), ...fields } })
-  const rows = ordered({ actors }).map((a) => ({ ...a, roll: score(a) }))
+  const rows = ordered({ actors }).map((a) => {
+    const roll = score(a)
+    const saved = a.pendingInitiative ? '' : String(a.initiative)
+    const rolling = !manual && !!entry(a).raw
+    const value = manual ? (scores[a.id] ?? saved) : rolling ? (roll.valid ? String(roll.value) : '') : saved
+    return { ...a, roll, rolling, value }
+  })
   const preview = rows
-    .map((a) => ({ ...a, ...a.roll }))
-    .filter((r) => r.valid && Number.isSafeInteger(r.value))
-    .sort((a, b) => b.value - a.value || b.base - a.base || (ties[a.id] ?? a.tie) - (ties[b.id] ?? b.tie))
+    .filter((a) => a.value !== '' && Number.isSafeInteger(Number(a.value)))
+    .sort(
+      (a, b) =>
+        Number(b.value) - Number(a.value) || b.roll.base - a.roll.base || (ties[a.id] ?? a.tie) - (ties[b.id] ?? b.tie),
+    )
   return (
     <form
-      className="panel sheet-fields shared-order roll-order"
+      className="sheet-fields shared-order roll-order"
       onSubmit={async (e) => {
         e.preventDefault()
+        if (busy || preview.length !== actors.length) return
         const data = new FormData(e.currentTarget)
         try {
           await save({
             type: 'order',
-            entries: actors.map((a) => ({
+            mode,
+            entries: rows.map((a) => ({
               id: a.id,
-              ...(!manual && { roll: entry(a), revision: a.revision }),
+              revision: a.revision,
+              ...(a.rolling && { roll: entry(a) }),
               initiative: Number(data.get(a.id)),
               surprise: data.has('surprise-' + a.id),
               tie: Number(data.get('tie-' + a.id)),
             })),
           })
-          if(!manual)playNotice('Initiative Saved',...rows.map(a=>{
-            const receipt=a.sheet&&recordRoll(a.play??emptyPlay(),a.sheet,a.roll,'Stamina').receipt
-            return receipt&&a.name+' · '+receipt
-          }))
+          if (!manual)
+            playNotice(
+              ...rows
+                .filter((a) => a.rolling)
+                .map((a) => {
+                  const receipt = a.sheet && recordRoll(a.play ?? emptyPlay(), a.sheet, a.roll, 'Stamina').receipt
+                  return receipt && a.name + ' · ' + receipt
+                }),
+            )
           cancel()
-        } catch {
-          /* shown at room level */
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : 'Review Initiative again.')
         }
       }}
     >
-      <h3>Edit Initiative</h3>
+      {error && <p role="alert">{error}</p>}
       <label>
         Entry
         <select value={manual ? 'manual' : 'dice'} onChange={(e) => switchEntry(e.target.value === 'manual')}>
@@ -75,7 +93,9 @@ export function InitiativeForm({
             {!manual && (
               <small className="score-name">
                 Stamina {a.roll.base}
-                {a.roll.boost ? ' · ' + (a.roll.boost > 0 ? 'Boost' : 'Hinder') + ' Initiative ' + Math.abs(a.roll.boost) : ''}
+                {a.roll.boost
+                  ? ' · ' + (a.roll.boost > 0 ? 'Boost' : 'Hinder') + ' Initiative ' + Math.abs(a.roll.boost)
+                  : ''}
               </small>
             )}
           </strong>
@@ -93,9 +113,10 @@ export function InitiativeForm({
             <input
               type="number"
               name={a.id}
-              key={String(manual)}
               required
-              {...(manual ? { defaultValue: a.initiative } : { value: a.roll.valid ? a.roll.value : '', readOnly: true })}
+              readOnly={!manual}
+              value={a.value}
+              onChange={(event) => write({ ...scores, [a.id]: event.target.value })}
             />
           </label>
           <label>
@@ -120,17 +141,17 @@ export function InitiativeForm({
           </div>
         </div>
       ))}
-      {!manual && (
+      {!!preview.length && (
         <div className="target-step">
           <b>Initiative Order</b>
           <small>{preview.map((r) => r.name + ' ' + r.value).join(' · ')}</small>
         </div>
       )}
       <div className="shared-actions">
-        <button disabled={busy || (!manual && preview.length !== actors.length)} className="primary-button">
-          Save Initiative
+        <button disabled={busy || preview.length !== actors.length} className="primary-button">
+          {mode === 'start' ? 'Confirm & Start Combat' : 'Save Initiative'}
         </button>
-        <button type="button" onClick={cancel} className="secondary-button">
+        <button type="button" disabled={busy} onClick={cancel} className="secondary-button">
           Cancel
         </button>
       </div>

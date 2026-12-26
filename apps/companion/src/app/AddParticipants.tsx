@@ -3,12 +3,12 @@ import type { Character } from '@mutts/core/domain/character'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { alphabetical } from './alphabetical'
 
-type Add = (source: Character, quantity: number, initiative: number) => Promise<void>
+type Add = (source: Character, quantity: number) => Promise<void>
 type Panel = 'enemy' | 'character' | null
 
-export function AddParticipants({ library, present, panel, select, busy, add, hosted = false, children }: {
+export function AddParticipants({ library, present, panel, select, busy, add, children }: {
   library: Character[]; present: string[]; panel: string | null; select: (panel: Panel) => void
-  busy: boolean; add: Add; hosted?: boolean; children: ReactNode
+  busy: boolean; add: Add; children: ReactNode
 }) {
   const characters = library.filter(a => !isEnemy(a.sheet?.sheetType) && !present.includes(a.id))
   const enemies = library.filter(a => isEnemy(a.sheet?.sheetType))
@@ -23,13 +23,13 @@ export function AddParticipants({ library, present, panel, select, busy, add, ho
       </div>
     </footer>
     {(panel === 'character' || panel === 'enemy') &&
-      <ParticipantForm key={panel} kind={panel} hosted={hosted} busy={busy} add={add}
+      <ParticipantForm key={panel} kind={panel} busy={busy} add={add}
         choices={panel === 'character' ? characters : enemies} close={() => select(null)} />}
   </>
 }
 
-export function ParticipantForm({ choices, kind, hosted, busy, add, close }: {
-  choices: Character[]; kind: 'character' | 'enemy' | 'join'; hosted: boolean
+export function ParticipantForm({ choices, kind, busy, add, close }: {
+  choices: Character[]; kind: 'character' | 'enemy' | 'join'
   busy: boolean; add: Add; close: () => void
 }) {
   const enemy = kind === 'enemy'
@@ -41,14 +41,13 @@ export function ParticipantForm({ choices, kind, hosted, busy, add, close }: {
     const source = choices.find(a => a.id === fields.get('sheet'))
     if (!source || busy) return
     try {
-      await add(source, Number(fields.get('quantity') ?? 1), Number(fields.get('initiative') ?? 0))
+      await add(source, Number(fields.get('quantity') ?? 1))
       close()
     } catch { /* The tracker displays errors and keeps the selection available. */ }
   }}>
     <label>{label}<select name="sheet" required>
       {alphabetical(choices, a => a.name).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
     </select></label>
-    {hosted && <label>Initiative<input type="number" name="initiative" required defaultValue={0} /></label>}
     {enemy && <label>Quantity<input type="number" inputMode="numeric" name="quantity" min={1} max={30} required defaultValue={1} /></label>}
     <div className="combat-add-actions">
       <button className="primary-button" disabled={busy || !choices.length}>{joining ? 'Join Encounter' : 'Add to Combat'}</button>

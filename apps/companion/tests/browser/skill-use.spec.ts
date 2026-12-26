@@ -189,6 +189,8 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await dialog.locator('.fdos-outcome').nth(1).getByRole('button',{name:'Confirm'}).click()
   await expect(page.getByRole('spinbutton',{name:'Damage Value',exact:true})).toHaveValue('5')
   await expect(dialog.getByText('1 of 2 Resolved')).toBeVisible()
+  await expect(dialog.locator('.recipient-section.finished')).toContainText('5 Damage (5 FDoS)')
+  await expect(dialog.locator('.recipient-section.finished')).toContainText('Magnitude (12 FDoS)')
   await expect(opposing).toHaveCount(2)
   await expect(opposing.last()).toHaveValue('3')
   await expect(page.locator('.roll-receipt')).toContainText('12 DoS')

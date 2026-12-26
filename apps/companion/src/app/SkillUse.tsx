@@ -1,3 +1,4 @@
+import {availableTarget} from '../library/combat-targets.ts'
 import {playNotice} from './PlayNotice'
 import {useRollDraft} from './roll-draft'
 import {settleUnavailable} from '../library/pending-resolution'
@@ -55,13 +56,15 @@ function SkillResult({ result }: { result?: SkillResolution }) {
 
 
 function recipients(sheet: Character): Recipient[] {
-  return [{ key: sheet.id, name: sheet.name, sheet }, ...(sheet.sheet?.skills ?? []).flatMap(owner => owner.function === 'Independent'
+  if(!availableTarget(sheet))return []
+  return [{ key: sheet.id, name: sheet.name, sheet }, ...(sheet.sheet?.skills ?? []).flatMap(owner => owner.function === 'Independent' && availableTarget(sheet,owner.id)
     ? [{ key: sheet.id + '/' + owner.id, name: sheet.name + ' · ' + owner.name, sheet, owner }] : [])]
 }
 
 interface Props {
   total:number|null
   inTracker:boolean
+  liveRoster?:Character[]
   character: Character
   play: PlayState
   owner?: IndependentSkill
@@ -81,7 +84,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   </>
 }
 
-export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange }: Props) {
+export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster }: Props) {
   const [context,setContext]=useState<'ordinary'|'other-target'>('ordinary')
   const [die,setDie]=useState(''),[critical,pickCritical]=useState('')
   const [rollMode,setRollMode]=useState('Ordinary')
@@ -171,11 +174,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const dieValid=resultRoll.valid&&(!resultRoll.crit||!!choice)
   function chooseCritical(v:string){pickCritical(v);if(v==='No Effort')setPayment('critical');else if(payment==='critical')setPayment('ap')}
   const expertise=printed.function==='Expertise'
-  const roster = shared?.view.actors ?? enemies
+  // Preserve the reviewed snapshot and revision for resolution. Check the live
+  // roster for removals while a target picker is open in another tab.
+  const roster = shared?.view.actors ?? (pending ? enemies : liveRoster ?? enemies)
   const candidates = [...recipients(character), ...roster.filter(row => row.id !== character.id).flatMap(recipients)]
   const range = skillRange(skill)
   const legal = candidates.filter(row => range === 'self' ? row.key === selfKey : range !== 'others' || row.key !== selfKey)
   const declaredOptions=[...legal,...(removalRule(skill)&&range!=='self'?(shared?.view.zones??zones).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
+  const invalidTarget=!deferred && declared.some(id=>!declaredOptions.some(t=>t.key===id))
   const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id,pending?.useId)] ?? []
   const choices = !open || !pending ? [] : candidates.filter(row => !shared || remaining.includes(row.key))
     .filter(row => pending?.range === 'self' ? row.key === selfKey : pending?.range !== 'others' || row.key !== selfKey)
@@ -243,6 +249,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   function pay() {
     void commit(async () => {
       if(blocked||status.expended)throw new Error(notice)
+      if(invalidTarget)throw new Error('A target left combat. Review the targets again.')
       const useId=crypto.randomUUID()
       const chosen=deferred?[]:range==='self'?[selfKey]:declared
       const timing=delayed?{when:mandatory||when,deferred}:undefined
@@ -395,8 +402,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
       </>}
       {!deferred && <div className="target-step">
-        <div className="roll-pair"><div><b>Targets</b><small>{declared.map(k=>declaredOptions.find(t=>t.key===k)?.name).join(', ')||'At the Table'}</small></div>
-          {range!=='self' && button('Choose Targets',()=>{restoreTargets({declared,picks});setChoosing(true)})}</div>
+        <div className="roll-pair"><div><b>Targets</b><small>{declared.map(k=>declaredOptions.find(t=>t.key===k)?.name??'Left Encounter').join(', ')||'At the Table'}</small></div>
+          {range!=='self' && button('Choose Targets',()=>{restoreTargets({declared,picks});setDeclared(declared.filter(id=>declaredOptions.some(t=>t.key===id)));setChoosing(true)})}</div>
         {choosing && <SheetDialog title="Choose Targets" caption={skill.name} onClose={cancelTargets}><div className="combat-target-list" role="group" aria-label="Eligible Targets">
           {declaredOptions.map(row=>{
             const checked=declared.includes(row.key)
@@ -435,7 +442,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       {!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
-      <div className="condition-actions">{button('Pay Cost', pay, true, !dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
+      <div className="condition-actions">{button('Pay Cost', pay, true, invalidTarget||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
       </div>}
     </>}
     {fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}

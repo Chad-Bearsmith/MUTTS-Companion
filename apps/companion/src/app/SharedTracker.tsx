@@ -1,6 +1,5 @@
 import {TurnControls} from './TurnControls'
 import {trackSeat,endSeat} from './CombatSync'
-import {InitiativeForm} from './InitiativeForm'
 import {TransferInbox} from './TransferInbox'
 import {authorizeTransfer} from '../storage/transfer'
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
@@ -141,12 +140,11 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const actor = view?.actors.find(a => a.id === actorId)
   const independent = section === 'independent' ? actor?.sheet?.skills.find(s => s.id === child && s.function === 'Independent') : undefined
   const canEdit = view && actor && (view.gm || view.owned.includes(actor.id))
-  const current = view?.actors.find(a => a.id === view.turn)
   const toggle = (name: string) => { setPanel(panel === name ? '' : name); setCopied(false) }
-  function add(source: Character, quantity: number, initiative: number) {
+  function add(source: Character, quantity: number) {
     const sheet = {id: source.id, name: source.name, sheet: source.sheet ?? emptySheet(), play: {...(source.play ?? emptyPlay()), notes: ''},
       createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
-    return send({type:'add', sheet, initiative, quantity})
+    return send({type:'add', sheet, quantity})
   }
   const saved=(id:string)=>library.find(c=>c.id===view?.sources?.[id])
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
@@ -180,24 +178,20 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {panel === 'invite' && <div className="panel shared-actions"><label>Encounter Code<input readOnly value={inviteCode} onFocus={e => e.currentTarget.select()} /></label>
         <ActionButton icon={copied ? 'Check' : 'Copy'} label="Copy Code" onClick={async () => { try { await navigator.clipboard.writeText(inviteCode); setCopied(true) }
           catch {setError('Select and copy the encounter code.')} }} /><span role="status">{copied ? 'Copied' : ''}</span></div>}
-      {canJoin && panel === 'character' && <ParticipantForm kind="join" hosted busy={busy} add={add}
+      {canJoin && panel === 'character' && <ParticipantForm kind="join" busy={busy} add={add}
         choices={library.filter(a => !isEnemy(a.sheet?.sheetType))} close={() => setPanel('')} />}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
-      <TurnControls round={view.round} current={current?.name} busy={busy}
-        canAdvance={view.actors.some(a=>!a.play?.root.recoveryLocked)} editing={panel==='order'}
-        advance={view.gm?()=>void send({type:'advance'}).catch(()=>{}):undefined}
-        edit={view.gm&&view.actors.length?()=>toggle('order'):undefined}/>
-      {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} actors={view.actors} save={send} busy={busy} cancel={() => setPanel('')} />}
+      <TurnControls round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/>
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
         return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
-          initiative={{value:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
+          initiative={{value:a.pendingInitiative?null:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
           change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
           onRemove={owned ? async () => {
             if (await confirmAction('Remove', 'Remove ' + a.name + ' from this encounter?')) void send({type:'remove',id:a.id}).catch(() => {})
           } : undefined} />
       })}
-      {view.gm && <AddParticipants library={library} present={view.hostCharacterIds ?? []} hosted
+      {view.gm && <AddParticipants library={library} present={view.hostCharacterIds ?? []}
         panel={panel} select={next => setPanel(next ?? '')} busy={busy} add={add}>
         <button className="secondary-button" disabled={busy} onClick={async () => {
           if (await confirmAction('End Shared Encounter','End combat for everyone? Character progress returns to each owner’s library after cleanup.')) void send({type:'end'}).catch(() => {})

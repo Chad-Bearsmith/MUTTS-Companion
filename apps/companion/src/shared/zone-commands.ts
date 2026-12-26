@@ -1,3 +1,4 @@
+import {availableTarget} from '../library/combat-targets.ts'
 import type { ActivationChoice } from '@mutts/core/library/activation'
 import { emptyPlay, entityPlay, editEntity } from '@mutts/core/domain/play'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
@@ -90,7 +91,7 @@ export function resolveRemoval(
     const [id, owner, ...extra] = cmd.target.split('/')
     const dest = room.actors.find((a) => a.id === id)
     const sub = owner && dest?.sheet?.skills.find((s) => s.id === owner)
-    if (extra.length || (!zone && !dest?.sheet) || (owner && (!sub || sub.function !== 'Independent')))
+    if (extra.length || (!zone && (!dest?.sheet||!availableTarget(dest,owner))) || (owner && (!sub || sub.function !== 'Independent')))
       throw new Error('Choose an available recipient.')
     const independent = sub && sub.function === 'Independent' ? sub : undefined
     const effects =
@@ -106,7 +107,7 @@ export function resolveRemoval(
       ' · ' +
       group.name + ' · Final DoS ' + cmd.fdos +
       ' · ' +
-      (cmd.fdos < 0 ? 'Failed · ' : '') +
+      (cmd.fdos < 0 || (use.roll?.choice && use.roll.degrees<0) ? 'Failed · ' : '') +
       group.magnitude +
       ' → ' +
       after

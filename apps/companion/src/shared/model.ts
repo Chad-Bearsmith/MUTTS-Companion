@@ -1,3 +1,4 @@
+import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
@@ -23,7 +24,7 @@ import { isCharacterSheet, isId } from '@mutts/core/domain/sheet-validation'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
+import { effectiveThresholds, applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core.ts'
 import { conditionTargets } from '../library/condition-targets.ts'
@@ -31,6 +32,7 @@ import { pendingUse, paySkill, replaceUse, skillEffectOptions } from '../library
 import { applyPlayChange } from '../storage/characters.ts'
 
 export interface Participant extends Character {
+  pendingInitiative?:boolean
   sourceRevision?:number
   sourceUpdated?:string
   position?:number
@@ -50,10 +52,11 @@ export interface Encounter {
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
+export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
 export type Command = ZoneCommand | RemoveCommand
   | { type:'release-removal'; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
-  | { type: 'add'; sheet: Character; initiative: number; quantity: number }
-  | { type: 'order'; entries: InitiativeEntry[] }
+  | { type: 'add'; sheet: Character; quantity: number; initiative?: number }
+  | OrderCommand
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
   | TransferCommand
@@ -83,8 +86,8 @@ export function initiativeChange(actor:Character,entry:InitiativeEntry){
   return recordRoll(play,sheet,r,'Stamina').play
  }
 }
-export function ordered<T extends Character&{initiative:number;tie:number}>(room: {actors:T[]}) {
-  return [...room.actors].sort((a, b) => b.initiative - a.initiative || stamina(b) - stamina(a) || a.tie - b.tie)
+export function ordered<T extends Character&{initiative:number;tie:number;pendingInitiative?:boolean}>(room: {actors:T[]}) {
+  return [...room.actors].sort((a, b) => Number(!!a.pendingInitiative)-Number(!!b.pendingInitiative) || b.initiative - a.initiative || stamina(b) - stamina(a) || a.tie - b.tie)
 }
 export function targetLimit(skill: Skill) {
   let limit = 1
@@ -96,7 +99,7 @@ export function targetLimit(skill: Skill) {
   return limit
 }
 export function targetDetails(actors: Character[]) {
-  return actors.flatMap(a => [{key: a.id, name: a.name}, ...(a.sheet?.skills ?? []).flatMap(s => s.function === 'Independent'
+  return actors.filter(a=>availableTarget(a)).flatMap(a => [{key: a.id, name: a.name}, ...(a.sheet?.skills ?? []).flatMap(s => s.function === 'Independent' && availableTarget(a,s.id)
     ? [{key: a.id + '/' + s.id, name: a.name + ' · ' + s.name}] : [])])
 }
 export function skillUseKey(skill: string, owner?: string, useId?:string) { return (owner ?? 'root') + '/' + skill + (useId ? '/' + useId : '') }
@@ -112,7 +115,7 @@ export function publicView(room: Room, key: string): View {
   const { revision, round, turn, actors } = room
   return { revision, round, turn, actors,...(room.transfers && {transfers:room.transfers}),...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
 }
-function update(actor: Participant, change: (p: PlayState) => PlayState) {
+function update(actor: Character, change: (p: PlayState) => PlayState) {
   const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
   if (JSON.stringify(play) === JSON.stringify(actor.play)) return
   actor.play = play
@@ -121,40 +124,104 @@ function update(actor: Participant, change: (p: PlayState) => PlayState) {
 }
 // Combat · Initiative, Deployment and Surprise. Both trackers share the same
 // transition. A removed combatant keeps their place until we find a successor.
-type Order = { actors: (Character & {initiative:number;tie:number;surprise:boolean})[]; turn:string|null; round:number }
-function participants(room:Order){
-  return ordered(room).filter(actor=>room.round!==2||actor.surprise)
+export type OrderActor = Character & { initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
+type Order = { actors: OrderActor[]; turn: string | null; round: number }
+function participants(room: Order) {
+  return ordered(room).filter((actor) => !actor.pendingInitiative && (room.round !== 2 || actor.surprise))
 }
-function successor(room:Order){
-  const list=participants(room)
-  const index=list.findIndex(actor=>actor.id===room.turn)
-  return list.slice(index+1).find(actor=>!actor.play?.root.recoveryLocked)?.id??null
+function successor(room: Order) {
+  const list = participants(room)
+  const index = list.findIndex((actor) => actor.id === room.turn)
+  return list.slice(index + 1).find((actor) => !actor.play?.root.recoveryLocked)?.id ?? null
 }
 function eligible(room: Order) {
-  return participants(room).filter(actor=>!actor.play?.root.recoveryLocked)
+  return participants(room).filter((actor) => !actor.play?.root.recoveryLocked)
 }
-export function nextRound(room: Order) {
+function nextRound(room: Order) {
   room.round++
   if (room.round === 2 && !eligible(room).length) room.round++
   room.turn = eligible(room)[0]?.id ?? null
 }
-export function advanceTurn(room:Order){
-  room.turn=successor(room)
-  if(!room.turn)nextRound(room)
+// Combat Rules · Action Point Threshold (R09). Use ordinary Stamina, with
+// the projected effects and overrides shown on the tracker. Autonomous AP
+// belongs to a separate pool with its own timing.
+export function combatThresholds(sheet: NonNullable<Character['sheet']>, root: PlayState['root']) {
+  const stat = (id: 'health' | 'stamina') =>
+    modifiedTotal(sheetUniversalTotal(sheet, id), { id, universal: true }, root.effects, conditionCatalogKey)
+  return effectiveThresholds(root, stat('health'), stat('stamina'), sheet, 'display')
 }
 
-export function recheckOrder(room:Order){
-  if(room.round===2 && !eligible(room).some(a=>a.id===room.turn)){
-    room.turn=eligible(room)[0]?.id??null
-    if(!room.turn)nextRound(room)
+export function retainedAP({ sheet, play }: Character) {
+  if (!sheet || !play || play.root.ap === null) return
+  const cap = combatThresholds(sheet, resolveCorePlay(play, sheet).root).ap
+  if (cap !== null && play.root.ap > cap) return Math.max(0, cap)
+}
+
+export function advanceTurn(room: Order) {
+  const current = room.actors.find((a) => a.id === room.turn)
+  check(current, 'Confirm Initiative before starting combat.')
+  check(
+    !room.actors.some((a) => a.pendingInitiative && !a.play?.root.recoveryLocked),
+    'Set Initiative for the new combatants.',
+  )
+  const ap = retainedAP(current)
+  if (ap !== undefined) {
+    current.play = { ...current.play!, root: { ...current.play!.root, ap } }
+    current.revision++
+    current.updatedAt = new Date().toISOString()
   }
+  room.turn = successor(room)
+  if (!room.turn) nextRound(room)
 }
 
-export function removeTurn(room:Order,id:string){
-  const current=room.turn===id
-  if(current)room.turn=successor(room)
-  room.actors=room.actors.filter(actor=>actor.id!==id)
-  if(current&&!room.turn&&room.actors.length)nextRound(room)
+// A saved score of zero is valid. Only an explicitly supplied roll consumes
+// effects or marks Improvement. Starting and saving are a single transition.
+export function initiativeRows(actors: OrderActor[], mode: OrderCommand['mode']) {
+  return actors.filter((a) => !a.play?.root.recoveryLocked && (mode !== 'arrivals' || a.pendingInitiative))
+}
+
+export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
+  check(mode === 'start' || mode === 'edit' || mode === 'arrivals', 'Choose an Initiative action.')
+  check((mode === 'start') === !room.turn, 'Review the current turn.')
+  const rows = initiativeRows(room.actors, mode)
+  check(rows.length && Array.isArray(entries) && entries.length === rows.length, 'Review the current Initiative order.')
+  const edits = rows.map((actor) => {
+    const entry = entries.find((e) => e?.id === actor.id)
+    check(entry && entry.revision === actor.revision, 'Review the current combatants.')
+    const change = initiativeChange(actor, entry)
+    const next = { ...actor }
+    if (change) update(next, change)
+    return { actor, entry, next }
+  })
+  for (const { actor, entry, next } of edits) {
+    const { initiative, tie, surprise } = entry
+    if (
+      !entry.roll &&
+      !actor.pendingInitiative &&
+      actor.initiative === initiative &&
+      actor.tie === tie &&
+      actor.surprise === surprise
+    )
+      continue
+    const revision = actor.revision
+    Object.assign(actor, {
+      play: next.play,
+      initiative,
+      tie,
+      surprise,
+      revision: revision + 1,
+      updatedAt: new Date().toISOString(),
+    })
+    delete actor.pendingInitiative
+  }
+  if (mode === 'start') room.turn = eligible(room)[0]?.id ?? null
+}
+
+export function removeTurn(room: Order, id: string) {
+  const current = room.turn === id
+  if (current) room.turn = successor(room)
+  room.actors = room.actors.filter((actor) => actor.id !== id)
+  if (current && !room.turn && room.actors.length) nextRound(room)
 }
 
 export function applyCommand(room: Room, key: string, cmd: Command) {
@@ -200,7 +267,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     check(isId(record?.id) && typeof record.name === 'string' && record.name.trim() && record.name.length <= 300 &&
       isCharacterSheet(record.sheet) && (!record.play || isPlayState(record.play, record.sheet)), 'Choose a valid sheet.')
     const enemy = isEnemy(record.sheet.sheetType)
-    check(Number.isSafeInteger(cmd.initiative) && Number.isInteger(cmd.quantity) && cmd.quantity >= 1 && cmd.quantity <= 30, 'Check the Initiative and quantity.')
+    check(Number.isInteger(cmd.quantity) && cmd.quantity >= 1 && cmd.quantity <= 30, 'Check the quantity.')
     if (enemy) check(gm, 'Only the GM adds enemies.')
     else {
       check(cmd.quantity === 1, 'Add one Character at a time.')
@@ -217,7 +284,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
         play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
-        initiative: cmd.initiative, surprise: false, tie: room.actors.length, targets: {}})
+        initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
     }
@@ -225,15 +292,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
     advanceTurn(room)
   } else if (cmd.type === 'order') {
-    check(gm && Array.isArray(cmd.entries) && cmd.entries.length === room.actors.length, 'Review the current Initiative order.')
-    for (const actor of room.actors) {
-      const entry = cmd.entries.find(e => e.id === actor.id)
-      check(entry && Number.isSafeInteger(entry.initiative) && Number.isSafeInteger(entry.tie) && typeof entry.surprise === 'boolean', 'Check each Initiative entry.')
-      const change=initiativeChange(actor,entry)
-      if(change)update(actor,change)
-      Object.assign(actor, {initiative: entry.initiative, surprise: entry.surprise, tie: entry.tie})
-    }
-    recheckOrder(room)
+    check(gm,'Only the GM can set Initiative.')
+    confirmOrder(room,cmd)
   } else if (cmd.type === 'remove') {
     check(gm || room.owners[cmd.id] === key, 'You can only remove your own combatant.')
     removeTurn(room,cmd.id)
@@ -344,7 +404,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const [targetId,child]=input.target.split('/')
           const dest=room.actors.find(a=>a.id===targetId)
           const sub=dest?.sheet?.skills.find(s=>s.id===child&&s.function==='Independent')
-          const recipient=dest&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
+          const recipient=dest&&availableTarget(dest,child)&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
           const {apply,acknowledge}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input)
           if(apply&&dest&&dest!==actor)update(dest,apply)
           update(actor,p=>acknowledge(apply&&dest===actor?apply(p):p,cmd.owner))
@@ -359,7 +419,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const [id, child] = cmd.target.split('/')
           const dest = room.actors.find(a => a.id === id)
           const sub = dest?.sheet?.skills.find(s => s.id === child && s.function === 'Independent')
-          check(dest?.sheet && (!child || sub?.function === 'Independent'), 'This target left the encounter.')
+          check(dest?.sheet && availableTarget(dest,child) && (!child || sub?.function === 'Independent'), 'This target left the encounter.')
           const option = skillEffectOptions(skill).find(e => e.id === cmd.option)
           check(option && use.options.some(e => e.id === option.id), 'Choose an effect from this Skill.')
           const kind = conditionTargetKind(option.catalog?.definitionId)

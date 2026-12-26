@@ -329,7 +329,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 return (
                   <div className="skill-card" key={skill.id}>
                     <PlayEntryCard action={(!enemy || temporary) && ['Action','Reaction','Expertise'].includes(skill.function) ?
-                      <SkillUse inTracker={temporary} total={shown} play={play} owner={independent} skill={skill} character={character} onChange={onChange}/> : null} activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
+                      <SkillUse liveRoster={temporary?transfer?.roster:undefined} inTracker={temporary} total={shown} play={play} owner={independent} skill={skill} character={character} onChange={onChange}/> : null} activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}

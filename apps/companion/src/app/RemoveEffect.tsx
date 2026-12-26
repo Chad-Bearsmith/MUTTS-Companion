@@ -179,7 +179,7 @@ export function RemoveEffect({
             ' · Final DoS ' +
             fdos +
             ' · ' +
-            (fdos < 0 ? 'Failed · ' : '') +
+            (fdos < 0 || drafts.critical==='failure' ? 'Failed · ' : '') +
             group!.magnitude +
             ' → ' +
             after

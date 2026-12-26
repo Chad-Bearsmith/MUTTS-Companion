@@ -1,3 +1,4 @@
+import {availableTarget} from './combat-targets.ts'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -239,27 +240,32 @@ export function resolveUse(
   const combat = use.combat
   if (use.result || !combat?.remaining.includes(input.target)) throw new Error('This target is no longer pending.')
   const { mode } = input
+  // Keep the primary final value for single-output consumers. Freeze the
+  // individual results in the receipt before any recipient state changes.
+  let primaryFinal = 0
   let summary = mode === 'miss' ? 'No Effect' : 'Resolved at the Table'
   let apply: ((p: PlayState) => PlayState) | undefined
   if (mode === 'apply') {
     if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
+    if(!availableTarget(recipient.sheet,recipient.owner?.id))throw new Error('This target left the encounter.')
     const { results, cap } = previewUse(use, recipient, self, input)
     if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
       throw new Error('Check the FDoS and effect selections.')
     const rows = results.map((r) => r.row)
+    primaryFinal=rows[0]?.fdos??0
     summary = rows
       .map(
         (r) =>
           outputName(r.effect) +
           ' · ' +
-          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')),
+          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')) + ' (' + r.fdos + ' FDoS)',
       )
       .join(', ')
     apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, rows, cap))
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
   const {opposing=0,support=0}=input
   if(![opposing,support].every(n=>Number.isSafeInteger(n)&&n>=0))throw new Error('Invalid recipient adjustments.')
-  const resolved=[...(combat.resolved??[]),{id:input.target,name:recipient?.name??'At the Table',summary,opposing,support,fdos:mode==='apply'?input.fdos:0,mode}]
+  const resolved=[...(combat.resolved??[]),{id:input.target,name:recipient?.name??'At the Table',summary,opposing,support,fdos:primaryFinal,mode}]
   const history = [...combat.history, (recipient ? recipient.name + ' · ' : '') + summary]
   const remaining = combat.remaining.filter((t) => t !== input.target)
   const next = {

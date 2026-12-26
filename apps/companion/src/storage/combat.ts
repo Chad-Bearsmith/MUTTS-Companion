@@ -1,7 +1,6 @@
 import {saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
-import {advanceTurn,nextRound,removeTurn,recheckOrder,initiativeChange,type InitiativeEntry} from '../shared/model'
-import {applyPlayChange} from './characters'
+import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -17,6 +16,7 @@ import { CharacterChangedError } from './characters'
 
 export interface CombatParticipant extends Character {
   initiative?:number;surprise?:boolean;tie?:number
+  pendingInitiative?:boolean
   current?:boolean
   round?: number
   position?:number
@@ -60,7 +60,7 @@ export function addToCombat(source: Character, count: number) {
         const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
+          const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
             sheet, play }
           store.add(copy)
@@ -71,37 +71,74 @@ export function addToCombat(source: Character, count: number) {
   })
 }
 
-export function localOrder(rows:CombatParticipant[],zones:EnvironmentalZone[]=[]){
-  const sorted=[...rows].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id))
+export function localOrder(rows: CombatParticipant[], zones: EnvironmentalZone[] = []) {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }) || a.id.localeCompare(b.id),
+  )
+  const turn = rows.find((a) => a.current)?.id ?? null
   return {
-    round:rows[0]?.round??1,
-    turn:rows.find(a=>a.current)?.id??null,
-    actors:sorted.map((a,i)=>({...a,play:zones.length?zonePlay(a.play,zones,a.position):a.play,
-      initiative:a.initiative??0,tie:a.tie??i,surprise:a.surprise??false})),
+    round: rows[0]?.round ?? 1,
+    turn,
+    actors: sorted.map((a, i) => ({
+      ...a,
+      pendingInitiative: a.pendingInitiative ?? (!turn && a.initiative === undefined),
+      play: zones.length ? zonePlay(a.play, zones, a.position) : a.play,
+      initiative: a.initiative ?? 0,
+      tie: a.tie ?? i,
+      surprise: a.surprise ?? false,
+    })),
   }
 }
 
-function writeTurns(store:IDBObjectStore,rows:CombatParticipant[],order:ReturnType<typeof localOrder>){
-  for(const row of rows){
-    const current=order.turn===row.id
-    if(Boolean(row.current)!==current||row.round!==order.round)
-      store.put({...row,current,round:order.round,revision:row.revision+1})
+function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: ReturnType<typeof localOrder>) {
+  for (const row of rows) {
+    const current = order.turn === row.id
+    const actor = order.actors.find((a) => a.id === row.id)!
+    if (actor.revision !== row.revision || Boolean(row.current) !== current || row.round !== order.round) {
+      const next = {
+        ...row,
+        current,
+        round: order.round,
+        revision: row.revision + 1,
+        updatedAt: new Date().toISOString(),
+      }
+      if (actor.revision !== row.revision) {
+        next.play = zonePlay(actor.play, [])
+        if (!actor.pendingInitiative) {
+          next.initiative = actor.initiative
+          next.tie = actor.tie
+          next.surprise = actor.surprise
+          delete next.pendingInitiative
+        }
+      }
+      store.put(next)
+    }
   }
 }
 
-export function advanceLocal(expected:CombatParticipant[],skip=false) {
-  return transactStores<void>([combatStore,zoneStore], 'readwrite', (tx, done, abort) => {
-    const store=tx.objectStore(combatStore)
-    const request = store.getAll(), zones=tx.objectStore(zoneStore).getAll()
+export function advanceLocal(expected: CombatParticipant[], command: OrderCommand | { type: 'advance' }) {
+  return transactStores<void>([combatStore, zoneStore], 'readwrite', (tx, done, abort) => {
+    const store = tx.objectStore(combatStore)
+    const request = store.getAll(),
+      zones = tx.objectStore(zoneStore).getAll()
     zones.onsuccess = () => {
       const rows: CombatParticipant[] = request.result
-      if(!rows.length||rows.length!==expected.length||rows.some(r=>expected.find(e=>e.id===r.id)?.revision!==r.revision))
+      if (
+        !rows.length ||
+        rows.length !== expected.length ||
+        rows.some((r) => expected.find((e) => e.id === r.id)?.revision !== r.revision)
+      )
         return abort(new CharacterChangedError('The turn changed. Review the tracker.'))
-      const order=localOrder(rows,zones.result)
-      if(skip)nextRound(order)
-      else advanceTurn(order)
-      writeTurns(store,rows,order)
-      done()
+      try {
+        const order = localOrder(rows.map(refreshOfficialRules), zones.result)
+        if (command.type === 'advance') advanceTurn(order)
+        else confirmOrder(order, command)
+        writeTurns(store, rows, order)
+        done()
+      } catch (error) {
+        abort(error instanceof Error ? error : new Error('Review the current Initiative order.'))
+      }
     }
   })
 }
@@ -176,29 +213,4 @@ export function notifyCombat() {
   const channel = new BroadcastChannel('mutts-combat')
   channel.postMessage('changed')
   channel.close()
-}
-
-export function saveInitiative(rows:CombatParticipant[],entries:InitiativeEntry[]){
- return transactStores<void>([combatStore,zoneStore],'readwrite',(tx,done,abort)=>{
-  const store=tx.objectStore(combatStore)
-  const actors=store.getAll(),zones=tx.objectStore(zoneStore).getAll()
-  zones.onsuccess=()=>{
-   try{
-    if(actors.result.length!==entries.length)throw new CharacterChangedError('Review the current Initiative order.')
-    const revised:CombatParticipant[]=[]
-   for(const saved of actors.result as CombatParticipant[]){
-     const entry=entries.find(e=>e.id===saved.id)
-     if(!entry||saved.revision!==rows.find(r=>r.id===saved.id)?.revision)throw new CharacterChangedError('Review the current Initiative order.')
-     const actor=refreshOfficialRules(saved)
-     const change=initiativeChange(actor,entry)
-     const play=change?zonePlay(applyPlayChange(zonePlay(actor.play,zones.result,saved.position),actor.sheet??emptySheet(),change,true),[]):actor.play
-     revised.push({...saved,play,initiative:entry.initiative,surprise:entry.surprise,tie:entry.tie,revision:saved.revision+1,updatedAt:new Date().toISOString()})
-   }
-   const order=localOrder(revised,zones.result)
-   recheckOrder(order)
-   for(const row of revised)store.put({...row,current:order.turn===row.id,round:order.round})
-   done()
-  }catch(e){abort(e instanceof Error?e:new Error('Could not save Initiative.'))}
-  }
- })
 }
