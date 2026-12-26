@@ -42,8 +42,15 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   const ada = page.getByRole('article', { name: 'Ada', exact: true })
   await expect(ada.getByLabel('Damage Value', {exact:true})).toHaveValue('17')
   await expect(ada.getByLabel('Action Points', {exact:true})).toHaveValue('3')
-  await ada.getByLabel('Zone for Ada').selectOption('3')
-  await expect(ada.getByLabel('Zone for Ada')).toHaveValue('3')
+  const zone = ada.getByLabel('Zone for Ada')
+  await zone.selectOption('3')
+  await expect(zone).toHaveValue('3')
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 820 })
+    await expect(zone).toHaveCSS('text-align-last', 'center')
+    await expect(zone).toHaveCSS('appearance', 'none')
+    await ada.screenshot({ path: test.info().outputPath('zone-' + width + '.png') })
+  }
   await button('Add Characters').click()
   await expect(picker.locator('option')).toHaveText(['Zed'])
   await button('Add to Combat').click()

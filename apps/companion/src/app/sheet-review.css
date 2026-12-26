@@ -12,6 +12,16 @@
 .sheet-desk .play-rail .play-stepper button:first-child {grid-column:1}
 .sheet-desk .play-rail .play-stepper button:last-child {grid-column:3}
 .sheet-desk .play-rail .play-stepper input {grid-column:2;text-align:center}
+/* Keep the Zone value centered across the whole control, including the arrow area. */
+.combat-position {position:relative}
+.combat-position select {
+  appearance:none;text-align:center;text-align-last:center;font:400 1rem/1.35 system-ui;font-variant-numeric:tabular-nums;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px
+}
+.combat-position::after {
+  content:'';position:absolute;pointer-events:none;inset-inline-end:7px;bottom:20px;
+  width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
 .active-list {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .active-list a {display:flex;align-items:center;text-decoration:none;color:var(--ink);gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:6px;font:600 12px system-ui;padding:6px;overflow-wrap:anywhere}
 .active-list a:hover {border-color:var(--accent)}

@@ -319,7 +319,15 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await expect(button(player,'Edit Portrait')).toHaveCount(0)
     await expect(button(player,'Cold Ground')).toHaveCount(0)
     await back(player)
-    const zone=player.getByLabel('Zone for Rowan');await zone.selectOption('2');await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10 → 2')
+    const zone=player.getByLabel('Zone for Rowan')
+    await zone.selectOption('2')
+    await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10 → 2')
+    for (const seat of [player, gm]) {
+      const position = seat.getByLabel('Zone for Rowan')
+      await expect(position).toHaveValue('2')
+      await expect(position).toHaveCSS('text-align-last', 'center')
+      await expect(position).toHaveCSS('appearance', 'none')
+    }
     await button(player,'Increase Action Points').click();await expect(player.getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
     await player.getByRole('link',{name:/Rowan/}).click()
     const card=player.locator('.skill-card').filter({has:player.locator('.entry-title',{hasText:'Dispel'})})
