@@ -1,3 +1,4 @@
+import { SheetIcon } from './SheetIcon'
 import { createContext, useContext, useId, useState } from 'react'
 
 export const NumberDraftReset = createContext(0)
@@ -8,6 +9,7 @@ type NumberProps = {
   min?: number
   max?: number
   label: string
+  icon?: string
   shortLabel?: string
   value: number | null
   onChange: (value: number) => void
@@ -18,7 +20,7 @@ export function PlayNumber(props: NumberProps) {
   return <NumberInput key={useContext(NumberDraftReset)} {...props} />
 }
 
-function NumberInput({ label, shortLabel, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: NumberProps) {
+function NumberInput({ label, icon, shortLabel, value, onChange, onClear, onStep, disabled, min = 0, max = Number.MAX_SAFE_INTEGER }: NumberProps) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)
@@ -29,7 +31,7 @@ function NumberInput({ label, shortLabel, value, onChange, onClear, onStep, disa
   }
   return (
     <div className="play-number" data-update-pending={invalid || undefined}>
-      <label className="number-heading" htmlFor={id}>{shortLabel ? <><span className="wide-label">{label}</span><span className="narrow-label">{shortLabel}</span></> : label}</label>
+      <label className="number-heading" htmlFor={id}>{icon && <SheetIcon name={icon}/>}{shortLabel ? <><span className="wide-label">{label}</span><span className="narrow-label">{shortLabel}</span></> : label}</label>
       <div className={onStep ? 'play-stepper' : undefined}>
         {onStep && <button type="button" className="secondary-button" disabled={disabled || (value ?? 0) <= min}
           aria-label={`Decrease ${label}`} onClick={() => step(-1)}>−</button>}

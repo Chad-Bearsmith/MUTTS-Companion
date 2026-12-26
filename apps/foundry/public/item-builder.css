@@ -86,3 +86,14 @@
 dialog.mutts-prompt .builder-change {padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .mutts-actor .item-builder [data-build-warnings] {margin:6px 0;padding:6px 9px;background:var(--soft);border-radius:5px;color:var(--ink)}
 .mutts-actor .item-builder [data-build-warnings] summary {font-weight:700;color:var(--accent);cursor:pointer}
+
+.mutts-actor .item-builder {
+  .builder-picker {border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+  .builder-option details {flex:1;min-width:0;overflow-wrap:anywhere}
+  .builder-option summary {display:flex;gap:7px;align-items:baseline;cursor:pointer}
+  .builder-option summary::before {content:'›';color:var(--muted)}
+  .builder-option details[open] summary::before {transform:rotate(90deg)}
+  .builder-option summary small:last-child {margin-left:auto;text-align:right}
+  .builder-option p {padding:5px 0 0 12px;color:var(--muted)}
+  .builder-option button {align-self:flex-start}
+}

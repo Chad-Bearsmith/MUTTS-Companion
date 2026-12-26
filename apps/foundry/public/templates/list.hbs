@@ -2,8 +2,8 @@
   <div class="heading"><h2>{{name}}{{#unless flaws}} Skills{{/unless}}</h2>
     {{#if assist}}<button type="button" data-assist>Assisting Skill Roll</button>{{/if}}
     {{#if roll}}<button type="button" data-untrained><i data-icon="die"></i>Untrained Skill Roll</button>{{/if}}
+    {{#if groups.length}}<input type="search" aria-label="Search {{name}}" data-search="{{name}}" placeholder="Name or Tag">{{/if}}
   </div>
-  {{#if searchable}}<label class="search">Search {{name}}<input type="search" data-search="{{name}}" placeholder="Skill name or description"></label>{{/if}}
   {{#each groups}}
   <section {{#if title}}class="group"{{/if}}>
     {{#if title}}<div class="group-head"><h3>{{title}}</h3><span class="count">{{entries.length}}</span></div>{{/if}}
@@ -24,13 +24,14 @@
     </span>
   </div>
   <div class="skill-info" data-detail="{{id}}" hidden>
-    {{#if description}}<p>{{description}}</p>{{/if}}
+    <div class="detail-tools">
+          {{#if transfer}}<button type="button" title="Transfer Skill" aria-label="Transfer Skill" data-transfer-skill="{{portableId}}"><i data-icon="transfer"></i></button>{{/if}}
+          <button type="button" class="skill-edit" title="{{../openLabel}}" aria-label="{{../openLabel}}" data-open="{{id}}"><i data-icon="build"></i></button>
+        </div>
+        {{#if description}}<p>{{description}}</p>{{/if}}
     <div class="skill-facts">
       <span><small>Flaw Points</small>{{points}}</span>
       <span><small>Static Magnitude</small>{{value}}</span>
-      <button type="button" class="skill-edit" data-open="{{id}}">
-        <span aria-hidden="true">✎</span>{{../openLabel}}
-      </button>
     </div>
   </div>
 </article>
@@ -46,6 +47,10 @@
         </button>{{else}}<button type="button" class="minor" data-expand="{{id}}">Inspect</button>{{/if}}
       </div>
       <div class="skill-info" data-detail="{{id}}" hidden>
+        <div class="detail-tools">
+          {{#if transfer}}<button type="button" title="Transfer Skill" aria-label="Transfer Skill" data-transfer-skill="{{portableId}}"><i data-icon="transfer"></i></button>{{/if}}
+          <button type="button" class="skill-edit" title="{{../openLabel}}" aria-label="{{../openLabel}}" data-open="{{id}}"><i data-icon="build"></i></button>
+        </div>
         {{#if description}}<p>{{description}}</p>{{/if}}
         <div class="skill-facts">
             <span><small>Build Points</small>{{points}}</span>
@@ -53,8 +58,6 @@
           {{#if passive}}
   <span><small>Remainder BP</small>{{remainder}}</span>
 {{/if}}
-          {{#if transfer}}<button type="button" data-transfer-skill="{{portableId}}"><i data-icon="transfer"></i>Transfer Skill</button>{{/if}}
-          <button type="button" class="skill-edit" data-open="{{id}}"><span aria-hidden="true">✎</span>{{../openLabel}}</button>
         </div>
         {{#if buildNote}}<small>{{buildNote}}</small>{{/if}}
         {{#if modifiers.length}}<dl class="skill-modifiers"><div><dt>Base</dt><dd>{{base}}</dd></div>

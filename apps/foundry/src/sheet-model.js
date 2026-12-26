@@ -80,7 +80,7 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const activation=boons.length?{id:entry.id,count:boons.filter(e=>e.active).length,total:boons.length}:null
   return {id, activation, name:entry.name, subtitle:flaw ? entry.bane?.label ?? fn : fn, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, functionTag:fn, value:(fixed ? base : result.total) ?? '—', independent, flaw, rollable:!fixed && !independent && !spent, inspect,
     points:(flaw ? entry.flawPoints : entry.buildPoints) ?? '—', cost:cost.total ?? '—', unit:flaw ? 'FP' : 'BP',
-    description:entry.description, filter:(entry.name+' '+entry.description).toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
+    description:entry.description, filter:[entry.name,entry.description,fn,...entryTags(entry).map(t=>tagDisplayName(attachmentLabel(t,sheet.skills)))].join(' ').toLowerCase(), facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
     transfer:editable&&!flaw&&!spent&&hasRule(entry,'reward-unique.transferable'),
     passive:fn==='Passive',

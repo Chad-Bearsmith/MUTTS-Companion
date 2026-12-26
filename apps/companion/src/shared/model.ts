@@ -2,7 +2,7 @@ import { activate, activationGroups, type ActivationChoice } from '@mutts/core/l
 import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
-import {declareRemoval,releaseRemoval,removalTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
+import {declareRemoval,releaseRemoval,declaredTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
 import {processTransfer,type Ticket,type TransferCommand} from './transfers.ts'
 import { lostRewards } from '@mutts/core/library/rewards'
@@ -55,7 +55,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -254,8 +254,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id))
         if(cmd.assistedRemove && prepared.combat && prepared.combat.total!==null){
           const self=actor.id+(cmd.owner?'/'+cmd.owner:'')
-          const adjusted=removalTotal(total,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred)
+          const adjusted=declaredTotal(total,printed,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred,cmd.difficulty,cmd.otherTarget)
           prepared.combat.total+= (adjusted??0)-(total??0)
+          if (!Number.isSafeInteger(prepared.combat.total)) throw new Error('Invalid Skill Total.')
         }
       }
       const skill=prepared?.skill??printed

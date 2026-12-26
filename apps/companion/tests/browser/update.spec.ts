@@ -75,8 +75,8 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await editor.goto(savedUrl)
     await editor.getByRole('link', { name: 'Build', exact: true }).click()
     const healthPoints = editor.getByRole('group', { name: 'Health', exact: true }).getByRole('spinbutton', { name: 'Build Points', exact: true })
-    await editor.getByRole('button', { name: 'Add Skill', exact: true }).click()
     await healthPoints.fill('18')
+    await editor.getByRole('button', { name: 'Add Skill', exact: true }).click()
 
     const oldWorker = context.serviceWorkers()[0]
     updated = true
@@ -91,12 +91,13 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await expect(page).toHaveURL(savedUrl)
     await expect(page.getByLabel('Damage Value', { exact: true })).toHaveValue('1')
     await expect(editor.locator('html')).not.toHaveAttribute('data-test-shell', 'updated')
-    await expect(healthPoints).toHaveValue('18')
+    await expect(editor.getByRole('dialog')).toBeVisible()
     await oldPlayTab.getByRole('link', { name: 'Build', exact: true }).click()
     await waitForBuildSave(oldPlayTab)
     await oldPlayTab.close()
 
     await editor.getByLabel('Skill Name', { exact: true }).fill('Scout')
+    await editor.getByRole('button', {name:'Save Changes',exact:true}).click()
     await expect(editor.getByRole('heading', { name: 'Ilex', exact: true })).toBeVisible()
     await expect(editor.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')

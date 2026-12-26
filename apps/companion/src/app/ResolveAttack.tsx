@@ -1,3 +1,4 @@
+import { RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
 import { useState } from 'react'
 import type { PaidSkillUse } from '@mutts/core/domain/play'
 import { previewUse, outputName } from '../library/fdos'
@@ -28,7 +29,8 @@ export function ResolveAttack({
   const [selected, select] = useState('')
   const [fields, bind] = useState<Record<string, Record<string, string>>>({})
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
-  const raw = drafts[key] ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
+  const initial = drafts.base ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
+  const raw = adjustedDos(initial, drafts, key)
   const count = use.remaining.length + use.history.length
   const target = candidates.find((c) => c.key === key)
   const bindings = fields[key] ?? {}
@@ -95,29 +97,31 @@ export function ResolveAttack({
               type="number"
               step="1"
               placeholder="0"
-              value={raw}
-              onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
+              value={initial}
+              onChange={(e) => setDrafts({ ...drafts, base: e.target.value })}
             />
           </label>
+          <RecipientAdjustments ids={use.remaining} candidates={candidates} drafts={drafts} setDrafts={setDrafts}/>
           {results.length > 0 && (
             <div className="fdos-outcomes" aria-live="polite">
               {results.map(({ row, field, choices }) => {
                 const { effect, modifiers, value, fdos, magnitudeLines, failed } = row
                 const damage = effect.kind === 'Damage'
+                const recover = effect.kind === 'Recover'
                 return (
                   <div className="fdos-outcome" key={effect.id}>
                     <div className="fdos-title">
                       <strong>
-                        {outputName(effect)} {effect.kind}
+                        {outputName(effect)} {!recover && effect.kind}
                       </strong>
-                      <b>{failed ? 'Failed' : damage ? value + ' Damage' : 'Magnitude ' + value}</b>
+                      <b>{failed ? 'Failed' : recover ? value + ' Damage restored' : damage ? value + ' Damage' : 'Magnitude ' + value}</b>
                     </div>
                     <small>
                       {raw} FDoS{modifiers.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} → {fdos}{' '}
                       FDoS
                     </small>
                     {!failed &&
-                      (!damage ? (
+                      (recover ? <small>{effect.locked ? 'Damage is locked' : 'Damage Value '+state!.damage+' → '+(state!.damage-value)}</small> : !damage ? (
                         <small>
                           Round up({fdos} ÷ 5)
                           {magnitudeLines.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} = {value}

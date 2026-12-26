@@ -1,7 +1,7 @@
 import { waitForBuildSave } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
-test('a rule lookup preserves an Expertise draft and saving returns to the originating row', async ({ page }) => {
+test('cancelling discards an Expertise draft and saving returns to the originating row', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Character Name', { exact: true }).fill('Keeper')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -9,6 +9,7 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await expect(page).toHaveTitle('MUTTS Companion')
   await page.getByLabel('Skill Name', { exact: true }).fill('Survey')
   await page.getByRole('combobox', { name: 'Function', exact: true }).selectOption('Expertise')
+  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
   await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Expertise', exact: true }).click()
   const row = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: 'Survey' }) }).first()
@@ -16,20 +17,13 @@ test('a rule lookup preserves an Expertise draft and saving returns to the origi
   await row.getByRole('link', { name: 'Edit Skill' }).click()
   const name = page.getByLabel('Skill Name', { exact: true })
   await name.fill('Navigation')
-  await expect(page.locator('.sheet-footer').getByRole('button', { name: 'Delete' })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await page.getByRole('link', { name: 'Rulebook', exact: true }).click()
-  await expect(page.getByRole('main', { name: 'Rulebook' })).toBeVisible()
-  await expect(page).toHaveTitle('MUTTS Companion')
-  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
-  await expect(name).toHaveValue('Navigation')
-  await expect(name).toBeFocused()
-  const addTag = page.getByRole('button', { name: 'Add Tag', exact: true })
-  await addTag.focus()
-  await page.getByRole('link', { name: 'Reference', exact: true }).click()
-  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
-  await expect(addTag).toBeFocused()
-  await page.locator('.build-savebar').getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button',{name:'Cancel Changes'}).click()
+  await row.getByRole('link',{name:'Edit Skill'}).click()
+  await expect(name).toHaveValue('Survey')
+  await name.fill('Navigation')
+  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+
   await expect(page.getByRole('link', { name: 'Expertise', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'Edit Skill' })).toBeVisible()
   await expect(page.locator('details[open] > summary').filter({ hasText: 'Navigation' })).toBeFocused()
@@ -57,7 +51,7 @@ test('bookmarked identity editors redirect to Build and flush edits on navigatio
   await expect(name).toHaveValue('Scout notes')
 })
 
-test('Skill and Flaw editors autosave offline and return to their cards', async ({ page, context }) => {
+test('Skill and Flaw editors save offline and return to their cards', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
@@ -65,9 +59,11 @@ test('Skill and Flaw editors autosave offline and return to their cards', async 
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('button', { name: 'Add Skill', exact: true }).click()
   await page.getByLabel('Skill Name', { exact: true }).fill('Survey')
+  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   await page.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   await page.getByLabel('Flaw Name', { exact: true }).fill('Sluggish')
+  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
   await waitForBuildSave(page)
 
   for (const [tab, kind, name] of [['Combat', 'Skill', 'Survey'], ['Flaws', 'Flaw', 'Sluggish']]) {
@@ -77,7 +73,7 @@ test('Skill and Flaw editors autosave offline and return to their cards', async 
     await card.click()
     const edit = page.getByRole('link', { name: 'Edit ' + kind + ' · ' + name, exact: true })
     await edit.click()
-    const done = page.locator('.build-savebar').getByRole('button', { name: 'Done', exact: true })
+    const done = page.locator('.build-savebar').getByRole('button', { name: 'Save Changes', exact: true })
     await done.click()
     await expect(page).toHaveURL(origin)
     await expect(card).toBeFocused()
@@ -85,7 +81,7 @@ test('Skill and Flaw editors autosave offline and return to their cards', async 
     const field = page.getByLabel(kind + ' Name', { exact: true })
     await field.fill('')
     await done.click()
-    await expect(page.getByRole('alert')).toContainText('required fields')
+  await expect(field).toHaveJSProperty("validationMessage", "Please fill out this field.")
     await expect(field).toHaveValue('')
     await field.fill(name + ' II')
     await done.click()

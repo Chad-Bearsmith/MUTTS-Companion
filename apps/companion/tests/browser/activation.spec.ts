@@ -30,6 +30,7 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
   await expect(page.getByLabel('Action Points',{exact:true})).toHaveValue('1')
   await link('Effects').click()
   const source=page.locator('.condition-card').filter({hasText:'Battle Trance'}).first()
+  await page.locator('.source-group').filter({has:source}).locator('summary').first().click()
   await source.locator('summary').click()
   await source.getByRole('checkbox').first().click()
   await button('Inactivate').click()

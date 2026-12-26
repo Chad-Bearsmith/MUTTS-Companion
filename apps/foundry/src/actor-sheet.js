@@ -6,7 +6,7 @@ import { IdentityEditor } from './identity.js'
 import { downtimeDialog } from './downtime.js'
 import { actorBuild, bindBuild } from './build-tab.js'
 import { applyResource, conditionControls, recover } from './play.js'
-import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
+import { sheetScroller, positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
@@ -27,7 +27,6 @@ export function actorSheetClass(exportFile) {
     expanded = new Set()
     effectsScroll = 0
     queries = new Map()
-    showSummary = false
     identityEditor = new IdentityEditor(this)
 
     _initializeApplicationOptions(options) {
@@ -72,10 +71,8 @@ export function actorSheetClass(exportFile) {
       }})
       const find = selector => root.querySelector(selector)
       const pane = find('.mutts-pane')
-      const scroll = this.element?.querySelector('.mutts-pane')?.scrollTop ?? 0
+      const scroll = sheetScroller(this.element?.querySelector('.mutts-pane'))?.scrollTop ?? 0
       const sync = () => {
-        root.querySelector('aside').classList.toggle('open',this.showSummary)
-        root.querySelector('[data-summary]').setAttribute('aria-expanded',String(this.showSummary))
         for (const panel of pane.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== this.page
         for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
         for (const panel of pane.querySelectorAll('[data-panel]')) syncList(panel,this.expanded,this.queries.get(panel.dataset.panel) ?? '')
@@ -93,19 +90,17 @@ export function actorSheetClass(exportFile) {
         const data = control.dataset
         try {
           if (data.page || data.jump) {
-            if(this.page==='Effects')this.effectsScroll=pane.scrollTop
+            if(this.page==='Effects')this.effectsScroll=sheetScroller(pane).scrollTop
             this.page = data.page ?? data.jump
-            if (data.jump) this.showSummary = false
             sync()
             if(this.page==='Effects')positionEffectsPane(pane,data.effectSource,this.effectsScroll)
-            else pane.scrollTop=0
+            else sheetScroller(pane).scrollTop=0
           }
           if (data.expand) {
             if (this.expanded.has(data.expand)) this.expanded.delete(data.expand)
             else this.expanded.add(data.expand)
             sync()
           }
-          if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
           if (data.downtime && this.isEditable) downtimeDialog(actor,data.downtime)
           if ('recover' in data) await recover(actor)
           if (data.place) await placeAtViewCenter(actor.items.get(data.place))

@@ -144,3 +144,53 @@ dialog.mutts-downtime {border-top:3px solid var(--accent)}
   flex:none;
   white-space:nowrap;
 }
+
+.mutts-desk .skill-info {display:flow-root}
+.mutts-desk .detail-tools {display:flex;float:right;gap:5px;margin:0 0 4px 14px}
+.mutts-desk .detail-tools button {padding:4px;width:30px;height:28px;color:var(--accent)}
+.mutts-desk .heading h2 {margin-right:auto}
+.mutts-desk .heading [data-search] {width:168px;max-width:100%;margin:0}
+.mutts-desk .group:not(:has(.skill:not([hidden]))) {display:none}
+.mutts-desk .heading{flex-wrap:wrap}
+@container (max-width:660px){
+ .mutts-desk .spread{display:block;overflow:auto;scrollbar-width:thin}
+ .mutts-desk .spread aside{max-height:none;overflow:visible;position:static}
+ .mutts-desk .spread .mutts-pane{overflow:visible;scrollbar-gutter:auto}
+ .mutts-desk aside .rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(28%,1fr));gap:8px;padding:11px 12px}
+ .mutts-desk aside .rail>h2{display:none}
+ .mutts-desk aside .rail .meter{min-width:0;margin:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-start;gap:4px}
+ .mutts-desk aside .rail .meter h3{font-size:12px;gap:6px}
+ .mutts-desk aside .rail .meter h3 svg{color:#cfb9a7;width:14px}
+ .mutts-desk .rail .meter .count-line{justify-content:space-between;margin:0;gap:3px}
+ .mutts-desk .rail .meter .count-line button{width:27px;height:27px}
+ .mutts-desk .meter:not(.wealth) .typed-resource input{width:3.75ch;min-width:0;text-align:center;border:0;font-size:25px}
+ .mutts-desk .rail .meter small{margin-top:0;font-size:11px}
+ .mutts-desk .rail .meter .track{height:3px}
+ .mutts-desk aside .rail .conditions{grid-column:1/-1;padding:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:none}
+ .mutts-desk .rail .conditions h2{font:600 12px system-ui!important;letter-spacing:0;margin:0 6px 0 0;color:var(--muted)}
+ .mutts-desk .conditions .condition-link{border:1px solid var(--line);background:var(--card);border-radius:6px;gap:6px;width:auto;padding:4px 8px 4px 5px;font-size:12px}
+ .mutts-desk .conditions .condition-link small{display:none}
+ .mutts-desk .conditions .condition-link .emblem{width:21px;height:21px;border-radius:5px}
+ .mutts-desk .condition-link .emblem svg{width:14px}
+ .mutts-desk .conditions .condition-link strong{font-size:14px;font-weight:700;color:var(--accent)}
+ .mutts-desk .conditions .condition-link.boon strong{color:var(--green)}
+ .mutts-desk .conditions .condition-link:hover{border-color:var(--accent)}
+}
+@container (max-width:500px){
+ .mutts-desk aside .rail .meter{padding:6px}
+ .mutts-desk aside .rail .meter h3 svg{width:12px;height:12px;flex:none}
+ .mutts-desk aside .rail .meter h3{font-size:11px}
+ .mutts-desk aside .rail{gap:4px;padding:7px}
+ .mutts-desk .rail .meter .count-line button{width:22px;flex:none}
+ .mutts-desk .meter .typed-resource input{font-size:20px}
+ .mutts-desk .rail .meter small{font-size:10px}
+ .mutts-desk .rail .conditions h2{flex-basis:100%;margin:4px 0 0}
+ .mutts-desk .heading h2{width:100%}
+ .mutts-desk .heading{justify-content:flex-start}
+}
+
+@container (max-width:600px) {
+ .mutts-desk aside .rail:has(.wealth){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mutts-desk aside .rail .meter.wealth{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+ .mutts-desk .rail .wealth h3{margin:0}
+}

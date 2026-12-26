@@ -1,5 +1,4 @@
 <aside aria-label="Persistent resources">
-  <button type="button" data-summary class="rail-toggle" aria-expanded="false">{{summary}} ▾</button>
   <div class="rail"><h2>Resources</h2>
     {{#each resources}}<section class="meter {{key}}" {{#if parentAP}}data-parent-ap-meter="{{signature}}"{{/if}}><h3><i data-icon="{{icon}}"></i>{{name}}</h3>
       <div class="count-line stepper">{{#if ../editable}}

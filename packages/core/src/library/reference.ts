@@ -185,6 +185,16 @@ export function referenceSearchTerms(query: string) {
   return query.toLowerCase().replaceAll('[', ' ').replaceAll(']', ' ').trim().split(/\s+/).filter(Boolean)
 }
 
+export function rankedMatches<T extends { label: string }>(entries: T[], query: string) {
+  const term = referenceSearchTerms(query).join(' ')
+  const rank = (entry: T) => {
+    const label = entry.label.toLowerCase()
+    return label === term ? 0 : label.startsWith(term) ? 1 : label.includes(term) ? 2 : 3
+  }
+  const names = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+  return [...entries].sort((a, b) => rank(a) - rank(b) || names.compare(a.label, b.label))
+}
+
 export function findTags<T extends ReferenceTag>(
   tags: readonly T[],
   query: string,

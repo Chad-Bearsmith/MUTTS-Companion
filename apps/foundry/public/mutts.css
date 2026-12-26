@@ -173,8 +173,6 @@ dialog.mutts-prompt .universal-choice input[type=radio] {
   min-height:0;width:16px;height:16px;padding:0;margin:0;font-size:16px;
 }
 
-.mutts-desk .skill-facts [data-transfer-skill]{margin-left:auto;padding:3px 9px}
-.mutts-desk .skill-facts [data-transfer-skill]+.skill-edit{margin-left:9px}
 dialog.mutts-prompt.reward-dialog{width:min(435px,95vw)}
 .mutts-prompt .reward-bundle{padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:7px}
 .mutts-prompt .reward-bundle>div,.mutts-prompt .reward-label{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}

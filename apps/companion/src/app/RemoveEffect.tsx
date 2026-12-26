@@ -9,7 +9,11 @@ import { reduceSources, removalReceipt } from '../library/removal'
 import type { EnvironmentalZone } from '../library/environment'
 import { replaceUse } from '../library/skill-use'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
+import { RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
+
 export function RemoveEffect({
+  drafts,
+  setDrafts,
   use,
   people,
   zones,
@@ -23,6 +27,8 @@ export function RemoveEffect({
   onLater,
   busy,
 }: {
+  drafts:Record<string,string>
+  setDrafts:(next:Record<string,string>)=>void
   use: PaidSkillUse
   people: Recipient[]
   zones: EnvironmentalZone[]
@@ -43,7 +49,7 @@ export function RemoveEffect({
     [dos, setDos] = useState('')
   const [targets, setTargets] = useState<string[]>(use.range === 'self' ? [self] : [])
   const [picks, setPicks] = useState<Picks>([])
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
+
   const actors = people.map((p) => p.sheet)
   const delay = rule.delay
   const [choosing, setChoosing] = useState(false)
@@ -250,6 +256,9 @@ export function RemoveEffect({
             ✓ {line}
           </small>
         ))}
+        <label>FDoS<input type="number" step="1" value={drafts.base??''} aria-label="Final DoS"
+          onChange={e=>setDrafts({...drafts,base:e.target.value})}/></label>
+        <RecipientAdjustments ids={rule.targets} candidates={options} drafts={drafts} setDrafts={setDrafts}/>
         {rule.targets.map((t) => {
           const rows = rule.pending!.filter((s) => s.target === t)
           if (!rows.length) return null
@@ -262,7 +271,7 @@ export function RemoveEffect({
               </div>
               {rows.map((r) => {
                 const id = JSON.stringify([t, r.group])
-                const value = drafts[id] ?? ''
+                const value = adjustedDos(drafts.base??'',drafts,t)
                 const result = proposal(t, r.group, value, true)
                 const fail = result.valid && result.fdos < 0
                 return (
@@ -278,13 +287,7 @@ export function RemoveEffect({
                       </strong>
                     </div>
                     <div>
-                      <span>Final DoS</span>
-                      <input
-                        type="number"
-                        aria-label={'Final DoS for ' + r.name + ' · ' + label}
-                        value={value}
-                        onChange={(e) => setDrafts({ ...drafts, [id]: e.target.value })}
-                      />
+                      <span>Final DoS {value || '—'}</span>
                       <button
                         className="primary-button"
                         disabled={!result.valid || busy}

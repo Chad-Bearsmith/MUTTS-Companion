@@ -78,7 +78,7 @@ export function SaveEntry({entry,skills=[]}: {entry: BuildEntry;skills?: Skill[]
   const [saved,setSaved] = useState<BuildEntry>()
   if (!library) return null
   return <div className="inline-actions">
-    <ActionButton icon="Library" showLabel label="Save to Library" onClick={()=>setOpen(true)} />
+    <ActionButton icon="Library" label="Save to Library" onClick={()=>setOpen(true)} />
     {saved===entry && <small role="status">Copy Saved</small>}
     {open && <ItemReview entries={[entry,...attachedEntries(entry,skills)]} owner={entry.name} close={()=>setOpen(false)}
       saveCopy={async chosen=>{

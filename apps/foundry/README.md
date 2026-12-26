@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Sheet controls in 0.15.192
+
+Search Skills and Flaws by name or Tag. Expand a card to find Edit and, when eligible, Transfer Skill at the right of the description. In either editor the books icon saves a copy to the library. Selected Tags remain visible when Tag Selection opens, and both lists start collapsed. Search ranks exact names ahead of mentions in rules.
+
+At narrow widths, Resources and Active Effects stay visible above the current tab’s contents. Selecting an effect scrolls to the corresponding group without opening it.
+
 ## Transfer Skill
 
 Expand an owned [Transferable] Skill and choose **Transfer Skill**. Review attached Skills, counters and recipient. During combat, check the Combat Zone at the table and choose who pays 1 AP. You can transfer directly between entities you own. For another player's token, the active GM routes a request to an online owner or reviews it personally when no owner is connected. The request can be withdrawn or declined. Requests expire after two minutes and do not survive a GM reconnect.
@@ -12,7 +18,7 @@ Use **Import Skills & Flaws** on **Build** beside **Add Skill** or **Add Flaw**.
 
 Choose a MUTTS JSON file or a UTF-8 TXT list. For TXT, enter one Skill or Flaw per line and indent subordinate entries beneath their Independent. Use **Edit Text** to correct the source and **Update Preview** to recalculate. Choose a definition for each ambiguous Tag on selected entries. [See examples](../../docs/SPECIFICATION.md#txt-imports).
 
-Use **Import Sheets & Library** in either directory for a mixed JSON file or **Import TXT Sheets** for a TXT list. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save as Item** creates a separate world copy if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
+Use **Import Sheets & Library** in either directory for a mixed JSON file or **Import TXT Sheets** for a TXT list. Right-click a world Item and choose **Export MUTTS Item** for Companion. In an embedded editor, **Save to Library** creates a separate world Item if you have Item creation permission. Drag a world Item to an editable sheet to review a copy. Foundry’s own Export Data and Import Data actions are unchanged.
 
 ## Remove Selections
 

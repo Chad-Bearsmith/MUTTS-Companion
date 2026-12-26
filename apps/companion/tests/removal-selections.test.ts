@@ -130,3 +130,25 @@ test('A late choice cannot remove a penalty from the original roll', async () =>
   assert.equal(removalTotal(...args, [actor.id], [pay.picks[1]], false), 75)
   assert.equal(removalTotal(...args, [], [], true), 59)
 })
+
+// SRD Effect Tags → Recover, Remove Bane and Unique Tags → Multiremoval.
+test('Recover and Multiremoval keep the same recipient and payment through the final resolution', () => {
+  const { room, actor, pay, resolve, use } = encounter(['effect.recover', 'unique.multiremoval'])
+  actor.play.root.damage = 30
+  applyCommand(room, 'gm', { ...pay, difficulty: -5 })
+  assert.equal(use().combat?.recovery, 'recover')
+  assert.equal(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet), true)
+  const recovery = {
+    type: 'combat-resolve' as const, id: actor.id, skill: pay.skill,
+    input: {mode:'apply' as const, target: actor.id, bindings:{}, fdos:23},
+  }
+  assert.throws(() => applyCommand(room, 'gm', recovery))
+  applyCommand(room, 'gm', resolve)
+  applyCommand(room, 'gm', { ...resolve, ...pay.picks[1] })
+  assert.equal(use().result, undefined)
+  applyCommand(room, 'gm', recovery)
+  assert.equal(actor.play.root.damage, 7)
+  assert.equal(actor.play.root.ap, 4)
+  assert.match(use().result!.detail!, /Blind.*Fatigue.*Recover/)
+  assert.throws(() => applyCommand(room, 'gm', recovery))
+})

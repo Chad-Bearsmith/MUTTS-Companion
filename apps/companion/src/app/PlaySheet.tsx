@@ -1,3 +1,5 @@
+import { conditionGroups } from '../library/condition-groups'
+import { ActionButton } from './ActionButton'
 import '../activation.css'
 import { activationDialog, type ActivationReceipt } from '../activation-dialog'
 import { activate, activationGroups, activationCost, type ActivationChoice } from '@mutts/core/library/activation'
@@ -8,7 +10,7 @@ import { TransferSkill } from './TransferSkill'
 import type { Transfer } from '../library/transfer'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
-import { SkillUse } from './SkillUse'
+import { SkillUse, UseReceipt } from './SkillUse'
 import type { ChangePlay } from '../storage/characters'
 import { SheetIcon } from './SheetIcon'
 import { IdentityEditor } from './IdentityEditor'
@@ -41,7 +43,8 @@ import { CharacterChangedError } from '../storage/characters'
 import { alphabetical } from './alphabetical'
 import { displayedTotal, flawLabel, orderedTags, skillLabel, tagLabel } from './sheet-display'
 
-function PlayEntryCard({ activation, entry, label, condition, tags, stat, statLabel, mark, openHref, children }: {
+function PlayEntryCard({ action, activation, entry, label, condition, tags, stat, statLabel, mark, openHref, children }: {
+  action?: ReactNode
   activation?: ReactNode
   entry: Skill | Flaw
   label: string
@@ -54,7 +57,7 @@ function PlayEntryCard({ activation, entry, label, condition, tags, stat, statLa
   children: ReactNode
 }) {
   const conditionId = condition ? 'condition-' + entry.id : undefined
-  return <div className={`skill-heading skill-heading-card${openHref ? ' has-open-link' : ''}`}>
+  return <div className={`skill-heading skill-heading-card${action ? ' playable' : ''}${openHref ? ' has-open-link' : ''}`}>
     {mark}
     <details className="sheet-item" id={'play-entry-' + entry.id}>
       <summary aria-describedby={conditionId} aria-label={label}>
@@ -62,15 +65,15 @@ function PlayEntryCard({ activation, entry, label, condition, tags, stat, statLa
           <span>{entry.name}</span>
           {condition && <small className="passive-condition" id={conditionId}>{condition}</small>}
           <span className="tag-chips">
-            <small className="function-tag">[{'function' in entry ? entry.function : 'Flaw'}]</small>
-            {tags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
+            <small className="function-tag">{'function' in entry ? entry.function : 'Flaw'}</small>
+            {tags.map(tag => <small key={tag.id}>{tagLabel(tag).slice(1,-1)}</small>)}
           </span>
         </span>
         <span className="entry-stat">{stat ?? '—'}<small>{statLabel}</small></span>
       </summary>
       <div className="compact-skill-body">{children}</div>
     </details>
-    {activation}
+    {action}{activation}
     {openHref && <a
   className="secondary-button action-link independent-open"
   href={openHref}
@@ -146,11 +149,13 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
       </div>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
     }} defaults={(draw) => <>
-      <div className="skill-fact-line">{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
       {draw('description')}
+      <div className="skill-fact-line">{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
     </>} />
   </div>
 }
+
+let pendingJump: {path?:string; jump:()=>void} | undefined
 
 export function PlaySheet({ onActivation, transfer, character, independent, onChange, path, screen, children, onIdentity, heading, onEndScene, beforeReview, temporary = false, enemyAction }: {
   path?: string
@@ -169,6 +174,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   onChange: ChangePlay
 }) {
   const sectionId = useId()
+  const [search,setSearch]=useState({tab:'',text:''})
   const [moving,setMoving]=useState<Skill>()
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -257,18 +263,29 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
 
   const tabs = ['Combat', 'Expertise', ...(!independent ? ['Independent'] : []), 'Flaws', 'Effects', ...(temporary ? [] : ['Build'])]
   const tab = tabs.find(label => label.toLowerCase() === (screen === 'independents' ? 'independent' : screen)) ?? tabs[0]
+  useEffect(()=>{
+    if(tab==='Effects' && pendingJump?.path===path && pendingJump) {
+      const {jump}=pendingJump
+      pendingJump=undefined
+      requestAnimationFrame(jump)
+    }
+  },[tab,path])
+  const query=search.tab===tab?search.text:''
+  const matches=(entry: Skill|Flaw) => [entry.name,entry.description,'function' in entry?entry.function:'Flaw',
+    ...entry.tags.map(tagLabel),'bane' in entry && entry.bane?tagLabel(entry.bane):''].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const activeGroups=conditionGroups(state.effects).filter(g=>g.entries.some(isEffectActive))
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' ? sheetKind + ' ' + tab : tab
   const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
-      const roster = skills.filter(contains).filter(skill => !path ||
+      const roster = skills.filter(contains).filter(matches).filter(skill => !path ||
         (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
       return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
         {fields}
-        {!roster.length && <p className="sheet-note">{temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
+        {!roster.length && <p className="sheet-note">{query ? 'No matches.' : temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
         {skillFunctions.map((kind) => {
           const group = roster.filter((skill) => skill.function === kind)
           if (!group.length) return null
@@ -300,7 +317,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 })
                 return (
                   <div className="skill-card" key={skill.id}>
-                    <PlayEntryCard activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
+                    <PlayEntryCard action={(!enemy || temporary) && ['Action','Reaction','Expertise'].includes(skill.function) ?
+                      <SkillUse inTracker={temporary} total={shown} play={play} owner={independent} skill={skill} character={character} onChange={onChange}/> : null} activation={control(skill.id)} entry={skill} tags={tags.map(t=>attachmentLabel(t,playable))} condition={condition}
                       label={skillLabel(skill, tags, total, values.magnitude, summaryFields?.(skill.id))}
                       stat={skill.function === 'Passive' ? values.magnitude : shown}
                       statLabel={skill.function === 'Passive' ? 'Static Mag.' : skill.function === 'Independent' ? 'Health' : 'Skill Total'}
@@ -308,12 +326,13 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   ? `${path ?? '#/character/' + character.id}/independent/${skill.id}`
   : undefined}
                       mark={!enemy && <ImprovementMark skill={skill} state={parentOwned ? play.root : state} edit={parentOwned ? editParent : edit} blocked={blocked} />}>
-                      <SkillUse inTracker={temporary} total={shown} enabled={!enemy || temporary} play={play} owner={independent} editLink={(transferable||path&&!temporary)&&<>
-                        {transferable &&
-                          <button type="button" className="secondary-button" onClick={()=>setMoving(skill)}><SheetIcon name="Transfer"/> Transfer Skill</button>}
-                        {path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>}</>} skill={skill} character={character} onChange={onChange} />
-                      {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
+                      <div className="skill-use-tools">
+                        {transferable && <ActionButton icon="Transfer" label="Transfer Skill" onClick={()=>setMoving(skill)}/>}
+                        {path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>}
+                      </div>
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
+                      {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
+                      <UseReceipt use={state.skillUses?.find(item=>item.id===skill.id)}/>
                       <div className="sheet-fields skill-actions">
                         {entryFields(skill.id)}
                         {!cost.result && (values.total !== null || values.magnitude !== null) &&
@@ -330,11 +349,11 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
       </section>
     },
     flaws: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
-      const roster = flaws.filter(contains)
+      const roster = flaws.filter(contains).filter(matches)
       return <section className="sheet-fields standard-skills" aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
         {fields}
-        {!roster.length && <p className="sheet-note">{temporary ? 'No Flaws on this sheet.' : 'Add Flaws in Build.'}</p>}
+        {!roster.length && <p className="sheet-note">{query ? 'No matches.' : temporary ? 'No Flaws on this sheet.' : 'Add Flaws in Build.'}</p>}
         {alphabetical(roster, ({ name }) => name).map((flaw) => {
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw)
@@ -354,9 +373,9 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                   description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
                   tags: () => !flaw.bane && <p>No Bane Tag entered.</p>,
                 }} defaults={(draw) => <>
-                  <div className="skill-fact-line">{draw('points')}{draw('magnitude')}</div>
+                  {draw('description')}<div className="skill-fact-line">{draw('points')}{draw('magnitude')}</div>
                   {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
-                  {draw('description')}{draw('tags')}
+                  {draw('tags')}
                 </>} />
               </div>
               {entryFields(flaw.id)}
@@ -391,7 +410,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
         pools={independent ? independentPools(coreReference,independent) : {own:true,parent:false}} />,
       wealth: (nativeFields) => showWealth && <section className="panel sheet-fields play-wealth" aria-label="Wealth">
         <NativeFields section="wealth" mode="play" settings={nativeFields} views={{
-          wealth: (label) => <PlayNumber label={label ?? 'Wealth'} value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
+          wealth: (label) => <PlayNumber icon="Wealth" label={label ?? 'Wealth'} value={play.wealth ?? 0} onChange={(wealth) => save((current) => ({ ...current, wealth }))}
             onStep={(delta) => save((current) => ({ ...current, wealth: stepValue(current.wealth ?? 0, delta) }))} />,
         }} />
       </section>,
@@ -409,8 +428,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
         independent ? 'Independent Skill' : sheetKind} value={{name: independent?.name ?? character.name, art, description}}
         titleRef={titleRef} update={onIdentity}>
         {independent && <span className="tag-chips">
-  <small className="function-tag">[Independent]</small>
-  {independentTags.map(tag => <small key={tag.id}>{tagLabel(tag)}</small>)}
+  <small className="function-tag">Independent</small>
+  {independentTags.map(tag => <small key={tag.id}>{tagLabel(tag).slice(1,-1)}</small>)}
 </span>}
         {!independent && <>
           <p>{enemy
@@ -431,15 +450,31 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
       {receipt.payment && <div className="paid">✓ {receipt.payment}</div>}
     </aside>}
     {error && <p className="notice" role="alert">{error}</p>}
-    {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2 className="visually-hidden">Resources</h2>{draw(['trackers', 'wealth'])}</section>}
     <nav className="sheet-tabs" aria-label="Sheet sections" data-independent={Boolean(independent) || undefined}>{tabs.map((label, index) =>
       <a key={label} href={index ? path + '/' + (label === 'Independent' ? 'independents' : label.toLowerCase()) : path} aria-current={tab === label ? 'page' : undefined}><SheetIcon name={label} />{label}</a>)}</nav>
-    <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2></header>
+    <div className="sheet-spread" data-rail={!enemy || temporary || activeGroups.length>0}>
+    <div className="sheet-main sheet-fields">
+    <header className="sheet-section-head"><h2 id={sectionId}>{heading ?? sectionTitle}</h2>
+      {['Combat','Expertise','Independent','Flaws'].includes(tab) && <input type="search" aria-label={'Search '+sectionTitle}
+        placeholder="Name or Tag" value={query} onChange={e=>setSearch({tab,text:e.target.value})}/>}
+    </header>
     {children ?? draw(visible)}
     {tab === 'Effects' && <>
       <ContextualTotal skill={healthSkill} base={healthBase} state={state} label="Health modifier context" />
       {!independent && <ContextualTotal skill={staminaSkill} base={enemy && state.defeated ? null : staminaBase}
         state={state} label="Stamina modifier context" />}
     </>}
+    </div>
+    {(!enemy || temporary || activeGroups.length>0) && <aside className="play-rail">
+      {(!enemy || temporary) && <section className="resource-strip" aria-label="Resources"><h2>Resources</h2>{draw(['trackers', 'wealth'])}</section>}
+      {activeGroups.length>0 && <section className="active-list"><h2>Active Effects</h2>
+        {activeGroups.map(g=><a key={g.key} href={path+'/effects'} onClick={e=>{
+          const jump=()=>document.getElementById('effect-'+g.entries[0].id)?.scrollIntoView({block:'center'})
+          if(tab==='Effects'){e.preventDefault();jump()}
+          else pendingJump={path,jump}
+        }}><SheetIcon name={g.entries[0].kind}/><span>{g.name}<small>{g.entries[0].kind} · {g.entries.filter(isEffectActive).length} active</small></span><strong>{g.magnitude}</strong></a>)}
+      </section>}
+    </aside>}
+    </div>
   </section>
 }

@@ -204,7 +204,7 @@ test('an older backup restores its sheets offline without installing its bundled
   await page.getByRole('link', { name: record.name, exact: true }).click()
   await page.getByRole('link', { name: 'Expertise', exact: true }).click()
   await page.locator('.skill-card .sheet-item > summary').click()
-  await expect(page.locator('.tag-chips').getByText('[Field notes]', { exact: true })).toBeVisible()
+  await expect(page.locator('.tag-chips').getByText('Field notes', { exact: true })).toBeVisible()
   await expect(page.getByText('A saved rule.', { exact: true })).toHaveCount(0)
   const exported = await download(page, 'Export')
   expect(exported.characters[0].sheet).toEqual(record.sheet)

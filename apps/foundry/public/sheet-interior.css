@@ -46,7 +46,6 @@
   .spread {flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px;grid-template-areas:'page rail'}
   .mutts-pane {scrollbar-width:auto;grid-area:page;overflow-y:auto;scrollbar-gutter:stable;padding:22px 19px 28px 28px;min-width:0}
   aside {scrollbar-width:auto;grid-area:rail;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:22px 21px}
-  .rail-toggle {display:none}
   .heading,.row,.group-head,.count-line,.pill,.stepper,.source-title,.result-head {display:flex;align-items:center}
   .heading,.group-head,.count-line,.source-title,.result-head {justify-content:space-between;gap:10px}
   h2 {font-size:29px;letter-spacing:-.035em}
@@ -81,7 +80,6 @@
   .skill-facts>span {display:inline-flex;align-items:baseline;gap:5px;padding-right:13px;color:var(--ink);font-size:12px;font-weight:650;overflow-wrap:anywhere;max-width:100%}
   .skill-facts>span+span {padding-left:13px;border-left:1px solid var(--line)}
   .skill-facts small {color:var(--muted);font-size:11px;font-weight:400}
-  .skill-facts .skill-edit {margin-left:auto;padding:1px 4px;border:0;background:transparent;min-height:22px;color:var(--muted);font-size:11px;gap:4px}
   .skill-modifiers {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;padding-top:5px;border-top:1px solid var(--line);font-size:11px}
   .skill-modifiers div {display:flex;gap:4px}
   .skill-modifiers dd {margin:0;font-weight:650}
@@ -162,9 +160,6 @@
     .sheet-tabs svg {display:none}
     .spread {display:flex;flex-direction:column;overflow:hidden}
     aside {flex:none;padding:0;border:0;border-bottom:1px solid var(--line);max-height:45%;overflow:auto}
-    .rail-toggle {position:sticky;top:0;width:100%;display:flex;justify-content:space-between;text-align:left;background:var(--panel);padding:9px 12px;border:0;font-size:11px}
-    .rail {display:none;padding:10px 12px}
-    aside.open .rail {display:block}
     .mutts-pane {flex:1;padding:12px}
     .heading {margin-bottom:8px}
     h2 {font-size:25px}

@@ -1,0 +1,22 @@
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { ActionButton } from './ActionButton'
+
+export function SheetDialog({ title, caption, tools, children, onClose, busy, wide }: {
+  title: string; caption?: string; tools?: ReactNode; children: ReactNode
+  onClose: () => void; busy?: boolean; wide?: boolean
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useLayoutEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    return () => node.close()
+  }, [])
+  return createPortal(<dialog ref={dialog} aria-labelledby={id} className={'sheet-dialog' + (wide ? ' entry-dialog' : '')}
+    onCancel={e => { e.preventDefault(); if (!busy) onClose() }}>
+    <header><div>{caption && <small>{caption}</small>}<h2 id={id}>{title}</h2></div>
+      {tools}<ActionButton icon="Close" label="Close" disabled={busy} onClick={onClose}/></header>
+    <div className="dialog-body">{children}</div>
+  </dialog>, document.body)
+}

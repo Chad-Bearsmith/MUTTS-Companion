@@ -1,0 +1,163 @@
+/* Sheet content and persistent resources */
+.sheet-spread {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.sheet-main,.play-rail,.sheet-dialog :is(fieldset,section,article,details,label,.sheet-fields,.play-number){min-width:0}
+.sheet-main .sheet-section-head {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sheet-main .sheet-section-head input {width:min(38%,200px);min-width:110px;min-height:36px;font-size:13px}
+.play-rail {display:grid;gap:12px;grid-row:1;align-content:start}
+.sheet-desk .play-rail .resource-strip {padding:0;margin:0;border:none;gap:6px;background:none}
+.play-rail .number-heading {display:flex;align-items:center;gap:4px;font-weight:700}
+.play-rail .number-heading svg {flex:none}
+.sheet-desk .play-rail .play-stepper {display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:3px}
+.sheet-desk .play-rail .play-stepper :is(input,button) {width:100%;min-width:0;padding:0;min-height:36px;height:36px;grid-row:1}
+.sheet-desk .play-rail .play-stepper button:first-child {grid-column:1}
+.sheet-desk .play-rail .play-stepper button:last-child {grid-column:3}
+.sheet-desk .play-rail .play-stepper input {grid-column:2;text-align:center}
+.active-list {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.active-list a {display:flex;align-items:center;text-decoration:none;color:var(--ink);gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:6px;font:600 12px system-ui;padding:6px;overflow-wrap:anywhere}
+.active-list a:hover {border-color:var(--accent)}
+.active-list a strong {margin-left:auto}
+.active-list a small {display:none}
+.active-list .sheet-icon {color:var(--accent);flex:none}
+@media(min-width:921px){
+ .sheet-spread[data-rail=true]{grid-template-columns:minmax(0,1fr) 235px;gap:18px}
+ .play-rail{grid-column:2;position:sticky;top:65px;max-height:calc(100dvh - 80px);overflow:auto;scrollbar-width:thin}
+ .sheet-desk .play-rail :is(.resource-strip,.play-trackers,.active-list){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;grid-column:1}
+ .sheet-desk .play-rail .resource-strip .panel {padding:10px;gap:5px}
+ .sheet-desk .play-rail h2{font-size:22px}
+ .sheet-desk .play-rail .number-heading {font:700 13px system-ui}
+ .active-list a {font-size:13px;padding:8px}
+ .active-list a small {display:block;font-weight:400;color:var(--muted)}
+ .active-list a strong {font:600 19px var(--serif)}
+}
+@media(max-width:920px){
+ .sheet-desk .play-rail .resource-strip h2{display:none}
+ .sheet-desk .play-rail .active-list h2{font:600 12px system-ui;color:var(--muted)}
+ .sheet-desk .play-rail .resource-strip .panel{padding:5px}
+ .sheet-desk .play-rail .number-heading{min-height:21px;font-size:clamp(10px,2.8vw,13px);line-height:1.15}
+ .play-rail .number-heading svg{width:13px;height:13px}
+ .sheet-desk .play-rail .play-stepper {grid-template-columns:clamp(23px,7vw,34px) minmax(0,1fr) clamp(23px,7vw,34px)}
+ .sheet-desk .play-rail .play-stepper input {font-size:clamp(15px,4.3vw,21px)}
+ .sheet-desk .play-rail .threshold-line,.play-rail .checkbox-row {font-size:11px}
+ .play-rail .active-list a {font-size:11px;padding:5px}
+}
+.ledger-name .tag-chips,.skill-heading-card .tag-chips,.sheet-dialog .tag-chips,.sheet-identity .tag-chips {display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+:is(.ledger-name,.skill-heading-card,.sheet-dialog,.sheet-identity) .tag-chips small{background:var(--wash);border:1px solid var(--line);border-radius:4px;padding:2px 5px;font:600 11px/1.4 system-ui;color:var(--ink);overflow-wrap:anywhere}
+:is(.ledger-name,.skill-heading-card,.sheet-dialog,.sheet-identity) .tag-chips .function-tag{background:color-mix(in srgb,var(--metal) 14%,var(--surface));color:var(--metal)}
+.sheet-dialog .tag-chips .stunted{color:var(--green);background:var(--leaf)}
+.sheet-heading-card .entry-stat,.sheet-main .entry-stat {font:600 22px/1.1 var(--serif)}
+.sheet-main .entry-stat small {font:11px system-ui}
+.skill-heading-card.playable{position:relative}
+.skill-heading-card.playable summary:has(.entry-title){padding-inline-end:99px;min-height:66px}
+.skill-use-trigger {display:inline-flex;align-items:center;justify-content:center;gap:5px;position:absolute;right:10px;top:14px;min-height:36px;padding:6px 10px;font-size:13px}
+.skill-heading-card .compact-skill-body{display:flow-root;padding:10px 12px;background:var(--paper);border-radius:0 0 7px 7px}
+.skill-heading-card .skill-use-tools{float:right;gap:5px;margin:0 0 6px 12px}
+.skill-heading-card .skill-use-tools:empty {display:none}
+.skill-heading-card .skill-use-tools .icon-action{height:34px;width:34px;min-width:34px;min-height:34px;padding:4px;color:var(--accent)}
+.skill-heading-card .skill-facts {display:block}
+.skill-heading-card .sheet-description{margin:0 0 7px;font-size:14px}
+.skill-heading-card .skill-quick-counters{clear:both;padding-top:7px}
+@media(max-width:660px){
+ .skill-heading-card.playable summary:has(.entry-title){align-items:start;padding-inline-end:8px;min-height:103px}
+ .skill-heading-card.playable .entry-stat{min-width:70px;text-align:center}
+ .skill-heading-card.playable .entry-title>span:first-child{font-size:14px}
+ .skill-heading-card.playable .skill-use-trigger{top:56px;min-width:67px;min-height:39px;right:7px;padding:5px}
+ .skill-heading-card:has(>.checkbox-row).playable .tag-chips{margin-inline-start:-45px;margin-top:12px}
+ .skill-heading-card .skill-use-tools .icon-action{height:40px;width:40px}
+}
+body:has(.sheet-dialog[open]) {overflow:hidden}
+.sheet-dialog {width:min(492px,96vw);max-height:94dvh;padding:0;margin:auto;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 45px #0006;font-size:14px}
+.sheet-dialog[open]{display:flex;flex-direction:column}
+.sheet-dialog::backdrop{background:#151210a8}
+.sheet-dialog>header{display:flex;align-items:start;gap:6px;padding:12px 15px;border-bottom:1px solid var(--line)}
+.sheet-dialog>header>div:first-child{flex:1;min-width:0}
+.sheet-dialog>header h2{font:600 23px/1.15 var(--serif);letter-spacing:-.03em;margin:3px 0 0;overflow-wrap:anywhere}
+.sheet-dialog>header .icon-action{min-height:34px;min-width:34px;padding:6px}
+.sheet-dialog .dialog-body{padding:14px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.sheet-dialog :is(select,textarea,input:not([type=checkbox],[type=radio]),button){min-width:0;font-size:14px;min-height:36px}
+.sheet-dialog :is(button,label,small){overflow-wrap:anywhere}
+.sheet-dialog .skill-use{display:grid;gap:11px;padding:0;margin:0;background:transparent;border:0}
+.sheet-dialog :is(.roll-pair,.skill-use>.play-number,.editor-section-head){display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sheet-dialog .play-stepper{display:grid;gap:4px;grid-template-columns:34px minmax(34px,1fr) 34px;width:136px;max-width:100%}
+.sheet-dialog .play-stepper :is(input,button){width:100%;padding:4px;text-align:center}
+.sheet-dialog .skill-use .roll-fields label{max-width:none;display:grid;gap:4px;font-size:12px;font-weight:700}
+.sheet-dialog .roll-fields,.sheet-dialog .catalog-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sheet-dialog .roll-fields input{text-align:center;width:100%}
+.roll-total,.target-step{background:var(--surface);padding:10px;border-radius:6px}
+.roll-total strong{font:600 23px var(--serif);color:var(--metal)}
+.sheet-dialog .target-step {background:var(--tint)}
+.target-step small {display:block}
+.sheet-dialog .skill-use :is(.removal-cost,.skill-use-inline,.removal-targets){display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:0;border:0}
+.sheet-dialog .skill-use .condition-actions{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.sheet-dialog .skill-use .condition-actions .primary-button{order:1}
+.sheet-dialog .recipient-adjustments>div {padding:6px 0;border-top:1px solid var(--line)}
+.sheet-dialog .recipient-adjustments small{color:var(--accent)}
+.sheet-dialog summary{font-weight:700;cursor:pointer;padding:6px 0}
+.sheet-dialog .condition-values{display:grid;grid-template-columns:1fr;gap:10px}
+.sheet-dialog [aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.sheet-dialog.entry-dialog{width:min(656px,96vw);max-height:min(94dvh,840px)}
+.entry-dialog .dialog-body{padding-bottom:0}
+.entry-dialog .sheet-form,.entry-dialog .panel,.entry-dialog .sheet-edit,.entry-dialog .build-entry,.entry-dialog .ledger-entry{display:block;margin:0;padding:0;min-width:0;background:none;border:0}
+.entry-dialog .ledger-summary{display:none}
+.entry-dialog .editor-identity{display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr);gap:8px}
+.entry-dialog .editor-points{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:stretch;gap:0;border:1px solid var(--line);background:var(--surface);border-radius:6px;overflow:hidden}
+.entry-dialog .editor-points>div {padding:8px;font:600 12px system-ui;min-width:0}
+.entry-dialog .editor-points strong{display:block;font:600 18px var(--serif);margin-top:4px}
+.entry-dialog .editor-result{background:var(--tint)}
+.entry-dialog .editor-result p{margin:0}
+.entry-dialog .editor-points .number-heading{font:600 12px system-ui}
+.entry-dialog .editor-section,.entry-dialog .tag-picker {display:grid;gap:0}
+.entry-dialog .tag-picker{border-top:1px solid var(--line);padding:8px 0}
+.entry-dialog h4 {margin:5px 0;font-size:15px}
+.entry-dialog .tag-card{border-bottom:1px solid var(--line)}
+.entry-dialog .tag-card .tag-editor{background:none;border:0}
+.entry-dialog .tag-card .tag-editor>summary,.tag-option summary{display:grid;grid-template-columns:78px 1fr auto 10px;align-items:center;gap:6px;min-height:40px;font-size:13px;padding:5px 4px;list-style:none}
+.entry-dialog .tag-card summary::before{display:none}
+.entry-dialog .tag-card summary::after,.tag-option summary::after{content:'›';color:var(--muted)}
+.entry-dialog details[open]>summary::after{transform:rotate(90deg)}
+.entry-dialog .tag-card summary strong small{color:var(--accent)}
+.entry-dialog .tag-card>.remove-tag{width:32px;height:32px;min-height:32px;padding:0;margin:3px}
+.entry-dialog .catalog-chooser{padding:7px 0;border:0;background:none}
+.entry-dialog .tag-option{display:flex;align-items:baseline;gap:8px;border-top:1px solid var(--line);padding:3px 0}
+.tag-option details{flex:1}
+.tag-option summary{grid-template-columns:minmax(0,1fr) auto auto 9px}
+.tag-option summary small:first-of-type{color:var(--muted)}
+.tag-option p{margin:.35rem 0}
+.entry-dialog .build-savebar{display:flex;position:sticky;bottom:0;z-index:3;gap:6px;flex-wrap:wrap;justify-content:flex-end;background:var(--paper);border-top:1px solid var(--line);padding:10px 0;margin:10px 0 0}
+.entry-dialog .build-savebar .remove-focused{margin-right:auto}
+.entry-dialog .build-savebar button{font-size:13px;padding:5px 8px}
+.entry-dialog .build-savebar [role=alert]{width:100%}
+.sheet-main .ledger-summary{cursor:pointer}
+.sheet-main .ledger-summary::before{display:none}
+.sheet-main .ledger-entry .ledger-summary{grid-template-columns:minmax(0,1fr) auto}
+.effect-group {position:relative;scroll-margin-block:90px}
+.effect-group .source-group-head {padding-right:135px;min-height:74px}
+.group-strength{display:grid;position:absolute;right:10px;top:8px;grid-template-columns:32px 45px 32px;text-align:center;align-items:center;gap:3px}
+.group-strength button{min-height:34px;padding:0}
+.group-strength strong{grid-row:1;grid-column:2;font:600 19px var(--serif)}
+.group-strength small{grid-column:1/-1;font-size:10px}
+@media(max-width:530px){
+ .sheet-dialog.entry-dialog{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border-radius:0}
+ .sheet-dialog .dialog-body,.sheet-dialog>header{padding:10px}
+ .entry-dialog .editor-points>div {padding:5px}
+ .entry-dialog .play-stepper{grid-template-columns:27px minmax(26px,1fr) 27px}
+ .entry-dialog .build-savebar button{font-size:12px;min-height:42px;padding:5px}
+ .entry-dialog .build-savebar {gap:4px;bottom:-10px}
+ .entry-dialog .tag-card .tag-editor>summary{grid-template-columns:58px 1fr auto 10px;gap:4px}
+ .entry-dialog .tag-option summary{grid-template-columns:1fr auto 10px}
+ .tag-option summary small:first-of-type{grid-column:1;grid-row:2}
+ .tag-option summary small:last-of-type{grid-column:2;grid-row:1/3}
+ .tag-option summary::after{grid-column:3;grid-row:1/3}
+ .entry-dialog .tag-card>.remove-tag {width:37px;height:37px}
+ .sheet-dialog :is(select,input:not([type=checkbox],[type=radio]),button){min-height:40px}
+}
+
+.sheet-dialog .sheet-footer{margin:8px 0 0}
+.sheet-dialog :is(h2,h4){text-decoration:none}
+@media(max-width:400px){
+ .sheet-dialog .skill-use .roll-fields{grid-template-columns:minmax(0,1fr) minmax(0,.75fr)}
+ .sheet-dialog .skill-use .roll-fields select{font-size:13px;padding-inline:4px}
+}
+.session-dialog .award-row .award-stepper {display:grid;grid-template-columns:32px minmax(42px, 62px) 32px;gap:4px;align-items:center}
+.session-dialog .award-stepper :is(input,button){min-width:0;width:100%;text-align:center;padding:4px;min-height:38px}
+.session-dialog .award-row{grid-template-columns:minmax(0,1fr) auto}
+.sheet-dialog .play-number input{font-variant-numeric:tabular-nums}

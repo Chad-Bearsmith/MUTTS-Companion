@@ -1,7 +1,7 @@
 import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, tagCategories, modifierFunctions } from '@mutts/core/domain/sheet'
-import { canUseTagDefinition, findLinkedTag, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
+import { canUseTagDefinition, findLinkedTag, findTags, rankedMatches, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { icon } from './icons.js'
 import { button, choose, el, field } from './controls.js'
@@ -33,19 +33,23 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   let lines = []
   const content=el('div'),heading=el('div'),title=el('h3')
   heading.className='builder-section-heading'
+  const picker=el('section'),pickerHeader=el('div')
+  pickerHeader.className='builder-section-heading'
+  picker.className='builder-picker'
   panel.append(heading,content)
+  if(editable)panel.append(picker)
   function switchTo(view) {
     ui.view=view
+    ui.open=null
     rebuild()
-    if(view==='library')content.querySelector('input[type=search]')?.focus()
+    if(view==='library')picker.querySelector('input[type=search]')?.focus()
   }
   function add(tag) {
     if(!entry.function && tag.category==='Bane')entry.bane=tag
     else entry.tags.push(tag)
-    ui.open=tag.id
     switchTo('tags')
     refresh()
-    content.querySelector('.builder-tag[aria-expanded="true"]')?.focus()
+    rows.get(tag)?.name.closest('button')?.focus()
   }
   function updateRows(costs) {
     lines=costs
@@ -83,7 +87,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       rebuild()
       refresh()
       const remaining=content.querySelectorAll('.builder-tag')
-      const focus=remaining[Math.min(index,remaining.length-1)]??content.querySelector('.builder-tag[aria-expanded=true]')??heading.querySelector('button')
+      const focus=remaining[Math.min(index,remaining.length-1)]??content.querySelector('.builder-tag[aria-expanded=true]')??pickerHeader.querySelector('button')
       focus?.focus()
     })
     control.className='builder-remove-tag'
@@ -218,7 +222,6 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   function selected() {
     const tags=entryTags(entry)
     title.append(el('small',String(tags.length)))
-    if(editable)heading.append(button('+ Add Tag',()=>switchTo('library')))
     let category
     for(const tag of tags) {
       const amount=el('small'),arrow=el('span','›')
@@ -258,7 +261,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     updateRows(lines)
   }
   function library(){
-    heading.append(button('Close Tag Selection',()=>switchTo('tags')))
+    pickerHeader.append(button('Close Tag Selection',()=>switchTo('tags')))
     const available=catalog.filter(({def})=>!entry.function || buildTagChoice(def,entry.function,entry.tags,subordinate))
     const availableCategories=categories.filter(category=>available.some(({def})=>def.category===category))
     const filters=el('div');filters.className='builder-filters'
@@ -269,20 +272,22 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     const results=el('div');results.className='builder-options'
     const custom=button('+ Custom Tag',()=>switchTo('custom'))
     custom.className='builder-link'
-    content.append(filters,custom,results)
+    picker.append(filters,custom,results)
     function list(){
       ui.search=search.value;ui.filter=filter.value
       results.replaceChildren()
       const term=search.value.trim().toLowerCase()
       const selectedTags=entryTags(entry)
       const selectedIds=new Set(selectedTags.filter(tag=>tag.reference?.packId===official.id).map(tag=>tag.reference.definitionId))
-      for(const option of available){
-        const {def}=option
-        const rule=def.ruleText??def.summary??''
-        if(filter.value && def.category!==filter.value || !(def.label+' '+def.category+' '+rule).toLowerCase().includes(term))continue
-        const row=el('div'),text=el('div')
+      const matches=findTags(available.map(o=>o.def),term,filter.value,'')
+      const choices=term?rankedMatches(matches,term):matches
+      const byId=new Map(available.map(o=>[o.def.id,o]))
+      for(const def of choices){
+        const option=byId.get(def.id)
+        const row=el('div'),text=el('details'),summary=el('summary')
         row.className='builder-option'
-        text.append(el('strong',def.label),el('small',' · '+def.category+' · '+referenceCost(def)),el('p',rule))
+        summary.append(el('strong',def.label),el('small',def.category),el('small',referenceCost(def)))
+        text.append(summary,el('p',def.ruleText??def.summary??''))
         const alreadySelected=selectedIds.has(def.id)
         const replace=!entry.function && def.category==='Bane' && entry.bane
         const expertiseTaken=def.category==='Expertise' && selectedTags.some(tag=>tag.category==='Expertise')
@@ -302,7 +307,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     list()
   }
   function custom(){
-    heading.append(button('Back to Library',()=>switchTo('library')))
+    pickerHeader.append(button('Back to Library',()=>switchTo('library')))
     const fields=el('div');fields.className='builder-filters'
     const draft=ui.custom??={name:'',category:ui.filter || categories[0],cost:null}
     const name=field(fields,'Name',draft.name)
@@ -310,7 +315,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     category.value=draft.category
     const cost=field(fields,'Manual Cost',draft.cost,'number');cost.removeAttribute('min')
     fields.oninput=()=>Object.assign(draft,{name:name.value,category:category.value,cost:cost.value})
-    content.append(fields,button('Add Custom Tag',()=>{
+    picker.append(fields,button('Add Custom Tag',()=>{
       if(!name.value.trim())throw new Error('Enter a Custom Tag name.')
       if(!cost.validity.valid)throw new Error('Enter a whole-number cost or leave it blank.')
       add({id:crypto.randomUUID(),label:name.value.trim(),category:category.value,cost:cost.value===''?null:cost.valueAsNumber,variables:[]})
@@ -319,10 +324,13 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   }
   function rebuild(){
     rows.clear();approvalFields.clear();heading.replaceChildren(title);content.replaceChildren()
-    title.textContent=ui.view==='library'?'Tag Library':ui.view==='custom'?'Custom Tag':'Selected Tags'
+    title.textContent='Selected Tags'
+    selected()
+    picker.replaceChildren(pickerHeader)
+    pickerHeader.replaceChildren(el('h3',ui.view==='custom'?'Custom Tag':'Tag Selection'))
     if(editable && ui.view==='library')library()
     else if(editable && ui.view==='custom')custom()
-    else selected()
+    else if(editable)pickerHeader.append(button('+ Add Tag',()=>switchTo('library')))
   }
   rebuild()
   return updateRows

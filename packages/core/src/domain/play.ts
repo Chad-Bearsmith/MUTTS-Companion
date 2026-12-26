@@ -57,6 +57,7 @@ export interface SkillResolution {
 // A paid use retains the available effects even if the build is edited before resolution.
 export interface CombatDeclaration {
   lastFdos?: number
+  recovery?: 'recover' | 'resuscitate'
   remaining: string[]
   damage?: string
   total: number | null

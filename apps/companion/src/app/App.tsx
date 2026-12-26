@@ -367,7 +367,7 @@ export function App() {
             <a className="back-link" href={editingChildren?entryPage+'/'+saved.id:entryPage}>← {editingChildren?saved.name:libraryName+'s'}</a>
             <h1>{editingChildren?'Independent Build':libraryName+' Editor'}</h1>
             <BuildLoadBoundary key={hash} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Editor…</p>}>
-              <BuildSheet libraryEntry path={entryPage+'/'+saved.id} character={editorRecord(saved)}
+              <BuildSheet libraryEntry entryActions={<footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>} path={entryPage+'/'+saved.id} character={editorRecord(saved)}
                 independentId={editingChildren?saved.id:undefined} entryId={editingChildren?undefined:saved.id}
                 onIdentity={editIdentity} onFinish={finishSession} onSave={saveEntry} onDirtyChange={onDirtyChange}
                 flushBuildRef={flushBuildRef} doneHref={editingChildren?entryPage+'/'+saved.id:entryPage}
@@ -378,7 +378,6 @@ export function App() {
                   return fresh && editorRecord(fresh)
                 }} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
-            {!editingChildren && <footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>}
           </div> : <p role="status">This entry could not be found. <a href={entryPage}>Return to {libraryName}s</a></p>
         ) : active && canOpen ? (
           editing ? (

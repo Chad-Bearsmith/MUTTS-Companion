@@ -1,3 +1,4 @@
+import { findLinkedTag } from '@mutts/core/library/reference'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import {
@@ -22,8 +23,8 @@ import { conditionTargets } from './condition-targets.ts'
 import { checkedDraft, effective, receipt } from './stunting.ts'
 import type { StuntDraft } from './stunting.ts'
 
-type Output = Effect | { kind: 'Damage'; name: string; id: string }
-export const outputName = (e: Output) => (e.kind === 'Damage' ? e.name : effectDisplayName(e))
+type Output = Effect | { kind: 'Recover'; name:string; id:string; resuscitate:boolean; locked:boolean } | { kind: 'Damage'; name: string; id: string }
+export const outputName = (e: Output) => (e.kind === 'Damage' || e.kind === 'Recover' ? e.name : effectDisplayName(e))
 export interface Recipient {
   key: string
   name: string
@@ -48,6 +49,11 @@ function adjustment(source: Effect, effect: Output, self: boolean) {
   const id = conditionId(source, conditionCatalogKey)
   const kind = effect.kind
   if (id === 'condition.boon.hidden' && !self) return -1
+  if (kind === 'Recover') {
+    if (id === 'condition.boon.amplify-recover') return 1
+    if (id === 'condition.bane.reduce-recover') return -1
+    return 0
+  }
   if (
     (id === 'condition.bane.amplify-bane' && kind === 'Bane') ||
     (id === 'condition.boon.amplify-boon' && kind === 'Boon')
@@ -104,9 +110,10 @@ function calculate(locked: boolean, effect: Output, input: number, state: Entity
   })
   const fdos = modifiers.reduce((v, m) => v + m.value, input)
   const failed = fdos < 0
-  let value = failed ? 0 : effect.kind === 'Damage' ? fdos : Math.ceil(fdos / 5)
+  let value = failed ? 0 : effect.kind === 'Damage' || effect.kind === 'Recover' ? fdos : Math.ceil(fdos / 5)
   const magnitudeLines: Modifier[] = []
-  if (!failed && effect.kind !== 'Damage') {
+  if (effect.kind === 'Recover') value = effect.locked ? 0 : Math.min(state.damage, value)
+  if (!failed && effect.kind !== 'Damage' && effect.kind !== 'Recover') {
     if (effect.catalog?.definitionId === 'condition.bane.fatigue') {
       magnitudeLines.push(
         ...lines(state.effects, (s) => {
@@ -123,9 +130,14 @@ function calculate(locked: boolean, effect: Output, input: number, state: Entity
   return { effect, modifiers, fdos, value, failed, magnitudeLines }
 }
 function applyOutcomes(state: EntityPlay, rows: ReturnType<typeof calculate>[], limit: number | null) {
-  let damage = state.damage
+  let {damage, defeated} = state
   const effects = [...state.effects]
-  for (const { effect, value } of rows) {
+  for (const { effect, value, failed } of rows) {
+    if (effect.kind === 'Recover') {
+      damage = Math.max(0, damage - value)
+      if (!failed && !effect.locked && effect.resuscitate && limit !== null && damage < limit) defeated = false
+      continue
+    }
     if (value <= 0) continue
     if (effect.kind === 'Damage') {
       damage = Math.min(limit ?? Number.MAX_SAFE_INTEGER, damage + value)
@@ -156,12 +168,12 @@ function applyOutcomes(state: EntityPlay, rows: ReturnType<typeof calculate>[], 
       }
     }
   }
-  return { ...state, effects, damage }
+  return { ...state, effects, damage, defeated }
 }
 
 function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fields: Record<string, string>) {
   const effect = row.effect
-  if (effect.kind === 'Damage') return { row }
+  if (effect.kind === 'Damage' || effect.kind === 'Recover') return { row }
   const auto = effect.automation
   const kind =
     conditionTargetKind(effect.catalog?.definitionId) ||
@@ -201,6 +213,8 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
   const state = entityPlay(play, recipient.owner?.id)
   const outputs: Output[] = [
     ...(combat.damage ? [{ kind: 'Damage' as const, id: 'damage', name: combat.damage }] : []),
+    ...(combat.recovery ? [{ kind: 'Recover' as const, id: 'recover', name: 'Recover',
+      locked: !recipient.owner && !!play.enemyDamageLocked, resuscitate: combat.recovery === 'resuscitate' }] : []),
     ...use.options,
   ]
   const results = outputs.map((effect) =>
@@ -235,7 +249,7 @@ export function resolveUse(
         (r) =>
           outputName(r.effect) +
           ' · ' +
-          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : ' Magnitude')),
+          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')),
       )
       .join(', ')
     apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, rows, cap))
@@ -268,12 +282,15 @@ export function prepareCombatUse(
   if (options.length && !selected) throw new Error('Declare one Damage Tag.')
   if (base !== null && !Number.isSafeInteger(base)) throw new Error('Invalid Skill Total.')
   const info = receipt(printed, checked, base ?? 0)
-  const hasOutputs = Boolean(selected || skillEffectOptions(skill).length)
+  const linked = skill.tags.map(t => findLinkedTag(coreReference,t)?.id)
+  const recovery = linked.includes('effect.recover')
+  const hasOutputs = Boolean(recovery || selected || skillEffectOptions(skill).length)
   let combat: CombatDeclaration | undefined
   if (hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
       remaining: hasOutputs ? (targets.length ? targets.filter(id => !zoneIds.includes(id)) : ['table']) : [],
+      ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,
       tags: info.names,

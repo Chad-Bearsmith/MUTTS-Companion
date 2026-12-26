@@ -57,7 +57,7 @@ async function createItems(entries, actor) {
 }
 
 function exportDialog(entry, siblings, owner, save = false) {
-  const title = save ? 'Save as Item' : 'Export ' + (entry.function ? 'Skill' : 'Flaw')
+  const title = save ? 'Save to Library' : 'Export ' + (entry.function ? 'Skill' : 'Flaw')
   const dialog = sheetDialog(title, owner)
   row(dialog, entry)
   const attached = attachedEntries(entry, siblings)
@@ -244,8 +244,10 @@ export function builderExchange(app, parent, entry, child) {
     exportDialog(entry, siblings, item.actor?.name ?? 'Items Directory', save)
   }
   if (item.actor && canCreate()) {
-    const save = button('Save as Item', () => open(true))
-    save.insertAdjacentHTML('afterbegin', icon('package'))
+    const save = button('', () => open(true))
+    save.title = 'Save to Library'
+    save.setAttribute('aria-label', save.title)
+    save.innerHTML = icon('library')
     tools.append(save)
   }
   const download = button('', () => open(false))

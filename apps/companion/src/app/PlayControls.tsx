@@ -19,7 +19,7 @@ import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
-  return <><PlayNumber label={label} disabled={state.defeated} value={state.ap ?? 0}
+  return <><PlayNumber icon="Stamina" label={label} disabled={state.defeated} value={state.ap ?? 0}
     onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
     {state.defeated && <p className="sheet-note">{label === 'Parent Action Points' ? 'Parent is Defeated' : 'Defeated'} · AP locked at 0</p>}</>
@@ -43,7 +43,7 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
     ? <p className="sheet-note">{damageLocked ? 'Removed from combat. Damage can be reduced after combat ends.' : 'Defeated. Recovery is at the GM’s discretion.'}</p>
     : null
   const views: FieldViews = {
-    damage: (label) => <PlayNumber label={label ?? 'Damage Value'} value={state.damage} min={damageLocked ? state.damage : undefined}
+    damage: (label) => <PlayNumber icon="Damage" label={label ?? 'Damage Value'} value={state.damage} min={damageLocked ? state.damage : undefined}
       onChange={(damage) => edit((current) => ({ ...current, damage }))}
       onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />,
     defeatThreshold: (label) => <p className="threshold-line">{label ?? 'Defeat Threshold'} <strong
@@ -94,6 +94,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = reviewRevision !== null && session ? pendingImprovements(sheet, play) : []
+  const [gains, setGains] = useState<Record<string,string>>({})
   const [training, setTraining] = useState<string[]>([])
   const options = reviewRevision !== null && session ? trainingOptions(sheet, play) : []
   const selected = options.filter(item => training.includes(item.key))
@@ -150,6 +151,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
         const current = beforeReview ? await beforeReview() : { revision }
         if (!current) return
         setError('')
+        setGains({})
         setTraining([])
         setChoice('')
         setReviewRevision(current.revision)
@@ -178,14 +180,27 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
             </label>)}</div>
           </fieldset>}
           <p>{rows.length ? 'Enter the BP gained at the table for each Skill. Enter 0 for no gain.' : 'No Skills marked for Improvement.'}</p>
-          {improvements.map(entry => <label className="award-row" key={entry.key}><span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
-            <span>BP gained<input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number" inputMode="numeric" /></span></label>)}</>}
-        <ul className="cleanup-summary">
+          {improvements.map(entry => {
+            const gain = gains[entry.key] ?? ''
+            const change = (value:string)=>setGains({...gains,[entry.key]:value})
+            return <div className="award-row" key={entry.key}>
+              <span><b>{entry.label}</b><small>Unmodified target {entry.target ?? '—'}</small></span>
+              <span className="award-stepper">
+                <button type="button" className="secondary-button" aria-label={'Decrease BP gained for '+entry.label}
+                  disabled={!Number(gain)} onClick={()=>change(String(stepValue(Number(gain),-1)))}>−</button>
+                <input required aria-label={'BP gained for ' + entry.label} name={entry.key} min="0" step="1" type="number"
+                  placeholder="BP" value={gain} onChange={e=>change(e.target.value)} inputMode="numeric"/>
+                <button type="button" className="secondary-button" aria-label={'Increase BP gained for '+entry.label}
+                  onClick={()=>change(String(stepValue(Number(gain),1)))}>+</button>
+              </span>
+            </div>
+          })}</>}
+        <details open={!session}><summary>Cleanup</summary><ul className="cleanup-summary">
           <li>Reset Action Points and {session ? 'scene and session counters' : 'scene counters'} for this sheet and its Independents.</li>
           <li>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {restored} Static {restored === 1 ? 'Magnitude' : 'Magnitudes'}.</li>
           {sheet.skills.some(skill => skill.function === 'Independent') && <li>Independents with Reset also clear Damage Value and Defeated.</li>}
           {!enemy && <li>{session ? 'Clear Improvement marks after applying the gains.' : 'Keep Improvement marks for End Session.'}</li>}
-        </ul>
+        </ul></details>
         {error && <p role="alert">{error}</p>}
         <div className="backup-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
           <button className="primary-button" disabled={busy || insufficient || (!!universal && !chosen)}>Confirm {label}</button></div>

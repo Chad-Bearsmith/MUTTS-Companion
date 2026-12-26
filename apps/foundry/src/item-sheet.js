@@ -13,7 +13,7 @@ import { rollProfile } from './chat-card.js'
 import { emptyIndependentBuild, skillFunctions } from '@mutts/core/domain/sheet'
 import { automaticCounters, independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
+import { sheetScroller, positionEffectsPane, replaceSheet, syncList } from './sheet-state.js'
 import { emptyEntityPlay, entityPlay } from '@mutts/core/domain/play'
 import { skillBase, sheetFlawMagnitude } from '@mutts/core/library/skill-totals'
 import { skillCost, flawCost } from '@mutts/core/library/build-cost'
@@ -61,7 +61,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   expanded = new Set()
   effectsScroll = 0
   queries = new Map()
-  showSummary = false
   editRoot = false
 
   identityEditor = new IdentityEditor(this)
@@ -175,7 +174,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if (!playable || this.page==='Build' && (this.editRoot || this.childId)) {
       const root = await this.builder(backup)
       const previous = this.element?.querySelector('.item-builder')
-      return {root,scroll:previous?.dataset.entry===root.dataset.entry ? previous.querySelector('.mutts-pane').scrollTop : 0}
+      return {root,scroll:previous?.dataset.entry===root.dataset.entry ? sheetScroller(previous.querySelector('.mutts-pane')).scrollTop : 0}
     }
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
@@ -223,8 +222,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const sync = () => {
       for (const tab of root.querySelectorAll('[data-page]')) tab.setAttribute('aria-current',tab.dataset.page === this.page ? 'page' : 'false')
       if (list) syncList(root,this.expanded,this.queries.get(this.page) ?? '')
-      root.querySelector('aside')?.classList.toggle('open',this.showSummary)
-      root.querySelector('[data-summary]')?.setAttribute('aria-expanded',String(this.showSummary))
     }
     sync()
     root.oninput = event => {
@@ -245,16 +242,14 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         if(data.transferSkill && this.isEditable)return transferDialog(shared.some(s=>s.id===data.transferSkill)?item.actor:item,data.transferSkill)
         if(data.open && shared.some(s=>s.id===data.open))return item.actor.items.find(i=>readItem(i).entry.id===data.open)?.sheet.openBuilder()
         if (data.page || data.jump || data.open) {
-          if(this.page==='Effects')this.effectsScroll=root.querySelector('.mutts-pane').scrollTop
+          if(this.page==='Effects')this.effectsScroll=sheetScroller(root.querySelector('.mutts-pane')).scrollTop
           this.page = data.page ?? data.jump ?? 'Build'
-          if (data.jump) this.showSummary = false
           this.childId = data.open ?? null
           this.editRoot = false
           await this.render()
           if(this.page==='Effects')positionEffectsPane(this.element.querySelector('.mutts-pane'),data.effectSource,this.effectsScroll)
         }
         if ('owner' in data) await item.actor.sheet.render({force:true})
-        if ('summary' in data) { this.showSummary = !this.showSummary; sync() }
         if (data.expand) { if (this.expanded.has(data.expand)) this.expanded.delete(data.expand); else this.expanded.add(data.expand); sync() }
         if (data.roll) roll(data.roll === 'health' ? health : children.find(s => s.id === data.roll))
         if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
@@ -278,7 +273,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       body.append(controls)
       conditionControls(controls,item,entry)
     }
-    return {root,scroll:this.element?.querySelector('.mutts-pane')?.scrollTop ?? 0}
+    return {root,scroll:sheetScroller(this.element?.querySelector('.mutts-pane'))?.scrollTop ?? 0}
   }
 
   async builder(backup) {

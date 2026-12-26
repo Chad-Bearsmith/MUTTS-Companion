@@ -7,7 +7,7 @@ import { canUseTagDefinition, findTags, referenceCost, tagSnapshot } from '@mutt
 import { buildTagChoice } from '@mutts/core/library/build-tag-choices'
 import { alreadyAddedTag } from './build-tag-duplicates'
 import { rankedMatches } from './ReferenceGroup'
-import { SuggestInput } from './SuggestInput'
+
 
 const { manifest } = coreReference
 const coreTags = coreReference.tags.map((tag) => ({
@@ -34,13 +34,12 @@ export function CatalogTagPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagCategory | ''>('')
-  const [selection, setSelection] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLElement>(null)
   useEffect(() => {
     if (open) {
-      const first = matchMedia('(pointer: coarse)').matches ? 'h4' : 'input'
-      picker.current?.querySelector<HTMLElement>(first)?.focus()
+      if (matchMedia('(pointer: coarse)').matches) trigger.current?.scrollIntoView({block:'nearest'})
+      else picker.current?.querySelector('input')?.focus()
     }
   }, [open])
 
@@ -53,12 +52,8 @@ export function CatalogTagPicker({
     const order: readonly string[] = categories
     candidates.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
   }
-  const selected = candidates.find(({ optionId }) => optionId === selection)
-
-  const alreadyAdded = selected && alreadyAddedTag(selected, existingTags)
-
-  function add() {
-    if (!selected || alreadyAdded || selected.category === 'Function') return
+  function add(selected: typeof coreTags[number]) {
+    if (alreadyAddedTag(selected, existingTags) || selected.category === 'Function') return
     const id = crypto.randomUUID()
     focusNewTag?.(id)
     onCopy({
@@ -79,62 +74,55 @@ export function CatalogTagPicker({
     setOpen(false)
     setQuery('')
     setCategory('')
-    setSelection('')
   }
 
   return <div className="tag-picker">
-    {!open && <button type="button" ref={trigger} className="secondary-button icon-button" aria-expanded={false}
-      onClick={() => setOpen(true)}><SheetIcon name="Plus" />{buttonLabel}</button>}
+    <header className="editor-section-head"><h4>Tag Selection</h4>
+      <button type="button" ref={trigger} className="secondary-button icon-button" aria-expanded={open}
+        onMouseDown={e=>{
+          // Sorting a newly edited Tag on blur can move this button before click.
+          if (document.activeElement?.closest('.tag-editor')) e.preventDefault()
+        }}
+        aria-controls={open ? section : undefined} onClick={() => open ? close() : setOpen(true)}>
+        {open ? 'Close Tag Selection' : <><SheetIcon name="Plus" />{buttonLabel}</>}
+      </button>
+    </header>
     {open && <section ref={picker} id={section} className="catalog-chooser" aria-label="Add a Tag from the library"
       onKeyDown={event => {
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
           close()
-          requestAnimationFrame(() => trigger.current?.focus())
+          trigger.current?.focus()
         }
       }}>
-      <header><h4 tabIndex={-1}><SheetIcon name="Tag" />{buttonLabel}</h4>
-        <div className="picker-header-actions">
-          <button type="button" className="secondary-button" onClick={() => {
-            const id = onAddCustom()
-            focusNewTag?.(id)
-            close()
-          }}>{customButtonLabel}</button>
-          <button type="button" className="secondary-button close-picker" aria-label="Close Tag chooser"
-            onClick={() => { close(); requestAnimationFrame(() => trigger.current?.focus()) }}>×</button>
-        </div>
-      </header>
       <div className="catalog-inputs">
-        {availableCategories.length > 1 && <label>Tag Category
-          <select value={activeCategory} onChange={event => {
-            setCategory(availableCategories.find(item => item === event.target.value) ?? '')
-            setSelection('')
-          }}>
-            <option value="">All categories</option>
+        <label>Search Tags<input type="search" aria-label="Search Library Tags" placeholder="Name or rule text"
+          value={query} onChange={event => setQuery(event.target.value)} /></label>
+        {availableCategories.length > 1 && <label>Category
+          <select aria-label="Tag Category" value={activeCategory} onChange={event =>
+            setCategory(availableCategories.find(item => item === event.target.value) ?? '')}>
+            <option value="">All Categories</option>
             {availableCategories.map(item => <option key={item}>{item}</option>)}
           </select>
         </label>}
-        <SuggestInput label="Search Library Tags" value={query} preFiltered browse={!selected} noResults="No matching Tags"
-          placeholder="Search by name or rule"
-          choices={candidates.map(tag => ({ value: tag.optionId, label: tag.label, price: referenceCost(tag),
-            detail: tag.category + (tag.contexts.includes('Reward') ? ' · Reward' : '') }))}
-          onChange={value => { setQuery(value); setSelection('') }}
-          onPick={optionId => {
-            const tag = candidates.find(candidate => candidate.optionId === optionId)
-            if (tag) { setQuery(tag.label); setSelection(optionId) }
-          }} />
       </div>
-      {selected && <article className="tag-preview" aria-label={selected.label + ' rule and cost'}>
-        <header><strong>{selected.label}</strong><b>{referenceCost(selected)}</b></header>
-        <p>{selected.ruleText ?? selected.summary}</p>
-        {!!selected.parameters.length && <small>Variables to complete · {selected.parameters.map(parameter => parameter.name).join(', ')}</small>}
-      </article>}
-      <div className="picker-actions">
-        <button type="button" className="primary-button" disabled={!selected || alreadyAdded}
-          aria-describedby={alreadyAdded ? section + '-already-added' : undefined} onClick={add}>Add Tag</button>
-        {alreadyAdded && <small id={section + '-already-added'} className="sheet-note">Already Added</small>}
-      </div>
+      <button type="button" className="text-button" onClick={() => {
+        const id = onAddCustom()
+        focusNewTag?.(id)
+        close()
+      }}>{customButtonLabel}</button>
+      {!candidates.length && <p>No matching Tags</p>}
+      {candidates.map(tag => {
+        const taken = alreadyAddedTag(tag, existingTags)
+        const repeat = existingTags.some(t => t.reference?.definitionId === tag.id)
+        return <div className="tag-option" data-value={tag.id} key={tag.id}>
+          <details><summary><strong>{tag.label}</strong><small>{tag.category}</small><small>{referenceCost(tag)}</small></summary>
+            <p>{tag.ruleText ?? tag.summary}</p></details>
+          <button type="button" className="secondary-button" disabled={!!taken} aria-description={taken?'Already Added':undefined}
+            onClick={() => add(tag)}>{taken ? 'Added' : repeat ? 'Add Another' : 'Add'}</button>
+        </div>
+      })}
     </section>}
   </div>
 }

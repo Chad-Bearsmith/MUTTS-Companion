@@ -160,3 +160,19 @@ export function removalTotal(
   const after = modifiedTotal(0, skill, eligible, conditionCatalogKey, context).total!
   return total + after - before
 }
+
+// Apply the same targeting and stunting adjustments locally and in shared encounters.
+export function declaredTotal(
+  total: number | null, printed: Skill, skill: Skill, self: string, effects: Effect[], targets: string[],
+  picks: Picks, deferred: boolean, difficulty = 0, otherTarget = false,
+) {
+  if (!Number.isSafeInteger(difficulty) || typeof otherTarget !== 'boolean') throw new Error('Invalid roll modifiers.')
+  if (total === null) return null
+  const modifier = (entry: Skill, context: 'ordinary' | 'other-target') =>
+    modifiedTotal(0, entry, effects, conditionCatalogKey, context).total ?? 0
+  const base = total - modifier(printed, 'ordinary') + difficulty
+  if (removalRule(skill) && (deferred || targets.length))
+    return removalTotal(base + modifier(skill, 'ordinary'), skill, self, effects, targets, picks, deferred)
+  const other = targets.length ? targets.some(id => id !== self) : otherTarget
+  return base + modifier(skill, other ? 'other-target' : 'ordinary')
+}

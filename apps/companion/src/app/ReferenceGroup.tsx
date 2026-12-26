@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { referenceSearchTerms } from '@mutts/core/library/reference'
-import { alphabetical } from './alphabetical'
+export { rankedMatches } from '@mutts/core/library/reference'
 
 interface CatalogView {
   query: string
@@ -54,15 +54,6 @@ export function useCatalogView(page: string, entry?: { id: string; label: string
 }
 
 export type CatalogControls = ReturnType<typeof useCatalogView>
-
-export function rankedMatches<T extends { label: string }>(entries: T[], query: string) {
-  const term = referenceSearchTerms(query).join(' ')
-  const rank = (entry: T) => {
-    const label = entry.label.toLowerCase()
-    return label === term ? 0 : label.startsWith(term) ? 1 : label.includes(term) ? 2 : 3
-  }
-  return alphabetical(entries, entry => entry.label).sort((a, b) => rank(a) - rank(b))
-}
 
 export function ReferenceGroup({ title, count, expanded, toggle, filtered, children }: {
   title: string; count: number; expanded: boolean; toggle: () => void; filtered: boolean; children: ReactNode

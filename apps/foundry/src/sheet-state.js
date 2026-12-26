@@ -52,14 +52,21 @@ export function replaceSheet(content,root,scroll) {
     previous.remove()
   } else content.replaceChildren(root)
   restoreSheetState(root,state)
-  root.querySelector('.mutts-pane').scrollTop=scroll
+  sheetScroller(root.querySelector('.mutts-pane')).scrollTop=scroll
+}
+
+// Narrow sheets scroll the resources and tab contents together.
+export function sheetScroller(pane) {
+  const spread = pane?.closest?.('.spread')
+  return spread && globalThis.getComputedStyle(spread).overflowY === 'auto' ? spread : pane
 }
 
 export function positionEffectsPane(pane, sourceId, savedScroll) {
   // The first active source in the sidebar can differ from the group's first source.
   const card = sourceId && pane.querySelector('[data-enable="'+globalThis.CSS.escape(sourceId)+'"]')?.closest('[data-group]')
-  pane.scrollTop = card
-    ? pane.scrollTop + card.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - pane.clientHeight / 3
+  const scroller = sheetScroller(pane)
+  scroller.scrollTop = card
+    ? scroller.scrollTop + card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop - scroller.clientHeight / 3
     : savedScroll
 }
 
