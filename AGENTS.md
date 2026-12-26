@@ -19,6 +19,7 @@ Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md
 
 ## Engineering workflow
 
+- Build UI mock-ups for Companion and Foundry in an isolated preview using the current app's actual components or templates, styles and icons. Before sharing, compare each flow with the running version on desktop and, where supported, phone layouts. Check entry points, conditional controls, permissions, follow-up steps and sample calculations. Show the current version alongside proposed changes and identify any simulated or unverified behavior. Keep mock-ups separate from implementation until approved.
 - Implement one approved migration milestone at a time. The current package boundaries and baseline are recorded in docs/ROADMAP.md. Companion development continues independently.
 - Prefer TypeScript strict mode, small pure functions for mechanics, and a UI separated from persistence and rule logic. Exact libraries are proposals until approved. Never evaluate arbitrary user-provided formula strings as code.
 - Store derived values as calculations when appropriate; avoid duplicate sources of truth. Allow an explicit manual entry/override when a rule is not automated, with clear indication of that fact. Do not claim validation is complete until it is.
