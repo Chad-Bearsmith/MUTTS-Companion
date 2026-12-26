@@ -1,6 +1,7 @@
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
 import {zones,zone,moveTo} from './movement.js'
+import {recipientReview} from './recipient-review.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
 import {cardFlawEvents} from './flaw-events.js'
@@ -123,7 +124,9 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
       ...(components.length?[components.join(', ')]:[]),...(roll.weak?['Weak']:[]),...(roll.minimal?['Minimal']:[]),'Final DoS '+degrees].join(' · ')
     await open(effect,effect.action==='degrees'?degrees:calc.result.amount,index,row,{direct:true,roll,message,outcome,notes,uuid:state.doc.uuid,roller,validate,removed:calc.removed,removalId:lockedPick?.id,selection:removal?.value,start:startZone(),end:endZone(),move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
   }
-  const apply=button(effect.action==='degrees'?(effect.tagName==='Support'?'Record Support':'Record Opposition'):'Confirm '+effect.label,resolve)
+  const compact=!removal&&!movingTo&&!attempted&&effect.action!=='degrees'
+  let amount='',review
+  const apply=button(effect.action==='degrees'?(effect.tagName==='Support'?'Record Support':'Record Opposition'):'Confirm '+effect.label,()=>review?review():resolve())
   form.append(apply)
   if(lockedPick){
     form.classList.add('mc-removal-row')
@@ -182,13 +185,25 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
       const before=scope(state.doc).state.damage,after=Math.max(0,before+(effect.action==='heal'?-1:1)*result.amount)
       amountLine.replaceChildren(el('span','Damage Value'),el('b',before+' → '+after))
     }
+    if(compact&&result){
+      form.classList.add('compact-result')
+      const base=initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1)
+      const failed=result.degrees<0||critical==='failure'
+      amount=failed?'Failed':condition?'Magnitude '+result.amount:result.amount+(effect.action==='heal'?' Damage Recovered':' Damage')
+      totalLine.hidden=true
+      final.textContent=base+' − '+calc.opposing+' + '+calc.support+(calc.delta!==calc.support?' + ('+(calc.delta-calc.support)+')':'')+(roll.weak||roll.minimal?' → ':' = ')+result.degrees+' FDoS'
+      if(condition)amountLine.textContent=failed?'No Effect':'Round up('+result.degrees+' ÷ 5) = '+result.amount
+      apply.textContent=failed?'Resolve Failure':'Confirm'
+    }
   }
   form.addEventListener('input',()=>{
     Object.assign(draft,{initial:initial?.value,start:start?.value,end:end?.value,attempted:attempted?.value,selection:removal?.value})
     updateRow()
-    if(movingTo || attempted)notify()
+    notify()
   })
-  return {node:form,refresh:updateRow}
+  return {node:form,refresh:updateRow,resolve,canResolve,apply,compact,bind:fn=>{review=fn},
+    summary:()=>amount,signature:()=>displayed,valid:()=>!apply.disabled,check:()=>draft.confirmed===displayed,confirm:()=>{draft.confirmed=displayed}}
+
 }
 
 export function applicationHistory(message,recipients) {
@@ -269,6 +284,7 @@ export function resolutionView(message,roll,scope,open){
     const follow=el('div');pane.append(group.node,follow)
     return {...group,follow,key,index,effect,editors:new Map(),signature:null}
   })
+  const review=recipientReview({state,message,roll,reactions,notify,groups})
   if(archived.childElementCount)pane.append(archived)
   function relevant(group,record){return effectIndex(message.id,record.key,roll)===group.index}
   function locked(uuid){
@@ -319,10 +335,11 @@ export function resolutionView(message,roll,scope,open){
       if(ids)return ids.every(id=>history.some(h=>belongs(h,r) && h.key===g.key+'_'+id))
       return history.some(h=>relevant(g,h) && belongs(h,r))
     }
-    reactions.draw(addedRows.filter(r=>selectionIds.get(self?roll.roller:r.token??r.doc.uuid)).map(r=>({
-      key:selectionIds.get(self?roll.roller:r.token??r.doc.uuid),label:r.label,editable:r.doc.isOwner || message.isAuthor || globalThis.game.user.isGM,
+    const roster=addedRows.filter(r=>selectionIds.get(self?roll.roller:r.token??r.doc.uuid)).map(r=>({
+      recipient:r,key:selectionIds.get(self?roll.roller:r.token??r.doc.uuid),label:r.label,editable:r.doc.isOwner || message.isAuthor || globalThis.game.user.isGM,
       pending:groups.some(g=>(!r.environment || g.effect.action==='remove') && (!hasRecord(r,g) || !roll.removals && roll.multiremoval && g.effect.action==='remove' && !(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))))
-    })))
+    }))
+    reactions.draw(roster)
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
       const added=recipients.filter(r=>enrolled(r.doc.uuid) && (!r.environment || g.effect.action==='remove'))
@@ -375,17 +392,23 @@ export function resolutionView(message,roll,scope,open){
       const signature=JSON.stringify([[...lists],added.map(r=>[r.doc.uuid,r.label,r.doc.isOwner,Boolean(r.observed),declaredFor(g,targetKey(r)),selectionIds.get(self?roll.roller:r.token??r.doc.uuid),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_reachable')),Boolean(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))]),requested,records.map(r=>[r.key,r.uuid,r.name,r.info?.transaction])])
       if(g.signature!==signature){
         g.signature=signature
+        g.byRecipient=new Map()
         g.body.replaceChildren()
         g.follow.replaceChildren()
         for(const record of records){
           const line=showReceipt(record,g.body,g.follow)
-          if(record.uuid)line.dataset.cardAnchor=g.key+'/'+record.uuid
+          if(record.uuid){
+            line.dataset.cardAnchor=g.key+'/'+record.uuid
+            const rows=g.byRecipient.get(record.uuid)??[]
+            rows.push(line);g.byRecipient.set(record.uuid,rows)
+          }
         }
         g.editors.clear()
         for(const {doc,label,token} of added){
           const legacyRepeat=!roll.removals && roll.multiremoval && g.effect.action==='remove'
           if(!legacyRepeat && !pending.some(r=>r.doc.uuid===doc.uuid))continue
           const uuid=doc.uuid,section=el('div')
+          g.byRecipient.set(uuid,[...g.byRecipient.get(uuid)??[],section])
           section.dataset.cardAnchor=g.key+'/'+uuid
           section.className='mc-recipient-effect'
           if(!self || !roll.removals || g.effect.action!=='remove')section.append(el('strong',label))
@@ -464,6 +487,10 @@ export function resolutionView(message,roll,scope,open){
       if(!targets.size || done && !disclosure.done)disclosure.open=false
       else if(!done && (disclosure.done || [...targets].some(id=>!disclosure.targets.has(id))))disclosure.open=true
       Object.assign(disclosure,{targets,done})
+    }
+    if(!missing.length){
+      review(roster,history,belongs)
+      if(roster.length)count.textContent=roster.filter(r=>!r.pending).length+' of '+roster.length+' Resolved'
     }
     toggle.disabled=!addedRows.length
     displayDisclosure()

@@ -1,3 +1,4 @@
+import {InitiativeForm} from './InitiativeForm'
 import {TransferInbox} from './TransferInbox'
 import {authorizeTransfer} from '../storage/transfer'
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
@@ -103,18 +104,6 @@ export function TrackerHeader({track, panel, onPanel}: {
   </>
 }
 
-function InitiativeForm({view, save, cancel, busy}: {view: View; save: (cmd: Command) => Promise<void>; cancel: () => void; busy: boolean}) {
-  return <form className="panel sheet-fields shared-order" onSubmit={async e => {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    try { await save({type:'order', entries: view.actors.map(a => ({id:a.id, initiative:Number(data.get(a.id)), surprise:data.has('surprise-' + a.id), tie:Number(data.get('tie-' + a.id))}))}); cancel() } catch { /* shown at room level */ }
-  }}><h3>Edit Initiative</h3>{ordered(view).map(a => <div key={a.id} className="shared-order-row"><strong>{a.name}</strong>
-    <label>Initiative<input type="number" name={a.id} required defaultValue={a.initiative} /></label>
-    <label>Tie Order<input type="number" min="0" name={'tie-' + a.id} required defaultValue={a.tie} /></label>
-    <div><input aria-label={'Surprise Turn for ' + a.name} type="checkbox" name={'surprise-' + a.id} defaultChecked={a.surprise} /> Surprise Turn</div>
-  </div>)}<div className="shared-actions"><button disabled={busy} className="primary-button">Save Initiative</button><button type="button" onClick={cancel} className="secondary-button">Cancel</button></div></form>
-}
-
 export function SharedTracker({id, segments, library, track,updateLibrary}: {updateLibrary:(rows:Character[])=>void;id: string; segments: string[]; library: Character[]; track: Track}) {
   const base = sharedPath + id
   const inviteCode = id.split('~')[0]
@@ -217,7 +206,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
         <h3>{current ? current.name + '’s Turn' : 'Ready for Deployment'}</h3></div>
         {view.gm && <button className="primary-button" disabled={!view.actors.length || busy} onClick={() => void send({type:'advance'}).catch(() => {})}>{current ? 'Next Turn' : 'Start Combat'}</button>}</section>
       <header className="page-heading"><h3>Initiative Order</h3>{view.gm && !!view.actors.length && <ActionButton icon="Build" label="Edit Initiative" aria-expanded={panel === 'order'} onClick={() => toggle('order')} />}</header>
-      {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} view={view} save={send} busy={busy} cancel={() => setPanel('')} />}
+      {panel === 'order' && <InitiativeForm key={view.actors.map(a => a.id).join('/')} actors={view.actors} save={send} busy={busy} cancel={() => setPanel('')} />}
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
         return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}

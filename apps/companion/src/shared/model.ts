@@ -1,8 +1,9 @@
+import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {zonePlay} from '../library/environment.ts'
-import {declareRemoval,releaseRemoval,declaredTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
+import {declareRemoval,ignoredBanes,releaseRemoval,declaredTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
 import {processTransfer,type Ticket,type TransferCommand} from './transfers.ts'
 import { lostRewards } from '@mutts/core/library/rewards'
@@ -45,28 +46,41 @@ export interface Encounter {
 }
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
+export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type Command = ZoneCommand | RemoveCommand
   | { type:'release-removal'; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
-  | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
+  | { type: 'order'; entries: InitiativeEntry[] }
   | { type: 'advance' } | { type: 'end' }
   | { type: 'remove'; id: string }
   | TransferCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;useId?:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; useId?:string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message)
 }
-export function stamina(actor: Character) {
-  const total = sheetUniversalTotal(actor.sheet ?? emptySheet(), 'stamina')
-  return modifiedTotal(total, { id: 'stamina', universal: true }, actor.play?.root.effects ?? [], conditionCatalogKey).total ?? 0
+export function stamina(actor: Character,initiative=true) {
+  const total = sheetUniversalTotal(actor.sheet ?? emptySheet(), 'stamina','display')
+  return modifiedTotal(total, { id: 'stamina', universal: true }, actor.play?.root.effects ?? [], conditionCatalogKey,initiative?'initiative':'ordinary').total ?? 0
 }
-export function ordered(room: Encounter) {
+export function initiativeChange(actor:Character,entry:InitiativeEntry){
+ const {roll,initiative,tie,surprise}=entry
+ check(Number.isSafeInteger(initiative)&&Number.isSafeInteger(tie)&&tie>=0&&typeof surprise==='boolean','Check each Initiative entry.')
+ if(!roll)return
+ check(actor.sheet&&entry.revision===actor.revision,'Review the current combatants.')
+ const sheet=actor.sheet
+ return (play:PlayState)=>{
+  const r=evaluateRoll(roll,stamina({...actor,play}),play.root,'Stamina')
+  check(!roll.choice&&r.valid&&initiativeScore(r)===initiative,'Review the Initiative roll.')
+  return recordRoll(play,sheet,r,'Stamina').play
+ }
+}
+export function ordered<T extends Character&{initiative:number;tie:number}>(room: {actors:T[]}) {
   return [...room.actors].sort((a, b) => b.initiative - a.initiative || stamina(b) - stamina(a) || a.tie - b.tie)
 }
 export function targetLimit(skill: Skill) {
@@ -103,7 +117,7 @@ function update(actor: Participant, change: (p: PlayState) => PlayState) {
   actor.revision++
 }
 function eligible(room: Encounter) {
-  return ordered(room).filter(a => room.round !== 2 || a.surprise)
+  return ordered(room).filter(a => !a.play?.root.recoveryLocked&&(room.round !== 2 || a.surprise))
 }
 function nextRound(room: Room) {
   room.round++
@@ -163,15 +177,18 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     }
   } else if (cmd.type === 'advance') {
     check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
-    const list = eligible(room)
+    const list = ordered(room).filter(a=>room.round!==2||a.surprise)
     const index = list.findIndex(a => a.id === room.turn)
-    if (list[index + 1]) room.turn = list[index + 1].id
+    const next=list.slice(index+1).find(a=>!a.play?.root.recoveryLocked)
+    if(next) room.turn=next.id
     else nextRound(room)
   } else if (cmd.type === 'order') {
     check(gm && Array.isArray(cmd.entries) && cmd.entries.length === room.actors.length, 'Review the current Initiative order.')
     for (const actor of room.actors) {
       const entry = cmd.entries.find(e => e.id === actor.id)
       check(entry && Number.isSafeInteger(entry.initiative) && Number.isSafeInteger(entry.tie) && typeof entry.surprise === 'boolean', 'Check each Initiative entry.')
+      const change=initiativeChange(actor,entry)
+      if(change)update(actor,change)
       Object.assign(actor, {initiative: entry.initiative, surprise: entry.surprise, tie: entry.tie})
     }
     if (room.round === 2 && !eligible(room).some(a => a.id === room.turn)) {
@@ -226,6 +243,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       const independent = owner?.function === 'Independent' ? owner : undefined
       const printed = availableSkills(actor.sheet.skills, independent).find(s => s.id === cmd.skill)
       check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
+      let roll:Parameters<typeof paySkill>[10]
       let prepared
       if(cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
@@ -251,11 +269,17 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
         const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
         prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id))
-        if(cmd.assistedRemove && prepared.combat && prepared.combat.total!==null){
+        if(cmd.assistedRemove){
           const self=actor.id+(cmd.owner?'/'+cmd.owner:'')
           const adjusted=declaredTotal(total,printed,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred,cmd.difficulty,cmd.otherTarget)
-          prepared.combat.total+= (adjusted??0)-(total??0)
-          if (!Number.isSafeInteger(prepared.combat.total)) throw new Error('Invalid Skill Total.')
+          let rollBase=adjusted
+          if(prepared.combat&&prepared.combat.total!==null){
+            prepared.combat.total+=(adjusted??0)-(total??0)
+            if (!Number.isSafeInteger(prepared.combat.total)) throw new Error('Invalid Skill Total.')
+            rollBase=prepared.combat.total
+          }
+          if(cmd.entry)roll={sheet:actor.sheet,entry:cmd.entry,base:rollBase,
+            ignored:[...ignoredBanes(prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred)]}
         }
       }
       const skill=prepared?.skill??printed
@@ -265,7 +289,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
-        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined))
+        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')

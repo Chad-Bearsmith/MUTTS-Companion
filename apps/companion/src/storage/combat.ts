@@ -1,3 +1,5 @@
+import {initiativeChange,type InitiativeEntry} from '../shared/model'
+import {applyPlayChange} from './characters'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -12,6 +14,7 @@ import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
 export interface CombatParticipant extends Character {
+  initiative?:number;surprise?:boolean;tie?:number
   round?: number
   position?:number
   sourceId: string
@@ -139,4 +142,25 @@ export function notifyCombat() {
   const channel = new BroadcastChannel('mutts-combat')
   channel.postMessage('changed')
   channel.close()
+}
+
+export function saveInitiative(rows:CombatParticipant[],entries:InitiativeEntry[]){
+ return transactStores<void>([combatStore,zoneStore],'readwrite',(tx,done,abort)=>{
+  const store=tx.objectStore(combatStore)
+  const actors=store.getAll(),zones=tx.objectStore(zoneStore).getAll()
+  zones.onsuccess=()=>{
+   try{
+    if(actors.result.length!==entries.length)throw new CharacterChangedError('Review the current Initiative order.')
+    for(const saved of actors.result as CombatParticipant[]){
+     const entry=entries.find(e=>e.id===saved.id)
+     if(!entry||saved.revision!==rows.find(r=>r.id===saved.id)?.revision)throw new CharacterChangedError('Review the current Initiative order.')
+     const actor=refreshOfficialRules(saved)
+     const change=initiativeChange(actor,entry)
+     const play=change?zonePlay(applyPlayChange(zonePlay(actor.play,zones.result,saved.position),actor.sheet??emptySheet(),change,true),[]):actor.play
+     store.put({...saved,play,initiative:entry.initiative,surprise:entry.surprise,tie:entry.tie,revision:saved.revision+1,updatedAt:new Date().toISOString()})
+    }
+    done()
+   }catch(e){abort(e instanceof Error?e:new Error('Could not save Initiative.'))}
+  }
+ })
 }

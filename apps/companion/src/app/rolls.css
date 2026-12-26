@@ -1,0 +1,471 @@
+.roll-dice .roll-pair,
+.roll-receipt .roll-pair,
+.dice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.roll-dice,
+.roll-receipt {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+}
+.roll-dice .good,
+.roll-receipt .good {
+  color: var(--green);
+}
+.roll-dice .bad {
+  color: var(--accent-dark);
+}
+.roll-dice .neutral {
+  color: var(--metal);
+}
+.roll-dice .conversion {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.conversion b {
+  color: var(--ink);
+  font-size: 15px;
+}
+.roll-dice .good,
+.roll-dice .bad {
+  display: block;
+}
+.roll-dice .duo {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 136px;
+  align-items: end;
+}
+.roll-dice .duo > *,
+.roll-dice .duo > label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.roll-dice label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.roll-dice select,
+.roll-dice .play-stepper input {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  min-width: 0;
+  width: 100%;
+  border-radius: 5px;
+  padding: 4px;
+  font-size: 14px;
+}
+.roll-dice .play-stepper,
+.downtime-dialog form > .play-number .play-stepper {
+  display: grid;
+  grid-template-columns: 34px 60px 34px;
+  gap: 4px;
+  width: 136px;
+}
+.roll-dice .play-stepper input,
+.roll-dice .play-stepper button,
+.roll-dice select {
+  min-height: 40px;
+  text-align: center;
+  margin: 0;
+  padding: 4px;
+  min-width: 0;
+  width: 100%;
+}
+.roll-dice select {
+  text-align: left;
+}
+.downtime-dialog form > .play-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.downtime-dialog form > .play-number .play-stepper > * {
+  min-width: 0;
+  text-align: center;
+  width: 100%;
+  padding: 4px;
+}
+.downtime-dialog .roll-rest {
+  display: block;
+}
+.rest-reduction .duo label {
+  grid-column: auto;
+}
+.roll-order .shared-order-row .roll-dice {
+  flex: 1 1 300px;
+  max-width: 380px;
+}
+.roll-order .shared-order-row .roll-dice label {
+  display: block;
+}
+.roll-order .shared-order-row .score-name {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.roll-order .shared-order-row input[readonly] {
+  color: var(--metal);
+}
+.play-trackers .play-number:has(.roll-launch) {
+  position: relative;
+}
+.play-trackers .play-number button.roll-launch {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 3px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  min-width: 30px;
+  z-index: 1;
+}
+.play-trackers .play-number:has(.roll-launch) .number-heading {
+  min-height: 32px;
+  padding-right: 31px;
+}
+@media (max-width: 680px) {
+  .roll-order .shared-order-row .roll-dice {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .roll-order .shared-order-row > strong {
+    flex-basis: 100%;
+  }
+  .roll-order .shared-order-row .score-name {
+    display: inline;
+    margin-left: 10px;
+  }
+  .roll-order .shared-order-row > label {
+    flex: 1;
+  }
+  .roll-order .shared-order-row > div:last-child {
+    flex: 1 1 100%;
+  }
+}
+
+.roll-order .shared-order-row > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+.roll-order .shared-order-row input[type='checkbox'] {
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+@media (max-width: 680px) {
+  .roll-order .shared-order-row > label {
+    flex: 1 1 30%;
+    min-width: 0;
+  }
+  .roll-order .shared-order-row > div:last-child {
+    flex: 0 1 28%;
+    font-size: 12px;
+  }
+  .roll-order .shared-order-row > div:last-child input {
+    flex-shrink: 0;
+  }
+  .roll-order .shared-order-row label input[type='number'] {
+    width: 100%;
+  }
+}
+@media (max-width: 370px) {
+  .play-trackers .play-number:has(.roll-launch) .number-heading {
+    font-size: 10px;
+    gap: 1px;
+  }
+}
+.sheet-desk .play-rail .resource-strip:has(.roll-launch) .number-heading {
+  min-height: 32px;
+}
+@media (min-width: 980px) {
+  .roll-order .shared-order-row:has(.roll-dice) {
+    align-items: flex-start;
+    --offset: 0px;
+  }
+  .roll-order .shared-order-row:has(.roll-dice > .roll-pair) {
+    --offset: 23px;
+  }
+  .roll-order .shared-order-row:has(.roll-dice) > label {
+    margin-top: var(--offset);
+    font-size: 13px;
+  }
+  .roll-order .shared-order-row:has(.roll-dice) > strong {
+    margin-top: calc(var(--offset) + 17px);
+  }
+  .roll-order .shared-order-row:has(.roll-dice) > div:last-child {
+    margin-top: calc(var(--offset) + 35px);
+  }
+  .roll-order .shared-order-row .roll-dice .dice-head {
+    min-height: 20px;
+  }
+  .roll-order .shared-order-row .roll-dice :is(.play-stepper button, .play-stepper input, select) {
+    height: 44px;
+  }
+}
+
+.sheet-dialog .skill-use .step-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.sheet-dialog .step-pair .step-field {
+  position: relative;
+  min-width: 0;
+}
+.sheet-dialog .skill-use .step-field .play-number {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+}
+.sheet-dialog .skill-use .step-field .play-stepper {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(29px, 1fr) minmax(0, 1.6fr) minmax(29px, 1fr);
+  gap: 4px;
+}
+.sheet-dialog .skill-use .step-field .play-stepper :is(button, input) {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 2px;
+  text-align: center;
+}
+.sheet-dialog .skill-use .step-field .number-heading {
+  line-height: 16px;
+}
+.sheet-dialog .skill-use .step-field:has(small) .number-heading {
+  padding-right: 29px;
+}
+.sheet-dialog .step-field small {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 11px;
+  color: var(--accent-dark);
+}
+@media (max-width: 360px) {
+  .sheet-dialog .step-pair .step-field .number-heading {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .sheet-dialog .skill-use .fdos-resolve:has(.step-pair) > .condition-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+}
+.sheet-dialog .effect-confirm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+.sheet-dialog .effect-confirm-row > .secondary-button {
+  justify-self: end;
+  width: auto;
+}
+.sheet-dialog .effect-confirm-row .effect-math {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-dialog .effect-confirm-row .effect-math:has(label) {
+  display: grid;
+  gap: 4px;
+}
+.sheet-dialog .effect-confirm-row .effect-math :is(select, input) {
+  min-width: 0;
+  width: 100%;
+}
+.sheet-dialog .effect-confirm-row:has(label) > .secondary-button {
+  align-self: end;
+}
+@media (max-width: 370px) {
+  .sheet-dialog .skill-use .fdos-resolve:has(.step-pair) > .condition-actions {
+    grid-template-columns: 1.4fr 1.1fr 1fr;
+    gap: 4px;
+  }
+  .sheet-dialog .skill-use .fdos-resolve:has(.step-pair) > .condition-actions button {
+    grid-column: auto;
+    min-width: 0;
+    width: 100%;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+.sheet-dialog .multi-resolve {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.recipient-tally,
+.recipient-head,
+.recipient-section > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+}
+.recipient-tally small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.recipient-stack,
+.recipient-form,
+.recipient-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.recipient-stack {
+  margin-top: 4px;
+}
+.recipient-section {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.recipient-section.active {
+  border-color: color-mix(in srgb, var(--accent-dark) 52%, var(--line));
+}
+.sheet-dialog .skill-use .recipient-head,
+.sheet-dialog .recipient-section > summary {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  justify-content: flex-start;
+  align-items: center;
+  border: 0;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: 14px system-ui;
+  text-align: left;
+  cursor: pointer;
+  background: var(--paper);
+  border-radius: 0;
+  margin: 0;
+}
+.sheet-dialog .recipient-head[aria-expanded='true'] {
+  background: var(--tint);
+}
+.sheet-dialog .recipient-head:hover,
+.sheet-dialog .recipient-section > summary:hover {
+  background: var(--tint);
+}
+.recipient-head strong,
+.recipient-section > summary strong {
+  flex: 1 0 40%;
+  overflow-wrap: anywhere;
+}
+.recipient-head span,
+.recipient-section > summary span {
+  font-size: 12px;
+  text-align: right;
+  font-weight: 650;
+}
+.recipient-section.finished span {
+  color: var(--green);
+}
+.recipient-head:before,
+.recipient-section > summary:before {
+  content: '›';
+  font-size: 17px;
+  color: var(--muted);
+  line-height: 1;
+}
+.recipient-head[aria-expanded='true']:before,
+.recipient-section[open] > summary:before {
+  transform: rotate(90deg);
+}
+.recipient-form,
+.recipient-history {
+  padding: 10px;
+}
+.recipient-history {
+  gap: 4px;
+  color: var(--muted);
+}
+.recipient-history b {
+  color: var(--ink);
+}
+.sheet-dialog .multi-resolve .recipient-form .condition-actions {
+  padding-top: 0;
+  border: 0;
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.sheet-dialog .skill-use .fdos-resolve:has(.step-pair) .condition-actions[data-group='one'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.sheet-dialog .skill-use .fdos-resolve:has(.step-pair) .condition-actions[data-group='one'] button {
+  width: auto;
+  padding-inline: 12px;
+}
+.sheet-dialog .skill-use .condition-actions[data-group='many'] .primary-button {
+  flex: 1 1 120px;
+  min-width: 118px;
+}
+.sheet-dialog .skill-use .effect-confirm-row .secondary-button:not(:disabled) {
+  color: var(--accent-dark);
+}
+@media (max-width: 465px) {
+  .sheet-dialog .skill-use .condition-actions[data-group='many'] .primary-button {
+    flex: 1 1 100%;
+  }
+  .sheet-dialog .skill-use .condition-actions[data-group='many'] .secondary-button {
+    flex: 1;
+  }
+}
+@media (max-width: 360px) {
+  .recipient-form {
+    padding: 7px;
+  }
+  .sheet-dialog .skill-use .recipient-form .step-field .play-stepper {
+    grid-template-columns: 29px minmax(0, 1fr) 29px;
+    gap: 2px;
+  }
+  .sheet-dialog .skill-use .recipient-form .step-pair .step-field .number-heading {
+    font-size: 10px;
+  }
+}
+.sheet-dialog .multi-resolve .step-field small {
+  right: 7px;
+}
+.sheet-dialog .multi-resolve .step-field:has(small) .number-heading {
+  padding-right: 23px;
+}
+.sheet-dialog .multi-resolve .step-field:has(small) .number-heading {
+  font-size: 11px;
+}
+@media (max-width: 360px) {
+  .sheet-dialog .multi-resolve .step-field:has(small) .number-heading {
+    font-size: 10px;
+  }
+  .sheet-dialog .multi-resolve .step-field small {
+    right: 1px;
+    font-size: 10px;
+  }
+}

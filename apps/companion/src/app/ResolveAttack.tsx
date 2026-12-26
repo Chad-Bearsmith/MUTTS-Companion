@@ -1,5 +1,6 @@
-import { RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
+import { RecipientAdjustments, adjustedDos, valueFor } from './RecipientAdjustments'
 import { useState } from 'react'
+
 import type { PaidSkillUse } from '@mutts/core/domain/play'
 import { previewUse, outputName } from '../library/fdos'
 import type { Recipient, ResolutionInput } from '../library/fdos'
@@ -29,16 +30,26 @@ export function ResolveAttack({
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
   const initial = drafts.base ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
   const raw = adjustedDos(initial, drafts, key)
-  const count = use.remaining.length + use.history.length
+  const count = use.remaining.length + (use.resolved?.length ?? 0)
   const target = candidates.find((c) => c.key === key)
   const bindings = fields[key] ?? {}
   const entered = /^[+-]?\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
-  const input: ResolutionInput = { mode: 'apply', target: key, fdos: Number(raw), bindings }
+  const input: ResolutionInput = {
+    mode: 'apply',
+    target: key,
+    fdos: entered ? Number(raw) : 0,
+    opposing: valueFor(drafts, 'opposing', key),
+    support: valueFor(drafts, 'support', key),
+    bindings,
+  }
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
   const results = preview?.results ?? []
   // Confirm rows independently, then apply together against one pre-effect snapshot.
-  const [confirmed,confirm]=useState<Record<string,string>>({})
-  const signature=JSON.stringify([key,raw,bindings,results])
+  const [checks, setChecks] = useState<Record<string, Record<string, string>>>({})
+  const confirmed = checks[key] ?? {}
+  const confirm = (next: Record<string, string>) => setChecks((old) => ({ ...old, [key]: next }))
+  const signature = JSON.stringify([key, raw, bindings, results])
+  const multiple = results.filter((r) => confirmed[r.row.effect.id] !== signature).length > 1
   const safe =
     results.length > 0 &&
     results.every((r) => !r.needed && Number.isSafeInteger(r.row.fdos) && Number.isSafeInteger(r.row.value))
@@ -48,56 +59,42 @@ export function ResolveAttack({
     bind({ ...fields, [key]: { ...bindings, [id]: value } })
   }
   const title = target?.name ?? (key === 'table' ? 'At the Table' : 'Left Encounter')
-  return (
-    <div className="sheet-fields fdos-resolve">
-      {count > 1 && (
-        <div className="fdos-progress">
-          {use.history.length ? (
-            <details>
-              <summary>
-                {use.history.length} of {count} Recipients Resolved
-              </summary>
-              <ul>
-                {use.history.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </details>
-          ) : (
-            <small>0 of {count} Recipients Resolved</small>
-          )}
-        </div>
+  const multi = count > 1
+  const [closed, collapse] = useState('')
+  const current = key !== closed || selected !== key
+  const shared = { ids: use.remaining, candidates, drafts, setDrafts }
+  const stamps = use.resolved ?? []
+  const order = [...new Set([...(use.recipientOrder ?? []), ...use.remaining])].filter(
+    (id) => use.remaining.includes(id) || stamps.some((s) => s.id === id),
+  )
+  const form = (
+    <>
+      {use.history.length > stamps.length && (
+        <details>
+          <summary>Earlier Resolutions</summary>
+          {use.history.slice(0, use.history.length - stamps.length).map((line, i) => (
+            <small key={i}>{line}</small>
+          ))}
+        </details>
       )}
-      {use.remaining.length > 1 ? (
-        <label>
-          Recipient
-          <select aria-label="Recipient" value={key} onChange={(e) => select(e.target.value)}>
-            {use.remaining.map((k) => (
-              <option value={k} key={k}>
-                {candidates.find((c) => c.key === k)?.name ?? (k === 'table' ? 'At the Table' : 'Left Encounter')}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : !target && (
-        <div className="fdos-recipient">
-          <small>Recipient</small> <strong>{title}</strong>
-        </div>
-      )}
+      {paid.roll?.weak && <small>Weak · Halve positive DoS before opposition.</small>}
+      {paid.roll?.minimal && <small>Minimal · Maximum 1 Final DoS after adjustments.</small>}
       {target && (
         <>
-          <label className="fdos-input">
-            FDoS
-            <input
-              aria-label="FDoS"
-              type="number"
-              step="1"
-              placeholder="0"
-              value={initial}
-              onChange={(e) => setDrafts({ ...drafts, base: e.target.value })}
-            />
-          </label>
-          <RecipientAdjustments ids={use.remaining} candidates={candidates} drafts={drafts} setDrafts={setDrafts}/>
+          {!paid.roll && (
+            <label className="fdos-input">
+              FDoS
+              <input
+                aria-label="FDoS"
+                type="number"
+                step="1"
+                placeholder="0"
+                value={initial}
+                onChange={(e) => setDrafts({ ...drafts, base: e.target.value })}
+              />
+            </label>
+          )}
+          <RecipientAdjustments {...shared} only={multi ? key : undefined} />
           {results.length > 0 && (
             <div className="fdos-outcomes" aria-live="polite">
               {results.map(({ row, field, choices }) => {
@@ -105,62 +102,86 @@ export function ResolveAttack({
                 const damage = effect.kind === 'Damage'
                 const recover = effect.kind === 'Recover'
                 return (
-                  <details className="fdos-outcome" open={confirmed[effect.id]!==signature} key={key+effect.id}>
+                  <details className="fdos-outcome" open={confirmed[effect.id] !== signature} key={key + effect.id}>
                     <summary className="fdos-title">
                       <strong>
                         {outputName(effect)} {!recover && effect.kind}
                       </strong>
-                      <b>{confirmed[effect.id]===signature?'✓ Confirmed':failed ? 'Failed' : recover ? value + ' Damage restored' : damage ? value + ' Damage' : 'Magnitude ' + value}</b>
+                      <b>
+                        {confirmed[effect.id] === signature
+                          ? '✓ Confirmed'
+                          : failed
+                            ? 'Failed'
+                            : recover
+                              ? value + ' Damage restored'
+                              : damage
+                                ? value + ' Damage'
+                                : 'Magnitude ' + value}
+                      </b>
                     </summary>
-                    <small>
-                      {raw} FDoS{modifiers.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} → {fdos}{' '}
-                      FDoS
-                    </small>
-                    {!failed &&
-                      (recover ? <small>{effect.locked ? 'Damage is locked' : 'Damage Value '+state!.damage+' → '+(state!.damage-value)}</small> : !damage ? (
+                    <div className="effect-confirm-row">
+                      <div className="effect-math">
                         <small>
-                          Round up({fdos} ÷ 5)
-                          {magnitudeLines.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} = {value}
+                          {raw} FDoS{modifiers.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} → {fdos} FDoS
                         </small>
-                      ) : (
-                        <small>
-                          Damage Value {state!.damage} →{' '}
-                          {Math.min(cap ?? Number.MAX_SAFE_INTEGER, state!.damage + value)}
-                          {cap != null && state!.damage + value >= cap ? ' · Defeat Threshold ' + cap : ''}
-                        </small>
-                      ))}
-                    {field &&
-                      (choices?.length ? (
-                        <label>
-                          {field}
-                          <select
-                            aria-label={field}
-                            value={bindings[effect.id] ?? ''}
-                            onChange={(e) => setBinding(effect.id, e.target.value)}
-                          >
-                            <option value="">Choose…</option>
-                            {choices.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : (
-                        <label>
-                          {field}
-                          <input
-                            value={bindings[effect.id] ?? ''}
-                            onChange={(e) => setBinding(effect.id, e.target.value)}
-                          />
-                        </label>
-                      ))}
-                    <button type="button" className="secondary-button" disabled={busy||!safe}
-                      onClick={()=>{
-                        const next={...confirmed,[effect.id]:signature}
-                        if(results.every(r=>next[r.row.effect.id]===signature))onApply(input)
-                        else confirm(next)
-                      }}>{failed?'Resolve Failure':'Confirm'}</button>
+                        {!failed &&
+                          (recover ? (
+                            <small>
+                              {effect.locked
+                                ? 'Damage is locked'
+                                : 'Damage Value ' + state!.damage + ' → ' + (state!.damage - value)}
+                            </small>
+                          ) : !damage ? (
+                            <small>
+                              Round up({fdos} ÷ 5)
+                              {magnitudeLines.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} = {value}
+                            </small>
+                          ) : (
+                            <small>
+                              Damage Value {state!.damage} → {Math.min(cap ?? Number.MAX_SAFE_INTEGER, state!.damage + value)}
+                              {cap != null && state!.damage + value >= cap ? ' · Defeat Threshold ' + cap : ''}
+                            </small>
+                          ))}
+                        {field &&
+                          (choices?.length ? (
+                            <label>
+                              {field}
+                              <select
+                                aria-label={field}
+                                value={bindings[effect.id] ?? ''}
+                                onChange={(e) => setBinding(effect.id, e.target.value)}
+                              >
+                                <option value="">Choose…</option>
+                                {choices.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ) : (
+                            <label>
+                              {field}
+                              <input
+                                value={bindings[effect.id] ?? ''}
+                                onChange={(e) => setBinding(effect.id, e.target.value)}
+                              />
+                            </label>
+                          ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={busy || !safe}
+                        onClick={() => {
+                          const next = { ...confirmed, [effect.id]: signature }
+                          if (results.every((r) => next[r.row.effect.id] === signature)) onApply(input)
+                          else confirm(next)
+                        }}
+                      >
+                        {failed ? 'Resolve Failure' : 'Confirm'}
+                      </button>
+                    </div>
                   </details>
                 )
               })}
@@ -168,15 +189,17 @@ export function ResolveAttack({
           )}
         </>
       )}
-      <div className="condition-actions">
-        <button
-          type="button"
-          className="primary-button"
-          disabled={busy || (!!target && !safe)}
-          onClick={() => onApply({ ...input, mode: target ? 'apply' : 'table' })}
-        >
-          {target ? 'Apply to Target' : 'Handled at Table'}
-        </button>
+      <div className="condition-actions" data-group={multiple ? 'many' : 'one'}>
+        {(!target || multiple) && (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={busy || (!!target && !safe)}
+            onClick={() => onApply({ ...input, mode: target ? 'apply' : 'table' })}
+          >
+            {target ? 'Apply All Effects' : 'Handled at Table'}
+          </button>
+        )}
         <button type="button" className="secondary-button" disabled={busy} onClick={onLater}>
           Resolve Later
         </button>
@@ -190,6 +213,82 @@ export function ResolveAttack({
             No Effect
           </button>
         )}
+      </div>
+    </>
+  )
+  if (!multi)
+    return (
+      <div className="sheet-fields fdos-resolve">
+        {!target && (
+          <div className="fdos-recipient">
+            <small>Recipient</small> <strong>{title}</strong>
+          </div>
+        )}
+        {form}
+      </div>
+    )
+  return (
+    <div className="sheet-fields fdos-resolve multi-resolve">
+      <div className="recipient-tally">
+        <b>All Recipients</b>
+        <small aria-live="polite">
+          {stamps.length} of {count} Resolved
+        </small>
+      </div>
+      <RecipientAdjustments {...shared} only="" />
+      <div className="recipient-stack">
+        {order.map((id) => {
+          const stamp = stamps.find((r) => r.id === id)
+          const name =
+            candidates.find((c) => c.key === id)?.name ?? stamp?.name ?? (id === 'table' ? 'At the Table' : 'Left Encounter')
+          if (stamp)
+            return (
+              <details key={id} className="recipient-section finished">
+                <summary>
+                  <strong>{name}</strong>
+                  <span>✓ {stamp.summary}</span>
+                </summary>
+                <div className="recipient-history">
+                  {stamp.mode === 'apply' ? (
+                    <>
+                      <small>
+                        Opposing Final DoS <b>{stamp.opposing}</b> · Support FDoS <b>{stamp.support}</b>
+                      </small>
+                      <small>
+                        {initial} − {stamp.opposing} + {stamp.support} → <b>{stamp.fdos} FDoS</b>
+                      </small>
+                    </>
+                  ) : (
+                    <small>Resolved without applying effects.</small>
+                  )}
+                </div>
+              </details>
+            )
+          const expanded = key === id && current
+          const n = adjustedDos(initial, drafts, id)
+          return (
+            <section className={'recipient-section' + (expanded ? ' active' : '')} key={id}>
+              <button
+                type="button"
+                className="recipient-head"
+                aria-expanded={expanded}
+                disabled={busy}
+                onClick={() => {
+                  select(id)
+                  collapse(expanded ? id : '')
+                }}
+              >
+                <strong>{name}</strong>
+                <span>{n} FDoS</span>
+              </button>
+              {expanded && (
+                <div className="recipient-form" key={id}>
+                  {form}
+                </div>
+              )}
+            </section>
+          )
+        })}
       </div>
     </div>
   )

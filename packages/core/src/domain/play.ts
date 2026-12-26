@@ -55,7 +55,19 @@ export interface SkillResolution {
 }
 
 // A paid use retains the available effects even if the build is edited before resolution.
+export interface RollReceipt {
+  weak?: true
+  minimal?: true
+  raw:number
+  die:number
+  degrees:number
+  choice:string
+  receipt:string
+}
+
 export interface CombatDeclaration {
+  recipientOrder?:string[]
+  resolved?: {id:string;name:string;summary:string;opposing:number;support:number;fdos:number;mode:string}[]
   lastFdos?: number
   recovery?: 'recover' | 'resuscitate'
   remaining: string[]
@@ -76,6 +88,7 @@ export interface PaidSkillUse {
   sequence?: number
   round?: number
   cooldownRound?: number
+  roll?: RollReceipt
   rollMode?: string
   paymentReceipt?: string
   removal?: {
@@ -96,6 +109,8 @@ export interface PaidSkillUse {
 }
 
 export interface EntityPlay {
+  nextMode?: 'Advantage' | 'Disadvantage'
+  recoveryLocked?: true
   skillUses?: PaidSkillUse[]
   damage: number
   defeated: boolean
@@ -156,6 +171,7 @@ export function recoveryBlock(damage: number, threshold: number | null, locked: 
 // Damage Value, Defeat Threshold, and designer decisions R03/R14.
 export function applyDefeatThreshold(state: EntityPlay, threshold: number | null, recoveryLocked = false): EntityPlay {
   // Damage & Defeat → Recovering from Defeated. A threshold change alone can restore eligibility.
+  if(state.recoveryLocked)return {...state,defeated:true,ap:state.ap===null?null:0}
   if (threshold !== null && threshold > 0 && state.damage === 0 && state.defeated && !recoveryLocked)
     return { ...state, defeated: false }
   if (threshold === null || state.damage < threshold) return state
@@ -171,6 +187,8 @@ export function conditionResets(effect: Effect, session: boolean) {
 export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
   delete cleaned.skillUses
+  delete cleaned.recoveryLocked
+  delete cleaned.nextMode
   return {
     ...cleaned,
     ap: state.ap === null ? null : 0,

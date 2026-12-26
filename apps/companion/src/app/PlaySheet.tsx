@@ -418,7 +418,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
             <small className="initiative-total" title="Stamina for Initiative"><span>Initiative</span> <b>{initiative}</b></small>}
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
-      trackers: (nativeFields) => <PlayControls settings={nativeFields}
+      trackers: (nativeFields) => <PlayControls roll={{sheet,play,owner:independent,name:character.name,revision:character.revision,onChange,health:shownHealth.total,stamina:shownStamina.total,threshold:thresholds.defeat,apCap:thresholds.ap}} settings={nativeFields}
         enemy={!independent && enemy} state={state} play={play} independent={Boolean(independent)} thresholds={thresholds} edit={edit} editParent={editParent}
         pools={independent ? independentPools(coreReference,independent) : {own:true,parent:false}} />,
       wealth: (nativeFields) => showWealth && <section className="panel sheet-fields play-wealth" aria-label="Wealth">

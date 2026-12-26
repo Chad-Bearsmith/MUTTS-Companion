@@ -64,7 +64,9 @@ function isImprovement(value: unknown): value is Improvement {
 }
 
 function isCombatDeclaration(value: unknown) {
-  return isObject(value) && containsOnly(value, ['remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
+  return isObject(value) && containsOnly(value, ['recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
+    (value.recipientOrder===undefined||Array.isArray(value.recipientOrder)&&value.recipientOrder.every(isNamed)) &&
+    (value.resolved===undefined||Array.isArray(value.resolved)&&value.resolved.every(r=>hasShape(r,['id','name','summary','opposing','support','fdos','mode'])&&isNamed(r.id)&&isNamed(r.name)&&isNamed(r.summary)&&['apply','miss','table'].includes(String(r.mode))&&[r.opposing,r.support,r.fdos].every(Number.isSafeInteger))) &&
     (value.recovery === undefined || value.recovery === 'recover' || value.recovery === 'resuscitate') &&
     (value.lastFdos === undefined || Number.isSafeInteger(value.lastFdos)) &&
     Array.isArray(value.remaining) && value.remaining.every(isNamed) && new Set(value.remaining).size === value.remaining.length &&
@@ -90,7 +92,10 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound', 'rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound', 'roll','rollMode', 'paymentReceipt']) ||
+      (value.roll!==undefined&&(!isObject(value.roll)||!containsOnly(value.roll,['raw','die','degrees','choice','receipt','weak','minimal'])||[value.roll.weak,value.roll.minimal].some(v=>v!==undefined&&v!==true)||
+        ![value.roll.raw,value.roll.die].every(n=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=100)||
+        !Number.isSafeInteger(value.roll.degrees)||typeof value.roll.choice!=='string'||typeof value.roll.receipt!=='string'))||
       (value.rollMode !== undefined && !['Ordinary','Advantage','Disadvantage'].some(mode=>value.rollMode===mode)) ||
       (value.paymentReceipt !== undefined && !isNamed(value.paymentReceipt)) ||
       !isId(value.id) || (value.useId !== undefined && !isId(value.useId)) ||
@@ -110,6 +115,14 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
 
 function isEntityPlay(value: unknown): value is EntityPlay {
   const fields = ['damage', 'defeated', 'ap', 'defeatThreshold', 'apThreshold', 'effects', 'trackers', 'improvement']
+  if(isObject(value)&&value.nextMode!==undefined){
+    if(value.nextMode!=='Advantage'&&value.nextMode!=='Disadvantage')return false
+    fields.push('nextMode')
+  }
+  if(isObject(value)&&value.recoveryLocked!==undefined){
+    if(value.recoveryLocked!==true||!value.defeated)return false
+    fields.push('recoveryLocked')
+  }
   if (isObject(value) && value.skillUses !== undefined) fields.push('skillUses')
   return hasShape(value, fields) &&
     (value.skillUses === undefined || (Array.isArray(value.skillUses) && value.skillUses.every(isPaidUse) &&

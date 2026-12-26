@@ -1,3 +1,4 @@
+import {ResourceRoll,type ResourceProps} from './RollFields'
 import {SheetDialog} from './SheetDialog'
 import { frozenBoons } from '@mutts/core/library/activation'
 import { improvementResult } from '@mutts/core/library/training'
@@ -21,14 +22,15 @@ import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-function ActionPoints({ label, state, edit }: { label: string; state: EntityPlay; edit: EditEntity }) {
-  return <><PlayNumber icon="Stamina" label={label} disabled={state.defeated} value={state.ap ?? 0}
+function ActionPoints({ trigger,label, state, edit }: { trigger?: React.ReactNode; label: string; state: EntityPlay; edit: EditEntity }) {
+  return <><PlayNumber trigger={trigger} icon="Stamina" label={label} disabled={state.defeated} value={state.ap ?? 0}
     onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
     {state.defeated && <small className="ap-lock">AP locked at 0</small>}</>
 }
 
-export function PlayControls({ state, play, independent, pools, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
+export function PlayControls({ roll,state, play, independent, pools, thresholds, edit, editParent, enemy, hidden = [], mode = 'play', settings }: {
+  roll:ResourceProps
   state: EntityPlay
   play: PlayState
   independent: boolean
@@ -41,7 +43,7 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
   edit: EditEntity
   editParent: EditEntity
 }) {
-  const damageLocked = enemy && play.enemyDamageLocked === true
+  const damageLocked = !!state.recoveryLocked || enemy && play.enemyDamageLocked === true
   const block = recoveryBlock(state.damage, thresholds.defeat, damageLocked)
   const recovery = state.defeated && (block
     ? <small>{block === 'locked' ? 'Locked until combat ends.' : 'Reduce Damage below threshold.'}</small>
@@ -49,7 +51,7 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
         recoveryBlock(current.damage, thresholds.defeat, damageLocked) ? current : { ...current, defeated: false }
       )}>Recover</button>)
   const views: FieldViews = {
-    damage: (label) => <PlayNumber icon="Damage" label={label ?? 'Damage Value'} value={state.damage} min={damageLocked ? state.damage : undefined}
+    damage: (label) => <PlayNumber trigger={!enemy&&<ResourceRoll {...roll} kind="recovery"/>} icon="Damage" label={label ?? 'Damage Value'} value={state.damage} min={damageLocked ? state.damage : undefined}
       onChange={(damage) => edit((current) => ({ ...current, damage }))}
       onStep={(delta) => edit((current) => ({ ...current, damage: stepValue(current.damage, delta) }))} />,
     defeatThreshold: (label) => <p className="threshold-line">{label ?? 'Defeat Threshold'} <strong
@@ -63,7 +65,7 @@ export function PlayControls({ state, play, independent, pools, thresholds, edit
       {enemy && state.defeated && !damageLocked && <small>Recovery at GM discretion.</small>}
     </div>,
     ap: (label) => <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
-      {pools.own && <ActionPoints label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
+      {pools.own && <ActionPoints trigger={<ResourceRoll {...roll} kind="ap"/>} label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
     apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
   }

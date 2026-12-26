@@ -13,7 +13,7 @@ export function PendingUses({caption,uses,drafts,names,notice,spent,busy,choose,
         const delay=use.removal?.delay
         const targets=use.removal?.targets ?? use.combat?.remaining ?? []
         const total=use.combat?.total
-        const fdos=drafts[use.useId??use.id]?.base ?? use.combat?.lastFdos
+        const fdos=drafts[use.useId??use.id]?.base ?? use.roll?.degrees ?? use.combat?.lastFdos
         const awaiting=(use.removal || use.combat?.remaining.some(key=>key!=='table')) && (fdos==null || fdos==='')
         const status=delay?'Delayed':awaiting?'Awaiting FDoS':'Ready'
         return <button type="button" key={use.useId??use.id} disabled={busy} onClick={()=>choose(use)}>

@@ -1,8 +1,8 @@
 // Banes & Boons, Movement, and Skill Tags. These functions calculate proposals only.
 import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
-import { effectTagTarget, conditionId, groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
+import { specifiedTarget } from '@mutts/core/library/automatic-play'
+import { conditionId, groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { catalog, reference } from './exchange.ts'
 
@@ -19,20 +19,6 @@ export function movement(degrees,attempted,immobile){
   const prevented=Math.min(attempted,immobile)
   return {max,prevented,moved:attempted-prevented}
 }
-// Boost and Hinder specify X when the Skill is built. Keep its identity on the roll.
-function specifiedTarget(tag,def,variable){
-  if(tag.nestedTag?.reference){
-    if(findLinkedTag(reference,tag.nestedTag)?.id==='function.universal')return 'function:Universal'
-    return effectTagTarget(tag.nestedTag)
-  }
-  const universal=resolveSkillTarget(variable,skillTargets([]),def.id)
-  if(universal)return universal
-  const candidates=reference.tags.filter(candidate=>candidate.label.toLowerCase()===variable.toLowerCase() && !candidate.parameters.length)
-  const targets=candidates.map(candidate=>({label:candidate.label,detail:'Tag',category:candidate.category,
-    id:effectTagTarget({reference:{...tag.reference,definitionId:candidate.id},variables:[]})}))
-  return resolveSkillTarget(variable,targets,def.id)
-}
-
 export function conditionProposal(tag){
   const def=findLinkedTag(reference,tag)
   if(!def || !['Bane','Boon'].includes(def.category))return
@@ -70,7 +56,7 @@ export function conditionProposal(tag){
   const variable=bareName(tagVariableValue(tag,z?'Z':'X'))
   const label=tagDisplayName(tag)
   const bound=variable && ['condition.boon.boost-x','condition.bane.hinder-x'].includes(c.id)
-  return {action:c.id,...(z && variable && {conditionName:variable}),...(bound && {bindingDefinition:def.id,boundTarget:specifiedTarget(tag,def,variable)}),label:c.kind+' · '+(z&&variable?variable:label),tagName:label,...(variable&&{variable}),...(def.id==='bane.control'&&{controller:true})}
+  return {action:c.id,...(z && variable && {conditionName:variable}),...(bound && {bindingDefinition:def.id,boundTarget:specifiedTarget(reference,tag,def.id,variable)}),label:c.kind+' · '+(z&&variable?variable:label),tagName:label,...(variable&&{variable}),...(def.id==='bane.control'&&{controller:true})}
 }
 export function fortuneGroups(groups,profile){
   const names=[profile.skillName,profile.skillId,profile.fn,...(profile.tags??[])].map(name)

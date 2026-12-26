@@ -1,3 +1,4 @@
+import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { recoveryFlag } from './turns.js'
@@ -215,6 +216,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   base.className='mc-base';review.className=adjustable?'mc-preview':''
   fields.className='mc-pair'
   const opposing=adjustable && field(fields,'Opposing Final DoS',values.opposing,'number')
+  if(opposing)recipientStepper(opposing,'Opposing Final DoS',task.label)
   const adjustment=adjustable && field(fields,'Effect DoS Adjustment',values.adjustment,'number')
   if(adjustment)adjustment.removeAttribute('min')
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')

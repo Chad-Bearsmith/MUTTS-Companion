@@ -1,10 +1,11 @@
+import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import {isId} from '@mutts/core/domain/sheet-validation'
 import {removalReceipt} from './removal.ts'
-import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
+import type { CharacterSheet,IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
-import { sourceCondition } from '@mutts/core/library/automatic-play'
+import { sourceCondition,specifiedTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import { linked, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
@@ -40,7 +41,8 @@ export function skillEffectOptions(skill: Skill): Effect[] {
     if (id?.endsWith('.delayed-n-x')) continue
     const { name, definition, variable } = exact ? { name: exact.label, definition: exact, variable: undefined }
       : sourceCondition(tag, kind, coreReference, coreConditions)
-    options.push({ id: tag.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
+    const target=variable&&id&&['condition.boon.boost-x','condition.bane.hinder-x'].includes(definition?.id??'')?specifiedTarget(coreReference,tag,id,variable):undefined
+    options.push({...(target&&{target}), id: tag.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
       ...(variable && { variable }), ...(definition && { catalog: { ...conditionPin, definitionId: definition.id },
         ...(definition.automation && { automation: definition.automation }) }) })
   }
@@ -55,7 +57,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary') {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]}) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
   const prior = state.skillUses?.find(use => use.id === skill.id)
@@ -75,5 +77,18 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(combat && {combat}),
     ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
   if(removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
-  return editEntity(spendPlan(play, owner, plan), owner?.id, state => replaceUse(state, use))
+  let spent=spendPlan(play,owner,plan)
+  if(roll){
+    const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored)
+    const {raw,die,degrees,choice}=r
+    if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'))throw new Error('Review the Critical outcome and payment.')
+    const extra=choice==='Overextended Effort'
+    if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
+    const saved=recordRoll(spent,roll.sheet,r,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined)
+    spent=saved.play
+    const ids=linked(skill).map(t=>t.id)
+    use={...use,rollMode:r.mode,roll:{raw,die,degrees,choice,receipt:saved.receipt,
+      ...(ids.includes('restriction.weak')&&{weak:true}),...(ids.includes('restriction.minimal')&&{minimal:true})}}
+  }
+  return editEntity(spent, owner?.id, state => replaceUse(state, use))
 }

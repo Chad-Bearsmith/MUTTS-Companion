@@ -131,6 +131,20 @@ export function releaseRemoval(
   return next.removal.pending?.length ? next : removalReceipt(next, '', true, 'No conditions selected')
 }
 
+export function ignoredBanes(skill:Skill,self:string,effects:Effect[],targets:string[],picks:Picks,deferred:boolean){
+  const rule=removalRule(skill)
+  if (!rule)return new Set<string>()
+  const automatic = removalSettings(skill).mode === 'all'
+  const selected = new Set(picks.filter((p) => p.target === self).map((p) => p.group))
+  return new Set(
+    !deferred && targets.includes(self)
+      ? removableGroups(effects, rule, new Set())
+          .filter((g) => g.entries[0].kind==='Bane'&&(automatic || selected.has(g.key)))
+          .map((g) => g.key)
+      : [],
+  )
+}
+
 // Skill Rules · Selections. Recompute the winning penalty instead of simply
 // adding back its magnitude, since another source may become the strongest.
 export function removalTotal(
@@ -145,15 +159,7 @@ export function removalTotal(
   if (total === null) return null
   const rule = removalRule(skill)
   if (!rule) return total
-  const automatic = removalSettings(skill).mode === 'all'
-  const selected = new Set(picks.filter((p) => p.target === self).map((p) => p.group))
-  const ignored = new Set(
-    !deferred && targets.includes(self)
-      ? removableGroups(effects, rule, new Set())
-          .filter((g) => automatic || selected.has(g.key))
-          .map((g) => g.key)
-      : [],
-  )
+  const ignored=ignoredBanes(skill,self,effects,targets,picks,deferred)
   const context = deferred ? 'deferred' : targets.some((t) => t !== self) ? 'other-target' : 'ordinary'
   const eligible = effects.filter((e) => e.kind !== 'Bane' || !ignored.has(conditionKey(e)))
   const before = modifiedTotal(0, skill, effects, conditionCatalogKey).total!

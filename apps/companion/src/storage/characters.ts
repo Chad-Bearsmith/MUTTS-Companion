@@ -92,6 +92,11 @@ function reconcileThresholds(play: PlayState, sheet: CharacterSheet, locked: boo
 // Enemy Rules → Enemy Defeat Threshold and Enemy Alternate Defeat Conditions.
 function reconcilePlay(play: PlayState, previous: PlayState, sheet: CharacterSheet, wasEnemy = isEnemy(sheet.sheetType), temporary = false) {
   const enemy = isEnemy(sheet.sheetType)
+  const protect=(before:PlayState['root'],after:PlayState['root'])=>before.recoveryLocked&&after.recoveryLocked?{...after,damage:Math.max(before.damage,after.damage)}:after
+  play={...play,root:protect(previous.root,play.root),independent:play.independent.map(item=>{
+    const old=previous.independent.find(row=>row.id===item.id)
+    return old?{...item,state:protect(old.state,item.state)}:item
+  })}
   const root = enemy && !temporary && previous.enemyDamageLocked && play.enemyDamageLocked !== false
     ? { ...play.root, defeated: true, ap: 0, damage: Math.max(previous.root.damage, play.root.damage) }
     : play.root

@@ -71,6 +71,20 @@ export function resolveSkillTarget(binding: string, targets: readonly SkillTarge
   return matches.length === 1 ? matches[0].id : undefined
 }
 
+// Boost and Hinder specify X when the Skill is built. Keep its identity on the roll.
+export function specifiedTarget(reference:ReferencePack,tag:ManualTag,definitionId:string,variable:string){
+  if(tag.nestedTag?.reference){
+    if(findLinkedTag(reference,tag.nestedTag)?.id==='function.universal')return 'function:Universal'
+    return effectTagTarget(tag.nestedTag)
+  }
+  const universal=resolveSkillTarget(variable,skillTargets([]),definitionId)
+  if(universal)return universal
+  const candidates=reference.tags.filter(candidate=>candidate.label.toLowerCase()===variable.toLowerCase() && !candidate.parameters.length)
+  const targets=candidates.map(candidate=>({label:candidate.label,detail:'Tag' as const,affected:[],category:candidate.category==='Function'?undefined:candidate.category,
+    id:effectTagTarget({...tag,reference:{...tag.reference!,definitionId:candidate.id},variables:[]})}))
+  return resolveSkillTarget(variable,targets,definitionId)
+}
+
 type Conditions = {
   id: string
   contentVersion: string

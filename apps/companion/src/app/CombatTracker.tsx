@@ -1,3 +1,6 @@
+import {InitiativeForm} from './InitiativeForm'
+import {ordered,stamina} from '../shared/model'
+import {saveInitiative} from '../storage/combat'
 import {SheetDialog} from './SheetDialog'
 import {Check} from './Check'
 import {cleanupParticipants} from '../storage/combat'
@@ -53,6 +56,7 @@ export function CombatTracker({ path, library, track, updateLibrary, onZoneActio
 }
 
 function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: TrackerProps) {
+  const [editingOrder,editOrder]=useState(false)
   const [rows, setRows] = useState<CombatParticipant[] | null>(null)
   const [review,setReview]=useState<{participants:CombatParticipant[];active:EnvironmentalZone[];selected:string[]}>()
   const [zones,setZones]=useState<EnvironmentalZone[]>([])
@@ -86,6 +90,8 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       throw cause
     } finally { await reload() }
   }
+  const actors=(rows??[]).map((a,i)=>({...a,initiative:a.initiative??0,tie:a.tie??i,surprise:a.surprise??false}))
+  const sorted=rows?.some(a=>a.initiative!==undefined)
   if (path.startsWith(zoneLibraryHref + '/')) {
     const id = path.slice(zoneLibraryHref.length + 1)
     const zone = zones.find(z=>z.id===id)
@@ -124,9 +130,11 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
         {!!rows.length && <div className="roll-pair local-round"><strong>Round {rows[0].round ?? 1}</strong>
+          <button className="secondary-button" disabled={busy} onClick={()=>editOrder(!editingOrder)}>Edit Initiative</button>
           <button className="secondary-button" disabled={busy} onClick={()=>void persist(()=>nextLocalRound(rows[0].round ?? 1))}>Next Round</button></div>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {editingOrder&&!!actors.length&&<InitiativeForm actors={actors} busy={busy} save={cmd=>persist(()=>saveInitiative(rows,cmd.entries))} cancel={()=>editOrder(false)}/>}
+        {(sorted?ordered({actors}):actors).map(row => <CombatRow initiative={sorted?{value:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {

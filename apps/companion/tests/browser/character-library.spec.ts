@@ -130,7 +130,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
     await tagByName('New Tag').getByLabel('Name', { exact: true }).fill(label)
     const tag = tagByName(label)
     await tag.getByLabel('Category').selectOption(category)
-    await tag.getByLabel('Cost').fill(cost)
+    await tag.getByLabel('Cost', {exact:true}).fill(cost)
   }
   await expect(skills.locator('.tag-editor > summary strong > span')).toHaveText(['Attack', 'Fire', '0', 'Homebrew'])
   await skills.locator('.tag-editor').filter({ hasText: 'Homebrew' }).getByRole('button', { name: 'Add Variable' }).click()
@@ -148,7 +148,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await passive.locator('.tag-editor > summary:focus').press('Enter')
   await passive.getByLabel('Name', { exact: true }).fill('Reduce Fatigue')
   await passive.getByLabel('Category').selectOption('Boon')
-  await passive.getByLabel('Cost').fill('0')
+  await passive.getByLabel('Cost', {exact:true}).fill('0')
 
   await page.getByRole('button', {name:'Save',exact:true}).click()
   await page.getByRole('button', { name: /^Flaws ·/ }).click()

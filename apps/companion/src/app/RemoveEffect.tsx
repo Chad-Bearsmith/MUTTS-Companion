@@ -47,6 +47,10 @@ export function RemoveEffect({
   const [key, choose] = useState(''),
     [source, select] = useState(''),
     [dos, setDos] = useState('')
+  const [expanded,expand]=useState<string>()
+  const ids=[...new Set(rule.pending?.map(p=>p.target)??rule.targets)]
+  const active=expanded===''?'':expanded&&ids.includes(expanded)?expanded:ids[0]
+  const multi=ids.length>1||!!rule.history.length
   const [targets, setTargets] = useState<string[]>(use.range === 'self' ? [self] : [])
   const [picks, setPicks] = useState<Picks>([])
 
@@ -251,24 +255,27 @@ export function RemoveEffect({
           <strong>{rule.label}</strong>
 
         </div>
-        {rule.history.map((line, i) => (
+        {!!rule.history.length&&<details><summary>Resolved Selections · {rule.history.length}</summary>{rule.history.map((line, i) => (
           <small key={i} className="removal-receipt">
             ✓ {line}
           </small>
-        ))}
-        <label>FDoS<input type="number" step="1" value={drafts.base??''} aria-label="Final DoS"
-          onChange={e=>setDrafts({...drafts,base:e.target.value})}/></label>
-        <RecipientAdjustments ids={rule.targets} candidates={options} drafts={drafts} setDrafts={setDrafts}/>
-        {rule.targets.map((t) => {
+        ))}</details>}
+        {!use.roll&&<label>FDoS<input type="number" step="1" value={drafts.base??''} aria-label="Final DoS"
+          onChange={e=>setDrafts({...drafts,base:e.target.value})}/></label>}
+        <div className="fdos-resolve multi-resolve">
+        {multi&&<><div className="recipient-tally"><b>All Recipients</b><small>{ids.length} Pending</small></div>
+          <RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only=""/></>}
+        {ids.map((t) => {
           const rows = rule.pending!.filter((s) => s.target === t)
-          if (!rows.length) return null
           const label = options.find((o) => o.key === t)?.name ?? 'Unavailable Target'
+          const open=!multi||active===t
           return (
-            <section key={t}>
-              <div className="removal-bar">
-                <strong>{label}</strong>
-                <small>{rows.length} Pending</small>
-              </div>
+            <section key={t} className={multi?'recipient-section'+(open?' active':''):undefined}>
+              {multi&&<button type="button" className="recipient-head" aria-expanded={open} disabled={busy} onClick={()=>expand(open?'':t)}>
+                <strong>{label}</strong><span>{adjustedDos(drafts.base??'',drafts,t)} FDoS</span>
+              </button>}
+              {open&&<div className={multi?'recipient-form':undefined}>
+              <RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only={multi?t:undefined}/>
               {rows.map((r) => {
                 const id = JSON.stringify([t, r.group])
                 const value = adjustedDos(drafts.base??'',drafts,t)
@@ -299,9 +306,11 @@ export function RemoveEffect({
                   </div>
                 )
               })}
+              </div>}
             </section>
           )
         })}
+        </div>
         <div className="condition-actions">
           <button className="secondary-button" onClick={onLater}>
             Resolve Later

@@ -46,12 +46,12 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
     <header className="combat-identity">
       {href ? <a className="combat-name" href={href}>{identity}</a> : <div className="combat-name">{identity}</div>}
       <div className="combat-row-actions">
-        <span className="combat-status">{root.defeated ? 'Defeated' : 'Active'}</span>
+        <span className="combat-status">{root.recoveryLocked?'Removed':root.defeated ? 'Defeated' : 'Active'}</span>
         {onRemove && <ActionButton icon="Trash" label={'Remove ' + row.name} disabled={busy} onClick={onRemove} />}
       </div>
     </header>
     <div className="combat-resources">
-      <div><PlayNumber label="Damage Value" shortLabel="Damage" value={root.damage} disabled={busy || !change} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
+      <div><PlayNumber label="Damage Value" shortLabel="Damage" value={root.damage} min={root.recoveryLocked?root.damage:0} disabled={busy || !change} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
         onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small role="note" aria-label={'Defeat Threshold ' + (thresholds.defeat ?? '—')}><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
       <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || busy || !change} onChange={n => adjust('ap', () => n)}
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>

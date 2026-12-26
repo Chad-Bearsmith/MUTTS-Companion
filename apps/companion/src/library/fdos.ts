@@ -32,6 +32,7 @@ export interface Recipient {
   owner?: IndependentSkill
 }
 export interface ResolutionInput {
+  opposing?:number;support?:number
   target: string
   fdos: number
   bindings: Record<string, string>
@@ -103,12 +104,14 @@ export function damageLimit(target: Recipient, state: EntityPlay) {
   )
   return effectiveThresholds(state, health, undefined, owner ? undefined : sheet).defeat
 }
-function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean) {
+function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean, roll?:PaidSkillUse['roll']) {
   const modifiers = lines(state.effects, (s) => {
     const sign = adjustment(s, effect, self)
     return sign < 0 && locked ? 0 : sign
   })
-  const fdos = modifiers.reduce((v, m) => v + m.value, input)
+  const adjusted = modifiers.reduce((v, m) => v + m.value, input)
+  const bounded=roll?.choice?roll.degrees>=0?Math.max(0,adjusted):Math.min(-1,adjusted):adjusted
+  const fdos=roll?.minimal?Math.min(1,bounded):bounded
   const failed = fdos < 0
   let value = failed ? 0 : effect.kind === 'Damage' || effect.kind === 'Recover' ? fdos : Math.ceil(fdos / 5)
   const magnitudeLines: Modifier[] = []
@@ -173,7 +176,7 @@ function applyOutcomes(state: EntityPlay, rows: ReturnType<typeof calculate>[], 
 
 function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fields: Record<string, string>) {
   const effect = row.effect
-  if (effect.kind === 'Damage' || effect.kind === 'Recover') return { row }
+  if (effect.kind === 'Damage' || effect.kind === 'Recover'||effect.target) return { row }
   const auto = effect.automation
   const kind =
     conditionTargetKind(effect.catalog?.definitionId) ||
@@ -214,12 +217,12 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
   const outputs: Output[] = [
     ...(combat.damage ? [{ kind: 'Damage' as const, id: 'damage', name: combat.damage }] : []),
     ...(combat.recovery ? [{ kind: 'Recover' as const, id: 'recover', name: 'Recover',
-      locked: !recipient.owner && !!play.enemyDamageLocked, resuscitate: combat.recovery === 'resuscitate' }] : []),
+      locked: !!state.recoveryLocked||!recipient.owner && !!play.enemyDamageLocked, resuscitate: combat.recovery === 'resuscitate' }] : []),
     ...use.options,
   ]
   const results = outputs.map((effect) =>
     bindEffect(
-      calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key),
+      calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key,use.roll),
       recipient,
       input.bindings,
     ),
@@ -254,11 +257,14 @@ export function resolveUse(
       .join(', ')
     apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, rows, cap))
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
+  const {opposing=0,support=0}=input
+  if(![opposing,support].every(n=>Number.isSafeInteger(n)&&n>=0))throw new Error('Invalid recipient adjustments.')
+  const resolved=[...(combat.resolved??[]),{id:input.target,name:recipient?.name??'At the Table',summary,opposing,support,fdos:mode==='apply'?input.fdos:0,mode}]
   const history = [...combat.history, (recipient ? recipient.name + ' · ' : '') + summary]
   const remaining = combat.remaining.filter((t) => t !== input.target)
   const next = {
     ...use,
-    combat: { ...combat, remaining, history, ...(mode === 'apply' && { lastFdos: input.fdos }) },
+    combat: { ...combat, recipientOrder:combat.recipientOrder??combat.remaining,resolved,remaining, history, ...(mode === 'apply' && { lastFdos: input.fdos }) },
     ...(!remaining.length && { options: [], result: { title: 'Resolved', detail: history.join(' / ') } }),
   }
   return {
