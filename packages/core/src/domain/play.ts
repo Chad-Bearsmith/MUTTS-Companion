@@ -71,6 +71,11 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  // id remains the portable Skill id. Legacy records had one use per Skill.
+  useId?: string
+  sequence?: number
+  round?: number
+  cooldownRound?: number
   removal?: {
     label: string
     kind?: Effect['kind']

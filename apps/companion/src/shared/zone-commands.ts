@@ -15,6 +15,7 @@ export type ZoneCommand =
   | { type: 'position'; id: string; position: number | null; revision?: number; declaration?: ActivationChoice }
 export type RemoveCommand = {
   type: 'resolve-removal'
+  useId?:string
   id: string
   owner?: string
   skill: string

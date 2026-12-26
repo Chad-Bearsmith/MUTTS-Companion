@@ -127,3 +127,9 @@ Check all fixtures directly against RULES.md before turning them into executable
 ### SRD 40–41 · Selections and Multiremoval
 
 The owner confirmed that Automatic selects every eligible condition even though it cannot be combined with Multiremoval. Players still declare the eligible targets. Ordinary Remove, Remove Bane and Remove Boon allow zero or one condition per target. Multiremoval uses one roll, with a separate result for each distinct selection. Delay and Delayed N lock the timing before use. Late selections cannot change the original roll. To match Companion, the owner approved player selection for visible Foundry targets without Observer access, replacing the pre-roll GM confirmation. Only eligible condition names and current Magnitudes are shown. The GM still applies reductions to unowned targets. Targets declared only at the table still require a table declaration. Existing paid uses and chat cards without a declaration retain their previous controls. See the published Skill Rules, Selections and Multiple Targets (or Selections), and the Companion removal-selections tests.
+
+## Skill availability and source adjustments · Companion v.166 and Foundry 0.15.194
+
+- **Skill Tags → Ignore, Cooldown 1/2, N Charges and Skill Stunting**. Declare any bypass before payment or rolling. R10 applies to each omitted Restriction. A temporary [Ignore] incurs its Tag cost and the normal stunt overhead once. Ignoring a Restriction leaves its counter or prior cooldown intact. [N Uses] is a Reward and cannot be bypassed.
+- **Boon Rules and Bane Rules → multiple Magnitudes**. The group reduction applies to each active, eligible source. Static sources remain at zero until restored. Temporary sources at zero disappear. A source-specific adjustment corrects only that source.
+- **Banes and Boons → Hinder Initiative and Boost Initiative**. Apply the extra modifiers to the Initiative total only. Standard Stamina still determines the Action Point Threshold.

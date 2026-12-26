@@ -20,7 +20,15 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Independent', exact: true }).click()
   const openScout = page.getByRole('link', { name: 'Open Scout Sheet' })
-  await expect(openScout).toHaveClass(/secondary-button/)
+  await expect(openScout).toHaveAttribute('title','Open Scout Sheet')
+  await expect(openScout.locator('svg')).toBeVisible()
+  await expect(openScout).toHaveText('')
+  const aligned = await openScout.evaluate(node => {
+    const { x, y, height } = node.getBoundingClientRect()
+    const health = node.closest('.skill-heading-card')!.querySelector('.entry-stat')!.getBoundingClientRect()
+    return x > health.right && Math.abs(y + height/2 - health.y - health.height/2) < 1
+  })
+  expect(aligned).toBe(true)
   await openScout.click()
   await expect(page.getByRole('heading', { name: 'Scout', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '25 Health', exact: true })).toBeVisible()

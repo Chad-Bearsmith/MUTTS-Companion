@@ -15,6 +15,10 @@ Build `[v.43]` removes Companion content packs and sheet-layout authoring. The b
 
 Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [Tag Library contract](TAG_LIBRARY.md) for details. Open designer questions include draft placeholders (R01) and overlapping restriction credit (R23). Confirmed rulings and open questions are recorded in the [decision log](RULES_REVIEW.md#designer-decision-log).
 
+## Companion v.166 and Foundry 0.15.194
+
+The Skill action now shows pending uses, cooldown and counter availability. Companion identifies each payment separately, including across hosted encounters. Foundry reuses the original chat messages and receipts. Expanded Skills offer direct counter controls, and the open-sheet icon sits beside Independent Health. Companion also brings grouped effects, source controls and application previews closer to Foundry.
+
 ## SRD edition 32
 
 Companion [v.136], the hosted Combat Tracker and Foundry 0.15.153 calculate Environmental Banes and Boons separately for each occupant. The Effects view shows the Zone’s Magnitude and the adjusted value together when they differ. Leaving an affected area clears the projection. Ordinary condition sources keep their own Magnitudes.

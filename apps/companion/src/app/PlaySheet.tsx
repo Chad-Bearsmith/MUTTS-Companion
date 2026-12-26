@@ -21,7 +21,7 @@ import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
 import { independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useId, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
@@ -56,11 +56,26 @@ function PlayEntryCard({ action, activation, entry, label, condition, tags, stat
   openHref?: string
   children: ReactNode
 }) {
+  const summary=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{
+    const node=summary.current
+    const card=node?.closest<HTMLElement>('.skill-heading-card')
+    if(!node||!card)return
+    // The details body grows independently. Center controls on the summary only.
+    const title=node.querySelector('.entry-title>span')!
+    const observer=new ResizeObserver(()=>{
+      card.style.setProperty('--summary-center',node.offsetHeight/2+'px')
+      card.style.setProperty('--tag-clearance',Math.max(0,42-title.getBoundingClientRect().height)+'px')
+    })
+    observer.observe(node)
+    observer.observe(title)
+    return ()=>observer.disconnect()
+  },[])
   const conditionId = condition ? 'condition-' + entry.id : undefined
-  return <div className={`skill-heading skill-heading-card${action ? ' playable' : ''}${openHref ? ' has-open-link' : ''}`}>
+  return <div className={`skill-heading skill-heading-card${action || openHref ? ' playable' : ''}`}>
     {mark}
     <details className="sheet-item" id={'play-entry-' + entry.id}>
-      <summary aria-describedby={conditionId} aria-label={label}>
+      <summary ref={summary} aria-describedby={conditionId} aria-label={label}>
         <span className="entry-title">
           <span>{entry.name}</span>
           {condition && <small className="passive-condition" id={conditionId}>{condition}</small>}
@@ -74,11 +89,10 @@ function PlayEntryCard({ action, activation, entry, label, condition, tags, stat
       <div className="compact-skill-body">{children}</div>
     </details>
     {action}{activation}
-    {openHref && <a
-  className="secondary-button action-link independent-open"
-  href={openHref}
-  aria-label={`Open ${entry.name} Sheet`}
->Open</a>}
+    {openHref && <a className="primary-button action-link independent-open" href={openHref}
+      title={`Open ${entry.name} Sheet`} aria-label={`Open ${entry.name} Sheet`}>
+      <SheetIcon name="Popout" />
+    </a>}
   </div>
 }
 
@@ -102,26 +116,20 @@ function UniversalHeading({ name, base, value }: { name: string; base: number | 
 }
 
 function ContextualTotal({ skill, base, state, label = 'Modifier context' }: { skill: ModifierSkill; base: number | null; state: EntityPlay; label?: string }) {
-  const [context, setContext] = useState<'ordinary' | 'other-target' | 'initiative'>('ordinary')
-  const active = state.effects.filter(isEffectActive)
-  const available = active.map((effect) => conditionId(effect, conditionCatalogKey))
-  const customContext = (option: 'other-target' | 'initiative') => active.some((effect) =>
-    effect.automation?.context === option && authoredModifier(effect, skill, option) !== undefined)
-  const initiative = skill.id === 'stamina' &&
-    (available.some((id) => id === 'condition.bane.hinder-initiative' || id === 'condition.boon.boost-initiative') || customContext('initiative'))
-  const otherTarget = (!skill.universal && available.includes('condition.bane.blind')) || customContext('other-target')
-  if (base === null || (!otherTarget && !initiative)) return null
-  const selected = (context === 'other-target' && !otherTarget) || (context === 'initiative' && !initiative) ? 'ordinary' : context
+  const [selected, setContext] = useState<'ordinary' | 'other-target'>('ordinary')
+  const otherTarget = state.effects.some(effect => isEffectActive(effect) && (
+    (!skill.universal && conditionId(effect, conditionCatalogKey) === 'condition.bane.blind') ||
+    (effect.automation?.context === 'other-target' && authoredModifier(effect, skill, 'other-target') !== undefined)))
+  if (base === null || !otherTarget) return null
   const value = modifiedTotal(base, skill, state.effects, conditionCatalogKey, selected)
   return <div className="sheet-fields">
     <label>{label}
       <select value={selected} onChange={(event) => {
         const context = event.target.value
-        if (context === 'ordinary' || context === 'other-target' || context === 'initiative') setContext(context)
+        if (context === 'ordinary' || context === 'other-target') setContext(context)
       }}>
         <option value="ordinary">Standard</option>
-        {otherTarget && <option value="other-target">Targets someone else</option>}
-        {initiative && <option value="initiative">Stamina for Initiative</option>}
+        <option value="other-target">Targets someone else</option>
       </select>
     </label>
     {selected !== 'ordinary' && <>
@@ -224,7 +232,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     </div>
   }
   const lost = lostRewards(coreReference, playable, state)
-  const skills = playable.filter(s => !lost.has(s.id) || state.skillUses?.some(u => u.id === s.id && !u.result))
+  const skills = playable.filter(s => !lost.has(s.id) || s.tags.some(t=>t.reference?.definitionId==='reward.uses') || state.skillUses?.some(u => u.id === s.id && !u.result))
   const independentCost = independent && skillCost(coreReference, independent)
   const healthBase = independent && independentCost
     ? skillBase(independent, independentCost, sheet).total : sheetUniversalTotal(sheet, 'health')
@@ -238,6 +246,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     ? skillBase(independent, independentCost, sheet, 'display').total : sheetUniversalTotal(sheet, 'health', 'display')
   const displayStamina = sheetUniversalTotal(sheet, 'stamina', 'display')
   const shownHealth = displayHealth === healthBase ? health : modifiedTotal(displayHealth, healthSkill, state.effects, conditionCatalogKey)
+  const initiative = independent || (enemy && state.defeated) ? null :
+    modifiedTotal(displayStamina, staminaSkill, state.effects, conditionCatalogKey, 'initiative').total
   const shownStamina = displayStamina === staminaBase ? stamina : modifiedTotal(displayStamina, staminaSkill, state.effects, conditionCatalogKey)
   const description = independent ? independent.description : sheet.description
   const art = independent ? entity?.art : sheet.art
@@ -273,11 +283,12 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const query=search.tab===tab?search.text:''
   const matches=(entry: Skill|Flaw) => [entry.name,entry.description,'function' in entry?entry.function:'Flaw',
     ...entry.tags.map(tagLabel),'bane' in entry && entry.bane?tagLabel(entry.bane):''].join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  const activeGroups=conditionGroups(state.effects).filter(g=>g.entries.some(isEffectActive))
+  const activeByName = alphabetical(conditionGroups(state.effects).filter(group => group.entries.some(isEffectActive)), group => group.name)
+  const activeGroups = ['Bane', 'Boon'].flatMap(kind => activeByName.filter(group => group.entries[0].kind === kind))
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' ? sheetKind + ' ' + tab : tab
-  const conditions = { protectedIds: permanentSources(sheet, coreReference, independent), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
+  const conditions = { recipient: independent?.name ?? character.name, protectedIds: permanentSources(sheet, coreReference, independent), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(matches).filter(skill => !path ||
@@ -306,7 +317,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 const detailTotal = values.total !== null && shown !== null && values.total !== shown
                   ? `Base ${values.total} · Current ${shown}` : total
                 const parentOwned = independent && sheet.skills.includes(skill)
-                const transferable=!parentOwned && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable')
+                const transferable=!lost.has(skill.id)&&!parentOwned && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable')
                 const editorPath = parentOwned ? path?.split('/independent/')[0] : path
                 const condition = conditionSummaries.get(skill.id)
                 const counters = state.trackers.filter(tracker => tracker.automatic && tracker.skillId === skill.id)
@@ -332,7 +343,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                       </div>
                       <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
-                      <UseReceipt use={state.skillUses?.find(item=>item.id===skill.id)}/>
+                      <UseReceipt skill={skill} state={state} use={state.skillUses?.find(item=>item.id===skill.id)}/>
                       <div className="sheet-fields skill-actions">
                         {entryFields(skill.id)}
                         {!cost.result && (values.total !== null || values.magnitude !== null) &&
@@ -403,6 +414,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
             {!enemy && <ImprovementMark skill={{ id: 'stamina', name: 'Stamina' }} state={state} edit={edit} />}
             <UniversalHeading name={label ?? 'Stamina'} base={displayStamina} value={shownStamina} />
           </div>
+          {initiative !== null && initiative !== shownStamina.total &&
+            <small className="initiative-total" title="Stamina for Initiative">Initiative <b>{initiative}</b></small>}
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
       trackers: (nativeFields) => <PlayControls settings={nativeFields}

@@ -152,3 +152,41 @@ test('Recover and Multiremoval keep the same recipient and payment through the f
   assert.match(use().result!.detail!, /Blind.*Fatigue.*Recover/)
   assert.throws(() => applyCommand(room, 'gm', recovery))
 })
+
+test('two uses of one Skill retain separate declarations, target lists and receipts', () => {
+  const { room, actor, pay, resolve } = encounter(['unique.multiremoval'])
+  const first = crypto.randomUUID(), second = crypto.randomUUID()
+  for (const useId of [first, second]) applyCommand(room, 'gm', { ...pay, useId })
+  assert.equal(actor.play.root.ap, 3)
+  assert.equal(Object.keys(actor.targets).length, 2)
+  assert.ok(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet))
+  assert.throws(() => applyCommand(room, 'gm', { ...pay, useId: first }))
+  applyCommand(room, 'gm', { ...resolve, useId: first, table: true })
+  assert.equal(actor.play.root.skillUses?.find(u => !u.result)?.useId, second)
+  assert.equal(Object.keys(actor.targets).length, 1)
+  assert.throws(() => applyCommand(room, 'gm', { ...resolve, useId: first }))
+  assert.throws(() => applyCommand(room, 'gm', resolve))
+  applyCommand(room, 'gm', { ...resolve, useId: second, table: true })
+  assert.equal(Object.keys(actor.targets).length, 0)
+  assert.equal(actor.play.root.ap, 3)
+})
+
+test('Cooldown and Charges block separately until explicitly ignored for this use', () => {
+  const {room, actor, pay} = encounter(['unique.multiremoval','unique.ignore','restriction.cooldown-2','restriction.charges'])
+  const skill = actor.sheet.skills[0]
+  const use = (...omit:string[]) => applyCommand(room, 'gm', {...pay, useId:crypto.randomUUID(), stunt:{tags:[],omit}})
+  const id = (key:string) => skill.tags.find(tag => tag.reference?.definitionId === key)!.id
+  const cooldown=id('restriction.cooldown-2'), charges=id('restriction.charges')
+  use()
+  assert.throws(() => use(), /Cooldown until Round 3/)
+  use(cooldown)
+  assert.throws(() => use(cooldown))
+  assert.throws(() => use(charges), /Cooldown/)
+  use(cooldown, charges)
+  assert.equal(actor.play.root.trackers.find(t => t.skillId === skill.id)?.count, 0)
+  room.round = 3
+  assert.throws(() => use())
+  use(charges)
+  assert.equal(actor.play.root.ap, 1)
+  assert.ok(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet))
+})

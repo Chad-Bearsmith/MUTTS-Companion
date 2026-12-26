@@ -186,7 +186,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await addBoon.getByRole('option', { name: 'Boost X', exact: true }).click()
   await addBoon.getByLabel('Affected Skill, Function, or Tag', { exact: true }).fill('Strike')
   await addBoon.getByRole('option', { name: /^Strike/ }).click()
-  await addBoon.getByRole('button', { name: 'Apply Boon', exact: true }).click()
+  await addBoon.getByRole('button', { name: 'Apply Boost Strike', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByLabel('76 (77) Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
   await expect(page.getByText('Skill Total Base 76 · Current 77', { exact: true })).toBeVisible()

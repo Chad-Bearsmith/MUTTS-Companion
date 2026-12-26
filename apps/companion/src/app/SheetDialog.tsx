@@ -1,9 +1,10 @@
 import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { SheetIcon } from './SheetIcon'
 import { ActionButton } from './ActionButton'
 
-export function SheetDialog({ title, caption, tools, children, onClose, busy, wide }: {
-  title: string; caption?: string; tools?: ReactNode; children: ReactNode
+export function SheetDialog({ title, caption, emblem, tools, children, onClose, busy, wide }: {
+  title: string; caption?: string; emblem?: 'Bane' | 'Boon'; tools?: ReactNode; children: ReactNode
   onClose: () => void; busy?: boolean; wide?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -13,9 +14,9 @@ export function SheetDialog({ title, caption, tools, children, onClose, busy, wi
     node.showModal()
     return () => node.close()
   }, [])
-  return createPortal(<dialog ref={dialog} aria-labelledby={id} className={'sheet-dialog' + (wide ? ' entry-dialog' : '')}
+  return createPortal(<dialog ref={dialog} data-emblem={emblem} aria-labelledby={id} className={'sheet-dialog' + (wide ? ' entry-dialog' : '')}
     onCancel={e => { e.preventDefault(); if (!busy) onClose() }}>
-    <header><div>{caption && <small>{caption}</small>}<h2 id={id}>{title}</h2></div>
+    <header>{emblem && <SheetIcon name={emblem}/>}<div>{caption && <small>{caption}</small>}<h2 id={id}>{title}</h2></div>
       {tools}<ActionButton icon="Close" label="Close" disabled={busy} onClick={onClose}/></header>
     <div className="dialog-body">{children}</div>
   </dialog>, document.body)

@@ -1,5 +1,9 @@
 // Sheet navigation uses the same symbols as the MUTTS Foundry sheets.
 const paths: Record<string, string> = {
+  Popout:'M14 3h7v7 M21 3 11 13 M10 5H4v15h15v-7',
+  Cooldown:'M5 3h14M5 21h14M7 3v3q0 2 5 6-5 4-5 6v3M17 3v3q0 2-5 6 5 4 5 6v3M9 8h6m-6 10h6',
+  Depleted:'M4 6.5h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM22 10v4',
+  Expended:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM5.64 5.64l12.72 12.72',
   Die: 'm12 2 10 7-3 10-7 3-8-4L2 8z M2 8l10 2 10-1 M12 10v12',
   Damage: 'M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z',
   Stamina: 'M2 13h5l3-9 4 16 3-8h5',

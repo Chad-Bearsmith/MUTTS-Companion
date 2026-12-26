@@ -1,6 +1,6 @@
 import { coreReference } from './core.ts'
 import { tagSnapshot, canUseTagDefinition, hasTagBinding } from '@mutts/core/library/reference'
-import { editableTagCost } from '@mutts/core/library/build-cost'
+import { editableTagCost, skillCost } from '@mutts/core/library/build-cost'
 import { categoryOrder } from '@mutts/core/domain/sheet'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { newDuplicateTag } from '../app/build-tag-duplicates.ts'
@@ -15,7 +15,7 @@ export interface StuntDraft {
 }
 export function eligibleTag(d: ReferenceTag, skill: Skill) {
   return (
-    d.contexts.includes('Skill') &&
+    d.id !== 'unique.deployment' && d.contexts.includes('Skill') &&
     !(d.id === 'unique.delay' && skill.tags.some(t => t.reference?.definitionId === 'restriction.delayed-n')) &&
     canUseTagDefinition(d, categoryOrder[skill.function], skill.function) &&
     !['Function', 'Trigger', 'Restriction', 'Expertise', 'Independent'].includes(d.category) &&
@@ -55,9 +55,10 @@ export function effective(s: Skill, draft: StuntDraft): Skill {
 }
 export function receipt(s: Skill, draft: StuntDraft, base: number) {
   const penalty = draft.tags.length ? 10 + draft.tags.reduce((n, t) => n + (cost(t) ?? 0), 0) : 0
+  const lines = draft.omit.length ? skillCost(coreReference, s).lines : []
   const ignored = s.tags
     .filter((t) => t.category === 'Restriction' && draft.omit.includes(t.id))
-    .reduce((n, t) => n + Math.abs(editableTagCost(coreReference, t) ?? 0), 0)
+    .reduce((n, t) => n + Math.max(0, -(lines.find(line => line.id === t.id)?.amount ?? 0)), 0)
   return {
     base,
     penalty,
@@ -73,7 +74,7 @@ export function checkedDraft(skill: Skill, draft: StuntDraft): StuntDraft {
   if (
     !Array.isArray(draft.tags) ||
     !Array.isArray(draft.omit) ||
-    (!mayStunt(skill) && (draft.tags.length || draft.omit.length))
+    (!mayStunt(skill) && draft.tags.length)
   )
     throw new Error('This Skill cannot use that stunt.')
   const ids = new Set(skill.tags.map((t) => t.id))
@@ -98,7 +99,7 @@ export function checkedDraft(skill: Skill, draft: StuntDraft): StuntDraft {
   for (const id of draft.omit) {
     const t = all.find((t) => t.id === id)
     if (
-      !t ||
+      !t || t.reference?.definitionId === 'reward.uses' ||
       !all.some(
         (a) => a.reference?.definitionId === (t.category === 'Restriction' ? 'unique.ignore' : 'unique.versatile'),
       ) ||

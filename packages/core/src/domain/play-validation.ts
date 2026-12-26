@@ -90,8 +90,10 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal']) ||
-      !isId(value.id) || !isList(value.options, isEffect) ||
+  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound']) ||
+      !isId(value.id) || (value.useId !== undefined && !isId(value.useId)) ||
+      ![value.sequence,value.round,value.cooldownRound].every(n => n === undefined || typeof n === 'number' && Number.isSafeInteger(n) && n >= 1) ||
+      !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
       (value.removal !== undefined && !isRemoval(value.removal)) ||
@@ -108,7 +110,8 @@ function isEntityPlay(value: unknown): value is EntityPlay {
   const fields = ['damage', 'defeated', 'ap', 'defeatThreshold', 'apThreshold', 'effects', 'trackers', 'improvement']
   if (isObject(value) && value.skillUses !== undefined) fields.push('skillUses')
   return hasShape(value, fields) &&
-    (value.skillUses === undefined || isList(value.skillUses, isPaidUse)) &&
+    (value.skillUses === undefined || (Array.isArray(value.skillUses) && value.skillUses.every(isPaidUse) &&
+      new Set(value.skillUses.map(u => u.useId ?? u.id)).size === value.skillUses.length)) &&
     isNumberEntry(value.damage) && value.damage !== null && typeof value.defeated === 'boolean' &&
     isNumberEntry(value.ap) && isNumberEntry(value.defeatThreshold) && isNumberEntry(value.apThreshold) &&
     isList(value.effects, isEffect) && isList(value.trackers, isTracker) &&

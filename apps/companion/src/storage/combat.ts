@@ -10,6 +10,7 @@ import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
 export interface CombatParticipant extends Character {
+  round?: number
   position?:number
   sourceId: string
   number?: number
@@ -49,13 +50,28 @@ export function addToCombat(source: Character, count: number) {
         const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id,
+          const copy: CombatParticipant = { ...template, id: crypto.randomUUID(), sourceId: template.id, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
             sheet, play }
           store.add(copy)
         }
         done()
       }
+    }
+  })
+}
+
+export function nextLocalRound(expected: number) {
+  return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
+    const request = store.getAll()
+    request.onsuccess = () => {
+      const rows: CombatParticipant[] = request.result
+      if (rows.some(row => (row.round ?? 1) !== expected)) {
+        abort(new CharacterChangedError('The round changed. Review the tracker.'))
+        return
+      }
+      for (const row of rows) store.put({ ...row, round: expected + 1, revision: row.revision + 1 })
+      done()
     }
   })
 }

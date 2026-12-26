@@ -79,7 +79,7 @@ export function StuntPanel({
   const omittable = all.filter((t) =>
     t.category === 'Restriction'
       ? ignore && editableTagCost(coreReference, t) != null
-      : versatile && !['unique.versatile', 'unique.ignore'].includes(t.reference?.definitionId ?? ''),
+      : versatile && !['unique.versatile', 'unique.ignore', 'reward.uses'].includes(t.reference?.definitionId ?? ''),
   )
   return (
     <div className="stunt-editor">

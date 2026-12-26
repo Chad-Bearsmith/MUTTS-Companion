@@ -12,7 +12,7 @@ import type { Character } from '@mutts/core/domain/character'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import { addToCombat, notifyCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
+import { nextLocalRound, addToCombat, notifyCombat, endCombat, listCombat, removeFromCombat } from '../storage/combat'
 import type { CombatParticipant } from '../storage/combat'
 import { combatStore } from '../storage/database'
 import { savePlay } from '../storage/characters'
@@ -119,6 +119,8 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       <section className="combat-tracker" aria-label="Combat Tracker">
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
+        {!!rows.length && <div className="roll-pair local-round"><strong>Round {rows[0].round ?? 1}</strong>
+          <button className="secondary-button" disabled={busy} onClick={()=>void persist(()=>nextLocalRound(rows[0].round ?? 1))}>Next Round</button></div>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
         {rows.map(row => <CombatRow key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}

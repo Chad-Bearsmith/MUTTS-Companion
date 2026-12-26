@@ -46,9 +46,27 @@
 .sheet-dialog .tag-chips .stunted{color:var(--green);background:var(--leaf)}
 .sheet-heading-card .entry-stat,.sheet-main .entry-stat {font:600 22px/1.1 var(--serif)}
 .sheet-main .entry-stat small {font:11px system-ui}
-.skill-heading-card.playable{position:relative}
-.skill-heading-card.playable summary:has(.entry-title){padding-inline-end:99px;min-height:66px}
-.skill-use-trigger {display:inline-flex;align-items:center;justify-content:center;gap:5px;position:absolute;right:10px;top:14px;min-height:36px;padding:6px 10px;font-size:13px}
+.skill-heading-card:has(.entry-title) {position:relative}
+.skill-heading-card:has(.entry-title)>.checkbox-row{margin:0;position:relative;top:var(--summary-center,33px);transform:translateY(-50%)}
+.skill-heading-card.playable summary:has(.entry-title){padding-inline-end:66px;min-height:66px}
+.skill-heading-card.playable .entry-stat{min-width:56px;text-align:right}
+.skill-heading-card.playable :is(.skill-use-trigger,.independent-open) {display:inline-flex;align-items:center;justify-content:center;gap:3px;position:absolute;right:10px;top:var(--summary-center,33px);transform:translateY(-50%);width:44px;min-height:30px;height:30px;padding:0 2px;font-size:13px;overflow:visible}
+.skill-heading-card :is(.skill-use-trigger,.independent-open) svg{width:18px;height:18px}
+.skill-heading-card .skill-use-trigger.cooling{background:#423a31;color:#efd0a1;border:1px solid #866841}
+.skill-heading-card .skill-use-trigger.cooling svg{width:15px}
+.skill-heading-card .skill-use-trigger.empty{color:#ffc1bc;border:1px solid #8a5a55;background:#4c3433}
+.pending-count{position:absolute;top:-8px;right:-6px;min-width:19px;height:19px;border-radius:12px;display:grid;place-items:center;padding:0 4px;background:#623b40;color:#ffdedc;border:1px solid #db9496;box-shadow:0 0 0 2px var(--surface);font:700 11px system-ui;pointer-events:none}
+.pending-list{display:grid;gap:7px}
+.pending-list button{display:flex;align-items:center;gap:8px;text-align:left;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:11px;cursor:pointer}
+.pending-list button>span{display:grid;gap:3px;flex:1;overflow-wrap:anywhere;font-size:16px}
+.pending-list small{color:var(--muted);font-size:12px}
+.pending-list b{background:#2b4137;color:#b8e5cb;border-radius:5px;font-size:12px;padding:4px 7px}
+.pending-list b.waiting,.availability-warning{background:#493d2f;color:#f3d4a4}
+.pending-footer{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.pending-footer .primary-button{display:flex;align-items:center;gap:6px}
+.pending-footer svg{width:16px;height:16px}
+.availability-warning{padding:8px;border-radius:6px}
+.local-round{display:flex;justify-content:space-between;align-items:center;margin-block:10px}
 .skill-heading-card .compact-skill-body{display:flow-root;padding:10px 12px;background:var(--paper);border-radius:0 0 7px 7px}
 .skill-heading-card .skill-use-tools{float:right;gap:5px;margin:0 0 6px 12px}
 .skill-heading-card .skill-use-tools:empty {display:none}
@@ -57,11 +75,13 @@
 .skill-heading-card .sheet-description{margin:0 0 7px;font-size:14px}
 .skill-heading-card .skill-quick-counters{clear:both;padding-top:7px}
 @media(max-width:660px){
- .skill-heading-card.playable summary:has(.entry-title){align-items:start;padding-inline-end:8px;min-height:103px}
- .skill-heading-card.playable .entry-stat{min-width:70px;text-align:center}
- .skill-heading-card.playable .entry-title>span:first-child{font-size:14px}
- .skill-heading-card.playable .skill-use-trigger{top:56px;min-width:67px;min-height:39px;right:7px;padding:5px}
- .skill-heading-card:has(>.checkbox-row).playable .tag-chips{margin-inline-start:-45px;margin-top:12px}
+ .skill-heading-card.playable summary:has(.entry-title){align-items:start;padding:10px 64px 7px .55rem}
+ .skill-heading-card.playable .entry-stat{align-content:center;height:44px}
+ .skill-heading-card.playable .entry-title>span:first-child{display:block;font-size:14px;line-height:1.35}
+ .skill-heading-card.playable :is(.skill-use-trigger,.independent-open){top:10px;transform:none;height:44px;right:8px}
+ .skill-heading-card.playable .tag-chips{display:flow-root;margin:5px -114px 0 0;font-size:0;line-height:0}
+ .skill-heading-card.playable .tag-chips::before{content:'';float:right;width:114px;height:var(--tag-clearance,23px)}
+ .skill-heading-card.playable .tag-chips small{display:inline-block;vertical-align:top;max-width:100%;margin:0 4px 4px 0}
  .skill-heading-card .skill-use-tools .icon-action{height:40px;width:40px}
 }
 body:has(.sheet-dialog[open]) {overflow:hidden}
@@ -92,7 +112,6 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .sheet-dialog .recipient-adjustments>div {padding:6px 0;border-top:1px solid var(--line)}
 .sheet-dialog .recipient-adjustments small{color:var(--accent)}
 .sheet-dialog summary{font-weight:700;cursor:pointer;padding:6px 0}
-.sheet-dialog .condition-values{display:grid;grid-template-columns:1fr;gap:10px}
 .sheet-dialog [aria-pressed=true]{background:var(--tint);color:var(--accent)}
 .sheet-dialog.entry-dialog{width:min(656px,96vw);max-height:min(94dvh,840px)}
 .entry-dialog .dialog-body{padding-bottom:0}
@@ -129,10 +148,11 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .sheet-main .ledger-summary{cursor:pointer}
 .sheet-main .ledger-summary::before{display:none}
 .sheet-main .ledger-entry .ledger-summary{grid-template-columns:minmax(0,1fr) auto}
-.effect-group {position:relative;scroll-margin-block:90px}
-.effect-group .source-group-head {padding-right:135px;min-height:74px}
-.group-strength{display:grid;position:absolute;right:10px;top:8px;grid-template-columns:32px 45px 32px;text-align:center;align-items:center;gap:3px}
-.group-strength button{min-height:34px;padding:0}
+.effect-group {--effect-step:34px;position:relative;scroll-margin-block:90px}
+.effect-group .source-group-head {margin-right:calc(2 * var(--effect-step) + 80px);padding-right:0;grid-template-columns:24px minmax(0,1fr);min-height:calc(var(--effect-step) + 40px);padding-left:10px;gap:7px;background:transparent}
+.group-strength{display:grid;position:absolute;right:10px;top:8px;grid-template-columns:var(--effect-step) 45px var(--effect-step);text-align:center;align-items:center;gap:3px}
+.group-strength .secondary-button{display:grid;place-items:center;width:100%;height:var(--effect-step);min-height:0;padding:0;line-height:1}
+@media(max-width:660px){.effect-group{--effect-step:40px}}
 .group-strength strong{grid-row:1;grid-column:2;font:600 19px var(--serif)}
 .group-strength small{grid-column:1/-1;font-size:10px}
 @media(max-width:530px){
@@ -161,3 +181,22 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .session-dialog .award-stepper :is(input,button){min-width:0;width:100%;text-align:center;padding:4px;min-height:38px}
 .session-dialog .award-row{grid-template-columns:minmax(0,1fr) auto}
 .sheet-dialog .play-number input{font-variant-numeric:tabular-nums}
+
+.sheet-dialog .availability-warning small{display:block;margin-top:3px;color:inherit}
+.sheet-dialog .availability-warning button{flex:none}
+.sheet-identity .universal-value:has(.initiative-total){align-content:center}
+.sheet-identity .initiative-total{display:flex;align-items:center;justify-content:space-between;gap:.35rem;font-size:12px;line-height:1.25;color:var(--muted);padding:0 .1rem .1rem .4rem}
+.sheet-identity .initiative-total b{font:600 15px var(--serif);color:var(--ink)}
+.condition-sections.panel{padding:0;background:none;border:0}
+.condition-sections .condition-head h2{font:600 1.25rem var(--serif)}
+.effect-group .source-group-head::before{position:absolute;right:7px}
+.effect-group .source-group-head .sheet-icon{width:24px;height:24px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);padding:3px;border-radius:5px}
+[data-kind=Boon] .effect-group .source-group-head .sheet-icon{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
+.effect-group .source-group-head strong{font:600 15px/1.3 system-ui}
+.effect-group .group-strength{right:22px;pointer-events:none}
+.effect-group .group-strength button{pointer-events:auto}
+@media(max-width:400px){
+ .effect-group .source-group-head{grid-template-columns:18px minmax(0,1fr);padding-left:6px;gap:4px}
+ .effect-group .source-group-head .sheet-icon{width:18px;height:18px;padding:1px}
+ .effect-group .source-group-head small{font-size:11px}
+}

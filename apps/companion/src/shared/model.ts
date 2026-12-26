@@ -25,7 +25,7 @@ import { applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal }
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core.ts'
 import { conditionTargets } from '../library/condition-targets.ts'
-import { paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
+import { pendingUse, paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
 import { applyPlayChange } from '../storage/characters.ts'
 
 export interface Participant extends Character {
@@ -46,7 +46,7 @@ export interface Encounter {
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type Command = ZoneCommand | RemoveCommand
-  | { type:'release-removal'; id:string;owner?:string;skill:string;targets:string[];picks:Picks }
+  | { type:'release-removal'; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; initiative: number; quantity: number }
   | { type: 'order'; entries: {id: string; initiative: number; surprise: boolean; tie: number}[] }
   | { type: 'advance' } | { type: 'end' }
@@ -54,10 +54,10 @@ export type Command = ZoneCommand | RemoveCommand
   | TransferCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
-  | { type: 'pay'; id: string; owner?: string; skill: string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
-  | { type:'combat-resolve';id:string;owner?:string;skill:string;input:ResolutionInput }
-  | { type: 'resolve'; id: string; owner?: string; skill: string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
+  | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
+  | { type:'combat-pay'; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-resolve';id:string;owner?:string;skill:string;useId?:string;input:ResolutionInput }
+  | { type: 'resolve'; id: string; owner?: string; skill: string; useId?:string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message)
@@ -82,7 +82,7 @@ export function targetDetails(actors: Character[]) {
   return actors.flatMap(a => [{key: a.id, name: a.name}, ...(a.sheet?.skills ?? []).flatMap(s => s.function === 'Independent'
     ? [{key: a.id + '/' + s.id, name: a.name + ' · ' + s.name}] : [])])
 }
-export function skillUseKey(skill: string, owner?: string) { return (owner ?? 'root') + '/' + skill }
+export function skillUseKey(skill: string, owner?: string, useId?:string) { return (owner ?? 'root') + '/' + skill + (useId ? '/' + useId : '') }
 // Keep library IDs private to the host, including incremental roster updates.
 export function membership(room: Room, key: string) {
   return {
@@ -217,9 +217,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
         const previous=entityPlay(actor.play??emptyPlay(),owner)
-        for(const paid of state.skillUses??[]) if(paid.combat||paid.removal){
-          check(JSON.stringify(previous.skillUses?.find(u=>u.id===paid.id))===JSON.stringify(paid),'Pay and resolve through Use Skill.')
-        }
+        check(JSON.stringify(previous.skillUses??[])===JSON.stringify(state.skillUses??[]),'Pay and resolve through Use Skill.')
       }
       update(actor, () => zonePlay(cmd.play,room.zones??[],actor.position))
     } else {
@@ -230,17 +228,18 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       check(printed && (printed.function === 'Action' || printed.function === 'Reaction'), 'Choose an Action or Reaction Skill.')
       let prepared
       if(cmd.type==='release-removal'){
-        const paid=entityPlay(actor.play??emptyPlay(),cmd.owner).skillUses?.find(u=>u.id===cmd.skill)
+        const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal?.delay,'No pending delay.')
         const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
-        if(paid.removal.delay.deferred)actor.targets[skillUseKey(cmd.skill,cmd.owner)]=[...cmd.targets]
+        if(paid.removal.delay.deferred)actor.targets[skillUseKey(cmd.skill,cmd.owner,paid.useId)]=[...cmd.targets]
         return
       }
       if(cmd.type==='resolve-removal'){
-        const paid=entityPlay(actor.play??emptyPlay(),cmd.owner).skillUses?.find(u=>u.id===cmd.skill)
+        const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal,'This Remove use is no longer pending.')
         resolveRemoval(room,actor,paid,cmd,update)
+        if(!pendingUse(entityPlay(actor.play!,cmd.owner),cmd.skill,cmd.useId))delete actor.targets[skillUseKey(cmd.skill,cmd.owner,paid.useId)]
         return
       }
       if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
@@ -260,13 +259,13 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         }
       }
       const skill=prepared?.skill??printed
-      const key = skillUseKey(skill.id, cmd.owner)
+      const key = skillUseKey(skill.id, cmd.owner, cmd.useId)
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
         const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
-        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal))
+        update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,room.round))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
@@ -276,7 +275,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
             result: {title: 'Cost Paid', detail: 'Target' + (names.length > 1 ? 's' : '') + ' · ' + names.join(', ') + '. Resolve at the table.'}})))
         } else if (pending && !pending.result) actor.targets[key] = [...cmd.targets]
       } else {
-        const use = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id)
+        const use = pendingUse(entityPlay(actor.play!, cmd.owner),skill.id,cmd.useId)
         check(use && !use.result && !use.removal, 'This Skill has already been resolved.')
         let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
         if(cmd.type==='combat-resolve'){

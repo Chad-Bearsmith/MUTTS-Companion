@@ -1,3 +1,5 @@
+import { reduceSources } from '../library/removal'
+import { SheetIcon } from './SheetIcon'
 import { SheetDialog } from './SheetDialog'
 import { markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
@@ -72,7 +74,13 @@ function SavedSuggestion({ label, value, names, onSave }: {
     }} />
 }
 
-function ConditionCard({ activate, effect, editing, setEditing, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
+function increasable(effect:Effect) {
+  return !effect.id.startsWith('environment/') && !(effect.noReset && effect.baseline===0) &&
+    Number.isSafeInteger(effect.current+1) && isEffectActive(effect.static && !effect.current ? {...effect,current:1} : effect)
+}
+
+function ConditionCard({ protectedSource, activate, effect, editing, setEditing, targets, bindings, sources, update, remove, entryFields, settings, mode, summary, arranged, grouped }: {
+  protectedSource: boolean
   activate?: () => void
   effect: Effect
   editing: boolean
@@ -192,19 +200,17 @@ function ConditionCard({ activate, effect, editing, setEditing, targets, binding
   }
   const bindingNote = effect.automatic && targetKind && !effect.target && <p className="sheet-note">Choose a unique Skill or Tag for X in Build.</p>
   return (
-    <fieldset className="tag-fields condition-card" data-group-source={grouped || undefined}>
+    <fieldset className="tag-fields condition-card" data-group-source>
       <legend className="visually-hidden">{grouped ? display + ' · ' + sourceName : display}</legend>
       <div className={customOrder ? undefined : 'condition-row'}>
         {!customOrder && views.active?.()}
         <div className="effect-entry">
           <details className="sheet-item" ref={details}>
-            {grouped && !summary ? <summary className="source-summary">
-              <span className="source-title"><strong>{sourceName}</strong>
-                <small>{effect.static ? 'Static' : 'Temporary'}{!isEffectActive(effect) && ' · Inactive'}</small></span>
-              <span className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</span>
-            </summary> : <summary>{summaryText([['name', grouped ? effect.source || 'Unspecified source' : display], ['magnitude', `(${effect.current})`]], summary)}
-              <small className="effect-context">{!grouped && effect.source ? effect.source + ' · ' : ''}{effect.static ? 'Static' : 'Temporary'} · {isEffectActive(effect) ? 'Active' : activate && !effect.active ? 'Inactive · Locked' : 'Inactive'}</small>
-            </summary>}
+            <summary className="source-summary">
+              <span className="source-title"><strong>{summary ? summaryText([['name', sourceName], ['magnitude', String(effect.current)]], summary) : sourceName}</strong>
+                <small>{effect.static ? 'Static · Baseline '+(effect.baseline??'—') : 'Temporary'} · {isEffectActive(effect) ? 'Active' :
+                  activate && !effect.active ? 'Inactive · Locked' : effect.eligibility==='table' ? 'Confirm at Table' : 'Inactive'}</small></span>
+            </summary>
             <div className="sheet-fields">
               <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
                 defaults={(draw) => <>
@@ -255,15 +261,19 @@ function ConditionCard({ activate, effect, editing, setEditing, targets, binding
               </div>
             </form>
           </SheetDialog>}
-          <div className="effect-header-actions">
+          <div className="source-steps">
+            <button type="button" className="secondary-button" disabled={!isEffectActive(effect)||protectedSource}
+              aria-label={'Decrease source · '+sourceLabel} onClick={()=>update(item=>({...item,current:stepValue(item.current,-1)}))}>−</button>
+            <strong className="source-magnitude"><span className="visually-hidden">Magnitude </span>{effect.current}</strong>
+            <button type="button" className="secondary-button" disabled={!increasable(effect)}
+              aria-label={'Increase source · '+sourceLabel} onClick={()=>update(item=>({...item,current:stepValue(item.current,1)}))}>+</button>
+          </div>
+          {!effect.automatic && <div className="effect-header-actions">
             <ActionButton icon="Build" label={'Edit Source · '+sourceLabel} onClick={()=>setDraft(effect)}/>
-            {!effect.automatic && <>
-
             <ActionButton icon="Trash" label={`Remove ${kind} · ${sourceLabel}`} onClick={async () => {
               if (await confirmAction('Remove ' + kind, `Remove ${display}${effect.source ? ' from ' + effect.source : ''}?`)) remove()
             }} />
-            </>}
-          </div>
+          </div>}
         </div>
       </div>
     </fieldset>
@@ -307,11 +317,14 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
   const [degrees,setDegrees]=useState(false)
   const magnitude=degrees?Math.ceil(amount/5):amount
   const [picking, setPicking] = useState(true)
-  const [showRule, setShowRule] = useState(false)
-  const [showSource, setShowSource] = useState(false)
+  const [query, setQuery] = useState('')
+  const search = query.trim().toLocaleLowerCase()
+  const matches = alphabetical([
+    ...options.map(({ key, definition }) => ({ value: key, label: definition.label, rule: definition.ruleText })),
+    { value: 'manual', label: 'Custom ' + kind + ' (Z)', rule: '' },
+  ].filter(row => (row.label + ' ' + row.rule).toLocaleLowerCase().includes(search)), row => row.label)
   const [attempted, setAttempted] = useState(false)
   const form = useRef<HTMLFormElement>(null)
-  const choiceButton = useRef<HTMLButtonElement>(null)
   const selected = options.find(({ key }) => key === choice)
   const definition = selected?.definition
   const parameter = definition?.label.includes(' X')
@@ -354,8 +367,8 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
   useEffect(() => {
     if (picking && !matchMedia('(pointer: coarse)').matches) {
       form.current?.querySelector<HTMLInputElement>('.condition-picker input')?.focus()
-    } else {
-      choiceButton.current?.focus()
+    } else if (!picking && !matchMedia('(pointer: coarse)').matches) {
+      form.current?.querySelector<HTMLInputElement>('.condition-detail input, .condition-amount input')?.focus()
     }
   }, [picking])
 
@@ -363,7 +376,6 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
     if (key !== choice) setVariable('')
     setChoice(key)
     setPicking(false)
-    setShowRule(false)
     setAttempted(false)
   }
 
@@ -372,23 +384,20 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
   const applied=applyIncomingModifiers(example,effects)
   const group=conditionGroups([...effects,applied]).find(g=>g.entries.includes(applied))
   const before=conditionGroups(effects).find(g=>g.key===group?.key)
+  const rule = definition?.ruleText ?? ''
+  const split = rule.length > 230 ? rule.indexOf('. ') : -1
+  const title = definition?.label ?? 'Custom ' + kind + ' (Z)'
+  const valid = !missingDetail && Number.isSafeInteger(magnitude) && magnitude > 0
+  const applying = !picking && !!choice
   return <form data-update-pending ref={form} id={id} aria-label={`Add ${kind}`} onSubmit={add} className="condition-form sheet-fields">
-    <div className="condition-choice-head"><span>{kind}</span>
-      {!picking && definition && <button type="button" className="text-button" aria-expanded={showRule}
-        aria-controls={id + '-rule'} onClick={() => setShowRule(!showRule)}>{showRule ? 'Hide Rule' : 'View Rule'}</button>}
-    </div>
-    <button type="button" className="secondary-button condition-choice" ref={choiceButton} aria-expanded={picking}
-      aria-controls={picking ? id + '-picker' : undefined} onClick={() => {
-        setPicking(!picking)
-        setShowRule(false)
-      }}>{definition?.label ?? (choice ? 'Custom ' + kind : 'Choose a ' + kind)}</button>
-    {picking ? <div className="condition-picker" id={id + '-picker'}>
-      <SuggestInput label={`Search ${kind}s`} value="" selectOnly browse placeholder={`Search ${kind}s`}
-        noResults="No matching conditions" choices={options.map(({ key, definition }) => ({ value: key, label: definition.label }))}
-        onChange={choose} />
-      <button type="button" className="text-button" onClick={() => choose('manual')}>Custom {kind}</button>
+    {picking ? <div className="condition-picker">
+      <SuggestInput label={`Search ${kind}s`} value={query} preFiltered browse placeholder={`Search ${kind}s`}
+        noResults={`No matching ${kind}s`} choices={matches} onChange={setQuery} onPick={choose} />
     </div> : choice && <>
-      {definition && <p className="sheet-note condition-rule" id={id + '-rule'} hidden={!showRule}>{definition.ruleText}</p>}
+      <div className="condition-selected"><h3>{title}</h3>
+        <button type="button" className="text-button" onClick={() => setPicking(true)}>Change</button></div>
+      {rule && <div className="condition-rule">{split > 0 ? <>{rule.slice(0, split + 1)}
+        <details><summary>Full Rule</summary>{rule.slice(split + 2)}</details></> : rule}</div>}
       {(choice === 'manual' || parameter || targetKind) && <div className="condition-detail">
         {choice === 'manual' ? <label>Name<input value={name} placeholder={`Custom ${kind} name`} onChange={event => setName(event.target.value)} /></label> :
           targetKind ? <TargetField label={targetKind === 'skill' ? 'Affected Skill' : 'Affected Skill, Function, or Tag'} targets={candidates}
@@ -398,38 +407,45 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
             choices={textSuggestions(conditionBindingNames(definition?.id ?? '', bindings, sources))} />}
         {attempted && missingDetail && <small role="alert">{missingDetail}</small>}
       </div>}
-      <div className="condition-values">
-        <div><div className="inline-actions">{['Magnitude','Final DoS'].map((label,i)=>
+      <div className="condition-amount">
+        <div className="condition-method">{['Magnitude','Final DoS'].map((label,i)=>
           <button type="button" className="secondary-button" key={label} aria-pressed={degrees===!!i} onClick={()=>setDegrees(!!i)}>{label}</button>)}</div>
-        <PlayNumber label={degrees?'Final DoS':'Starting Magnitude'} min={1} value={amount} onChange={setAmount}
-          onStep={delta=>setAmount(value=>Math.max(1,stepValue(value,delta)))}/></div>
-        <fieldset><legend>Duration</legend><div className="condition-duration">
-          {['Temporary', 'Static'].map(duration => <label key={duration}>
-            <input type="radio" name={id + '-duration'} checked={isStatic === (duration === 'Static')}
-              onChange={() => setStatic(duration === 'Static')} /><span>{duration}</span></label>)}
-        </div></fieldset>
+        <input aria-label={degrees?'Final DoS':'Starting Magnitude'} type="number" inputMode="numeric" min={1} step={1} required
+          value={amount || ''} onChange={event=>setAmount(event.target.valueAsNumber || 0)}/>
+        {degrees && amount > 0 && <small>→ Magnitude {magnitude}</small>}
       </div>
-      {showSource ? <SuggestInput label="Source (optional)" placeholder="Skill or source name" value={source}
-        choices={textSuggestions(sources)} onChange={setSource} /> :
-        <button type="button" className="text-button" onClick={() => {
-          setShowSource(true)
-          requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('.condition-values + .suggest-field input')?.focus())
-        }}>+ Add Source</button>}
+      <div className="condition-values">
+        <SuggestInput label="Source (optional)" placeholder="Choose or Enter a Source" value={source}
+          choices={textSuggestions([...sources,...effects.map(e=>e.source)])} onChange={setSource} />
+        <label>Duration<select value={isStatic?'static':'temporary'} onChange={event=>setStatic(event.target.value==='static')}>
+          <option value="temporary">Temporary</option><option value="static">Static</option>
+        </select></label>
+      </div>
+      <details className="condition-outlook">
+        <summary><span>Effective Magnitude<small>{valid ? (before?.entries.length??0)+' existing · 1 new' : 'Complete the Application'}</small></span>
+          <strong aria-live="polite">{valid ? (before?.magnitude??0)+' → '+(group?.magnitude??0) : '—'}</strong></summary>
+        {valid && group?.entries.map(item=><div key={item.id}>
+          <span>{item.source || (item===applied?'New source':'Unspecified source')} · {item.static?'Static':'Temporary'}{!isEffectActive(item)&&' · Inactive'}</span>
+          <b>{item===applied && magnitude!==item.current && magnitude+' → '}{item.current}</b></div>)}
+      </details>
+      {valid && isStatic && <small>Static Baseline for This Source · {applied.baseline}</small>}
     </>}
-    {choice && !picking && !missingDetail && <div className="roll-pair roll-total">Effective Magnitude<strong>{before?.magnitude??0} → {group?.magnitude??0}</strong></div>}
-    <div className="condition-actions">{choice && !picking && <button type="submit" className="primary-button">Apply {kind}</button>}
+    <div className="condition-actions">
       <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
+      {applying && <button type="submit" className="primary-button">Apply {missingDetail ? title : effectDisplayName(example)}</button>}
     </div>
   </form>
 }
 
-export function Conditions({ activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+export function Conditions({ recipient, activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+  recipient: string
   activations?: Map<string, () => void>
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
   protectedIds: Set<string>
   kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
 }) {
   const [adding, setAdding] = useState(false)
+  const [chooseSource, setChooseSource] = useState<string>()
   const [editedSources, setEditedSources] = useState<string[]>([])
   function editSource(id: string, value: boolean) {
     setEditedSources(ids => value ? [...ids, id] : ids.filter(source => source !== id))
@@ -463,8 +479,8 @@ export function Conditions({ activations, protectedIds, canAdd, state, edit, tar
   return <section className="panel sheet-fields condition-sections" data-kind={kind} aria-labelledby={list.headingId}>
     <header className="condition-head"><h2 id={list.headingId}>{list.title}</h2>
       {canAdd && !adding && <button type="button" ref={trigger} className="secondary-button"
-        onClick={() => setAdding(true)}>Apply {kind}</button>}</header>
-    {canAdd && adding && <SheetDialog title={'Apply '+kind} onClose={closePrompt}><AddConditionPrompt effects={state.effects} onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
+        onClick={() => setAdding(true)}><span aria-hidden="true">+ </span>Apply {kind}</button>}</header>
+    {canAdd && adding && <SheetDialog caption={recipient} emblem={kind} title={'Apply '+kind} onClose={closePrompt}><AddConditionPrompt effects={state.effects} onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
       bindings={bindings} sources={sources} kind={kind} onAdd={effect => {
         edit(current => {
           const adjusted = applyIncomingModifiers(effect, current.effects)
@@ -485,7 +501,8 @@ export function Conditions({ activations, protectedIds, canAdd, state, edit, tar
     {groupsShown.length === 0 && <p className="sheet-note">{groups.length ? 'No matching ' : 'No '}{kind.toLowerCase()} sources.</p>}
     {groupsShown.map(group => {
       const grouped = group.entries.length > 1
-      const rows = group.entries.filter(list.contains).map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental{!effect.current && ' · Suppressed'}</small><strong>{zoneMagnitudeLabel(effect)}</strong></div> : <ConditionCard activate={activations?.get(effect.id)} key={effect.id} grouped={grouped} effect={effect}
+      const entries = alphabetical(group.entries.filter(list.contains), item=>item.source)
+      const rows = entries.map(effect => effect.id.startsWith('environment/') ? <div className="zone-line" key={effect.id}><b>{effectDisplayName(effect)}</b><small>{effect.source} · Environmental{!effect.current && ' · Suppressed'}</small><strong>{zoneMagnitudeLabel(effect)}</strong></div> : <ConditionCard protectedSource={protectedIds.has(effect.id)} activate={activations?.get(effect.id)} key={effect.id} grouped={grouped} effect={effect}
         editing={editedSources.includes(effect.id)} setEditing={value => editSource(effect.id, value)}
         targets={targets} bindings={bindings} sources={sources} mode="play"
         update={change => update(effect.id, change)} remove={() => {
@@ -493,21 +510,35 @@ export function Conditions({ activations, protectedIds, canAdd, state, edit, tar
           edit(current => ({ ...current, effects: current.effects.filter(item => item.id !== effect.id) }))
         }} />)
       const active = group.entries.filter(isEffectActive)
-      const highest = active.reduce<Effect|undefined>((first,item)=>!first||item.current>first.current?item:first,undefined)
-      const locked=!highest || highest.id.startsWith('environment/')
+      const canReduce=active.some(e=>!e.id.startsWith('environment/')&&!protectedIds.has(e.id))
+      const choices=alphabetical(group.entries.filter(increasable),item=>item.source)
+      function increase(id:string){
+        update(id,item=>increasable(item)?{...item,current:item.current+1}:item)
+        setChooseSource(undefined)
+      }
       return <div className="effect-group" key={group.key} id={'effect-'+group.entries[0].id}>
         <details className="source-group">
           <summary className="source-group-head">
+            <SheetIcon name={kind}/>
             <span><strong>{group.name}</strong><small>{group.entries.length} {group.entries.length===1?'source':'sources'} · {active.length} active</small></span>
           </summary>
           {rows}
         </details>
         <div className="group-strength">
-          {[-1,1].map(delta=><button type="button" key={delta} className="secondary-button" disabled={locked || delta<0&&!highest?.current}
-            aria-label={(delta<0?'Decrease ':'Increase ')+group.name} onClick={()=>highest && update(highest.id,item=>({...item,current:stepValue(item.current,delta)}))}>
-            {delta<0?'−':'+'}</button>)}
-          <strong>{group.magnitude}</strong><small>Effective Magnitude</small>
+          <button type="button" className="secondary-button" disabled={!canReduce}
+            title="Reduce each eligible source by 1" aria-label={'Decrease '+group.name}
+            onClick={()=>edit(current=>({...current,effects:reduceSources(current.effects,group.key,1,protectedIds)}))}>−</button>
+          <strong>{group.magnitude}</strong>
+          <button type="button" className="secondary-button" disabled={!choices.length}
+            aria-label={'Increase '+group.name} onClick={()=>choices.length===1?increase(choices[0].id):setChooseSource(group.key)}>+</button>
+          <small>Effective Magnitude</small>
         </div>
+        {chooseSource===group.key && <SheetDialog title={'Increase '+group.name} caption={recipient} onClose={()=>setChooseSource(undefined)}>
+          <div className="pending-list">{choices.map(item=><button key={item.id} type="button" onClick={()=>increase(item.id)}>
+            <span>{item.source||'Unspecified source'}<small>{item.static?'Static · Baseline '+item.baseline:'Temporary'}</small></span>
+            <strong>{item.current} → {item.current+1}</strong>
+          </button>)}</div>
+        </SheetDialog>}
       </div>
     })}
   </section>

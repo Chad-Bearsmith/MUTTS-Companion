@@ -1,3 +1,5 @@
+import { skillAvailability } from '@mutts/core/library/skill-availability'
+import {isId} from '@mutts/core/domain/sheet-validation'
 import {removalReceipt} from './removal.ts'
 import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
@@ -8,7 +10,21 @@ import { linked, skillCostPlan, spendPlan } from '@mutts/core/library/skill-paym
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
-  return { ...state, skillUses: [...(state.skillUses ?? []).filter(prior => prior.id !== use.id), use] }
+  const prior = state.skillUses ?? []
+  const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
+  const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]
+  // Keep all unfinished uses and the latest receipt for this Skill.
+  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result ||
+    i === updated.findIndex(candidate => candidate.id === use.id && candidate.result)) }
+}
+
+export function currentCooldown(state: EntityPlay, id: string) {
+  return state.skillUses?.find(use => use.id === id)?.cooldownRound
+}
+
+export function pendingUse(state: EntityPlay, id: string, useId?: string) {
+  // A legacy command with no use id must never resolve a newer payment.
+  return state.skillUses?.find(use => use.id === id && !use.result && use.useId === useId)
 }
 
 export function skillEffectOptions(skill: Skill): Effect[] {
@@ -39,12 +55,19 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal']) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
-  const prior = entityPlay(play, owner?.id).skillUses?.find(use => use.id === skill.id)
-  if (!plan.available || (prior && !prior.result)) throw new Error('This use cannot be paid. Review the current resources.')
+  const state = entityPlay(play, owner?.id)
+  const prior = state.skillUses?.find(use => use.id === skill.id)
+  const status = skillAvailability(skill,state,round,currentCooldown(state, skill.id))
+  if (useId !== undefined && (!isId(useId) || state.skillUses?.some(u => (u.useId ?? u.id) === useId)))
+    throw new Error('This Skill use is already recorded.')
+  if (status.locked) throw new Error('This Skill is on Cooldown until Round ' + status.ready + '.')
+  if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const options = skillEffectOptions(skill)
-  let use: PaidSkillUse = { id: skill.id, range: skillRange(skill), options,...(removal&&{removal}),
+  const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
+  let use: PaidSkillUse = { id: skill.id, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+    ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
     ...(!removal && !combat?.remaining.length && !options.length && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }

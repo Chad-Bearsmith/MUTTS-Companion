@@ -70,7 +70,7 @@ export function RemoveEffect({
           await shared.send({
             type: 'release-removal',
             id: actor,
-            skill: use.id,
+            skill: use.id, useId:use.useId,
             owner,
             targets: selected,
             picks,
@@ -192,7 +192,7 @@ export function RemoveEffect({
             type: 'resolve-removal',
             id: actor,
             owner,
-            skill: use.id,
+            skill: use.id, useId:use.useId,
             target: target?.key ?? '',
             group: group?.key ?? '',
             fdos: valid ? fdos : 0,
@@ -226,7 +226,7 @@ export function RemoveEffect({
         await onChange(
           (p) =>
             editEntity(!table && person && !external ? apply(p) : p, owner, (s) => {
-              const paid = s.skillUses?.find((u) => u.id === use.id)
+              const paid = s.skillUses?.find((u) => u.id === use.id && u.useId===use.useId)
               if (JSON.stringify(paid?.removal) !== JSON.stringify(rule))
                 throw new Error('This Remove use has already changed.')
               return replaceUse(s, next)
