@@ -1,4 +1,4 @@
-import { openTextFiles } from './sheet-actions'
+import { classifyTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('local combat uses unnumbered, independent Character copies alongside numbered Enemies offline', async ({ page, context }) => {
@@ -10,9 +10,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await page.getByLabel('Import TXT Sheets', { exact: true }).setInputFiles(['Zed', 'Ada', 'Hound'].map(name => ({
     name: name + '.txt', mimeType: 'text/plain', buffer: Buffer.from(name + '\n• 50 Health\n• 50 Stamina'),
   })))
-  await openTextFiles(page)
-  const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
-  for (const [n, type] of ['character', 'character', 'enemy'].entries()) await types.nth(n).selectOption(type)
+  await classifyTextFiles(page, ['character', 'character', 'enemy'])
   await button('Import 3 Sheets').click()
   await link('Characters').click()
   await link('Ada').click()
@@ -52,6 +50,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await expect(button('Add Characters')).toBeDisabled()
   await expect(page.locator('.combat-count')).toContainText('3 Participants')
   await link('Ada').click()
+  await expect(link('← Combat Tracker')).toBeVisible()
   await expect(damage).toHaveValue('17')
   await button('Increase Damage Value').click()
   await expect(damage).toHaveValue('18')

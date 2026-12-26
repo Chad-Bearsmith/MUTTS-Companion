@@ -18,3 +18,13 @@ export async function openTextFiles(page:Page) {
     await file.click()
   }
 }
+
+export async function classifyTextFiles(page: Page, types: ('character' | 'enemy')[]) {
+  await openTextFiles(page)
+  const fields = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
+  // Each classified file leaves Review, moving the next file to the first row.
+  for (const [index, type] of types.entries()) {
+    await expect(fields).toHaveCount(types.length - index)
+    await fields.first().selectOption(type)
+  }
+}

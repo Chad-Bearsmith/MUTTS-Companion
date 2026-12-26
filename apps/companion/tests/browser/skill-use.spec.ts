@@ -1,4 +1,4 @@
-import { openTextFiles } from './sheet-actions'
+import { classifyTextFiles, openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
 test('a paid Skill resumes offline, applies Universal, and targets only the chosen enemy instance', async ({ page, context }) => {
@@ -12,10 +12,7 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
       '• 45 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [0]']),
     txt('Enemy.txt', ['Hound [F Rank]', '• 50 Health']),
   ])
-  await openTextFiles(page)
-  const types = page.getByRole('combobox', { name: 'Sheet Type', exact: true })
-  await types.nth(0).selectOption('character')
-  await types.nth(1).selectOption('enemy')
+  await classifyTextFiles(page, ['character', 'enemy'])
   await page.getByRole('button', { name: 'Import 2 Sheets' }).click()
   const link = (name: string) => page.getByRole('link', { name, exact: true })
   const button = (name: string) => page.getByRole('button', { name, exact: true })

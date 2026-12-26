@@ -1,4 +1,4 @@
-import { openTextFiles } from './sheet-actions'
+import { classifyTextFiles, openTextFiles } from './sheet-actions'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -354,9 +354,7 @@ test('the host adds multiple distinct Characters while joined players keep their
     await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles(names.map(name => ({
       name: name + '.txt', mimeType:'text/plain', buffer:Buffer.from(name + '\n• 50 Health\n• 50 Stamina'),
     })))
-    await openTextFiles(page)
-    const types = page.getByRole('combobox',{name:'Sheet Type',exact:true})
-    for (const n of names.keys()) await types.nth(n).selectOption('character')
+    await classifyTextFiles(page, names.map(() => 'character'))
     await button(page,names.length === 1 ? 'Import 1 Sheet' : 'Import 2 Sheets').click()
     await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
   }
