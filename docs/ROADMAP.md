@@ -15,6 +15,15 @@ Build `[v.43]` removes Companion content packs and sheet-layout authoring. The b
 
 Use the [specification](SPECIFICATION.md), [architecture](ARCHITECTURE.md) and [Tag Library contract](TAG_LIBRARY.md) for details. Open designer questions include draft placeholders (R01) and overlapping restriction credit (R23). Confirmed rulings and open questions are recorded in the [decision log](RULES_REVIEW.md#designer-decision-log).
 
+## Companion v.168 and Foundry 0.15.196
+
+The remaining UI review covered 14 Companion items and four Foundry items. The single Skill action and both counter displays shipped in v.166 and 0.15.194. The phone resource layout and return to Pending Uses shipped in v.167 and 0.15.195.
+
+- Companion editors show a pencil for identity fields. Tag Cost opens its breakdown next to the approval control. Flaws use the same picker for Flaw and Bane Tags, with Replace Bane. Narrow rows keep category labels intact.
+- Skill Stunting and Choose Targets open separate prompts. The paid use stores a payment summary and physical Roll Mode. Effect rows can be confirmed individually. The last confirmation applies the effects together using the same pre-effect values.
+- The local Combat Tracker can clean up selected combat copies without ending the encounter. Ending the whole encounter still discards all temporary copies. End Session shows a Skill Improvement receipt. Rest and Go Without Rest use collapsible rows. Apply Bane and Apply Boon group Description and Application Details separately.
+- Foundry shows plain Flaw Tag names, marks unavailable duplicates Added, and recalculates visible group counts while filtering.
+
 ## Companion v.166 and Foundry 0.15.194
 
 The Skill action now shows pending uses, cooldown and counter availability. Companion identifies each payment separately, including across hosted encounters. Foundry reuses the original chat messages and receipts. Expanded Skills offer direct counter controls, and the open-sheet icon sits beside Independent Health. Companion also brings grouped effects, source controls and application previews closer to Foundry.

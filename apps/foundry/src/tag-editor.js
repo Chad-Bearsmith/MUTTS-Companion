@@ -292,12 +292,12 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         const replace=!entry.function && def.category==='Bane' && entry.bane
         const expertiseTaken=def.category==='Expertise' && selectedTags.some(tag=>tag.category==='Expertise')
         const unavailable=expertiseTaken || (alreadySelected && (replace || !repeatBinding(def)))
-        const action=button(unavailable?'Add':replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
+        const action=button(unavailable?(alreadySelected?'Added':'Add'):replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
           add(tagInstance(option))
         })
         if(unavailable){
           action.disabled=true
-          text.append(el('small',alreadySelected?'Already Added':'One Expertise Tag per Skill'))
+          if(!alreadySelected)text.append(el('small','One Expertise Tag per Skill'))
         }
         row.append(text,action);results.append(row)
       }

@@ -88,7 +88,7 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
     passive:fn==='Passive',
 remainder:fn==='Passive' ? (skillBase(entry,cost,sheet).remainder ?? '—') : null,
     tags:entryTags(entry).map(tag =>
-      flaw && tag.category && tag.category !== 'Range' ? tag.category+' · '+tagDisplayName(tag) : tagDisplayName(attachmentLabel(tag,sheet.skills))),
+      tagDisplayName(attachmentLabel(tag,sheet.skills))),
     showImprovement, trackImprovement:showImprovement && editable && !flaw && !entry.tags.some(t => findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) && mark?.status !== 'resolved',
     portableId:entry.id, marked:mark?.status === 'pending' }
 }

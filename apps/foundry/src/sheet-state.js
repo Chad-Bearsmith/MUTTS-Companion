@@ -77,6 +77,12 @@ export function syncList(panel, expanded, term) {
   if (search) search.value = term
   const cards = [...panel.querySelectorAll('[data-filter]')]
   for (const card of cards) card.hidden = !card.dataset.filter.includes(term.toLowerCase())
+  for(const group of panel.querySelectorAll('section.group')){
+    const count=group.querySelector('.group-head .count')
+    const shown=group.querySelectorAll('[data-filter]:not([hidden])').length
+    if(count)count.textContent=String(shown)
+    group.hidden=shown===0
+  }
   const empty = panel.querySelector('[data-empty]')
   if (empty) empty.hidden = cards.some(card => !card.hidden)
 }
