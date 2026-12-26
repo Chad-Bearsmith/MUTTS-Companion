@@ -415,7 +415,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
             <UniversalHeading name={label ?? 'Stamina'} base={displayStamina} value={shownStamina} />
           </div>
           {initiative !== null && initiative !== shownStamina.total &&
-            <small className="initiative-total" title="Stamina for Initiative">Initiative <b>{initiative}</b></small>}
+            <small className="initiative-total" title="Stamina for Initiative"><span>Initiative</span> <b>{initiative}</b></small>}
         </section>,
       }} defaults={(draw) => <>{draw('health')}{draw('stamina')}</>} /></section>,
       trackers: (nativeFields) => <PlayControls settings={nativeFields}

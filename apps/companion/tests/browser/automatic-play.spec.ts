@@ -169,6 +169,15 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
 
   await expect(page.getByLabel('Stamina modifier context')).toHaveCount(0)
   await expect(page.locator('.initiative-total')).toHaveText('Initiative 445')
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const health = (await universals.getByRole('heading', { name: '120 Health' }).locator('strong').boundingBox())!
+    const stamina = (await universals.getByRole('heading', { name: '450 Stamina' }).locator('strong').boundingBox())!
+    const initiative = (await universals.locator('.initiative-total b').boundingBox())!
+    expect(Math.abs(health.y - stamina.y)).toBeLessThan(1)
+    expect(initiative.y).toBeGreaterThanOrEqual(stamina.y + stamina.height)
+    expect(Math.abs(initiative.x + initiative.width / 2 - stamina.x - stamina.width / 2)).toBeLessThan(1)
+  }
   await page.locator('.source-group-head').filter({hasText:'Hinder Initiative'}).click()
   const bane = banes.getByRole('group', { name: 'Hinder Initiative', exact: true })
   await bane.locator('summary').click()

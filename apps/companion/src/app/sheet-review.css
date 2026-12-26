@@ -217,9 +217,37 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 
 .sheet-dialog .availability-warning small{display:block;margin-top:3px;color:inherit}
 .sheet-dialog .availability-warning button{flex:none}
-.sheet-identity .universal-value:has(.initiative-total){align-content:center}
-.sheet-identity .initiative-total{display:flex;align-items:center;justify-content:space-between;gap:.35rem;font-size:12px;line-height:1.25;color:var(--muted);padding:0 .1rem .1rem .4rem}
-.sheet-identity .initiative-total b{font:600 15px var(--serif);color:var(--ink)}
+/* Share heading rows across Health and Stamina, and the numeric column with Initiative. */
+.sheet-identity .universal-strip:has(.initiative-total) {
+  grid-template-rows:1fr auto auto 1fr;
+  row-gap:0;
+  .universal-value {
+    grid-row:1/-1;
+    grid-template-rows:subgrid;
+    grid-template-columns:auto minmax(0,1fr) max-content;
+    row-gap:0;
+  }
+  .skill-heading,.initiative-total {display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+  .skill-heading {grid-row:2}
+  h3 {grid-column:2/-1;grid-template-columns:subgrid;column-gap:0}
+  h3 strong {justify-self:center}
+  .stat-name,h3 small {padding-inline-end:.6rem}
+  .initiative-total {grid-row:3;column-gap:0;text-align:end;font-size:12px;line-height:1.15;color:var(--muted)}
+  .initiative-total span {grid-column:1/3}
+  .initiative-total b {justify-self:center;font:700 13px/1.15 system-ui;color:var(--ink)}
+  @media(min-width:23.01rem) {
+    .universal-value:has(.checkbox-row) .initiative-total {margin-block:-3px 3px}
+  }
+  @media(max-width:25rem) {
+    .stat-name,h3 small {padding-inline-end:2px}
+  }
+  @media(max-width:24rem) {
+    .skill-heading {column-gap:0}
+  }
+  @media(max-width:22rem) {
+    h3 strong {font-size:1.5rem}
+  }
+}
 .condition-sections.panel{padding:0;background:none;border:0}
 .condition-sections .condition-head h2{font:600 1.25rem var(--serif)}
 .effect-group .source-group-head::before{position:absolute;right:7px}
