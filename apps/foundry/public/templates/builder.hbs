@@ -1,7 +1,7 @@
 <div class="mutts-desk item-builder">
   <main class="mutts-pane">
     <header class="builder-head">
-      <div class="builder-path"><b>{{kind}} Editor</b>{{#if owner}} · {{owner}}{{/if}}
+      <div class="builder-path"><b>{{kind}} Editor</b>{{#if owner}} · {{owner}}{{/if}}{{#unless editable}} · Read Only{{/unless}}
         {{#if parentName}} › <button type="button" data-back>{{parentName}}</button>{{/if}}</div>
       <div class="builder-title"><h2 data-title>{{entry.name}}</h2>
         {{#if independent}}<button type="button" data-edit-independent>{{#if editable}}Edit{{else}}View{{/if}} Independent</button>{{/if}}
@@ -34,12 +34,16 @@
     {{#if fixed}}<div class="builder-fallback" hidden><label>Manual Static Magnitude<input type="number" min="0" step="1" data-key="magnitude" value="{{manual}}"></label><small data-reason></small></div>{{/if}}
     <section data-tags></section>
   </main>
+  {{#if editable}}
+  {{#if outdated}}<div class="builder-conflict" role="alert">Document Changed · Draft Preserved</div>{{/if}}
   <footer>
-    {{#if removable}}<button type="button" data-remove-entry>Remove {{kind}}</button>{{/if}}
-    <span role="status"></span>
-    {{#if editable}}<div class="builder-actions">
-      <button type="button" data-cancel>Cancel Changes</button>
-      <button type="button" class="primary" data-save>Save Changes</button>
-    </div>{{/if}}
+    {{#if removable}}
+      <button type="button" class="builder-icon-button" data-remove-entry title="Remove {{kind}}" aria-label="Remove {{kind}}"><i data-icon="trash"></i></button>
+    {{/if}}
+    <div class="builder-actions">
+      <button type="button" data-cancel>Cancel</button>
+      <button type="button" class="primary" data-save>Save</button>
+    </div>
   </footer>
+  {{/if}}
 </div>

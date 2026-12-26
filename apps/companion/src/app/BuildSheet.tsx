@@ -1023,7 +1023,8 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
         {conflict && <button type="button" className="secondary-button" onClick={reloadSaved}>{libraryEntry ? 'Reload Saved Entry' : 'Reload Saved Sheet'}</button>}
         {error && !conflict && <button type="button" className="secondary-button" onClick={() => focusedEntry ? void saveEditor() : void flushBuildRef.current?.(true)}>Retry</button>}
         {focusedEntry ? <>
-          {!standalone && <button type="button" className="secondary-button remove-focused" disabled={saving||conflict}
+          {!standalone && <ActionButton icon="Trash" className="remove-focused" disabled={saving||conflict}
+            label={focusedKind==='skills'?'Remove Skill':'Remove Flaw'}
             onClick={async()=>{
               const skill='function' in focusedEntry
               const attached=skill?attachments(coreReference,skills,focusedEntry):[]
@@ -1036,9 +1037,9 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
                 setLocalId(undefined)
               })
               if(routeId)onNavigate(doneHref)
-            }}>Remove {focusedKind==='skills'?'Skill':'Flaw'}</button>}
-          <button type="button" disabled={saving} className="secondary-button" onClick={cancelEditor}>Cancel Changes</button>
-          <button type="submit" disabled={saving||conflict} className="primary-button">Save Changes</button>
+            }} />}
+          <button type="button" disabled={saving} className="secondary-button" onClick={cancelEditor}>Cancel</button>
+          <button type="submit" disabled={saving||conflict} className="primary-button">Save</button>
         </> : libraryEntry && <button type="button" className="secondary-button" onClick={()=>onNavigate(doneHref)}>Done</button>}
       </div>}
     </form>

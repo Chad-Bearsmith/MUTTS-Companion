@@ -341,8 +341,9 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       this.document.canUserModify(globalThis.game.user,child?'update':'delete')
     if (entry.function === 'Independent') entry.entity ??= emptyIndependentBuild()
     const independent = entry.function === 'Independent' && !child
+    const outdated=this.dirty && JSON.stringify(readItem(this.document).entry)!==this.original
     const parent = await sheetElement('builder',{
-      independent,
+      independent,outdated,
       entry,editable,removable,kind:entry.function?'Skill':'Flaw',owner:this.document.actor?.name,
       parentName:child ? root.name : '',
       functionLabel:entry.function ?? 'Flaw',resultLabel:statistics(entry,backup).label,
@@ -381,7 +382,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       decrease.onclick = () => stepPoints(-1)
       find('[data-points-up]').onclick = () => stepPoints(1)
     }
-    const outdated=this.dirty && JSON.stringify(readItem(this.document).entry)!==this.original
     ui.rewarded??=new Set(entry.tags.map(t=>t.id))
     let updateTagRows
     const show = () => {
@@ -395,7 +395,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         find('.builder-fallback').hidden=calculated!=null && entry.magnitude==null
         find('[data-reason]').textContent=message ?? (calculated!=null?'Using Calculated Value':'Manual Fallback')
       }
-      find('[role=status]').textContent=!editable?'Read Only':outdated?'Document Changed · Draft Preserved':this.dirty || this.creating?'Unsaved Changes':'All Changes Saved'
       for(const control of parent.querySelectorAll('[data-save],[data-cancel]'))control.disabled=!(this.dirty || this.creating)
       breakdown.replaceChildren()
       for(const line of lines) {

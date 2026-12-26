@@ -52,14 +52,14 @@ test('reopens two renamed characters after an offline reload', async ({ page, co
       await tag.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Opposition')
       await tag.getByLabel('Cost', { exact: true }).fill('20')
     }
-    await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+    await page.getByRole('button', {name:'Save',exact:true}).click()
   }
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw', exact: true }).click()
   await flaws.getByLabel('Flaw Name', { exact: true }).fill('Clumsy')
   await flaws.getByLabel('Flaw Points', { exact: true }).fill('225')
-  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+  await page.getByRole('button', {name:'Save',exact:true}).click()
   await expect(profile.getByText(/70 \/ 200 BP/)).toBeVisible()
   await expect(profile.getByText(/45 \/ 100 BP/)).toBeVisible()
   await expect(profile.getByText(/60 \/ 300 BP/)).toBeVisible()
@@ -137,7 +137,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await skills.getByLabel('Variable Name').fill('X')
   await skills.getByLabel('Variable Value').fill('Cipher')
 
-  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+  await page.getByRole('button', {name:'Save',exact:true}).click()
   await skills.getByRole('button', { name: 'Add Skill' }).click()
   const passive = skills.locator('section[id^="build-skill-"]').last()
   await passive.getByLabel('Skill Name').fill('Tireless')
@@ -150,7 +150,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await passive.getByLabel('Category').selectOption('Boon')
   await passive.getByLabel('Cost').fill('0')
 
-  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+  await page.getByRole('button', {name:'Save',exact:true}).click()
   await page.getByRole('button', { name: /^Flaws ·/ }).click()
   const flaws = page.getByRole('region', { name: 'Flaws', exact: true })
   await flaws.getByRole('button', { name: 'Add Flaw' }).click()
@@ -163,7 +163,7 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await flaws.getByLabel('Name', { exact: true }).fill('Hinder Initiative')
   await flaws.getByLabel('Cost', { exact: true }).fill('5')
 
-  await page.getByRole('button', {name:'Save Changes',exact:true}).click()
+  await page.getByRole('button', {name:'Save',exact:true}).click()
   await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toBeVisible()

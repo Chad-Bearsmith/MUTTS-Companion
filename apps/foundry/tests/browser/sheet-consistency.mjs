@@ -44,13 +44,22 @@ test('narrow editor actions fit, resolved marks remain centered and Flaw Events 
   const page=await browser.newPage()
   const template=await asset('templates/builder.hbs')
   const footer=template.slice(template.indexOf('<footer>'),template.indexOf('</footer>')+9)
-    .replace('{{kind}}','Skill').replaceAll(/{{[^}]+}}/g,'').replace('role="status">','role="status">All Changes Saved')
+    .replaceAll('{{kind}}','Skill').replaceAll(/{{[^}]+}}/g,'')
   await page.setContent(`<div class="mutts-actor" style="container-type:inline-size;width:340px">
     <div class="item-builder">${footer}</div><div class="mutts-desk">
       <div class="build-entry"><label class="improvement-check"><input type="checkbox" checked><small>Resolved</small></label></div>
       <details class="mc-action"><summary>Declare a Flaw Event</summary></details>
     </div></div>`)
   for(const name of ['item-builder','build','chat'])await page.addStyleTag({content:await asset(name+'.css')})
+  assert.deepEqual(await page.locator('footer button').allTextContents(),['','Cancel','Save'])
+  assert.equal(await page.locator('footer [role=status]').count(),0)
+  const remove=page.getByRole('button',{name:'Remove Skill',exact:true})
+  assert.equal(await remove.getAttribute('title'),'Remove Skill')
+  assert.equal(await remove.locator('[data-icon=trash]').count(),1)
+  assert.ok(await page.locator('footer button').evaluateAll(buttons=>buttons.every(b=>{
+    const center=e=>e.getBoundingClientRect().top+e.getBoundingClientRect().height/2
+    return Math.abs(center(b)-center(buttons[0]))<1
+  })))
   assert.ok(await page.locator('footer').evaluate(e=>e.scrollWidth<=e.clientWidth))
   assert.ok(await page.locator('footer button').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().right<=b.closest('footer').getBoundingClientRect().right)))
   assert.ok(await page.locator('input').evaluate(el=>{

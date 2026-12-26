@@ -97,7 +97,7 @@ test('Automatic update refreshes clean tabs offline and protects Build drafts on
     await oldPlayTab.close()
 
     await editor.getByLabel('Skill Name', { exact: true }).fill('Scout')
-    await editor.getByRole('button', {name:'Save Changes',exact:true}).click()
+    await editor.getByRole('button', {name:'Save',exact:true}).click()
     await expect(editor.getByRole('heading', { name: 'Ilex', exact: true })).toBeVisible()
     await expect(editor.locator('html')).toHaveAttribute('data-test-shell', 'updated')
     await expect(healthPoints).toHaveValue('18')
