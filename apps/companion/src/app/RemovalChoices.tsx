@@ -24,7 +24,7 @@ export function RemovalChoices({
     if (!row) return <small key={target}>Target unavailable. Review your targets.</small>
     const count = picks.filter((p) => p.target === target).length
     return (
-      <section className="removal-choices" key={target}>
+      <section className="removal-choices" data-mode={mode} key={target}>
         <div>
           <strong>
             {rule.targets.length > 1 ? row.name + ' · ' : ''}
@@ -44,18 +44,17 @@ export function RemovalChoices({
           const label = rule.kind ? name : entries[0].kind + ' · ' + name
           return (
             <div key={group}>
-              <input
+              {mode !== 'all' && <input
                 type="checkbox"
                 aria-label={row.name + ' · ' + label}
-                checked={mode === 'all' || selected}
-                disabled={mode === 'all'}
+                checked={selected}
                 onChange={() => {
                   const next = picks.filter(
                     (p) => p.target !== target || (mode !== 'one' && p.group !== group),
                   )
                   onPick(selected ? next : [...next, { target, group }])
                 }}
-              />
+              />}
               <b>{label}</b>
               <small>Magnitude</small>
               <strong>{magnitude}</strong>

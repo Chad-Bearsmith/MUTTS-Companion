@@ -1,3 +1,4 @@
+import { linkKind } from '@mutts/core/library/reactions'
 import {availableTarget} from './combat-targets.ts'
 import { emptyPlay, entityPlay, type PaidSkillUse } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
@@ -123,7 +124,7 @@ export function releaseRemoval(
       throw new Error('Review the targets and range.')
     next.removal.targets = [...targets]
     next.removal.pending = selections(next.removal, delay.mode, picks, actors, zones)
-    if (use.combat && (use.combat.damage || use.combat.recovery || use.options.length))
+    if (use.combat && (linkKind(use.eventTags) || use.combat.movement || use.combat.damage || use.combat.recovery || use.options.length))
       next.combat = {
         ...use.combat,
         remaining: targets.filter((t) => !zones.some((z) => z.id === t)), recipientOrder:undefined,

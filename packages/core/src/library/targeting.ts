@@ -27,6 +27,7 @@ export function targeting(
   rows: TargetFacts[],
   deployment = false,
   trigger?: Trigger,
+  tracked = false,
 ) {
   const tags = linked(skill)
   const has = (id: string) => tags.some((t) => t.id === id)
@@ -61,6 +62,7 @@ export function targeting(
     if(trigger && (!conditions(trigger.source,'restriction.if-source-x')||
         !trigger.recipients.some(qualified)))return 'Trigger Condition Required'
     if (t.removed) return 'Unavailable'
+    if (tracked && area && !t.zone && !t.coverage?.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
     const origin = source.zone

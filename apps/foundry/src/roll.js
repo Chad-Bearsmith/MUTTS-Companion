@@ -19,7 +19,7 @@ import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
 import { fundingChoice, postPaidRoll } from './skill-debit.js'
 import { canFund, preparePayment } from './payment.js'
-import { fortuneReview } from './fortune.js'
+import { fortuneReview, displayMode } from './fortune.js'
 import { activeTurn, casterEncounter, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
 import { el, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
@@ -70,7 +70,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
   dialog.append(form)
-  if(initialEntry)form.append(tagChips(initialEntry.function,tagLabels({...initialEntry,tags:initialEntry.tags.filter(t=>t.category!=='Damage')})))
+  const chips=el('div')
+  if(initialEntry)form.append(chips)
   const fields=el('div');fields.className='prompt-fields';form.append(fields)
   const guidance=el('div')
   form.append(guidance)
@@ -86,6 +87,11 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     try {downtimeDialog(actor,'rest');dialog.close()}
     catch(error){context.value='ordinary';globalThis.ui.notifications.error(error.message)}
   }
+  const fixed=el('div')
+  fixed.className='roll-value'
+  fixed.hidden=true
+  fixed.append(el('small','Roll Context'),el('b'))
+  fields.append(fixed)
   const fortuneArea=el('div')
   fortuneArea.className='mutts-roll-context'
   form.append(fortuneArea)
@@ -107,26 +113,26 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   function damageChoices(){
     displayedChoices=choiceSignature(damage.options)
     damageArea.replaceChildren()
-    damageArea.hidden=!damage.options.length
+    if(initialEntry){
+      const tags=initialEntry.tags.filter(t=>t.category!=='Damage'||damage.options.length===1&&t.id===damage.selected?.id)
+      chips.replaceChildren(tagChips(initialEntry.function,tagLabels({...initialEntry,tags})))
+    }
+    damageArea.hidden=damage.options.length<2
     if(damageArea.hidden)return
     const heading=el('div'), choices=el('div')
     heading.className='prompt-row'
-    heading.append(el('h3','Choose Damage'),el('small',damage.options.length===1?'One Damage Tag':'Select One Before Rolling'))
+    heading.append(el('h3','Choose Damage'),el('small','Select One Before Rolling'))
     choices.className='mutts-damage-choices'
     choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose Damage')
     for(const tag of damage.options){
-      const single=damage.options.length===1
-      const control=el(single?'span':'button',tagDisplayName(tag))
+      const control=el('button',tagDisplayName(tag))
       if(temporary.some(t=>t.id===tag.id))control.append(el('small','Stunted'))
-      if(single)control.className='tag'
-      else {
-        control.type='button'
-        control.setAttribute('aria-pressed',String(tag.id===damage.selected?.id))
-        control.onclick=()=>{
-          selection=tag.id;damage.selected=tag
-          for(const b of choices.children)b.setAttribute('aria-pressed',String(b===control))
-          reviewFortune();preview()
-        }
+      control.type='button'
+      control.setAttribute('aria-pressed',String(tag.id===damage.selected?.id))
+      control.onclick=()=>{
+        selection=tag.id;damage.selected=tag
+        for(const b of choices.children)b.setAttribute('aria-pressed',String(b===control))
+        reviewFortune();preview()
       }
       choices.append(control)
     }
@@ -190,10 +196,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   form.append(warning)
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
+  fields.classList.add('skill-roll-fields')
   let fortunes
   function reviewFortune(){
+    fields.querySelector(".mode-summary")?.remove()
     fortuneArea.replaceChildren()
-    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,fortuneArea,removals.ignored)
+    fortunes=fortuneReview(roller,inspect(rollContext(),temporary,damage.selected?.id??null).profile??profile??{fn:'Untrained'},mode,null,removals.ignored)
+    displayMode(mode,fortunes,fortuneArea)
   }
   reviewFortune()
   const rows=el('div');rows.className='prompt-summary';rows.setAttribute('aria-live','polite')
@@ -275,6 +284,10 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(required!=='deferred')option?.remove()
       context.disabled=Boolean(required)
       context.value=required??manualContext
+      context.parentElement.hidden=!!required
+      fields.classList.toggle('fixed-context',!!required)
+      fixed.hidden=!required
+      if(required)fixed.lastElementChild.textContent=required==='ordinary'?'Self':context.selectedOptions[0].text
       if(context.value!==previous){reviewFortune();value=values()}
     }
     displayedValues=valueSignature(value)
@@ -368,7 +381,11 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       inputs.eventTags=[health?'health':'stamina','other']
     }
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
-    if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+    if(declaration){
+      inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+      const zones=inputs.declaredTargets.filter((_,i)=>declaration.targets[i].environment)
+      if(zones.length)inputs.environmentTargets=zones
+    }
     if(triggerEvent && targetsDeferred)
       inputs.deferredTrigger=await freezeTrigger({id},relevantEvent(combined(value),triggerEvent))
     if(triggerEvent && declaration){

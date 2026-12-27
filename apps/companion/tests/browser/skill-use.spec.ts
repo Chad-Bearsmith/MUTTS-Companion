@@ -1,3 +1,4 @@
+import { initiative, deploy } from './deploy'
 import { classifyTextFiles, openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
@@ -96,6 +97,7 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
 })
 
 test('an offline stunt locks its Damage Tag and resolves each target adjustment once', async ({page, context}) => {
+  test.setTimeout(60000)
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
   await context.setOffline(true)
@@ -116,7 +118,14 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await page.getByRole('radio',{name:'Manual'}).check()
   await page.getByRole('button',{name:'Save',exact:true}).click()
   await expect(page.getByRole('link',{name:'Hound 2',exact:true})).toBeVisible()
-  await page.getByRole('link',{name:'Hound 1',exact:true}).click()
+  // Explosive requires an assigned Zone for each participant.
+  await initiative(page,['Hound 1','Hound 2'])
+  for(let i=0;i<2;i++){
+    await deploy(page)
+    await page.getByRole('button',{name:'End Turn',exact:true}).click()
+  }
+  await page.getByRole('button',{name:'Later',exact:true}).click()
+  await page.getByRole('article',{name:'Hound 1'}).getByRole('link').click()
   const ap=page.locator('.play-sheet').getByRole('spinbutton',{name:'Action Points',exact:true})
   await ap.fill('2')
   const card=page.locator('.skill-card').filter({has:page.locator('.entry-title',{hasText:'Strike'})})
@@ -332,5 +341,41 @@ test('the rail lists active Banes then Boons alphabetically and magnitude button
       expect(size[0]).toBeGreaterThanOrEqual(32)
       expect(size[0]).toBe(size[1])
     }
+  }
+})
+
+test('Skill Roll · a situational choice cancels Lucky without changing the entered die',async({page})=>{
+  await page.goto('/')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Hound.txt',mimeType:'text/plain',
+    buffer:Buffer.from('Hound\n• 50 Health\n• 50 Stamina\n• 82 Bite [Action] – [Attack] [Piercing] [Lucky] [0]')})
+  await classifyTextFiles(page,['enemy'])
+  await button('Import 1 Sheet').click()
+  await page.getByRole('link',{name:'Enemies',exact:true}).click()
+  await page.getByRole('link',{name:'Hound',exact:true}).click()
+  await button('Add to Combat').click()
+  await page.getByRole('link',{name:'Hound 1',exact:true}).click()
+  await button('Use Bite').click()
+  const dialog=page.getByRole('dialog')
+  await expect(dialog.locator('.mode-summary')).toContainText('Advantage')
+  await expect(dialog.locator('.mode-reason')).toHaveText('From Lucky')
+  await expect(dialog.getByLabel("Roll Context")).toBeVisible()
+  await button("Choose Targets").click()
+  await page.getByRole("checkbox",{name:"Hound 1",exact:true}).check()
+  await button("Confirm").click()
+  await expect(dialog.getByLabel('Roll Context')).toHaveCount(0)
+  await dialog.locator('.roll-dice input').fill('63')
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:844})
+    await expect(dialog.locator('.conversion')).toHaveText('63 → 36')
+    await button('Edit Situational Modifier').click()
+    expect(await dialog.locator('.roll-options button').evaluateAll(bs=>bs.every(b=>b.scrollWidth<=b.clientWidth))).toBe(true)
+    await button('Disadvantage').click()
+    await expect(dialog.locator('.roll-options')).toBeHidden()
+    await expect(dialog.locator('.mode-summary')).toContainText('Ordinary')
+    await expect(dialog.locator('.conversion')).toHaveCount(0)
+    await expect(dialog.locator('.roll-dice input')).toHaveValue('63')
+    await button('Edit Situational Modifier').click()
+    await button('None').click()
   }
 })

@@ -96,12 +96,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
         coverage,removed:removed(doc)||!!deployment&&r.environment,
         state:doc?.isOwner||r.observed?currentScope(doc).state:undefined}
     })
-    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event)
+    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event,tracked())
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
   }
   function chosen(available){
     if(targetsSelf(profile))return [{target:roller.uuid,label:roller.name,isMover:true}]
-    return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label,isMover:r.doc.uuid===roller.uuid}))
+    return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label,isMover:r.doc.uuid===roller.uuid,...(r.environment&&{environment:true})}))
   }
   function render(value,deferred=false,timed=false,skill){
     entry=skill
@@ -155,9 +155,14 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     function populate(){
       list.replaceChildren()
       const all=rows(true)
+      const eligible=new Set(all.filter(r=>!r.reason).map(r=>r.token))
+      for(const token of draft)if(!eligible.has(token))draft.delete(token)
+      for(const token of rules.expand([...draft]))draft.add(token)
       hintRow.hidden=!all.some(r=>r.reason)
       save.disabled=!draft.size||!!rules.problem([...draft])
-      total.textContent=draft.size+(rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
+      total.textContent=rules.area
+        ? draft.size+' Selected · Up to '+rules.limit+' Combat Zone'+(rules.limit===1?'':'s')
+        : draft.size+(rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
       for(const {token,label,reason} of all.filter(r=>!r.reason||show.checked)){
         const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
         box.disabled=!!reason||rules.automatic||!box.checked&&!!rules.problem(rules.toggle([...draft],token))

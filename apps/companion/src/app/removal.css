@@ -25,3 +25,9 @@
 .skill-use .removal-receipt{border-left:2px solid currentColor;padding:4px 8px}
 [data-theme=dark] .skill-use :is(.removal-row strong,.removal-receipt){color:#a4e1c4}
 @media(min-width:930px){.sheet-fields.skill-use:has(.removal-cost){column-gap:24px}}
+.skill-use .removal-choices[data-mode=all]>div:first-child {min-height:32px;flex-wrap:wrap;gap:4px 8px}
+.skill-use .removal-choices[data-mode=all]>div+div {min-height:0;align-items:baseline;padding:4px 0;line-height:1.25}
+.skill-use .removal-choices[data-mode=all]>div+div+div {border-top:0}
+.skill-use .removal-choices[data-mode=all]>div:last-child {padding-bottom:7px}
+.skill-use .removal-choices[data-mode=all] b {color:var(--accent);font-weight:600}
+.skill-use .removal-choices[data-mode=all] div+div strong {min-width:2ch;text-align:right}

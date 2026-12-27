@@ -101,7 +101,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   let use: PaidSkillUse = { id: skill.id,
     ...(triggerId && {triggerId}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
-    ...(round && useId && {eventTags:keys}),
+    ...((round && useId || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,

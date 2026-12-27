@@ -1,5 +1,5 @@
 import {waitingResponse,requireResponses} from './responses.js'
-import {linkedRolls} from './reaction-events.js'
+import {correctionLinks,linkedRolls} from './reaction-events.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
@@ -630,11 +630,15 @@ export function resolutionView(message,roll,scope,open){
       if(fixedTargets&&correction.checked&&globalThis.game.user.isGM)
         for(const id of absent)changes['flags.mutts.selectedRecipients.-='+id]=null
       const shared=message.isAuthor || globalThis.game.user.isGM
-      for(const {doc,token} of rows){
+      const zones=new Set(roll.environmentTargets??[])
+      for(const id of absent)zones.delete(id)
+      for(const {doc,token,environment} of rows){
         if(!shared || !token)continue
         const id=await selectionId(message,token)
         selectionIds.set(token,id)
         const checked=edits.get(doc.uuid)
+        if(checked&&environment)zones.add(id)
+        else zones.delete(id)
         // A delayed Skill can have preselected tokens outside the shared checklist.
         const keep=checked || roll.delay?.tokens?.includes(token)
         changes['flags.mutts.selectedRecipients.'+(keep?id:'-='+id)]=keep?checked:null
@@ -642,6 +646,13 @@ export function resolutionView(message,roll,scope,open){
         for(const [key,value] of Object.entries(message.getFlag('mutts','requestedTokens')??{})){
           if(token===value)changes['flags.mutts.requestedTokens.-='+key]=null
         }
+      }
+      if(shared && (zones.size || roll.environmentTargets?.length))
+        changes['flags.mutts.rollCard.environmentTargets']=[...zones]
+      if(roll.triggerMessage && correction.checked && globalThis.game.user.isGM){
+        const added=rows.filter(r=>edits.get(r.doc.uuid)&&r.token).map(r=>({target:r.token}))
+        const removed=rows.filter(r=>!edits.get(r.doc.uuid)&&r.token).map(r=>selectionIds.get(r.token))
+        Object.assign(changes,await correctionLinks(message,roll,[...absent,...removed],added))
       }
       if(!valid()||absent.join()!==unavailableSelections().join()||rows.some(r=>locked(r.doc.uuid)))
         throw new Error('Review the pending targets.')

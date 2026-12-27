@@ -9,6 +9,17 @@ export function resolveRoll(die: number, total: number, mode: string) {
   return { used, critical: die === 100 || die % 11 === 0, degrees: total - used }
 }
 
+// Explain automatic sources separately from the player's situational choice.
+// Advantage & Disadvantage apply once each, regardless of the number of sources.
+export function modeReason(sources: string[], automatic: string, selected: string) {
+  if (!sources.length) return ''
+  const from = sources.join(' · ')
+  if (automatic === 'Ordinary') return from + ' · Advantage and Disadvantage cancel'
+  if (selected === 'Ordinary') return 'From ' + from
+  if (selected === automatic) return from + ' · ' + selected + ' doesn’t stack'
+  return selected + ' cancels ' + automatic + ' from ' + from
+}
+
 // Combat Rules → Initiative uses signed degrees, doubled on either Critical.
 export function initiativeScore({ degrees, critical }: ReturnType<typeof resolveRoll>) {
   const score = degrees * (critical ? 2 : 1)

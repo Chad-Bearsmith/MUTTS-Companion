@@ -130,3 +130,22 @@ test('Skill Tags · Hinder Attack is bound before resolution, even on a target w
   assert.equal(result.root.skillUses![0].combat?.resolved?.[0].support, 5)
   assert.deepEqual(result.root.skillUses![0].combat?.remaining, ['b'])
 })
+
+test('Calculated Roll Mode distinguishes a situational choice from Fortune without spending it',()=>{
+  const state=emptyPlay().root
+  const roll=(mode:string)=>evaluateRoll({raw:63,mode},82,state,'Stamina')
+  assert.equal(roll('Advantage').reason,'')
+  state.effects=[{...fortune('Boon'),current:5}]
+  assert.equal(roll('Ordinary').reason,'From Fortune 5')
+  assert.equal(roll('Ordinary').degrees,46)
+  assert.equal(roll('Advantage').degrees,46)
+  assert.match(roll('Advantage').reason,/doesn’t stack/)
+  const cancelled=roll('Disadvantage')
+  assert.equal(cancelled.mode,'Ordinary')
+  assert.equal(cancelled.degrees,19)
+  assert.equal(cancelled.reason,'Disadvantage cancels Advantage from Fortune 5')
+  assert.equal(state.effects[0].current,5)
+  state.effects.push(fortune('Bane'))
+  assert.equal(roll('Advantage').mode,'Ordinary')
+  assert.match(roll('Ordinary').reason,/Fortune 5 · Misfortune 2 · Advantage and Disadvantage cancel/)
+})

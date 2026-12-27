@@ -33,9 +33,48 @@ export function Mode({ value, change }: { value: string; change: (m: string) => 
     </label>
   )
 }
+function CalculatedMode({roll, change}: {roll: Roll; change: (value:string) => void}) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <>
+    <div className="mode-summary">
+      <div className="roll-value" aria-live="polite"><small>Roll Mode</small><b data-mode={roll.mode}>{roll.mode}</b></div>
+      <ActionButton icon="Build" label="Edit Situational Modifier" aria-expanded={open}
+        aria-controls={id} onClick={() => setOpen(!open)} />
+    </div>
+    <small className="mode-reason">{roll.reason}</small>
+    <div className="roll-options" role="group" aria-label="Situational Modifier" id={id} hidden={!open}>
+      <b>Situational Modifier</b>
+      {modes.map(m => <button key={m} type="button" className="secondary-button"
+        aria-pressed={m === roll.selected} onClick={e => {
+          e.currentTarget.closest('.skill-roll-fields')?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+          change(m)
+          setOpen(false)
+        }}>{m === 'Ordinary' ? 'None' : m}</button>)}
+    </div>
+  </>
+}
+
+export function SkillRollFields({roll, context, fixed, onContext, onMode}: {
+  roll: Roll
+  context: 'ordinary' | 'other-target'
+  fixed?: string
+  onContext: (value: 'ordinary' | 'other-target') => void
+  onMode: (value: string) => void
+}) {
+  return <div className={'roll-fields skill-roll-fields' + (fixed ? ' fixed-context' : '')}>
+    {fixed ? <div className="roll-value"><small>Roll Context</small><b>{fixed}</b></div> :
+      <label>Roll Context<select value={context} onChange={e=>onContext(e.target.value==='ordinary'?'ordinary':'other-target')}>
+        <option value="ordinary">Standard Skill Roll</option><option value="other-target">Other Target</option>
+      </select></label>}
+    {roll.reason ? <CalculatedMode roll={roll} change={onMode} /> : <Mode value={roll.selected} change={onMode} />}
+  </div>
+}
+
 export function Dice({
   r,
   change,
+  showReason = true,
   mode,
   who = '',
   saved,
@@ -44,6 +83,7 @@ export function Dice({
 }: {
   r: Roll
   change: (v: string) => void
+  showReason?: boolean
   mode?: (v: string) => void
   who?: string
   saved?: string
@@ -111,9 +151,9 @@ export function Dice({
   )
   return (
     <div className="roll-dice">
-      {(r.message || !!adjusted) && (
+      {((showReason && r.message) || !!adjusted) && (
         <div className="roll-pair">
-          <span className={r.mode === 'Advantage' ? 'good' : r.mode === 'Disadvantage' ? 'bad' : 'neutral'}>{r.message}</span>
+          <span className={r.mode === 'Advantage' ? 'good' : r.mode === 'Disadvantage' ? 'bad' : 'neutral'}>{showReason && r.message}</span>
           {!mode && adjusted}
         </div>
       )}

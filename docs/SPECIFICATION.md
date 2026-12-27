@@ -205,3 +205,9 @@ The review in [Rules review](RULES_REVIEW.md#edition-42-reaction-review) disting
 ### Combat decisions and receipts · Companion 195 and Foundry 0.15.222
 
 Reaction target lists identify the initiator and recipients. Offer rows include applicable targeting restrictions. Automatic targets are summarized, and fixed AP allocations show their cost without a payment choice. Unreleased uses with deferred targets say “Targets Deferred”. Show deferred Remove selections directly, with a single release action. Preserve the original recipients, ordered redirects and resulting Damage change on the receipt. Foundry shares only selection identifiers and honors document visibility for private outcomes.
+
+### Combat and Skill rolls · Companion 196 and Foundry 0.15.223
+
+A declared target or deferred selection fixes Roll Context. When automatic modifiers apply, Skill rolls show their effective Roll Mode and sources. The pencil edits just the situational modifier. None clears that choice. The ordinary dropdown stays available without automatic modifiers. Automatic Remove lists every eligible condition and Magnitude without checkboxes. Foundry shows a sole Damage Tag with the other Tags and offers a choice only for multiple types.
+
+Both apps check the responder’s own restrictions before offering a Reaction. Tracked Explosive and Multitarget selections require combatants in assigned Combat Zones. Movement outside assigned Zones stays unrestricted. Companion retains secondary effects on a deferred Remove. Foundry removes stale choices from the open picker, relinks GM-corrected Reaction targets, and waits for a recorded caster turn before offering release. A rolled Skill can include interactible Environmental Zones in its trigger. Only Remove applies to these Zones. Automatic environmental changes create no trigger.

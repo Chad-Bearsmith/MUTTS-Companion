@@ -10,7 +10,7 @@ import {availableTarget} from '../library/combat-targets.ts'
 import {playNotice} from './PlayNotice'
 import {useRollDraft} from './roll-draft'
 import {settleUnavailable} from '../library/pending-resolution'
-import {Dice} from './RollFields'
+import {Dice,SkillRollFields} from './RollFields'
 import {evaluateRoll,recordRoll,marks} from '../library/rolls'
 import { ignoreSummary, skillAvailability } from '@mutts/core/library/skill-availability'
 import {currentCooldown} from '../library/skill-use'
@@ -164,7 +164,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked)
   const removalAreas=(pending?.removal || removalRule(skill)) ? shared?.view.zones ?? zones : undefined
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
-    participants,selfKey,payment==='deployment'||review==='deployment',trigger,removalAreas)
+    participants,selfKey,payment==='deployment'||review==='deployment',trigger,removalAreas,tracked)
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
   const removal=removalRule(skill,declared)
   const delayed=(!!removal || inTracker) && (!!mandatory || flexible && delay)
@@ -453,15 +453,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     </> : <>
       <div className="tag-chips"><small className="function-tag">{skill.function}</small>
         {skill.tags.map(t=><small key={t.id} className={draft.tags.includes(t)?'stunted':''}>{tagDisplayName(t)}</small>)}</div>
-      <div className="roll-fields">
-        <label>Roll Context<select value={targetContext} disabled={!!declared.length||deferred}
-          onChange={e=>setContext(e.target.value==='ordinary'?'ordinary':'other-target')}>
-          <option value="ordinary">{declared.length?'Self':'Standard Skill Roll'}</option><option value="other-target">Other Target</option>
-        </select></label>
-        <label>Roll Mode<select value={rollMode} onChange={e=>{setRollMode(e.target.value);chooseCritical('')}}>
-          <option>Ordinary</option><option>Advantage</option><option>Disadvantage</option>
-        </select></label>
-      </div>
+      <SkillRollFields roll={resultRoll} context={targetContext} onContext={setContext}
+        fixed={deferred?'Deferred Targets':declared.length?(targetContext==='ordinary'?'Self':'Other Target'):undefined}
+        onMode={value=>{setRollMode(value);chooseCritical('')}}/>
       <PlayNumber wholeInput label="Difficulty Modifier" value={difficulty} min={-Number.MAX_SAFE_INTEGER} onChange={v=>{setDifficulty(v);chooseCritical('')}} onStep={delta=>{setDifficulty(difficulty+delta);chooseCritical('')}}/>
       {mayStunt(printed)&&total!==null&&<><div className="roll-pair"><b>Skill Stunting</b>{button('Choose Stunt Tags…',()=>{restoreStunt({draft,declared,picks,ignore:beforeIgnore});setExpanded(true)})}</div>
         {expanded&&<SheetDialog title="Skill Stunting" caption={skill.name} onClose={cancelStunt}><StuntPanel original={printed} draft={draft} base={rollTotal??total} change={next=>{
@@ -514,7 +508,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </div>}
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
-      <><Dice r={resultRoll} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
+      <><Dice r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
       {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>

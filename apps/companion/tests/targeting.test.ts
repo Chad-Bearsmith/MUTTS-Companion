@@ -210,3 +210,31 @@ test('SRD 42 · Interpose against the initiator survives a second redirect, reci
   defend(a,'rowan',21)
   assert.equal(damage(),34)
 })
+
+test('Reaction Skills · automatic offers require the responder to meet their own restrictions',()=>{
+  const a=example()
+  const make=(id:string)=>counter('trigger.on-move','range.any','effect.move','unique.innate','restriction.automatic',id)
+  const skills=['if-wounded','if-not-wounded','if-defeated','if-not-defeated','if-x'].map(id=>make('restriction.'+id))
+  skills[4].tags[skills[4].tags.length-1]=tag('restriction.if-x',{X:'Blind'})
+  a.sheet.skills=skills
+  const actor={...a,review:{lastMove:{round:3,revision:1}}}
+  const offered=()=>responses([actor],3).map(r=>skills.indexOf(r.row.skill))
+  assert.deepEqual(offered(),[1,3])
+  actor.play.root.damage=1
+  assert.deepEqual(offered(),[0,3])
+  actor.play.root.defeated=true
+  assert.deepEqual(offered(),[0,2])
+})
+
+test('Combat Zones · area targeting requires placement only for tracked combatants',()=>{
+  const loose=[{key:'a'},{key:'b'}]
+  for(const id of ['unique.explosive-n','unique.multitarget-n']){
+    const skill={function:'Action',tags:[tag(id,{N:'1'})]} as Skill
+    const area=targeting(skill,source,[...rows,...loose],false,undefined,true)
+    assert.equal(area.problem(['a','b']),'Combat Zone Required')
+    assert.equal(area.problem(['near','a']),'Combat Zone Required')
+    assert.equal(area.problem(['near']),'')
+    assert.equal(targeting(skill,source,loose).problem(['a']),'')
+  }
+  assert.equal(targeting({function:'Action',tags:[tag('range.any')]} as Skill,source,loose,false,undefined,true).problem(['a']),'')
+})

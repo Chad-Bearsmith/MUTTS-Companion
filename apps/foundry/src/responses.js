@@ -6,7 +6,7 @@ import {trackerSettings} from './combat-settings.js'
 import { relevantEvent, reactionHints } from '@mutts/core/library/reactions'
 import { targeting } from '@mutts/core/library/targeting'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
-import { sceneRecipients } from './scene-recipients.js'
+import { reactionScene } from './scene-recipients.js'
 import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
@@ -31,15 +31,18 @@ function options(message, event, scene) {
   // unattended response, or reopen a prior encounter's decisions.
   const flags=message.flags?.mutts
   if(!globalThis.game.combat?.started||(flags?.movement??flags?.rollCard)?.eventScope!==eventScope())return []
-  const facts = scene.map(({ token, doc }) => {
+  const facts = scene.map(({ token, doc, environment }) => {
     const t = globalThis.fromUuidSync(token)
+    if (environment) return { key: token, coverage: Object.entries(t?.actor?.system?.coverage ?? {})
+      .flatMap(([zone,covered]) => covered ? [Number(zone)] : []) }
     return { key: token, zone: zoneOf(t), side: tokenSide(t), state: doc.isOwner ? currentScope(doc).state : undefined }
   })
   const result = []
-  for (const { doc, token, label } of scene) {
-    if (!doc.isOwner) continue
+  for (const { doc, token, label, environment } of scene) {
+    if (environment || !doc.isOwner) continue
     const actor = doc.actor ?? doc
-    const { record, state } = currentScope(doc)
+    const scope = currentScope(doc)
+    const { record, state } = scope
     if (state.recoveryLocked) continue
     const items = Array.from(actor.items ?? []).filter((i) => i.type === 'skill' && i.system.portable)
     const entries = items.map((i) => readItem(i).entry)
@@ -48,7 +51,7 @@ function options(message, event, scene) {
       ? [...children, ...entries.filter((s) => isSharedSkill(s))]
       : entries.filter((s) => !hasRule(s, 'unique.shared-only'))
     for (const entry of skills) {
-      if (entry.function !== 'Reaction' || !eligibleEvent(message, event, doc, entry)) continue
+      if (entry.function !== 'Reaction' || !eligibleEvent(message, event, doc, entry, scope)) continue
       if (state.defeated && !(hasRule(entry, 'restriction.automatic') && hasRule(entry, 'unique.innate'))) continue
       const rules = targeting(
         entry,
@@ -56,8 +59,10 @@ function options(message, event, scene) {
         facts,
         false,
         relevantEvent(entry, event),
+        true,
       )
-      const targets = scene.filter((r) => !rules.reasons.get(r.token))
+      const remove = entry.tags.some(t=>t.reference?.definitionId?.startsWith('effect.remove'))
+      const targets = scene.filter((r) => (!r.environment || remove) && !rules.reasons.get(r.token))
       if (!targets.length) continue
       const card = entryCard(entry, entry.id, { sheet: record.sheet, state, editable: true })
       const status = availability(doc, entry, state)
@@ -166,7 +171,7 @@ async function localHold(message,seen=new Set()) {
   if(seen.has(message.id))return false
   seen.add(message.id)
   if (linkedRolls(message).some((l) => l.pending)) return true
-  const scene = sceneRecipients()
+  const scene = reactionScene()
   const event = await reactionEvent(message, scene)
   if(event && required(options(message,event,scene)))return true
   for(const child of childRolls(message)){
@@ -228,7 +233,7 @@ export async function finishReactionWindow(combat) {
 async function passFor(actors, message, key) {
   const other = actors.filter((a) => globalThis.game.user.isGM && playerOwners(a).length)
   if (other.length && !globalThis.confirm('Pass for ' + other.map((a) => a.name).join(', ') + '?')) return
-  const scene = sceneRecipients(),
+  const scene = reactionScene(),
     event = await reactionEvent(message, scene)
   if (!event || key !== message.id + '/' + (event.outcomes ? 'After Resolution' : 'Before Resolution'))
     throw new Error('Review the trigger again.')
@@ -267,7 +272,7 @@ export function reactionControls(message) {
       waiting.delete(message)
       return
     }
-    const scene = sceneRecipients()
+    const scene = reactionScene()
     const event = await reactionEvent(message, scene)
     if (current !== revision) return
     const rows = event ? options(message, event, scene) : []
@@ -330,7 +335,7 @@ async function visibleOffers({id},{user}){
   if(!user?.isActiveGM)return []
   const m=globalThis.game.messages.get(id)
   if(!m)return []
-  const scene=sceneRecipients()
+  const scene=reactionScene()
   const event=await reactionEvent(m,scene)
   if(!event)return []
   const available=options(m,event,scene).filter(r=>!r.unavailable&&!r.automatic&&control(r))
@@ -355,7 +360,7 @@ export async function controlledResponses(message,rows){
 async function sync(version){
   if(launching||!globalThis.game?.ready)return
   const {game}=globalThis
-  const scene=game.combat?.started?sceneRecipients():[]
+  const scene=game.combat?.started?reactionScene():[]
   const events=game.combat?.started?await recentEvents():[]
   if(version!==generation)return
   let next
@@ -530,7 +535,7 @@ export async function offerOccurrence(token, details, label, publish) {
     id: globalThis.foundry.utils.randomID(),
     flags: { mutts: { movement } },
   }
-  const scene = sceneRecipients()
+  const scene = reactionScene()
   const event = await reactionEvent(probe, scene)
   // A player cannot inspect an enemy sheet. Publish the pending occurrence
   // for the GM even when this client has no eligible owned Skills.

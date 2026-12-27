@@ -49,6 +49,25 @@ export function requirement(tag: ManualTag, state: EntityPlay, pack: ReferencePa
   }
 }
 
+function activeNames(effects: Effect[]) {
+  const names = new Set<string>()
+  for (const effect of effects.filter(isEffectActive)) {
+    const name = bareName(effectDisplayName(effect)).toLowerCase()
+    names.add(name)
+    names.add(name + ' ' + effect.kind.toLowerCase())
+  }
+  return names
+}
+
+// Reaction Skills · evaluate the responder's own restrictions, separately
+// from conditions on the source, recipients and outcome of the trigger.
+export function responderEligible(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null) {
+  const checks = skill.tags.flatMap(tag => requirement(tag, state, pack) ?? [])
+  if (!checks.length) return true
+  const facts = { names: activeNames(state.effects), threshold: threshold() }
+  return checks.every(check => check(facts).met !== false)
+}
+
 function withEligibility(effect: Effect, eligibility: Effect['eligibility'], confirmed: boolean): Effect {
   const next = { ...effect }
   if (eligibility) next.eligibility = eligibility
@@ -81,12 +100,7 @@ export function resolvePassiveConditions(state: EntityPlay, owners: readonly (Sk
   }
 
   function factsFor(effects: Effect[]): Facts {
-    const names = new Set<string>()
-    for (const effect of effects.filter(isEffectActive)) {
-      const name = bareName(effectDisplayName(effect)).toLowerCase()
-      names.add(name)
-      names.add(name + ' ' + effect.kind.toLowerCase())
-    }
+    const names = activeNames(effects)
     return { names, threshold: thresholdFor(effects) }
   }
 

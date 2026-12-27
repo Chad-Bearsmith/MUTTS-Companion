@@ -37,6 +37,12 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
   return rows
 }
 
+// Interactible areas can be selected by a rolled Remove Skill. Environmental
+// changes alone are not rolls and never create an event.
+export function reactionScene() {
+  return sceneRecipients(undefined, undefined, undefined, undefined, true)
+}
+
 // Range Tags belong to the roll snapshot, including any Tags added by Skill Stunting.
 export function selfRange(ranges){
   return ranges.includes('Self Only') || (ranges.length > 0 && ranges.every(range=>range==='Self'))

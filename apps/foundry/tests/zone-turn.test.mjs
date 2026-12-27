@@ -223,3 +223,58 @@ test('SRD 42 · delayed opposition restores private target links and preserves i
   try{assert.equal(45-reactionTotals(linkedRolls(attack),'mira').opposing,13)}
   finally{delete globalThis.game}
 })
+
+test('Reaction offers check the responding entity before launch and on revalidation',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={messages:[],combat:{id:'c',started:true,round:2}}
+  const message={id:'a',flags:{mutts:{movement:{eventScope:'c/2'}}}}
+  const scope={state:emptyPlay().root,limits:{defeat:100}}
+  const offer=(id)=>eligibleEvent(message,{source:'t',recipients:['t']},{uuid:'Actor.a'},
+    {function:'Reaction',id:'s',tags:[tag('trigger.on-move'),tag('restriction.automatic'),tag('restriction.'+id,{N:'5'})]},scope)
+  assert.equal(offer('if-wounded'),false)
+  assert.equal(offer('if-defeated'),false)
+  scope.state.damage=49
+  assert.equal(offer('if-wounded'),true)
+  assert.equal(offer('over-n-10-wounded'),false)
+  scope.state.damage=50
+  assert.equal(offer('over-n-10-wounded'),true)
+  scope.state.defeated=true
+  assert.equal(offer('if-defeated'),true)
+  assert.equal(offer('if-not-defeated'),false)
+})
+
+test('A declared Remove can trigger on an interactible Zone, alone or alongside an actor',async t=>{
+  const saved={game:globalThis.game,canvas:globalThis.canvas}
+  t.after(()=>Object.assign(globalThis,saved))
+  globalThis.game={user:{isGM:true},messages:[]}
+  const tokens=['caster','ally','zone'].map(name=>({name,uuid:'Token.'+name,getFlag:()=>null,
+    actor:{uuid:'Actor.'+name,type:name==='zone'?'environment':'character',system:{interactible:true}}}))
+  globalThis.canvas={scene:{tokens}}
+  const message={id:'a',visible:true,isContentVisible:true,flags:{mutts:{rollCard:{
+    roller:'Actor.caster',name:'Cleanse',eventTags:['remove'],degrees:10,effects:[{action:'remove'}]}}}}
+  const roll=message.flags.mutts.rollCard
+  roll.declaredTargets=[await selectionId(message,'Token.zone')]
+  assert.deepEqual((await reactionEvent(message)).recipients,['Token.zone'])
+  roll.declaredTargets.push(await selectionId(message,'Token.ally'))
+  assert.deepEqual((await reactionEvent(message)).recipients.sort(),['Token.ally','Token.zone'])
+  tokens[2].actor.system.interactible=false
+  assert.equal(await reactionEvent(message),undefined)
+  assert.equal(await reactionEvent({...message,flags:{mutts:{}}}),undefined)
+})
+
+test('GM correction replaces only pending Reaction links and supports initiator opposition',async t=>{
+  const {correctionLinks}=await import('../src/reaction-events.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  const parent={id:'parent',flags:{mutts:{rollCard:{roller:'Actor.source'}}}}
+  const roll={triggerMessage:parent.id,roller:'Actor.guard'}
+  globalThis.game={messages:new Map([[parent.id,parent]])}
+  const child={id:'reaction'}
+  const scene=[{token:'s',doc:{uuid:'Actor.source'}}]
+  const update=await correctionLinks(child,roll,['old'],[{target:'other'},{target:'s'}],scene)
+  const path='flags.mutts.rollCard.linkTargets.'
+  assert.deepEqual(update,{[path+'-=old']:null,[path+await selectionId(child,'other')]:await selectionId(parent,'other'),[path+await selectionId(child,'s')]:'all'})
+})

@@ -21,3 +21,13 @@ test('Transferable waits for each declared Remove pick and permits empty selecti
   assert.equal(pendingEffects('roll', roll, { a: true, b: true }, records.slice(1)), true)
   assert.equal(pendingEffects('roll', roll, { a: true, b: true }, records), false)
 })
+
+test('Mixed Skills never wait for Damage or Move receipts from Environmental Zones',()=>{
+  const roll={effects:[{action:'damage'},{action:'remove'}],removals:{zone:{1:['0123456789abcdef']},actor:{1:[]}},environmentTargets:['zone']}
+  const selected={actor:true,zone:true}
+  const history=[{key:'roll_0',selectionIds:['actor']}]
+  assert.equal(pendingEffects('roll',roll,selected,history),true)
+  history.push({key:'roll_1_0123456789abcdef',selectionIds:['zone']})
+  assert.equal(pendingEffects('roll',roll,selected,history),false)
+  assert.equal(pendingEffects('roll',roll,selected,history.slice(1)),true)
+})

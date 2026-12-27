@@ -66,6 +66,7 @@ export function removalPicker(roll, effect, options, label, prior, changed) {
   const area = el('section'),
     head = el('div')
   area.className = 'mutts-removal'
+  area.dataset.mode = mode
   head.append(
     el(
       'strong',
@@ -85,19 +86,20 @@ export function removalPicker(roll, effect, options, label, prior, changed) {
   area.append(head)
   if (!options.length) area.append(el('small', 'No matching conditions.'))
   for (const group of options) {
-    const key = group.key,
-      row = el('div'),
-      box = el('input')
+    const key = group.key, row = el('div')
     const name = (effect.removeKind ? '' : group.kind + ' · ') + group.name
-    box.type = 'checkbox'
-    box.checked = picks.includes(key)
-    box.disabled = mode === 'all'
-    box.setAttribute('aria-label', (label ? label + ' · ' : '') + name)
-    box.oninput = (e) => {
-      e.stopPropagation()
-      changed(box.checked ? (mode === 'one' ? [key] : [...picks, key]) : picks.filter((k) => k !== key))
+    if (mode !== 'all') {
+      const box = el('input')
+      box.type = 'checkbox'
+      box.checked = picks.includes(key)
+      box.setAttribute('aria-label', (label ? label + ' · ' : '') + name)
+      box.oninput = (e) => {
+        e.stopPropagation()
+        changed(box.checked ? (mode === 'one' ? [key] : [...picks, key]) : picks.filter((k) => k !== key))
+      }
+      row.append(box)
     }
-    row.append(box, el('b', name), el('small', 'Magnitude'), el('strong', group.value))
+    row.append(el('b', name), el('small', 'Magnitude'), el('strong', group.value))
     area.append(row)
   }
   return { area, picks }

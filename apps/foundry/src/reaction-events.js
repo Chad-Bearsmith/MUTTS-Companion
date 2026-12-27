@@ -1,14 +1,32 @@
+import { responderEligible } from '@mutts/core/library/passive-conditions'
+import { reference } from './exchange.ts'
+import { currentScope } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
 import { acceptsEvent, effectKeys } from '@mutts/core/library/reactions'
 import { tokenFor } from './zone-position.js'
-import { sceneRecipients } from './scene-recipients.js'
+import { reactionScene } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
 import { pendingEffects } from './transfer-rules.js'
 import { outstanding, rollExpired } from './roll-status.js'
 
+function eventParticipants(rows,movement,roll){
+  const tokens = rows.filter((r) => r.token).flatMap(r => [
+    r, ...(r.aliasTokens ?? []).map(token => ({ ...r, token, label: globalThis.fromUuidSync?.(token)?.name ?? r.label })),
+  ])
+  const origin = tokens.find((r) => !r.environment && (
+    movement
+      ? r.token === movement.token
+      : r.token === roll.roller ||
+        r.doc.uuid === roll.roller ||
+        globalThis.fromUuidSync?.(r.token)?.actor?.uuid === roll.roller ||
+        globalThis.fromUuidSync?.(r.token)?.flags?.mutts?.independentItem === roll.roller),
+  )
+  return {tokens,origin}
+}
+
 // SRD · Reaction Skills. Resolve only public token identities that this user
 // can see. Store a message reference, never a list of private token UUIDs.
-export async function reactionEvent(message, rows = sceneRecipients()) {
+export async function reactionEvent(message, rows = reactionScene()) {
   if(globalThis.game?.combat?.flags?.mutts?.closedEvents?.includes(message?.id))return
   if (!message?.visible || !message.isContentVisible) return
   if (message.speaker?.scene && message.speaker.scene !== globalThis.canvas?.scene?.id) return
@@ -16,17 +34,7 @@ export async function reactionEvent(message, rows = sceneRecipients()) {
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
   if (roll?.delay && !roll.delay.released) return
-  const tokens = rows.filter((r) => r.token).flatMap(r => [
-    r, ...(r.aliasTokens ?? []).map(token => ({ ...r, token, label: globalThis.fromUuidSync?.(token)?.name ?? r.label })),
-  ])
-  const origin = tokens.find((r) =>
-    movement
-      ? r.token === movement.token
-      : r.token === roll.roller ||
-        r.doc.uuid === roll.roller ||
-        globalThis.fromUuidSync?.(r.token)?.actor?.uuid === roll.roller ||
-        globalThis.fromUuidSync?.(r.token)?.flags?.mutts?.independentItem === roll.roller,
-  )
+  const {tokens,origin}=eventParticipants(rows,movement,roll)
   if (!origin) return
   if(movement?.cancelled)return
   if(movement?.effect)return {
@@ -107,7 +115,7 @@ export function eventScope() {
   return c?.started ? c.id + '/' + c.round : 'table'
 }
 
-export function eligibleEvent(message, event, roller, skill) {
+export function eligibleEvent(message, event, roller, skill, responderScope) {
   const combat=globalThis.game?.combat
   if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return false
   if (!event || !skill || linkedRolls(message).some(l=>l.pending)) return false
@@ -126,6 +134,11 @@ export function eligibleEvent(message, event, roller, skill) {
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
   const keys = movement ? movement.keys??['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
   if (!acceptsEvent(skill, self, event, roll?.skillId, keys)) return false
+  if (skill.tags.some(t => t.reference?.definitionId?.startsWith('restriction.if-') ||
+      t.reference?.definitionId?.endsWith('-wounded'))) {
+    const {state, limits} = responderScope ?? currentScope(roller)
+    if (!responderEligible(skill, state, reference, () => limits.defeat)) return false
+  }
   return !Array.from(globalThis.game.messages).some(m => {
     const used = m.flags?.mutts?.rollCard
     return used?.roller === roller.uuid && used.skillId === skill.id && used.triggerMessage === message.id
@@ -133,7 +146,7 @@ export function eligibleEvent(message, event, roller, skill) {
 }
 
 export async function recentEvents() {
-  const rows = sceneRecipients()
+  const rows = reactionScene()
   const messages = Array.from(globalThis.game.messages ?? [])
     .reverse()
     .filter(
@@ -202,6 +215,22 @@ export async function reactionTargets(parent,event,roller,targets,ids){
   return Object.fromEntries(pairs)
 }
 
+// GM corrections change only pending slots. Resolve the original initiator
+// even when a vanished recipient prevents reconstruction of the full event.
+export async function correctionLinks(message,roll,removed,added,scene=reactionScene()){
+  const parent=globalThis.game.messages.get(roll.triggerMessage)
+  const {movement,rollCard}=parent?.flags?.mutts??{}
+  if(!movement&&!rollCard)throw new Error('Original trigger unavailable.')
+  const {origin}=eventParticipants(scene,movement,rollCard)
+  if(!origin)throw new Error('Original initiator unavailable.')
+  const ids=await Promise.all(added.map(t=>selectionId(message,t.target)))
+  const links=await reactionTargets(parent,{source:origin.token},{uuid:roll.roller},added,ids)
+  const changes={}
+  for(const id of removed)if(!Object.hasOwn(links,id))changes['flags.mutts.rollCard.linkTargets.-='+id]=null
+  for(const [id,value] of Object.entries(links))changes['flags.mutts.rollCard.linkTargets.'+id]=value
+  return changes
+}
+
 // A delayed reaction can outlive the original response window. Freeze the
 // qualified participants without putting private UUIDs or labels onto chat.
 export async function freezeTrigger(message,event){
@@ -209,7 +238,7 @@ export async function freezeTrigger(message,event){
   return {source:await selectionId(message,event.source),recipients:await ids(event.recipients),
     ...(event.outcomes&&{outcomes:{success:await ids(event.outcomes.success),failure:await ids(event.outcomes.failure)}})}
 }
-export async function thawTrigger(message,snapshot,scene=sceneRecipients()){
+export async function thawTrigger(message,snapshot,scene=reactionScene()){
   const names=new Map()
   await Promise.all(scene.flatMap(r=>[r.token,...r.aliasTokens??[]]).filter(Boolean).map(async t=>names.set(await selectionId(message,t),t)))
   // Unavailable participants aren't selectable. Keep their event identity for

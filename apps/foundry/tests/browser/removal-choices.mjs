@@ -96,7 +96,8 @@ test('Players choose eligible conditions on visible tokens and lock them on use 
   await check('West · Fatigue').check()
   await finish([2, 1])
   await page.evaluate(() => globalThis.start({ automatic: true }))
-  assert.equal(await page.locator('input:checked:disabled').count(), 4)
+  assert.equal(await page.getByRole('checkbox').count(), 0)
+  assert.equal(await page.getByText('Automatic · All 2').count(), 2)
   await finish([2, 2])
   await page.evaluate(() => globalThis.late())
   await check('Blind').check()
@@ -136,11 +137,16 @@ test('SRD 42 · a delayed Automatic Remove locks targets and picks in the releas
     globalThis.canvas={scene:{tokens:[token]}}
     globalThis.fromUuidSync=id=>id===actor.uuid?actor:token
     globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
-    const roll={fn:'Reaction',roller:actor.uuid,triggerMessage:'move',deferredTrigger,deferredTags:tags,automatic:true,delay:{when:'Now',targets:'later'},
+    const c={started:true,combatants:new Map([['caster',{}]]),getFlag:()=>({caster:{count:globalThis.turnCount??0}})}
+    globalThis.game.combats.set('c',c)
+    const roll={fn:'Reaction',roller:actor.uuid,triggerMessage:'move',deferredTrigger,deferredTags:tags,automatic:true,delay:{when:'Next Turn',targets:'later',combat:'c',due:1,caster:'caster'},
       effects:[{action:'remove',removeKind:'Bane'}]}
     const message={id:'late',isAuthor:true,flags:{mutts:{rollCard:roll}},update:changes=>globalThis.changes=changes}
     globalThis.document.querySelector('main').append(globalThis.api.delayControl(message,roll))
   },{data,deferredTrigger,tags:['trigger.on-move','range.any','restriction.automatic','effect.remove-bane'].map(id=>tag(id))})
+  assert.equal(await page.getByRole('button',{name:'Release Skill'}).count(),0)
+  assert.match(await page.locator('main').innerText(),/1 Turn Remaining/)
+  await page.evaluate(()=>{globalThis.turnCount=1;globalThis.document.querySelector('[data-delay-review]').dispatchEvent(new globalThis.Event('mutts-turn-refresh'))})
   await page.getByText('Automatic · All 1').waitFor({timeout:4000})
   assert.equal(await page.getByRole('button',{name:'Choose Targets'}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Confirm Selections'}).count(),0)

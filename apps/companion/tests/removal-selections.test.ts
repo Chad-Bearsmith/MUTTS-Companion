@@ -239,3 +239,15 @@ test('Interpose retains the original Remove groups and fails only the missing pi
   assert.equal(settleUnavailable(next,actors,[],actor.id),next)
   assert.equal(isPlayState(next,actor.sheet),true)
 })
+
+test('Delay · deferred Remove restores each secondary effect after the last selection',()=>{
+  for(const effect of ['effect.move','effect.support','opposition.oppose','opposition.defend']){
+    const {room,actor,pay,resolve,use}=encounter(['restriction.delayed-n',effect])
+    applyCommand(room,'gm',{...pay,targets:[],picks:[],timing:{when:'2',deferred:true}})
+    applyCommand(room,'gm',{type:'release-removal',id:pay.id,skill:pay.skill,targets:pay.targets,picks:[pay.picks[0]]})
+    applyCommand(room,'gm',resolve)
+    assert.equal(use().result,undefined,effect)
+    assert.deepEqual(use().combat?.remaining,pay.targets,effect)
+    assert.equal(actor.play.root.ap,4)
+  }
+})

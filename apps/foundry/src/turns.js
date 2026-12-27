@@ -398,7 +398,7 @@ export function registerTurns(){
     if(frame)return
     frame=globalThis.requestAnimationFrame(()=>{
       frame=0
-      for(const card of document.querySelectorAll('[data-effect-review],[data-turn-review],[data-payment-review],[data-stamina-award]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+      for(const card of document.querySelectorAll('[data-effect-review],[data-delay-review],[data-turn-review],[data-payment-review],[data-stamina-award]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
     })
   }
   for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)

@@ -78,3 +78,46 @@ test('Damage Tags · native form submission requires the live declaration and re
   assert.equal(posted.damageIndex,1)
   assert.deepEqual(posted.effects.map(effect=>effect.label),['Cold Damage'])
 })
+
+test('One Damage Tag, calculated Roll Mode, and loss of the selected token while choosing',async t=>{
+  const [asset]=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/roll.js',import.meta.url)),name:'rollUI',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  page.setDefaultTimeout(12000)
+  await page.route('https://roll.test/',route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
+  await page.goto('https://roll.test/')
+  await page.addScriptTag({content:asset.output[0].code})
+  await page.evaluate(data=>{
+    const actor={...data,documentName:'Actor',name:'Mara',uuid:'Actor.mara',getFlag:()=>null,isOwner:true}
+    const tokens=['Mara','East','West'].map((name,i)=>({name,uuid:'Token.'+name,getFlag:()=>null,
+      actor:i?{uuid:'Actor.'+name}:actor}))
+    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combats:[],combat:{started:true,round:2}}
+    globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
+    globalThis.canvas={scene:{tokens}}
+    globalThis.fromUuidSync=id=>tokens.find(r=>r.uuid===id)
+    const entry={name:'Bite',id:'strike',function:'Action',tags:[{id:'pierce',label:'Piercing',category:'Damage',variables:[]}]}
+    globalThis.rollUI.rollDialog(actor,'Bite',()=>({entry,base:82,total:82,modifiers:[],
+      profile:{fn:'Action',lucky:true,tags:[],effects:[],costs:[]}}))
+  },newActor('character','Mara'))
+  assert.equal(await page.locator('.mutts-tag-row').getByText('Piercing').count(),1)
+  assert.equal(await page.getByText('Piercing',{exact:true}).count(),1)
+  assert.equal(await page.getByText('Choose Damage').count(),0)
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await click('Edit Situational Modifier')
+  await click('Disadvantage')
+  assert.equal(await page.locator('.mode-summary b').innerText(),'Ordinary')
+  assert.equal(await page.locator('.roll-options').isVisible(),false)
+  await click('Choose Targets')
+  await page.getByRole('checkbox',{name:'East'}).check()
+  await page.evaluate(()=>{
+    globalThis.canvas.scene.tokens.splice(1,1)
+    globalThis.document.querySelector('dialog[data-scene-recipients]').dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
+  })
+  assert.equal(await page.getByText('0 of 1 Selected').count(),1)
+  await page.getByRole('checkbox',{name:'West'}).check()
+  await click('Confirm')
+  assert.equal(await page.locator('.fixed-context .roll-value').first().innerText().then(s=>s.includes('Targeting Others')),true)
+  assert.equal(await page.getByRole('combobox',{name:'Roll Context'}).count(),0)
+})

@@ -96,11 +96,24 @@ export function waitingForTurn(combat,delay){
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
   section.dataset.resolutionPending=''
+  section.dataset.delayReview=''
+  const waiting=()=>waitingForTurn(globalThis.game.combats.get(roll.delay.combat),roll.delay)
+  const held=waiting()
+  section.addEventListener('mutts-turn-refresh',()=>{
+    if(held || waiting())section.replaceWith(delayControl(message,roll))
+  })
   section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   const combat=globalThis.game.combats.get(roll.delay.combat)
   if(roll.delay.dueNow)section.append(el('small','Due Now · Former Initiative Position'))
-  else if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))
-    section.append(el('small',waitingForTurn(combat,roll.delay)?'Waiting for the caster’s former initiative position.':'Caster removed from combat. Confirm the declared timing at the table.'))
+  const former=combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster)
+  if(former && !held && !roll.delay.dueNow)
+    section.append(el('small','Caster removed from combat. Confirm the declared timing at the table.'))
+  if(held){
+    const count=combat.getFlag('mutts','effectClock')?.[roll.delay.caster]?.count??0
+    const remaining=roll.delay.due-count
+    section.append(el('small',(former?'Waiting for the caster’s former initiative position':'Waiting for the caster’s turn')+' · '+remaining+' Turn'+(remaining===1?'':'s')+' Remaining'))
+    return section
+  }
   if(message.isAuthor || globalThis.game.user.isGM){
     const caster=globalThis.fromUuidSync(roll.roller)
     const deferred=roll.deferredTags&&roll.delay.targets!=='now'
@@ -136,6 +149,8 @@ export function delayControl(message,roll){
           if(seen!==removals.signature()||removals.unavailable)throw new Error('Review the selected conditions.')
           changes['flags.mutts.rollCard.removals']=await removals.snapshot(message.id,chosen,ids)
         }
+        const zones=ids.filter((_,i)=>chosen[i].environment)
+        if(zones.length)changes['flags.mutts.rollCard.environmentTargets']=zones
         changes['flags.mutts.rollCard.declaredTargets']=ids
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }

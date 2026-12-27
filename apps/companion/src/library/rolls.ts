@@ -1,4 +1,4 @@
-import { resolveRoll, staminaActionPoints, initiativeScore as score } from '@mutts/core/library/dice'
+import { modeReason, resolveRoll, staminaActionPoints, initiativeScore as score } from '@mutts/core/library/dice'
 // SRD · Advantage & Disadvantage, Criticals, Skill Improvement, Start of Turn and Resting.
 import { editEntity, entityPlay, type EntityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -48,8 +48,10 @@ export function evaluateRoll(
   })
   const pos = groups.some((g) => g.entries[0].kind === 'Boon'),
     neg = groups.some((g) => g.entries[0].kind === 'Bane')
-  const up = pos || lucky || state.nextMode === 'Advantage' || selected === 'Advantage',
-    down = neg || unlucky || state.nextMode === 'Disadvantage' || selected === 'Disadvantage'
+  const positive = pos || lucky || state.nextMode === 'Advantage'
+  const negative = neg || unlucky || state.nextMode === 'Disadvantage'
+  const automatic = positive === negative ? 'Ordinary' : positive ? 'Advantage' : 'Disadvantage'
+  const up = positive || selected === 'Advantage', down = negative || selected === 'Disadvantage'
   const mode = up === down ? 'Ordinary' : up ? 'Advantage' : 'Disadvantage'
   const { used: die, critical, degrees: deg } = resolveRoll(raw, base ?? 0, mode.toLowerCase())
   const valid =
@@ -59,11 +61,14 @@ export function evaluateRoll(
   const options = ok ? successes : failures
   const accepted = crit && options.includes(choice) ? choice : ''
   const degrees = deg * (accepted.startsWith('Double') ? 2 : 1)
-  const message = [
+  const sources = [
     ...groups.map((g) => g.name + ' ' + g.magnitude),
     lucky && 'Lucky',
     unlucky && 'Unlucky',
     state.nextMode && 'Next Roll ' + state.nextMode,
+  ].filter((s): s is string => !!s)
+  const message = [
+    ...sources,
     up && down ? 'Cancel Out' : !state.nextMode && mode !== 'Ordinary' && mode,
   ]
     .filter(Boolean)
@@ -84,6 +89,7 @@ export function evaluateRoll(
     degrees,
     used,
     message,
+    reason: modeReason(sources, automatic, selected),
     tag: valid ? (crit ? 'Critical ' : '') + (ok ? 'Success' : 'Failure') : '',
   }
 }

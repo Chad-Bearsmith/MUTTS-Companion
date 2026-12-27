@@ -1,10 +1,13 @@
+import { responderEligible } from '@mutts/core/library/passive-conditions'
+import { coreReference } from '../library/core.ts'
+import { damageLimit } from '../library/fdos.ts'
 import { acceptsEvent, eventTags,relevantEvent, reactionTotals, type ReactionLink } from '@mutts/core/library/reactions'
 import type { EnvironmentalZone } from '../library/environment.ts'
 import { redirectTargets, targeting, type Trigger, type TargetFacts } from '@mutts/core/library/targeting'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { entityPlay,type PaidSkillUse } from '@mutts/core/domain/play'
 import { availableTarget } from '../library/combat-targets.ts'
-import { position, side, type Positioned } from './movement.ts'
+import { child, position, side, type Positioned } from './movement.ts'
 export function eligibility(
   skill: Skill,
   actors: Positioned[],
@@ -12,6 +15,7 @@ export function eligibility(
   deployment = false,
   trigger?: Trigger,
   areas: EnvironmentalZone[] = [],
+  tracked = true,
 ) {
   const rows = actors.flatMap((a) => {
     const fact = (id?: string): TargetFacts => ({
@@ -26,7 +30,7 @@ export function eligibility(
   if (!deployment) for (const area of areas) {
     if (area.active && area.interactible) rows.push({key: area.id, coverage: area.coverage})
   }
-  return targeting(skill, rows.find((r) => r.key === self) ?? { key: self }, rows, deployment, trigger)
+  return targeting(skill, rows.find((r) => r.key === self) ?? { key: self }, rows, deployment, trigger, tracked)
 }
 
 // Reaction Skills · identify a specific event, never assume the most recent one.
@@ -35,7 +39,13 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
   if (!round || round===1) return events
   const all=receipts(actors)
   const [actorId, ownerId] = self.split('/')
-  const play = actors.find(a => a.id === actorId)?.play
+  const actor = actors.find(a => a.id === actorId)
+  const play = actor?.play
+  if (actor?.sheet && play) {
+    const state = entityPlay(play, ownerId)
+    if (!responderEligible(skill, state, coreReference, () =>
+      damageLimit({key:self, name:actor.name, sheet:actor, owner:child(actor, ownerId)}, state))) return events
+  }
   const used = new Set(play && entityPlay(play, ownerId).skillUses?.flatMap(u =>
     u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
   for (const actor of actors) {
