@@ -16,7 +16,8 @@ import {allowsStunt,damageDeclaration,stuntCost,stuntDialog,stuntIssue} from './
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {entryTags,tagChips,tagLabels} from './skill-tags.js'
 import {snapshotIdentity} from './roll-identity.js'
-import { canFund, preparePayment, postDeploymentRoll } from './payment.js'
+import { fundingChoice, postPaidRoll } from './skill-debit.js'
+import { canFund, preparePayment } from './payment.js'
 import { fortuneReview } from './fortune.js'
 import { activeTurn, casterEncounter, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
@@ -399,6 +400,12 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     await preparePayment(inputs,combats)
     if(!canFund(roller,inputs))throw new Error('Insufficient Action Points or free uses for this Skill.')
     checkCosts(roller,inputs.costs,inputs.skillId)
+    if(inputs.payment || inputs.costs.length){
+      inputs.funding=await fundingChoice(roller,inputs,automatic)
+      if(!inputs.funding)return
+      if(triggerId)await declarations.validateTrigger()
+      checkCosts(roller,inputs.costs,inputs.skillId)
+    }
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
@@ -412,7 +419,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(turn)snapshot.apTurn=turn
       if(recovery)snapshot.healthTurn={...recovery.turn,doc:roller.uuid,key:recovery.key}
       const data=await roll.toMessage({...cardData(snapshot,speaker,roller),_id:id},{create:false,...(combatant?.hidden && {messageMode:'gm'})})
-      const message=deployment?await postDeploymentRoll(roller,snapshot,id,data,deployment.combat.id):await globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
+      const message=await postPaidRoll(roller,snapshot,id,data)
       if(message && snapshot.critical && snapshot.improvement==='Unmarked'){
         await markCritical(markTarget,snapshot)
         await message.update({'flags.mutts.rollCard.improvement':snapshot.improvement,content:rollView(snapshot).outerHTML})
@@ -420,9 +427,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }else{
       if(!untrained)await markCritical(markTarget,snapshot)
       const data=cardData(snapshot,speaker,roller)
-      if(id){
+      if(id || snapshot.funding){
         const prepared=await roll.toMessage(data,{create:false})
-        await globalThis.ChatMessage.create({...prepared,_id:id},{keepId:true})
+        await postPaidRoll(roller,snapshot,id??globalThis.foundry.utils.randomID(),prepared)
       }else await roll.toMessage(data)
     }
     dialog.close()

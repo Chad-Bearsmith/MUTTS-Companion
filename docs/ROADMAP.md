@@ -4,6 +4,10 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.192] and Foundry 0.15.219
+
+Combat Settings groups the three Reaction modes by the turn controls in Companion and in the Foundry tracker. Hosted encounters store the host's selection in Shared Combat. Paid Moves and Skill rolls can be resumed while nested Reactions resolve. Foundry keeps the Move window available beside the response, handles unassigned ground on mapped Scenes and positions Zone indicators above Initiative controls in the Carolingian carousel.
+
 ## Companion [v.188] and Foundry 0.15.215
 
 The combat review covers Reaction Skills, Trigger Tags, Restriction Tags, Range Tags and Interacting with Environmental Zones. Both apps match recorded movement and Skill declarations to the effective Trigger Tags, check the initiator and recipient restrictions, and prevent a Skill reacting to itself or twice to the same recorded event. Each declaration has one event identity across its targets and effects. For an unrecorded event, players can explicitly choose participants or resolve at the table. [Automatic] expands a known event to its eligible participants. Range for [Remove] can match any occupied Combat Zone of an Environmental Zone.

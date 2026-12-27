@@ -11,7 +11,7 @@ import { currentScope, storedState } from './play.js'
 import { readItem, itemSource, reference } from './exchange.ts'
 import { commitReceipt } from './card-receipt.js'
 import { documentUpdate, effectOperations } from './cleanup.js'
-import { el, choose, button, promptActions, sheetDialog, showDialog } from './controls.js'
+import { el, choose, button, promptActions, sheetDialog, showDialog, showPanel } from './controls.js'
 import { rollExpired, outstanding } from './roll-status.js'
 import { reviewedCritical } from './critical.js'
 import { pendingEffects } from './transfer-rules.js'
@@ -295,7 +295,7 @@ function approval(ticket, data) {
       reviews.delete(ticket)
       resolve(dialog.returnValue === 'yes')
     }
-    showDialog(dialog)
+    showPanel(dialog)
   })
 }
 export function registerTransfers() {
@@ -372,7 +372,7 @@ async function sendRequest(gm, request, info, label) {
     el('p', 'Waiting for ' + label + ' or the GM. Ownership and AP stay unchanged until acceptance.'),
     withdraw,
   )
-  showDialog(waiting)
+  showPanel(waiting)
   try {
     const outcome = await gm.query(query, request, { timeout: 145000 })
     if (outcome !== 'accepted') globalThis.ui.notifications.info('Transfer ' + outcome + '. No AP spent.')

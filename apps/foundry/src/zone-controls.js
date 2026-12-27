@@ -1,8 +1,10 @@
-import {offerOccurrence,requireResponses,decorateResponder,reactionControls} from './responses.js'
-import {eventScope,linkedRolls} from './reaction-events.js'
+import {commitReceipt} from './card-receipt.js'
+import {openCardPrompt} from './card-prompt.js'
+import {offerOccurrence,requireResponses,decorateResponder} from './responses.js'
+import {eventScope} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
-import { el, button, sheetDialog, showDialog, field, promptActions } from './controls.js'
+import { el, button, sheetDialog, showDialog, showPanel, field, promptActions, isCarouselPortrait } from './controls.js'
 import { at, zoneOf, tokenDoc, relocate, removed, fixed, mapped, placement, tokenFor } from './zone-position.js'
 import { currentScope, conditionReduction, storedState } from './play.js'
 import { groupsOf } from './effect-panel.js'
@@ -27,7 +29,7 @@ export function movementTurn(t, doc, combat = activeCombat()) {
   return !member || (combat.round > 1 && member.id === combat.combatant?.id)
 }
 
-function plan(t, to, correction) {
+function plan(t, to, correction, paid=false) {
   const doc = tokenDoc(t),
     from = zoneOf(t)
   if (!doc?.isOwner || removed(doc) || !combatZones.includes(to))
@@ -47,7 +49,7 @@ function plan(t, to, correction) {
     group,
     payer,
     points: points.ap,
-    blocked: state.defeated || points.defeated || !points.ap || !pools.length,
+    blocked: state.defeated || !paid && (points.defeated || !points.ap || !pools.length),
   }
 }
 export function chargeStep(doc, p, changes, parentChanges) {
@@ -60,9 +62,78 @@ export function chargeStep(doc, p, changes, parentChanges) {
 function signature(p) {
   return JSON.stringify([p.from, p.end, p.group?.value, p.points, p.payer?.uuid, p.blocked, p.ap])
 }
+// SRD 42 · Movement and Reaction Skills. The first transaction pays for
+// one step. The second consumes its receipt, even if another client resumes.
+export function pendingStep(t) {
+  return Array.from(globalThis.game.messages ?? []).find(message=>{
+    const m=message.flags?.mutts?.movement
+    return m?.pending && !m.effect && m.token===t.uuid && m.eventScope===eventScope()
+  })
+}
+function stepChange(doc,p){
+  return p.prevented ? conditionReduction(doc,p.group,p.prevented,true) : {changes:{},operations:[]}
+}
+function outcome(t,p){
+  return t.name+' · Move · Zone '+p.from+' → '+p.end+(p.prevented?' · Prevented by Immobile':'')+' · 1 AP'
+}
+function resumePlan(t,step){
+  if(!t || zoneOf(t)!==step.from || !t.parent.tokens.has(t.id))return
+  try {
+    const p=plan(t,step.to,false,step.paid)
+    if(!p.blocked)return p
+  } catch { /* The token, its owner or the turn changed. The GM records the actual result. */ }
+}
+function stepControls(message,content){
+  const step=message.flags.mutts.movement
+  if(!step?.pending || step.effect || step.eventScope!==eventScope())return
+  const t=globalThis.fromUuidSync(step.token),doc=tokenDoc(t)
+  const gm=globalThis.game.user.isGM
+  if(!gm && (!doc?.isOwner || !message.isAuthor))return
+  const row=el('fieldset')
+  row.dataset.resolutionPending=''
+  row.dataset.finishStep=''
+  row.disabled=!!content.querySelector('[data-reaction-message]:is([data-held],[data-checking])')
+  const review=resumePlan(t,step)
+  async function finish(ruling){
+    await requireResponses(message)
+    const current=()=>message.flags.mutts.movement?.pending && step.eventScope===eventScope()
+    if(!current())throw new Error('This Move has already finished.')
+    if(typeof ruling==='boolean'){
+      if(!globalThis.game.user.isGM || resumePlan(t,step))throw new Error('Review the current Move.')
+      return message.update({'flags.mutts.movement.pending':false,'flags.mutts.movement.success':ruling,
+        'flags.mutts.movement.adjudicated':true,content:el('p','Move · '+(ruling?'Success':'Failure')+' · Resolved at the table').outerHTML})
+    }
+    await commitReceipt(doc,message.id+'_step','Complete Move',()=>{
+      const p=resumePlan(t,step)
+      if(!current()||!p||pendingStep(t)?.id!==message.id)throw new Error('Review the current Move.')
+      const {changes,operations}=stepChange(doc,p)
+      const parent={}
+      if(!step.paid)chargeStep(doc,p,changes,parent)
+      if(!p.prevented){
+        const point=step.point && at(t,step.point).includes(p.end) ? step.point : undefined
+        relocate(doc,p.end,changes,operations,point,t,parent)
+      } else if(Object.keys(parent).length)operations.push(documentUpdate(p.payer,parent))
+      operations.push(documentUpdate(message,{content:el('p',outcome(t,p)).outerHTML,
+        'flags.mutts.movement.pending':false,'flags.mutts.movement.success':!p.prevented,
+        'flags.mutts.movement.end':p.end}))
+      return {changes,operations}
+    })
+  }
+  if(review){
+    if(review.prevented)row.append(el('small','1 Zone of movement prevented by Immobile'))
+    row.append(button('Complete Move',()=>finish()))
+  }else{
+    row.append(el('small','The mover changed or is unavailable. Awaiting GM Choice.'))
+    if(gm)row.append(button('Record Success',()=>finish(true)),button('Record Failure',()=>finish(false)))
+  }
+  content.append(row)
+}
+const declaring=new Set()
 function movePrompt(t, to, point, choices = combatZones) {
   const doc = tokenDoc(t)
   const combat = activeCombat()
+  const prior=Array.from(document.querySelectorAll('dialog[open][data-move-token]')).find(d=>d.dataset.moveToken===t.uuid)
+  if(prior){prior.focus();return}
   const caption = trackedMember(t, doc, combat) ? t.name + ' · Round ' + combat.round : t.name
   const dialog = sheetDialog(zoneOf(t) ? 'Move' : 'Set Combat Zone', caption),
     box = el('div'),
@@ -79,11 +150,7 @@ function movePrompt(t, to, point, choices = combatZones) {
   heading.append(el('b','Destination'),current)
   box.append(heading,grid, preview)
   const gm = globalThis.game.user.isGM && zoneOf(t) ? field(box, 'GM Correction', false, 'checkbox') : null
-  let expected,movementMessage
-  const existing=()=>Array.from(globalThis.game.messages??[]).reverse().find(m=>{
-    const step=m.flags?.mutts?.movement
-    return step?.pending&&!step.effect&&step.token===t.uuid&&step.from===zoneOf(t)&&step.to===to&&step.eventScope===eventScope()
-  })
+  let expected
   const confirm = button('Move', async () => {
     const correction = gm?.checked
     const p = plan(t, to, correction)
@@ -95,54 +162,50 @@ function movePrompt(t, to, point, choices = combatZones) {
       (point && at(t, point).length && !at(t, point).includes(to))
     )
       throw new Error('Position or costs changed. Review the move again.')
-    if(p.ap){
-      movementMessage=existing()
-      if(!movementMessage){
-        movementMessage=await offerOccurrence(t,{from:p.from,to,end:p.end},t.name+' · Move · Zone '+p.from+' → '+to)
-        if(movementMessage){
-          box.append(reactionControls(movementMessage))
-          confirm.textContent='Complete Move'
+    if(pendingStep(t)||declaring.has(t.uuid))throw new Error('Complete the pending Move first.')
+    declaring.add(t.uuid)
+    try {
+      if(p.ap){
+        const label=t.name+' · Move · Zone '+p.from+' → '+to+' · 1 AP paid'
+        const occurrence=await offerOccurrence(t,{from:p.from,to,end:p.end,point,paid:true},label,async (data,id)=>{
+          await commitReceipt(p.payer,id+'_stepAP','Move · 1 AP',()=>{
+            const live=plan(t,to,false)
+            if(live.blocked||signature(live)!==expected||pendingStep(t))throw new Error('Review movement again.')
+            const changes={}
+            chargeStep(live.payer,live,changes,{})
+            return {changes,operations:[{action:'create',documentName:'ChatMessage',keepId:true,data:[{...data,_id:id}]}]}
+          })
+          return globalThis.game.messages.get(id)
+        })
+        if(occurrence){
+          // Keep the same draggable window and locked destination. The card
+          // supplies the live controls and can reopen it after a reload.
+          if(dialog.open){
+            grid.querySelectorAll('button').forEach(b=>{b.disabled=true})
+            gm?.parentElement.remove()
+            box.querySelector('.total')?.remove()
+            dialog.querySelector('footer')?.remove()
+            await openCardPrompt(occurrence,true,undefined,dialog)
+          }
           return
         }
       }
-      if(movementMessage)await requireResponses(movementMessage)
-    }
-    const { changes, operations } = p.prevented
-      ? conditionReduction(doc, p.group, p.prevented, true)
-      : { changes: {}, operations: [] }
-    const parentChanges = {}
-    if (p.ap) {
-      chargeStep(doc, p, changes, parentChanges)
-      const text = el(
-        'p',
-        t.name +
-          ' · Move · Zone ' +
-          p.from +
-          ' → ' +
-          p.end +
-          (p.prevented ? ' · Prevented by Immobile' : '') +
-          ' · 1 AP',
-      )
-      const message = globalThis.ChatMessage.applyMode(
-        {
-          speaker: globalThis.ChatMessage.getSpeaker({ token: t }),
-          content: text.outerHTML,
-          flags: { mutts: { movement: { eventScope: eventScope(), token: t.uuid, from: p.from, to, end: p.end } } },
-        },
-        t.hidden ? 'gm' : undefined,
-      )
-      if(movementMessage)operations.push({action:'update',documentName:'ChatMessage',updates:[{_id:movementMessage.id,
-        content:text.outerHTML,'flags.mutts.movement.pending':false,'flags.mutts.movement.success':!p.prevented,'flags.mutts.movement.end':p.end}]})
-      else {
-        message.flags.mutts.movement.success=!p.prevented
-        operations.push({ action: 'create', documentName: 'ChatMessage', data: [message] })
+      const {changes,operations}=stepChange(doc,p)
+      const parentChanges={}
+      if(p.ap){
+        chargeStep(doc,p,changes,parentChanges)
+        const message=globalThis.ChatMessage.applyMode({
+          speaker:globalThis.ChatMessage.getSpeaker({token:t}),content:el('p',outcome(t,p)).outerHTML,
+          flags:{mutts:{movement:{eventScope:eventScope(),token:t.uuid,from:p.from,to,end:p.end,success:!p.prevented}}}
+        },t.hidden?'gm':undefined)
+        operations.push({action:'create',documentName:'ChatMessage',data:[message]})
       }
-    }
-    if (!p.prevented) relocate(doc, p.end, changes, operations, point, t, parentChanges)
-    else if (Object.keys(parentChanges).length) operations.push(documentUpdate(p.payer, parentChanges))
-    if (Object.keys(changes).length) operations.push(documentUpdate(doc, changes))
-    await globalThis.foundry.documents.modifyBatch(operations)
-    dialog.close()
+      if (!p.prevented) relocate(doc,p.end,changes,operations,point,t,parentChanges)
+      else if(Object.keys(parentChanges).length)operations.push(documentUpdate(p.payer,parentChanges))
+      if(Object.keys(changes).length)operations.push(documentUpdate(doc,changes))
+      await globalThis.foundry.documents.modifyBatch(operations)
+      dialog.close()
+    } finally {declaring.delete(t.uuid)}
   })
   function render() {
     const from = zoneOf(t)
@@ -187,23 +250,25 @@ function movePrompt(t, to, point, choices = combatZones) {
       preview.append(el('small', e.message))
     }
   }
-  dialog.addEventListener('close',()=>{
-    if(movementMessage?.flags.mutts.movement.pending&&!linkedRolls(movementMessage).length)void movementMessage.update({'flags.mutts.movement.cancelled':true,'flags.mutts.movement.pending':false})
-  })
   if (gm) gm.onchange = render
   dialog.append(promptActions(dialog, confirm))
   render()
-  showDialog(dialog)
+  dialog.dataset.moveToken=t.uuid
+  showPanel(dialog)
 }
-function handleDrag(t, point, options) {
+export function handleDrag(t, point, options) {
   if (!point || options?.muttsRelocate || !mapped(t.parent) || !tokenDoc(t) || t.actor?.type === 'environment')
     return
   const matches = at(t, point),
     from = zoneOf(t)
   if (matches.length === 1 && matches[0] === from) return
-  if (!from && !matches.length && t.x === point.x && t.y === point.y) return
+  // Gaps are ordinary scene space. A single match on re-entry sets the
+  // position without a Move, AP debit or Reaction. Overlaps still need a choice.
+  if (!matches.length || (!from && matches.length===1)) return
+  const active=pendingStep(t)
+  if(active){void openCardPrompt(active);return false}
   if (!globalThis.game.user.isGM && !tokenDoc(t).isOwner) return false
-  const possible = matches.length ? matches : combatZones
+  const possible = matches
   movePrompt(t, possible.length === 1 ? possible[0] : undefined, { x: point.x, y: point.y }, possible)
   return false
 }
@@ -296,6 +361,10 @@ function decorate(parent, anchor, t, carousel = false, hud = false) {
     canEdit = !lock && tokenDoc(t).isOwner && (globalThis.game.user.isGM || movementTurn(t,tokenDoc(t))),
     n = zoneOf(t) ?? '–'
   const cls = 'mutts-zone icon ' + (carousel ? 'mz-pin' : 'zt')
+  if (b && b.classList.contains('mz-pin') !== carousel) {
+    b.remove()
+    b = null
+  }
   if (!b) {
     b = el('button')
     b.type = 'button'
@@ -305,7 +374,9 @@ function decorate(parent, anchor, t, carousel = false, hud = false) {
   }
   b.onclick = (e) => {
     e.stopPropagation()
-    if (canEdit) picker(t, b)
+    const active=pendingStep(t)
+    if(active)void openCardPrompt(active)
+    else if (canEdit) picker(t, b)
   }
   b.onpointerdown = (e) => e.stopPropagation()
   if (!hud && !carousel)
@@ -344,8 +415,7 @@ function refresh() {
   for (const li of document.querySelectorAll(':is(#combat,#combat-popout) li.combatant')) {
     const anchor = li.querySelector(':scope > .token-initiative'),
       c = combat?.combatants.get(li.dataset.combatantId || li.dataset.cloneSourceId)
-    const carousel =
-      !!li.closest('#combat-popout') && (li.classList.contains('crlngn-positioned') || !!li.dataset.cloneSourceId)
+    const carousel = isCarouselPortrait(li)
     if (anchor || carousel) {
       decorate(li, anchor, c?.token, carousel)
       decorateResponder(li,c?.token,carousel,anchor)
@@ -378,6 +448,11 @@ export function registerZones() {
         onClick: zoneSetup,
       }
   })
+  hooks.on('renderChatMessageHTML',(message,element)=>{
+    if(!message.isContentVisible || !message.flags?.mutts?.movement?.pending)return
+    const content=element.querySelector('.message-content')
+    if(content)stepControls(message,content)
+  })
   hooks.on('preMoveToken', (t, move, options) =>
     handleDrag(t, move.destination ?? move.waypoints?.at(-1), options),
   )
@@ -394,7 +469,9 @@ export function registerZones() {
   })
   hooks.on('ready', () => {
     const observer = new globalThis.MutationObserver((records) => {
-      if (records.some((r) => r.target.closest?.('#combat-popout') || r.target.id === 'combat-popout')) queue()
+      if (records.some((r) =>
+        (r.target === document.body && r.attributeName === 'class') || r.target.closest?.('#combat-popout')
+      )) queue()
     })
     observer.observe(document.body, {
       subtree: true,

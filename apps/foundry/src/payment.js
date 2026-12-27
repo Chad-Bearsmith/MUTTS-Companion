@@ -58,7 +58,7 @@ export function canUseDeployment(combat,root,claim){
     !root.getFlag('mutts','deploymentPassed')?.[combat.id] && !root.getFlag('mutts','deploymentUses')?.[claim])
 }
 
-function paymentChoices(user,roll){
+export function paymentChoices(user,roll){
   const p=roll.payment,root=user.actor??user
   const options=[]
   if(Number.isSafeInteger(p.amount) && p.amount>0){

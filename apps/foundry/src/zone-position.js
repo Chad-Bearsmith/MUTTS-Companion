@@ -63,7 +63,7 @@ export function zoneOf(t) {
   const found = at(t, t)
   return found.length === 1
     ? found[0]
-    : found.includes(saved) || (!found.length && t.flags?.mutts?.gap === t.x + ',' + t.y)
+    : found.includes(saved)
       ? saved
       : undefined
 }
@@ -118,7 +118,7 @@ export function tokenMoves(t, to, point, children) {
       const chosen =
         coords ??
         (at(token, token).includes(n) && !reserved.size ? { x: token.x, y: token.y } : nearest(token, n, reserved))
-      Object.assign(data, chosen, { 'flags.mutts.gap': at(token, chosen).length ? '' : chosen.x + ',' + chosen.y })
+      Object.assign(data, chosen, { 'flags.mutts.gap': '' })
       reserved.set(token.id, { ...chosen, ...size(token) })
     }
     updates.push(data)

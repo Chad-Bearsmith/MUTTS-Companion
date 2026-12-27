@@ -14,6 +14,7 @@ export function rollExpired(roll){
 }
 
 export function outstanding(message,roll){
+  if(roll?.funding)return !roll.costReceipt
   if(roll?.sceneRevision===undefined)return false
   const user=globalThis.fromUuidSync(roll.roller)
   const paid=key=>recordedOnCard(message,key) || [user,user?.actor].some(doc=>doc?.getFlag('mutts','appliedCards')?.[key])

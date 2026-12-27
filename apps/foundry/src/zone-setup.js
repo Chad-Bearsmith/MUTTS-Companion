@@ -68,9 +68,9 @@ export function zoneSetup() {
         pin.style.top = 100*y + '%'
         preview.append(pin)
       }
-      if (gaps) messages.push('Unassigned ground is marked in red.')
+      if (gaps) messages.push('Unassigned ground is marked in red. Tokens may move freely in and out.')
       if (overlaps.length) messages.push('Overlap in amber — ' + overlaps.join(', ') + '.')
-      messages.push('Sampled at elevation 0. Ambiguous drops ask for a Zone.')
+      messages.push('Sampled at elevation 0. Overlapping Zones prompt for a choice.')
     } else if (existing.length)
       messages.push('Existing Regions will be unassigned. Their shapes and behaviors are preserved.')
     warning.textContent = messages.join(' ')

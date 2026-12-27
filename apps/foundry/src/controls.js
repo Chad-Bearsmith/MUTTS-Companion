@@ -1,5 +1,14 @@
 import { icon } from './icons.js'
 
+// Carolingian styles portraits even before Initiative, when a short tracker
+// has neither positioned rows nor scrolling clones.
+export function isCarouselPortrait(row) {
+  return !!row.closest('#combat-popout') && (
+    !!row.closest('body.crlngn-ui.crlngn-combat-tracker') ||
+    row.classList.contains('crlngn-positioned') || !!row.dataset.cloneSourceId
+  )
+}
+
 export function el(tag, text) {
   const node = document.createElement(tag)
   if (text !== undefined) node.textContent = text
@@ -118,6 +127,15 @@ export function confirmPrompt(title,context,message,action){
   dialog.append(el('p',message),promptActions(dialog,confirm))
   showDialog(dialog)
   return closed
+}
+
+// Long-lived reviews must coexist with chat, the canvas and nested rolls.
+export function showPanel(dialog){
+  dialog.classList.add('mutts-floating')
+  document.body.append(dialog)
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+  dialog.show()
+  return dialog
 }
 
 export function showDialog(dialog){

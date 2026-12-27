@@ -539,8 +539,12 @@ export function registerCards() {
         }:undefined))
         if(!r.criticalChoice){content.replaceChildren(card);return}
       }
-      if(r.payment)card.append(paymentView(message,r))
-      if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
+      if(r.costReceipt)card.append(el('div','✓ '+r.costReceipt))
+      else if(!r.funding){
+        // Older cards keep their per-cost receipts until settled.
+        if(r.payment)card.append(paymentView(message,r))
+        if(r.costRecipient && r.costs?.length)card.append(costSection(message,r))
+      }
       if(outstanding(message,r)){
         const note=el('small','Resolve costs before effects.')
         note.dataset.resolutionPending=''

@@ -1,10 +1,12 @@
+import {openCardPrompt} from './card-prompt.js'
+import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
 import { relevantEvent } from '@mutts/core/library/reactions'
 import { targeting } from '@mutts/core/library/targeting'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { sceneRecipients } from './scene-recipients.js'
-import { linkedRolls, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
+import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
 import { actionPointTerms, canFund } from './payment.js'
@@ -16,7 +18,7 @@ import { entryCard } from './sheet-model.js'
 import { rollDialog } from './roll.js'
 import { availability } from './skill-controls.js'
 import { tokenFor, tokenSide, zoneOf } from './zone-position.js'
-import { button, el, sheetDialog, showDialog } from './controls.js'
+import { button, el, sheetDialog, showPanel, isCarouselPortrait } from './controls.js'
 
 const waiting = new WeakMap()
 export const waitingResponse = (message) => Boolean(waiting.get(message))
@@ -154,11 +156,17 @@ async function launch(message, event, r) {
 
 // Only the active GM sees every participant. Return a Boolean, never hidden
 // token data, names, Skills or the number of unobserved responders.
-async function localHold(message) {
+async function localHold(message,seen=new Set()) {
+  if(seen.has(message.id))return false
+  seen.add(message.id)
   if (linkedRolls(message).some((l) => l.pending)) return true
   const scene = sceneRecipients()
   const event = await reactionEvent(message, scene)
-  return Boolean(event && required(options(message, event, scene)))
+  if(event && required(options(message,event,scene)))return true
+  for(const child of childRolls(message)){
+    if(await localHold(child,seen))return true
+  }
+  return false
 }
 async function authoritativeHold(message) {
   const { game } = globalThis
@@ -172,6 +180,15 @@ export async function requireResponses(message) {
 }
 export async function finishReactionWindow(combat) {
   if (!globalThis.game.user.isGM) return
+  for(const m of globalThis.game.messages??[]){
+    const {movement,rollCard:roll}=m.flags?.mutts??{}
+    if(!m.visible || !m.isContentVisible || (movement??roll)?.eventScope!==eventScope())continue
+    if(movement?.pending || roll && !rollExpired(roll) && (!roll.delay || roll.delay.released) &&
+      (roll.funding&&!roll.costReceipt || roll.triggerMessage && pendingRoll(m))){
+      await openCardPrompt(m)
+      throw new Error('Resolve the pending event first.')
+    }
+  }
   const closed = []
   for (const [id, event] of await recentEvents()) {
     const message = globalThis.game.messages.get(id)
@@ -258,7 +275,7 @@ function choose(message, event, rows) {
     if (passable.length > 1) dialog.append(button('Pass All', () => decline(passable)))
     for (const actor of passable) dialog.append(button('Pass · ' + actor.name, () => decline([actor])))
   }
-  showDialog(dialog)
+  showPanel(dialog)
   return dialog
 }
 
@@ -266,6 +283,7 @@ export function reactionControls(message) {
   const host = el('section')
   host.className = 'mutts-response'
   host.dataset.reactionMessage = message.id
+  host.dataset.checking = ''
   let revision = 0
   async function update() {
     const current = ++revision
@@ -282,7 +300,10 @@ export function reactionControls(message) {
     const key = message.id + '/' + stage
     const rows = event ? options(message, event, scene) : []
     const mandatory = rows.some((r) => r.automatic && !r.unavailable)
-    let hold = required(rows)
+    const children=pendingChildren(message)
+    let hold = required(rows) || !!children.length
+    if(!hold && childRolls(message).length)hold=await localHold(message)
+    if (current !== revision) return
     if (!hold && !globalThis.game.user.isGM && globalThis.game.combat?.started && scope === eventScope()) {
       try {
         hold = await displayHold(message)
@@ -291,11 +312,20 @@ export function reactionControls(message) {
       }
       if (current !== revision) return
     }
+    delete host.dataset.checking
+    host.toggleAttribute('data-held',hold)
+    // Each copy of a Move (chat and popout) has its own live controls.
+    const finish=host.parentElement?.querySelector('[data-finish-step]')
+    if(finish)finish.disabled=hold
     if (waitingResponse(message) !== hold) {
       waiting.set(message, hold)
       refreshParent(message.id)
     }
     host.replaceChildren()
+    if(children.length){
+      for(const child of children)host.append(button('Resolve · '+child.flags.mutts.rollCard.name,()=>openCardPrompt(child)))
+      return
+    }
     if (!rows.length) {
       if (hold) host.append(el('small', 'Awaiting Reaction'))
       return
@@ -356,6 +386,20 @@ export function responseShortcut(roller) {
     const events = await recentEvents()
     const dialog = sheetDialog('Reactions', roller?.name ?? 'Combat')
     let count = 0
+    for(const m of globalThis.game.messages??[]){
+      const {movement,rollCard:roll}=m.flags?.mutts??{}
+      if(!m.visible || !m.isContentVisible || (movement??roll)?.eventScope!==eventScope())continue
+      const pending=movement?.pending&&!movement.effect || roll?.triggerMessage&&!rollExpired(roll)&&(!roll.delay || roll.delay.released)&&pendingRoll(m)
+      if(!pending || pendingChildren(m).length)continue
+      const doc=globalThis.fromUuidSync(roll?.roller??movement.token)
+      if(roller && roller.uuid!==doc?.uuid && roller.uuid!==doc?.actor?.uuid)continue
+      if(!globalThis.game.user.isGM&&!m.isAuthor&&!doc?.isOwner)continue
+      count++
+      dialog.append(button(roll?'Resolve · '+roll.name:'Complete Move · '+(doc?.name??'Token'),()=>{
+        dialog.close()
+        return openCardPrompt(m)
+      }))
+    }
     for (const [id, event] of events) {
       const message = globalThis.game.messages.get(id)
       if (!message) continue
@@ -370,7 +414,7 @@ export function responseShortcut(roller) {
       )
     }
     if (!count) dialog.append(el('p', 'No eligible Reactions.'))
-    showDialog(dialog)
+    showPanel(dialog)
   })
 }
 
@@ -423,8 +467,7 @@ async function updateBadges() {
   badges = next
   for (const li of document.querySelectorAll(':is(#combat,#combat-popout) li.combatant')) {
     const token = combat?.combatants.get(li.dataset.combatantId || li.dataset.cloneSourceId)?.token
-    const carousel =
-      !!li.closest('#combat-popout') && (li.classList.contains('crlngn-positioned') || !!li.dataset.cloneSourceId)
+    const carousel = isCarouselPortrait(li)
     const anchor = li.querySelector(':scope > .token-initiative')
     if (anchor || carousel) decorateResponder(li, token, carousel, anchor)
   }
@@ -477,24 +520,16 @@ export function registerResponses() {
       config: true,
       type: String,
       default: 'Assisted',
-      choices: { Assisted: 'Assisted', Guided: 'Guided', Manual: 'At the Table' },
-      onChange: () => refresh(),
+      choices: { Assisted: 'Assisted', Guided: 'Guided', Manual: 'Manual' },
+      onChange: () => { refresh(); globalThis.ui.combat?.render() },
     }),
   )
   Hooks.on('renderCombatTracker', (_app, root) => {
-    const combat = globalThis.game.combat
-    const header = root?.querySelector?.('.combat-tracker-header, .combat-tracker .encounter-controls')
-    if (
-      !header ||
-      !combat?.started ||
-      combat.round === 1 ||
-      mode() === 'Manual' ||
-      header.querySelector('.mutts-reactions')
-    )
-      return
-    const entry = responseShortcut()
-    entry.classList.add('mutts-reactions')
-    header.append(entry)
+    const combat = _app.viewed ?? globalThis.game.combat
+    const header = root?.querySelector?.('.combat-tracker-header')
+    const entry = combat?.started && combat.round > 1 && mode() !== 'Manual' ? responseShortcut() : null
+    entry?.classList.add('mutts-reactions')
+    trackerSettings(header,entry)
   })
   for (const hook of ['ready', 'canvasReady', 'renderCombatTracker']) Hooks.on(hook, () => void updateBadges())
   function refresh() {
@@ -502,6 +537,15 @@ export function registerResponses() {
     for (const node of document.querySelectorAll('[data-reaction-message]'))
       node.dispatchEvent(new globalThis.Event('mutts-reaction-refresh'))
   }
+  Hooks.on('preDeleteChatMessage',message=>{
+    const {movement,rollCard:roll}=message.flags?.mutts??{}
+    if((movement??roll)?.eventScope!==eventScope())return
+    if(movement?.pending || roll && !rollExpired(roll) && (roll.triggerMessage || roll.eventTags) && pendingRoll(message) ||
+      pendingChildren(message).length){
+      globalThis.ui.notifications.warn('Resolve the pending event first.')
+      return false
+    }
+  })
   for (const hook of ['createChatMessage', 'updateChatMessage', 'deleteChatMessage'])
     Hooks.on(hook, (m) => {
       const roll = m.flags?.mutts?.rollCard
@@ -517,7 +561,7 @@ export function registerResponses() {
           )
       }
       if (!roll?.triggerMessage) return
-      if (roll.interpose && !roll.delay && hook === 'createChatMessage') void applyInterpose(m, roll)
+      if (roll.interpose && !roll.delay && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
       refreshParent(roll.triggerMessage)
     })
   for (const hook of ['updateUser', 'updateCombat', 'updateToken', 'updateActor', 'updateItem']) Hooks.on(hook, refresh)
@@ -525,7 +569,7 @@ export function registerResponses() {
 
 // Non-Skill occurrences have no D100. Only a real step or a turn effect can
 // use this path. Changes to a zone's projected Banes/Boons never call it.
-export async function offerOccurrence(token, details, label) {
+export async function offerOccurrence(token, details, label, publish) {
   if (!token) return
   const movement = { ...details, token: token.uuid, pending: true, eventScope: eventScope() }
   const probe = {
@@ -555,7 +599,10 @@ export async function offerOccurrence(token, details, label) {
     },
     token.hidden ? 'gm' : undefined,
   )
-  return globalThis.ChatMessage.create(data)
+  if(publish)return publish(data,probe.id)
+  // Two copies of the same turn review cannot post separate triggers.
+  const id=details.eventKey
+  return id ? globalThis.ChatMessage.create({...data,_id:id},{keepId:true}) : globalThis.ChatMessage.create(data)
 }
 
 async function applyInterpose(child, roll) {

@@ -244,6 +244,16 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
   const recovery=task.kind==='recovery'&&Array.from(globalThis.game.messages??[]).find(m=>m.flags?.mutts?.rollCard?.healthTurn?.key===key)
   let occurrence=recovery||undefined
+  const eventKey=adjustable?stableId(identity):null
+  const findEvent=id=>Array.from(globalThis.game.messages).find(m=>{
+    const event=m.flags?.mutts?.movement
+    return event?.eventKey===id && event.pending && event.eventScope===eventScope()
+  })
+  function attach(message){
+    occurrence=message
+    host.append(reactionControls(message))
+    preview()
+  }
   let priority
   let finalSuccess=task.success
   function calculate(){
@@ -254,7 +264,8 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       return prepareEffectTask(doc,{...task,group:priority.value})
     }
     const totals=occurrence?reactionTotals(linkedRolls(occurrence),'all'):{opposing:0,support:0}
-    const adjusted=recovery?healthOutcome(task,Number(degrees?.value??task.degrees),totals):task
+    const adjusted=recovery?healthOutcome(task,Number(degrees?.value??task.degrees),totals):
+      occurrence?.flags?.mutts?.movement?.incoming!=null ? {...task,incoming:occurrence.flags.mutts.movement.incoming}:task
     finalSuccess=adjusted.success
     return prepareEffectTask(doc,adjusted,adjustable?Number(opposing.value)+totals.opposing:0,adjustable?Number(adjustment.value):0)
   }
@@ -277,20 +288,13 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const confirm=button(adjustable?'Apply':'Confirm '+task.label,async()=>{
     if(adjustable&&!occurrence){
       validate()
-      const eventKey=await stableId(identity)
-      occurrence=Array.from(globalThis.game.messages).find(m=>{
-        const e=m.flags?.mutts?.movement
-        return e?.eventKey===eventKey&&e.pending&&e.eventScope===eventScope()
-      })
-      if(!occurrence){
-        const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===task.group)
-        const keys=task.kind==='regenerate'?['other','recover']:['other','attack','damage','x:'+(task.variable??group?.first.variable??'').toLowerCase()]
-        occurrence=await offerOccurrence(tokenFor(doc),{effect:task.label,keys,eventKey},task.label)
-        if(occurrence){
-          host.append(reactionControls(occurrence))
-          return
-        }
-      }
+      const id=await eventKey
+      const existing=findEvent(id)
+      if(existing){attach(existing);return}
+      const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===task.group)
+      const keys=task.kind==='regenerate'?['other','recover']:['other','attack','damage','x:'+(task.variable??group?.first.variable??'').toLowerCase()]
+      const message=await offerOccurrence(tokenFor(doc),{effect:task.label,keys,eventKey:id,incoming:proposal.breakdown.base},task.label)
+      if(message){attach(message);return}
     }
     if(occurrence)await requireResponses(occurrence)
     const expected=proposal?.details
@@ -298,12 +302,14 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       validate()
       const now=calculate()
       if(!now || expected!==now.details){preview();throw new Error('Values changed. Review the updated effect.')}
+      if(occurrence){
+        if(!occurrence.isAuthor&&!globalThis.game.user.isGM)throw new Error('The author or GM must resolve this event.')
+        const update=recovery?{'flags.mutts.rollCard.outcome':finalSuccess}:
+          {'flags.mutts.movement.pending':false,'flags.mutts.movement.success':now.breakdown.degrees>=0}
+        ;(now.operations??=[]).push(documentUpdate(occurrence,update))
+      }
       return now
     },doc.uuid,true)
-    if(occurrence&&(occurrence.isAuthor||globalThis.game.user.isGM)){
-      if(recovery)await occurrence.update({'flags.mutts.rollCard.outcome':finalSuccess})
-      else await occurrence.update({'flags.mutts.movement.pending':false,'flags.mutts.movement.success':proposal.breakdown.degrees>=0})
-    }
     await enforceThreshold(doc)
     drafts.delete(identity)
     render();after()
@@ -372,6 +378,11 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     else render()
   })
   render()
+  // Restore the same committed event when a turn prompt reopens.
+  if(adjustable && !initial && !expired)void eventKey.then(id=>{
+    const message=findEvent(id)
+    if(message&&!occurrence)attach(message)
+  })
   return host
 }
 

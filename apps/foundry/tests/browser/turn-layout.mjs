@@ -3,6 +3,7 @@ import test from 'node:test'
 import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 import { chromium } from 'playwright'
+import { build } from 'vite'
 
 test('End of Turn stays centered and the carousel pin scales opposite Initiative', async t => {
   const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH })
@@ -35,4 +36,97 @@ test('End of Turn stays centered and the carousel pin scales opposite Initiative
     }, scale)
     assert.ok(errors.every(value => Math.abs(value) < 0.1), JSON.stringify({scale,errors}))
   }
+})
+
+test('Carolingian portraits leave Initiative clickable before combat and after carousel cloning', async t => {
+  const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const row = `<li class="combatant crlngn-slide-down" data-combatant-id="one"
+    style="position:relative;width:86px;height:110px">
+    <div class="token-initiative"><button class="roll" style="position:absolute;inset:0">Roll</button></div>
+  </li>`
+  await page.setContent(`<body class="crlngn-ui crlngn-combat-tracker">
+    <div id="combat-popout"><ol class="combat-tracker plain">${row}</ol></div>
+    <div id="combat"><ol>${row}</ol></div></body>`)
+  await page.addStyleTag({ path: fileURLToPath(new URL('../../public/mutts.css', import.meta.url)) })
+  const assets = await build({ configFile: false, logLevel: 'silent', build: { write: false, lib: {
+    entry: fileURLToPath(new URL('../../src/zone-controls.js', import.meta.url)), name: 'zoneUI', formats: ['iife']
+  } } })
+  await page.addScriptTag({ content: assets[0].output[0].code })
+  await page.evaluate(() => {
+    const token = { actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 2 } } }
+    const combatants = new Map([['one', { token }]])
+    globalThis.game = { user: { isGM: true }, combat: { combatants } }
+    globalThis.Hooks = { on(name, callback) { if (name === 'ready') callback() } }
+    globalThis.zoneUI.registerZones()
+  })
+  const pin = page.locator('#combat-popout .mz-pin')
+  assert.equal(await pin.innerText({ timeout: 3000 }), '2')
+  assert.equal(await page.locator('#combat .mutts-zone.zt').count(), 1)
+  const portrait = await page.locator('#combat-popout li').boundingBox()
+  const badge = await pin.boundingBox()
+  assert.equal(badge.y, portrait.y + 1)
+  assert.equal(badge.x + badge.width, portrait.x + portrait.width - 1)
+  await page.locator('#combat-popout button.roll').click({ trial: true, timeout: 3000 })
+  await page.evaluate(() => {
+    const list = globalThis.document.querySelector('#combat-popout ol')
+    const two = list.firstElementChild.cloneNode(true)
+    two.dataset.combatantId = 'two'
+    const clone = two.cloneNode(true)
+    delete clone.dataset.combatantId
+    clone.dataset.cloneSourceId = 'one'
+    const token = { actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 4 } } }
+    globalThis.game.combat.combatants.set('two', { token })
+    list.append(two, clone)
+  })
+  await page.locator('#combat-popout [data-combatant-id=two] .mz-pin').filter({hasText:'4'}).waitFor({timeout:3000})
+  assert.deepEqual(await pin.allTextContents(), ['2', '4', '2'])
+  for (const item of await page.locator('#combat-popout li').all()) {
+    const box = await item.boundingBox()
+    const rect = await item.locator('.mz-pin').boundingBox()
+    assert.equal(rect.y, box.y + 1)
+    assert.equal(rect.x + rect.width, box.x + box.width - 1)
+    await item.locator('button.roll').click({ trial: true, timeout: 3000 })
+  }
+  await page.locator('#combat-popout li:not(:first-child)').evaluateAll(items => items.forEach(item => item.remove()))
+  await page.evaluate(() => globalThis.document.body.classList.remove('crlngn-combat-tracker'))
+  await page.locator('#combat-popout .mutts-zone.zt + .token-initiative').waitFor({ state: 'attached', timeout: 3000 })
+  assert.equal(await page.locator('#combat-popout .mutts-zone').count(), 1)
+})
+
+test('Movement · a mapped Move stays open and leaves a Reaction card clickable', async t => {
+  const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const {newActor} = await import('../../src/exchange.ts')
+  await page.addStyleTag({ path: fileURLToPath(new URL('../../public/mutts.css', import.meta.url)) })
+  for (const [name, path] of [['zoneUI','zone-controls.js'],['cards','card-prompt.js']]) {
+    const assets = await build({ configFile: false, logLevel: 'silent', build: { write: false, lib: {
+      entry: fileURLToPath(new URL('../../src/' + path, import.meta.url)), name, formats: ['iife']
+    } } })
+    await page.addScriptTag({ content: assets[0].output[0].code })
+  }
+  await page.evaluate(async record => {
+    const {document, zoneUI, cards} = globalThis
+    globalThis.game = {user:{isGM:true}, settings:{get:()=>({colorScheme:{applications:'dark'}})}}
+    const actor = {...record, documentName:'Actor', uuid:'Actor.scout',
+      isOwner:true, effects:[], getFlag:()=>undefined}
+    const data = JSON.parse(actor.system.portable)
+    data.play.root.ap = 2
+    actor.system.portable = JSON.stringify(data)
+    const regions = [1,2].map(zone=>({flags:{mutts:{zone}},testPoint:p=>Math.ceil(p.x/100)===zone}))
+    const token = {uuid:'Token.1',name:'Scout',actor,x:0,y:0,width:1,height:1,parent:{grid:{size:100},regions}}
+    zoneUI.handleDrag(token,{x:100,y:0})
+    const element = document.createElement('div')
+    element.innerHTML = '<div class="message-content"><button data-resolution-pending>Confirm Reaction</button></div>'
+    element.querySelector('button').onclick = event => event.target.remove()
+    await cards.openCardPrompt({id:'response',visible:true,isContentVisible:true,
+      getFlag:(_,key)=>key==='rollCard'?{name:'Reaction'}:undefined,renderHTML:async()=>element},true)
+  }, newActor('character','Scout'))
+  assert.equal(await page.locator('dialog:modal').count(),0)
+  assert.equal(await page.locator('dialog[open]').count(),2)
+  await page.getByRole('button',{name:'Confirm Reaction'}).click({timeout:3000})
+  await page.locator('dialog[data-mutts-card]').waitFor({state:'detached',timeout:3000})
+  await page.locator('dialog[data-move-token]').getByRole('button',{name:'Move',exact:true}).click({trial:true,timeout:3000})
 })

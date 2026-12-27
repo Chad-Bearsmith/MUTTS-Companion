@@ -14,6 +14,7 @@ export async function reactionEvent(message, rows = sceneRecipients()) {
   if (message.speaker?.scene && message.speaker.scene !== globalThis.canvas?.scene?.id) return
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
+  if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
   if (roll?.delay && !roll.delay.released) return
   const tokens = rows.filter((r) => r.token).flatMap(r => [
     r, ...(r.aliasTokens ?? []).map(token => ({ ...r, token, label: globalThis.fromUuidSync?.(token)?.name ?? r.label })),
@@ -153,11 +154,28 @@ export function pendingRoll(message) {
   return Boolean(outstanding(message,roll)||pendingEffects(message.id,roll,selectedRecipients,Object.values(history??{}),removals))
 }
 
-export function linkedRolls(message) {
-  return Array.from(globalThis.game?.messages??[]).flatMap(child=>{
+// Follow actual receipt links, including a nested response to a resolved
+// child. Never surface a hidden roll or traverse a malformed cycle twice.
+export function childRolls(message) {
+  return Array.from(globalThis.game?.messages??[]).filter(child=>{
     const roll=child.flags?.mutts?.rollCard
-    if(!child.visible||!child.isContentVisible||!roll?.triggerMessage||roll.triggerMessage!==message.id||
-        rollExpired(roll)||roll.delay&&!roll.delay.released)return []
+    return child.visible && child.isContentVisible && roll?.triggerMessage && roll.triggerMessage===message.id &&
+      !rollExpired(roll) && (!roll.delay || roll.delay.released)
+  })
+}
+
+export function pendingChildren(message,seen=new Set()){
+  if(seen.has(message.id))return []
+  seen.add(message.id)
+  return childRolls(message).flatMap(child=>{
+    const leaves=pendingChildren(child,seen)
+    return leaves.length ? leaves : pendingRoll(child)?[child]:[]
+  })
+}
+
+export function linkedRolls(message) {
+  return childRolls(message).map(child=>{
+    const roll=child.flags.mutts.rollCard
     const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
       if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
       return (row.selectionIds??[]).flatMap(id=>{
@@ -165,6 +183,6 @@ export function linkedRolls(message) {
         return target?[{target,value:row.reactionValue}]:[]
       })
     })
-    return [{source:'all',keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)}]
+    return {source:'all',keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)||!!pendingChildren(child).length}
   })
 }

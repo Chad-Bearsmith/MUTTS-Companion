@@ -127,3 +127,52 @@ test('Skill Rules · receipts gate every cost and cleanup closes a previously pa
   assert.equal(rollExpired(roll),true)
   assert.throws(()=>checkRoll(message,'abc_0'),/ended/)
 })
+
+test('Paying Skill Costs · AP and Damage are prepared together, including both Critical payment choices', async()=>{
+  const {newActor}=await import('../src/exchange.ts')
+  const {prepareDebit}=await import('../src/skill-debit.js')
+  const actor={...newActor('character','Scout'),uuid:'Actor.scout',isOwner:true,documentName:'Actor',effects:[],getFlag:()=>undefined}
+  const data=JSON.parse(actor.system.portable)
+  data.play.root.ap=3
+  actor.system.portable=JSON.stringify(data)
+  const roll={funding:{id:'ap/Actor.scout'},payment:{amount:2},costs:[{kind:'damage',amount:1}]}
+  for(const [choice,ap] of [[undefined,1],['effort',0],['free',3]]){
+    const result=prepareDebit(actor,{...roll,critical:!!choice,degrees:choice==='effort'?-2:3,criticalChoice:choice})
+    const next=JSON.parse(result.changes['system.portable']).play.root
+    assert.equal(next.ap,ap)
+    assert.equal(next.damage,1)
+    assert.equal(JSON.parse(actor.system.portable).play.root.ap,3)
+  }
+  assert.throws(()=>prepareDebit(actor,{...roll,payment:{amount:4}}),/unavailable/)
+  assert.throws(()=>prepareDebit(actor,{...roll,costs:[{kind:'counter',counter:'empty',counterLabel:'Charges'}]}),/remaining/)
+})
+
+test('Reaction Skills · payment and Critical choice precede trigger visibility',async()=>{
+  const {reactionEvent}=await import('../src/reaction-events.js')
+  const roll={roller:'Actor.scout',eventTags:['action'],funding:{id:'free'},criticalChoiceRequired:true}
+  const message={visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll}}}
+  const rows=[{token:'Token.one',label:'Scout',doc:{uuid:roll.roller}}]
+  assert.equal(await reactionEvent(message,rows),undefined)
+  roll.criticalChoice='double'
+  assert.equal(await reactionEvent(message,rows),undefined)
+  roll.costReceipt='1 Free Use'
+  assert.equal((await reactionEvent(message,rows)).source,'Token.one')
+})
+
+test('Reaction Skills · an unresolved grandchild suspends its ancestors and hides private responses',async()=>{
+  const {pendingChildren,linkedRolls}=await import('../src/reaction-events.js')
+  const child=(id,triggerMessage,pending)=>({id,visible:true,isContentVisible:true,flags:{mutts:{
+    rollCard:{triggerMessage,effects:pending?[{action:'damage'}]:[]}}}})
+  const parent=child('a',undefined,true),one=child('b','a',false),two=child('c','b',true)
+  const original=globalThis.game
+  globalThis.game={messages:[parent,one,two]}
+  try{
+    assert.deepEqual(pendingChildren(parent),[two])
+    assert.equal(linkedRolls(parent)[0].pending,true)
+    two.isContentVisible=false
+    assert.deepEqual(pendingChildren(parent),[])
+    two.isContentVisible=true
+    two.flags.mutts.rollCard.effects=[]
+    assert.equal(linkedRolls(parent)[0].pending,false)
+  }finally{globalThis.game=original}
+})

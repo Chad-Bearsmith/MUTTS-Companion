@@ -138,6 +138,10 @@ The owner confirmed that Automatic selects every eligible condition even though 
 
 Reviewed the published chapters in `packages/data/releases/srd.json` with the current Tag definitions and the R12 mixed-outcome ruling. The earlier text in `docs/RULES.md` includes retired material such as [Move To]. The published definitions take precedence for this review. No published rules were changed.
 
+### Approved implementation details for Companion 192 and Foundry 0.15.219
+
+Under Skill Rules (Reaction Skills, Criticals and Skill costs), the owner confirmed that the roll commits the use. Collect payment choices before rolling. Settle the cost including No Effort or extra Effort before opening the response window. A committed event survives closing a prompt so a response cannot be undone by closing its parent. A delayed use pays when rolled and exposes its trigger when released. Under Combat Rules (Movement), a regular step pays once when confirmed. A mapped Scene's unassigned space is available for staging and repositioning, with no Zone inferred from a previous placement. These are owner decisions for the automation. The published SRD is unchanged.
+
 ### Suggested clarifications for the author
 
 1. **Skill Rules → Reaction Skills and Targeting.** The rules say when a Reaction may be declared, but never explicitly say when an ordinary Skill creates its trigger event. The word “declared” also appears in the LIFO rule. Suggested addition following the owner's ruling — “A Skill creates its trigger event when it is rolled. Declaring targets or selections does not create a trigger event. If the Skill is delayed, it creates its trigger event when the delay resolves.” Keep the distinct timing of [Delayed N X] on an individual Bane or Boon.

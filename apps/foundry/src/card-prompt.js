@@ -35,13 +35,14 @@ function addPendingLink(dialog,back){
   dialog.append(footer)
 }
 
-export async function openCardPrompt(message,automatic=false,back){
+export async function openCardPrompt(message,automatic=false,back,existing){
   if(!message.visible || !message.isContentVisible)return
   const previous=panels.get(message.id)
-  if(previous?.dialog.open){addPendingLink(previous.dialog,back);previous.dialog.focus({preventScroll:true});return populate(message,previous)}
+  if(previous?.dialog.open){addPendingLink(previous.dialog,back);document.body.append(previous.dialog);previous.dialog.focus({preventScroll:true});return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
   const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
-  const dialog=sheetDialog(title),body=el('div')
+  const step=message.getFlag('mutts','movement')
+  const dialog=existing??sheetDialog(step&&!step.effect?'Move':title),body=el('div')
   const panel={dialog,body,revision:0}
   panels.set(message.id,panel)
   // Rows can settle from either surface, including Actor updates with no ChatMessage edit.
@@ -56,7 +57,7 @@ export async function openCardPrompt(message,automatic=false,back){
   dialog.append(body)
   addPendingLink(dialog,back)
   dialog.onclose=()=>{observer.disconnect();if(panels.get(message.id)===panel)panels.delete(message.id);dialog.remove()}
-  document.body.append(dialog);dialog.show()
+  if(!existing){document.body.append(dialog);dialog.show()}
   await populate(message,panel)
 }
 
@@ -86,7 +87,7 @@ export function addResolutionButton(message,card){
 export function registerCardPrompts(){
   async function openPending(message){
     const element=await message.renderHTML()
-    if(hasPending(element) && element.querySelector('[data-open-card]'))await openCardPrompt(message,true)
+    if(hasPending(element) && element.querySelector('[data-open-card]') && !message.getFlag('mutts','movement')?.effect)await openCardPrompt(message,true)
   }
   const {Hooks,game}=globalThis
   Hooks.on('renderChatMessageHTML',(message,element)=>{
@@ -106,7 +107,7 @@ export function registerCardPrompts(){
   })
   Hooks.on('createChatMessage',async message=>{
     if(!message.visible || !message.isContentVisible || !message.flags.mutts)return
-    if(message.getFlag('mutts','groupRoll'))return
+    if(message.getFlag('mutts','groupRoll') || message.getFlag('mutts','movement'))return
     const source=message.getFlag('mutts','promptSource')
     if(source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
     const roll=message.getFlag('mutts','rollCard')

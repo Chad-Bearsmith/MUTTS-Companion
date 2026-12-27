@@ -46,3 +46,17 @@ test('Movement · an Immobilized Independent spends parent AP without mixing the
  assert.equal(JSON.parse(owner['system.portable']).play.root.ap,1)
  assert.equal(JSON.parse(payer.system.portable).play.root.ap,2)
 })
+
+test('Mapped ground · exit, move outside and re-enter without spending AP or reviving a gap assignment',async()=>{
+  const {handleDrag}=await import('../src/zone-controls.js')
+  const {token}=board()
+  token.actor={isOwner:true,type:'character'}
+  token.flags.mutts.gap='300,0'
+  assert.equal(handleDrag(token,{x:300,y:0}),undefined)
+  token.x=300
+  assert.equal(zoneOf(token),undefined)
+  assert.equal(handleDrag(token,{x:315,y:0}),undefined)
+  assert.equal(handleDrag(token,{x:200,y:0}),undefined)
+  token.x=200
+  assert.equal(zoneOf(token),3)
+})

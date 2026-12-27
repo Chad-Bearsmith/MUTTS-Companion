@@ -1,3 +1,4 @@
+import {prepareDebit} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
 import {gmChoosesCritical} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
@@ -118,9 +119,11 @@ export async function commitCritical(message,roll,choice,allowed,selected){
     const targets=group?affectedCharacters(group,selected).map(row=>globalThis.game.actors.get(row.actor)):[doc]
     if(targets.some(target=>!target?.isOwner))throw new Error('An affected Character is unavailable.')
     const result={'flags.mutts.rollCard.criticalChoice':choice}
+    const debit=roll.funding?prepareDebit(doc,{...roll,criticalChoice:choice}):null
+    if(debit)result['flags.mutts.rollCard.costReceipt']=debit.details
     if(group)result['flags.mutts.rollCard.criticalRecipients']=targets.map(target=>target.name)
     if(roll.pendingCritical)result['flags.mutts.rollCard.-=pendingCritical']=null
-    const changes={},operations=[documentUpdate(message,result)]
+    const changes=debit?.changes??{},operations=[documentUpdate(message,result),...(debit?.operations??[])]
     function update(target,data){
       if(target===doc)Object.assign(changes,data)
       else operations.push(documentUpdate(target,data))
@@ -128,7 +131,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
     for(const target of targets){
       if(choice==='misery'||choice==='flair')
         update(target,{['flags.mutts.nextRollModes.'+message.id]:choice==='flair'?'advantage':'disadvantage'})
-      if(choice!=='effort')continue
+      if(choice!=='effort'||debit)continue
       const payer=currentScope(target).state.ap==null?target.actor:target
       if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
       if(payer){
