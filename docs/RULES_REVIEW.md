@@ -133,3 +133,30 @@ The owner confirmed that Automatic selects every eligible condition even though 
 - **Skill Tags → Ignore, Cooldown 1/2, N Charges and Skill Stunting**. Declare any bypass before payment or rolling. R10 applies to each omitted Restriction. A temporary [Ignore] incurs its Tag cost and the normal stunt overhead once. Ignoring a Restriction leaves its counter or prior cooldown intact. [N Uses] is a Reward and cannot be bypassed.
 - **Boon Rules and Bane Rules → multiple Magnitudes**. The group reduction applies to each active, eligible source. Static sources remain at zero until restored. Temporary sources at zero disappear. A source-specific adjustment corrects only that source.
 - **Banes and Boons → Hinder Initiative and Boost Initiative**. Apply the extra modifiers to the Initiative total only. Standard Stamina still determines the Action Point Threshold.
+
+## Edition 42 Reaction review
+
+Reviewed the published chapters in `packages/data/releases/srd.json` with the current Tag definitions and the R12 mixed-outcome ruling. The earlier text in `docs/RULES.md` includes retired material such as [Move To]. The published definitions take precedence for this review. No published rules were changed.
+
+### Suggested clarifications for the author
+
+1. **Skill Rules → Reaction Skills and Targeting.** The rules say when a Reaction may be declared, but never explicitly say when an ordinary Skill creates its trigger event. The word “declared” also appears in the LIFO rule. Suggested addition following the owner's ruling — “A Skill creates its trigger event when it is rolled. Declaring targets or selections does not create a trigger event. If the Skill is delayed, it creates its trigger event when the delay resolves.” Keep the distinct timing of [Delayed N X] on an individual Bane or Boon.
+2. **Combat Rules → Deployment Round and [Deployment].** The general prohibition on acting is easy to read as excluding the end-of-round [Deployment] exception. Skipping the Stamina roll also leaves the treatment of pre-existing AP implicit. Suggested addition — “Set each combatant's Action Points to 0 when they deploy. At the end of the Deployment Round, resolve eligible [Deployment] Skills. Combatants still can't react.” The AP reset is an owner ruling.
+3. **Example Skills → Defend, Counterstrike and Reflect.** The examples describe reacting to [Attack] Skills. [On Attack] also covers Damage or a Bane being applied. The examples are valid but narrower than the Tag. For Defend, add “You can also Defend against Damage or a Bane applied by another source, such as Recurring Fire at the beginning of your turn.” Keep [Reactive], targeting and specific exclusions in force. An effect that initiates Damage does not thereby become a creature that Counterstrike can hit.
+4. **Skill Rules → Reaction Skills and [If Success]/[If Failure].** Spell out the after-resolution boundary for composite Skills. The prohibition on retroactive adjustments is clear. Can a Skill with both [Defend] and [Attack] be used immediately afterward solely for its Attack? For example, can Reflect still deal Damage after the original hit has resolved? The automatic list currently offers opposition and support only before resolution. This question concerns secondary effects only.
+5. **[Automatic] and [Delayed N].** [Automatic] lists [Delay] as incompatible and omits [Delayed N]. Immediate use and delayed resolution can coexist. Keep this distinction if intentional. A note would prevent treating both delay Tags as interchangeable.
+6. **[Interpose] and Selections.** Replacing an original target with a guard is clear. The rules do not specify how to handle a preselected [Remove] effect absent from the guard. Clarify whether that selection fails or can be chosen again. Do not silently pick a replacement effect.
+
+### Checks that did not require a rule change
+
+| Rule | Expected result |
+| --- | --- |
+| Environmental Effects → Environmental Zones | Entering and leaving apply or remove the projection without an event or an application/removal effect. Crossing between two Zones covered by the same source never reapplies it. The actual move can trigger [On Move]. Recurring Fire can trigger a response when its turn Damage occurs. |
+| [Draining N], [Activated], [Summon] | Cost Damage, toggling applied Boons, and deploying or withdrawing the Summon do not generate their own trigger events. A specific Flaw such as [N When Summon X] still follows its own rule. |
+| Initiative, Deployment and Surprise | No Reactions during Initiative or Deployment. Having no Surprise turn still permits Reactions. |
+| Targeting and Multiple Targets | Check range at declaration. Moving afterward does not invalidate a declared target. One Skill generates one event across all effects and targets. One Reaction Skill can respond once per event, even with several matches. |
+| Opposition and Support | [Defend] covers Damage, Banes and [Attack]. [Oppose] covers the other cases. [Support] needs another Skill. Targeting the initiator affects all recipients. Targeting one recipient affects only them. Never subtract a failed negative opposition. |
+| Reaction Skills → Innate Trigger Loops | A → B → C → B is legal. Repeating B → C on that branch stops. The mirrored A → C → B → C branch is also legal. |
+| Degrees of Success, Criticals and R12 | Initial results precede opposition. Zero is a success except for a Critical Failure bounded at zero. A failed Piercing effect cannot fuel Vampiric Drain merely because an unrelated Bane on the same target succeeded. |
+| [Automatic] and [Innate] | Automatic alone pays the usual costs. Innate alone does not grant permission while Defeated. Together they can trigger while Defeated. The GM chooses any required decisions. |
+| Order of Operations & Resolutions | Resolve the newest linked event first. Completed effects cannot be retroactively adjusted. A rolled Skill survives its initiator's Defeat. Clear unresolved effects at the end of the scene or combat. |
