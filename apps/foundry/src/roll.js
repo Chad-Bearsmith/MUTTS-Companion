@@ -1,3 +1,5 @@
+import {eventScope} from './reaction-events.js'
+import {eventTags} from '@mutts/core/library/reactions'
 import {removed} from './zone-position.js'
 import {ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
@@ -351,9 +353,15 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const turn=context?.value==='turn' && offeredTurn
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
-    const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
+    await declarations.validateTrigger()
+    const triggerId=declarations.triggerId()
+    const id=key?await stableId(key+'/roll'):triggerId?await stableId(JSON.stringify([roller.uuid,entry.id,triggerId])):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
-    if(targetsDeferred&&declarations.triggerId())inputs.triggerMessage=declarations.triggerId()
+    if(triggerId)inputs.triggerMessage=triggerId
+    if(entry && ['Action','Reaction'].includes(entry.function)){
+      inputs.eventTags=eventTags(combined(value),inputs.declaredDamage)
+      inputs.eventScope=eventScope()
+    }
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
     if(inputs.effects.some(e=>e.action==='remove')){

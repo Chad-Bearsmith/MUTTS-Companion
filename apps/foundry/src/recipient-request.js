@@ -24,10 +24,21 @@ export function resolutionRecipients(roll,message,prefer){
   return rows
 }
 
+// A linked Actor can have several tokens. If the selected one goes away,
+// leave the effect pending until the table resolves the missing recipient.
+export function resolutionRecipient(roll,message,uuid,tokenId){
+  return resolutionRecipients(roll,message,id=>id===tokenId)
+    .find(r=>r.doc.uuid===uuid && (!tokenId || r.token===tokenId))
+}
+
+export function declarationLocked(roll,gm,correction){
+  return !!roll.declaredTargets?.length && !(gm && correction)
+}
+
 export async function requestResolution(message,row){
   const gm=globalThis.game.users.activeGM
   if(!gm)throw new Error('A GM must be online to receive this request.')
-  if(!row.token || !rollRecipients(message.getFlag('mutts','rollCard')).some(r=>r.token===row.token))
+  if(!row.token || !rollRecipients(message.getFlag('mutts','rollCard'),undefined,undefined,undefined,id=>id===row.token).some(r=>r.token===row.token))
     throw new Error('Select a visible token in the current scene.')
   await gm.query(query,{message:message.id,token:row.token})
 }
@@ -44,6 +55,9 @@ export function registerRecipientRequests(){
       throw new Error('This resolution request is unavailable.')
     const row=rollRecipients(roll,{scene:{tokens:[token]}},true).find(r=>r.token===token.uuid)
     if(!row || (targetsSelf(roll) && row.doc.uuid!==roll.roller))throw new Error('Invalid recipient.')
+    if(roll.declaredTargets?.length && !targetsSelf(roll) &&
+      !message.getFlag('mutts','selectedRecipients')?.[await selectionId(message,token.uuid)])
+      throw new Error('Choose a selected recipient.')
     if(roll.reachable && roll.declaredZones && !roll.declaredZones[await selectionId(message,targetsSelf(roll)?roll.roller:token.uuid)])throw new Error('Choose a declared target.')
     const key=token.parent.id+'_'+token.id
     if(!message.getFlag('mutts','requestedTokens')?.[key])await message.setFlag('mutts','requestedTokens.'+key,token.uuid)

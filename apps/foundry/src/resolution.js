@@ -1,13 +1,13 @@
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
-import {tokenFor,zoneOf,fixed} from './zone-position.js'
+import {zoneOf,fixed} from './zone-position.js'
 import {zones,zone,moveTo} from './movement.js'
 import {recipientReview} from './recipient-review.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
 import {cardFlawEvents} from './flaw-events.js'
 import {effectIndex} from './flaw-triggers.js'
-import {requestResolution,resolutionRecipients} from './recipient-request.js'
+import {requestResolution,resolutionRecipients,resolutionRecipient,declarationLocked} from './recipient-request.js'
 import {appliedReceipt,commitReceipt} from './card-receipt.js'
 import {cardRow,receiptLine,receiptInfo} from './card-row.js'
 import {taskControl} from './effect-actions.js'
@@ -41,7 +41,7 @@ function options(select,entries){
   if(entries.some(([id])=>id===value))select.value=value
 }
 
-function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,isAdded,message,values,declared,canResolve,notify}){
+function proposalForm({tokenId,lockedPick,roll,effect,index,row,uuid,draft,scope,open,isAdded,message,values,declared,canResolve,notify}){
   const form=el('div')
   form.className='mc-action-form'
   const roller=roll.roller??roll.costRecipient
@@ -51,7 +51,7 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
   const initial=roll.critical && !roll.criticalChoiceRequired?field(form,'Degrees After Critical Choice',draft.initial??roll.degrees,'number'):null
   initial?.removeAttribute('min')
   function snapshot(){
-    const selected=resolutionRecipients(roll,message).find(r=>r.doc.uuid===uuid)
+    const selected=resolutionRecipient(roll,message,uuid,tokenId)
     const doc=selected?.observed??selected?.doc,readable=doc?.testUserPermission?.(globalThis.game.user,'OBSERVER')
     return {doc,readable,groups:readable?groupsOf(scope(doc).state.effects):[]}
   }
@@ -73,7 +73,7 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
   const startZone=()=>zone(roll.originZone)??zone(start?.value)
   const endZone=()=>zone(declared)??zone(end?.value)
   if(movingTo){
-    form.append(el('small','Mover · '+(mover?.name??roll.identity?.name??'Skill User')+' · Destination · '+(resolutionRecipients(roll,message).find(r=>r.doc.uuid===uuid)?.label??'Target')))
+    form.append(el('small','Mover · '+(mover?.name??roll.identity?.name??'Skill User')+' · Destination · '+(resolutionRecipient(roll,message,uuid,tokenId)?.label??'Target')))
     if(!startZone() || !endZone()){
       const pair=el('div');pair.className='mc-pair';form.append(pair)
       if(!startZone())start=choose(pair,'Your Zone at Use',[['','Choose Zone'],...zones])
@@ -100,7 +100,7 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
     if(movingTo)move=moveTo(startZone(),endZone(),immobile?.value??0)
     if(attempted && result){
       const max=movement(result.degrees,0,0).max
-      const token=tokenFor(state.doc),from=zoneOf(token)
+      const token=tokenId && globalThis.fromUuidSync(tokenId),from=zoneOf(token)
       const choices=from?zones.filter(([z])=>Math.abs(Number(z)-from)<=max&&(!fixed(state.doc)||+z===from))
         :Array.from({length:Math.min(max,4)+1},(_,i)=>[String(i),i+' Zones · At the Table'])
       options(attempted,[['','Choose Destination'],...choices])
@@ -464,7 +464,7 @@ export function resolutionView(message,roll,scope,open){
             else section.append(button('Request GM Resolution',()=>requestResolution(message,recipient)))
             if(!recipient.observed)continue
           }
-          const isAdded=()=>enrolled(uuid)
+          const isAdded=()=>enrolled(uuid) && recipients.some(r=>r.doc.uuid===uuid && r.token===token)
           const id=g.key+'/'+uuid,draft=state.drafts.get(id)??{}
           state.drafts.set(id,draft)
           const key=selectionIds.get(self?roll.roller:token??uuid)
@@ -488,7 +488,7 @@ export function resolutionView(message,roll,scope,open){
           }
           const values=()=>({opposing:reactions.get(key,'opposing'),support:reactions.get(key,'support')})
           const create=(lockedPick,editorId,fields)=>{
-            const editor=proposalForm({lockedPick,roll,effect:g.effect,index:g.index,row:g.node,uuid,draft:fields,scope,open,isAdded,message,values,declared,canResolve,notify})
+            const editor=proposalForm({tokenId:token,lockedPick,roll,effect:g.effect,index:g.index,row:g.node,uuid,draft:fields,scope,open,isAdded,message,values,declared,canResolve,notify})
             section.append(editor.node);g.editors.set(editorId,editor)
           }
           if(!roll.removals || g.effect.action!=='remove'){create(undefined,uuid,draft);continue}
@@ -543,6 +543,19 @@ export function resolutionView(message,roll,scope,open){
     const dialog=sheetDialog('Select Recipients',roll.name)
     dialog.dataset.sceneRecipients=''
     const list=el('div'),edits=new Map()
+    // Preserve the paid declaration and its original range check. Only an
+    // explicit Interpose swap or GM correction can change this checklist.
+    const fixedTargets=declarationLocked(roll)
+    const correction=el('input')
+    correction.type='checkbox'
+    if(fixedTargets && globalThis.game.user.isGM){
+      const label=el('label')
+      label.append(correction,el('span','GM Correction'))
+      correction.onchange=()=>{edits.clear();rendered=undefined;populate()}
+      dialog.append(label)
+    }
+    const frozen=()=>declarationLocked(roll,globalThis.game.user.isGM,correction.checked)
+    let redirect
     list.className='mutts-recipient-list'
     const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,preferSelected)
     let rendered
@@ -557,11 +570,11 @@ export function resolutionView(message,roll,scope,open){
       for(const {doc,label} of rows){
         const line=el('label'),box=el('input')
         box.type='checkbox';box.value=doc.uuid
-        box.disabled=locked(doc.uuid)
-        box.checked=box.disabled || (edits.get(doc.uuid)??enrolled(doc.uuid))
-        box.onchange=()=>edits.set(doc.uuid,box.checked)
+        box.disabled=locked(doc.uuid)||frozen()
+        box.checked=locked(doc.uuid) || (edits.get(doc.uuid)??enrolled(doc.uuid))
+        box.onchange=()=>{if(!frozen())edits.set(doc.uuid,box.checked)}
         line.append(box,el('span',label))
-        if(box.disabled)line.append(el('small','Resolved'))
+        if(locked(doc.uuid))line.append(el('small','Resolved'))
         list.append(line)
         if(doc.uuid===focused && !box.disabled)box.focus()
       }
@@ -570,6 +583,13 @@ export function resolutionView(message,roll,scope,open){
     const apply=button('Apply Selection',async()=>{
       refresh()
       const rows=visibleRows().filter(r=>edits.has(r.doc.uuid) && !locked(r.doc.uuid))
+      if(frozen() && edits.size){
+        const current=visibleRows().filter(r=>enrolled(r.doc.uuid) && !locked(r.doc.uuid))
+        if(!redirect || !(message.isAuthor || globalThis.game.user.isGM) ||
+          rows.length!==edits.size || rows.some(r=>redirect.tokens.get(r.doc.uuid)!==r.token) ||
+          JSON.stringify(current.map(r=>r.token))!==redirect.original)
+          throw new Error('The selection changed. Reopen Edit Targets.')
+      }
       const changes={}
       const shared=message.isAuthor || globalThis.game.user.isGM
       for(const {doc,token} of rows){
@@ -617,6 +637,8 @@ export function resolutionView(message,roll,scope,open){
         }
         section.append(button('Replace in Selection',()=>{
           if(!replacement.value)return
+          edits.clear()
+          redirect={tokens:new Map(available.map(r=>[r.doc.uuid,r.token])),original:JSON.stringify(selected.map(r=>r.token))}
           for(const r of selected)if(original.value==='all' || r.doc.uuid===original.value)edits.set(r.doc.uuid,false)
           edits.set(replacement.value,true)
           rendered=undefined

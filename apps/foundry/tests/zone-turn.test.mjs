@@ -1,9 +1,10 @@
-import { reactionEvent } from '../src/reaction-events.js'
+import { reactionEvent, eligibleEvent } from '../src/reaction-events.js'
 import { selectionId } from '../src/card-history.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { movementTurn } from '../src/zone-controls.js'
 import { activeReview } from '../src/deployment.js'
+import { sampleCoverage } from '../src/zone-preview.js'
 
 test('tracked movement follows the active turn and the Independent’s parent', () => {
   const actor = { uuid: 'Actor.a' },
@@ -53,7 +54,7 @@ test('Reaction Skills resolve visible declarations only when every participant i
   const roll = { ...message, flags }
   assert.deepEqual(await reactionEvent(roll, rows), {
     source: 't1',
-    recipients: ['t2'],
+    recipients: ['copy'],
     label: 'Rowan · Gale → Bog Hound',
   })
   assert.equal(await reactionEvent({ ...roll, visible: false }, rows), undefined)
@@ -65,4 +66,42 @@ test('Reaction Skills resolve visible declarations only when every participant i
     recipients: ['t2'],
     label: 'Bog Hound · Move 3 → 4',
   })
+})
+
+test('Zone Setup marks gaps and names cross-zone overlaps without flagging shared coverage in the same Zone', () => {
+  const map = { x: 10, y: 20, width: 10, height: 10 }
+  const regions = [
+    {name:'West',testPoint:p=>p.x<15},
+    {name:'Bridge',testPoint:p=>p.x>13 && p.x<18},
+    {name:'East',testPoint:()=>true},
+  ]
+  const sample=sampleCoverage(map,regions,['1','2',''],10)
+  assert.equal(sample.gaps,true)
+  assert.deepEqual(sample.overlaps,['West','Bridge'])
+  assert.deepEqual(sample.pins.map(p=>p.value),[1,-1,2,0])
+  assert.deepEqual(sampleCoverage(map,regions,['1','1',''],10).overlaps,[])
+  assert.equal(sampleCoverage(map,regions,['','','3'],10).gaps,false)
+})
+
+test('Reaction Skills · a recorded move is unavailable after this Skill used it or the round changed', async () => {
+  const { coreReference, corePin } = await import('@mutts/core/library/official-rules')
+  const { tagSnapshot } = await import('@mutts/core/library/reference')
+  const def=coreReference.tags.find(t=>t.id==='trigger.on-move')
+  const skill={id:'counter',function:'Reaction',tags:[{label:def.label,category:def.category,variables:[],
+    reference:{...corePin,definitionId:def.id,snapshot:tagSnapshot(def,'MUTTS Core')}}]}
+  const roller={uuid:'Actor.rowan'}
+  const trigger={id:'m',flags:{mutts:{movement:{eventScope:'encounter/2'}}}}
+  const event={source:'Token.a',recipients:['Token.a']}
+  const combat={id:'encounter',started:true,round:2}
+  const messages=[]
+  globalThis.game={combat,messages}
+  try {
+    const allowed=()=>eligibleEvent(trigger,event,roller,skill)
+    assert.equal(allowed(),true)
+    messages.push({flags:{mutts:{rollCard:{roller:roller.uuid,skillId:skill.id,triggerMessage:'m'}}}})
+    assert.equal(allowed(),false)
+    messages.pop()
+    combat.round++
+    assert.equal(allowed(),false)
+  } finally {delete globalThis.game}
 })

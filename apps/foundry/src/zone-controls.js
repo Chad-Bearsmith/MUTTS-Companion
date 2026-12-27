@@ -1,3 +1,4 @@
+import {eventScope} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
 import { el, button, sheetDialog, showDialog, field, promptActions } from './controls.js'
@@ -109,7 +110,7 @@ function movePrompt(t, to, point, choices = combatZones) {
         {
           speaker: globalThis.ChatMessage.getSpeaker({ token: t }),
           content: text.outerHTML,
-          flags: { mutts: { movement: { token: t.uuid, from: p.from, to, end: p.end } } },
+          flags: { mutts: { movement: { eventScope: eventScope(), token: t.uuid, from: p.from, to, end: p.end } } },
         },
         t.hidden ? 'gm' : undefined,
       )

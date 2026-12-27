@@ -4,6 +4,12 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.188] and Foundry 0.15.215
+
+The combat review covers Reaction Skills, Trigger Tags, Restriction Tags, Range Tags and Interacting with Environmental Zones. Both apps match recorded movement and Skill declarations to the effective Trigger Tags, check the initiator and recipient restrictions, and prevent a Skill reacting to itself or twice to the same recorded event. Each declaration has one event identity across its targets and effects. For an unrecorded event, players can explicitly choose participants or resolve at the table. [Automatic] expands a known event to its eligible participants. Range for [Remove] can match any occupied Combat Zone of an Environmental Zone.
+
+Companion offers five full-width destination choices for [Move]. Cancelling the movement prompt leaves the paid use pending. In Foundry, [Move] follows the selected token through resolution, including linked copies. Edit Targets preserves the paid declaration, with separate Interpose and GM Correction controls. MUTTS Zone Setup marks unassigned ground and overlapping Combat Zones on the Scene and lists the affected Regions. The preview samples the map at elevation 0. Actual movement uses the token location and elevation.
+
 ## Companion [v.186] and Foundry 0.15.212
 
 The owner approved one adjacent Combat Zone per regular movement declaration so that players can react between steps (Combat Rules, Movement). Each attempt costs 1 AP, including a step prevented by Immobile. Moving within a Zone is free. A [Move] effect lets the user choose up to Final DoS divided by 25, rounded up, in a single resolution. Preview the resulting Zone and any Immobile reduction before confirming. Environmental Zone membership follows the position and active coverage automatically. The owner retired manual occupancy overrides to avoid stale effects after movement.

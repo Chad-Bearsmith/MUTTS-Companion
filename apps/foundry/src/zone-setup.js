@@ -1,3 +1,4 @@
+import { sampleCoverage } from './zone-preview.js'
 import { combatZones } from '@mutts/core/library/combat-zones'
 import { button, el, choose, promptActions, sheetDialog, showDialog } from './controls.js'
 import { regionZone } from './zone-position.js'
@@ -42,24 +43,33 @@ export function zoneSetup() {
   function review() {
     const messages = []
     if (mode.value === 'existing') {
-      if (assignments.some((a) => !a.value)) messages.push('Unassigned Regions will be ignored.')
-      if (combatZones.some((n) => !assignments.some((a) => Number(a.value) === n)))
-        messages.push('Some Combat Zones have no Region.')
-      let gaps = false,
-        overlap = false
-      for (let i = 0; i < 60; i++)
-        for (let j = 0; j < 60; j++) {
-          const point = { x: r.x + ((i + 0.5) * r.width) / 60, y: r.y + ((j + 0.5) * r.height) / 60, elevation: 0 }
-          const zones = new Set(
-            existing.flatMap((reg, k) =>
-              assignments[k].value && reg.testPoint(point) ? [assignments[k].value] : [],
-            ),
-          )
-          if (!zones.size) gaps = true
-          if (zones.size > 1) overlap = true
-        }
-      if (gaps) messages.push('Gaps detected.')
-      if (overlap) messages.push('Overlapping Combat Zones detected.')
+      const unassigned = existing.filter((_,i) => !assignments[i].value)
+      if (unassigned.length) messages.push('Unassigned Regions — ' + unassigned.map(r=>r.name).join(', ') + '.')
+      const missing = combatZones.filter(n => !assignments.some(a => Number(a.value) === n))
+      if (missing.length) messages.push('No Region for Zone ' + missing.join(', ') + '.')
+      const {size, cells, pins, gaps, overlaps} = sampleCoverage(r, existing, assignments.map(a=>a.value))
+      const map = el('canvas')
+      map.width = map.height = size
+      const context = map.getContext('2d')
+      const color = n => n === 0 ? '#f38383' : n < 0 ? '#ffca64' : colors[n-1]
+      cells.forEach((n,i) => {
+        const x = i % size, y = Math.floor(i / size)
+        const border = x && cells[i-1] !== n || y && cells[i-size] !== n
+        context.fillStyle = color(n) + (border ? 'eb' : n > 0 ? '32' : (x+y)%5 ? '68' : 'c0')
+        context.fillRect(x,y,1,1)
+      })
+      preview.replaceChildren(map)
+      for (const {value,x,y} of pins) {
+        const pin = el('span', value > 0 ? 'Zone ' + value : value ? 'Overlap' : 'Unassigned')
+        pin.prepend(el('i'))
+        pin.firstChild.className = 'fa-solid fa-location-dot'
+        pin.style.setProperty('--pin-color', color(value))
+        pin.style.left = 100*x + '%'
+        pin.style.top = 100*y + '%'
+        preview.append(pin)
+      }
+      if (gaps) messages.push('Unassigned ground is marked in red.')
+      if (overlaps.length) messages.push('Overlap in amber — ' + overlaps.join(', ') + '.')
       messages.push('Sampled at elevation 0. Ambiguous drops ask for a Zone.')
     } else if (existing.length)
       messages.push('Existing Regions will be unassigned. Their shapes and behaviors are preserved.')
@@ -68,13 +78,13 @@ export function zoneSetup() {
   function render() {
     fields.replaceChildren()
     preview.replaceChildren()
-    preview.hidden = mode.value === 'existing'
-    if (preview.hidden) {
+    if (mode.value === 'existing') {
       assignments = existing.map((reg) => {
         const field = choose(fields, reg.name, [
           ['', 'Unassigned'],
           ...combatZones.map((n) => [String(n), 'Zone ' + n]),
         ])
+        field.parentElement.style.borderLeft = '4px solid ' + (reg.color?.toString() ?? '#888')
         field.value = String(regionZone(reg) || '')
         field.onchange = review
         return field
@@ -115,7 +125,7 @@ export function zoneSetup() {
   dialog.append(
     promptActions(
       dialog,
-      button('Save', async () => {
+      button('Save Setup', async () => {
         if (!game.user.isGM || scene !== canvas.scene || existing.length !== scene.regions.size)
           throw new Error('Scene changed. Reopen Zone Setup.')
         const ops = existing.flatMap((reg, i) => {

@@ -573,7 +573,11 @@ export function registerCards() {
               if(!mover?.isOwner)throw new Error('A GM or owner of the mover must confirm movement.')
               const group=groupsOf(currentScope(mover).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
               const reduction=prevented?conditionReduction(mover,group,prevented,true):{changes:{},operations:[]}
-              if(!to&&moved&&end)relocate(mover,end,reduction.changes,reduction.operations,undefined,globalThis.fromUuidSync(review.move.token))
+              if(!to&&moved&&end){
+                const token=globalThis.fromUuidSync(review.move.token)
+                if(!token)throw new Error('Movement target unavailable. Review the recipient.')
+                relocate(mover,end,reduction.changes,reduction.operations,undefined,token)
+              }
               if(doc!==mover){
                 reduction.operations.push(documentUpdate(mover,reduction.changes))
                 reduction.changes={}

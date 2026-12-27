@@ -267,3 +267,9 @@ dialog.mutts-prompt.mutts-zone-setup{width:340px;margin:0;position:fixed;inset:1
 .mutts-turn-prompts .mutts-adjustments{grid-column:1/-1}
 .mutts-turn-prompts .mutts-turn-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .mutts-turn-prompts .mutts-turn-footer button{width:auto;margin-left:auto}
+.mutts-map-preview>canvas{width:100%;height:100%;image-rendering:pixelated}
+.mutts-map-preview>span{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;white-space:nowrap;background:#201e1ef2;color:#fff;border-radius:5px;border:1px solid var(--pin-color);font:bold 13px sans-serif;box-shadow:0 1px 5px #0008}
+.mutts-map-preview>span i{color:var(--pin-color);margin-right:5px}
+.mutts-zone-setup label{padding-left:6px}
+.mutts-zone-setup small{display:block;line-height:1.45;margin-block:8px}
+dialog.mutts-prompt.mutts-zone-setup::backdrop{background:#1f1a1728}

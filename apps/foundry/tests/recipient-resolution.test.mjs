@@ -5,6 +5,8 @@ import { recipientAdjustments } from '../src/incoming-degrees.js'
 import { catalog } from '../src/exchange.ts'
 import { groupsOf } from '../src/effect-panel.js'
 import { finalDegrees } from '../src/final-degrees.ts'
+import { declarationLocked, resolutionRecipient } from '../src/recipient-request.js'
+import { zoneOf, tokenMoves } from '../src/zone-position.js'
 
 test('visible scene tokens resolve to unique linked Actors, separate synthetic Actors and placed Independent Items',()=>{
   const doc=uuid=>({uuid,visible:true})
@@ -87,4 +89,35 @@ test('Targeting · a native declaration on the second linked token keeps its tok
   assert.equal(row.token,b.uuid)
   assert.deepEqual(row.aliasTokens,[a.uuid])
   assert.equal(rollRecipients(roll,board,true,()=>actor).length,1)
+})
+
+test('Edit Targets preserves declarations except for explicit GM corrections and table play',()=>{
+  const paid={declaredTargets:['hidden']}
+  assert.equal(declarationLocked(paid,false,false),true)
+  assert.equal(declarationLocked(paid,false,true),true)
+  assert.equal(declarationLocked(paid,true,false),true)
+  assert.equal(declarationLocked(paid,true,true),false)
+  assert.equal(declarationLocked({declaredTargets:[]},false,false),false)
+})
+
+test('Move resolves the exact linked token and never substitutes its sibling when deleted',()=>{
+  const actor={uuid:'Actor.hound',isOwner:true}
+  const scene={tokens:[]}
+  const token=(id,zone)=>({id,uuid:'Scene.s.Token.'+id,actor,actorLink:true,actorId:'hound',parent:scene,
+    name:id,getFlag:()=>null,flags:{mutts:{zone}}})
+  const a=token('Hound',4), b=token('Copy',1)
+  scene.tokens.push(a,b)
+  globalThis.canvas={scene}
+  globalThis.game={user:{isGM:true}}
+  try{
+    const find=()=>resolutionRecipient({fn:'Action'},{getFlag:()=>null},actor.uuid,b.uuid)
+    const mover=scene.tokens.find(t=>t.uuid===find().token)
+    assert.equal(zoneOf(mover),1)
+    assert.deepEqual(tokenMoves(mover,3).updates,[{_id:'Copy','flags.mutts.zone':3}])
+    scene.tokens.pop()
+    assert.equal(find(),undefined)
+  }finally{
+    delete globalThis.canvas
+    delete globalThis.game
+  }
 })
