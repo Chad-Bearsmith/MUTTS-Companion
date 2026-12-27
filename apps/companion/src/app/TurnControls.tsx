@@ -5,6 +5,7 @@ import { initiativeRows, type OrderActor, type OrderCommand } from '../shared/mo
 import { ActionButton } from './ActionButton'
 import { InitiativeForm } from './InitiativeForm'
 import { SheetDialog } from './SheetDialog'
+import { arrivalFor } from '../shared/turn-review'
 import { TurnReview, type Edit } from './TurnReview'
 import type { TaskCommand, Advance } from '../shared/turn-review'
 
@@ -24,6 +25,7 @@ export function TurnControls({
   send?: (command: OrderCommand | Advance | TaskCommand) => Promise<void>
 }) {
   const current = actors.find((a) => a.id === turn)
+  const arriving = arrivalFor({actors,round,turn})
   const [prompt, open] = useState<'start' | 'edit'>()
   const [dismissed, dismiss] = useState('')
   const arrivals = current ? initiativeRows(actors, 'arrivals') : []
@@ -49,13 +51,13 @@ export function TurnControls({
           <small>
             Round {round} · {round === 1 ? 'Deployment' : round === 2 ? 'Surprise' : 'Normal Round'}
           </small>
-          <h3>{current ? current.name + '’s Turn' : round === 1 ? 'Ready for Deployment' : 'Ready for Combat'}</h3>
+          <h3>{arriving && !pending ? arriving.name + ' · Deployment' : current ? current.name + '’s Turn' : round === 1 ? 'Ready for Deployment' : 'Ready for Combat'}</h3>
         </div>
         {current && !pending && !mode ? (
           <TurnReview
-            key={round + '/' + current.id}
+            key={round + '/' + current.id + '/' + (arriving?.id ?? '')}
             room={{ actors, round, turn }}
-            actor={current}
+            actor={arriving ?? current}
             advance={send}
             busy={busy}
             edit={edit}

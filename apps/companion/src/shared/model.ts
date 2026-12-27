@@ -1,6 +1,6 @@
 import {place} from './movement.ts'
-import {eligibility} from './targets.ts'
-import {allies,begin,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
+import {eligibility,reactionEvents} from './targets.ts'
+import {allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -68,7 +68,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; triggerId?:string; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;useId?:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; useId?:string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -136,6 +136,9 @@ function participants(room: Order) {
 }
 export function successor(room: Order) {
   const list = participants(room)
+  // An Initiative edit may move an undeployed participant ahead of the current turn.
+  if (room.round === 1)
+    return list.find(a => a.id !== room.turn && !a.play?.root.recoveryLocked && !a.review?.children)?.id ?? null
   const index = list.findIndex((actor) => actor.id === room.turn)
   return list.slice(index + 1).find((actor) => !actor.play?.root.recoveryLocked)?.id ?? null
 }
@@ -170,6 +173,7 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     'Set Initiative for the new combatants.',
   )
   check(cmd.fulfilled===undefined||Array.isArray(cmd.fulfilled)&&cmd.fulfilled.every(s=>typeof s==='string'),'Review the Compel choices.')
+  check(!arrivalFor(room),'Confirm Deployment for new combatants first.')
   const next=successor(room)
   if(room.round===1){
     check(current.review?.children,'Confirm Deployment before ending this turn.')
@@ -212,6 +216,7 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
   for (const { actor, entry, next } of edits) {
     const { initiative, tie, surprise } = entry
     if (
+      !(mode === 'start' && actor.position && !actor.review?.children) &&
       !entry.roll &&
       !actor.pendingInitiative &&
       actor.initiative === initiative &&
@@ -220,6 +225,9 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     )
       continue
     const revision = actor.revision
+    // A position saved by an older pre-combat dropdown is not a declaration.
+    if (mode === 'start' && !actor.review?.children) delete actor.position
+    if (mode !== 'start' && actor.pendingInitiative) actor.review = {...actor.review, arriving:true}
     Object.assign(actor, {
       play: next.play,
       initiative,
@@ -278,19 +286,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     check(gm,'Only the GM can manage Environmental Zones.')
     storeZone(room,cmd.zone)
   }else if(cmd.type==='position'){
-    const actor=room.actors.find(a=>a.id===cmd.id)
-    check(actor&&(gm||room.owners[cmd.id]===key),'You can move only your own participant.')
-    check(!room.turn,'Use the movement prompt during combat.')
-    check(cmd.position===null||Number.isInteger(cmd.position)&&cmd.position>=1&&cmd.position<=5,'Choose a Combat Zone.')
-    const revision=actor.revision
-    if(!actor.position && cmd.position && actor.sheet && activationGroups(actor.sheet,resolveCorePlay(actor.play??emptyPlay(),actor.sheet)).length){
-      const declaration=cmd.declaration
-      check(declaration && cmd.revision===actor.revision,'Review the deployment declaration again.')
-      update(actor,p=>activate(actor.sheet!,p,undefined,{...declaration,skill:undefined}))
-    }
-    if(cmd.position===null)delete actor.position
-    else actor.position=cmd.position
-    actor.revision=revision+1
+    throw new Error('Choose a Combat Zone during Deployment.')
   }else if (cmd.type === 'add') {
     const record = cmd.sheet
     check(isId(record?.id) && typeof record.name === 'string' && record.name.trim() && record.name.length <= 300 &&
@@ -376,7 +372,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise),'Review the declared timing.')
         if(paid.combat.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:'')).problem(cmd.targets)
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors))
@@ -389,7 +385,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise)),'No pending delay.')
         if(paid.removal.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:'')).problem(cmd.targets)
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
@@ -434,16 +430,19 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       }
       const skill=prepared?.skill??printed
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
+        const triggerId=cmd.type==='combat-pay'?cmd.triggerId:undefined
+        const trigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round).find(e=>e.id===triggerId)?.trigger:undefined
+        check(!triggerId||trigger,'Review the trigger event.')
         const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
         if(!(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
-          const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment').problem(cmd.targets)
+          const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
-          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll))
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')

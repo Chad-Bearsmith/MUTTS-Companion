@@ -1,3 +1,4 @@
+import {TargetPicker} from './TargetPicker'
 import { useContext, useState } from 'react'
 import { SharedCombat } from '../shared/context'
 import { editEntity, type PaidSkillUse, type PlayState } from '@mutts/core/domain/play'
@@ -51,20 +52,22 @@ export function RemoveEffect({
   const ids=[...new Set(rule.pending?.map(p=>p.target)??rule.targets)]
   const active=expanded===''?'':expanded&&ids.includes(expanded)?expanded:ids[0]
   const multi=ids.length>1||!!rule.history.length
-  const [targets, setTargets] = useState<string[]>(use.range === 'self' ? [self] : [])
+  const [selection, setTargets] = useState<string[]>(use.range === 'self' ? [self] : [])
   const [picks, setPicks] = useState<Picks>([])
 
   const actors = people.map((p) => p.sheet)
   const delay = rule.delay
+  const targets = rules.automatic && delay?.deferred ? rules.expand([]) : selection
   const [choosing, setChoosing] = useState(false)
-  const options = [
+  const rows = [
     ...people.filter((r) =>
-      use.range === 'self' ? r.key === self : use.range !== 'others' || r.key !== self,
+      use.range !== 'self' || r.key === self,
     ),
     ...zones
       .filter((z) => z.active && z.interactible && use.range !== 'self')
       .map((z) => ({ name: z.name, key: z.id })),
-  ].filter((r) => delay?.deferred?!rules.reasons.get(r.key):!rule.targets.length || rule.targets.includes(r.key))
+  ]
+  const options = rows.filter(r=>!rule.targets.length || rule.targets.includes(r.key))
   if (delay) {
     const release = () =>
       void commit(async () => {
@@ -90,43 +93,8 @@ export function RemoveEffect({
         <small>{delay.when}</small>
         {delay.deferred && !choosing ? <small>Choose targets and conditions on resolution.</small> : delay.deferred ? (
           <>
-            {delay.limit === 1 ? (
-              <label>
-                Target
-                <select
-                  aria-label="Target"
-                  value={targets[0] ?? ''}
-                  disabled={use.range === 'self'}
-                  onChange={(e) => {
-                    setPicks([])
-                    setTargets(e.target.value ? [e.target.value] : [])
-                  }}
-                >
-                  <option value="">Choose Target</option>
-                  {options.map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              options.map((o) => (
-                <div className="combat-target-row" key={o.key}>
-                  <input
-                    type="checkbox"
-                    aria-label={o.name}
-                    checked={targets.includes(o.key)}
-                    disabled={!targets.includes(o.key) && !!rules.problem(rules.toggle(targets,o.key))}
-                    onChange={() => {
-                      setTargets(rules.toggle(targets,o.key))
-                      setPicks(picks.filter((p) => p.target !== o.key))
-                    }}
-                  />
-                  <span>{o.name}</span>
-                </div>
-              ))
-            )}
+            {use.range!=='self'&&<TargetPicker caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
+              change={ids=>{setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
             <RemovalChoices
               rule={{ ...rule, targets }}
               mode={delay.mode}

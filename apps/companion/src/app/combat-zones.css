@@ -200,9 +200,6 @@
 .pick .zo-empty {
   color: var(--accent);
 }
-.combat-position.new-zone:after {
-  display: none;
-}
 .combat-position .zo-place {
   display: grid;
   grid-template-columns: 1fr 17px 1fr;

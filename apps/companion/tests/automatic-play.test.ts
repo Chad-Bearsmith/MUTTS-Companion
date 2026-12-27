@@ -387,7 +387,7 @@ test('Hosted transfer · recipient consent, stale and replay protection, and pri
     applyCommand(room,key,{type:'add',sheet:{id:crypto.randomUUID(),name:key,sheet,play,revision:1,createdAt:'',updatedAt:''},quantity:1,initiative:1})
   }
   const [a,b]=room.actors
-  for(const row of room.actors)applyCommand(room,'gm',{type:'position',id:row.id,position:2})
+  for(const row of room.actors)row.position=2
   assert.deepEqual(Object.keys(publicView(room,'b').sources!),[b.id])
   const request={type:'transfer' as const,id:a.id,to:b.id,skill:root.id,recipientPays:true,keep:true}
   applyCommand(room,'a',request)
@@ -395,10 +395,10 @@ test('Hosted transfer · recipient consent, stale and replay protection, and pri
   assert.equal(a.sheet?.skills.length,1)
   const accept={type:'answer-transfer' as const,ticket:room.transfers![0].ticket,answer:'accept' as const}
   assert.throws(()=>applyCommand(room,'a',accept),/appropriate owner/)
-  applyCommand(room,'b',{type:'position',id:b.id,position:4})
+  b.position=4;b.revision++
   assert.throws(()=>applyCommand(room,'b',accept),/changed/)
   applyCommand(room,'a',{...accept,answer:'withdraw'})
-  applyCommand(room,'b',{type:'position',id:b.id,position:2})
+  b.position=2;b.revision++
   applyCommand(room,'a',request)
   accept.ticket=room.transfers!.at(-1)!.ticket
   applyCommand(room,'b',accept)

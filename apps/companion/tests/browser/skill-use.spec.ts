@@ -274,6 +274,8 @@ test('the same Skill can reopen either paid use while Cooldown and Charges still
   await expect(page.locator('.roll-receipt')).toContainText('68 DoS')
   await expect(button('No Effect')).toHaveCount(0)
   await button('Confirm').click()
+  // Reload only after the asynchronous IndexedDB transaction has committed.
+  await expect(trigger).toHaveAccessibleName(/1 pending use.*Charges depleted/)
   await page.reload()
   await expect(trigger).toHaveAccessibleName(/1 pending use.*Charges depleted/)
   await expect(ap).toHaveValue('1')

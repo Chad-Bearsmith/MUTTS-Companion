@@ -1,6 +1,4 @@
 import {ZoneButton,type ZoneProps} from './CombatZones'
-import { activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
-import { activationDialog } from '../activation-dialog'
 import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
 import { occupied, type EnvironmentalZone } from '../library/environment'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -17,20 +15,12 @@ import { PlayNumber, stepValue } from './PlayNumber'
 export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone, tracked}: {
   row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
   tracked?:ZoneProps
-  zone?: { zones: EnvironmentalZone[]; position?: number; move?: (position?: number, declaration?: ActivationChoice) => Promise<void> }
+  zone?: { zones: EnvironmentalZone[]; position?: number }
   initiative?: {value: number|null; stamina: number}; current?: boolean
 }) {
   const sheet = row.sheet!
   const play = resolveCorePlay(row.play ?? emptyPlay(), sheet)
   const { root } = play
-  function move(position?: number) {
-    if (!zone?.move) return
-    const submit = zone.move
-    const groups = activationGroups(sheet, play)
-    if (!zone.position && position && groups.length) {
-      activationDialog({ name: row.name, groups, play, submit: choice => submit(position,choice) })
-    } else void submit(position).catch(() => {})
-  }
   const thresholds = combatThresholds(sheet, root)
   function adjust(key: 'damage' | 'ap', value: (current: number) => number) {
     void change?.(play => ({ ...play, root: { ...play.root, [key]: key === 'ap' && play.root.defeated ? 0 : value(play.root[key] ?? 0) } })).catch(() => {})
@@ -56,12 +46,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
         onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small role="note" aria-label={'Defeat Threshold ' + (thresholds.defeat ?? '—')}><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
       <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || busy || !change} onChange={n => adjust('ap', () => n)}
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
-      {tracked ? <ZoneButton {...tracked}/> : zone && <label className="combat-position">Zone
-        <select aria-label={'Zone for ' + row.name} value={zone.position ?? ''} disabled={busy || !zone.move}
-          onChange={event => move(Number(event.target.value) || undefined)}>
-          <option value="">—</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}
-        </select>
-      </label>}
+      {tracked && tracked.actor.position && <ZoneButton {...tracked}/>}
     </div>
     {environmental&&<small className="zone-effects">{environmental}</small>}
   </article>

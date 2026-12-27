@@ -1,9 +1,9 @@
+import {initiative,deploy} from './deploy'
 import { classifyTextFiles } from './sheet-actions'
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const link = (p: Page, name: string) => p.getByRole('link', { name, exact: true })
-const zone = (p: Page, name: string) => p.getByLabel('Zone for ' + name, { exact: true })
 async function seed(p: Page, names: string[]) {
   await p.goto('/')
   await expect(p.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
@@ -34,8 +34,7 @@ async function seed(p: Page, names: string[]) {
 async function add(p: Page, name: string) {
   await button(p, 'Add Characters').click()
   await button(p, 'Add to Combat').click()
-  await zone(p, name).selectOption('2')
-  await expect(zone(p, name)).toHaveValue('2')
+  await expect(p.getByRole('article',{name,exact:true})).toBeVisible()
 }
 async function start(p: Page) {
   await p.getByRole('article', { name: 'Mara', exact: true }).getByRole('link').click()
@@ -57,6 +56,10 @@ test('Transferable · offline local combat can also move both library Skills wit
   await context.setOffline(true)
   await add(page, 'Mara')
   await add(page, 'Rowan')
+  await initiative(page,['Mara','Rowan'])
+  await deploy(page)
+  await button(page,'End Turn').click()
+  await deploy(page)
   await start(page)
   await button(page, 'Confirm Transfer').click()
   await expect(page.getByRole('dialog')).toContainText('Transferred to Rowan')
@@ -96,8 +99,12 @@ test('Transferable · two seats decline then approve, each consenting to update 
   await button(player, 'Join').click()
   await player.locator('.shared-tracker .tracker-header button').click()
   await button(player, 'Join Encounter').click()
-  await zone(player, 'Mara').selectOption('2')
-  await expect(zone(host, 'Mara')).toHaveValue('2')
+  await expect(host.getByRole('article',{name:'Mara'})).toBeVisible()
+  await initiative(host,['Rowan','Mara'])
+  await deploy(host)
+  await button(host,'End Turn').click()
+  await deploy(player)
+  await expect(button(host,'Move Mara')).toHaveText('2')
   await start(player)
   await button(player, 'Request Transfer').click()
   await button(host, 'Decline').click()

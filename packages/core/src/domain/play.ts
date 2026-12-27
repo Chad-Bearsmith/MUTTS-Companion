@@ -87,6 +87,8 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  declared?:string[]
+  reactionTrigger?: { source:string; recipients:string[] }
   deferredTags?:import('./sheet.ts').ManualTag[]
   // id remains the portable Skill id. Legacy records had one use per Skill.
   useId?: string

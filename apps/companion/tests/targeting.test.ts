@@ -36,3 +36,17 @@ test('Multiple Targets · zones, subsets, all occupants, optional self and Autom
   assert.deepEqual(rules(blast, tag('restriction.self-destructive')).expand(['friend']), ['friend', 'me'])
   assert.equal(rules(tag('restriction.automatic')).expand([]).length, 4)
 })
+
+test('Reactions use the recorded source and recipients unless Dynamic or Target Self applies', () => {
+  const trigger = { source: 'near', recipients: ['friend'] }
+  function reaction(...tags: Skill['tags']) {
+    return targeting({ function: 'Reaction', tags } as Skill, source, rows, false, trigger)
+  }
+  assert.equal(reaction().problem(['far']), 'Outside Trigger')
+  assert.equal(reaction(tag('restriction.source-only')).problem(['friend']), 'Outside Trigger')
+  assert.equal(reaction(tag('restriction.source-only')).problem(['near']), '')
+  assert.equal(reaction(tag('restriction.recipient-only')).problem(['near']), 'Outside Trigger')
+  assert.equal(reaction(tag('restriction.recipient-only')).problem(['friend']), '')
+  assert.equal(reaction(tag('unique.dynamic')).problem(['far']), '')
+  assert.equal(reaction(tag('unique.target-self')).problem(['me']), '')
+})

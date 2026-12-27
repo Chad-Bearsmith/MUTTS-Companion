@@ -42,15 +42,9 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   const ada = page.getByRole('article', { name: 'Ada', exact: true })
   await expect(ada.getByLabel('Damage Value', {exact:true})).toHaveValue('17')
   await expect(ada.getByLabel('Action Points', {exact:true})).toHaveValue('3')
-  const zone = ada.getByLabel('Zone for Ada')
-  await zone.selectOption('3')
-  await expect(zone).toHaveValue('3')
-  for (const width of [320, 1024]) {
-    await page.setViewportSize({ width, height: 820 })
-    await expect(zone).toHaveCSS('text-align-last', 'center')
-    await expect(zone).toHaveCSS('appearance', 'none')
-    await ada.screenshot({ path: test.info().outputPath('zone-' + width + '.png') })
-  }
+  await expect(ada.locator('.combat-position')).toHaveCount(0)
+  await expect(button('Combat Sides')).toBeVisible()
+  await expect(page.locator('.zo-grid')).toHaveCount(0)
   await button('Add Characters').click()
   await expect(picker.locator('option')).toHaveText(['Zed'])
   await button('Add to Combat').click()
@@ -64,6 +58,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await button('Confirm & Start Combat').click()
   for(let i=0;i<3;i++){await button('Confirm Deployment').click();await button('End Turn').click()}
   await expect(page.locator('.shared-turn')).toContainText('Round 3 · Normal Round')
+  await expect(ada.locator('.zo-place')).toBeVisible()
   await page.goto(library)
   await expect(link('← Combat Tracker')).toBeVisible()
   await expect(damage).toHaveValue('17')

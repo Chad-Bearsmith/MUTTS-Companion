@@ -9,7 +9,7 @@ import {cleanupParticipants} from '../storage/combat'
 import { AddParticipants } from './AddParticipants'
 import { saveTransfer } from '../storage/transfer'
 import {ZoneList,ZoneSheet,zoneLibraryHref,type ZoneAction} from './EnvironmentalZones'
-import {listZones,saveZone,positionParticipant} from '../storage/environment'
+import {listZones,saveZone} from '../storage/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CombatRow } from './CombatRow'
 import type { TrackerPanel } from './SharedTracker'
@@ -143,7 +143,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
         {!!rows.length&&<TurnControls areas={zones} round={round} turn={turn} actors={actors} busy={busy} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {(sorted?ordered({actors}):actors).map(row => <CombatRow tracked={turn?{actor:actors.find(a=>a.id===row.id)!,turn,round,busy,send:advance,areas:zones}:undefined} current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {(sorted?ordered({actors}):actors).map(row => <CombatRow tracked={turn?{actor:actors.find(a=>a.id===row.id)!,turn,round,busy,send:advance,areas:zones}:undefined} current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:turn?row.position:undefined}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {

@@ -1,3 +1,5 @@
+import {Destinations,ZoneChange} from './CombatZones'
+import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
 import { RecipientAdjustments, adjustedDos, valueFor } from './RecipientAdjustments'
 import { useState } from 'react'
@@ -7,7 +9,7 @@ import { previewUse, outputName } from '../library/fdos'
 import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
-  paid,
+  paid, areas,
   drafts,
   setDrafts,
   candidates,
@@ -17,6 +19,7 @@ export function ResolveAttack({
 }: {
   drafts: Record<string, string>
   setDrafts: (drafts: Record<string, string>) => void
+  areas: EnvironmentalZone[]
   paid: PaidSkillUse
   candidates: Recipient[]
   self: string
@@ -98,12 +101,15 @@ export function ResolveAttack({
             </label>
           )}
           <RecipientAdjustments {...shared} only={multi ? key : undefined} />
-          {use.movement&&preview&&<div className="fdos-outcome">
-            <strong>Move · {preview.allowance} FDoS</strong>
-            <div className="condition-actions"><button type="button" aria-pressed={!moving} onClick={()=>setMoves({...moves,[key]:0})}>Stay</button>
-            {preview.destinations.map(d=><button type="button" key={d.to} aria-pressed={moving===d} onClick={()=>setMoves({...moves,[key]:d.to})}>Zone {d.to}</button>)}</div>
-            {moving&&<small>Zone {moving.from} → {moving.end} · Immobile −{moving.prevented}</small>}
-            {!results.length&&<button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm</button>}
+          {use.movement&&preview&&<div className="fdos-outcome zo-content">
+            <div className="zo-line"><strong>{preview.allowance} Final DoS</strong><small>Up to {Math.ceil(preview.allowance/25)} {Math.ceil(preview.allowance/25)===1?'Zone':'Zones'}</small></div>
+            {preview.from ? <>
+              <Destinations from={preview.from} to={moving?.to??preview.from}
+                legal={n=>n===preview.from||preview.destinations.some(d=>d.to===n)}
+                choose={to=>setMoves({...moves,[key]:to})}/>
+              <ZoneChange from={preview.from} areas={areas} plan={moving??{end:preview.from,prevented:0}}/>
+            </>:<small>Position unknown · Resolve movement at the table.</small>}
+            {!results.length&&<button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>}
           </div>}
           {results.length > 0 && (
             <div className="fdos-outcomes" aria-live="polite">

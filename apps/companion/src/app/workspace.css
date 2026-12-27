@@ -325,9 +325,10 @@ button:disabled {cursor:default;opacity:.56}
 .combat-row-actions {display:flex;flex:none;align-items:center;gap:.35rem}
 .combat-row small,.combat-status {color:var(--muted);font-size:.8rem}
 .combat-resources {display:grid;grid-template-columns:repeat(2,minmax(0,10rem)) minmax(3rem,4.5rem);align-items:start;gap:.5rem}
+.combat-resources:not(:has(.combat-position)) {grid-template-columns:repeat(2,minmax(0,10rem))}
 .combat-resources > * {min-width:0}
 .combat-resources .play-stepper {grid-template-columns:var(--step-width,2.5rem) minmax(0,1fr) var(--step-width,2.5rem);gap:2px}
-.combat-resources .play-stepper :is(input,button),.combat-position select {width:100%;min-width:0;height:44px;padding-inline:0}
+.combat-resources .play-stepper :is(input,button) {width:100%;min-width:0;height:44px;padding-inline:0}
 .combat-position {display:grid;gap:.3rem}
 .combat-position,.combat-resources .number-heading {line-height:1.25;font-weight:600}
 .combat-resources .number-heading {display:block;margin:0 0 .3rem}

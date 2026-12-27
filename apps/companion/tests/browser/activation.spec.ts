@@ -1,3 +1,4 @@
+import {initiative} from './deploy'
 import { test, expect } from '@playwright/test'
 import { createBackup } from '@mutts/core/domain/backup'
 import { example } from '../activation-fixture'
@@ -42,14 +43,13 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
   await link('Combat Tracker').click()
   await button('Add Characters').click()
   await button('Add to Combat').click()
-  const zone=page.getByLabel('Zone for Mara')
-  await zone.selectOption('2')
+  await initiative(page,['Mara'])
+  await page.getByRole('combobox',{name:'Combat Zone',exact:true}).selectOption('2')
   await dialog.getByRole('checkbox').first().check()
   await button('Confirm Deployment').click()
-  await expect(zone).toHaveValue('2')
-  await zone.selectOption('3')
-  await expect(zone).toHaveValue('3')
-  await link('Mara').click()
+  await expect(button('Move Mara')).toHaveText('2')
+  await expect(button('Move Mara')).toBeDisabled()
+  await page.getByRole('article',{name:'Mara',exact:true}).getByRole('link').click()
   await expect(page.getByRole('button',{name:/Boons · Battle Trance/})).toContainText('0/2')
   await expect(page.getByRole('button',{name:/Boons · Ember Ward/})).toContainText('1/2')
 })

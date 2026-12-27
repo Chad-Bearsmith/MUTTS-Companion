@@ -77,8 +77,10 @@ test('hosted combat validates ownership, revision, deployment and direct play ed
   applyCommand(room,'seat',cmd)
   assert.equal(actor.play.root.ap,1)
   assert.throws(()=>applyCommand(room,'seat',cmd))
-  applyCommand(room,'gm',{type:'position',id,position:2,revision:actor.revision,declaration:{pool:'parent',selected:[free.boons[1].id]}})
-  applyCommand(room,'seat',{type:'position',id,position:3})
+  assert.throws(()=>applyCommand(room,'gm',{type:'position',id,position:2}),/Deployment/)
+  room.turn=id
+  applyCommand(room,'seat',{type:'turn-task',action:'deploy',round:1,id,revision:actor.revision,
+    placement:{zone:2,children:{}},choice:{pool:'parent',selected:[free.boons[1].id]}})
   assert.deepEqual(actor.play.root.effects.filter(e=>e.active).map(e=>e.id),[free.boons[1].id])
   assert.equal(actor.play.root.ap,1)
 })

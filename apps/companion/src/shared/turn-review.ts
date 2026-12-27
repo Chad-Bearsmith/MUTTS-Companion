@@ -21,6 +21,8 @@ import type { OrderActor, Order } from './model.ts'
 
 // Encounter-only state. Never attach turn receipts or placements to a library sheet.
 export type Review = {
+  arriving?: boolean
+  lastMove?: {round:number; owner?:string; revision:number}
   side?: 'Character'|'Enemy'
   children?: Placement['children']
   closing?: boolean
@@ -41,6 +43,12 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
 export type Advance = { type: 'advance'; fulfilled?: string[] }
 export function allies(a: OrderActor, b: OrderActor) {
   return side(a)===side(b)
+}
+// Resolve late participants one at a time without replacing the current turn.
+export function arrivalFor(room:Order) {
+  if (!room.turn) return
+  return room.actors.find(a=>!a.pendingInitiative && !a.play?.root.recoveryLocked &&
+    (a.review?.arriving || (room.round>1 && !a.position && !a.review?.children)))
 }
 export function planFor(room: Order, a: OrderActor) {
   const occupied = room.actors
@@ -279,14 +287,17 @@ export function complete(room: Order, cmd: TaskCommand) {
       throw new Error('This Skill is no longer pending.')
     return save(a, (p) => p, { ...a.review, passed: [...(a.review?.passed ?? []), cmd.key] })
   }
-  if (a !== current) throw new Error('Review the active combatant.')
+  const arrival=arrivalFor(room)
+  const expected = cmd.action === 'deploy' ? arrival ?? current : current
+  if (a !== expected) throw new Error('Review the active combatant.')
   if(cmd.action==='move'||cmd.action==='summon'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
     const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
+    if(cmd.action==='move')a.review={...a.review,lastMove:{round:room.round,owner:cmd.owner,revision:a.revision}}
     return save(a,()=>next)
   }
   if (cmd.action === 'deploy') {
-    if (room.round !== 1 || a.review?.children) throw new Error('Deployment is already complete.')
+    if ((room.round !== 1 && arrival!==a) || a.review?.children) throw new Error('Deployment is already complete.')
     const plan = planFor(room, a),
       children = checkPlacement(plan, cmd.placement)
     save(
@@ -299,7 +310,7 @@ export function complete(room: Order, cmd: TaskCommand) {
           if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
         return next
       },
-      { ...a.review,children },
+      { ...a.review,arriving:undefined,children },
     )
     a.position = cmd.placement.zone
     return

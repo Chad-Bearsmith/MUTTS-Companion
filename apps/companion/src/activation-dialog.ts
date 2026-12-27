@@ -15,16 +15,17 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement
 
 export type ActivationReceipt = { title: string; changes: string[]; payment: string }
 
-export function activationDialog({ name, groups, play, owner, skill, toggle, submit, createDialog, plan }: {
+export function activationDialog({ name, groups, play, owner, skill, toggle, submit, createDialog, plan,round=1 }: {
   name: string; groups: ActivationGroup[]; play: PlayState; owner?: IndependentSkill; skill?: string; toggle?: string
   submit: (choice: ActivationChoice, receipt: ActivationReceipt,placement?:Placement) => Promise<void>
+  round?:number
   plan?:Deployment
   createDialog?: (title: string, context: string) => HTMLDialogElement
 }) {
   const group = groups.find(g => g.skill.id === skill)
   if ((!plan && !groups.length) || (skill !== undefined && !group)) return
   const title = plan?'Deployment':group?.skill.name ?? 'Declare Active Boons'
-  const context = plan?name+' · Round 1':name + (group ? ' · Activated' : ' · Deployment')
+  const context = plan?name+' · Round '+round:name + (group ? ' · Activated' : ' · Deployment')
   const dialog = createDialog?.(title,context) ?? document.createElement('dialog')
   dialog.classList.add('boon-prompt')
   dialog.setAttribute('aria-label', title)

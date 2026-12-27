@@ -90,7 +90,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const [override, ask] = useState('')
   const [review, inspect] = useState(false)
   const closing = round === 1 && actor.review?.closing
-  const deploy = round === 1 && !actor.review?.children
+  const deploy = !actor.review?.children && (round === 1 || !actor.position || !!actor.review?.arriving)
   const play = actor.play!,
     sheet = actor.sheet!
   const owned = (a: OrderActor) => !shared || shared.view.owned.includes(a.id)
@@ -109,7 +109,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
       name: actor.name,
       groups: activationGroups(sheet, play),
       play,
-      plan: planFor(room, actor),
+      round,plan: planFor(room, actor),
       submit: async (choice, _receipt, placement) =>
         latest.current({ ...command(actor), action: 'deploy', placement: placement!, choice }),
     })
@@ -130,7 +130,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const first = ordered(room).find(
     (a) => !a.pendingInitiative && (round !== 2 || a.surprise) && !a.play?.root.recoveryLocked,
   )
-  const unlocked = round > 1 && !play.root.recoveryLocked
+  const unlocked = !deploy && round > 1 && !play.root.recoveryLocked
   const { rolls, effects, delayed } = unlocked ? startTasks(actor) : { rolls: [], effects: [], delayed: [] }
   const early = unlocked ? due(actor, round, 'start', actor === first) : []
   const late = unlocked ? due(actor, round, 'end', !next) : []

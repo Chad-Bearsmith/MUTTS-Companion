@@ -1,3 +1,4 @@
+import {initiative,deploy} from './deploy'
 import { classifyTextFiles, openTextFiles } from './sheet-actions'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -340,15 +341,10 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await expect(button(player,'Edit Portrait')).toHaveCount(0)
     await expect(button(player,'Cold Ground')).toHaveCount(0)
     await back(player)
-    const zone=player.getByLabel('Zone for Rowan')
-    await zone.selectOption('2')
+    await initiative(gm,['Rowan'])
+    await deploy(player)
     await expect(gm.getByRole('article',{name:'Rowan'})).toContainText('Fatigue 10 → 2')
-    for (const seat of [player, gm]) {
-      const position = seat.getByLabel('Zone for Rowan')
-      await expect(position).toHaveValue('2')
-      await expect(position).toHaveCSS('text-align-last', 'center')
-      await expect(position).toHaveCSS('appearance', 'none')
-    }
+    for (const seat of [player, gm]) await expect(button(seat,'Move Rowan')).toHaveText('2')
     await button(player,'Increase Action Points').click();await expect(player.getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
     await player.getByRole('link',{name:/Rowan/}).click()
     const card=player.locator('.skill-card').filter({has:player.locator('.entry-title',{hasText:'Dispel'})})
@@ -452,6 +448,9 @@ test('the host adds multiple distinct Characters while joined players keep their
     await expect(host.locator('.shared-order-row')).toHaveCount(1)
     await host.getByLabel('D100 Ada',{exact:true}).fill('12')
     await button(host,'Save Initiative').click()
+    await expect(host.locator('.shared-turn')).toContainText('Ada · Deployment')
+    await deploy(host,3)
+    await expect(button(player,'Move Ada')).toHaveText('3')
     await expect(host.locator('.shared-turn')).toContainText('Zed’s Turn')
     await expect(player.locator('.combat-initiative')).toHaveText(['38','11','0'])
     const ap=(p:Page)=>p.getByRole('article',{name:'Zed',exact:true}).getByLabel('Action Points',{exact:true})
@@ -495,8 +494,13 @@ test('hosted Activated Boons charge once and reset only on deployment',async ({r
     expect(paid.play.root.ap).toBe(1)
     expect(paid.play.root.effects.map((e:{active:boolean})=>e.active)).toEqual([false,false,true,true])
     const declaration = {pool:'parent',selected:[sheet.play.root.effects[0].id]}
-    expect((await write(3,{type:'position',position:2,id,revision:paid.revision,declaration})).ok()).toBe(true)
-    expect((await write(4,{type:'position',position:3,id})).ok()).toBe(true)
+    expect((await write(3,{type:'position',position:2,id})).ok()).toBe(false)
+    const start=await request.post(endpoint,{headers:gm,data:{revision:3,command:{type:'order',mode:'start',
+      entries:[{id,revision:paid.revision,initiative:10,tie:0,surprise:false}]}}})
+    expect(start.ok()).toBe(true)
+    const [current]=(await start.json()).actors
+    expect((await write(4,{type:'turn-task',action:'deploy',round:1,id,revision:current.revision,
+      placement:{zone:2,children:{}},choice:declaration})).ok()).toBe(true)
     const [view] = (await (await request.get(endpoint,{headers:gm})).json()).actors
     expect(view.play.root.ap).toBe(1)
     expect(view.play.root.effects.map((e:{active:boolean})=>e.active)).toEqual([true,false,false,false])

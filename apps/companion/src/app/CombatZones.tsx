@@ -59,6 +59,81 @@ function restrictions(a: OrderActor, id?: string) {
   const s = child(a, id)
   return s ? independentRules(s) : undefined
 }
+export function Destinations({
+  from,
+  to,
+  legal,
+  choose,
+}: {
+  from?: number
+  to?: number
+  legal: (n: number) => unknown
+  choose: (n: number) => void
+}) {
+  return (
+    <>
+      <div className="zo-line">
+        <b>Destination</b>
+        {from && <small>Current Zone {from}</small>}
+      </div>
+      <div className="zo-dests">
+        {zones.map((n) => (
+          <button
+            key={n}
+            aria-label={'Destination ' + n}
+            className={(to === n ? 'primary-button' : 'secondary-button') + (from === n ? ' orig' : '')}
+            aria-pressed={to === n}
+            disabled={!legal(n)}
+            onClick={() => choose(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+export function ZoneChange({
+  from,
+  plan,
+  areas,
+}: {
+  from: number
+  plan: { end: number; prevented: number; bane?: { magnitude: number } }
+  areas: EnvironmentalZone[]
+}) {
+  return (
+    <div className="zo-cost">
+      {plan.bane && plan.prevented > 0 && (
+        <>
+          <div className="zo-line">
+            <b>Immobile</b>
+            <strong>
+              {plan.bane.magnitude} → {plan.bane.magnitude - plan.prevented}
+            </strong>
+          </div>
+          <small>
+            {plan.prevented} {plan.prevented === 1 ? 'Zone' : 'Zones'} of movement prevented
+          </small>
+        </>
+      )}
+      <div className="zo-line">
+        <b>Combat Zone</b>
+        <strong>
+          {from} → {plan.end}
+        </strong>
+      </div>
+      {areas
+        .filter((z) => z.active && z.coverage.includes(from!) !== z.coverage.includes(plan.end))
+        .map((z) => (
+          <div key={z.id} className="zo-warn">
+            <Fire />
+            {z.coverage.includes(plan.end) ? 'Enter' : 'Leave'} {z.name}
+          </div>
+        ))}
+    </div>
+  )
+}
 function MovePrompt({
   actor,
   round,
@@ -111,26 +186,7 @@ function MovePrompt({
         {rules?.fixed && !removed ? (
           <b>{rules.anchored ? 'Anchored · Follows ' + actor.name : 'Stationary · Cannot move'}</b>
         ) : (
-          <>
-            <div className="zo-line">
-              <b>Destination</b>
-              {from && <small>Current Zone {from}</small>}
-            </div>
-            <div className="zo-dests">
-              {zones.map((n) => (
-                <button
-                  key={n}
-                  aria-label={'Destination ' + n}
-                  className={(to === n ? 'primary-button' : 'secondary-button') + (from === n ? ' orig' : '')}
-                  aria-pressed={to === n}
-                  disabled={!legal(n)}
-                  onClick={() => choose(n)}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </>
+          <Destinations from={from} to={to} legal={legal} choose={choose} />
         )}
         {removed && rules && (
           <>
@@ -142,33 +198,7 @@ function MovePrompt({
         )}
         {plan && (
           <>
-            <div className="zo-cost">
-              {plan.bane && (
-                <>
-                  <div className="zo-line">
-                    <b>Immobile</b>
-                    <strong>
-                      {plan.bane.magnitude} → {plan.bane.magnitude - plan.prevented}
-                    </strong>
-                  </div>
-                  <small>Movement prevented</small>
-                </>
-              )}
-              <div className="zo-line">
-                <b>Combat Zone</b>
-                <strong>
-                  {from} → {plan.end}
-                </strong>
-              </div>
-              {areas
-                .filter((z) => z.active && z.coverage.includes(from!) !== z.coverage.includes(plan.end))
-                .map((z) => (
-                  <div key={z.id} className="zo-warn">
-                    <Fire />
-                    {z.coverage.includes(plan.end) ? 'Enter' : 'Leave'} {z.name}
-                  </div>
-                ))}
-            </div>
+            <ZoneChange from={from!} plan={plan} areas={areas} />
             <div className="zo-line zo-total">
               <b>{plan.pool === 'own' ? 'Autonomous AP' : 'Action Points'}</b>
               <strong>
@@ -287,17 +317,21 @@ export function CombatZones({
   return (
     <div className="overview">
       <div className="zo-title">
-        <button
-          aria-expanded={opened}
-          className="zo-toggle"
-          onClick={() => {
-            expand(!opened)
-            close()
-          }}
-        >
-          <SheetIcon name="Chevron" />
-          Combat Zones
-        </button>
+        {turn ? (
+          <button
+            aria-expanded={opened}
+            className="zo-toggle"
+            onClick={() => {
+              expand(!opened)
+              close()
+            }}
+          >
+            <SheetIcon name="Chevron" />
+            Combat Zones
+          </button>
+        ) : (
+          <b>Combat Sides</b>
+        )}
         {selected ? (
           <button className="zo-stop" onClick={close}>
             Cancel
@@ -316,7 +350,7 @@ export function CombatZones({
           </button>
         )}
       </div>
-      {opened && (
+      {turn && opened && (
         <>
           {selected && (
             <div className="zo-ask">

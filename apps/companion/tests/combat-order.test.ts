@@ -113,6 +113,14 @@ test('only the GM can start with a complete, current roster. Editing preserves z
   late.entries[0].initiative = 30
   applyCommand(room, 'gm', late)
   assert.equal(room.turn, a.id)
+  assert.throws(()=>applyCommand(room,'gm',{type:'advance'}),/Deployment/)
+  applyCommand(room,'gm',{type:'turn-task', action:'deploy',id:c.id,revision:c.revision,round:1,
+    placement:{zone:2,children:{}},choice:{selected:[],pool:'parent'}})
+  assert.equal(room.actors.find(row=>row.id===c.id)?.position,2)
+  deploy(room)
+  applyCommand(room, 'gm', { type: 'advance' })
+  assert.equal(room.turn, b.id)
+  assert.equal(room.round, 1)
   deploy(room)
   applyCommand(room, 'gm', { type: 'advance' })
   assert.equal(room.round, 2)
@@ -296,8 +304,9 @@ test('start steps settle once in either order. End review is a preview until adv
     source: 'Spell',
     catalog: { ...conditionPin, definitionId: 'condition.' + id },
   }))
-  room.round = 3
   applyCommand(room, 'gm', order(room, 'start'))
+  deploy(room)
+  room.round = 3
   const start = startTasks(a)
   for (const key of [start.effects[1].task, start.effects[0].task, start.rolls[0].key]) {
     const cmd = {
@@ -496,4 +505,26 @@ test('Movement · one adjacent step, one AP, authoritative owner and revision, i
  assert.equal(a.position,3)
  assert.equal(a.play!.root.ap,0)
  assert.throws(()=>step(2),/AP/)
+})
+
+test('Deployment · arriving in a normal round preserves the active turn and its AP', () => {
+  const first = participant('First'), late = participant('Late')
+  const room = encounter(first)
+  Object.assign(first, { position: 4 })
+  applyCommand(room, 'gm', order(room, 'start'))
+  assert.equal(room.actors[0].position, undefined)
+  deploy(room)
+  applyCommand(room, 'gm', { type:'advance' })
+  assert.equal(room.round, 3)
+  first.play.root.ap = 9
+  room.actors.push(late)
+  applyCommand(room, 'gm', order(room, 'arrivals'))
+  assert.throws(() => applyCommand(room, 'gm', {type:'advance'}), /Deployment/)
+  const cmd = {type:'turn-task', action:'deploy',id:late.id,revision:late.revision,round:3,
+    placement:{zone:3,children:{}},choice:{selected:[],pool:'parent'}} as const
+  applyCommand(room, 'gm', {...cmd,choice:{selected:[],pool:'parent'}})
+  assert.equal(room.actors[1].position, 3)
+  assert.equal(room.turn, first.id)
+  assert.equal(first.play.root.ap, 9)
+  assert.throws(() => applyCommand(room, 'gm', {...cmd,revision:late.revision,choice:{selected:[],pool:'parent'}}))
 })

@@ -1,3 +1,4 @@
+import {initiative,deploy} from './deploy'
 import { openTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
@@ -48,13 +49,13 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await btn('Add').click()
   await btn('Add to Encounter').click()
   await expect(page.getByRole('link', {name:'Cursed Ground',exact:true})).toBeVisible()
+  await initiative(page,['Stone Hound 1','Stone Hound 2'])
   for (const name of ['Stone Hound 1', 'Stone Hound 2']) {
-    const box = page.getByLabel('Zone for ' + name)
-    await expect(box.locator('option').first()).toHaveText('—')
-    await box.selectOption('2')
+    if(name==='Stone Hound 2')await btn('End Turn').click()
+    await deploy(page)
     await expect(page.getByRole('article', { name, exact: true })).toContainText('Fatigue 5 → 3')
   }
-  await page.getByRole('link', { name: 'Stone Hound 1', exact: true }).click()
+  await page.getByRole('link', { name: /Stone Hound 1/ }).click()
   const ap = page.locator('.play-sheet').getByRole('spinbutton', { name: 'Action Points', exact: true })
   await ap.fill('2')
   await ap.blur()

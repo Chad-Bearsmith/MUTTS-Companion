@@ -129,7 +129,7 @@ test('Enemy rules survive offline play, backup and conversion to a Character', a
     await page.setViewportSize({ width, height: 800 })
     await expect(second.locator('.combat-name :is(img,.record-icon)')).toBeVisible()
     const identity = await second.locator('.combat-identity').boundingBox()
-    const controls = await Promise.all(['Damage Value','Action Points','Zone for Watcher 2'].map(name =>
+    const controls = await Promise.all(['Damage Value','Action Points'].map(name =>
       second.getByLabel(name, {exact:true}).boundingBox()))
     for (const control of controls) {
       expect(control!.y).toBeGreaterThanOrEqual(identity!.y + identity!.height)
