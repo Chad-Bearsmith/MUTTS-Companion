@@ -1,5 +1,5 @@
 import {reactionTotals} from '@mutts/core/library/reactions'
-import {offerOccurrence,waitingResponse,reactionControls} from './responses.js'
+import {offerOccurrence,requireResponses,reactionControls} from './responses.js'
 import {linkedRolls,eventScope} from './reaction-events.js'
 import {tokenFor} from './zone-position.js'
 import {stableId} from './card-history.js'
@@ -245,6 +245,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const recovery=task.kind==='recovery'&&Array.from(globalThis.game.messages??[]).find(m=>m.flags?.mutts?.rollCard?.healthTurn?.key===key)
   let occurrence=recovery||undefined
   let priority
+  let finalSuccess=task.success
   function calculate(){
     if(task.priority){
       const choices=priorityGroups(currentScope(doc).state.effects,'compel-x')
@@ -253,8 +254,8 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       return prepareEffectTask(doc,{...task,group:priority.value})
     }
     const totals=occurrence?reactionTotals(linkedRolls(occurrence),'all'):{opposing:0,support:0}
-    const n=Number(degrees?.value??task.degrees)+totals.support-totals.opposing
-    const adjusted=recovery?{...task,success:task.critical?task.success:n>=0,degrees:Math.max(0,n)}:task
+    const adjusted=recovery?healthOutcome(task,Number(degrees?.value??task.degrees),totals):task
+    finalSuccess=adjusted.success
     return prepareEffectTask(doc,adjusted,adjustable?Number(opposing.value)+totals.opposing:0,adjustable?Number(adjustment.value):0)
   }
   function preview(){
@@ -291,7 +292,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
         }
       }
     }
-    if(occurrence&&(waitingResponse(occurrence)||linkedRolls(occurrence).some(l=>l.pending)))throw new Error('Resolve Reactions first.')
+    if(occurrence)await requireResponses(occurrence)
     const expected=proposal?.details
     await commitReceipt(doc,key,task.label,()=>{
       validate()
@@ -300,7 +301,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       return now
     },doc.uuid,true)
     if(occurrence&&(occurrence.isAuthor||globalThis.game.user.isGM)){
-      if(recovery)await occurrence.update({'flags.mutts.rollCard.outcome':task.success})
+      if(recovery)await occurrence.update({'flags.mutts.rollCard.outcome':finalSuccess})
       else await occurrence.update({'flags.mutts.movement.pending':false,'flags.mutts.movement.success':proposal.breakdown.degrees>=0})
     }
     await enforceThreshold(doc)
@@ -372,4 +373,10 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   })
   render()
   return host
+}
+
+// Universal Skills · recovery is clamped only after all linked adjustments.
+export function healthOutcome(task,signed,{support,opposing}){
+  const final=signed+support-opposing
+  return {...task,success:task.critical?task.success:final>=0,degrees:Math.max(0,final)}
 }

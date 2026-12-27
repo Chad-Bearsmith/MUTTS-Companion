@@ -1,3 +1,4 @@
+import {finishReactionWindow} from './responses.js'
 // Combat Rules · Deployment, start/end of turn, Action Point Threshold.
 // Review the outgoing combatant before allowing the native tracker to move.
 import { activationPrompt, placementOf } from './activation.js'
@@ -117,7 +118,8 @@ export async function reviewAdvance(combat, advance, startPending) {
   if (phase.mode !== 'deployment' && (await startPending(combat, c, round))) return combat
   const current = () => combat.started && combat.combatant === c && combat.round === round
   if (!current()) return combat
-  async function move() {
+  async function move(checked=false) {
+    if(!checked&&phase.mode!=='deployment')await finishReactionWindow(combat)
     running.add(combat)
     try {
       return await advance()
@@ -226,9 +228,10 @@ export async function reviewAdvance(combat, advance, startPending) {
           const result = prepareEffectTask(doc, { kind: 'turn-end', cap: set, fulfilled: fulfilled.has(doc.uuid) })
           if (result) operations.push(...result.operations, documentUpdate(doc, result.changes))
         }
+        await finishReactionWindow(combat)
         if (operations.length) await globalThis.foundry.documents.modifyBatch(operations)
         dialog.close()
-        if (current()) await move()
+        if (current()) await move(true)
       })
       finish.className = 'primary'
       finish.disabled = uses.some((u) => u.due)

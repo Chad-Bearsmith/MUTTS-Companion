@@ -184,6 +184,12 @@ A Character’s Build tab can mark Character Creation complete. The sheet keeps 
 
 The shared rules match an event against the effective Skill Tags, initiator, recipients, initial roll and relevant effect outcomes. Companion stores links on Skill uses and the combat turn review. Foundry uses visible ChatMessage cards and per-card selection identifiers. A paid child response waits for its own responses before the parent uses its opposition or support. Passing is scoped to the responder, event and timing window.
 
-Assisted shows available Reactions. Guided also waits for optional answers the controller can see. Mandatory choices still require a player or GM to complete the roll. Manual leaves the table in control. **Declare Trigger** on a sheet outside tracked combat filters possible responses without inventing a linked roll. The table checks the details of an external event, including actual targets and individual outcomes.
+Assisted shows optional Reactions. Guided waits for eligible controllers to respond or pass. Manual leaves optional Reactions to the table. Required [Automatic] Reactions and committed chains hold the affected outcome in all three modes. Passing covers one event and one timing window. Completed events close when the turn advances. Environmental changes remain excluded.
+
+Companion uses physical dice. The host chooses a hosted [Automatic] Critical outcome before payment. The tracker shows pending Reactions and gives each eligible combatant a die shortcut. The picker displays the cost of the Skill and refreshes after payment or resolution. Movement and Universal Skill results are available even when no Reaction qualified before resolution.
+
+Foundry uses the active GM to check for other responders before committing a tracked move or outcome. The GM client rolls a single eligible [Automatic] Reaction and prompts for order when several are due together. Health checks retain signed degrees through opposition and support. The final outcome drives subsequent Reactions.
+
+**Declare Trigger** on a sheet outside tracked combat filters possible responses without inventing a linked roll. The table checks the details of an external event, including actual targets and individual outcomes.
 
 The review in [Rules review](RULES_REVIEW.md#edition-42-reaction-review) distinguishes event timing from the application of Environmental Banes and Boons. Neither projection nor removal creates a response opportunity. Actual movement and turn Damage are independent events.

@@ -1,4 +1,4 @@
-import {waitingResponse} from './responses.js'
+import {waitingResponse,requireResponses} from './responses.js'
 import {linkedRolls} from './reaction-events.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
@@ -122,6 +122,7 @@ function proposalForm({tokenId,lockedPick,roll,effect,index,row,uuid,draft,scope
     return JSON.stringify([state.doc?.uuid,calc.opposing,calc.support,startZone(),endZone(),initial?.value,calc.result,calc.lines,calc.removed?.sources,calc.move,calc.immobile?.sources])
   }
   const resolve=async()=>{
+    await requireResponses(message)
     const state=snapshot(),calc=calculate(state),reviewed=displayed
     function validate(){
       const latest=snapshot()
@@ -515,10 +516,10 @@ export function resolutionView(message,roll,scope,open){
             const editorId=id+'/'+pick.id
             if(!pick.value){
               section.append(el('small','A selected condition is no longer available.'))
-              if(doc.isOwner)section.append(button('Record Unavailable',()=>commitReceipt(doc,g.key+'_'+pick.id,'Unavailable',()=>{
+              if(doc.isOwner)section.append(button('Record Unavailable',async()=>{await requireResponses(message);return commitReceipt(doc,g.key+'_'+pick.id,'Unavailable',()=>{
                 if(!isAdded() || !canResolve() || !doc.isOwner)throw new Error('Review the recipient.')
                 return {changes:{},details:'Selected condition unavailable · No reduction'}
-              })))
+              })}))
               continue
             }
             const fields=state.drafts.get(editorId)??{}

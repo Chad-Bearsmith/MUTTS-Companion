@@ -21,7 +21,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   let selected,profile,entry,rules
   const triggerArea=el('div')
   triggerArea.hidden=true
-  let trigger,events,allEvents
+  let trigger,events,allEvents,ready
   const interpose=el('input'),offer=el('label')
   interpose.type='checkbox'
   offer.append(interpose,el('span','Interpose'))
@@ -56,7 +56,8 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   }
   if(fn==='Reaction'){
     trigger=choose(triggerArea,'Trigger',[['','At the Table']])
-    recentEvents().then(list=>{
+    trigger.disabled=Boolean(initialTrigger)
+    ready=recentEvents().then(list=>{
       allEvents=list
       refreshTriggers()
       if(trigger.value)onChange()
@@ -170,7 +171,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       return {...t,doc:r?.observed??r?.doc}
     })
   }
-  return {area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
+  return {ready,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the

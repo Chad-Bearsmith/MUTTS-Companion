@@ -1,6 +1,6 @@
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {linkedRolls} from './reaction-events.js'
-import {reactionControls,registerResponses,waitingResponse} from './responses.js'
+import {reactionControls,registerResponses,waitingResponse,requireResponses} from './responses.js'
 import { isUniversalId, markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
@@ -419,7 +419,7 @@ export function staminaAward(message,r,surface='roll'){
   if(!success && r.critical)body.append(el('p','Disadvantage on your next Skill Roll.'))
   const apply=button('Apply AP',async()=>{
     if(degrees && !degrees.reportValidity())return
-    if(waitingResponse(message)||linkedRolls(message).some(l=>l.pending))throw new Error('Resolve Reactions first.')
+    await requireResponses(message)
     const n=gain()
     await applyResource(actor,'ap',n,key,{degrees:result().n,gain:n},
       ()=>{if(r.apTurn)requireTurn(r.apTurn)},'Final DoS '+result().n)
@@ -558,7 +558,7 @@ export function registerCards() {
       }else if(r.healthTurn){
         const t=r.healthTurn
         card.append(taskControl({kind:'recovery',combat:t.combat,doc:t.doc,label:'Recovery Result',success:r.degrees>=0,
-          critical:r.critical,degrees:Math.max(0,r.degrees)},t.key,()=>requireTurn(t,true)))
+          critical:r.critical,degrees:r.degrees},t.key,()=>requireTurn(t,true)))
       }else if(r.apRecipient && r.initiative===undefined){
         card.append(staminaAward(message,r))
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {

@@ -54,7 +54,7 @@ export function cardData(snapshot,speaker,roller) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot,...(snapshot.declaredTargets?.length && {selectedRecipients:Object.fromEntries(snapshot.declaredTargets.map(k=>[k,true]))})}}}
 }
 
-export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger) {
+export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false) {
   const omitted=new Set()
   const removals=removalDeclaration(roller,currentScope,preview)
   const {entry:initialEntry,profile}=inspectRaw('ordinary')
@@ -400,7 +400,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(!canFund(roller,inputs))throw new Error('Insufficient Action Points or free uses for this Skill.')
     checkCosts(roller,inputs.costs,inputs.skillId)
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
-    if(!dialog.open)return
+    if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
     else if(stamina)snapshot.skipAP=true
@@ -443,6 +443,16 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       for(const field of fields)field.inert=false
       if(dialog.open)preview()
     }
+  }
+  if(automatic&&initialTrigger){
+    // Use the same target expansion, costs, stale checks and stable card ID
+    // as a manual roll. Leave choices which require a ruling with the GM.
+    return declarations.ready.then(async()=>{
+      if(declarations.triggerId()!==initialTrigger)throw new Error('Review the trigger event.')
+      preview()
+      if(submit.disabled||!form.checkValidity()){showDialog(dialog);return}
+      await rollReviewed()
+    })
   }
   showDialog(dialog)
 }

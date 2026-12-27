@@ -1,4 +1,4 @@
-import {offerOccurrence,waitingResponse,reactionControls} from './responses.js'
+import {offerOccurrence,requireResponses,decorateResponder,reactionControls} from './responses.js'
 import {eventScope,linkedRolls} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
@@ -105,7 +105,7 @@ function movePrompt(t, to, point, choices = combatZones) {
           return
         }
       }
-      if(movementMessage&&(waitingResponse(movementMessage)||linkedRolls(movementMessage).some(r=>r.pending)))throw new Error('Resolve Reactions first.')
+      if(movementMessage)await requireResponses(movementMessage)
     }
     const { changes, operations } = p.prevented
       ? conditionReduction(doc, p.group, p.prevented, true)
@@ -346,7 +346,10 @@ function refresh() {
       c = combat?.combatants.get(li.dataset.combatantId || li.dataset.cloneSourceId)
     const carousel =
       !!li.closest('#combat-popout') && (li.classList.contains('crlngn-positioned') || !!li.dataset.cloneSourceId)
-    if (anchor || carousel) decorate(li, anchor, c?.token, carousel)
+    if (anchor || carousel) {
+      decorate(li, anchor, c?.token, carousel)
+      decorateResponder(li,c?.token,carousel,anchor)
+    }
   }
   const elevation = document.querySelector('#token-hud .left .elevation')
   if (elevation)

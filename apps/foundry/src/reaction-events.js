@@ -9,6 +9,7 @@ import { outstanding, rollExpired } from './roll-status.js'
 // SRD · Reaction Skills. Resolve only public token identities that this user
 // can see. Store a message reference, never a list of private token UUIDs.
 export async function reactionEvent(message, rows = sceneRecipients()) {
+  if(globalThis.game?.combat?.flags?.mutts?.closedEvents?.includes(message?.id))return
   if (!message?.visible || !message.isContentVisible) return
   if (message.speaker?.scene && message.speaker.scene !== globalThis.canvas?.scene?.id) return
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
@@ -140,7 +141,7 @@ export async function recentEvents() {
         (m.flags?.mutts?.movement || m.flags?.mutts?.rollCard?.eventTags || m.flags?.mutts?.rollCard?.declaredTargets?.length),
     )
     .filter(m => (m.flags.mutts.movement ?? m.flags.mutts.rollCard).eventScope === eventScope())
-    .slice(0, 24)
+
   const list = await Promise.all(
     messages.map(async (message) => ({ id: message.id, event: await reactionEvent(message, rows) })),
   )

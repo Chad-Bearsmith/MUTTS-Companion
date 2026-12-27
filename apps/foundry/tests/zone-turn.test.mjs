@@ -127,3 +127,31 @@ test('a linked roll holds its parent until the receipt and applies only to its t
   globalThis.game.messages[0].isContentVisible=false
   assert.deepEqual(linkedRolls(parent),[])
 })
+
+test('SRD 42 · Health uses signed DoS and publishes the final success after Reactions',async()=>{
+  const {healthOutcome}=await import('../src/effect-actions.js')
+  const adjust=(degrees,support,opposing,critical=false)=>healthOutcome({success:degrees>=0,critical},degrees,{support,opposing})
+  assert.equal(adjust(10,0,15).success,false)
+  assert.equal(adjust(-10,2,0).success,false)
+  assert.equal(adjust(-10,10,0).success,true)
+  assert.equal(adjust(-10,14,0).degrees,4)
+  assert.equal(adjust(-10,14,0,true).success,false)
+  assert.equal(adjust(10,0,15,true).success,true)
+})
+
+test('Guided resolution consults the active GM again at commit, even without local offers',async()=>{
+  const {requireResponses}=await import('../src/responses.js')
+  const calls=[]
+  const message={id:'roll'}
+  globalThis.game={combat:{started:true},user:{isGM:false},users:{activeGM:{query:async(name,payload)=>{
+    calls.push([name,payload])
+    return calls.length===1
+  }}}}
+  try{
+    await assert.rejects(requireResponses(message),/Resolve Reactions/)
+    await requireResponses(message)
+    assert.deepEqual(calls,[['mutts.reactionHold',{id:'roll'}],['mutts.reactionHold',{id:'roll'}]])
+    delete globalThis.game.users.activeGM
+    await assert.rejects(requireResponses(message),/GM connection/)
+  }finally{delete globalThis.game}
+})
