@@ -140,3 +140,28 @@ test('Targeting · native targets seed the review once and a lost target must be
   assert.equal(states.deferredContext,'deferred')
   assert.equal(states.emptyContext,undefined)
 })
+
+test('Reaction Skills open directly on untracked and Manual sheets without a trigger filter',async t=>{
+  const page=await cardPage(t)
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/skill-controls.js',import.meta.url)),name:'skills',formats:['iife']}}})
+  await page.addScriptTag({content:assets[0].output[0].code})
+  for(const started of [false,true]){
+    const result=await page.evaluate(async ({started,data})=>{
+      const actor={...data,uuid:'Actor.roller',name:'Courier',isOwner:true,documentName:'Actor',getFlag:()=>null}
+      globalThis.fromUuidSync=id=>id===actor.uuid?actor:undefined
+      const combat={started,round:3,combatants:[{actor}]}
+      globalThis.game={combat,combats:[combat],messages:[],settings:{get:()=> 'Manual'},user:{isGM:true}}
+      globalThis.canvas={scene:{tokens:[]}}
+      const root=globalThis.document.querySelector('main')
+      root.innerHTML='<section data-panel="Combat"><div class="heading">Reaction Skills</div><div class="skill"><button data-skill-action="ward"></button></div></section>'
+      const entry={id:'ward',function:'Reaction',name:'Ward',tags:[]}
+      globalThis.skills.bindSkills(root,actor,[{name:'Ward',portableId:entry.id,entry,playState:{trackers:[]}}],true)
+      const use=root.querySelector('[data-skill-action]')
+      let rolls=0
+      await use.chooseRoll(()=>rolls++)
+      return [root.querySelector('.heading').textContent,use.title,use.disabled,rolls]
+    },{started,data:newActor('character','Courier')})
+    assert.deepEqual(result,['Reaction Skills','Roll · Ward',false,1])
+  }
+})

@@ -1,5 +1,4 @@
-import { reactionHints, tableFields, type TableEvent } from '@mutts/core/library/reactions'
-import type { Skill } from '@mutts/core/domain/sheet'
+import { reactionHints } from '@mutts/core/library/reactions'
 import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SheetIcon } from './SheetIcon'
@@ -129,42 +128,4 @@ function AssistedPrompt({stage,children}:{stage:string;children:ReactNode}){
     <header><div><small>{stage}</small><h2>Reactions</h2></div></header>
     <div className="dialog-body">{children}</div>
   </section>,body)
-}
-
-
-export function TableTrigger({
-  event,
-  skills,
-  change,
-}: {
-  event: TableEvent
-  skills: Skill[]
-  change: (e: TableEvent) => void
-}) {
-  return (
-    <div className="panel sheet-fields">
-      <strong>At the Table</strong>
-      {tableFields(event, skills).map(({ key, label, values }) => {
-        const update = (value: string) =>
-          change({ ...event, [key]: value, ...(key === 'kind' ? { tag: '', initial: '', origin: 'Other' } : {}) })
-        return (
-          <label key={key}>
-            {label}
-            {values ? (
-              <select value={event[key]} onChange={(e) => update(e.target.value)}>
-                {values.map((v) => (
-                  <option key={v} value={v}>
-                    {v || 'Unknown'}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input value={event[key]} onChange={(e) => update(e.target.value)} />
-            )}
-          </label>
-        )
-      })}
-      <small>Check range, conditions and individual outcomes at the table. Results stay unlinked.</small>
-    </div>
-  )
 }

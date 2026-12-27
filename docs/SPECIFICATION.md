@@ -198,7 +198,7 @@ For Delayed Banes and Boons in Foundry, confirming a fully specified effect sche
 
 Foundry keeps the Move and Reaction windows open together. The same pending Move can be reopened from chat. The active GM checks for other responders before the outcome is applied. On mapped Scenes, tokens can leave a region, move on unassigned ground and re-enter a region without an AP charge or a Move event. An unassigned position has no Zone. Overlapping regions still require disambiguation. Regular movement from one assigned Zone to another remains one step at a time. The GM client rolls a single eligible [Automatic] Reaction and prompts for order when several are due together. Health checks retain signed degrees through opposition and support. The final outcome drives subsequent Reactions.
 
-**Declare Trigger** on a sheet outside tracked combat filters possible responses without inventing a linked roll. The table checks the details of an external event, including actual targets and individual outcomes.
+Use a Reaction Skill directly from the sheet during untracked play. In Manual combat, ordinary Reactions can also link to a recorded trigger. Guided and Assisted combat retain their Reaction prompts. Tracked [Automatic] Reactions still require a recorded event.
 
 The review in [Rules review](RULES_REVIEW.md#edition-42-reaction-review) distinguishes event timing from the application of Environmental Banes and Boons. Neither projection nor removal creates a response opportunity. Actual movement and turn Damage are independent events.
 

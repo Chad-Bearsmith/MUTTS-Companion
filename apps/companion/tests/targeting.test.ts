@@ -150,16 +150,17 @@ test('Unreactable allows only eligible Opposition, and Defend and Oppose cannot 
   assert(!check('opposition.oppose','move','x:unopposable'))
 })
 
-import {matchesTableEvent,defaultTableEvent} from '@mutts/core/library/reactions'
-test('Reaction Skills · external Piercing Damage filters the sheet without creating a Skill event',()=>{
-  const event={...defaultTableEvent,tag:'Piercing'}
+test('Reaction Skills · recorded Piercing Damage still matches its Tag and timing',()=>{
+  const event={source:'other',recipients:['me']}
   const specific=counter('effect.recover')
   specific.tags.push(tag('trigger.on-x',{X:'Piercing'}))
-  assert(matchesTableEvent(specific,event))
-  assert(!matchesTableEvent(specific,{...event,tag:'Fire'}))
-  assert(matchesTableEvent(counter('trigger.on-attack','opposition.defend'),event))
-  assert(!matchesTableEvent(counter('trigger.on-damage','effect.support'),event))
-  assert(!matchesTableEvent(counter('trigger.on-attack','opposition.defend'),{...event,timing:'After Success'}))
+  const keys=['damage','x:piercing']
+  assert(acceptsEvent(specific,'me',event,undefined,keys))
+  assert(!acceptsEvent(specific,'me',event,undefined,['damage','x:fire']))
+  const defend=counter('trigger.on-attack','opposition.defend')
+  assert(acceptsEvent(defend,'me',event,undefined,keys))
+  assert(!acceptsEvent(counter('trigger.on-damage','effect.support'),'me',event,undefined,keys))
+  assert(!acceptsEvent(defend,'me',{...event,outcomes:{success:['me'],failure:[]}},undefined,keys))
 })
 
 test('SRD 42 · an optional Pass cannot hide an Automatic Reaction that becomes affordable',()=>{
