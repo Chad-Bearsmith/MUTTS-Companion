@@ -61,7 +61,9 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
       const skills = owner?.entity?.skills ?? actor.sheet.skills
       for (const use of entityPlay(actor.play, owner?.id).skillUses ?? []) {
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
-        const targets=use.declared??use.removal?.targets??use.combat?.recipientOrder??use.combat?.remaining
+        if(actor.review?.closedEvents?.includes(use.useId))continue
+        const current=interposed(actors,use,source)
+        const targets=current.combat?.recipientOrder??use.declared??use.removal?.targets??current.combat?.remaining
         const recipients=targets?.length?targets:[source]
         if(all.some(r=>r.use.triggerId===use.useId&&!r.use.result&&!r.use.combat?.delay&&!r.use.removal?.delay)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
@@ -99,7 +101,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
 }
 
 
-function receipts(actors: Positioned[]) {
+export function receipts(actors: Positioned[]) {
   return actors.flatMap(a => {
     if (!a.play || !a.sheet) return []
     return [undefined,...a.sheet.skills.filter(s=>s.function==='Independent')].flatMap(owner =>

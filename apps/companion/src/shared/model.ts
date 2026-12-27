@@ -1,6 +1,6 @@
 import {requireResponses} from './responses.ts'
 import {place} from './movement.ts'
-import {eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
+import {receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
@@ -58,7 +58,7 @@ export interface View extends Encounter { sources?:Record<string,string>; gm: bo
 export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
-export type Command = ZoneCommand | RemoveCommand
+export type Command = {type:'gm-critical';id:string;useId:string;choice:string} | ZoneCommand | RemoveCommand
   | { type:'release-delay';id:string;owner?:string;skill:string;useId?:string;targets:string[] }
   | { type:'release-removal'; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; quantity: number; initiative?: number }
@@ -189,6 +189,18 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     check(!tasks.rolls.length&&!tasks.effects.length&&!tasks.delayed.length,'Finish the start of this turn first.')
     check(!due(current,room.round,'start',participants(room)[0]===current).length&&!due(current,room.round,'end',!next).length,'Resolve delayed Skills first.')
   }
+  if(room.round>1){
+    requireResponses(room.actors,room.round)
+    check(!receipts(room.actors).some(({use})=>use.triggerId&&!use.result&&!use.combat?.delay&&!use.removal?.delay),'Resolve the pending Reaction first.')
+    for(const a of room.actors){
+      const uses=receipts([a])
+      const closedEvents=uses.flatMap(({use})=>use.result&&use.useId&&(use.eventRound??use.round)===room.round?[use.useId]:[])
+      if(closedEvents.length||a.review?.closedEvents?.length||a.review?.reactionTask||a.review?.lastMove){
+        a.review={...a.review,closedEvents,reactionTask:undefined,lastMove:undefined}
+        a.revision++
+      }
+    }
+  }
   if (room.round > 1 && current.play && current.sheet) finish(current, retainedAP(current), cmd.fulfilled ?? [])
   room.turn = next
   if (!room.turn) nextRound(room)
@@ -282,6 +294,20 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
 }
 function applyRoomCommand(room: Room, key: string, cmd: Command) {
   const gm = room.gmKey === key
+  if(cmd.type==='gm-critical'){
+    check(gm,'Only the GM may choose this Critical outcome.')
+    const actor=room.actors.find(a=>a.id===cmd.id)
+    const request=actor?.review?.gmRoll
+    check(actor&&request&&request.command.useId===cmd.useId,'Review the pending roll.')
+    if(cmd.choice){
+      check(request.options.includes(cmd.choice),'Choose a Critical outcome.')
+      const pay=request.command
+      applyRoomCommand(room,key,{...pay,entry:{...pay.entry!,choice:cmd.choice},payment:cmd.choice==='No Effort'?'critical':pay.payment})
+    }
+    delete actor.review!.gmRoll
+    actor.revision++
+    return
+  }
   if(cmd.type==='transfer'||cmd.type==='answer-transfer')return processTransfer(room,key,cmd)
   if(cmd.type==='zone'){
     check(gm,'Only the GM can manage Environmental Zones.')
@@ -316,6 +342,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     }
   } else if(cmd.type==='turn-task'){
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
+    if(cmd.action==='reaction-pass'&&cmd.others)check(gm||cmd.others.every(id=>room.owners[id]===key),'Only the host can pass for another player.')
     check(cmd.action!=='reaction-mode'||gm,'Only the host can change Reaction mode.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
     complete(room,cmd)
@@ -444,6 +471,17 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         if(!(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
           const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,removal?room.zones:undefined).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
+        }
+        if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
+          check(cmd.type==='combat-pay'&&roll&&cmd.useId&&isId(cmd.useId),'Enter the D100 result.')
+          check(!actor.review?.gmRoll,'Awaiting GM Choice')
+          const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored)
+          if(rolled.crit){
+            check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
+            actor.review={...actor.review,gmRoll:{command:structuredClone(cmd),name:skill.name,options:rolled.options,degrees:rolled.deg}}
+            actor.revision++
+            return
+          }
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
           room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,cmd.type==='combat-pay'&&cmd.interpose))

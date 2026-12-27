@@ -17,6 +17,15 @@ export class CombatRoom extends DurableObject {
     this.records = new EncounterStorage(ctx.storage)
     this.room = this.records.load()
   }
+  presence(exclude) {
+    if(!this.room)return
+    const sockets=this.ctx.getWebSockets().filter(s=>s!==exclude)
+    const seats=new Set(sockets.map(s=>s.deserializeAttachment()))
+    const offline=this.room.actors.filter(a=>!seats.has(this.room.owners[a.id])).map(a=>a.id)
+    for(const s of sockets)if(s.deserializeAttachment()===this.room.gmKey){
+      try{s.send(JSON.stringify({offline}))}catch{/* reconnect updates presence */}
+    }
+  }
   fetch(request) {
     const pair = new WebSocketPair()
     const socket = pair[1]
@@ -24,11 +33,12 @@ export class CombatRoom extends DurableObject {
     socket.serializeAttachment(request.headers.get('X-Seat'))
     if (this.room && (this.room.instance ?? '') === (request.headers.get('X-Instance') ?? '')) socket.send(JSON.stringify({ready:this.room.revision}))
     else socket.close(4004, 'Encounter ended')
+    this.presence()
     return new Response(null, { status:101, webSocket:pair[0], headers:{'Sec-WebSocket-Protocol':'mutts-combat-v1'} })
   }
   webSocketMessage(socket) { socket.close(1008, 'Submit commands through the encounter API.') }
-  webSocketClose(socket) { socket.close(1000) }
-  webSocketError(socket) { socket.close(1011) }
+  webSocketClose(socket) { socket.close(1000); this.presence(socket) }
+  webSocketError(socket) { socket.close(1011); this.presence(socket) }
   deliveries(room, actors) {
     return actors.flatMap(actor=>{
       const sourceId=room.sources?.[actor.id]
@@ -102,6 +112,7 @@ export class CombatRoom extends DurableObject {
       this.records.commit({put,remove:changes.remove}, Date.now(),deliveries)
       this.room = room
     } catch (e) { return reject(e.message || 'Invalid encounter change.') }
+    if(membershipChanged)this.presence()
     const patch = seat => ({...changes, revision:room.revision,
       ...(membershipChanged && membership(room,seat))})
     // Large additions can contain several megabytes of art. Let those clients fetch one HTTP snapshot.

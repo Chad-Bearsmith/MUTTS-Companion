@@ -61,6 +61,7 @@ export function sendCommand(id: string, revision: number, command: Command) {
 }
 
 interface Subscription {
+  presence?:(ids:string[])=>void
   revision: () => number
   update: (patch: Update) => boolean
   snapshot: (view: View) => void
@@ -119,6 +120,7 @@ export function subscribeRoom(id: string, listener: Subscription) {
       try {
         const message = JSON.parse(event.data)
         delay = 500
+        if(Array.isArray(message.offline)){listener.presence?.(message.offline);return}
         if ('ready' in message || 'refresh' in message) void catchUp(message.ready ?? message.refresh)
         else if (!listener.update(message)) void catchUp(message.revision)
       } catch { ws.close() }

@@ -652,3 +652,99 @@ test('Action Points · Stamina resumes from the recorded roll and awards AP only
   assert.throws(()=>applyCommand(room,'gm',command()))
   assert.equal(a.play!.root.ap,3)
 })
+
+// SRD 42 · Trigger timing, [Automatic], [If Targeted] and [Interpose].
+function reactionEncounter(...tags:string[]){
+  const a=participant('Bog Hound'),b=participant('Rowan'),c=participant('Guard')
+  const room=encounter(a,b,c)
+  room.round=3
+  for(const actor of room.actors){actor.play!.root.ap=3;actor.position=2;actor.review={children:{}}}
+  room.owners[b.id]='player'
+  const skill=(name:string,total:number,...keys:string[])=>({
+    id:crypto.randomUUID(),name,description:'',function:name==='Bite'?'Action' as const:'Reaction' as const,
+    total,buildPoints:null,tags:keys.map(id=>tag(id)),
+  })
+  a.sheet.skills=[skill('Bite',82,'effect.attack','damage.piercing','range.same-zone')]
+  b.sheet.skills=[skill('Watch',80,...tags)]
+  applyCommand(room,'gm',order(room,'start'))
+  const pay=(actor:typeof a,raw:number,target:typeof a,triggerId?:string)=>({
+    type:'combat-pay' as const,id:actor.id,skill:actor.sheet.skills[0].id,useId:crypto.randomUUID(),triggerId,
+    payment:'ap',pool:'parent',targets:[target.id],stunt:fresh(),assistedRemove:true as const,
+    entry:{raw,mode:'Ordinary'},damageId:actor.sheet.skills[0].tags.find(t=>t.category==='Damage')?.id??'',
+  })
+  const bite=pay(a,37,b)
+  return {a,b,c,room,skill,bite,pay,offers:()=>responses(room.actors,3),
+    command:()=>({type:'turn-task' as const,id:a.id,revision:a.revision,round:3})}
+}
+
+test('Automatic Critical retains the player’s die until the GM settles the payment once',()=>{
+  const {a,b,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','restriction.automatic','range.self-only')
+  applyCommand(room,'gm',bite)
+  const request=pay(b,22,b,bite.useId)
+  assert.throws(()=>applyCommand(room,'player',{...request,entry:{...request.entry,choice:'No Effort'},payment:'critical'}),/Only the GM/)
+  applyCommand(room,'player',request)
+  assert.equal(b.play.root.skillUses?.length??0,0)
+  assert.equal(room.actors[1].review?.gmRoll?.degrees,58)
+  const decision={type:'gm-critical' as const,id:b.id,useId:request.useId,choice:'No Effort'}
+  assert.throws(()=>applyCommand(room,'player',decision),/Only the GM/)
+  assert.throws(()=>applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,input:{mode:'apply',fdos:45,target:b.id,bindings:{}}}),/Awaiting GM/)
+  applyCommand(room,'gm',decision)
+  assert.equal(b.play.root.skillUses?.[0].roll?.choice,'No Effort')
+  assert.equal(b.play.root.ap,3)
+  assert.throws(()=>applyCommand(room,'gm',decision),/pending roll/)
+})
+
+test('A lone final result Reaction sees movement, Immobile and Stamina, and cannot be skipped in Manual',()=>{
+  for(const result of ['move','stamina','immobile']){
+    const {a,command,room,offers}=reactionEncounter(result==='stamina'?'trigger.on-stamina':'trigger.on-move',
+      'effect.recover','restriction.reactive','restriction.if-success','range.any','restriction.automatic')
+    applyCommand(room,'gm',{...command(),action:'reaction-mode',mode:'Manual'})
+    if(result==='immobile')a.play.root.effects.push({id:crypto.randomUUID(),name:'Immobile',kind:'Bane',static:false,baseline:null,
+      source:'Web',active:true,current:1,catalog:{...conditionPin,definitionId:'condition.bane.immobile'}})
+    if(result==='stamina')applyCommand(room,'gm',{...command(),action:'complete',key:startTasks(a).rolls[0].key,entry:{raw:42,mode:'Ordinary'}})
+    else applyCommand(room,'gm',{...command(),action:'move',to:3})
+    assert.equal(offers().length,result==='immobile'?0:1)
+    if(result==='stamina')assert.throws(()=>applyCommand(room,'gm',{type:'advance'}),/Awaiting Reaction/)
+  }
+})
+
+test('Interpose rechecks If Targeted against the guard, preserving the declaration',()=>{
+  const {a,b,c,room,skill,bite,pay,offers}=reactionEncounter('trigger.on-attack','effect.recover','restriction.if-targeted','range.self-only')
+  c.sheet.skills=[skill('Block',80,'trigger.on-attack','opposition.defend','unique.interpose','range.any')]
+  applyCommand(room,'gm',bite)
+  assert.ok(offers().some(r=>r.actor===b))
+  const guard=pay(c,60,b,bite.useId)
+  applyCommand(room,'gm',{...guard,interpose:true})
+  applyCommand(room,'gm',{type:'combat-resolve',id:c.id,skill:guard.skill,useId:guard.useId,input:{target:b.id,mode:'apply',fdos:20,bindings:{}}})
+  assert.equal(offers().length,0)
+  assert.deepEqual(a.play.root.skillUses?.[0].declared,[b.id])
+  applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,input:{target:c.id,mode:'apply',fdos:25,bindings:{},opposing:20,linked:{opposing:20,support:0}}})
+  assert.equal(c.play.root.damage,25)
+  assert.equal(offers().length,0)
+})
+
+test('Guided Pass All checks ownership and never passes a mandatory response',()=>{
+  const {a,b,c,room,skill,bite,offers}=reactionEncounter('trigger.on-attack','opposition.defend','range.self-only')
+  c.sheet.skills=[skill('Guard',80,'trigger.on-attack','opposition.defend','range.any','restriction.automatic')]
+  applyCommand(room,'gm',bite)
+  const pass={type:'turn-task' as const,id:b.id,revision:b.revision,round:3,action:'reaction-pass' as const,key:offers()[0].key,others:[c.id]}
+  assert.throws(()=>applyCommand(room,'player',pass),/Only the host/)
+  assert.throws(()=>applyCommand(room,'gm',pass),/pending Reactions/)
+  assert.equal(offers().length,2)
+  c.sheet.skills[0].tags.pop()
+  assert.equal(offers().find(r=>r.actor.id===b.id)?.ap,1)
+  applyCommand(room,'gm',pass)
+  assert.equal(offers().length,0)
+  assert.equal(b.play.root.ap,3)
+  assert.equal(a.play.root.ap,2)
+})
+
+test('An optional after-resolution offer closes when the combatant changes',()=>{
+  const {a,b,room,bite,offers,command}=reactionEncounter('trigger.on-attack','effect.recover','restriction.if-success','range.any')
+  applyCommand(room,'gm',bite)
+  applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,input:{mode:'apply',fdos:45,target:b.id,bindings:{}}})
+  assert.equal(offers()[0]?.stage,'After Resolution')
+  applyCommand(room,'gm',{...command(),action:'complete',key:startTasks(a).rolls[0].key,entry:{raw:42,mode:'Ordinary'}})
+  applyCommand(room,'gm',{type:'advance'})
+  assert.equal(offers().length,0)
+})

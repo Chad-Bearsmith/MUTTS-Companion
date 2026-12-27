@@ -197,7 +197,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const resultRoll=evaluateRoll(entry,roll.base,state,skill,ignored)
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
-  const dieValid=resultRoll.valid&&(!resultRoll.crit||!!choice)
+  const askGM=!!shared&&!shared.view.gm&&plan.automatic&&resultRoll.crit
+  const dieValid=resultRoll.valid&&(!resultRoll.crit||!!choice||askGM)
   function chooseCritical(v:string){pickCritical(v);if(v==='No Effort'&&review!=='deployment')setPayment('critical');else if(payment==='critical')setPayment(review==='deployment'?'deployment':'ap')}
   const expertise=printed.function==='Expertise'
   // Preserve the reviewed snapshot and revision for resolution. Check the live
@@ -267,7 +268,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setBinding('')
       setOption('')
       setRecipient('')
-      if(review==='pending'&&uses.length===1)choose(uses[0])
+      const resumed=eventId&&uses.find(u=>u.triggerId===eventId)
+      if(resumed)choose(resumed)
+      else if(review==='pending'&&uses.length===1)choose(uses[0])
       else if(hasPending&&!eventId){setOpen(false);list(true)}else setOpen(true)
     })
   }
@@ -289,6 +292,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id),timing,capacity)
       if(shared)await shared.send({type:'combat-pay',interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose),character.revision)
+      if(askGM){setOpen(false);return}
       if(!waiting&&!prepared.combat?.delay&&!prepared.combat?.remaining.length){
         playNotice(printed.name,resultRoll.tag,Math.abs(degrees)+(degrees<0?' DoF':' DoS'),choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
         setOpen(false)
@@ -455,7 +459,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
         {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
       </>}
-      {(events.length>0||triggerId)&&<label>Trigger<select value={triggerId} onChange={e=>{
+      {(events.length>0||triggerId)&&<label>Trigger<select disabled={!!eventId} value={triggerId} onChange={e=>{
         replaceTarget(false);triggerChoice(e.target.value);setPicks([]);setDeclared(range==='self'?[selfKey]:[])
       }}><option value="">At the Table</option>
         {triggerId&&!trigger&&<option value={triggerId} disabled>Unavailable</option>}
@@ -473,7 +477,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
       <><Dice r={resultRoll} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
-      {resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
+      {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>
       <label>Payment<select disabled={choice==='No Effort'||review==='deployment'} value={payment} onChange={e => {
@@ -492,7 +496,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       {!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
-      <div className="condition-actions">{button('Pay Cost', pay, true, invalidTarget||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
+      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
       </div>}
     </>}
     {fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}

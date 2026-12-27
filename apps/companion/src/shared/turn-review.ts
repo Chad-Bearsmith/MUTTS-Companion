@@ -31,6 +31,8 @@ export type Review = {
   }
   reactionMode?:'Guided'|'Assisted'|'Manual'
   reactionPasses?:string[]
+  closedEvents?:string[]
+  gmRoll?:{command:Extract<import('./model.ts').Command,{type:'combat-pay'}>;name:string;options:readonly string[];degrees:number}
   arriving?: boolean
   lastMove?: {round:number; owner?:string; revision:number}
   side?: 'Character'|'Enemy'
@@ -44,7 +46,7 @@ export type Review = {
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
   | { action:'finish-step';cancel?:boolean }
-  | { action: 'reaction-pass';key:string }
+  | { action: 'reaction-pass';key:string;others?:string[] }
   | { action: 'reaction-mode';mode:'Guided'|'Assisted'|'Manual' }
   | { action: 'move'; owner?:string; to:number }
   | { action: 'summon'; owner:string; to:number|null }
@@ -296,10 +298,17 @@ export function complete(room: Order, cmd: TaskCommand) {
       for(const other of room.actors) if(other.sheet&&other.play)save(other,p=>p,{...other.review,reactionMode:cmd.mode})
       return
     }
-    const options=responses(room.actors,room.round).filter(row=>row.actor.id===a.id&&row.key===cmd.key)
-    if(!options.length||options.some(row=>row.automatic&&!row.blocked))throw new Error('Review the pending Reactions.')
     if(typeof cmd.key!=='string'||!cmd.key.startsWith(room.round+':')||cmd.key.length>256)throw new Error('Review the event.')
-    return save(a,p=>p,{...a.review,reactionPasses:[...(a.review?.reactionPasses??[]).filter(k=>k.startsWith(room.round+':')),cmd.key]})
+    const live=responses(room.actors,room.round).filter(row=>row.key===cmd.key)
+    const actors=[...new Set([a.id,...(cmd.others??[])])].map(id=>{
+      const options=live.filter(row=>row.actor.id===id)
+      if(!options.some(row=>!row.automatic)||options.some(row=>row.automatic&&!row.blocked))throw new Error('Review the pending Reactions.')
+      return room.actors.find(other=>other.id===id)!
+    })
+    for(const other of actors)save(other,p=>p,{...other.review,reactionPasses:[
+      ...(other.review?.reactionPasses??[]).filter(k=>k.startsWith(room.round+':')),cmd.key,
+    ]})
+    return
   }
   if(cmd.action==='side'){
     if(!a?.sheet||!a.play||a.revision!==cmd.revision||!['Character','Enemy'].includes(cmd.side))throw new Error('Review the combatant.')
@@ -317,7 +326,13 @@ export function complete(room: Order, cmd: TaskCommand) {
   if (a !== expected) throw new Error('Review the active combatant.')
   const task=a.review?.reactionTask
   const pending=task&&task.success===undefined?task:undefined
+  if(task?.success!==undefined && (cmd.action==='move'||cmd.action==='complete')){
+    if(pendingReaction(room.actors,task.id))throw new Error('Resolve the pending Reaction first.')
+    requireResponses(room.actors,room.round,task.id)
+  }
+  let occurrence:Review['reactionTask']
   const openWindow=(event:NonNullable<Review['reactionTask']>)=>{
+    occurrence=event
     const copy={...a,review:{...a.review,reactionTask:event}}
     if(!responses(room.actors.map(actor=>actor===a?copy:actor),room.round,event.id).some(r=>!r.blocked))return false
     save(a,p=>p,copy.review)
@@ -330,7 +345,7 @@ export function complete(room: Order, cmd: TaskCommand) {
       requireResponses(room.actors,room.round,pending.id)
       if(position(a,pending.owner)!==pending.from)throw new Error('Position changed. Cancel and review movement.')
       const next=move(a,pending.owner,pending.to)
-      return save(a,()=>next,{...a.review,reactionTask:{...pending,success:true}})
+      return save(a,()=>next,{...a.review,reactionTask:{...pending,success:position(a,pending.owner)===pending.to}})
     }
     if(cmd.action!=='complete'||pending.key!==cmd.key)throw new Error('Resolve the pending event first.')
     requireResponses(room.actors,room.round,pending.id)
@@ -344,7 +359,7 @@ export function complete(room: Order, cmd: TaskCommand) {
         keys:['move','other'],owner:cmd.owner,from,to:cmd.to}))return
     }
     const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
-    if(cmd.action==='move')a.review={...a.review,lastMove:{round:room.round,owner:cmd.owner,revision:a.revision}}
+    if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}
     return save(a,()=>next)
   }
   if (cmd.action === 'deploy') {
@@ -441,7 +456,7 @@ export function complete(room: Order, cmd: TaskCommand) {
         }
       })
     },
-    { ...a.review, done, ...(pending&&{reactionTask:{...pending,success}}) },
+    { ...a.review, done, ...((pending||occurrence)&&{reactionTask:pending?{...pending,success}:{...occurrence!,success:rolled?.ok??true}}) },
   )
   if (a.play.root.defeated) releaseControl(room, a)
 }

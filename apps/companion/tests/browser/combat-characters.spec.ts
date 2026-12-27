@@ -75,7 +75,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await expect(review.getByRole('button',{name:'Confirm',exact:true})).toBeDisabled()
   await button('Resolve All Selected').click()
   await expect(review).toHaveCount(0)
-  await expect(ada.getByLabel('Action Points',{exact:true})).toHaveValue('3')
+  await expect(ada.getByLabel('Action Points',{exact:true})).toHaveValue('0') // Deployment already reset AP.
   await button('End Scene/Combat').click()
   await button('Resolve All Selected').click()
   await expect(review).toHaveCount(0)
