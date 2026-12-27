@@ -1,4 +1,4 @@
-import {reactionEvent} from './reaction-events.js'
+import {eventScope,reactionEvent} from './reaction-events.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
@@ -124,7 +124,7 @@ export function delayControl(message,roll){
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
       if(waitingForTurn(c,delay))
         throw new Error('The declared turn has not begun.')
-      const changes={'flags.mutts.rollCard.delay.released':true}
+      const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
       if(targets){
         if(targets.area.hidden)throw new Error('Wait for the trigger review.')
         const ids=await Promise.all(targets.read(declaration,false,true,entry).targets.map(row=>selectionId(message,row.target)))

@@ -82,7 +82,7 @@ test('hosted combat validates ownership, revision, deployment and direct play ed
   applyCommand(room,'seat',{type:'turn-task',action:'deploy',round:1,id,revision:actor.revision,
     placement:{zone:2,children:{}},choice:{pool:'parent',selected:[free.boons[1].id]}})
   assert.deepEqual(actor.play.root.effects.filter(e=>e.active).map(e=>e.id),[free.boons[1].id])
-  assert.equal(actor.play.root.ap,1)
+  assert.equal(actor.play.root.ap,0)
 })
 
 test('End Scene and End Session deactivate only the restricted Passive without another payment',()=>{

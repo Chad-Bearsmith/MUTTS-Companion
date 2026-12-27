@@ -1,3 +1,6 @@
+import {waitingResponse} from './responses.js'
+import {linkedRolls} from './reaction-events.js'
+import {reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
 import {zoneOf,fixed} from './zone-position.js'
@@ -314,7 +317,8 @@ export function resolutionView(message,roll,scope,open){
   }
   toggle.onclick=()=>{disclosure.open=!disclosure.open;notify()}
   displayDisclosure()
-  pane.append(bar,reactions.host)
+  const linked=el('div')
+  pane.append(bar,linked,reactions.host)
   let recipients=[],history=[],requested=[]
   const groups=roll.effects.map((effect,index)=>{
     const key=message.id+'_'+index
@@ -378,6 +382,9 @@ export function resolutionView(message,roll,scope,open){
       recipient:r,key:selectionIds.get(self?roll.roller:r.token??r.doc.uuid),label:r.label,editable:r.doc.isOwner || message.isAuthor || globalThis.game.user.isGM,
       pending:groups.some(g=>(!r.environment || g.effect.action==='remove') && (!hasRecord(r,g) || !roll.removals && roll.multiremoval && g.effect.action==='remove' && !(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))))
     }))
+    const links=linkedRolls(message)
+    linked.replaceChildren(...links.map(l=>el('div',l.pending?'Awaiting Reaction · '+l.label:
+      '✓ '+l.label+(l.results.length?' · '+l.results.map(r=>r.value+' FDoS').join(', '):''))))
     reactions.draw(roster)
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
@@ -472,7 +479,7 @@ export function resolutionView(message,roll,scope,open){
           const declared=roll.declaredZones?.[key]??(roll.tableZone && String(roll.tableZone))
           const blocked=()=>doc.isOwner && appliedReceipt(doc,message.id+'_blocked')
           const needsReachability=roll.reachable && roll.effects.some(e=>e.action==='moveTo')
-          const canResolve=()=>reactions.valid(key) && !blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
+          const canResolve=()=>!linkedRolls(message).some(l=>l.pending) && !waitingResponse(message) && reactions.valid(key) && !blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
           if(needsReachability && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
             if(!canResolve())section.append(button('Confirm Destination Reachable',()=>commitReceipt(doc,message.id+'_reachable','Destination Reachable',()=>{
               if(!isAdded() || blocked())throw new Error('Review the current recipient.')
@@ -486,7 +493,10 @@ export function resolutionView(message,roll,scope,open){
               return {changes:{},relatedKeys,value:'Failed',details:(declared?'Declared Zone '+declared:'Destination')+' became unreachable.',review:()=>({effectOutcome:'failure'})}
             })))
           }
-          const values=()=>({opposing:reactions.get(key,'opposing'),support:reactions.get(key,'support')})
+          const values=()=>{
+            const totals=reactionTotals(linkedRolls(message),key)
+            return {opposing:totals.opposing+reactions.get(key,'opposing'),support:totals.support+reactions.get(key,'support')}
+          }
           const create=(lockedPick,editorId,fields)=>{
             const editor=proposalForm({tokenId:token,lockedPick,roll,effect:g.effect,index:g.index,row:g.node,uuid,draft:fields,scope,open,isAdded,message,values,declared,canResolve,notify})
             section.append(editor.node);g.editors.set(editorId,editor)

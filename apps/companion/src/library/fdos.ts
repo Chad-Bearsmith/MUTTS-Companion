@@ -1,3 +1,4 @@
+import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
 import {removalRule} from './removal.ts'
 import {removalSettings,type Timing} from './removal-declaration.ts'
 import {availableTarget} from './combat-targets.ts'
@@ -37,6 +38,7 @@ export interface Recipient {
   owner?: IndependentSkill
 }
 export interface ResolutionInput {
+  linked?:{support:number;opposing:number}
   opposing?:number;support?:number; destination?:number; from?:number
   target: string
   fdos: number
@@ -240,7 +242,7 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
     if(to===from)return []
     try{return [{to,...preview(recipient.sheet,recipient.owner?.id,to,allowance)}]}catch{return []}
   }):[]
-  return { from,allowance,destinations,state, cap: damageLimit(recipient, state), results }
+  return { from,allowance,final,destinations,state, cap: damageLimit(recipient, state), results }
 }
 
 export function resolveUse(
@@ -258,16 +260,23 @@ export function resolveUse(
   const scheduled=[...combat.scheduled??[]]
   let destination:number|undefined
   let primaryFinal = 0
+  let outcome = {}
+
   let summary = mode === 'miss' ? 'No Effect' : 'Resolved at the Table'
   let apply: ((p: PlayState) => PlayState) | undefined
   if (mode === 'apply') {
     if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
     if(!availableTarget(recipient.sheet,recipient.owner?.id))throw new Error('This target left the encounter.')
-    const { results, cap,from,allowance,destinations } = previewUse(use, recipient, self, input)
+    const { results, cap,from,allowance,final,destinations } = previewUse(use, recipient, self, input)
     if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
       throw new Error('Check the FDoS and effect selections.')
     const rows = results.map((r) => r.row)
-    primaryFinal=rows[0]?.fdos??allowance
+    const link = reactionFinal(input.fdos,use.roll)
+    primaryFinal=rows[0]?.fdos??final?.fdos??link
+    const effects=rows.map(row=>({keys:effectKeys(row.effect.kind,outputName(row.effect)),failed:row.failed}))
+    if(final)effects.push({keys:['move'],failed:final.failed})
+    if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
+    outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}
     summary = rows
       .map(
         (r) =>
@@ -276,6 +285,7 @@ export function resolveUse(
           (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')) + ' (' + r.fdos + ' FDoS)',
       )
       .join(', ')
+    if (!summary && !combat.movement) summary=(linkKind(use.eventTags)==='support'?'Support':'Opposition')+' · '+link+' FDoS'
     const immediate=rows.filter(({effect,value})=>{
       const delay=combat.delays?.find(d=>d.id===effect.id)
       if(!delay||!round||effect.kind==='Damage'||effect.kind==='Recover')return true
@@ -294,7 +304,7 @@ export function resolveUse(
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
   const {opposing=0,support=0}=input
   if(![opposing,support].every(n=>Number.isSafeInteger(n)&&n>=0))throw new Error('Invalid recipient adjustments.')
-  const resolved=[...(combat.resolved??[]),{id:input.target,name:recipient?.name??'At the Table',summary,opposing,support,fdos:primaryFinal,mode}]
+  const resolved=[...(combat.resolved??[]),{id:input.target,name:recipient?.name??'At the Table',summary,opposing,support,fdos:primaryFinal,mode,...outcome}]
   const history = [...combat.history, (recipient ? recipient.name + ' · ' : '') + summary]
   const remaining = combat.remaining.filter((t) => t !== input.target)
   const next = {
@@ -327,7 +337,7 @@ export function prepareCombatUse(
   const linked = skill.tags.map(t => findLinkedTag(coreReference,t)?.id)
   const recovery = linked.includes('effect.recover')
   const movement=linked.includes('effect.move')
-  const hasOutputs = Boolean(movement || recovery || selected || skillEffectOptions(skill,[]).length)
+  const hasOutputs = Boolean(linked.some(id=>id?.startsWith("opposition.")||id==="effect.support") || movement || recovery || selected || skillEffectOptions(skill,[]).length)
   let combat: CombatDeclaration | undefined
   const {mandatory,flexible}=removalSettings(skill)
   const delayed=!removalRule(skill)&&(mandatory||timing)
@@ -358,7 +368,7 @@ export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,am
 }
 
 // Delay and Delayed N · release the paid roll without rerolling or paying again.
-export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[]):PaidSkillUse{
+export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[],round=use.round):PaidSkillUse{
  const delay=use.combat?.delay
  if(!delay||!use.combat||use.result)throw new Error('This delay has ended.')
  const combat={...use.combat}
@@ -366,7 +376,7 @@ export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],ava
  if(delay.deferred){
   if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||
    targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
-  if(combat.movement||combat.damage||combat.recovery||use.options.length)combat.remaining=targets
+  if(linkKind(use.eventTags)||combat.movement||combat.damage||combat.recovery||use.options.length)combat.remaining=targets
  }
- return {...use,combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
+ return {...use,eventRound:round,...(delay.deferred&&{declared:targets}),combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
 }

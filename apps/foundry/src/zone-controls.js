@@ -1,4 +1,5 @@
-import {eventScope} from './reaction-events.js'
+import {offerOccurrence,waitingResponse,reactionControls} from './responses.js'
+import {eventScope,linkedRolls} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
 import { el, button, sheetDialog, showDialog, field, promptActions } from './controls.js'
@@ -78,7 +79,11 @@ function movePrompt(t, to, point, choices = combatZones) {
   heading.append(el('b','Destination'),current)
   box.append(heading,grid, preview)
   const gm = globalThis.game.user.isGM && zoneOf(t) ? field(box, 'GM Correction', false, 'checkbox') : null
-  let expected
+  let expected,movementMessage
+  const existing=()=>Array.from(globalThis.game.messages??[]).reverse().find(m=>{
+    const step=m.flags?.mutts?.movement
+    return step?.pending&&!step.effect&&step.token===t.uuid&&step.from===zoneOf(t)&&step.to===to&&step.eventScope===eventScope()
+  })
   const confirm = button('Move', async () => {
     const correction = gm?.checked
     const p = plan(t, to, correction)
@@ -90,6 +95,18 @@ function movePrompt(t, to, point, choices = combatZones) {
       (point && at(t, point).length && !at(t, point).includes(to))
     )
       throw new Error('Position or costs changed. Review the move again.')
+    if(p.ap){
+      movementMessage=existing()
+      if(!movementMessage){
+        movementMessage=await offerOccurrence(t,{from:p.from,to,end:p.end},t.name+' · Move · Zone '+p.from+' → '+to)
+        if(movementMessage){
+          box.append(reactionControls(movementMessage))
+          confirm.textContent='Complete Move'
+          return
+        }
+      }
+      if(movementMessage&&(waitingResponse(movementMessage)||linkedRolls(movementMessage).some(r=>r.pending)))throw new Error('Resolve Reactions first.')
+    }
     const { changes, operations } = p.prevented
       ? conditionReduction(doc, p.group, p.prevented, true)
       : { changes: {}, operations: [] }
@@ -114,7 +131,12 @@ function movePrompt(t, to, point, choices = combatZones) {
         },
         t.hidden ? 'gm' : undefined,
       )
-      operations.push({ action: 'create', documentName: 'ChatMessage', data: [message] })
+      if(movementMessage)operations.push({action:'update',documentName:'ChatMessage',updates:[{_id:movementMessage.id,
+        content:text.outerHTML,'flags.mutts.movement.pending':false,'flags.mutts.movement.success':!p.prevented,'flags.mutts.movement.end':p.end}]})
+      else {
+        message.flags.mutts.movement.success=!p.prevented
+        operations.push({ action: 'create', documentName: 'ChatMessage', data: [message] })
+      }
     }
     if (!p.prevented) relocate(doc, p.end, changes, operations, point, t, parentChanges)
     else if (Object.keys(parentChanges).length) operations.push(documentUpdate(p.payer, parentChanges))
@@ -165,6 +187,9 @@ function movePrompt(t, to, point, choices = combatZones) {
       preview.append(el('small', e.message))
     }
   }
+  dialog.addEventListener('close',()=>{
+    if(movementMessage?.flags.mutts.movement.pending&&!linkedRolls(movementMessage).length)void movementMessage.update({'flags.mutts.movement.cancelled':true,'flags.mutts.movement.pending':false})
+  })
   if (gm) gm.onchange = render
   dialog.append(promptActions(dialog, confirm))
   render()

@@ -1,6 +1,9 @@
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import {side,move,summon} from './movement.ts'
+import {reactionTotals} from '@mutts/core/library/reactions'
+import {reactionLinks,pendingReaction} from './targets.ts'
+import {responses,requireResponses} from './responses.ts'
+import {side,move,summon,preview,position} from './movement.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { linked } from '@mutts/core/library/skill-payment'
@@ -9,7 +12,7 @@ import { lostRewards } from '@mutts/core/library/rewards'
 import { tagVariableValue } from '@mutts/core/library/reference'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { modifiedTotal, sheetUniversalTotal, skillBase, conditionId } from '@mutts/core/library/skill-totals'
-import { deployment, checkPlacement, type Placement } from '../deployment.ts'
+import { deployment, checkPlacement, resetDeploymentAP, type Placement } from '../deployment.ts'
 import { conditionCatalogKey, coreReference } from '../library/core.ts'
 import { conditionGroups } from '../library/condition-groups.ts'
 import { availableTarget } from '../library/combat-targets.ts'
@@ -21,6 +24,13 @@ import type { OrderActor, Order } from './model.ts'
 
 // Encounter-only state. Never attach turn receipts or placements to a library sheet.
 export type Review = {
+  reactionTask?:{
+    id:string;round:number;key:string;keys:string[];label:string;owner?:string;origin?:string
+    roll?:Pick<ReturnType<typeof evaluateRoll>,'deg'|'ok'|'crit'>
+    magnitude?:number;from?:number;to?:number;success?:boolean
+  }
+  reactionMode?:'Guided'|'Assisted'|'Manual'
+  reactionPasses?:string[]
   arriving?: boolean
   lastMove?: {round:number; owner?:string; revision:number}
   side?: 'Character'|'Enemy'
@@ -33,6 +43,9 @@ export type Review = {
   automatic?: string[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
+  | { action:'finish-step';cancel?:boolean }
+  | { action: 'reaction-pass';key:string }
+  | { action: 'reaction-mode';mode:'Guided'|'Assisted'|'Manual' }
   | { action: 'move'; owner?:string; to:number }
   | { action: 'summon'; owner:string; to:number|null }
   | { action: 'side'; side:'Character'|'Enemy' }
@@ -57,7 +70,7 @@ export function planFor(room: Order, a: OrderActor) {
     .filter((z): z is number => !!z)
   return deployment(a.sheet!, a.play!, occupied, a.position)
 }
-function entities(a: OrderActor) {
+function entities(a: Pick<OrderActor,'sheet'|'review'>) {
   return [
     undefined,
     ...(a.sheet?.skills ?? [])
@@ -71,7 +84,7 @@ function save(a: OrderActor, change: (p: PlayState) => PlayState, review = a.rev
   a.updatedAt = new Date().toISOString()
   a.revision++
 }
-export function skillsFor(a: OrderActor) {
+export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions=false) {
   if (!a.sheet || !a.play || a.play.root.recoveryLocked) return []
   return entities(a).flatMap((owner) => {
     const state = entityPlay(a.play!, owner?.id)
@@ -88,7 +101,7 @@ export function skillsFor(a: OrderActor) {
       const passed = a.review?.passed?.includes(key)
       const spent = uses.some((u) => u.deploymentSpent)
       const pending = uses.filter((u) => !u.result)
-      if (!deploy && !pending.length) return []
+      if (!deploy && !pending.length && !(reactions && skill.function==='Reaction' && !lost.has(skill.id) && (!state.defeated || ['unique.innate','restriction.automatic'].every(id=>linked(skill).some(t=>t.id===id))))) return []
       const base = skillBase(skill, skillCost(coreReference, skill), a.sheet!, 'display').total
       const total = modifiedTotal(base, skill, state.effects, conditionCatalogKey).total
       return [{ key, skill, owner, total, deploy, passed, spent, available: deploy && !passed && !spent, pending }]
@@ -276,6 +289,18 @@ export function startTasks(a: OrderActor) {
 export function complete(room: Order, cmd: TaskCommand) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
+  if(cmd.action==='reaction-mode'||cmd.action==='reaction-pass'){
+    if(!a?.play||!a.sheet||a.revision!==cmd.revision||cmd.round!==room.round)throw new Error('Review the combatant.')
+    if(cmd.action==='reaction-mode'){
+      if(!['Assisted','Guided','Manual'].includes(cmd.mode))throw new Error('Choose a Reaction mode.')
+      for(const other of room.actors) if(other.sheet&&other.play)save(other,p=>p,{...other.review,reactionMode:cmd.mode})
+      return
+    }
+    const options=responses(room.actors,room.round).filter(row=>row.actor.id===a.id&&row.key===cmd.key)
+    if(!options.length||options.some(row=>row.automatic&&!row.blocked))throw new Error('Review the pending Reactions.')
+    if(typeof cmd.key!=='string'||!cmd.key.startsWith(room.round+':')||cmd.key.length>256)throw new Error('Review the event.')
+    return save(a,p=>p,{...a.review,reactionPasses:[...(a.review?.reactionPasses??[]).filter(k=>k.startsWith(room.round+':')),cmd.key]})
+  }
   if(cmd.action==='side'){
     if(!a?.sheet||!a.play||a.revision!==cmd.revision||!['Character','Enemy'].includes(cmd.side))throw new Error('Review the combatant.')
     return save(a,p=>p,{...a.review,side:cmd.side})
@@ -290,8 +315,34 @@ export function complete(room: Order, cmd: TaskCommand) {
   const arrival=arrivalFor(room)
   const expected = cmd.action === 'deploy' ? arrival ?? current : current
   if (a !== expected) throw new Error('Review the active combatant.')
+  const task=a.review?.reactionTask
+  const pending=task&&task.success===undefined?task:undefined
+  const openWindow=(event:NonNullable<Review['reactionTask']>)=>{
+    const copy={...a,review:{...a.review,reactionTask:event}}
+    if(!responses(room.actors.map(actor=>actor===a?copy:actor),room.round,event.id).some(r=>!r.blocked))return false
+    save(a,p=>p,copy.review)
+    return true
+  }
+  if(pending){
+    if(pendingReaction(room.actors,pending.id))throw new Error('Resolve the pending Reaction first.')
+    if(cmd.action==='finish-step'&&pending.to){
+      if(cmd.cancel)return save(a,p=>p,{...a.review,reactionTask:undefined})
+      requireResponses(room.actors,room.round,pending.id)
+      if(position(a,pending.owner)!==pending.from)throw new Error('Position changed. Cancel and review movement.')
+      const next=move(a,pending.owner,pending.to)
+      return save(a,()=>next,{...a.review,reactionTask:{...pending,success:true}})
+    }
+    if(cmd.action!=='complete'||pending.key!==cmd.key)throw new Error('Resolve the pending event first.')
+    requireResponses(room.actors,room.round,pending.id)
+  }
+  if(cmd.action==='finish-step')throw new Error('That movement has already finished.')
   if(cmd.action==='move'||cmd.action==='summon'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
+    if(cmd.action==='move'){
+      const {from}=preview(a,cmd.owner,cmd.to)
+      if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,
+        keys:['move','other'],owner:cmd.owner,from,to:cmd.to}))return
+    }
     const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
     if(cmd.action==='move')a.review={...a.review,lastMove:{round:room.round,owner:cmd.owner,revision:a.revision}}
     return save(a,()=>next)
@@ -308,7 +359,7 @@ export function complete(room: Order, cmd: TaskCommand) {
           : p
         for (const c of plan.children)
           if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
-        return next
+        return room.round === 1 ? resetDeploymentAP(next) : next
       },
       { ...a.review,arriving:undefined,children },
     )
@@ -337,6 +388,29 @@ export function complete(room: Order, cmd: TaskCommand) {
   }
   const r = rolls.find((x) => x.key === cmd.key),
     g = effects.find((x) => x.task === cmd.key)
+  const mod=cmd.difficulty??0
+  const rolled=r&&cmd.entry&&!cmd.entry.choice&&Number.isSafeInteger(mod)?evaluateRoll(cmd.entry,Math.max(0,r.total+mod),r.state,r.stat):undefined
+  const owner=(r??g)?.owner?.id
+  const self=a.id+(owner?'/'+owner:'')
+  if(!pending&&(rolled?.valid||g)){
+    const keys=r?[r.stat.toLowerCase(),'other']:g?.kind==='regenerate'?['recover','other']:
+      ['damage','attack','other','x:'+(g?.entries[0].variable??'').toLowerCase()]
+    // The turn's Damage, never the projection of the Environmental Bane, is the event.
+    const id=a.id+'/turn/'+a.revision
+    if(openWindow({id,key:cmd.key,round:room.round,owner,keys,label:r?.stat??g!.label,
+      origin:g?'effect/'+id:undefined,magnitude:g?.magnitude,
+      roll:rolled&&{deg:rolled.deg,crit:rolled.crit,ok:rolled.ok}})){
+      if(rolled&&r){
+        const bad=rolled.crit&&!rolled.ok
+        save(a,p=>recordRoll(p,a.sheet!,rolled,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined).play)
+      }
+      return
+    }
+  }
+  const totals=reactionTotals(reactionLinks(room.actors,{useId:pending?.id},pending?.origin??self),self)
+  const adjusted=(pending?.roll?.deg??pending?.magnitude??0)+totals.support-totals.opposing
+  const amount=pending?.roll?.crit?(pending.roll.ok?Math.max(0,adjusted):Math.min(0,adjusted)):adjusted
+  const success=amount>=0&&!(pending?.roll?.crit&&!pending.roll.ok)
   const done = [...(a.review?.done ?? []), cmd.key]
   save(
     a,
@@ -347,17 +421,15 @@ export function complete(room: Order, cmd: TaskCommand) {
             s,
             g.kind === 'regenerate',
             g.entries[0].variable,
-            g.magnitude,
+            pending?amount:g.magnitude,
             damageLimit({ sheet: a, name: a.name, key: a.id, owner: g.owner }, s),
           ),
         )
-      const mod = cmd.difficulty ?? 0
-      if (!r || !cmd.entry || cmd.entry.choice || !Number.isSafeInteger(mod))
-        throw new Error('Review the current roll.')
-      const roll = evaluateRoll(cmd.entry, Math.max(0, r.total + mod), r.state, r.stat)
-      const bad = roll.crit && !roll.ok
-      const recorded = recordRoll(p, a.sheet!, roll, r.stat, r.owner, !r.recovery && bad ? 'Disadvantage' : undefined)
-      return editEntity(recorded.play, r.owner?.id, (s) => {
+      const roll=pending?.roll?{...pending.roll,ok:success,deg:amount}:rolled
+      if(!r||!roll||(!pending&&!rolled?.valid))throw new Error('Review the current roll.')
+      const bad=roll.crit&&!roll.ok
+      const paid=pending?p:recordRoll(p,a.sheet!,rolled!,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined).play
+      return editEntity(paid, r.owner?.id, (s) => {
         if (!r.recovery) return { ...s, ap: (s.ap ?? 0) + apGain(roll) }
         const damage = roll.crit && roll.ok ? Math.max(0, s.damage - roll.deg) : s.damage
         const limit = damageLimit({ sheet: a, name: a.name, key: a.id, owner: r.owner }, s)
@@ -369,7 +441,7 @@ export function complete(room: Order, cmd: TaskCommand) {
         }
       })
     },
-    { ...a.review, done },
+    { ...a.review, done, ...(pending&&{reactionTask:{...pending,success}}) },
   )
   if (a.play.root.defeated) releaseControl(room, a)
 }

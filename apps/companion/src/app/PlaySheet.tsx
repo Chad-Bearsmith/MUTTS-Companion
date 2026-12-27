@@ -1,3 +1,5 @@
+import {matchesTableEvent,defaultTableEvent,type TableEvent} from '@mutts/core/library/reactions'
+import {TableTrigger,SheetReactions} from './Reactions'
 import { conditionGroups } from '../library/condition-groups'
 import { ActionButton } from './ActionButton'
 import '../activation.css'
@@ -181,6 +183,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   onActivation?: (choice: ActivationChoice) => Promise<void>
   onChange: ChangePlay
 }) {
+  const [tableEvent,setTableEvent]=useState<TableEvent>()
   const sectionId = useId()
   const [search,setSearch]=useState({tab:'',text:''})
   const [moving,setMoving]=useState<Skill>()
@@ -300,14 +303,21 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
         (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
       return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
+        {temporary&&tab==='Combat'&&transfer?.roster&&<SheetReactions {...{character,onChange,independent}} actors={transfer.roster}/>}
         {fields}
         {!roster.length && <p className="sheet-note">{query ? 'No matches.' : temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
         {skillFunctions.map((kind) => {
-          const group = roster.filter((skill) => skill.function === kind)
-          if (!group.length) return null
+          const entries = roster.filter((skill) => skill.function === kind)
+          const manual=kind==='Reaction'&&!temporary&&!template
+          const group = manual&&tableEvent ? entries.filter(skill=>matchesTableEvent(skill,tableEvent)) : entries
+          if (!entries.length) return null
           return (
             <section className="sheet-group" key={kind}>
               {(!path || tab !== kind) && <h3 aria-label={kind + ' Skills'}>{kind} Skills <small className="group-count">{group.length}</small></h3>}
+              {manual&&<button type="button" className="secondary-button" aria-expanded={!!tableEvent}
+                onClick={()=>setTableEvent(tableEvent?undefined:defaultTableEvent)}>{tableEvent?'Clear Trigger':'Declare Trigger'}</button>}
+              {manual&&tableEvent&&<TableTrigger event={tableEvent} change={setTableEvent} skills={entries}/>}
+              {!group.length&&<small>No matching Reactions.</small>}
               {alphabetical(group, ({ name }) => name).map((skill) => {
                 const tags = orderedTags(skill.tags, categoryOrder[kind])
                 const cost = skillCost(coreReference, skill)

@@ -14,7 +14,12 @@ export interface TargetFacts {
   state?: EntityPlay
   removed?: boolean
 }
-export type Trigger = { source: string; recipients: string[] }
+export type Trigger = { source: string; recipients: string[]
+  initial?: number
+  outcomes?: { success: string[]; failure: string[] }
+  innateChain?: string[]
+  effects?: {target:string;keys:string[];failed:boolean}[]
+ }
 const norm = (s: string) => bareName(s).toLowerCase()
 export function targeting(
   skill: Skill,
@@ -27,6 +32,18 @@ export function targeting(
   const has = (id: string) => tags.some((t) => t.id === id)
   const count = (id: string) =>
     Math.max(1, ...tags.filter((t) => t.id === id).map((t) => Number(tagVariableValue(t.tag, 'N')) || 1))
+  // SRD 42 · If Recipient X / If Source X. Unknown private conditions
+  // remain for the controller or GM to verify at the table.
+  function conditions(key:string,rule:string){
+    const state=rows.find(r=>r.key===key)?.state
+    return !state||tags.filter(t=>t.id===rule).every(({tag})=>{
+      const x=norm(String(tagVariableValue(tag,'X')??''))
+      return state.effects.some(e=>isEffectActive(e)&&[norm(effectDisplayName(e)),norm(effectDisplayName(e)+' '+e.kind)].includes(x))
+    })
+  }
+  const qualified=(key:string)=>conditions(key,'restriction.if-recipient-x')&&
+    (!has('restriction.if-success')||trigger?.outcomes?.success.includes(key))&&
+    (!has('restriction.if-failure')||trigger?.outcomes?.failure.includes(key))
   const autoTag = has('restriction.automatic')
   // An unrecorded event has no known participant set. The table declares
   // its participants explicitly, even for an Automatic Reaction.
@@ -41,6 +58,8 @@ export function targeting(
   const ranges = tags.filter((t) => t.id?.startsWith('range.'))
   function reason(t: TargetFacts) {
     const self = source.key === t.key
+    if(trigger && (!conditions(trigger.source,'restriction.if-source-x')||
+        !trigger.recipients.some(qualified)))return 'Trigger Condition Required'
     if (t.removed) return 'Unavailable'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
@@ -73,8 +92,8 @@ export function targeting(
       !(self && has('unique.target-self'))
     ) {
       if (!(
-        (!has('restriction.recipient-only') && trigger.source === t.key) ||
-        (!has('restriction.source-only') && trigger.recipients.includes(t.key))
+        (trigger.source === t.key && (!has('restriction.recipient-only') || trigger.recipients.includes(t.key)&&qualified(t.key))) ||
+        (!has('restriction.source-only') && trigger.recipients.includes(t.key) && qualified(t.key))
       ))
         return 'Outside Trigger'
     }

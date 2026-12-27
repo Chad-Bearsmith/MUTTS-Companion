@@ -130,7 +130,11 @@ test('Defeated participant flags are written by a GM after a player removes a co
   t.after(()=>Object.assign(globalThis,saved))
   const gm={id:'gm',isGM:true,isActiveGM:true}, player={id:'player'}, game={actors:[],scenes:[],user:player,users:new Map([['gm',gm],['player',player]])}
   const hooks={},writes=[]
-  const combat={started:true,combatants:[],update:changes=>writes.push([game.user.id,changes])}
+  // The same Controlled By scan runs at turn start. An Environmental Zone
+  // on the Scene has no portable character sheet and must not abort the scan.
+  const zone={uuid:'Actor.heat',type:'environment',system:{},items:[],effects:[]}
+  const scene={tokens:[{actor:zone,getFlag:()=>undefined}]}
+  const combat={started:true,scene,combatants:[],update:changes=>writes.push([game.user.id,changes])}
   const actor={uuid:'Actor.guard'}
   const member={parent:combat,id:'guard',isDefeated:true,actor}
   const CONFIG={Combat:{documentClass:class {}},Combatant:{documentClass:class {static _preDeleteOperation(){}}}}

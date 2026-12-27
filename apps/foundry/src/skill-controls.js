@@ -1,5 +1,8 @@
 import {skillAvailability} from '@mutts/core/library/skill-availability'
 import {el,button,sheetDialog,showDialog} from './controls.js'
+import {matchesTableEvent,tableFields,defaultTableEvent} from '@mutts/core/library/reactions'
+import {choose,field} from './controls.js'
+import {responseShortcut} from './responses.js'
 import {icon} from './icons.js'
 import {openCardPrompt} from './card-prompt.js'
 import {rollExpired,outstanding} from './roll-status.js'
@@ -106,7 +109,47 @@ export function registerSkillControls(){
   for(const hook of ['updateCombat','deleteCombat','createCombatant','deleteCombatant'])globalThis.Hooks.on(hook,()=>refresh())
 }
 
+function tableTrigger(root,cards){
+  const dialog=sheetDialog('Declare Trigger','At the Table')
+  const fields=el('section'),list=el('section')
+  const event={...defaultTableEvent}
+  dialog.append(fields,el('small','Check range, conditions and individual outcomes at the table. Results stay unlinked.'),list)
+  function update(){
+    list.replaceChildren()
+    for(const card of cards){
+      if(!matchesTableEvent(card.entry,event))continue
+      const control=Array.from(root.querySelectorAll('[data-skill-action]')).find(n=>n.dataset.skillAction===card.portableId)
+      if(!control)continue
+      const use=button(card.name,()=>{dialog.close();control.click()})
+      use.disabled=control.disabled
+      list.append(use)
+    }
+    if(!list.children.length)list.append(el('small','No matching Reactions.'))
+  }
+  function render(){
+    fields.replaceChildren()
+    for(const {key,label,values} of tableFields(event,cards.map(c=>c.entry))){
+      const input=values?choose(fields,label,values.map(v=>[v,v||'Unknown'])):field(fields,label,event[key])
+      input.value=event[key]
+      input.addEventListener(values?'change':'input',()=>{
+        event[key]=input.value
+        if(key==='kind'){Object.assign(event,{tag:'',initial:'',origin:'Other'});render()}
+        update()
+      })
+    }
+  }
+  render()
+  update()
+  showDialog(dialog)
+}
+
 export function bindSkills(root,roller,cards,editable){
+  const reactions=cards.filter(c=>c.entry?.function==='Reaction')
+  if(editable&&reactions.length){
+    const heading=root.querySelector('[data-panel="Combat"] .heading')
+    const tracked=globalThis.game.combat?.started&&globalThis.game.settings?.get?.('mutts','reactionMode')!=='Manual'
+    if(heading)heading.append(tracked?responseShortcut(roller):button('Declare Trigger',()=>tableTrigger(root,reactions)))
+  }
   for(const node of root.querySelectorAll('[data-skill-action]')){
     const card=cards.find(c=>c.portableId===node.dataset.skillAction)
     node.dataset.roller=roller.uuid

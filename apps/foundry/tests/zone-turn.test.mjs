@@ -105,3 +105,25 @@ test('Reaction Skills · a recorded move is unavailable after this Skill used it
     assert.equal(allowed(),false)
   } finally {delete globalThis.game}
 })
+
+import {linkedRolls} from '../src/reaction-events.js'
+import {reactionTotals} from '@mutts/core/library/reactions'
+test('a linked roll holds its parent until the receipt and applies only to its target',t=>{
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const parent={id:'original'}
+  const flags={rollCard:{name:'Defend',eventTags:['reaction','defend'],triggerMessage:parent.id,
+    effects:[{action:'degrees'}],linkTargets:{opaque:'rowan'}},selectedRecipients:{opaque:true}}
+  globalThis.game={messages:[{id:'child',visible:true,isContentVisible:true,flags:{mutts:flags}}]}
+  assert(linkedRolls(parent)[0].pending)
+  flags.history={a:{key:'child_0',selectionIds:['opaque'],effectOutcome:'success',reactionValue:20}}
+  const total=key=>reactionTotals(linkedRolls(parent),key).opposing
+  assert.equal(total('rowan'),20)
+  assert.equal(total('ashwing'),0)
+  flags.rollCard.linkTargets.opaque='all'
+  assert.equal(total('ashwing'),20)
+  flags.history.a.effectOutcome='failure'
+  assert.equal(total('rowan'),0)
+  globalThis.game.messages[0].isContentVisible=false
+  assert.deepEqual(linkedRolls(parent),[])
+})

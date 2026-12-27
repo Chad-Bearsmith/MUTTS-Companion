@@ -71,7 +71,9 @@ function isCombatDeclaration(value: unknown) {
     (value.delay===undefined||(hasShape(value.delay,['when','deferred','limit'])&&isNamed(value.delay.when)&&
       typeof value.delay.deferred==='boolean'&&typeof value.delay.limit==='number'&&Number.isSafeInteger(value.delay.limit)&&value.delay.limit>0))&&
     (value.recipientOrder===undefined||Array.isArray(value.recipientOrder)&&value.recipientOrder.every(isNamed)) &&
-    (value.resolved===undefined||Array.isArray(value.resolved)&&value.resolved.every(r=>hasShape(r,['id','name','summary','opposing','support','fdos','mode'])&&isNamed(r.id)&&isNamed(r.name)&&isNamed(r.summary)&&['apply','miss','table'].includes(String(r.mode))&&[r.opposing,r.support,r.fdos].every(Number.isSafeInteger))) &&
+    (value.resolved===undefined||Array.isArray(value.resolved)&&value.resolved.every(r=>isObject(r)&&containsOnly(r,['id','name','summary','opposing','support','fdos','mode','success','failure','link','effects'])&&
+      (r.effects===undefined||Array.isArray(r.effects)&&r.effects.every(e=>hasShape(e,['keys','failed'])&&typeof e.failed==='boolean'&&Array.isArray(e.keys)&&e.keys.every(isNamed)))&&
+      (r.link===undefined||Number.isSafeInteger(r.link))&&[r.success,r.failure].every(x=>x===undefined||typeof x==='boolean')&&isNamed(r.id)&&isNamed(r.name)&&isNamed(r.summary)&&['apply','miss','table'].includes(String(r.mode))&&[r.opposing,r.support,r.fdos].every(Number.isSafeInteger))) &&
     (value.recovery === undefined || value.recovery === 'recover' || value.recovery === 'resuscitate') &&
     (value.lastFdos === undefined || Number.isSafeInteger(value.lastFdos)) &&
     Array.isArray(value.remaining) && value.remaining.every(isNamed) && new Set(value.remaining).size === value.remaining.length &&
@@ -97,7 +99,7 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
       (value.roll!==undefined&&(!isObject(value.roll)||!containsOnly(value.roll,['raw','die','degrees','choice','receipt','weak','minimal'])||[value.roll.weak,value.roll.minimal].some(v=>v!==undefined&&v!==true)||
         ![value.roll.raw,value.roll.die].every(n=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=100)||
         !Number.isSafeInteger(value.roll.degrees)||typeof value.roll.choice!=='string'||typeof value.roll.receipt!=='string'))||
@@ -109,6 +111,8 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.declared!==undefined&&(!Array.isArray(value.declared)||!value.declared.every(isNamed)))||
+      (value.eventRound!==undefined&&!Number.isSafeInteger(value.eventRound))||
+      (value.triggerId!==undefined&&!isNamed(value.triggerId))||
       (value.eventTags!==undefined&&(!Array.isArray(value.eventTags)||!value.eventTags.every(isNamed)))||
       (value.reactedTo!==undefined&&(!Array.isArray(value.reactedTo)||!value.reactedTo.every(isNamed)))||
       (value.reactionTrigger!==undefined&&(!hasShape(value.reactionTrigger,['source','recipients'])||

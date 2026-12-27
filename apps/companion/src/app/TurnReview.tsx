@@ -16,6 +16,7 @@ import {
 import { apGain, evaluateRoll, marks } from '../library/rolls'
 import type { ChangePlay } from '../storage/characters'
 import { SheetDialog } from './SheetDialog'
+import {Reactions} from './Reactions'
 import { SkillUse } from './SkillUse'
 import { Dice, difficulty } from './RollFields'
 
@@ -135,6 +136,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const early = unlocked ? due(actor, round, 'start', actor === first) : []
   const late = unlocked ? due(actor, round, 'end', !next) : []
   const { compel, disable } = endTasks(actor)
+  const event=actor.review?.reactionTask
   const start = !!(rolls.length || effects.length || delayed.length || early.length)
 
   const ap = retainedAP(actor)
@@ -176,9 +178,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const title = closing ? 'End of Deployment' : deploy ? 'Deployment' : start ? 'Start of Turn' : 'End of Turn'
   const show = closing
     ? (waiting || !!error) && !hidden
-    : !deploy && allowed && (start ? !hidden && (owned(actor) || end) : end)
+    : round > 1 && !deploy && allowed && (start ? !hidden && (owned(actor) || end) : end)
   const required = deploy || start || closing
-  const outgoing = !!(ap !== undefined || late.length || pending.length || disable.length || compel.length)
+  const outgoing = round > 1 && !!(ap !== undefined || late.length || pending.length || disable.length || compel.length)
   function open() {
     if (!required && !outgoing) return finish()
     hide(false)
@@ -194,7 +196,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
         play={a.play!}
         total={s.total}
         inTracker
-        liveRoster={actors}
+        liveRoster={actors} reactionEdit={edit}
         review={closing && s.available ? 'deployment' : 'pending'}
         onChange={
           edit ? edit(a, s.owner?.id) : (change) => shared!.send({ type: 'play', id: a.id, play: change(a.play!) })
@@ -303,6 +305,11 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                 ))}
                 {start ? (
                   <>
+                    {event&&event.success===undefined&&<Reactions actors={actors} round={round} edit={edit} send={send} trigger={event.id}/>}
+                    {event&&event.success===undefined&&!event.to?<div className="pr-pair pr-box">
+                      <b>{event.label} · {event.roll?.deg??event.magnitude} DoS</b>
+                      <button className="primary-button" disabled={busy} onClick={()=>submit(event.key)}>Resolve</button>
+                    </div>:<>
                     {rolls.map((row) => (
                       <TurnRoll
                         key={row.key}
@@ -333,6 +340,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                         </span>
                       </div>
                     ))}
+                    </>}
                     {!!actor.review?.automatic?.length && <details className="pr-box"><summary>Automatic Refresh · {actor.review.automatic.length}</summary>{actor.review.automatic.map((line, i) => (
                       <div key={i}><small>✓ {line}</small></div>
                     ))}</details>}

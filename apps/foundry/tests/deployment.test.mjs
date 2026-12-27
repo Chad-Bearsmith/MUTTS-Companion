@@ -114,3 +114,15 @@ test('End of Deployment · finish cannot bypass an unresolved final free roll',a
   await combat.nextRound({finishDeployment:true})
   assert.equal(updates.length,1)
 })
+
+// Combat Rules · Deployment Round. The separate Deployment review still runs
+// on the final placement, even if the actor has unresolved regular Skill uses.
+test('a placed combatant advances without inspecting start or end of turn tasks',async t=>{
+  const {combat,updates}=encounter(t)
+  const c=combat.combatant
+  c.parent=combat
+  c.actor.system={portable:'{}'}
+  c.actor.getFlag=(_,key)=>key==='placements'?{[combat.id]:{zone:2,children:{}}}:undefined
+  await combat.nextRound()
+  assert.deepEqual(updates,[{round:2,turn:0}])
+})

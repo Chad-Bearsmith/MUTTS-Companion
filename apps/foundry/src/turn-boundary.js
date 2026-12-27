@@ -126,6 +126,9 @@ export async function reviewAdvance(combat, advance, startPending) {
     }
   }
   if (!c.actor.isOwner) return combat
+  // The last placement still goes through advanceDeploymentRound for free
+  // [Deployment] Skills. Ordinary pending rolls and turn effects do not apply.
+  if (phase.mode === 'deployment') return move()
   const data = preview(c)
   if (data.cap === undefined && !data.uses.length && !data.conditions.some((x) => x.disable.length || x.compel.length))
     return move()
@@ -134,6 +137,7 @@ export async function reviewAdvance(combat, advance, startPending) {
     return combat
   }
   const dialog = sheetDialog('End of Turn', c.name + ' · Round ' + round)
+  dialog.classList.add('mutts-end-turn-prompt')
   const body = el('section'),
     fulfilled = new Set()
   body.className = 'turn-review pr-found pr-stack'

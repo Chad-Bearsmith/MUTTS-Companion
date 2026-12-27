@@ -1,5 +1,6 @@
+import {requireResponses} from './responses.ts'
 import {place} from './movement.ts'
-import {eligibility,reactionEvents} from './targets.ts'
+import {eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
@@ -68,7 +69,7 @@ export type Command = ZoneCommand | RemoveCommand
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; triggerId?:string; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; triggerId?:string;interpose?:boolean; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;useId?:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; useId?:string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -178,17 +179,17 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
   if(room.round===1){
     check(current.review?.children,'Confirm Deployment before ending this turn.')
     if(!next&&outstanding(room)){
-      if(!current.review.closing)finish(current,retainedAP(current),cmd.fulfilled??[])
       current.review={...current.review,closing:true}
       current.revision++
       return
     }
   }else if(current.play&&current.sheet&&!current.play.root.recoveryLocked){
+    check(!current.review?.reactionTask||current.review.reactionTask.success!==undefined,'Resolve the pending event first.')
     const tasks=startTasks(current)
     check(!tasks.rolls.length&&!tasks.effects.length&&!tasks.delayed.length,'Finish the start of this turn first.')
     check(!due(current,room.round,'start',participants(room)[0]===current).length&&!due(current,room.round,'end',!next).length,'Resolve delayed Skills first.')
   }
-  if(current.play&&current.sheet&&!(room.round===1&&current.review?.closing))finish(current,retainedAP(current),cmd.fulfilled??[])
+  if (room.round > 1 && current.play && current.sheet) finish(current, retainedAP(current), cmd.fulfilled ?? [])
   room.turn = next
   if (!room.turn) nextRound(room)
   begin(room)
@@ -315,6 +316,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     }
   } else if(cmd.type==='turn-task'){
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
+    check(cmd.action!=='reaction-mode'||gm,'Only the host can change Reaction mode.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
     complete(room,cmd)
   } else if (cmd.type === 'advance') {
@@ -375,7 +377,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,paid.removal ? room.zones : undefined).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
-        const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors))
+        const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors),room.round)
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
         else actor.targets[key]=next.combat!.remaining
@@ -388,7 +390,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,paid.removal ? room.zones : undefined).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
-        const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
+        const next=releaseRemoval({...paid,eventRound:room.round,...(paid.removal.delay.deferred&&{declared:cmd.targets})},actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
         else if(paid.removal.delay.deferred)actor.targets[key]=[...cmd.targets]
@@ -397,6 +399,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if(cmd.type==='resolve-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal,'This Remove use is no longer pending.')
+        requireResponses(room.actors,room.round,paid.useId)
+        checkReactions(room.actors,paid,actor.id+(cmd.owner?'/'+cmd.owner:''))
         resolveRemoval(room,actor,paid,cmd,update)
         if(!pendingUse(entityPlay(actor.play!,cmd.owner),cmd.skill,cmd.useId))delete actor.targets[skillUseKey(cmd.skill,cmd.owner,paid.useId)]
         return
@@ -432,7 +436,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
         const triggerId=cmd.type==='combat-pay'?cmd.triggerId:undefined
         const trigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
-        check(!triggerId||trigger,'Review the trigger event.')
+        check(!triggerId||trigger&&roll&&cmd.useId&&(cmd.targets.length||cmd.type==='combat-pay'&&cmd.timing?.deferred),'Review the trigger event.')
         const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
@@ -442,7 +446,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           check(!issue,issue||'Choose eligible targets.')
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
-          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId))
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,cmd.type==='combat-pay'&&cmd.interpose))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
@@ -454,20 +458,23 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       } else {
         const use = pendingUse(entityPlay(actor.play!, cmd.owner),skill.id,cmd.useId)
         check(use && !use.result && !use.removal, 'This Skill has already been resolved.')
+        requireResponses(room.actors,room.round,use.useId)
+        checkReactions(room.actors,use,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.type==='combat-resolve'?cmd.input:undefined)
         let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
         if(cmd.type==='combat-resolve'){
           check(use.combat,'This use needs the original resolution.')
           const input=cmd.input
-          check(input.target==='table'||(actor.targets[key]??[]).includes(input.target),'Choose a declared target.')
+          const effective=interposed(room.actors,use,actor.id+(cmd.owner?'/'+cmd.owner:''))
+          check(input.target==='table'||effective.combat!.remaining.includes(input.target),'Choose a declared target.')
           const [targetId,child]=input.target.split('/')
           const dest=room.actors.find(a=>a.id===targetId)
           const sub=dest?.sheet?.skills.find(s=>s.id===child&&s.function==='Independent')
           const recipient=dest&&availableTarget(dest,child)&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
-          const {apply,acknowledge,destination}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input,room.round,actor.surprise)
+          const {apply,acknowledge,destination}=resolveUse(effective,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input,room.round,actor.surprise)
           if(apply&&dest&&dest!==actor)update(dest,apply)
           if(destination&&dest)place(dest,child,destination)
           update(actor,p=>acknowledge(apply&&dest===actor?apply(p):p,cmd.owner))
-          actor.targets[key]=(actor.targets[key]??[]).filter(k=>k!==input.target)
+          actor.targets[key]=effective.combat!.remaining.filter(k=>k!==input.target)
           if(!actor.targets[key].length)delete actor.targets[key]
           return
         }

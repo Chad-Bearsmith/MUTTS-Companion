@@ -71,7 +71,7 @@ export interface CombatDeclaration {
   scheduled?:{id:string;target:string;name:string;round:number;effect:Effect}[]
   delay?:{when:string;deferred:boolean;limit:number}
   recipientOrder?:string[]
-  resolved?: {id:string;name:string;summary:string;opposing:number;support:number;fdos:number;mode:string}[]
+  resolved?: {id:string;name:string;summary:string;opposing:number;support:number;fdos:number;mode:string;success?:boolean;failure?:boolean;link?:number;effects?:{keys:string[];failed:boolean}[]}[]
   lastFdos?: number
   recovery?: 'recover' | 'resuscitate'
   remaining: string[]
@@ -88,6 +88,8 @@ export interface RemovalSelection {
 }
 export interface PaidSkillUse {
   eventTags?:string[]
+  eventRound?:number
+  triggerId?:string
   reactedTo?:string[]
   declared?:string[]
   reactionTrigger?: { source:string; recipients:string[] }

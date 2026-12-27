@@ -1,8 +1,10 @@
-import { acceptsEvent } from '@mutts/core/library/reactions'
+import {effectIndex} from './flaw-triggers.js'
+import { acceptsEvent, effectKeys } from '@mutts/core/library/reactions'
 import { tokenFor } from './zone-position.js'
 import { sceneRecipients } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
-import { rollExpired } from './roll-status.js'
+import { pendingEffects } from './transfer-rules.js'
+import { outstanding, rollExpired } from './roll-status.js'
 
 // SRD · Reaction Skills. Resolve only public token identities that this user
 // can see. Store a message reference, never a list of private token UUIDs.
@@ -10,7 +12,7 @@ export async function reactionEvent(message, rows = sceneRecipients()) {
   if (!message?.visible || !message.isContentVisible) return
   if (message.speaker?.scene && message.speaker.scene !== globalThis.canvas?.scene?.id) return
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
-  if (!movement && (!roll?.declaredTargets?.length || rollExpired(roll))) return
+  if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll?.delay && !roll.delay.released) return
   const tokens = rows.filter((r) => r.token).flatMap(r => [
     r, ...(r.aliasTokens ?? []).map(token => ({ ...r, token, label: globalThis.fromUuidSync?.(token)?.name ?? r.label })),
@@ -24,26 +26,64 @@ export async function reactionEvent(message, rows = sceneRecipients()) {
         globalThis.fromUuidSync?.(r.token)?.flags?.mutts?.independentItem === roll.roller,
   )
   if (!origin) return
+  if(movement?.cancelled)return
+  if(movement?.effect)return {
+    source:'effect/'+message.id, recipients:[origin.token],label:origin.label+' · '+movement.effect,
+    ...(movement.success!==undefined&&{outcomes:{success:movement.success?[origin.token]:[],failure:movement.success?[]:[origin.token]}}),
+  }
   if (movement)
     return {
+      ...(movement.success!==undefined&&{outcomes:{success:movement.success?[origin.token]:[],failure:movement.success?[]:[origin.token]}}),
       source: origin.token,
       recipients: [origin.token],
       label: origin.label + ' · Move ' + movement.from + ' → ' + movement.end,
     }
-  const declared = new Set(roll.declaredTargets)
+  const selections=message.flags.mutts.selectedRecipients
+  const declared = new Set(selections?Object.keys(selections).filter(id=>selections[id]):roll.declaredTargets)
   const recipients = []
+  const hashes = new Map()
   for (const r of tokens) {
     const ids = [r.token]
     if (r === origin) ids.push(roll.roller)
     for (const id of ids)
       if (declared.has(await selectionId(message, id))) {
+        hashes.set(await selectionId(message,id),r.token)
         recipients.push(r.token)
         break
       }
   }
   if (recipients.length !== declared.size) return
+  if(!declared.size)recipients.push(origin.token)
+  const facts={}
+  if(Number.isSafeInteger(roll.degrees)){
+    facts.initial=roll.degrees
+    if(roll.eventTags?.includes('stamina')||roll.eventTags?.includes('health')){
+      if(typeof roll.outcome==='boolean')facts.outcomes={success:roll.outcome?recipients:[],failure:roll.outcome?[]:recipients}
+    }else if(!pendingRoll(message)){
+      facts.outcomes={success:[],failure:[]}
+      facts.effects=[]
+      for(const row of Object.values(message.flags.mutts.history??{})){
+        if(!['success','failure'].includes(row.effectOutcome))continue
+        const effect=roll.effects?.[effectIndex(message.id,row.key,roll)]
+        if(!effect)continue
+        for(const id of row.selectionIds??[])if(hashes.has(id)){
+          const target=hashes.get(id)
+          facts.outcomes[row.effectOutcome].push(target)
+          facts.effects.push({target,keys:effectKeys(effect.action,effect.tagName),failed:row.effectOutcome==='failure'})
+        }
+      }
+    }
+    let parent=roll, token=origin.token
+    const visited=new Set()
+    while(parent?.eventTags?.includes('x:innate')&&!visited.has(parent)){
+      visited.add(parent)
+      ;(facts.innateChain??=[]).push(token+'/'+parent.skillId)
+      parent=globalThis.game?.messages?.get?.(parent.triggerMessage)?.flags?.mutts?.rollCard
+      token=tokens.find(r=>r.doc.uuid===parent?.roller||r.token===parent?.roller)?.token
+    }
+  }
   return {
-    source: origin.token,
+    ...facts,source: origin.token,
     recipients,
     label:
       origin.label +
@@ -65,17 +105,23 @@ export function eventScope() {
 }
 
 export function eligibleEvent(message, event, roller, skill) {
-  if (!event || !skill) return false
+  const combat=globalThis.game?.combat
+  if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return false
+  if (!event || !skill || linkedRolls(message).some(l=>l.pending)) return false
   const { movement, rollCard: roll } = message.flags.mutts
+  if(roll&&!Number.isSafeInteger(roll.degrees))return false
   const scope = movement?.eventScope ?? roll?.eventScope
   if (scope && scope !== eventScope()) return false
+  const stage=event.outcomes?'After Resolution':'Before Resolution'
+  if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')&&
+    (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return false
   const ownToken = tokenFor(roller)?.uuid ?? roller.uuid
   const isSelf = id => {
     const t = globalThis.fromUuidSync?.(id)
     return id === ownToken || (t?.flags?.mutts?.independentItem ?? t?.actor?.uuid) === roller.uuid
   }
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
-  const keys = movement ? ['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
+  const keys = movement ? movement.keys??['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
   if (!acceptsEvent(skill, self, event, roll?.skillId, keys)) return false
   return !Array.from(globalThis.game.messages).some(m => {
     const used = m.flags?.mutts?.rollCard
@@ -91,7 +137,7 @@ export async function recentEvents() {
       (m) =>
         m.visible &&
         m.isContentVisible &&
-        (m.flags?.mutts?.movement || m.flags?.mutts?.rollCard?.declaredTargets?.length),
+        (m.flags?.mutts?.movement || m.flags?.mutts?.rollCard?.eventTags || m.flags?.mutts?.rollCard?.declaredTargets?.length),
     )
     .filter(m => (m.flags.mutts.movement ?? m.flags.mutts.rollCard).eventScope === eventScope())
     .slice(0, 24)
@@ -99,4 +145,25 @@ export async function recentEvents() {
     messages.map(async (message) => ({ id: message.id, event: await reactionEvent(message, rows) })),
   )
   return new Map(list.filter((x) => x.event).map((x) => [x.id, x.event]))
+}
+
+export function pendingRoll(message) {
+  const {rollCard:roll,selectedRecipients,history,removals}=message.flags.mutts
+  return Boolean(outstanding(message,roll)||pendingEffects(message.id,roll,selectedRecipients,Object.values(history??{}),removals))
+}
+
+export function linkedRolls(message) {
+  return Array.from(globalThis.game?.messages??[]).flatMap(child=>{
+    const roll=child.flags?.mutts?.rollCard
+    if(!child.visible||!child.isContentVisible||!roll?.triggerMessage||roll.triggerMessage!==message.id||
+        rollExpired(roll)||roll.delay&&!roll.delay.released)return []
+    const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
+      if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
+      return (row.selectionIds??[]).flatMap(id=>{
+        const target=roll.interpose??roll.linkTargets?.[id]
+        return target?[{target,value:row.reactionValue}]:[]
+      })
+    })
+    return [{source:'all',keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)}]
+  })
 }

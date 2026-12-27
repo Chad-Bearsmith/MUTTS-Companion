@@ -137,7 +137,7 @@ export function recordRoll(
   }
   return { play: updated, receipt: notes.join(' · ') }
 }
-export const apGain = (r: Roll) => staminaActionPoints(r.ok, r.crit, r.deg)
+export const apGain = (r: Pick<Roll,'ok'|'crit'|'deg'>) => staminaActionPoints(r.ok, r.crit, r.deg)
 export const restDamage = (r: Roll, damage: number) =>
   r.crit && r.ok ? 0 : r.ok || r.crit ? Math.max(0, damage - r.deg) : damage
 export const initiativeScore = (r: Roll) =>

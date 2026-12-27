@@ -10,11 +10,12 @@ import { reduceSources, removalReceipt } from '../library/removal'
 import type { EnvironmentalZone } from '../library/environment'
 import { replaceUse } from '../library/skill-use'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
+import {reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import { RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
 
 export function RemoveEffect({
   drafts,
-  setDrafts,
+  setDrafts,round,links,
   use,
   rules,
   people,
@@ -30,6 +31,7 @@ export function RemoveEffect({
 }: {
   drafts:Record<string,string>
   setDrafts:(next:Record<string,string>)=>void
+  round?:number;links:ReactionLink[]
   use: PaidSkillUse
   rules:ReturnType<typeof import('../shared/targets').eligibility>
   people: Recipient[]
@@ -74,7 +76,7 @@ export function RemoveEffect({
         const selected = delay.deferred ? targets : rule.targets
         const issue=delay.deferred&&rules.problem(selected)
         if(issue)throw new Error(issue)
-        const next = releaseRemoval(use, self, selected, picks, actors, zones)
+        const next = releaseRemoval({...use,eventRound:round,...(delay?.deferred&&{declared:selected})}, self, selected, picks, actors, zones)
         if (shared)
           await shared.send({
             type: 'release-removal',
@@ -237,13 +239,13 @@ export function RemoveEffect({
           return (
             <section key={t} className={multi?'recipient-section'+(open?' active':''):undefined}>
               {multi&&<button type="button" className="recipient-head" aria-expanded={open} disabled={busy} onClick={()=>expand(open?'':t)}>
-                <strong>{label}</strong><span>{adjustedDos(drafts.base??'',drafts,t)} FDoS</span>
+                <strong>{label}</strong><span>{adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))} FDoS</span>
               </button>}
               {open&&<div className={multi?'recipient-form':undefined}>
               <RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only={multi?t:undefined}/>
               {rows.map((r) => {
                 const id = JSON.stringify([t, r.group])
-                const value = adjustedDos(drafts.base??'',drafts,t)
+                const value = adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))
                 const result = proposal(t, r.group, value, true)
                 const fail = result.valid && (result.fdos < 0 || drafts.critical==='failure')
                 return (

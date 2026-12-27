@@ -15,7 +15,7 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
       name: 'hound.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from(
-        'Hound\n• 50 Health\n• 50 Stamina\n• 99 Gale [Action] – [Move] [Any]\n• 80 Counter [Reaction] – [On Move] [Move] [Any]\n• 75 Swift [Reaction] – [On Move] [Move] [Automatic] [Any]\n• 70 Return [Reaction] – [On Reaction] [Move] [Reactive] [Any]',
+        'Hound\n• 50 Health\n• 50 Stamina\n• 99 Gale [Action] – [Move] [Any]\n• 80 Counter [Reaction] – [On Move] [Move] [Any]\n• 75 Swift [Reaction] – [On Move] [Move] [Automatic] [If Success] [Any]\n• 70 Return [Reaction] – [On Reaction] [Move] [Reactive] [Any]',
       ),
     },
   ])
@@ -45,6 +45,7 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   for (const box of await page.locator('.zo-dests button').all()) expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(44)
   await expect(page.getByRole('dialog')).toContainText('3 → 5')
   await button('Confirm Movement').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(ap).toHaveValue('2')
   await page.reload()
   await button('Use Return').click()
@@ -66,4 +67,49 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   await check('Show Ineligible').check()
   await expect(check('Hound 3')).toBeDisabled()
   await expect(page.getByRole('dialog').last()).toContainText('Outside Trigger')
+})
+
+test('SRD 42 · a paid Defend on a phone uses the rolled trigger and changes the pending damage once',async({page})=>{
+  await page.setViewportSize({width:360,height:800})
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles([{
+    name:'hound.txt',mimeType:'text/plain',buffer:Buffer.from(
+      'Hound\n• 50 Health\n• 50 Stamina\n• 82 Bite [Action] – [Attack] [Piercing] [Any]\n• 80 Block [Reaction] – [On Attack] [Defend] [Innate] [Reactive] [Self Only]'),
+  }])
+  await classifyTextFiles(page,['enemy'])
+  await button('Import 1 Sheet').click()
+  await page.getByRole('link',{name:'Combat Tracker'}).click()
+  await button('Add Enemies').click()
+  await page.getByLabel('Quantity').fill('2')
+  await button('Add to Combat').click()
+  await initiative(page,['Hound 1','Hound 2'])
+  for(const zone of [2,3]){await deploy(page,zone);await button('End Turn').click()}
+  await button('Later').click()
+  await page.getByRole('article',{name:'Hound 1'}).getByRole('link').click()
+  const ap=page.locator('.play-sheet').getByLabel('Action Points',{exact:true})
+  await ap.fill('3')
+  await ap.blur()
+  await button('Use Bite').click()
+  await button('Choose Targets').click()
+  await page.getByRole('checkbox',{name:'Hound 2'}).check()
+  await button('Done').click()
+  await expect(button('React · 1')).toHaveCount(0)
+  await page.getByLabel('D100 Bite',{exact:true}).fill('37')
+  await button('Pay Cost').click()
+  await button('React · 1').click()
+  const top=page.locator('dialog[open]').last()
+  await top.getByRole('button',{name:'Use Block'}).click()
+  await expect(top.getByRole('combobox',{name:'Trigger'})).not.toHaveValue('')
+  await page.getByLabel('D100 Block',{exact:true}).fill('60')
+  await button('Pay Cost').click()
+  await expect(page.locator('body')).toContainText('Awaiting Reaction')
+  await button('Record Opposition').click()
+  await expect(top).toContainText('Reactions')
+  await top.getByRole('button',{name:'Close'}).click()
+  await expect(top).toContainText('25 Damage')
+  await expect(top).toContainText('Opposition −20')
+  await button('Confirm').click()
+  await expect(ap).toHaveValue('2')
 })

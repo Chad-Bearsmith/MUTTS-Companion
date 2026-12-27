@@ -1,8 +1,8 @@
-import { acceptsEvent, eventTags } from '@mutts/core/library/reactions'
+import { acceptsEvent, eventTags,relevantEvent, reactionTotals, type ReactionLink } from '@mutts/core/library/reactions'
 import type { EnvironmentalZone } from '../library/environment.ts'
 import { targeting, type Trigger, type TargetFacts } from '@mutts/core/library/targeting'
 import type { Skill } from '@mutts/core/domain/sheet'
-import { entityPlay } from '@mutts/core/domain/play'
+import { entityPlay,type PaidSkillUse } from '@mutts/core/domain/play'
 import { availableTarget } from '../library/combat-targets.ts'
 import { position, side, type Positioned } from './movement.ts'
 export function eligibility(
@@ -32,7 +32,8 @@ export function eligibility(
 // Reaction Skills · identify a specific event, never assume the most recent one.
 export function reactionEvents(actors: Positioned[], round: number | undefined, skill: Skill, self: string) {
   const events: { id: string; label: string; trigger: Trigger }[] = []
-  if (!round) return events
+  if (!round || round===1) return events
+  const all=receipts(actors)
   const [actorId, ownerId] = self.split('/')
   const play = actors.find(a => a.id === actorId)?.play
   const used = new Set(play && entityPlay(play, ownerId).skillUses?.flatMap(u =>
@@ -42,8 +43,15 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
     for (const owner of [undefined, ...actor.sheet.skills.filter((s) => s.function === 'Independent')]) {
       const source = actor.id + (owner ? '/' + owner.id : '')
       const name = owner ? actor.name + ' · ' + owner.name : actor.name
+      const task=actor.review?.reactionTask
+      if(task&&task.round===round&&task.owner===owner?.id){
+        const trigger:Trigger={source:task.origin??source,recipients:[source],initial:task.roll?.deg}
+        if(task.success!==undefined)trigger.outcomes={success:task.success?[source]:[],failure:task.success?[]:[source]}
+        if(!pendingReaction(actors,task.id)&&acceptsEvent(skill,self,trigger,task.roll?task.keys[0]:undefined,task.keys))
+          events.push({id:task.id,label:name+' · '+task.label,trigger})
+      }
       const move = actor.review?.lastMove
-      if (move?.round === round && move.owner === owner?.id &&
+      if (move?.round === round && move.owner === owner?.id && task?.id!==source+'/move/'+move.revision &&
           acceptsEvent(skill, self, {source, recipients:[source]}, undefined, ['move','other']))
         events.push({
           id: source + '/move/' + move.revision,
@@ -52,20 +60,97 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         })
       const skills = owner?.entity?.skills ?? actor.sheet.skills
       for (const use of entityPlay(actor.play, owner?.id).skillUses ?? []) {
-        if (!use.useId || use.round !== round || use.combat?.delay || use.removal?.delay) continue
-        const recipients =
-          use.declared ?? use.removal?.targets ?? use.combat?.recipientOrder ?? use.combat?.remaining
-        if (!recipients?.length) continue
+        if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
+        const targets=use.declared??use.removal?.targets??use.combat?.recipientOrder??use.combat?.remaining
+        const recipients=targets?.length?targets:[source]
+        if(all.some(r=>r.use.triggerId===use.useId&&!r.use.result&&!r.use.combat?.delay&&!r.use.removal?.delay)) continue
+        const trigger:Trigger={source,recipients,initial:use.roll.degrees}
+        if(use.result){
+          const rows=use.combat?.resolved?.filter(r=>r.mode==='apply')??[]
+          trigger.effects=rows.flatMap(r=>r.effects?.map(e=>({...e,target:r.id}))??[])
+          trigger.outcomes={
+            success:rows.filter(r=>r.success??r.fdos>=0).map(r=>r.id),
+            failure:rows.filter(r=>r.failure??r.fdos<0).map(r=>r.id),
+          }
+        }
+        const chain:string[]=[]
+        let node=all.find(r=>r.use===use)
+        while(node?.use.eventTags?.includes('x:innate')&&chain.length<all.length){
+          chain.push(node.source+'/'+node.use.id)
+          const id=node.use.triggerId
+          node=id?all.find(r=>r.use.useId===id):undefined
+        }
+        if(chain.length)trigger.innateChain=chain
         const origin = skills.find((s) => s.id === use.id)
         const keys = use.eventTags ?? (origin ? eventTags(origin, use.combat?.damage) : [])
-        if (!acceptsEvent(skill, self, {source, recipients}, use.id, keys)) continue
+        if (!acceptsEvent(skill, self, trigger, use.id, keys)) continue
         events.push({
           id: use.useId,
           label: name + ' · ' + (origin?.name ?? 'Skill') + ' · Use ' + (use.sequence ?? 1),
-          trigger: { source, recipients },
+          trigger:relevantEvent(skill,trigger),
         })
       }
     }
   }
-  return events.filter(e => !used.has(e.id))
+  const passes=actors.find(a=>a.id===actorId)?.review?.reactionPasses
+  const automatic=skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')
+  return events.filter(e => !used.has(e.id) && (automatic ||
+    !passes?.includes([round,e.id,e.trigger.outcomes?'After Resolution':'Before Resolution'].join(':'))))
+}
+
+
+function receipts(actors: Positioned[]) {
+  return actors.flatMap(a => {
+    if (!a.play || !a.sheet) return []
+    return [undefined,...a.sheet.skills.filter(s=>s.function==='Independent')].flatMap(owner =>
+      (entityPlay(a.play!,owner?.id).skillUses??[]).map(use=>({
+        use,source:a.id+(owner?'/'+owner.id:''),
+        label:(owner?.name??a.name)+' · '+((owner?.entity?.skills??a.sheet!.skills).find(s=>s.id===use.id)?.name??'Reaction'),
+      })))
+  })
+}
+
+export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"useId">, source:string):ReactionLink[] {
+  if(!parent.useId)return []
+  return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
+    .map(({use,label,source:responder})=>({
+      source,label,keys:use.eventTags??[],pending:!use.result,
+      results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply').map(r=>({target:use.eventTags?.includes("interposing")?responder:r.id,value:r.link??r.fdos})),
+    }))
+}
+
+export function checkReactions(actors:Positioned[],use:PaidSkillUse,source:string,input?:import('../library/fdos.ts').ResolutionInput) {
+  const links=reactionLinks(actors,use,source)
+  if(links.some(l=>l.pending))throw new Error('Resolve the pending Reaction first.')
+  if(!input)return
+  const totals=reactionTotals(links,input.target)
+  if(totals.support!==(input.linked?.support??0)||totals.opposing!==(input.linked?.opposing??0))
+    throw new Error('Reactions changed. Review the result again.')
+  if(!links.length||!use.roll||input.mode!=='apply')return
+  const {support=0,opposing=0}=input
+  const {weak,degrees}=use.roll
+  const base=weak&&degrees>0?Math.ceil(degrees/2):degrees
+  if(!Number.isSafeInteger(support)||!Number.isSafeInteger(opposing)||support<totals.support||
+    opposing<totals.opposing||input.fdos!==base+support-opposing)
+    throw new Error('Check the linked Reaction adjustments.')
+}
+
+export function pendingReaction(actors:Positioned[],id:string){
+  return receipts(actors).some(({use})=>use.triggerId===id&&!use.result&&!use.combat?.delay&&!use.removal?.delay)
+}
+
+// SRD 42 · Interpose changes pending targets only. An initiator selection
+// replaces every target, but never applies the same effect to the guard twice.
+export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {
+  if(!parent.useId||!parent.combat)return parent
+  let remaining=parent.combat.remaining
+  for(const {use,source:guard} of receipts(actors)){
+    if(use.triggerId!==parent.useId||!use.eventTags?.includes('interposing')||use.combat?.delay)continue
+    if(!actors.some(a=>a.id===guard.split('/')[0]&&availableTarget(a,guard.split('/')[1])))continue
+    const all=use.declared?.includes(source)
+    if(!all&&!remaining.some(id=>use.declared?.includes(id)))continue
+    remaining=[...new Set(remaining.map(id=>all||use.declared?.includes(id)?guard:id))]
+  }
+  if(remaining===parent.combat.remaining)return parent
+  return {...parent,combat:{...parent.combat,remaining,recipientOrder:[...parent.combat.resolved?.map(r=>r.id)??[],...remaining]}}
 }

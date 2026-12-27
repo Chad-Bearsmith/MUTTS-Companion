@@ -243,7 +243,8 @@ dialog.mutts-prompt.mutts-txt {
 .zr label>input[type=checkbox]{order:-1}
 .mutts-prompt .zp-grid button.curr:disabled{opacity:1}
 
-#combat-popout .combatant .mutts-zone.mz-pin{display:grid;grid-template-columns:12px 11px 7px;gap:1px;align-items:center;justify-content:center;position:absolute;top:1px;right:1px;z-index:12;color:#fff7ea;opacity:1;filter:none;padding:0;margin:0;min-width:0;width:40px;min-height:0!important;height:24px;border:1px solid #e8cc9d66;border-radius:4px;line-height:1;background:#100f16ed;box-shadow:0 1px 5px #0006;cursor:pointer}
+/* Mirror Carolingian's scaled Initiative input on the opposite portrait corner. */
+#combat-popout .combatant .mutts-zone.mz-pin{transform-origin:top right;transform:scale(var(--carousel-scale,1));display:grid;grid-template-columns:12px 11px 7px;gap:1px;align-items:center;justify-content:center;position:absolute;inset:1px 1px auto auto;z-index:12;color:#fff7ea;opacity:1;filter:none;padding:0;margin:0;min-width:0;width:40px;min-height:0!important;height:24px;border:1px solid #e8cc9d66;border-radius:4px;line-height:1;background:#100f16ed;box-shadow:0 1px 5px #0006;cursor:pointer}
 #combat-popout .combatant .mutts-zone.mz-pin span{font-family:var(--font-primary);font-size:14px;font-weight:650;line-height:1;text-align:center}
 #combat-popout .combatant .mutts-zone.mz-pin i{font-size:10px;color:#efc58e;margin:0;text-align:center}
 #combat-popout .combatant .mutts-zone.mz-pin i:last-child{font-size:7px;color:#e8ded0}
@@ -273,3 +274,14 @@ dialog.mutts-prompt.mutts-zone-setup{width:340px;margin:0;position:fixed;inset:1
 .mutts-zone-setup label{padding-left:6px}
 .mutts-zone-setup small{display:block;line-height:1.45;margin-block:8px}
 dialog.mutts-prompt.mutts-zone-setup::backdrop{background:#1f1a1728}
+
+.mutts-response:not(:empty) {
+  padding: 0.45rem 0.55rem;
+  margin-block: 0.35rem;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.mutts-response .prompt-row { display:flex; gap:0.4rem; align-items:center }
+.mutts-response-summary { display:grid; gap:0.15rem; min-width:0; overflow-wrap:anywhere }
+.mutts-response-roll { display:inline-grid;place-items:center;width:2rem;height:2rem;padding:0 }
+.mutts-response-roll svg { width:1rem;height:1rem;fill:none;stroke:currentColor }

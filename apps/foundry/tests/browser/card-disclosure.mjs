@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import process from 'node:process'
 import {test} from 'node:test'
-import {URL} from 'node:url'
+import {build} from 'vite'
+import {newActor} from '../../src/exchange.ts'
+import {URL,fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 
 async function cardPage(t){
@@ -83,17 +85,24 @@ test('Confirmation keeps the receipt in view and a second chat view keeps its ow
 
 test('Targeting · native targets seed the review once and a lost target must be reviewed before rolling',async t=>{
   const page=await cardPage(t)
-  const states=await page.evaluate(async()=>{
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/roll-targets.js',import.meta.url)),name:'targetUI',formats:['iife']}}})
+  await page.addScriptTag({content:assets[0].output[0].code})
+  const states=await page.evaluate(async data=>{
     const {document}=globalThis
-    const {rollTargets}=await import('/roll-targets.js')
-    const actor={uuid:'Actor.roller',name:'Courier',isOwner:true}
+    const {rollTargets}=globalThis.targetUI
+    const actor={...data,uuid:'Actor.roller',name:'Courier',isOwner:true,documentName:'Actor',getFlag:()=>null}
+    globalThis.fromUuidSync=id=>id===actor.uuid?actor:undefined
     const sighted={uuid:'Scene.s.Token.sentry',name:'Sentry',actorId:'enemy',object:{isVisible:true},getFlag:()=>null}
-    globalThis.game={user:{isGM:false,targets:new Set([{document:sighted}])}}
+    globalThis.game={settings:{get:()=>({colorScheme:{applications:'light'}})},user:{isGM:false,targets:new Set([{document:sighted}])}}
     globalThis.canvas={scene:{tokens:[sighted]}}
     const controls=rollTargets(actor,()=>{})
     document.body.append(controls.area)
     const skill={fn:'Action',tags:['Range Self','Range 0'],effects:[]}
     const othersContext=controls.render(skill)
+    // The live Foundry target set can change until Apply Selection pins the review.
+    controls.area.querySelector('button').click()
+    Array.from(document.querySelectorAll('dialog button')).find(b=>b.textContent==='Apply Selection').click()
     globalThis.game.user.targets.clear()
     const declared=controls.read(skill).targets.map(row=>row.target)
     sighted.object.isVisible=false
@@ -104,10 +113,10 @@ test('Targeting · native targets seed the review once and a lost target must be
     actor.documentName='Actor'
     const self=controls.read({...skill,tags:['Range Self']}).targets[0].target
     const selfContext=controls.render({...skill,selfTarget:true})
-    const emptyContext=controls.render(skill)
+    const emptyContext=rollTargets(actor,()=>{}).render(skill)
     controls.render({fn:'Expertise'})
     return {declared,notice,deferred,self,othersContext,deferredContext,selfContext,emptyContext,hidden:controls.area.hidden}
-  })
+  },newActor('character','Courier'))
   assert.deepEqual(states.declared,['Scene.s.Token.sentry'])
   assert.match(states.notice,/no longer visible/)
   assert.equal(states.deferred,undefined)

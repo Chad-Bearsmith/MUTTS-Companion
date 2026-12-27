@@ -1,3 +1,8 @@
+import {reactionTotals} from '@mutts/core/library/reactions'
+import {offerOccurrence,waitingResponse,reactionControls} from './responses.js'
+import {linkedRolls,eventScope} from './reaction-events.js'
+import {tokenFor} from './zone-position.js'
+import {stableId} from './card-history.js'
 import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { permanentSources } from '@mutts/core/library/automatic-play'
@@ -237,6 +242,8 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const adjustment=adjustable && field(fields,'Effect DoS Adjustment',values.adjustment,'number')
   if(adjustment)adjustment.removeAttribute('min')
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
+  const recovery=task.kind==='recovery'&&Array.from(globalThis.game.messages??[]).find(m=>m.flags?.mutts?.rollCard?.healthTurn?.key===key)
+  let occurrence=recovery||undefined
   let priority
   function calculate(){
     if(task.priority){
@@ -245,7 +252,10 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       if(!group)return
       return prepareEffectTask(doc,{...task,group:priority.value})
     }
-    return prepareEffectTask(doc,degrees?{...task,degrees:degrees.valueAsNumber}:task,adjustable?Number(opposing.value):0,adjustable?Number(adjustment.value):0)
+    const totals=occurrence?reactionTotals(linkedRolls(occurrence),'all'):{opposing:0,support:0}
+    const n=Number(degrees?.value??task.degrees)+totals.support-totals.opposing
+    const adjusted=recovery?{...task,success:task.critical?task.success:n>=0,degrees:Math.max(0,n)}:task
+    return prepareEffectTask(doc,adjusted,adjustable?Number(opposing.value)+totals.opposing:0,adjustable?Number(adjustment.value):0)
   }
   function preview(){
     proposal=calculate()
@@ -264,6 +274,24 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     confirm.disabled=adjustable && (!opposing.validity.valid||!adjustment.validity.valid)
   }
   const confirm=button(adjustable?'Apply':'Confirm '+task.label,async()=>{
+    if(adjustable&&!occurrence){
+      validate()
+      const eventKey=await stableId(identity)
+      occurrence=Array.from(globalThis.game.messages).find(m=>{
+        const e=m.flags?.mutts?.movement
+        return e?.eventKey===eventKey&&e.pending&&e.eventScope===eventScope()
+      })
+      if(!occurrence){
+        const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===task.group)
+        const keys=task.kind==='regenerate'?['other','recover']:['other','attack','damage','x:'+(task.variable??group?.first.variable??'').toLowerCase()]
+        occurrence=await offerOccurrence(tokenFor(doc),{effect:task.label,keys,eventKey},task.label)
+        if(occurrence){
+          host.append(reactionControls(occurrence))
+          return
+        }
+      }
+    }
+    if(occurrence&&(waitingResponse(occurrence)||linkedRolls(occurrence).some(l=>l.pending)))throw new Error('Resolve Reactions first.')
     const expected=proposal?.details
     await commitReceipt(doc,key,task.label,()=>{
       validate()
@@ -271,6 +299,10 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       if(!now || expected!==now.details){preview();throw new Error('Values changed. Review the updated effect.')}
       return now
     },doc.uuid,true)
+    if(occurrence&&(occurrence.isAuthor||globalThis.game.user.isGM)){
+      if(recovery)await occurrence.update({'flags.mutts.rollCard.outcome':task.success})
+      else await occurrence.update({'flags.mutts.movement.pending':false,'flags.mutts.movement.success':proposal.breakdown.degrees>=0})
+    }
     await enforceThreshold(doc)
     drafts.delete(identity)
     render();after()

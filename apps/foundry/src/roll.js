@@ -1,6 +1,6 @@
 import {eventScope} from './reaction-events.js'
 import {eventTags} from '@mutts/core/library/reactions'
-import {removed} from './zone-position.js'
+import {tokenFor,removed} from './zone-position.js'
 import {ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
 import {definitions,tagInstance} from './tag-editor.js'
@@ -54,7 +54,7 @@ export function cardData(snapshot,speaker,roller) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot,...(snapshot.declaredTargets?.length && {selectedRecipients:Object.fromEntries(snapshot.declaredTargets.map(k=>[k,true]))})}}}
 }
 
-export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment) {
+export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger) {
   const omitted=new Set()
   const removals=removalDeclaration(roller,currentScope,preview)
   const {entry:initialEntry,profile}=inspectRaw('ordinary')
@@ -207,7 +207,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   const issueText=el('small')
   issueText.setAttribute('role','status');rows.append(issueText)
-  const declarations=rollTargets(roller,preview,deployment,initialEntry?.function)
+  const declarations=rollTargets(roller,preview,deployment,initialEntry?.function,initialTrigger)
   const combined=value=>value.entry && {...value.entry,tags:[...value.entry.tags,...temporary]}
   const deferred=value=>timing.deferTargets?.(combined(value))
   function restrictions(value){
@@ -254,7 +254,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     let value=values()
     refreshTiming(combined(value))
     guidance.replaceChildren()
-    if(value.entry?.function==='Reaction'){
+    if(value.entry?.function==='Reaction'&&!declarations.triggerId()){
       const notes={
         'restriction.if-recipient-x':'Check that the specified condition was applied to the chosen target.',
         'restriction.if-initial-success':'Check the initial success of the trigger roll.',
@@ -353,7 +353,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const turn=context?.value==='turn' && offeredTurn
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
-    await declarations.validateTrigger()
+    const triggerEvent=await declarations.validateTrigger()
     const triggerId=declarations.triggerId()
     const id=key?await stableId(key+'/roll'):triggerId?await stableId(JSON.stringify([roller.uuid,entry.id,triggerId])):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
@@ -362,8 +362,26 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       inputs.eventTags=eventTags(combined(value),inputs.declaredDamage)
       inputs.eventScope=eventScope()
     }
+    if((health||stamina)&&!inputs.rest&&inputs.initiative===undefined){
+      inputs.eventScope=eventScope()
+      inputs.eventTags=[health?'health':'stamina','other']
+    }
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+    if(triggerEvent && declaration){
+      // Translate between per-message selection hashes without publishing token UUIDs.
+      const parent=globalThis.game.messages.get(triggerId)
+      if(declaration.interpose){
+        const replacement=tokenFor(roller)
+        if(!replacement||!inputs.eventTags.some(k=>['defend','oppose'].includes(k)))throw new Error('Review Interpose.')
+        inputs.interpose=await selectionId(parent,replacement.uuid)
+      }
+      inputs.linkTargets={}
+      for(const [i,row] of declaration.targets.entries()){
+        const token=row.target===roller.uuid?tokenFor(roller)?.uuid:row.target
+        inputs.linkTargets[inputs.declaredTargets[i]]=token===triggerEvent.source||parent.flags.mutts.movement?.effect?'all':await selectionId(parent,token)
+      }
+    }
     if(inputs.effects.some(e=>e.action==='remove')){
       inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)
     }

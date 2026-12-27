@@ -128,7 +128,7 @@ test('only the GM can start with a complete, current roster. Editing preserves z
 })
 
 // Combat Rules · Action Point Threshold (R09)
-test('only the outgoing pool is capped, including a round boundary and an explicit zero threshold', () => {
+test('Deployment clears AP, then ordinary turns cap only the outgoing pool, including a zero threshold', () => {
   const a = participant('A'),
     b = participant('B'),
     room = encounter(a, b)
@@ -138,8 +138,9 @@ test('only the outgoing pool is capped, including a round boundary and an explic
   applyCommand(room, 'gm', order(room, 'start'))
   assert.equal(a.play.root.ap, 9)
   deploy(room)
+  assert.equal(a.play.root.ap, 0)
   applyCommand(room, 'gm', { type: 'advance' })
-  assert.equal(a.play.root.ap, 6)
+  assert.equal(a.play.root.ap, 0)
   assert.equal(b.play.root.ap, 8)
   assert.equal(room.turn, b.id)
   deploy(room)
@@ -161,15 +162,20 @@ test('only the outgoing pool is capped, including a round boundary and an explic
   assert.throws(() => applyCommand(room, 'guest', cmd), /owner/)
   applyCommand(room, 'gm', cmd)
   assert.throws(() => applyCommand(room, 'gm', cmd), /turn/)
-  a.play.root.ap = 2
+  a.play.root.ap = 9
+  b.play.root.ap = 8
   applyCommand(room, 'gm', { type: 'advance' })
-  assert.equal(a.play.root.ap, 2)
+  assert.equal(a.play.root.ap, 6)
+  assert.equal(b.play.root.ap, 8)
+  applyCommand(room, 'gm', { ...cmd, id: b.id, revision: b.revision, key: startTasks(b).rolls[0].key })
+  applyCommand(room, 'gm', { type: 'advance' })
+  assert.equal(b.play.root.ap, 0)
+  assert.equal(room.round, 4)
 })
 
 test('AP retention uses Stamina penalties and bonuses and excludes Initiative-only effects', () => {
   const a = participant('A'),
     room = encounter(a)
-  a.play.root.ap = 12
   const effect = { current: 20, static: false, baseline: null, active: true, source: 'Spell' }
   a.play.root.effects = [
     {
@@ -201,6 +207,10 @@ test('AP retention uses Stamina penalties and bonuses and excludes Initiative-on
   assert.equal(stamina(a, false), 41)
   applyCommand(room, 'gm', order(room, 'start'))
   deploy(room)
+  applyCommand(room, 'gm', { type: 'advance' })
+  applyCommand(room, 'gm', { type: 'turn-task', action: 'complete', round: 3, id: a.id,
+    revision: a.revision, key: startTasks(a).rolls[0].key, entry: {raw: 42, mode: 'Ordinary'} })
+  a.play.root.ap = 12
   applyCommand(room, 'gm', { type: 'advance' })
   assert.equal(a.play.root.ap, 5)
 })
@@ -251,6 +261,7 @@ test('deployment validates zones and declarations before applying Revive. A remo
   a.sheet.skills = [pet, other]
   a.play = resolveCorePlay(a.play, a.sheet)
   a.play.independent[0].state.damage = 12
+  a.play.independent[0].state.ap = 1
   const start = order(room, 'start')
   start.entries[0].surprise = true
   applyCommand(room, 'gm', start)
@@ -271,6 +282,7 @@ test('deployment validates zones and declarations before applying Revive. A remo
   assert.equal(a.play.independent[0].state.damage, 12)
   applyCommand(room, 'gm', cmd)
   assert.equal(a.play.independent[0].state.damage, 0)
+  assert.equal(a.play.independent[0].state.ap, 0)
   assert(!targetDetails(room.actors).some((t) => t.name.includes('Sentry')))
   applyCommand(room, 'gm', { type: 'advance' })
   for (const zone of [2, 3])
@@ -306,7 +318,9 @@ test('start steps settle once in either order. End review is a preview until adv
   }))
   applyCommand(room, 'gm', order(room, 'start'))
   deploy(room)
-  room.round = 3
+  applyCommand(room, 'gm', { type: 'advance', fulfilled: [endTasks(a).compel[0].task] })
+  assert.equal(room.round, 3)
+  assert.deepEqual(a.play.root.effects.map(e => e.current), [5, 3, 2, 3])
   const start = startTasks(a)
   for (const key of [start.effects[1].task, start.effects[0].task, start.rolls[0].key]) {
     const cmd = {
@@ -527,4 +541,114 @@ test('Deployment · arriving in a normal round preserves the active turn and its
   assert.equal(room.turn, first.id)
   assert.equal(first.play.root.ap, 9)
   assert.throws(() => applyCommand(room, 'gm', {...cmd,revision:late.revision,choice:{selected:[],pool:'parent'}}))
+})
+
+import {reactionEvents,reactionLinks} from '../src/shared/targets.ts'
+import {reactionTotals} from '@mutts/core/library/reactions'
+import {responses} from '../src/shared/responses.ts'
+import {environmentalEffect,newZone,zonePlay} from '../src/library/environment.ts'
+
+test('SRD 42 · nested paid Reactions wait, apply once in LIFO order and survive reconnect',()=>{
+  const source=participant('Bog Hound'),target=participant('Rowan'),ally=participant('Bramble')
+  const room=encounter(source,target,ally)
+  room.round=3
+  for(const actor of room.actors)actor.play!.root.ap=3
+  const skill=(name:string,total:number,...tags:string[])=>({
+    id:crypto.randomUUID(),name,description:'',function:name==='Vicious Bite'?'Action' as const:'Reaction' as const,
+    total,buildPoints:null,tags:tags.map(id=>tag(id)),
+  })
+  source.sheet.skills=[skill('Vicious Bite',82,'effect.attack','damage.piercing','range.same-zone')]
+  target.sheet.skills=[skill('Defend',80,'trigger.on-attack','opposition.defend','restriction.reactive','range.self-only')]
+  ally.sheet.skills=[skill('Disrupt',62,'trigger.on-defend','opposition.oppose','restriction.source-only','range.any')]
+  applyCommand(room,'gm',order(room,'start'))
+  const use=(a:typeof source,t:typeof source,raw:number,triggerId?:string)=>{
+    const useId=crypto.randomUUID()
+    applyCommand(room,'gm',{type:'combat-pay',id:a.id,skill:a.sheet.skills[0].id,useId,triggerId,
+      payment:'ap',pool:'parent',targets:[t.id],stunt:fresh(),assistedRemove:true,entry:{raw,mode:'Ordinary'},
+      damageId:a.sheet.skills[0].tags.find(t=>t.category==='Damage')?.id??''})
+    return useId
+  }
+  const resolve=(a:typeof source,t:typeof source,fdos:number)=>{
+    const paid=a.play.root.skillUses![0]
+    const linked=reactionTotals(reactionLinks(room.actors,paid,a.id),t.id)
+    applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:paid.id,useId:paid.useId,
+      input:{target:t.id,fdos,bindings:{},mode:'apply',linked,...linked}})
+  }
+  assert.equal(responses(room.actors,3).length,0)
+  const id=use(source,target,37)
+  assert.equal(responses(room.actors,3).length,1)
+  const defend=use(target,target,60,id)
+  assert.throws(()=>resolve(source,target,45),/Reaction/)
+  use(ally,target,54,defend)
+  assert.throws(()=>resolve(target,target,20),/Reaction/)
+  resolve(ally,target,8)
+  resolve(target,target,12)
+  assert(isPlayState(target.play,target.sheet))
+  const linked=reactionLinks(structuredClone(room.actors),source.play.root.skillUses![0],source.id)
+  assert.equal(reactionTotals(linked,target.id).opposing,12)
+  assert.equal(reactionTotals(linked,ally.id).opposing,0)
+  assert.throws(()=>use(target,target,60,id),/trigger/)
+  assert.throws(()=>resolve(source,target,45),/adjustments/)
+  resolve(source,target,33)
+  assert.equal(target.play.root.damage,33)
+  assert.deepEqual(room.actors.map(a=>a.play!.root.ap),[2,2,2])
+})
+
+test('SRD 42 · Environmental Recurring Fire has no entry or exit trigger and no immediate Damage',()=>{
+  const actor=participant('Rowan')
+  const zone={...newZone('Wildfire'),coverage:[2,3],effects:[environmentalEffect('condition.bane.recurring-x',10,'Fire')]}
+  const react={id:crypto.randomUUID(),name:'Watch',function:'Reaction' as const,description:'',total:40,buildPoints:null,tags:[tag('trigger.on-all')]}
+  for(const position of [2,3,4]){
+    actor.play=zonePlay(actor.play,[zone],position)
+    assert.deepEqual(reactionEvents([actor],3,react,actor.id),[])
+    assert.equal(actor.play.root.damage,0)
+    assert.equal(startTasks(actor).effects.length,position===4?0:1)
+  }
+})
+
+test('Reaction Skills · Guided movement can be cancelled or passed, and spends AP exactly once',()=>{
+  const a:Participant=participant('Scout'), room=encounter(a)
+  room.round=3
+  room.turn=a.id
+  a.position=2
+  a.play!.root.ap=2
+  a.review={reactionMode:'Guided'}
+  a.sheet!.skills=[{id:crypto.randomUUID(),name:'Step',function:'Reaction',description:'',total:40,buildPoints:null,
+    tags:['trigger.on-move','effect.recover','range.self-only'].map(id=>tag(id))}]
+  const command=()=>({type:'turn-task' as const,id:a.id,revision:a.revision,round:3})
+  const step=()=>applyCommand(room,'gm',{...command(),action:'move',to:3})
+  const finish=(cancel=false)=>applyCommand(room,'gm',{...command(),action:'finish-step',cancel})
+  step()
+  assert.throws(()=>finish(),/Awaiting Reaction/)
+  finish(true)
+  assert.equal(a.position,2)
+  assert.equal(a.play!.root.ap,2)
+  step()
+  const offer=responses(room.actors,3)[0]
+  applyCommand(room,'gm',{...command(),action:'reaction-pass',key:offer.key})
+  assert.equal(responses(room.actors,3).length,0)
+  finish()
+  assert.equal(a.position,3)
+  assert.equal(a.play!.root.ap,1)
+  assert.equal(responses(room.actors,3)[0].stage,'After Resolution')
+  assert.throws(()=>finish(),/already finished/)
+})
+
+test('Action Points · Stamina resumes from the recorded roll and awards AP only once',()=>{
+  const a:Participant=participant('Scout'), room=encounter(a)
+  room.round=3
+  room.turn=a.id
+  a.position=2
+  a.play!.root.ap=0
+  a.sheet!.skills=[{id:crypto.randomUUID(),name:'Second Wind',function:'Reaction',description:'',total:40,buildPoints:null,
+    tags:['trigger.on-stamina','effect.support','unique.innate','range.self-only'].map(id=>tag(id))}]
+  const key=startTasks(a).rolls[0].key
+  const command=()=>({type:'turn-task' as const,id:a.id,revision:a.revision,round:3,action:'complete' as const,key})
+  applyCommand(room,'gm',{...command(),entry:{raw:42,mode:'Ordinary'}})
+  assert.equal(a.review?.reactionTask?.roll?.deg,9)
+  assert.equal(a.play!.root.ap,0)
+  applyCommand(room,'gm',command())
+  assert.equal(a.play!.root.ap,3)
+  assert.throws(()=>applyCommand(room,'gm',command()))
+  assert.equal(a.play!.root.ap,3)
 })

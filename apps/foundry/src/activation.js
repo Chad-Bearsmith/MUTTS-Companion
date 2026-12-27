@@ -3,7 +3,7 @@ import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
 import { portableSources } from './conditions.js'
-import {deployment,checkPlacement} from '../../companion/src/deployment.ts'
+import {deployment,checkPlacement,resetDeploymentAP} from '../../companion/src/deployment.ts'
 import { el, sheetDialog } from './controls.js'
 import { readItem } from './exchange.ts'
 import { currentScope, enforceThreshold, storedState } from './play.js'
@@ -32,7 +32,8 @@ export function activationPrompt(doc,skill,toggle,member){
       const live=currentScope(doc)
       if(!doc.isOwner || expected!==JSON.stringify([live.record.sheet,live.state,live.record.play.root.ap,live.record.play.root.defeated]))
         throw new Error('The sheet changed. Reopen the declaration.')
-      const result=groups.length?activate(sheet,play,owner,choice):play
+      const activated=groups.length?activate(sheet,play,owner,choice):play
+      const result=member?resetDeploymentAP(activated):activated
       const next=owner?result.independent.find(i=>i.id===owner.id).state:result.root
       const operations=effectOperations(doc,portableSources(next.effects))
       const stored=JSON.parse(doc.system.portable)
@@ -48,10 +49,14 @@ export function activationPrompt(doc,skill,toggle,member){
         for(const child of plan.children){
           const zone=children[child.id]
           receipt.changes.push(child.name+(zone?' · Zone '+zone:' · Removed'))
-          if(!zone||!child.revive)continue
+          const revive=zone && child.revive
+          const ap=play.independent.find(i=>i.id===child.id)?.state.ap
+          if(!revive && !ap)continue
           const item=doc.items.find(i=>i.type==='skill'&&i.system.portable&&readItem(i).entry.id===child.id)
           const raw=JSON.parse(item.system.portable)
-          Object.assign(storedState(item,raw),{damage:0,defeated:false})
+          const childState=storedState(item,raw)
+          if(revive)Object.assign(childState,{damage:0,defeated:false})
+          if(ap)childState.ap=0
           operations.push(documentUpdate(item,{'system.portable':JSON.stringify(raw)}))
         }
       }

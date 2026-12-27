@@ -1,3 +1,5 @@
+import {reactionTotals} from '@mutts/core/library/reactions'
+import {linkedRolls} from './reaction-events.js'
 import { button } from './controls.js'
 import { cardRow } from './card-row.js'
 import { appliedReceipt } from './card-receipt.js'
@@ -56,10 +58,11 @@ export function recipientReview({ state, message, roll, reactions, notify, group
           }
           row.body.append(lines.get(key))
           updates.push(() => {
+            const totals=reactionTotals(linkedRolls(message),key)
             const result = finalDegrees(
               roll.degrees * (roll.criticalChoice === 'double' ? 2 : 1),
-              reactions.get(key, 'opposing'),
-              reactions.get(key, 'support'),
+              reactions.get(key, 'opposing')+totals.opposing,
+              reactions.get(key, 'support')+totals.support,
               roll.critical ? (roll.degrees < 0 ? 'failure' : 'success') : null,
               false,
               roll,

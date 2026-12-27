@@ -3,6 +3,7 @@ import type { OrderActor } from '../shared/model'
 import type { TaskCommand } from '../shared/turn-review'
 
 export const TrackedTurn = createContext<{
+  edit?:import('./TurnReview').Edit
   actor: OrderActor
   turn: string | null
   round: number

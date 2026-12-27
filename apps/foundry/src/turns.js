@@ -527,7 +527,7 @@ async function releaseControlled(combat,controller,event){
   for(const doc of combatEntities(combat)){
     // A bound controller is recorded on the received effect. Avoid exporting unrelated sheets.
     if(!doc.effects.some(e=>e.getFlag('mutts','condition')?.includes('condition.bane.controlled-by-x')) &&
-      !doc.system.portable.includes('condition.bane.controlled-by-x'))continue
+      !doc.system.portable?.includes('condition.bane.controlled-by-x'))continue
     const groups=groupsOf(currentScope(doc).state.effects)
     for(const g of groups.filter(g=>g.value && ruleOf(g.first)==='controlled-by-x' && ids.has(g.first.target))){
       const sources=g.sources.map(e=>e.id)

@@ -1,3 +1,4 @@
+import {linkKind,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import {Destinations,ZoneChange} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
@@ -9,7 +10,7 @@ import { previewUse, outputName } from '../library/fdos'
 import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
-  paid, areas,
+  paid, areas,links=[],
   drafts,
   setDrafts,
   candidates,
@@ -20,6 +21,7 @@ export function ResolveAttack({
   drafts: Record<string, string>
   setDrafts: (drafts: Record<string, string>) => void
   areas: EnvironmentalZone[]
+  links?:ReactionLink[]
   paid: PaidSkillUse
   candidates: Recipient[]
   self: string
@@ -33,7 +35,13 @@ export function ResolveAttack({
   const [fields, bind] = useRollDraft<Record<string, Record<string, string>>>(draftKey+'.fields',{})
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
   const initial = drafts.base ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
-  const raw = adjustedDos(initial, drafts, key, false)
+  const kind=linkKind(paid.eventTags)
+  const linked=reactionTotals(links,key)
+  function adjusted(id:string,final=true){
+    const total=reactionTotals(links,id)
+    return adjustedDos(initial,drafts,id,final,total)
+  }
+  const raw=adjusted(key,false)
   const count = use.remaining.length + (use.resolved?.length ?? 0)
   const target = candidates.find((c) => c.key === key)
   const bindings = fields[key] ?? {}
@@ -42,8 +50,8 @@ export function ResolveAttack({
     mode: 'apply',
     target: key,
     fdos: entered ? Number(raw) : 0,
-    opposing: valueFor(drafts, 'opposing', key),
-    support: valueFor(drafts, 'support', key),
+    linked,opposing: valueFor(drafts, 'opposing', key)+linked.opposing,
+    support: valueFor(drafts, 'support', key)+linked.support,
     bindings,
   }
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
@@ -58,7 +66,7 @@ export function ResolveAttack({
   const signature = JSON.stringify([key, raw, input.opposing, input.support, bindings, results,moving?.to,moving?.from])
   const multiple = results.filter((r) => confirmed[r.row.effect.id] !== signature).length > 1
   const safe =
-    (!!preview&&!!use.movement||results.length > 0) &&
+    (!!preview&&(!!use.movement||!!kind)||results.length > 0) &&
     results.every((r) => !r.needed && Number.isSafeInteger(r.row.fdos) && Number.isSafeInteger(r.row.value))
   const state = preview?.state,
     cap = preview?.cap
@@ -101,7 +109,14 @@ export function ResolveAttack({
               />
             </label>
           )}
-          <RecipientAdjustments {...shared} only={multi ? key : undefined} />
+          {links.length ? <>
+            <div className="zo-line"><strong>Linked Reactions</strong><span>Opposition −{linked.opposing} · Support +{linked.support}</span></div>
+            <details><summary>At the Table</summary><RecipientAdjustments {...shared} only={multi ? key : undefined} /></details>
+          </>:<RecipientAdjustments {...shared} only={multi ? key : undefined} />}
+          {kind&&!results.length&&!use.movement&&<div className="zo-line">
+            <b>{adjusted(key)} FDoS</b>
+            <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind==='support'?'Support':'Opposition'}</button>
+          </div>}
           {use.movement&&preview&&<div className="fdos-outcome zo-content">
             <div className="zo-line"><strong>{preview.allowance} Final DoS</strong><small>Up to {Math.ceil(preview.allowance/25)} {Math.ceil(preview.allowance/25)===1?'Zone':'Zones'}</small></div>
             {preview.from ? <>
@@ -260,7 +275,7 @@ export function ResolveAttack({
               </details>
             )
           const expanded = key === id && current
-          const n = adjustedDos(initial, drafts, id)
+          const n = adjusted(id)
           return (
             <section className={'recipient-section' + (expanded ? ' active' : '')} key={id}>
               <button

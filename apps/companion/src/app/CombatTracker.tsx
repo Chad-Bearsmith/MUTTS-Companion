@@ -132,7 +132,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     {error && <p className="notice" role="alert">{error}</p>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
-      row && (section !== 'independent' || independent) ? <TrackedTurn.Provider value={{actor:actors.find(a=>a.id===row.id)!,turn,round,send:advance}}><PlaySheet temporary
+      row && (section !== 'independent' || independent) ? <TrackedTurn.Provider value={{actor:actors.find(a=>a.id===row.id)!,turn,round,send:advance,edit:(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}}><PlaySheet temporary
         transfer={{roster:rows,saved:key=>library.some(s=>s.id===rows.find(r=>r.id===key)?.sourceId),
           submit:offer=>persist(async()=>updateLibrary(await saveTransfer(row,rows.find(r=>r.id===offer.to)!,offer,true,library)))}} key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}

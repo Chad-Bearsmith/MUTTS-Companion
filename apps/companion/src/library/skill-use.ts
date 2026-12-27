@@ -17,8 +17,8 @@ export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
   const prior = state.skillUses ?? []
   const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
   const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]
-  // Keep all unfinished uses and the latest receipt for this Skill.
-  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result || row.combat?.scheduled?.length ||
+  // Live links must survive a second use against another event this round.
+  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result || (row.triggerId && row.round === use.round) || row.combat?.scheduled?.length ||
     i === updated.findIndex(candidate => candidate.id === use.id && candidate.result)) }
 }
 
@@ -69,7 +69,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
   const prior = state.skillUses?.find(use => use.id === skill.id)
@@ -93,11 +93,17 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     if (!reactionTrigger || reactedTo.has(triggerId)) throw new Error('Review the trigger event.')
     reactedTo.add(triggerId)
   }
+  const keys=eventTags(skill,combat?.damage)
+  if(interpose){
+    if(!triggerId||!keys.includes('x:interpose')||!keys.some(k=>k==='defend'||k==='oppose'))throw new Error('Review Interpose.')
+    keys.push('interposing')
+  }
   let use: PaidSkillUse = { id: skill.id,
+    ...(triggerId && {triggerId}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
-    ...(round && useId && {eventTags:eventTags(skill, combat?.damage)}),
+    ...(round && useId && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
-    ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger}),
+    ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{source:reactionTrigger.source,recipients:reactionTrigger.recipients}}),
     ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),

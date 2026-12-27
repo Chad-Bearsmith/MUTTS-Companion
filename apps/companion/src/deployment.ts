@@ -2,6 +2,17 @@ import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { linked } from '@mutts/core/library/skill-payment'
 
+// Combat Rules · Deployment Round. Clear existing pools without giving AP
+// to entities that have no pool. Autonomous AP refreshes on the first real turn.
+export function resetDeploymentAP(play: PlayState): PlayState {
+  const reset = (state: PlayState['root']) => state.ap ? { ...state, ap: 0 } : state
+  return {
+    ...play,
+    root: reset(play.root),
+    independent: play.independent.map((row) => ({ ...row, state: reset(row.state) })),
+  }
+}
+
 export type Placement = { zone: number; children: Record<string, number | null> }
 export const zones = [1, 2, 3, 4, 5]
 export function deployment(sheet: CharacterSheet, play: PlayState, occupied: number[], position?: number) {

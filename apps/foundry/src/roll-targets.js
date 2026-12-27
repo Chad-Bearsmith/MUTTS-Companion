@@ -1,5 +1,6 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
 import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
+import {relevantEvent} from '@mutts/core/library/reactions'
 import {targeting} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
 import {currentScope} from './play.js'
@@ -7,7 +8,7 @@ import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.
 import {rollRecipients,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
 
-export function rollTargets(roller,onChange,deployment,fn){
+export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   const area=el('section'),header=el('div'),summary=el('span')
   area.className='mutts-roll-targets';header.className='prompt-row'
   const chooseTargets=button('Choose Targets',pick)
@@ -21,9 +22,13 @@ export function rollTargets(roller,onChange,deployment,fn){
   const triggerArea=el('div')
   triggerArea.hidden=true
   let trigger,events,allEvents
+  const interpose=el('input'),offer=el('label')
+  interpose.type='checkbox'
+  offer.append(interpose,el('span','Interpose'))
+  offer.hidden=true
   function refreshTriggers(){
     if(!trigger || !allEvents || !entry)return
-    const previous=trigger.value
+    const previous=trigger.value||initialTrigger||''
     events=new Map([...allEvents].filter(([id,event])=>{
       const message=globalThis.game.messages.get(id)
       return message && eligibleEvent(message,event,roller,entry)
@@ -36,23 +41,28 @@ export function rollTargets(roller,onChange,deployment,fn){
       trigger.add(stale)
     }
     trigger.value=previous
+    initialTrigger=undefined
     triggerArea.hidden=!events.size&&!previous
   }
   async function validateTrigger(){
     const id=trigger?.value
+    if(!id&&initialTrigger)throw new Error("Wait for the trigger review.")
     if(!id)return
     const message=globalThis.game.messages.get(id)
     const event=await reactionEvent(message)
     if(!eligibleEvent(message,event,roller,entry) || JSON.stringify(event)!==JSON.stringify(events?.get(id)))
       throw new Error('Trigger unavailable or already used. Review the trigger event.')
+    return event
   }
   if(fn==='Reaction'){
     trigger=choose(triggerArea,'Trigger',[['','At the Table']])
     recentEvents().then(list=>{
       allEvents=list
       refreshTriggers()
+      if(trigger.value)onChange()
     })
-    trigger.onchange=()=>{manual=false;onChange()}
+    triggerArea.append(offer)
+    trigger.onchange=()=>{interpose.checked=false;manual=false;onChange()}
   }
   function rows(all=false){
     const native=nativeTargets()
@@ -72,7 +82,7 @@ export function rollTargets(roller,onChange,deployment,fn){
         coverage,removed:removed(doc)||!!deployment&&r.environment,
         state:doc?.isOwner||r.observed?currentScope(doc).state:undefined}
     })
-    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event)
+    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event)
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
   }
   function chosen(available){
@@ -87,11 +97,13 @@ export function rollTargets(roller,onChange,deployment,fn){
     if(area.hidden)return deferred?'deferred':undefined
     const available=rows()
     if(!targetsSelf(profile)){
-      const ids=manual?[...selected]:rules.manualTrigger?[]:[...nativeTargets()]
+      const ids=manual?[...selected]:trigger?.value?(available.length===1?[available[0].token]:[]):rules.manualTrigger?[]:[...nativeTargets()]
       invalid=!rules.automatic && (ids.some(id=>!available.some(r=>r.token===id)) || (invalid && !manual && !ids.length))
       selected=new Set(rules.expand(ids))
     }
     const targets=chosen(available)
+    offer.hidden=!trigger?.value||!entry?.tags.some(t=>t.reference?.definitionId==='unique.interpose')
+    if(!offer.hidden)offer.lastChild.textContent=targets.some(t=>t.target===events.get(trigger.value)?.source)?'Interpose · Replace All Targets':'Interpose · Replace Selected Targets'
     const self=targetsSelf(profile)
     chooseTargets.hidden=self
     summary.textContent=self?roller.name+' · Self':invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':rules.manualTrigger?'Choose participants or resolve at table':'Declared at Table'
@@ -141,12 +153,14 @@ export function rollTargets(roller,onChange,deployment,fn){
     const context=render(value,deferred,timed,skill)
     if(area.hidden)return
     const available=rows()
-    if(!targetsSelf(profile) && (invalid || [...selected].some(id=>!available.some(r=>r.token===id))))throw new Error('Ineligible target. Use Choose Targets to correct it or select At the Table.')
+    if(!targetsSelf(profile)&&[...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible or eligible. Review the selection.')
+    if(!targetsSelf(profile) && invalid)throw new Error('Ineligible target. Use Choose Targets to correct it or select At the Table.')
     const targets=chosen(available)
     if(targetsSelf(profile)&&!available.length)throw new Error('Self is ineligible.')
+    if(trigger?.value&&!targets.length)throw new Error('Choose a trigger participant.')
     const issue=rules.problem(targets.map(t=>t.target))
     if(issue)throw new Error(issue)
-    return {targets,context}
+    return {targets,context,interpose:!offer.hidden&&interpose.checked}
   }
   function targets(){
     if(area.hidden || !profile?.effects?.some(e=>e.action==='remove'))return []

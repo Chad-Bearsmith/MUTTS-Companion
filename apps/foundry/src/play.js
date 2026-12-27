@@ -1,3 +1,6 @@
+import {reactionTotals} from '@mutts/core/library/reactions'
+import {linkedRolls} from './reaction-events.js'
+import {reactionControls,registerResponses,waitingResponse} from './responses.js'
 import { isUniversalId, markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
@@ -406,13 +409,21 @@ export function staminaAward(message,r,surface='roll'){
   if(actor?.visible)body.append(el('small',actor.name))
   const success=r.degrees>=0
   const degrees=success?field(body,'Final Degrees of Success',awardDrafts.get(message)??r.degrees,'number'):null
-  const gain=()=>staminaActionPoints(success,r.critical,Number(degrees?.value??0))
+  function result(){
+    const totals=reactionTotals(linkedRolls(message),'all')
+    const n=Number(degrees?.value??r.degrees)+totals.support-totals.opposing
+    const ok=r.critical?success:n>=0
+    return {ok,n:r.critical?(success?Math.max(0,n):Math.min(0,n)):n}
+  }
+  const gain=()=>staminaActionPoints(result().ok,r.critical,result().n)
   if(!success && r.critical)body.append(el('p','Disadvantage on your next Skill Roll.'))
   const apply=button('Apply AP',async()=>{
     if(degrees && !degrees.reportValidity())return
+    if(waitingResponse(message)||linkedRolls(message).some(l=>l.pending))throw new Error('Resolve Reactions first.')
     const n=gain()
-    await applyResource(actor,'ap',n,key,{degrees:degrees?Number(degrees.value):null,gain:n},
-      ()=>{if(r.apTurn)requireTurn(r.apTurn)},degrees?'Final DoS '+degrees.value:undefined)
+    await applyResource(actor,'ap',n,key,{degrees:result().n,gain:n},
+      ()=>{if(r.apTurn)requireTurn(r.apTurn)},'Final DoS '+result().n)
+    if(r.eventTags&&(message.isAuthor||globalThis.game.user.isGM))await message.update({'flags.mutts.rollCard.outcome':result().ok})
     refresh()
   })
   apply.className='primary'
@@ -430,7 +441,9 @@ export function staminaAward(message,r,surface='roll'){
     const n=record?.gain??gain()
     const before=actor?.isOwner && !record?currentScope(actor).state.ap:null
     amount.textContent=before!=null?before+' → '+(before+n):'+'+n+' AP'
-    apply.textContent='Apply '+n+' AP'
+    const held=waitingResponse(message)||linkedRolls(message).some(l=>l.pending)
+    apply.disabled=held
+    apply.textContent=held?'Awaiting Reaction':'Apply '+n+' AP'
     update(Boolean(record),record?'Applied':'+'+n+' AP')
   }
   if(degrees)degrees.oninput=()=>{
@@ -474,12 +487,15 @@ function watchThresholds(){
 
 export function registerCards() {
   watchThresholds()
+  registerResponses()
   Hooks.on('createChatMessage',consumeRollModes)
   Hooks.on('createChatMessage',settleCancelledFortune)
   watchSceneRecipients(Hooks)
   Hooks.on('renderChatMessageHTML', (message, element) => {
     const content = element.querySelector('.message-content')
     if (!content || message.isContentVisible === false) return
+    const movement=message.getFlag('mutts','movement')
+    if(movement&&!movement.cancelled)content.append(reactionControls(message))
     const restriction=message.getFlag('mutts','restrictionAction')
     if(restriction){
       const card=el('article');card.className='mutts-chat'
@@ -536,6 +552,7 @@ export function registerCards() {
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }
       if(r.delay && !r.delay.released){card.append(delayControl(message,r));content.replaceChildren(card);return}
+      if(r.eventTags)card.append(reactionControls(message))
       if(r.rest){
         card.append(restResult(message,r))
       }else if(r.healthTurn){
@@ -559,7 +576,7 @@ export function registerCards() {
           }
           if(effect?.action==='degrees'){
             const doc=globalThis.fromUuidSync(review.uuid)
-            await commitReceipt(doc,key,effect.label,()=>{review.validate();return {changes:{},details:'Final DoS '+amount,review:review.notes}})
+            await commitReceipt(doc,key,effect.label,()=>{review.validate();return {changes:{},details:'Final DoS '+amount,review:()=>({...review.notes(),reactionValue:amount})}})
             return
           }
           if(effect.action==='move' || effect.action==='moveTo'){

@@ -110,3 +110,53 @@ test('Environmental Zones · any covered Zone at an exact allowed distance quali
   assert.equal(check([2,3]),'')
   assert.equal(check([5]),'')
 })
+
+// SRD 42 · Trigger Tags, If Success, If Failure and Innate Trigger Loops.
+test('mixed results match the relevant effect, not a different successful Tag on that recipient',()=>{
+  const source='near', recipients=['friend','me']
+  const event={source,recipients,initial:0,outcomes:{success:recipients,failure:['friend']},effects:[
+    {keys:['damage','x:piercing'],failed:true,target:'friend'},
+    {keys:['bane','x:blind'],failed:false,target:'friend'},
+    {keys:['damage','x:piercing'],failed:false,target:'me'},
+  ]}
+  const drain=counter('restriction.if-success')
+  drain.tags.push(tag('trigger.on-x',{X:'Piercing'}))
+  const keys=['action','damage','attack','bane','x:piercing']
+  assert(!acceptsEvent(drain,'me',{source,recipients,initial:0},'s',keys))
+  assert(acceptsEvent(drain,'me',event,'s',keys))
+  assert(!acceptsEvent(drain,'me',{...event,effects:event.effects.slice(0,2)},'s',keys))
+  assert(acceptsEvent(counter('trigger.on-all','restriction.if-initial-success'),'me',{source,recipients,initial:0},'s',keys))
+  assert(acceptsEvent(counter('trigger.on-all','restriction.if-initial-failure'),'me',{source,recipients,initial:-20},'s',keys))
+  assert(!acceptsEvent(counter('trigger.on-all','opposition.defend'),'me',event,'s',keys))
+})
+
+test('Innate chains permit B → C → B once, then stop before repeating B → C',()=>{
+  const b=counter('trigger.on-reaction','unique.innate'), c=counter('trigger.on-reaction','unique.innate')
+  const first='me/'+b.id,second='friend/'+c.id
+  const event={source:'friend',recipients:['me'],innateChain:[second,first]}
+  assert(acceptsEvent(b,'me',event,c.id,eventTags(c)))
+  assert(!acceptsEvent(c,'friend',{...event,source:'me',innateChain:[first,second,first]},b.id,eventTags(b)))
+})
+
+test('Unreactable allows only eligible Opposition, and Defend and Oppose cannot substitute for each other',()=>{
+  const event={source:'near',recipients:['me']}
+  const check=(id:string,...keys:string[])=>acceptsEvent(counter('trigger.on-all',id),'me',event,'a',keys)
+  assert(check('opposition.defend','attack','x:unreactable'))
+  assert(!check('opposition.defend','attack','x:undefendable'))
+  assert(!check('effect.support','attack','x:unreactable'))
+  assert(!check('opposition.oppose','damage'))
+  assert(check('opposition.oppose','move'))
+  assert(!check('opposition.oppose','move','x:unopposable'))
+})
+
+import {matchesTableEvent,defaultTableEvent} from '@mutts/core/library/reactions'
+test('Reaction Skills · external Piercing Damage filters the sheet without creating a Skill event',()=>{
+  const event={...defaultTableEvent,tag:'Piercing'}
+  const specific=counter('effect.recover')
+  specific.tags.push(tag('trigger.on-x',{X:'Piercing'}))
+  assert(matchesTableEvent(specific,event))
+  assert(!matchesTableEvent(specific,{...event,tag:'Fire'}))
+  assert(matchesTableEvent(counter('trigger.on-attack','opposition.defend'),event))
+  assert(!matchesTableEvent(counter('trigger.on-damage','effect.support'),event))
+  assert(!matchesTableEvent(counter('trigger.on-attack','opposition.defend'),{...event,timing:'After Success'}))
+})
