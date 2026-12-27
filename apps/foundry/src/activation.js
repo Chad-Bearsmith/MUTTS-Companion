@@ -1,3 +1,4 @@
+import {recordSummon} from './flaw-events.js'
 import {deploying} from './combat-phases.js'
 import {tokenSide,tokenMoves,zoneOf} from './zone-position.js'
 import { activate, activationGroups } from '@mutts/core/library/activation'
@@ -51,6 +52,7 @@ export function activationPrompt(doc,skill,toggle,member){
         for(const child of plan.children){
           const zone=children[child.id]
           receipt.changes.push(child.name+(zone?' · Zone '+zone:' · Removed'))
+          if(zone && child.summon)await recordSummon(operations,doc,child)
           const revive=zone && child.revive
           const ap=play.independent.find(i=>i.id===child.id)?.state.ap
           if(!revive && !ap)continue

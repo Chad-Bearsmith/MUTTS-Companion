@@ -34,6 +34,7 @@ export interface ManualTag {
   label: string
   category: TagCategory | null
   variables: { name: string; value: string }[]
+  whenTarget?: {kind:string; id?:string}
   nestedTag?: ManualTag
   cost?: number | null
   creditConfirmed?: boolean

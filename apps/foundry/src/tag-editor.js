@@ -1,4 +1,4 @@
-import {whenBinding,whenChoices,whenHelp} from '@mutts/core/library/flaw-events'
+import {whenBinding,whenChoices,whenHelp,whenIssue,whenValue,selectWhen} from '@mutts/core/library/flaw-events'
 import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, tagCategories, modifierFunctions } from '@mutts/core/domain/sheet'
@@ -135,7 +135,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     for (const variable of [...tag.variables,...missing.map(p=>({name:p.name,value:''}))]) {
       const param=definition?.parameters.find(p=>p.name===variable.name)
       const numeric=param?.kind==='integer'
-      const nested=param?.kind==='tag' && depth<8
+      const nested=param?.kind==='tag' && depth<8 && !whenBinding(definition?.id)
       const when=variable.name==='X' && whenBinding(definition?.id)
       const label=when?'Skill or Tag (X)':numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
       const row=tag.reference?article:el('div')
@@ -163,12 +163,16 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         }
       }
       const suggestions=definition?.id.endsWith('-x-function') && variable.name==='X'?modifierFunctions:bindings
+      const optionsForX=when?whenChoices(skills,stamina):[]
+      const guidance=el('small')
       if(!numeric && (when || choices.size || suggestions.length)){
         const list=el('datalist')
         list.id='bindings-'+crypto.randomUUID()
         if(when){
-          for(const {value,detail} of whenChoices(skills,stamina))list.append(new Option(detail,value))
-          article.append(el('small',whenHelp))
+          for(const {value,detail} of optionsForX)list.append(new Option(detail,value))
+          input.value=whenValue(tag,variable.value,optionsForX)
+          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||whenHelp
+          article.append(guidance)
         }else for(const text of nested?choices.keys():new Set(suggestions))list.append(new Option(text))
         input.setAttribute('list',list.id)
         input.placeholder=when?'Search Skills or Tags…':nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
@@ -176,6 +180,15 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       }
       input.oninput=()=>{
         if(!tag.variables.includes(variable))tag.variables.push(variable)
+        if(when){
+          const next=selectWhen(tag,input.value,optionsForX)
+          variable.value=next.variables.find(v=>v.name==='X').value
+          if(next.whenTarget)tag.whenTarget=next.whenTarget
+          else delete tag.whenTarget
+          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||whenHelp
+          refresh()
+          return
+        }
         const match=choices.get(input.value)
         if(match) {
           if(tag.nestedTag?.reference?.definitionId!==match.def.id)tag.nestedTag=tagInstance(match)

@@ -63,7 +63,7 @@ function isImprovement(value: unknown): value is Improvement {
     isNamed(value.name) && (value.status === 'pending' || value.status === 'resolved')
 }
 
-function isCombatDeclaration(value: unknown) {
+function isCombatDeclaration(value: unknown): value is NonNullable<PaidSkillUse['combat']> {
   return isObject(value) && containsOnly(value, ['movement','delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
     (value.movement===undefined||value.movement===true)&&
     (value.delays===undefined||isList(value.delays, (d):d is {id:string}=>hasShape(d,['id','turns'])&&isId(d.id)&&typeof d.turns==='number'&&Number.isSafeInteger(d.turns)&&d.turns>0))&&
@@ -82,7 +82,7 @@ function isCombatDeclaration(value: unknown) {
     Array.isArray(value.history) && value.history.every(isNamed)
 }
 
-function isRemoval(value: unknown) {
+function isRemoval(value: unknown): value is NonNullable<PaidSkillUse['removal']> {
   if (!isObject(value) || !containsOnly(value,['label','kind','binding','targets','history','pending','delay']) ||
       !isNamed(value.label) || (value.kind !== undefined && value.kind !== 'Bane' && value.kind !== 'Boon') ||
       (value.binding !== undefined && !isNamed(value.binding)) || !Array.isArray(value.history) || !value.history.every(isNamed) ||
@@ -99,7 +99,7 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
       (value.redirectNames!==undefined&&(!Array.isArray(value.redirectNames)||!value.redirectNames.every(r=>
         hasShape(r,['id','name']) && isNamed(r.id) && isNamed(r.name)))) ||
       (value.redirects!==undefined&&(!Array.isArray(value.redirects)||!value.redirects.every(r=>
@@ -133,6 +133,11 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       (value.removal !== undefined && !isRemoval(value.removal)) ||
       (value.result === undefined && !value.options.length && !value.combat && !value.removal) ||
       !['self', 'others', 'any'].some(range => range === value.range)) return false
+  if (value.table!==undefined && (value.table!=='single' && value.table!=='multiple' ||
+      value.round!==undefined || !value.useId || !value.roll || !!value.result ||
+      value.range==='self' || value.triggerId!==undefined || value.declared!==undefined ||
+      (!value.combat && !value.removal) || value.combat?.remaining.length ||
+      value.combat?.resolved?.length || value.removal?.targets.length)) return false
   const result = value.result
   return result === undefined || (isObject(result) && containsOnly(result, ['title', 'detail', 'recipient', 'magnitude']) &&
     isNamed(result.title) && (result.detail === undefined || typeof result.detail === 'string') &&
@@ -152,7 +157,7 @@ function isEntityPlay(value: unknown): value is EntityPlay {
   }
   if (isObject(value) && value.flawEvents !== undefined) {
     if (!Array.isArray(value.flawEvents) || !value.flawEvents.every(e => isObject(e) &&
-      containsOnly(e,['id','tag','trigger','source','waitFor','outcome']) && isId(e.id) && isId(e.tag) &&
+      containsOnly(e,['id','tag','trigger','source','waitFor','outcome','signature']) && (e.signature===undefined||isNamed(e.signature)) && isId(e.id) && isId(e.tag) &&
       isNamed(e.trigger) && isNamed(e.source) && (e.waitFor === undefined ? e.outcome === undefined :
         isId(e.waitFor) && (e.outcome==='success' || e.outcome==='failure'))) ||
       new Set(value.flawEvents.map(e=>e.id)).size !== value.flawEvents.length) return false

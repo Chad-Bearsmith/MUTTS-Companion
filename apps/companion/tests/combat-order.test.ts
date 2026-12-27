@@ -259,6 +259,9 @@ test('deployment validates zones and declarations before applying Revive. A remo
     tags: [tag('independent.summon'), tag('independent.x-summon', { X: 'Exhausting 2' })],
   }
   a.sheet.skills = [pet, other]
+  a.sheet.flaws=[{id:crypto.randomUUID(),name:'Bond',description:'',flawPoints:null,magnitude:5,
+    tags:[tag('flaw.n-when-summon',{N:'5'}),tag('flaw.n-when-summon-x',{N:'5',X:'Ashwing'})],
+    bane:tag('flaw-bane.hinder-x',{X:'Health'})}]
   a.play = resolveCorePlay(a.play, a.sheet)
   a.play.independent[0].state.damage = 12
   a.play.independent[0].state.ap = 1
@@ -280,8 +283,10 @@ test('deployment validates zones and declarations before applying Revive. A remo
     /Sentry/,
   )
   assert.equal(a.play.independent[0].state.damage, 12)
+  assert.equal(a.play.root.flawEvents?.length??0,0)
   applyCommand(room, 'gm', cmd)
   assert.equal(a.play.independent[0].state.damage, 0)
+  assert.deepEqual(a.play.root.flawEvents?.map(e=>e.source),['Ashwing','Ashwing'])
   assert.equal(a.play.independent[0].state.ap, 0)
   assert(!targetDetails(room.actors).some((t) => t.name.includes('Sentry')))
   applyCommand(room, 'gm', { type: 'advance' })

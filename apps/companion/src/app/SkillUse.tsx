@@ -49,7 +49,7 @@ import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { applyIncomingModifiers } from '@mutts/core/library/skill-totals'
 import { resolveCorePlay } from '../library/core'
-import { paymentPools, paySkill, skillRange, replaceUse, paymentOptions } from '../library/skill-use'
+import { paymentPools, paySkill, resolveTable, skillRange, replaceUse, paymentOptions } from '../library/skill-use'
 import type { ChangePlay } from '../storage/characters'
 import { listCombat } from '../storage/combat'
 import { conditionTargets } from '../library/condition-targets'
@@ -102,7 +102,8 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   return <>
     {use.result&&use.redirects?.length ? <RedirectHistory use={use}/> : null}
     {ready && <small className="sheet-note">Last used in Round {last} · Available in Round {ready}</small>}
-    {use.combat?.tags.length ? <p className="stunt-receipt sheet-note">Skill Stunt · {use.combat.tags.join(' ')} · Skill Total <strong>{use.combat.total??'—'}</strong></p>:null}
+    {use.combat?.damage && <small>Declared Damage · {use.combat.damage}</small>}
+    {use.combat?.tags.length ? <p className="stunt-receipt sheet-note">Paid Stunt · {use.combat.tags.join(' ')} · Skill Total <strong>{use.combat.total??'—'}</strong></p>:null}
     {use.paymentReceipt&&<small>{use.paymentReceipt} · {use.rollMode}</small>}
     {use.roll&&<small>D100 {use.roll.raw}{use.roll.raw!==use.roll.die?' → '+use.roll.die:''} · {Math.abs(use.roll.degrees)} {use.roll.degrees<0?'DoF':'DoS'}{use.roll.choice&&' · '+use.roll.choice}{use.roll.receipt&&' · '+use.roll.receipt}</small>}
     <SkillResult result={use.result ?? {title:'Effect Pending',detail:'Cost paid. Resolve when ready.'}}/>
@@ -119,6 +120,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const available=effective(printed,draft)
   const damages=damageTags(available)
   const damage=damages.length===1?damages[0]:damages.find(t=>t.id===damageId)
+  const awaitingDamage=damages.length>1&&!damage
   const skill=declaredSkill(available,damage?.id)
   const [selectedUse,selectUse]=useState('')
   const [listing,list]=useState(false)
@@ -211,7 +213,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const sheet=character.sheet??emptySheet()
   const ignored=[...ignoredBanes(skill,selfKey,state.effects,declared,picks,deferred)]
   const entry={raw:Number(die),mode:rollMode,choice:critical}
-  const roll={sheet,entry,base:rollTotal===null?null:adjusted.total,ignored}
+  const roll={sheet,entry,base:awaitingDamage||rollTotal===null?null:adjusted.total,ignored}
   const resultRoll=evaluateRoll(entry,roll.base,state,skill,ignored)
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
@@ -330,7 +332,15 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const waiting=removal?.delay || removal?.pending?.length
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,liveZones.map(zone=>zone.id),timing,capacity)
       if(shared)await shared.send({type:'combat-pay',interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
-      else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose),character.revision)
+      else {
+        let table=false
+        await onChange(current=>{
+          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose)
+          table=!!entityPlay(next,owner?.id).skillUses?.some(u=>u.useId===useId && u.table)
+          return next
+        },character.revision)
+        if(table){selectUse(useId);return}
+      }
       if(askGM){setOpen(false);return}
       if(!waiting&&!prepared.combat?.delay&&!prepared.combat?.remaining.length){
         playNotice(printed.name,resultRoll.tag,Math.abs(degrees)+(degrees<0?' DoF':' DoS'),choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
@@ -401,6 +411,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setOpen(false)
     })
   }
+  function recordTable(outcome:'Success'|'Failure'|'Mixed'){
+    const uid=pending?.useId
+    if(!uid || tracked)return
+    void commit(async()=>{
+      await onChange(p=>editEntity(p,owner?.id,s=>resolveTable(s,uid,outcome)),character.revision)
+      setOpen(false)
+    })
+  }
   const delayInfo=pending?.combat?.delay
   const [deferredTargets,selectDeferred]=useState<string[]>([])
   function release(){
@@ -447,7 +465,17 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
       {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Resolve Delay',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.removal ? <RemoveEffect manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+      {button('Resolve Delay',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
+        <strong>Manual Resolution</strong>
+        {tracked?<small>Return to the original sheet to resolve this table roll.</small>:<>
+          <small>Resolve the effects at the table.</small>
+          <div className="condition-actions pending-footer">
+            {button('Failure',()=>recordTable('Failure'))}
+            {pending.table==='multiple'&&button('Mixed',()=>recordTable('Mixed'))}
+            {button('Success',()=>recordTable('Success'),true)}
+          </div>
+        </>}
+      </section>:pending?.removal ? <RemoveEffect manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -479,7 +507,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </section>}
       {mayStunt(printed)&&total!==null&&<><div className="roll-pair"><b>Skill Stunting</b>{button('Choose Stunt Tags…',()=>{restoreStunt({draft,declared,picks,ignore:beforeIgnore});setExpanded(true)})}</div>
         {expanded&&<SheetDialog title="Skill Stunting" caption={skill.name} onClose={cancelStunt}><StuntPanel original={printed} draft={draft} base={rollTotal??total} change={next=>{
-          remember(undefined);setDraft(next);setPicks([])
+          remember(undefined);setDraft(next);setPicks([]);chooseCritical('')
           const changed=effective(printed,next),range=skillRange(changed)
           setDeclared(prior=>(range==='self'?[selfKey]:prior.filter(k=>range!=='others'||k!==selfKey)).slice(0,targetLimit(changed)))
         }}/>
@@ -497,7 +525,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <div className="roll-pair">Difficulty <b>{difficulty}</b></div>
         <div className="roll-pair">Skill Stunting <b>{-adjusted.penalty-adjusted.ignored}</b></div>
       </details>
-      <div className="roll-pair roll-total">Adjusted Skill Total <strong>{total===null?'—':adjusted.total}</strong></div>
+      <div className="roll-pair roll-total">Adjusted Skill Total <strong>{awaitingDamage||total===null?'—':adjusted.total}</strong></div>
       <div className={removal?'removal-targets':'skill-use-inline'}>
       {(removal||inTracker) && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
       {delayed && <>

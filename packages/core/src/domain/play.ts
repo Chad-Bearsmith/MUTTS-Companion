@@ -87,6 +87,7 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  table?: 'single'|'multiple'
   redirectNames?: {id:string; name:string}[]
   redirects?: { reaction:string; from:string[]; to:string }[]
   removalOutcomes?: { target:string; group:string; failed:boolean; keys:string[] }[]
@@ -124,6 +125,7 @@ export interface PaidSkillUse {
 }
 
 export interface FlawEvent {
+  signature?: string
   id: string
   tag: string
   trigger: string

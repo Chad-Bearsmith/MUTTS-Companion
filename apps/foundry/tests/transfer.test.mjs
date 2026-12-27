@@ -31,3 +31,36 @@ test('Mixed Skills never wait for Damage or Move receipts from Environmental Zon
   assert.equal(pendingEffects('roll',roll,selected,history),false)
   assert.equal(pendingEffects('roll',roll,selected,history.slice(1)),true)
 })
+
+import {tableRoll,tableOutcomes} from '../src/transfer-rules.js'
+import {skillOutcome} from '../src/flaw-triggers.js'
+import {fortuneGroups} from '../src/effect-rules.js'
+import {conditionPin} from '@mutts/core/library/official-rules'
+test('Table rolls can be closed once without applying recipient effects, including older pending cards',()=>{
+  const roll={eventScope:'table',declaredTargets:[],effects:[{action:'damage'}]}
+  assert.ok(tableRoll('r',{rollCard:roll}))
+  assert.equal(pendingEffects('r',roll,{},[]),true)
+  for(const tableOutcome of ['Failure','Success']){
+    const ruled={...roll,tableOutcome}
+    assert.equal(pendingEffects('r',ruled,{},[]),false)
+    assert.equal(skillOutcome(ruled,[],false),tableOutcome.toLowerCase())
+    assert.equal(pendingEffects('r',ruled,{target:true},[]),true)
+    assert.equal(pendingEffects('r',{...ruled,eventScope:'combat/2'}, {},[]),true)
+  }
+  assert.deepEqual(tableOutcomes(roll),['Failure','Success'])
+  const mixed={...roll,effects:[...roll.effects,{action:'move'}],tableOutcome:'Mixed'}
+  assert.equal(pendingEffects('r',mixed,{},[]),false)
+  assert.equal(skillOutcome(mixed,[],true),undefined)
+  assert.ok(!tableRoll('r',{rollCard:{...roll,declaredTargets:['missing']}}))
+})
+
+test('Fortune and Misfortune never fall back to the Skill name after an explicit Tag mismatch',()=>{
+  for(const kind of ['Bane','Boon']){
+    const rule=kind==='Bane'?'misfortune-x':'fortune-x'
+    const first={kind,variable:'Fire',target:'tag:fire',catalog:{...conditionPin,definitionId:'condition.'+kind.toLowerCase()+'.'+rule}}
+    const groups=[{first,value:1}]
+    const profile={skillName:'Fire',tags:['Slashing'],targetIds:['tag:slashing']}
+    assert.equal(fortuneGroups(groups,profile).length,0)
+    assert.equal(fortuneGroups(groups,{...profile,targetIds:['tag:fire']}).length,1)
+  }
+})

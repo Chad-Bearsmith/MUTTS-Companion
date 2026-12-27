@@ -1,31 +1,76 @@
 // SRD · Flaw Tags, N When X / Success / Failure. X may also name a custom Tag.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
-import type { Skill } from '../domain/sheet.ts'
-import { coreReference } from './official-rules.ts'
+import type { ManualTag, Skill } from '../domain/sheet.ts'
+import {definitions,whenBinding,whenCategories,incompleteWhen,tagMatches} from './when-variables.ts'
+export {whenBinding,whenCategories} from './when-variables.ts'
 import { referencedTags } from './skill-totals.ts'
 
-export const whenCategories = ['Damage','Bane','Boon','Unique','Restriction']
-export const whenBinding = (id?: string) => ['flaw.n-when-x','flaw.n-when-x-success','flaw.n-when-x-failure'].includes(id ?? '')
 export const whenHelp = 'Choose a Skill or a Damage, Bane, Boon, Unique or Restriction Tag.'
 
+type Binding = NonNullable<ManualTag['whenTarget']>
 export function whenChoices(skills: readonly Skill[], stamina: boolean) {
   const tags = skills.flatMap(s => referencedTags(s.tags))
-  const choices = new Map<string, {value:string; label:string; detail:string}>()
-  function group(detail:string, labels:string[]) {
-    for(const value of labels.map(bareName).filter(Boolean).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))) {
-      const key=value.toLowerCase()
-      if (!choices.has(key)) choices.set(key,{value,label:value,detail})
+  const choices: {value:string; label:string; detail:string; target:Binding}[]=[]
+  const seen=new Set<string>()
+  function add(name:string,kind:string,id?:string) {
+    const label=bareName(name), key=kind+'/'+(id??normalized(label))
+    if(!label || seen.has(key))return
+    seen.add(key)
+    choices.push({label,value:label,detail:kind,target:{kind,...(id && {id})}})
+  }
+  add('Health','Skill')
+  if(stamina)add('Stamina','Skill')
+  for(const skill of skills)add(skill.name,'Skill',skill.id)
+  for(const category of whenCategories){
+    for(const t of tags)if(t.category===category)add(tagDisplayName(t),category)
+    for(const t of definitions)if(t.category===category)add(t.label,category)
+  }
+  const counts=new Map<string,number>()
+  for(const c of choices)counts.set(normalized(c.label),(counts.get(normalized(c.label))??0)+1)
+  for(const c of choices){
+    if((counts.get(normalized(c.label))??0)>1){
+      const duplicates=choices.filter(x=>x.detail===c.detail && same(c.label,x.label))
+      c.value=c.label+' · '+c.detail+(duplicates.length>1?' '+(duplicates.indexOf(c)+1):'')
     }
   }
-  group('Skill',['Health',...(stamina?['Stamina']:[]),...skills.map(s=>s.name)])
-  for(const category of whenCategories) group(category,[
-    ...tags.filter(t=>t.category===category).map(tagDisplayName),
-    ...coreReference.tags.filter(t=>t.category===category && t.contexts.includes('Skill') && t.label!=='Z').map(t=>t.label),
-  ])
-  return [...choices.values()]
+  return choices.sort((a,b)=>whenCategories.indexOf(a.detail)-whenCategories.indexOf(b.detail) ||
+    a.label.localeCompare(b.label,undefined,{numeric:true}))
 }
 
-export type FlawRoll = {summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[]}
+export type WhenChoice = ReturnType<typeof whenChoices>[number]
+export function selectWhen(tag:ManualTag, value:string, choices:WhenChoice[]) {
+  const match=choices.find(c=>c.value===value)
+  const next={...tag,variables:tag.variables.map(v=>v.name==='X'?{...v,value:match?.label??value}:v)}
+  if(!next.variables.some(v=>v.name==='X'))next.variables.push({name:'X',value:match?.label??value})
+  if(match)next.whenTarget=match.target
+  else delete next.whenTarget
+  return next
+}
+
+export function whenValue(tag:ManualTag,value:string,choices:WhenChoice[]) {
+  const target=tag.whenTarget
+  if(!target)return value
+  return choices.find(c=>c.detail===target.kind && (target.id?target.id===c.target.id:same(c.label,value)))?.value??value
+}
+
+export function whenIssue(value:string,choices:WhenChoice[],target?:Binding) {
+  if(target?.kind==='Skill')return target.id && !choices.some(c=>c.target.id===target.id)?'Review the missing Skill.':''
+  if(!target && choices.filter(c=>same(c.label,value)).length>1)return 'Choose which Skill or Tag this refers to.'
+  if(incompleteWhen(value))return 'Specify X, Y and Z in the chosen Tag. N can stay unspecified.'
+  return ''
+}
+
+export function canMatchWhen(tag:ManualTag,skills:readonly Skill[]) {
+  if(!whenBinding(tag.reference?.definitionId))return true
+  const value=tag.variables.find(v=>v.name==='X')?.value??''
+  if(!value.trim())return false
+  if(tag.whenTarget?.kind==='Skill')return true
+  if(incompleteWhen(value))return false
+  return !!tag.whenTarget || !skills.some(s=>same(s.name,value)) || !whenIssue(value,whenChoices(skills,true))
+}
+
+export type FlawRoll = {summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[];
+  flawTags?:{kind:string;name:string}[]}
 export type Incoming = {action:string; conditionName?:string; tagName?:string}
 const normalized=(value?:string)=>String(value??'').trim().replace(/^\[(.*)\]$/,'$1').trim().toLowerCase()
 const same=(a?:string,b?:string)=>Boolean(normalized(a)) && normalized(a)===normalized(b)
@@ -42,10 +87,13 @@ export function matchesIncoming(rule:string,binding:string,effect:Incoming,succe
   return rule==='flaw.n-on-'+kind
 }
 
-export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:string){
+export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:string,target?:Binding){
   if(roll.summoned)return rule==='flaw.n-when-summon' || rule==='flaw.n-when-summon-x' && same(binding,roll.skillName)
   const skill=roll.skillName??(['health','stamina'].includes(roll.skillId??'')?roll.skillId:roll.name)
-  const bound=[skill,...(roll.flawSkillTags??[])].some(name=>same(binding,name))
+  const bound=target?.kind==='Skill' ? (target.id ? target.id===roll.skillId : same(binding,skill)) :
+    (!target && same(binding,skill)) || (!incompleteWhen(binding) && (roll.flawTags
+      ? roll.flawTags.some(t=>(!target || t.kind===target.kind) && tagMatches(binding,t.name,t.kind))
+      : (roll.flawSkillTags??[]).some(name=>tagMatches(binding,name,target?.kind))))
   switch(rule){
     case 'flaw.n-when-x':return bound
     case 'flaw.n-when-success':return outcome==='success'

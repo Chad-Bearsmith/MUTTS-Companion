@@ -1,3 +1,5 @@
+import {tableRoll,tableOutcomes} from './transfer-rules.js'
+import {outstanding,rollExpired} from './roll-status.js'
 import {interruptedZones,finishInterruptedZone} from './zone-recovery.js'
 import {waitingResponse,requireResponses} from './responses.js'
 import {correctionLinks,linkedRolls} from './reaction-events.js'
@@ -295,7 +297,44 @@ export function rollFlawEvents(message,roll,card){
   return cardFlawEvents(message,roll,history,complete)
 }
 
+const recording=new Set()
+function tableResolution(message,roll){
+  const section=el('section')
+  section.className='mc-action'
+  if(roll.tableOutcome){
+    section.append(el('strong','✓ Resolved at the Table · '+roll.tableOutcome))
+    return section
+  }
+  section.dataset.resolutionPending=''
+  section.append(el('strong','Manual Resolution'),el('p','Resolve the effects at the table.'))
+  const allowed=()=> (globalThis.game.user.isGM || message.isAuthor) && message.canUserModify(globalThis.game.user,'update')
+  if(!allowed()){
+    section.append(el('small','Awaiting the roller or GM.'))
+    return section
+  }
+  const actions=el('div')
+  actions.className='prompt-row'
+  for(const outcome of tableOutcomes(roll)){
+    actions.append(button(outcome,async()=>{
+      if(recording.has(message.id))return
+      recording.add(message.id)
+      try{
+        await requireResponses(message)
+        const live=message.getFlag('mutts','rollCard')
+        if(!allowed() || !tableRoll(message.id,message.flags.mutts) || live.tableOutcome ||
+          rollExpired(live) || outstanding(message,live) || (live.delay && !live.delay.released) ||
+          (live.criticalChoiceRequired && !live.criticalChoice) || !tableOutcomes(live).includes(outcome))
+          throw new Error('Review the current roll.')
+        await message.update({'flags.mutts.rollCard.tableOutcome':outcome})
+      }finally{recording.delete(message.id)}
+    }))
+  }
+  section.append(actions)
+  return section
+}
+
 export function resolutionView(message,roll,scope,open){
+  if(tableRoll(message.id,message.flags?.mutts))return tableResolution(message,roll)
   const manual=message.id+'_manual'
   const isManual=r=>!r.key.includes('_flaw_') && (r.key===manual || r.key.startsWith(manual+'_'))
   const archived=el('div')

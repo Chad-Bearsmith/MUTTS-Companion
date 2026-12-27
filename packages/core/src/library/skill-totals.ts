@@ -39,13 +39,13 @@ export interface ModifierSkill {
   function?: SkillFunction
 }
 
-// SRD 29, Delayed N X. Keep the original for display, pricing and timing.
+// SRD · Delayed N X and Cumulative X. Keep the original for display, pricing and timing.
 // Only expand a verified Core wrapper. Older sheets may have only the printed X.
 export function referencedTags(tags: readonly ManualTag[]) {
   return tags.flatMap(tag => {
-    if (!tag.reference?.definitionId.endsWith('.delayed-n-x')) return [tag]
+    if (!tag.reference || !/^(bane|boon)\.(delayed-n-x|cumulative-x)$/.test(tag.reference.definitionId)) return [tag]
     const def = findLinkedTag(coreReference, tag)
-    if (!def || !['bane.delayed-n-x', 'boon.delayed-n-x'].includes(def.id)) return [tag]
+    if (!def) return [tag]
     const inner = tag.nestedTag ?? legacyNestedTag(coreReference, tagVariableValue(tag, 'X'), [def.category], true)
     return inner && inner.category === def.category ? [tag, inner] : [tag]
   })

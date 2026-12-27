@@ -84,6 +84,13 @@ export function isTag(value: unknown, depth = 0): value is ManualTag {
     if (!Object.hasOwn(value, 'reference') || typeof value.creditConfirmed !== 'boolean') return false
     fields.push('creditConfirmed')
   }
+  if (isObject(value) && Object.hasOwn(value, 'whenTarget')) {
+    const target=value.whenTarget
+    if (!isObject(target) || !hasShape(target,target.id===undefined?['kind']:['kind','id']) ||
+        !['Skill','Damage','Bane','Boon','Unique','Restriction'].some(kind=>target.kind===kind) ||
+        (target.id!==undefined && (target.kind!=='Skill' || !isId(target.id)))) return false
+    fields.push('whenTarget')
+  }
   if (isObject(value) && Object.hasOwn(value, 'nestedTag')) {
     if (depth >= 8 || !value.reference || !isTag(value.nestedTag, depth + 1)) return false
     fields.push('nestedTag')

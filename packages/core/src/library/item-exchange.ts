@@ -1,3 +1,5 @@
+import {incompleteBinding} from './when-variables.ts'
+import {whenBinding,whenChoices,whenIssue} from './flaw-events.ts'
 import { displayTags } from '../domain/tag-display.ts'
 // Portable build definitions only. A copy is not a Wealth & Rewards transfer.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
@@ -30,6 +32,7 @@ function portable(entries: BuildEntry[], nextId?: () => string) {
   function cleanTag(tag: ManualTag) {
     if (nextId) tag.id = nextId()
     delete tag.creditConfirmed
+    if (tag.whenTarget?.id && ids.has(tag.whenTarget.id)) tag.whenTarget.id=ids.get(tag.whenTarget.id)
     if (tag.nestedTag) cleanTag(tag.nestedTag)
     const id = findLinkedTag(coreReference, tag)?.id
     if (id === 'reward-unique.attached-to-x') {
@@ -127,6 +130,10 @@ export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = f
     const id = findLinkedTag(coreReference, tag)?.id
     const x = bareName(tagVariableValue(tag, 'X'))
     if (!x || !id) continue
+    if (whenBinding(id) && !incompleteBinding(tag)) {
+      const issue=whenIssue(x,whenChoices(skills,true),tag.whenTarget)
+      if(issue)warnings.push(x+' · '+issue)
+    }
     if (id === 'reward-unique.attached-to-x') {
       const parents = skills.filter(s => s.tags.some(t => findLinkedTag(coreReference, t)?.id === 'reward-unique.transferable')
         && (s.id === x || s.name === x))

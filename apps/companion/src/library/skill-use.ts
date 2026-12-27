@@ -24,6 +24,20 @@ export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
     i === updated.findIndex(candidate => candidate.id === use.id && candidate.result)) }
 }
 
+// A table declaration has no recipient sheet to change. Record the final ruling once.
+export function resolveTable(state:EntityPlay,useId:string,ruling:'Success'|'Failure'|'Mixed'){
+  const use=state.skillUses?.find(u=>u.useId===useId)
+  if(!use?.table || use.round || use.result || use.declared || use.triggerId || use.range==='self' ||
+    use.combat?.resolved?.length || use.combat?.delay || use.removal?.delay ||
+    use.combat?.remaining.length || use.removal?.targets.length ||
+    !['Success','Failure',...(use.table==='multiple'?['Mixed']:[])].includes(ruling))
+    throw new Error('Review the pending table roll.')
+  const next:PaidSkillUse={...use,options:[],result:{title:'Resolved at the Table',detail:ruling}}
+  delete next.table
+  delete next.removal
+  return replaceUse(finishFlaws(state,next,ruling),next)
+}
+
 export function currentCooldown(state: EntityPlay, id: string) {
   return state.skillUses?.find(use => use.id === id)?.cooldownRound
 }
@@ -114,7 +128,19 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),
     ...(!removal && !combat?.delay && !combat?.remaining.length && (combat || !options.length) && { result: { title: 'Cost Paid', detail: 'Resolve this Skill at the table.' } }) }
-  if(removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
+  if(!round && roll && useId && declared?.length===0 && (combat || removal) &&
+    !combat?.remaining.length && !removal?.targets.length && use.range!=='self'){
+    const outputs=options.length+Number(!!removal)+Number(!!combat?.damage)+Number(!!combat?.movement)+
+      Number(!!combat?.recovery)+Number(keys.some(k=>['support','oppose','defend'].includes(k)))+
+      skill.tags.filter(t=>t.reference?.definitionId.endsWith('.delayed-n-x')).length
+    if(outputs){
+      delete use.result
+      const multiple=linked(skill).some(({id,tag})=>id==='unique.multitarget-n'||id==='unique.explosive-n'||
+        id==='unique.multiremoval'||(id==='unique.n-targets' && Number(tagVariableValue(tag,'N'))>1))
+      use.table=outputs>1 || multiple?'multiple':'single'
+    }
+  }
+  if(!use.table && removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let spent=spendPlan(play,owner,plan)
   if(roll){
     const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored)

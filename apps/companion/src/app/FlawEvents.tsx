@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { editEntity, type EntityPlay } from '@mutts/core/domain/play'
-import { decideFlaw, flawOptions, type FlawDecision } from '../library/flaw-events'
+import { currentEvent, decideFlaw, flawOptions, type FlawDecision } from '../library/flaw-events'
 import { SharedCombat } from '../shared/context'
 import type { ChangePlay } from '../storage/characters'
 
@@ -33,7 +33,7 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   return <section className="sheet-fields flaw-events" aria-label="Flaw Events">
     {!!pending.length && <strong>Flaw Events</strong>}
     {pending.map(event=>{
-      const row=all.find(r=>r.tag.id===event.tag && r.trigger===event.trigger)
+      const row=all.find(r=>currentEvent(r,event))
       return <div key={event.id} className="panel">
         <strong>{row?.flaw.name??'Flaw Changed'}</strong> · {event.source}
         <p>{event.trigger}</p>

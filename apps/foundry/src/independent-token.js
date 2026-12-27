@@ -1,7 +1,7 @@
 import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed} from './zone-position.js'
 import {independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
-import {snapshotUses} from './flaw-events.js'
+import {recordSummon} from './flaw-events.js'
 import {restrictionAction} from './restriction-action.js'
 import {currentScope,storedState} from './play.js'
 import {locked} from './effect-actions.js'
@@ -42,11 +42,8 @@ export async function placeIndependent(item, board, point, requested) {
   }
   // Placement alone can be scene setup. Only a confirmed deployment establishes a Summon event.
   const declaration=actions.find(op=>op.documentName==='ChatMessage')
-  if(declaration && hasRule(entry,'independent.summon')){
-    const summon={roller:owner.uuid,skillName:entry.name,name:entry.name,summoned:true,effects:[]}
-    summon.flawUses=await snapshotUses(owner,summon)
-    if(summon.flawUses.length)declaration.data[0].flags.mutts.summon=summon
-  }
+  if((tracked||declaration) && hasRule(entry,'independent.summon'))
+    await recordSummon(actions,owner,entry,declaration)
   if(tracked){
     if(!removed(item)||combat.combatant?.actor?.uuid!==owner.uuid)throw new Error('Review the current turn.')
     actions.push(documentUpdate(owner,{['flags.mutts.placements.'+combat.id+'.children.'+entry.id]:zone}))

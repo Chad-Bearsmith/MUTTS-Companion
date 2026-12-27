@@ -51,6 +51,8 @@ export function rollProfile(entry, state, sheetType) {
   const bindings = referencedTags(tags)
   const bindingNames = bindings.map(tag => (tag.category === 'Range' ? 'Range ' : '') + tagDisplayName(tag))
   return {skillId:entry.id,skillName:entry.name,fn:entry.function ?? 'Universal',tags:bindingNames,
+    flawTags:bindings.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category))
+      .map(t=>({kind:t.category,name:tagDisplayName(t)})),
     flawSkillTags:[...new Set([...bindings.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
       ...effects.filter(e=>e.action.startsWith('condition.')).flatMap(e=>[e.tagName,e.conditionName].filter(Boolean))])],
     selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+entry.function,...bindings.map(effectTagTarget)],effects,costs,

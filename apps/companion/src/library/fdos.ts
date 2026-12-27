@@ -307,11 +307,13 @@ export function resolveUse(
     if(to!==undefined&&(!moving||from!==input.from))throw new Error('Review the movement destination.')
     if(combat.movement)summary=[summary,moving?'Zone '+from+' → '+moving.end+' · Immobile −'+moving.prevented:'No movement'].filter(Boolean).join(', ')
     destination=moving?.end
-    if(immediate.length||moving)apply = (p) => {
+    // Check the incoming Flaw at resolution, even when Magnitude is due later.
+    const incoming=rows.filter(r=>!r.failed && r.effect.kind!=='Recover')
+    if(immediate.length||moving||incoming.length)apply = (p) => {
       const moved=moving?move({...recipient.sheet,play:p},recipient.owner?.id,moving.to,allowance):p
       return editEntity(moved, recipient.owner?.id, (state) => {
-        for (const {effect,failed} of immediate) {
-          if (!failed && effect.kind!=='Recover') state=incomingFlaws(recipient.sheet.sheet!,state,recipient.owner?.id,effect)
+        for (const {effect} of incoming) {
+          if (effect.kind!=='Recover') state=incomingFlaws(recipient.sheet.sheet!,state,recipient.owner?.id,effect)
         }
         return applyOutcomes(state, immediate, cap)
       })
@@ -393,5 +395,9 @@ export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],ava
    targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
   if(hasParticipantEffects(use))combat.remaining=targets
  }
- return {...use,eventRound:round,...(delay.deferred&&{declared:targets}),combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
+ if(use.table && !combat.remaining.length)return {...use,combat}
+ const released={...use,eventRound:round,...(delay.deferred&&{declared:targets}),combat}
+ delete released.table
+ if(!combat.remaining.length)released.result={title:'Resolved',detail:'Handled at Table'}
+ return released
 }

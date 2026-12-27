@@ -1,4 +1,5 @@
 // Flaw Tags → N On / N When. The table declares the triggering event.
+import {canMatchWhen} from '@mutts/core/library/flaw-events'
 import {tagVariableValue} from '@mutts/core/library/reference'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {matchesIncoming,matchesUse,effectIndex,skillOutcome} from './flaw-triggers.js'
@@ -20,6 +21,7 @@ function options(doc,activeOnly=true){
     const source=state.effects.find(e=>e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
     if(!source || (activeOnly && (!source.active || source.eligibility==='inactive' || source.eligibility==='table' && !source.conditionConfirmed)))return []
     return flaw.tags.filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
+      if(activeOnly && !canMatchWhen(tag,record.sheet.skills))return []
       const n=Number(tagVariableValue(tag,'N'))
       return Number.isSafeInteger(n)&&n>0?[{flaw,tag,n,source}]:[]
     })
@@ -27,16 +29,32 @@ function options(doc,activeOnly=true){
 }
 
 function signature({flaw,tag,n}){
-  return JSON.stringify([flaw.id,tag.id,tagId(tag),tagVariableValue(tag,'X'),tag.nestedTag?.category,n,flaw.bane?.id])
+  return JSON.stringify([flaw.id,tag.id,tagId(tag),tagVariableValue(tag,'X'),tag.nestedTag?.category,n,flaw.bane?.id,...(tag.whenTarget?[tag.whenTarget.kind,tag.whenTarget.id]:[])])
 }
 
 export async function snapshotUses(doc,roll){
   if(!doc?.isOwner || !doc.system?.portable)return []
   const rules=options(doc).filter(({tag})=>{
     const id=tagId(tag),x=tagVariableValue(tag,'X')
-    return matchesUse(id,x,roll,'success') || matchesUse(id,x,roll,'failure')
+    return matchesUse(id,x,roll,'success',tag.whenTarget) || matchesUse(id,x,roll,'failure',tag.whenTarget)
   })
   return Promise.all(rules.map(option=>stableId(signature(option))))
+}
+
+// SRD · When Summon. Record a Flaw occurrence independently of Reaction events.
+export async function recordSummon(operations,owner,entry,declaration){
+  const summon={roller:owner.uuid,skillName:entry.name,name:entry.name,summoned:true,effects:[]}
+  summon.flawUses=await snapshotUses(owner,summon)
+  if(!summon.flawUses.length)return
+  if(declaration){
+    declaration.data[0].flags.mutts.summon=summon
+    return
+  }
+  const data=globalThis.ChatMessage.applyMode({
+    speaker:globalThis.ChatMessage.getSpeaker({actor:owner}),
+    content:el('p','Summon · '+entry.name).outerHTML,flags:{mutts:{summon}},
+  },owner.token?.hidden?'gm':undefined)
+  operations.push({action:'create',documentName:'ChatMessage',data:[data]})
 }
 
 export function effectReview(doc,effect,outcome,notes){
@@ -85,7 +103,7 @@ export async function matchingFlawEvents(message,roll,history,complete){
   const roller=globalThis.fromUuidSync(roll.roller)
   if(roller?.isOwner && roll.flawUses?.length){
     for(const option of options(roller,false)){
-      if(!matchesUse(tagId(option.tag),tagVariableValue(option.tag,'X'),roll,outcome))continue
+      if(!matchesUse(tagId(option.tag),tagVariableValue(option.tag,'X'),roll,outcome,option.tag.whenTarget))continue
       if(roll.flawUses.includes(await stableId(signature(option))))rows.push({doc:roller,option,event:message.id,label:roll.skillName??roll.name})
     }
   }

@@ -1,4 +1,4 @@
-import {incomingFlaws} from '../library/flaw-events.ts'
+import {useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {reactionTotals} from '@mutts/core/library/reactions'
@@ -405,8 +405,12 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
         let next = activationGroups(a.sheet!, p).length
           ? activate(a.sheet!, p, undefined, { ...cmd.choice, skill: undefined })
           : p
-        for (const c of plan.children)
+        for (const c of plan.children) {
+          const skill=a.sheet!.skills.find(s=>s.id===c.id)
+          if(c.summon && children[c.id] && skill)
+            next=editEntity(next,undefined,s=>useFlaws(a.sheet!,s,undefined,skill,'summon'))
           if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
+        }
         return room.round === 1 ? resetDeploymentAP(next) : next
       },
       { ...a.review,arriving:undefined,children },
@@ -421,7 +425,7 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
     const [id, child] = scheduled.target.split('/')
     const target = room.actors.find((b) => b.id === id)
     if (target && availableTarget(target, child))
-      save(target, (p) => editEntity(p, child, (s) => applyScheduled(incomingFlaws(target.sheet!,s,child,scheduled.effect), scheduled.effect)))
+      save(target, (p) => editEntity(p, child, (s) => applyScheduled(s,scheduled.effect)))
     save(a, (p) =>
       editEntity(p, scheduled.owner?.id, (s) => ({
         ...s,

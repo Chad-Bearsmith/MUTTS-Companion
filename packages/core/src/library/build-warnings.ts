@@ -1,3 +1,4 @@
+import {incompleteBinding} from './when-variables.ts'
 import { bareName } from '../domain/bound-name.ts'
 import { categoryOrder, modifierFunctions } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
@@ -20,6 +21,7 @@ function tagName(label: string) {
 }
 
 function checkBindings({ entry, definition }: LinkedTag, warnings: Set<string>) {
+  if(incompleteBinding(entry))warnings.add(tagName(entry.label)+' needs a complete Tag binding.')
   if (definition.id.endsWith('-x-function')) {
     const binding = bareName(tagVariableValue(entry, 'X')).trim()
     if (binding && !modifierFunctions.some(kind => kind.toLowerCase() === binding.toLowerCase())) {

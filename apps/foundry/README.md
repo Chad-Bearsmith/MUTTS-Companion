@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Manual resolution in 0.15.228
+
+For a Skill rolled **At the Table** outside tracked combat, reopen its paid card and choose **Success**, **Failure** or, for multiple effects or possible targets, **Mixed**. The ruling completes the card without applying effects to a token or charging again. Tracked combat still requires targets.
+
+**When X** distinguishes a Skill from a same-named Tag and supports an unspecified N. Fortune and Misfortune respect the declared Damage. Confirmed Summons check the owner's Flaws at deployment and redeployment.
+
 ## Damage and Flaw choices in 0.15.227
 
 The roll header keeps every available Tag in sheet order. **Choose Damage** shows the selection. Only the chosen Damage type appears on the resulting card. Stunted Tags keep their styling. The three **When X** Flaw bindings accept a Skill or a Damage, Bane, Boon, Unique or Restriction Tag.

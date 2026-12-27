@@ -1,3 +1,4 @@
+import {incompleteBinding} from './when-variables.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { categoryOrder, packLockKey } from '../domain/sheet.ts'
 import type { Flaw, ManualTag, Skill } from '../domain/sheet.ts'
@@ -147,7 +148,7 @@ export function tagNeedsValue(pack: ReferencePack, tag: ManualTag): boolean {
   const missing = definition
     ? definition.parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
     : tag.variables.some(variable => !variable.value.trim())
-  return missing || Boolean(tag.nestedTag && tagNeedsValue(pack, tag.nestedTag))
+  return missing || incompleteBinding(tag) || Boolean(tag.nestedTag && tagNeedsValue(pack, tag.nestedTag))
 }
 
 export function canApproveTagCost(definition: ReferenceTag | undefined, tag: ManualTag, reviewSelfOnly = false) {
@@ -167,6 +168,7 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
   // Backups carry readable descriptions. Use the bundled definition for arithmetic.
   const definition = pinnedCostDefinition(pack, tag, installed)
   if (!definition) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
+  if(incompleteBinding(tag))return {...line,amount:null,note:'Complete the referenced Tag variables'}
   const amount = printedCost(tag, definition, pack, installed)
   const isReward = definition.contexts.includes('Reward')
   if (kind === 'Flaw' ? !definition.contexts.includes('Flaw') :

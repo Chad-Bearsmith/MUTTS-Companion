@@ -110,3 +110,104 @@ test('hosted combat checks ownership and stale Flaw confirmations',async()=>{
   assert.equal(room.actors[0].play.root.effects[0].baseline,10)
   assert.throws(()=>applyCommand(room,'gm',command))
 })
+
+import {matchesUse,selectWhen} from '@mutts/core/library/flaw-events'
+import {copyEntries} from '@mutts/core/library/item-exchange'
+import {resolveTable} from '../src/library/skill-use.ts'
+
+// SRD · Tag Variables and Flaw Tags. The type is part of the choice.
+test('Same-named Skills and Damage use separate identities through exchange',()=>{
+  const same={...skill,id:id(),name:'Fire',tags:[tag('effect.attack'),slash]}
+  const sheet=emptySheet()
+  sheet.skills=[same,skill]
+  const choices=whenChoices(sheet.skills,true)
+  const f=flaw('when-x','Fire')
+  assert.ok(itemWarnings(f,sheet.skills).some(s=>s.includes('which Skill')))
+  assert.deepEqual(choices.filter(c=>c.label==='Fire').map(c=>c.value),['Fire · Skill','Fire · Damage'])
+  for(const kind of ['Skill','Damage']){
+    const selected=selectWhen(f.tags[0],'Fire · '+kind,choices)
+    sheet.flaws=[{...f,tags:[selected]}]
+    const play=resolveCorePlay(emptyPlay(),sheet)
+    assert.equal(Boolean(useFlaws(sheet,play.root,undefined,same,'success').flawEvents?.length),kind==='Skill')
+    assert.equal(Boolean(useFlaws(sheet,play.root,undefined,skill,'success').flawEvents?.length),kind==='Damage')
+    const copy=copyEntries([...sheet.skills,...sheet.flaws],id)
+    const target=copy.flaws[0].tags[0].whenTarget
+    assert.equal(target?.kind,kind)
+    if(kind==='Skill')assert.equal(target?.id,copy.skills[0].id)
+  }
+})
+
+test('Variable N can be open while nested X is required and custom names survive',()=>{
+  for(const rule of ['when-x','when-x-success','when-x-failure']){
+    const check=(binding:string,actual:string)=>matchesUse('flaw.n-'+rule,binding,{skillName:'Cut',flawSkillTags:[actual]},
+      rule.endsWith('failure')?'failure':'success')
+    assert.ok(check('Use N Regenerate','Use 5 Regenerate'))
+    assert.ok(check('Explosive N','Explosive 1'))
+    assert.ok(check('Over (N×10)% Wounded','Over 30% Wounded'))
+    assert.ok(!check('Use 2 Regenerate','Use 5 Regenerate'))
+    assert.ok(!check('Use N Regenerate','Use 5 Fortune'))
+    assert.ok(check('Silver Flame','Silver Flame'))
+    assert.ok(itemWarnings(flaw(rule,'Recurring X'),[skill]).length)
+    assert.ok(itemWarnings(flaw(rule,'Use N X'),[skill]).length)
+    assert.deepEqual(itemWarnings(flaw(rule,'Use N Regenerate'),[skill]),[])
+  }
+})
+
+test('Cumulative counts as its inner Tag and a replacement Bane rejects a pending event',()=>{
+  const f=flaw('when-x','Regenerate'),sheet=emptySheet()
+  const cumulative={...tag('boon.cumulative-x',{X:'Regenerate'}),nestedTag:tag('boon.regenerate')}
+  sheet.flaws=[f]
+  const play=resolveCorePlay(emptyPlay(),sheet)
+  play.root=useFlaws(sheet,play.root,undefined,{...skill,tags:[cumulative]},'success')
+  const event=play.root.flawEvents![0].id
+  sheet.flaws=[{...f,bane:tag('flaw-bane.hinder-x',{X:'Initiative'})}]
+  const changed=resolveCorePlay(play,sheet).root
+  assert.throws(()=>decideFlaw(sheet,changed,undefined,{event,apply:true}))
+  assert.equal(decideFlaw(sheet,changed,undefined,{event,apply:false}).flawEvents?.length,0)
+})
+
+test('Table resolution waits for the ruling, persists offline and spends once',()=>{
+  const sheet=emptySheet()
+  sheet.skills=[skill]
+  sheet.flaws=[flaw('when-x-success','Fire'),flaw('when-x-failure','Fire')]
+  const play=resolveCorePlay(emptyPlay(),sheet)
+  play.root.ap=2
+  const p=prepareCombatUse(skill,{tags:[],omit:[]},fire.id,60,[])
+  const uid=id()
+  const paid=paySkill(play,p.skill,undefined,'ap','parent',p.combat,undefined,uid,undefined,'Ordinary',
+    {sheet,entry:{mode:'Ordinary',raw:41},base:60,ignored:[]},[])
+  const saved=JSON.parse(JSON.stringify(paid))
+  assert.ok(isPlayState(saved,sheet))
+  assert.equal(saved.root.flawEvents?.filter(e=>!e.waitFor).length,0)
+  const targeted=structuredClone(paid)
+  targeted.root.skillUses![0].declared=[id()]
+  assert.equal(isPlayState(targeted,sheet),false)
+  assert.throws(()=>resolveTable(targeted.root,uid,'Success'))
+  assert.throws(()=>resolveTable(saved.root,uid,'Mixed'))
+  for(const ruling of ['Success','Failure'] as const){
+    const done=resolveTable(saved.root,uid,ruling)
+    assert.equal(done.ap,1)
+    assert.deepEqual(done.flawEvents?.map(e=>e.trigger),['5 When Fire '+ruling])
+    assert.ok(isPlayState({...paid,root:done},sheet))
+    assert.throws(()=>resolveTable(done,uid,'Success'))
+  }
+})
+
+test('Delayed Boons check On Boon at resolution including zero and schedule only positive Magnitude',()=>{
+  const sheet=emptySheet()
+  const delayed={...tag('boon.delayed-n-x',{N:'1',X:'Regenerate'}),nestedTag:tag('boon.regenerate')}
+  const echo={...skill,tags:[tag('effect.bolster'),delayed]}
+  sheet.flaws=[flaw('on-boon')]
+  sheet.skills=[echo]
+  const play=resolveCorePlay(emptyPlay(),sheet)
+  play.root.ap=2
+  const target=id(),recipient={key:target,name:'A',sheet:{sheet,play,id:target,name:'A',revision:1,createdAt:'',updatedAt:''}}
+  const p=prepareCombatUse(echo,{tags:[],omit:[]},'',60,[target])
+  const paid=paySkill(play,p.skill,undefined,'ap','parent',p.combat,undefined,id(),3,'Ordinary',
+    {sheet,entry:{mode:'Ordinary',raw:41},base:60,ignored:[]},[target])
+  for(const fdos of [-1,0,5]){
+    const op=resolveUse(paid.root.skillUses![0],recipient,'self',{target,mode:'apply',fdos,bindings:{}})
+    assert.equal(op.apply?.(play).root.flawEvents?.length??0,fdos>=0?1:0)
+    assert.equal(op.acknowledge(paid).root.skillUses![0].combat?.scheduled?.length??0,fdos>0?1:0)
+  }
+})

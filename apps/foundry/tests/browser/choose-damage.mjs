@@ -170,3 +170,33 @@ test('Remove targeting uses Combat Zone coverage in the Foundry picker and the p
   assert.deepEqual(targets.map(r=>r.label),['Cloud','East','Fire'])
   assert.equal(targets.filter(r=>r.environment).length,2)
 })
+
+test('Untracked table rolls can be reopened and resolved without choosing a token',async t=>{
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/resolution.js',import.meta.url)),name:'reviewUI',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent('<main></main>')
+  await page.addScriptTag({content:assets[0].output[0].code})
+  await page.evaluate(()=>{
+    globalThis.game={user:{isGM:true},messages:[],combats:[]}
+    globalThis.canvas={scene:{tokens:[]}}
+    globalThis.ui={notifications:{error:text=>globalThis.document.body.append(text)}}
+    const rollCard={eventScope:'table',effects:[{action:'damage'}],declaredTargets:[],costReceipt:'1 AP'}
+    const message={id:'table1',flags:{mutts:{rollCard}},isAuthor:true,canUserModify:()=>true,
+      getFlag:(_ns,k)=>message.flags.mutts[k],
+      update:changes=>{
+        rollCard.tableOutcome=changes['flags.mutts.rollCard.tableOutcome']
+        render()
+      }}
+    const render=()=>globalThis.document.querySelector('main').replaceChildren(globalThis.reviewUI.resolutionView(message,rollCard))
+    render()
+    render()
+  })
+  assert.equal(await page.getByRole('button',{name:'Mixed'}).count(),0)
+  await page.getByRole('button',{name:'Failure'}).click()
+  await page.waitForTimeout(100)
+  assert.match(await page.locator('body').innerText(),/Resolved at the Table · Failure/)
+  assert.equal(await page.locator('[data-resolution-pending]').count(),0)
+})

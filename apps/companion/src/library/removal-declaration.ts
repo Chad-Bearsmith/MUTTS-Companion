@@ -135,6 +135,8 @@ export function releaseRemoval(
         remaining: targets.filter((t) => !zones.some((z) => z.id === t)), recipientOrder:undefined,
       }
   }
+  if(next.table && !next.removal.targets.length)return next
+  delete next.table
   return next.removal.pending?.length ? next : removalReceipt(next, '', true, 'No conditions selected')
 }
 
