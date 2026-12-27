@@ -38,6 +38,12 @@ async function add(p: Page, name: string) {
 }
 async function start(p: Page) {
   await p.getByRole('article', { name: 'Mara', exact: true }).getByRole('link').click()
+  // Deployment clears AP. Give Mara her playtest budget in the normal round.
+  const ap=p.getByLabel('Action Points',{exact:true})
+  await expect(ap).toHaveValue('0')
+  await ap.fill('3')
+  await ap.blur()
+  await expect(ap).toHaveValue('3')
   await p.locator('summary').filter({ hasText: 'Ember Lance' }).first().click()
   await p.getByRole('button', { name: /Transfer Skill/ }).click()
   const dialog = p.getByRole('dialog')
@@ -60,6 +66,8 @@ test('Transferable · offline local combat can also move both library Skills wit
   await deploy(page)
   await button(page,'End Turn').click()
   await deploy(page)
+  await button(page,'End Turn').click()
+  await button(page,'Later').click()
   await start(page)
   await button(page, 'Confirm Transfer').click()
   await expect(page.getByRole('dialog')).toContainText('Transferred to Rowan')
@@ -70,6 +78,7 @@ test('Transferable · offline local combat can also move both library Skills wit
   await page.reload()
   await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('2')
   await link(page,'← Combat Tracker').click()
+  await button(page,'Later').click()
   await button(page,'End Scene/Combat').click()
   await button(page,'Confirm').click()
   await expect(page.locator('.combat-row')).toHaveCount(0)
@@ -104,6 +113,8 @@ test('Transferable · two seats decline then approve, each consenting to update 
   await deploy(host)
   await button(host,'End Turn').click()
   await deploy(player)
+  await button(host,'End Turn').click()
+  await button(host,'Later').click()
   await expect(button(host,'Move Mara')).toHaveText('2')
   await start(player)
   await button(player, 'Request Transfer').click()
