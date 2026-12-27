@@ -87,6 +87,7 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  removalOutcomes?: { target:string; group:string; failed:boolean; keys:string[] }[]
   eventTags?:string[]
   eventRound?:number
   triggerId?:string

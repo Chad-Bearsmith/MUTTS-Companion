@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {tag} from './activation-fixture.ts'
+import {reactionEvents} from '../src/shared/targets.ts'
 import assert from 'node:assert/strict'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
@@ -88,6 +90,8 @@ test('Multiremoval locks distinct groups before payment and spends once across s
   assert.throws(() => applyCommand(room, 'gm', resolve))
   applyCommand(room, 'gm', { ...resolve, ...pay.picks[1], fdos: -2 })
   assert.equal(actor.play.root.effects[1].current, 8)
+  assert.deepEqual(use().removalOutcomes?.map(r=>[r.group,r.failed]),[[pay.picks[0].group,false],[pay.picks[1].group,true]])
+  assert.ok(isPlayState(structuredClone(actor.play),actor.sheet))
   assert.match(use().result!.detail!, /Failed/)
   assert.equal(actor.play.root.ap, 4)
 })
@@ -189,4 +193,21 @@ test('Cooldown and Charges block separately until explicitly ignored for this us
   use(charges)
   assert.equal(actor.play.root.ap, 1)
   assert.ok(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet))
+})
+
+test('SRD 42 · Remove Bane preserves zero, successful and failed Final DoS for Reactions',()=>{
+  for(const fdos of [74,0,-1]){
+    const {room,actor,pay,resolve,use}=encounter([])
+    const useId=crypto.randomUUID()
+    room.round=3;room.turn=actor.id;room.actors[0].position=2
+    applyCommand(room,'gm',{...pay,useId,picks:[pay.picks[0]],entry:{raw:fdos<0?98:23,mode:'Ordinary'}})
+    const watch=(key:string)=>reactionEvents(room.actors,3,{name:'Watch',id:'w',function:'Reaction',total:50,buildPoints:null,description:'',
+      tags:['trigger.on-remove-bane',key].map(id=>tag(id))},actor.id)
+    assert.equal(watch('restriction.if-success').length,0)
+    applyCommand(room,'gm',{...resolve,useId,fdos})
+    assert.ok(use().result)
+    assert.ok(isPlayState(actor.play,actor.sheet))
+    assert.equal(watch('restriction.if-success').length,Number(fdos>=0))
+    assert.equal(watch('restriction.if-failure').length,Number(fdos<0))
+  }
 })

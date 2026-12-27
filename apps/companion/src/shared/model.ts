@@ -1,6 +1,7 @@
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
-import {requireResponses} from './responses.ts'
+import {resetDeploymentAP} from '../deployment.ts'
+import {committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
@@ -146,7 +147,7 @@ export function successor(room: Order) {
   const index = list.findIndex((actor) => actor.id === room.turn)
   return list.slice(index + 1).find((actor) => !actor.play?.root.recoveryLocked)?.id ?? null
 }
-function eligible(room: Order) {
+export function eligible(room: Order) {
   return participants(room).filter((actor) => !actor.play?.root.recoveryLocked)
 }
 function nextRound(room: Order) {
@@ -232,7 +233,7 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
   for (const { actor, entry, next } of edits) {
     const { initiative, tie, surprise } = entry
     if (
-      !(mode === 'start' && actor.position && !actor.review?.children) &&
+      mode !== 'start' &&
       !entry.roll &&
       !actor.pendingInitiative &&
       actor.initiative === initiative &&
@@ -245,7 +246,7 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     if (mode === 'start' && !actor.review?.children) delete actor.position
     if (mode !== 'start' && actor.pendingInitiative) actor.review = {...actor.review, arriving:true}
     Object.assign(actor, {
-      play: next.play,
+      play: mode==='start' && room.round===1 && next.play ? resetDeploymentAP(next.play) : next.play,
       initiative,
       tie,
       surprise,
@@ -261,8 +262,16 @@ export function removeTurn(room: Order, id: string) {
   const removed=room.actors.find(a=>a.id===id)
   if(removed){
     const task=removed.review?.reactionTask
-    check(!removed.review?.gmRoll && (!task || task.success!==undefined) &&
-      !receipts([removed]).some(({use})=>use.triggerId&&!use.result),'Resolve the pending event before removal.')
+    const involves=(target:string)=>target.split('/')[0]===id
+    // Follow paid and resolved ancestors. A nested GM decision can still
+    // depend on a completed roll or a turn event belonging to this actor.
+    const uses=receipts(room.actors)
+    const parents=new Set(uses.flatMap(({use})=>!use.result&&use.useId?[use.useId]:[]))
+    const linked=uses.some(({source,use})=>
+      (involves(source)||use.declared?.some(involves)) &&
+      (use.triggerId&&(!use.result||parents.has(use.triggerId)) || use.useId&&committedResponse(room.actors,use.useId)))
+    const requested=room.actors.some(a=>a.review?.gmRoll?.command.targets.some(involves))
+    check(!linked && !requested && !(task && committedResponse(room.actors,task.id)) && !removed.review?.gmRoll && (!task || task.success!==undefined),'Resolve the pending event before removal.')
     releaseControl(room,removed)
   }
   const current = room.turn === id
@@ -280,6 +289,37 @@ export function removeTurn(room: Order, id: string) {
 }
 
 export function applyCommand(room: Room, key: string, cmd: Command) {
+  // Reserve the original payment through GM review, including parent pools,
+  // tracked uses and Boons. Stage indirect edits (transfers or incoming
+  // effects) in an isolated room, then publish that exact result once.
+  const held=room.actors.filter(a=>a.review?.gmRoll &&
+    !(cmd.type==='gm-critical' && cmd.id===a.id) &&
+    // A legacy request may already lack funds. The GM can restore the
+    // original resources without altering the stored die or declaration.
+    !(key===room.gmKey && !a.review.gmRoll.reserved && cmd.type==='play' && cmd.id===a.id))
+  if(held.length && cmd.type!=='end'){
+    const trial=structuredClone(room)
+    executeCommand(trial,key,structuredClone(cmd))
+    for(const before of held){
+      const after=trial.actors.find(a=>a.id===before.id)
+      check(after && reserved(before,room.zones)===reserved(after,trial.zones),'Resources are reserved. Awaiting GM Choice.')
+    }
+    const actors=trial.actors.map(next=>{
+      const prior=room.actors.find(a=>a.id===next.id)
+      if(!prior)return next
+      for(const field of Object.keys(prior))if(!(field in next))Reflect.deleteProperty(prior,field)
+      return Object.assign(prior,next)
+    })
+    Object.assign(room,trial,{actors})
+    return
+  }
+  executeCommand(room,key,cmd)
+}
+function reserved(actor:Participant,zones:Room['zones']){
+  const play=zonePlay(actor.play,zones??[],actor.position,actor.review?.children)
+  return JSON.stringify([actor.sheet,play.root,play.independent])
+}
+function executeCommand(room: Room, key: string, cmd: Command) {
   const projected=room.zones?.some(z=>z.active)
   const conscious=room.actors.filter(a=>!a.play?.root.defeated)
   if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position,actor.review?.children)
@@ -333,7 +373,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       else check(!room.actors.some(a => room.owners[a.id] === key && !isEnemy(a.sheet?.sheetType)), 'Each player joins with one Character.')
     }
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
-    const play = combatPlay(record.play, enemy)
+    const copy = combatPlay(record.play, enemy)
+    const play = room.turn && room.round===1 ? resetDeploymentAP(copy) : copy
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
       const id = crypto.randomUUID()
@@ -359,7 +400,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     if(cmd.action==='reaction-pass'&&cmd.others)check(gm||cmd.others.every(id=>room.owners[id]===key),'Only the host can pass for another player.')
     check(cmd.action!=='adjudicate'||gm,'Only the GM can settle a changed event.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
-    complete(room,cmd)
+    complete(room,cmd,eligible(room)[0]?.id===cmd.id)
   } else if (cmd.type === 'advance') {
     check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
     advanceTurn(room,cmd)
@@ -381,13 +422,17 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
   } else {
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
+    const deploying = room.round===1 && !!room.turn
     if (cmd.type === 'activation') {
+      check(!deploying,'Declare active Boons through Deployment.')
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner)
       check(!cmd.owner || owner?.function === 'Independent','Independent Skill is unavailable.')
       check(actor.revision === cmd.revision,'Review activation on the current sheet.')
       update(actor,p=>activate(actor.sheet!,p,owner?.function === 'Independent' ? owner : undefined,cmd.choice))
     } else if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
+      check(!deploying || (!cmd.play.root.ap && !cmd.play.independent.some(i=>i.state.ap)),
+        'Action Points stay at 0 during Deployment.')
       const play = resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet)
       for (const entity of [undefined,...actor.sheet.skills.filter(s=>s.function==='Independent')]) {
         const effects = entityPlay(cmd.play,entity?.id).effects
@@ -448,6 +493,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       }
       if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
         check(!cmd.owner||actor.review?.children?.[cmd.owner]!==null,'Deploy this Independent before using a Skill.')
+        check(!deploying || cmd.payment==='deployment','Wait until Deployment ends.')
         if(cmd.payment==='deployment'){
           check(room.round===1&&room.actors.find(a=>a.id===room.turn)?.review?.closing&&skillsFor(actor).some(s=>s.available&&s.skill.id===cmd.skill&&s.owner?.id===cmd.owner),'This Deployment use is unavailable.')
           check(cmd.targets.every(id=>room.actors.some(b=>b.id===id.split('/')[0]&&allies(actor,b))),'Target yourself or an ally.')
@@ -478,13 +524,17 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         check(deciding || !actor.review?.gmRoll,'Awaiting GM Choice')
         const triggerId=cmd.type==='combat-pay'?cmd.triggerId:undefined
         if(triggerId&&!deciding)check(!room.actors.some(a=>a.review?.gmRoll?.command.triggerId===triggerId),'Awaiting GM Choice')
-        const trigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
+        const liveTrigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
+        // Existing rooms may already have lost the triggering combatant.
+        // Only the GM replay of an accepted roll can use its frozen declaration.
+        const trigger=liveTrigger??(deciding && triggerId ? actor.review?.gmRoll?.trigger ??
+          {source:triggerId,recipients:cmd.targets} : undefined)
         check(!triggerId||trigger&&roll&&cmd.useId&&(cmd.targets.length||cmd.type==='combat-pay'&&cmd.timing?.deferred),'Review the trigger event.')
         const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
-          cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
-        if(!(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
+          (deciding || cmd.targets.every(t => available.some(a => a.key === t))), 'Choose eligible encounter targets.')
+        if(!deciding && !(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
           const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,removal?room.zones:undefined).problem(cmd.targets)
           check(!issue,issue||'Choose eligible targets.')
         }
@@ -495,7 +545,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           if(rolled.crit){
             check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool).available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
-            actor.review={...actor.review,gmRoll:{command:structuredClone(cmd),name:skill.name,options:rolled.options,degrees:rolled.deg}}
+            actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone(cmd),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++
             return
           }
@@ -506,7 +556,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')
         if (pending?.result && cmd.targets.length) {
-          const names = cmd.targets.map(id => available.find(target => target.key === id)!.name)
+          const names = cmd.targets.map(id => available.find(target => target.key === id)?.name??'No Longer Available')
           update(actor, p => editEntity(p, cmd.owner, s => replaceUse(s, {...pending,
             result: {title: 'Cost Paid', detail: 'Target' + (names.length > 1 ? 's' : '') + ' · ' + names.join(', ') + '. Resolve at the table.'}})))
         } else if (pending && !pending.result) actor.targets[key] = [...cmd.targets]

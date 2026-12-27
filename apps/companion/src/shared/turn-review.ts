@@ -33,7 +33,7 @@ export type Review = {
   reactionMode?:'Guided'|'Assisted'|'Manual'
   reactionPasses?:string[]
   closedEvents?:string[]
-  gmRoll?:{command:Extract<import('./model.ts').Command,{type:'combat-pay'}>;name:string;options:readonly string[];degrees:number}
+  gmRoll?:{reserved?:true;trigger?:{source:string;recipients:string[]};command:Extract<import('./model.ts').Command,{type:'combat-pay'}>;name:string;options:readonly string[];degrees:number}
   arriving?: boolean
   lastMove?: {round:number; owner?:string; revision:number}
   side?: 'Character'|'Enemy'
@@ -290,6 +290,11 @@ export function startTasks(a: OrderActor) {
   )
   return { rolls, effects, delayed }
 }
+export function openingTasks(a:OrderActor,round:number,first=false){
+  if(!a.sheet || !a.play || round<2)return false
+  const {rolls,effects,delayed}=startTasks(a)
+  return !!(rolls.length||effects.length||delayed.length||due(a,round,'start',first).length)
+}
 // SRD 42 · Movement and turn effects. Reactions can remove the source
 // after the roll or move is committed. Keep that event for a GM ruling.
 export function changedEvent(a: OrderActor) {
@@ -307,7 +312,7 @@ export function changedEvent(a: OrderActor) {
   }
 }
 
-export function complete(room: Order, cmd: TaskCommand) {
+export function complete(room: Order, cmd: TaskCommand, first=false) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
   if(cmd.action==='reaction-mode'||cmd.action==='reaction-pass'){
@@ -379,6 +384,7 @@ export function complete(room: Order, cmd: TaskCommand) {
   if(cmd.action==='move'||cmd.action==='summon'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
     if(cmd.action==='move'){
+      if(openingTasks(a,room.round,first))throw new Error('Finish Start of Turn before moving.')
       const {from,pool,points}=preview(a,cmd.owner,cmd.to)
       const paid=editEntity(a.play,pool==='own'?cmd.owner:undefined,s=>({...s,ap:points-1}))
       if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,

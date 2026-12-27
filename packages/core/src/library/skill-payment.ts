@@ -69,7 +69,12 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const ownShare = pool.startsWith('split/') ? Number(pool.slice(6)) : null
   const funded = ownShare === null ? pools.includes(pool) && (payer.ap ?? 0) >= points
     : split && Number.isSafeInteger(ownShare) && ownShare >= split.min && ownShare <= split.max
-  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && !!funded)) &&
+  // Critical Success · No Effort waives AP only after verifying a legal
+  // source of funding. An unspent Free use also qualifies at zero AP.
+  const freeFunding = payment === 'critical' && free && pools.includes(pool) &&
+    tags.filter(t => t.id === 'unique.n-free').every(({tag}) =>
+      state.trackers.some(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id && t.count > 0))
+  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
   return { automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }

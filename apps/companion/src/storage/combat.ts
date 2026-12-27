@@ -3,7 +3,8 @@ import { reactionMode } from '../shared/responses'
 import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
-import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
+import {resetDeploymentAP} from '../deployment'
+import {eligible,advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -66,12 +67,14 @@ function addLocal(source:Character,count:number){
         let number = matches.reduce((max, row) => Math.max(max, row.number ?? 0), 0)
         const now = new Date().toISOString()
         const sheet = template.sheet ?? emptySheet()
-        const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
+        const original = resolveCorePlay(combatPlay(template.play, enemy), sheet)
+        const started = existing.result.some(row=>row.current)
+        const play = started && existing.result[0]?.round===1 ? resetDeploymentAP(original) : original
         for (let i = 0; i < count; i++) {
           number++
           const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
-            sheet, play, review:{reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
+            sheet, play, ...(started && {current:false}), review:{reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
           store.add(copy)
         }
         done()
@@ -144,7 +147,7 @@ export function advanceLocal(expected: CombatParticipant[], command: OrderComman
       try {
         const order = localOrder(rows.map(refreshOfficialRules), zones.result)
         if (command.type === 'advance') advanceTurn(order,command)
-        else if(command.type==="turn-task")complete(order,command)
+        else if(command.type==="turn-task")complete(order,command,eligible(order)[0]?.id===command.id)
         else confirmOrder(order, command)
         writeTurns(store, rows, order)
         if(command.type==='turn-task')reconcileRecipients(tx)

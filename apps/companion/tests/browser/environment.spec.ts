@@ -55,6 +55,10 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
     await deploy(page)
     await expect(page.getByRole('article', { name, exact: true })).toContainText('Fatigue 5 → 3')
   }
+  await expect(page.getByRole('article',{name:'Stone Hound 1',exact:true}).getByRole('spinbutton',{name:'Action Points',exact:true})).toBeDisabled()
+  await btn('End Turn').click()
+  await page.getByLabel('D100',{exact:true}).fill('35')
+  await btn('Add Action Points').click()
   await page.getByRole('link', { name: /Stone Hound 1/ }).click()
   const ap = page.locator('.play-sheet').getByRole('spinbutton', { name: 'Action Points', exact: true })
   await ap.fill('2')

@@ -1,3 +1,4 @@
+import {TrackedTurn} from './TrackedTurn'
 import {ResourceRoll,type ResourceProps} from './RollFields'
 import {SheetDialog} from './SheetDialog'
 import { frozenBoons } from '@mutts/core/library/activation'
@@ -14,7 +15,7 @@ import type { FieldViews } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { PlayControl, SheetMode } from '@mutts/core/domain/sheet-layout'
 import { Check } from './Check'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useId, useRef, useState } from 'react'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { conditionResets, recoveryBlock } from '@mutts/core/domain/play'
@@ -23,7 +24,9 @@ import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 function ActionPoints({ trigger,label, state, edit }: { trigger?: React.ReactNode; label: string; state: EntityPlay; edit: EditEntity }) {
-  return <><PlayNumber trigger={trigger} icon="Stamina" label={label} disabled={state.defeated} value={state.ap ?? 0}
+  const tracked=useContext(TrackedTurn)
+  const locked=!!tracked?.actor.review?.gmRoll?.reserved || !!tracked?.turn && tracked.round===1
+  return <><PlayNumber trigger={trigger} icon="Stamina" label={label} disabled={locked||state.defeated} value={state.ap ?? 0}
     onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
     {state.defeated && <small className="ap-lock">AP locked at 0</small>}</>

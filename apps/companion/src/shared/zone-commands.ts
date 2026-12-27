@@ -123,7 +123,7 @@ export function resolveRemoval(
         })),
       )
   }
-  const next = removalReceipt(use, cmd.target, cmd.table, line, cmd.group)
+  const next = removalReceipt(use, cmd.target, cmd.table, line, cmd.group, cmd.fdos)
   update(actor, (p) => editEntity(p, cmd.owner, (s) => replaceUse(s, next)))
 }
 export function projectedActor(actor: Participant, zones: EnvironmentalZone[]): Participant {

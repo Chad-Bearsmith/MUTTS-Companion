@@ -69,10 +69,11 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
         if(use.result){
           const rows=use.combat?.resolved?.filter(r=>r.mode==='apply')??[]
-          trigger.effects=rows.flatMap(r=>r.effects?.map(e=>({...e,target:r.id}))??[])
+          const removals=use.removalOutcomes??[]
+          trigger.effects=[...rows.flatMap(r=>r.effects?.map(e=>({...e,target:r.id}))??[]),...removals]
           trigger.outcomes={
-            success:rows.filter(r=>r.success??r.fdos>=0).map(r=>r.id),
-            failure:rows.filter(r=>r.failure??r.fdos<0).map(r=>r.id),
+            success:[...new Set([...rows.filter(r=>r.success??r.fdos>=0).map(r=>r.id),...removals.filter(r=>!r.failed).map(r=>r.target)])],
+            failure:[...new Set([...rows.filter(r=>r.failure??r.fdos<0).map(r=>r.id),...removals.filter(r=>r.failed).map(r=>r.target)])],
           }
         }
         const chain:string[]=[]

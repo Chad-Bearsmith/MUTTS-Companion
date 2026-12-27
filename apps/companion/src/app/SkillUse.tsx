@@ -157,6 +157,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const fdosDrafts={...allDrafts[selectedUse],...(pending?.roll&&{base:String(pending.roll.degrees),weak:pending.roll.weak?'yes':'',minimal:pending.roll.minimal?'yes':'',critical:pending.roll.choice?(pending.roll.degrees>=0?'success':'failure'):''})}
 
   const turnActor=character as Character&{surprise?:boolean;current?:boolean}
+  const deploying=round===1 && !!(shared ? shared.view.turn : inTracker && turnActor.current!==undefined)
   const waitingForTurn=!!pending&&!!(shared?shared.view.turn:turnActor.current!==undefined)&&waitingForDelay(pending,round,turnActor.surprise)
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
@@ -277,6 +278,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   }
   function pay() {
     void commit(async () => {
+      if(deploying && review!=='deployment')throw new Error('Wait until Deployment ends.')
       if(blocked||status.expended)throw new Error(notice)
       if(triggerId&&!shared&&inTracker&&!reactionEvents(await listCombat(),round,skill,selfKey).some(e=>e.id===triggerId))throw new Error('This trigger has changed.')
       if(triggerId&&!trigger)throw new Error('Review the trigger event.')
@@ -382,13 +384,13 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     <button type="button" className={primary ? 'primary-button' : 'secondary-button'} disabled={busy || disabled} onClick={action}>{label}</button>
   return <>
     {resumeId?<ActionButton icon="Popout" label={'Resolve '+printed.name} onClick={start} disabled={busy}/>:review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
-      aria-label={label} title={label} disabled={busy||status.expended&&!uses.length} onClick={start} aria-haspopup="dialog">
+      aria-label={label} title={label} disabled={busy||(deploying||status.expended)&&!uses.length} onClick={start} aria-haspopup="dialog">
       <SheetIcon name={status.expended?'Expended':status.depleted?'Depleted':status.locked?'Cooldown':'Die'}/>
       {status.locked&&!status.depleted&&!status.expended&&status.ready}
       {!!uses.length&&<span aria-hidden="true" className="pending-count">{uses.length}</span>}
     </button>}
     {listing&&<PendingUses caption={(owner?.name??character.name)+' · '+printed.name} uses={uses}
-      drafts={allDrafts} names={new Map([...candidates.map(t=>[t.key,t.name] as const),...(shared?.view.zones??zones).map(z=>[z.id,z.name] as const)])} notice={notice} spent={status.expended}
+      drafts={allDrafts} names={new Map([...candidates.map(t=>[t.key,t.name] as const),...(shared?.view.zones??zones).map(z=>[z.id,z.name] as const)])} notice={notice} spent={deploying||status.expended}
       busy={busy} choose={choose} close={()=>list(false)}/>}
     {!open && error && <p role="alert">{error}</p>}
     {open && <SheetDialog title={skill.name} caption={(owner?.name??character.name)+' · '+(pending?[pending.round && 'Round '+pending.round,'Use '+(pending.sequence??1)].filter(Boolean).join(' · '):skill.function+' Skill')}

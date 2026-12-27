@@ -23,7 +23,8 @@ import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
 import { independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { useLayoutEffect, useEffect, useId, useRef, useState } from 'react'
+import { TrackedTurn } from './TrackedTurn'
+import { useContext, useLayoutEffect, useEffect, useId, useRef, useState } from 'react'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { flawCost, skillCost } from '@mutts/core/library/build-cost'
@@ -205,6 +206,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
   const removed=!!independent&&temporary&&(character as Character & {review?:{children?:Record<string,number|null>}}).review?.children?.[independent.id]===null
+  const tracked = useContext(TrackedTurn)
+  const deploying = !!tracked?.turn && tracked.round===1
   const template = enemy && !temporary
   const groups = template || removed ? [] : activationGroups(sheet, play, independent)
   const [receipt, setReceipt] = useState<ActivationReceipt>()
@@ -214,6 +217,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     return () => clearTimeout(timeout)
   }, [receipt])
   function manage(skill?: string, toggle?: string) {
+    if(deploying){setError('Declare active Boons through Deployment.');return}
     activationDialog({ groups, play, skill, toggle, owner: independent, name: independent?.name ?? character.name,
       submit: async (choice, paid) => {
         if (onActivation) await onActivation(choice)
@@ -227,7 +231,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     if (!group) return
     const active = group.boons.filter(b => b.active)
     const label = (active.length?'Manage':'Activate')+' Boons · '+group.skill.name+' · '+active.length+' of '+group.boons.length+' active'
-    return <button type="button" className={'skill-use-trigger actBtn' + (active.length ? ' on' : '')} onClick={() => manage(id)} aria-label={label} title={label} aria-haspopup="dialog">
+    return <button type="button" className={'skill-use-trigger actBtn' + (active.length ? ' on' : '')} disabled={deploying} onClick={() => manage(id)} aria-label={label} title={label} aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round"><path d="M12 3v9M6.3 6.5a8.5 8.5 0 1 0 11.4 0"/></svg>
         <small>{active.length}/{group.boons.length}</small>
       </button>

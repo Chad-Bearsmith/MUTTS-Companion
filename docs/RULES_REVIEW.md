@@ -134,6 +134,13 @@ The owner confirmed that Automatic selects every eligible condition even though 
 - **Boon Rules and Bane Rules → multiple Magnitudes**. The group reduction applies to each active, eligible source. Static sources remain at zero until restored. Temporary sources at zero disappear. A source-specific adjustment corrects only that source.
 - **Banes and Boons → Hinder Initiative and Boost Initiative**. Apply the extra modifiers to the Initiative total only. Standard Stamina still determines the Action Point Threshold.
 
+## Approved follow-up · Companion v.193 and Foundry 0.15.220
+
+- **Combat Rules, Deployment Round and Start of Turn.** The owner approved locking AP at zero throughout tracked Deployment, including manual controls and Independent pools. Placement and end-of-round [Deployment] choices remain available. Ordinary one-Zone movement waits for required opening tasks. This preserves the order of Stamina, recurring effects and subsequent actions.
+- **Criticals, Paying Skill Costs and [Automatic].** Preserve the payment available when the roll is committed. Hold resources and the entire triggering chain during GM review. No Effort can use an available [N Free] entitlement to establish affordability without spending it. It does not waive unrelated costs. A decision cannot pay twice.
+- **Trigger Tags, [Remove], [If Success] and [If Failure].** Evaluate each confirmed selection separately so unlike outcomes on the same recipient remain distinguishable. A zero Final DoS is successful unless the Critical outcome fixes failure. Applying or removing an Environmental projection still has no trigger.
+- **Recurring X and Regenerate.** A Reaction opportunity is distinct from the receipt that closes the effect. Negative Final DoS records a failure at unchanged Damage. For example, Magnitude 1 with Reduce Piercing 25 gives −24 Final DoS.
+
 ## Edition 42 Reaction review
 
 Reviewed the published chapters in `packages/data/releases/srd.json` with the current Tag definitions and the R12 mixed-outcome ruling. The earlier text in `docs/RULES.md` includes retired material such as [Move To]. The published definitions take precedence for this review. No published rules were changed.

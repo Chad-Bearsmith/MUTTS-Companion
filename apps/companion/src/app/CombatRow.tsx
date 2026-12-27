@@ -45,7 +45,7 @@ export function CombatRow({row, reactions, href, change, onRemove, busy, initiat
     <div className="combat-resources">
       <div><PlayNumber label="Damage Value" shortLabel="Damage" value={root.damage} min={root.recoveryLocked?root.damage:0} disabled={busy || !change} max={thresholds.defeat ?? undefined} onChange={n => adjust('damage', () => n)}
         onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small role="note" aria-label={'Defeat Threshold ' + (thresholds.defeat ?? '—')}><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
-      <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || busy || !change} onChange={n => adjust('ap', () => n)}
+      <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || tracked?.round===1 || !!tracked?.actor.review?.gmRoll?.reserved || busy || !change} onChange={n => adjust('ap', () => n)}
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
       {tracked && tracked.actor.position && <ZoneButton {...tracked}/>}
     </div>

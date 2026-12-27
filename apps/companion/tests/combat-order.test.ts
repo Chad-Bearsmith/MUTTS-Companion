@@ -136,12 +136,12 @@ test('Deployment clears AP, then ordinary turns cap only the outgoing pool, incl
   b.play.root.ap = 8
   b.play.root.apThreshold = 0
   applyCommand(room, 'gm', order(room, 'start'))
-  assert.equal(a.play.root.ap, 9)
+  assert.equal(a.play.root.ap, 0)
   deploy(room)
   assert.equal(a.play.root.ap, 0)
   applyCommand(room, 'gm', { type: 'advance' })
   assert.equal(a.play.root.ap, 0)
-  assert.equal(b.play.root.ap, 8)
+  assert.equal(b.play.root.ap, 0)
   assert.equal(room.turn, b.id)
   deploy(room)
   applyCommand(room, 'gm', { type: 'advance' })
@@ -505,6 +505,10 @@ test('Movement · one adjacent step, one AP, authoritative owner and revision, i
  room.round=2;room.turn=a.id;room.owners[a.id]='player'
  a.position=2;a.play!.root.ap=2
  const step=(to:number,revision=a.revision,user='player')=>applyCommand(room,user,{type:'turn-task',action:'move',round:2,id:a.id,revision,to})
+ assert.throws(()=>step(3),/Start of Turn/)
+ assert.equal(a.play!.root.ap,2)
+ assert.equal(a.position,2)
+ a.review={done:startTasks(a).rolls.map(r=>r.key)}
  assert.throws(()=>step(4),/adjacent/)
  assert.throws(()=>step(3,a.revision,'other'),/owner/)
  assert.equal(a.play!.root.ap,2)
@@ -612,7 +616,7 @@ test('Reaction Skills · Guided movement stays committed through Pass and spends
   room.turn=a.id
   a.position=2
   a.play!.root.ap=2
-  a.review={reactionMode:'Guided'}
+  a.review={reactionMode:'Guided',done:startTasks(a).rolls.map(r=>r.key)}
   a.sheet!.skills=[{id:crypto.randomUUID(),name:'Step',function:'Reaction',description:'',total:40,buildPoints:null,
     tags:['trigger.on-move','effect.recover','range.self-only'].map(id=>tag(id))}]
   const command=()=>({type:'turn-task' as const,id:a.id,revision:a.revision,round:3})
@@ -702,7 +706,7 @@ test('A lone final result Reaction sees movement, Immobile and Stamina, and cann
     if(result==='immobile')a.play.root.effects.push({id:crypto.randomUUID(),name:'Immobile',kind:'Bane',static:false,baseline:null,
       source:'Web',active:true,current:1,catalog:{...conditionPin,definitionId:'condition.bane.immobile'}})
     if(result==='stamina')applyCommand(room,'gm',{...command(),action:'complete',key:startTasks(a).rolls[0].key,entry:{raw:42,mode:'Ordinary'}})
-    else applyCommand(room,'gm',{...command(),action:'move',to:3})
+    else {room.actors[0].review!.done=startTasks(a).rolls.map(r=>r.key);applyCommand(room,'gm',{...command(),action:'move',to:3})}
     assert.equal(offers().length,result==='immobile'?0:1)
     if(result==='stamina')assert.throws(()=>applyCommand(room,'gm',{type:'advance'}),/Awaiting Reaction/)
   }
@@ -751,6 +755,7 @@ test('An optional after-resolution offer closes when the combatant changes',()=>
 
 test('SRD 42 · a move survives GM Critical review, reconnect and duplicate completion',()=>{
   const {a,b,room,command,pay}=reactionEncounter('trigger.on-move','effect.recover','restriction.automatic','range.any')
+  room.actors[0].review!.done=startTasks(a).rolls.map(r=>r.key)
   applyCommand(room,'gm',{...command(),action:'move',to:3})
   const event=room.actors[0].review!.reactionTask!
   const request=pay(b,22,a,event.id)
@@ -793,4 +798,54 @@ test('A Reaction defeating the Stamina roller retains the original event for a G
   applyCommand(room,'gm',rule)
   assert.equal(room.actors[0].review?.reactionTask?.entry?.raw,42)
   applyCommand(room,'gm',{type:'advance'})
+})
+
+// SRD 42 · Deployment Round, Paying Skill Costs, Criticals and Automatic.
+test('Deployment rejects AP edits and ordinary zero-cost Reactions until the round ends',()=>{
+  const {a,b,room,pay}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','unique.innate','range.self-only')
+  room.round=1
+  a.play.root.ap=b.play.root.ap=0
+  assert.throws(()=>applyCommand(room,'player',{type:'play',id:b.id,play:{...b.play,root:{...b.play.root,ap:1}}}),/stay at 0/)
+  assert.throws(()=>applyCommand(room,'player',pay(b,23,b)),/Deployment/)
+  assert.equal(b.play.root.ap,0)
+  assert.equal(b.play.root.skillUses?.length??0,0)
+})
+
+test('GM review reserves resources and keeps the entire triggering chain available',()=>{
+  const {a,b,room,pay,bite}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','restriction.automatic','range.self-only')
+  applyCommand(room,'gm',bite)
+  const request=pay(b,22,b,bite.useId)
+  applyCommand(room,'player',request)
+  const decision={type:'gm-critical' as const,id:b.id,useId:request.useId,choice:'Double the Outcome'}
+  const old=structuredClone(room)
+  old.actors=old.actors.filter(actor=>actor.id!==a.id)
+  delete old.actors[0].review!.gmRoll!.trigger
+  applyCommand(old,'gm',decision)
+  assert.equal(old.actors[0].review?.gmRoll,undefined)
+  assert.equal(old.actors[0].play?.root.ap,2)
+  const remove=()=>applyCommand(room,'gm',{type:'remove',id:a.id})
+  assert.throws(remove,/pending event/)
+  assert.throws(()=>applyCommand(room,'player',{type:'play',id:b.id,play:{...b.play,root:{...b.play.root,ap:0}}}),/reserved/)
+  assert.equal(b.play.root.ap,3)
+  applyCommand(room,'gm',decision)
+  assert.equal(b.play.root.ap,2)
+  assert.throws(remove,/pending event/)
+  assert.throws(()=>applyCommand(room,'gm',decision),/pending roll/)
+  assert.equal(b.play.root.ap,2)
+})
+
+test('No Effort honors a remaining Free use at zero AP and still rejects unfunded rolls',()=>{
+  const {b,room,pay,bite}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','restriction.automatic','range.self-only')
+  b.sheet.skills[0].tags.push(tag('unique.n-free',{N:'1'}))
+  b.play.root.ap=0
+  b.play=resolveCorePlay(b.play,b.sheet)
+  applyCommand(room,'gm',bite)
+  const request=pay(b,22,b,bite.useId)
+  assert.throws(()=>applyCommand(room,'player',request),/resources/)
+  request.payment='free'
+  applyCommand(room,'player',request)
+  applyCommand(room,'gm',{type:'gm-critical',id:b.id,useId:request.useId,choice:'No Effort'})
+  assert.equal(b.play.root.ap,0)
+  assert.equal(b.play.root.trackers[0].count,1)
+  assert.equal(b.play.root.skillUses?.[0].roll?.choice,'No Effort')
 })

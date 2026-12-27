@@ -157,7 +157,7 @@ export function RemoveEffect({
             group!.magnitude +
             ' → ' +
             after
-        const next = removalReceipt(use, target?.key ?? '', false, line, group?.key)
+        const next = removalReceipt(use, target?.key ?? '', false, line, group?.key, fdos)
         if (shared) {
           await shared.send({
             type: 'resolve-removal',

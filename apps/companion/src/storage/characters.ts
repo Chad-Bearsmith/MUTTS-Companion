@@ -230,6 +230,15 @@ export function savePlay(
           const temporary=store.name===combatStore
           const original=temporary?zonePlay(record.play,zones!.result,(saved as Positioned).position,(saved as Positioned).review?.children):record.play??emptyPlay()
           const changed=applyPlayChange(original,record.sheet??emptySheet(),update,temporary)
+          const combat=saved as import('./combat.ts').CombatParticipant
+          if(temporary && combat.round===1 && combat.current!==undefined){
+            for(const [owner,state] of [[undefined,changed.root] as const,...changed.independent.map(i=>[i.id,i.state] as const)]){
+              if(state.ap)throw new Error('Action Points stay at 0 during Deployment.')
+              const prior=owner ? original.independent.find(i=>i.id===owner)?.state : original.root
+              if(state.skillUses?.some(u=>!u.deploymentSpent && !prior?.skillUses?.some(p=>(p.useId??p.id)===(u.useId??u.id))))
+                throw new Error('Wait until Deployment ends.')
+            }
+          }
           const play=temporary?zonePlay(changed,[]):changed
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
           if(temporary&&recipient?.id===saved.id&&'destination' in recipient&&recipient.destination)place(updated,recipient.owner,recipient.destination)
