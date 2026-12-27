@@ -1,7 +1,7 @@
 import {startPending} from './turns.js'
 import {commitReceipt} from './card-receipt.js'
 import {openCardPrompt} from './card-prompt.js'
-import {offerOccurrence,requireResponses,decorateResponder} from './responses.js'
+import {offerOccurrence,requireResponses} from './responses.js'
 import {eventScope} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
@@ -436,7 +436,6 @@ function refresh() {
     const carousel = isCarouselPortrait(li)
     if (anchor || carousel) {
       decorate(li, anchor, c?.token, carousel)
-      decorateResponder(li,c?.token,carousel,anchor)
     }
   }
   const elevation = document.querySelector('#token-hud .left .elevation')

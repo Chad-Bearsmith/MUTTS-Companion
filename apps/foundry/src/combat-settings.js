@@ -20,7 +20,7 @@ function combatSettings(){
     radio.checked=game.settings.get('mutts','reactionMode')===mode
     radio.disabled=!editable
     text.append(el('b',mode))
-    if(mode==='Assisted')text.append(el('small','Default'))
+    if(mode==='Guided')text.append(el('small','Default'))
     text.append(el('span',description))
     label.append(radio,text)
     list.append(label)
@@ -46,17 +46,16 @@ function combatSettings(){
   showDialog(dialog)
 }
 
-export function trackerSettings(header,shortcut){
+export function trackerSettings(header){
   if(!header || header.querySelector('.mutts-combat-settings'))return
   const gear=button('',combatSettings)
   gear.className='mutts-combat-settings'
   gear.title='Combat Settings'
   gear.setAttribute('aria-label',gear.title)
-  gear.innerHTML='<i class="fa-solid fa-gear" aria-hidden="true"></i>'
+  gear.innerHTML='<svg class="sheet-icon" viewBox="0 0.5 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.4 1.6.7 2.1-1.2 2.8 2.8-1.2 2.1.7 1.6L23 11v3l-2.4.6-.7 1.6 1.2 2.1-2.8 2.8-2.1-1.2-1.6.7L14 23h-4l-.6-2.4-1.6-.7-2.1 1.2-2.8-2.8 1.2-2.1-.7-1.6L1 14v-3l2.4-.6.7-1.6-1.2-2.1 2.8-2.8 2.1 1.2 1.6-.7Z M16 12.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0"></path></svg>'
   // The phase label is added by a separate render hook.
-  if(shortcut)header.append(shortcut)
   globalThis.queueMicrotask(()=>{
-    const anchor=shortcut??header.querySelector('[data-mutts-phase]')
+    const anchor=header.querySelector('[data-mutts-phase]')
     const menu=header.querySelector('.encounter-controls .right button')
     if(!anchor && menu)return menu.before(gear)
     const row=el('div')

@@ -18,7 +18,6 @@ import { apGain, evaluateRoll, marks } from '../library/rolls'
 import type { ChangePlay } from '../storage/characters'
 import { SheetDialog } from './SheetDialog'
 import {heldEvent} from '../shared/responses'
-import {Reactions} from './Reactions'
 import { SkillUse } from './SkillUse'
 import { Dice, difficulty } from './RollFields'
 
@@ -200,7 +199,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
         play={a.play!}
         total={s.total}
         inTracker
-        liveRoster={actors} reactionEdit={edit}
+        liveRoster={actors}
         review={closing && s.available ? 'deployment' : 'pending'}
         onChange={
           edit ? edit(a, s.owner?.id) : (change) => shared!.send({ type: 'play', id: a.id, play: change(a.play!) })
@@ -307,7 +306,6 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                     {use(actor, s)}
                   </div>
                 ))}
-                {event && <Reactions actors={actors} round={round} edit={edit} send={send} trigger={event.id}/>}
                 {event?.to && event.success===undefined && <small>Complete Move in the Combat Tracker.</small>}
                 {start ? (
                   <>

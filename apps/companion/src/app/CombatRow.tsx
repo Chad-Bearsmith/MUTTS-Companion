@@ -12,8 +12,8 @@ import { combatThresholds } from '../shared/model'
 import { resolveCorePlay } from '../library/core'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-export function CombatRow({row, reactions, href, change, onRemove, busy, initiative, current, zone, tracked}: {
-  reactions?:React.ReactNode; row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
+export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone, tracked}: {
+  row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
   tracked?:ZoneProps
   zone?: { zones: EnvironmentalZone[]; position?: number }
   initiative?: {value: number|null; stamina: number}; current?: boolean
@@ -38,7 +38,7 @@ export function CombatRow({row, reactions, href, change, onRemove, busy, initiat
       {href ? <a className="combat-name" href={href}>{identity}</a> : <div className="combat-name">{identity}</div>}
       <div className="combat-row-actions">
         <span className="combat-status">{root.recoveryLocked?'Removed':root.defeated ? 'Defeated' : 'Active'}</span>
-        {reactions}
+
         {onRemove && <ActionButton icon="Trash" label={'Remove ' + row.name} disabled={busy} onClick={onRemove} />}
       </div>
     </header>

@@ -193,6 +193,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const encounter=proposal?.delay && !manualDelay && choose(dialog,'Caster’s Combat',[
     ...(combats.length===1?[]:[['','Choose an Encounter']]),
     ...combats.map(c=>[c.id,(c.scene?.name??'Global Combat')+' · Round '+c.round+' · '+c.id.slice(-4)])])
+  if(encounter&&combats.length===1)encounter.parentElement.hidden=true
   const amount = field(dialog,proposal?.action.startsWith('condition.')?'Magnitude':proposal?'Amount to Apply':'Amount',estimate ?? 1,'number')
   amount.removeAttribute('min')
   amount.readOnly=Boolean(proposal)
@@ -314,7 +315,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   update()
   dialog.append(promptActions(dialog,submit))
   // Ask for a binding or encounter only when the proposed effect needs it.
-  if(review?.direct && proposal && !proposal.delay && bindingPanel.hidden && !submit.disabled && amount.valueAsNumber>0){
+  if(review?.direct && proposal && (!proposal.delay||combats.length===1) && bindingPanel.hidden && !submit.disabled && amount.valueAsNumber>0){
     return applyReviewed()
   }
   document.body.append(dialog)

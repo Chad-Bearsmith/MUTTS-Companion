@@ -1,7 +1,7 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
 import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
 import {relevantEvent} from '@mutts/core/library/reactions'
-import {targeting} from '@mutts/core/library/targeting'
+import {targeting,redirectTargets} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
 import {currentScope} from './play.js'
 import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.js'
@@ -18,7 +18,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   // Keep the native selection live until an explicit dialog choice overrides it.
   let manual=false, invalid=false
   const nativeTargets=()=>new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
-  let selected,profile,entry,rules
+  let selected,profile,entry,rules,count=0
+  const tracked=()=>!!globalThis.game.combat?.started
+  const needsTrigger=()=>fn==='Reaction'&&tracked()&&(globalThis.game.settings.get('mutts','reactionMode')!=='Manual'||entry?.tags.some(t=>t.reference?.definitionId==='restriction.automatic'))
+  const missing=()=>!area.hidden&&(invalid||tracked()&&!count||needsTrigger()&&!events?.has(trigger?.value))
+  const locked=!!initialTrigger
+  const triggerSummary=el('small')
   const triggerArea=el('div')
   triggerArea.hidden=true
   let trigger,events,allEvents,ready
@@ -26,6 +31,10 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   interpose.type='checkbox'
   offer.append(interpose,el('span','Interpose'))
   offer.hidden=true
+  offer.className='mutts-check'
+  const preview=el('small')
+  area.append(offer,preview)
+  interpose.onchange=onChange
   function refreshTriggers(){
     if(!trigger || !allEvents || !entry)return
     const previous=trigger.value||initialTrigger||''
@@ -43,10 +52,13 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     trigger.value=previous
     initialTrigger=undefined
     triggerArea.hidden=!events.size&&!previous
+    trigger.parentElement.hidden=locked
+    triggerSummary.textContent=locked?events.get(previous)?.label??'Trigger unavailable':''
   }
   async function validateTrigger(){
     const id=trigger?.value
     if(!id&&initialTrigger)throw new Error("Wait for the trigger review.")
+    if(!id&&needsTrigger())throw new Error('Choose a trigger event.')
     if(!id)return
     const message=globalThis.game.messages.get(id)
     const event=await reactionEvent(message)
@@ -55,14 +67,14 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     return event
   }
   if(fn==='Reaction'){
-    trigger=choose(triggerArea,'Trigger',[['','At the Table']])
+    trigger=choose(triggerArea,'Trigger',[['',tracked()?(needsTrigger()?'Choose Trigger':'Manual Trigger'):'At the Table']])
     trigger.disabled=Boolean(initialTrigger)
     ready=recentEvents().then(list=>{
       allEvents=list
       refreshTriggers()
       if(trigger.value)onChange()
     })
-    triggerArea.append(offer)
+    triggerArea.append(triggerSummary)
     trigger.onchange=()=>{interpose.checked=false;manual=false;onChange()}
   }
   function rows(all=false){
@@ -104,50 +116,69 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       selected=new Set(rules.expand(ids))
     }
     const targets=chosen(available)
-    offer.hidden=!trigger?.value||!entry?.tags.some(t=>t.reference?.definitionId==='unique.interpose')
-    if(!offer.hidden)offer.lastChild.textContent=targets.some(t=>t.target===events.get(trigger.value)?.source)?'Interpose · Replace All Targets':'Interpose · Replace Selected Targets'
+    count=targets.length
+    const event=events?.get(trigger?.value)
+    const tags=new Set(entry?.tags.map(t=>t.reference?.definitionId))
+    const guard=tokenFor(roller)?.uuid
+    const swap=event&&guard&&(!event.recipients.includes(guard)||event.pending?.includes(guard))&&redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard)
+    offer.hidden=!(swap?.from.length&&tags.has('unique.interpose')&&(tags.has('opposition.defend')||tags.has('opposition.oppose')))
+    if(offer.hidden)interpose.checked=false
+    preview.hidden=!interpose.checked
+    if(interpose.checked)preview.textContent=(swap.all?'All Pending Targets · ':'')+swap.from.map(id=>globalThis.fromUuidSync(id)?.name??'Target').join(', ')+' → '+roller.name
     const self=targetsSelf(profile)
     chooseTargets.hidden=self
-    summary.textContent=self?roller.name+' · Self':invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':rules.manualTrigger?'Choose participants or resolve at table':'Declared at Table'
+    summary.textContent=self?roller.name+' · Self':invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':tracked()?'Choose a target':'At the Table'
     if(targets.length)return targets.some(row=>!row.isMover)?'other-target':'ordinary'
   }
   function pick(){
     if(!selected||targetsSelf(profile))return
     const dialog=sheetDialog('Choose Targets',roller.name)
     dialog.dataset.sceneRecipients=''
+    const parent=area.closest('dialog')
+    const close=()=>dialog.close()
+    parent?.addEventListener('close',close,{once:true})
+    dialog.addEventListener('close',()=>parent?.removeEventListener('close',close),{once:true})
     const list=el('div'),draft=new Set(rows().filter(r=>selected.has(r.token)).map(r=>r.token))
     list.className='mutts-recipient-list'
     const show=el('input'),hintRow=el('label')
     show.type='checkbox';show.checked=invalid;show.onchange=populate;hintRow.append(show,el('span','Show Ineligible'))
-    dialog.append(hintRow)
+    hintRow.className='mutts-check'
+    const total=el('strong'),heading=el('div')
+    heading.className='prompt-row'
+    heading.append(total,hintRow)
+    dialog.append(heading)
     function populate(){
       list.replaceChildren()
-      for(const {token,label,reason} of rows(show.checked)){
+      const all=rows(true)
+      hintRow.hidden=!all.some(r=>r.reason)
+      save.disabled=!draft.size||!!rules.problem([...draft])
+      total.textContent=draft.size+(rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
+      for(const {token,label,reason} of all.filter(r=>!r.reason||show.checked)){
         const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
         box.disabled=!!reason||rules.automatic||!box.checked&&!!rules.problem(rules.toggle([...draft],token))
-        if(reason)line.append(el('small',reason))
+        line.className='mutts-check'
         box.onchange=()=>{
           const next=rules.toggle([...draft],token)
           draft.clear();for(const id of next)draft.add(id)
           populate()
         }
-        line.append(box,el('span',label));list.append(line)
+        line.append(box,el('span',label));if(reason)line.append(el('small',reason));list.append(line)
       }
       if(!list.childElementCount)list.append(el('small','No visible tokens in this scene.'))
     }
-    const save=button('Apply Selection',()=>{
+    const save=button('Confirm',()=>{
       const visible=new Set(rows().map(r=>r.token))
       if([...draft].some(id=>!visible.has(id))){
         for(const id of draft)if(!visible.has(id))draft.delete(id)
         populate();throw new Error('A target is no longer visible. Review the selection.')
       }
-      const issue=rules.problem([...draft]);if(issue)throw new Error(issue)
-      if(invalid&&!draft.size)throw new Error('Choose an eligible target or select At the Table.')
-      manual=true;selected=draft;onChange();dialog.close()
+      const issue=rules.problem([...draft],true);if(issue)throw new Error(issue)
+      manual=true;interpose.checked=false;selected=draft;onChange();dialog.close()
     })
     const hint=profile.tags?.filter(t=>/^(?:Multitarget |Explosive |\d+ Targets?$|Automatic$)/.test(t)).join(' · ')
-    dialog.append(el('p',hint||'One target by default. Choose At the Table for an unrecorded target.'),list,promptActions(dialog,save))
-    if(!rules.automatic)save.before(button('At the Table',()=>{manual=true;selected=new Set();onChange();dialog.close()}))
+    if(hint)dialog.append(el('small',hint))
+    dialog.append(list,promptActions(dialog,save))
+    if(!tracked()&&!rules.automatic)save.before(button('At the Table',()=>{manual=true;selected=new Set();onChange();dialog.close()}))
     dialog.addEventListener('mutts-recipients-changed',populate)
     populate();showDialog(dialog)
   }
@@ -156,14 +187,14 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(area.hidden)return
     const available=rows()
     if(!targetsSelf(profile)&&[...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible or eligible. Review the selection.')
-    if(!targetsSelf(profile) && invalid)throw new Error('Ineligible target. Use Choose Targets to correct it or select At the Table.')
+    if(!targetsSelf(profile) && invalid)throw new Error('Ineligible target. Use Choose Targets to correct it.')
     const targets=chosen(available)
     if(targetsSelf(profile)&&!available.length)throw new Error('Self is ineligible.')
     if(trigger?.value&&!targets.length)throw new Error('Choose a trigger participant.')
     // Eligibility uses scene keys. Self receipts intentionally keep the portable
     // Actor or Independent document identity for resolution off the canvas.
     const issue=rules.problem(targetsSelf(profile)
-      ? available.map(r=>r.token??r.doc.uuid) : targets.map(t=>t.target))
+      ? available.map(r=>r.token??r.doc.uuid) : targets.map(t=>t.target),tracked())
     if(issue)throw new Error(issue)
     return {targets,context,interpose:!offer.hidden&&interpose.checked}
   }
@@ -175,7 +206,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       return {...t,doc:r?.observed??r?.doc}
     })
   }
-  return {ready,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
+  return {missing,ready,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the

@@ -1,5 +1,5 @@
 import {matchesTableEvent,defaultTableEvent,type TableEvent} from '@mutts/core/library/reactions'
-import {TableTrigger,SheetReactions} from './Reactions'
+import {TableTrigger} from './Reactions'
 import { conditionGroups } from '../library/condition-groups'
 import { ActionButton } from './ActionButton'
 import '../activation.css'
@@ -307,7 +307,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
         (tab === 'Combat' ? !['Expertise', 'Independent'].includes(skill.function) : skill.function === tab))
       return <section className={!path ? "panel sheet-fields" : "sheet-fields standard-skills"} aria-labelledby={path ? sectionId : headingId}>
         {!path && <h2 id={headingId}>{title}</h2>}
-        {temporary&&tab==='Combat'&&transfer?.roster&&<SheetReactions {...{character,onChange,independent}} actors={transfer.roster}/>}
+
         {fields}
         {!roster.length && <p className="sheet-note">{query ? 'No matches.' : temporary ? 'No Skills on this sheet.' : 'Add Skills in Build.'}</p>}
         {skillFunctions.map((kind) => {

@@ -11,10 +11,10 @@ import type { EnvironmentalZone } from '../library/environment'
 import { replaceUse } from '../library/skill-use'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
 import {reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
-import { RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
+import { ReactionBreakdown, RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
 
 export function RemoveEffect({
-  drafts,
+  manual, drafts,
   setDrafts,round,links,
   use,
   rules,
@@ -30,6 +30,7 @@ export function RemoveEffect({
   busy,
 }: {
   drafts:Record<string,string>
+  manual:boolean
   setDrafts:(next:Record<string,string>)=>void
   round?:number;links:ReactionLink[]
   use: PaidSkillUse
@@ -74,7 +75,7 @@ export function RemoveEffect({
     const release = () =>
       void commit(async () => {
         const selected = delay.deferred ? targets : rule.targets
-        const issue=delay.deferred&&rules.problem(selected)
+        const issue=delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
         const next = releaseRemoval({...use,eventRound:round,...(delay?.deferred&&{declared:selected})}, self, selected, picks, actors, zones)
         if (shared)
@@ -95,7 +96,7 @@ export function RemoveEffect({
         <small>{delay.when}</small>
         {delay.deferred && !choosing ? <small>Choose targets and conditions on resolution.</small> : delay.deferred ? (
           <>
-            {use.range!=='self'&&<TargetPicker caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
+            {use.range!=='self'&&<TargetPicker table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
               change={ids=>{setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
             <RemovalChoices
               rule={{ ...rule, targets }}
@@ -119,7 +120,7 @@ export function RemoveEffect({
           ))
         )}
         <div className="condition-actions">
-          <button className="primary-button" disabled={busy} onClick={delay.deferred && !choosing ? () => setChoosing(true) : release}>
+          <button className="primary-button" disabled={busy||!!round&&delay.deferred&&choosing&&!targets.length} onClick={delay.deferred && !choosing ? () => setChoosing(true) : release}>
             {delay.deferred && choosing ? 'Confirm Selections' : 'Resolve Delay'}
           </button>
         </div>
@@ -231,10 +232,11 @@ export function RemoveEffect({
           onChange={e=>setDrafts({...drafts,base:e.target.value})}/></label>}
         <div className="fdos-resolve multi-resolve">
         {multi&&<><div className="recipient-tally"><b>All Recipients</b><small>{ids.length} Pending</small></div>
-          <RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only=""/></>}
+          {manual&&<RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only=""/>}</>}
         {ids.map((t) => {
           const rows = rule.pending!.filter((s) => s.target === t)
           const label = options.find((o) => o.key === t)?.name ?? 'Unavailable Target'
+          const linked=reactionTotals(links,t)
           const open=!multi||active===t
           return (
             <section key={t} className={multi?'recipient-section'+(open?' active':''):undefined}>
@@ -242,7 +244,8 @@ export function RemoveEffect({
                 <strong>{label}</strong><span>{adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))} FDoS</span>
               </button>}
               {open&&<div className={multi?'recipient-form':undefined}>
-              <RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only={multi?t:undefined}/>
+              <ReactionBreakdown {...linked}/>
+              {manual&&<RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only={multi?t:undefined}/>}
               {rows.map((r) => {
                 const id = JSON.stringify([t, r.group])
                 const value = adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))

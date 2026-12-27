@@ -165,12 +165,14 @@ test('two uses of one Skill retain separate declarations, target lists and recei
   assert.equal(Object.keys(actor.targets).length, 2)
   assert.ok(isPlayState(JSON.parse(JSON.stringify(actor.play)), actor.sheet))
   assert.throws(() => applyCommand(room, 'gm', { ...pay, useId: first }))
-  applyCommand(room, 'gm', { ...resolve, useId: first, table: true })
+  assert.throws(() => applyCommand(room, 'gm', { ...resolve, useId: first, table: true }))
+  for (const pick of pay.picks) applyCommand(room, 'gm', { ...resolve, ...pick, useId: first })
   assert.equal(actor.play.root.skillUses?.find(u => !u.result)?.useId, second)
   assert.equal(Object.keys(actor.targets).length, 1)
   assert.throws(() => applyCommand(room, 'gm', { ...resolve, useId: first }))
   assert.throws(() => applyCommand(room, 'gm', resolve))
-  applyCommand(room, 'gm', { ...resolve, useId: second, table: true })
+  assert.throws(() => applyCommand(room, 'gm', { ...resolve, useId: second, table: true }))
+  for (const pick of pay.picks) applyCommand(room, 'gm', { ...resolve, ...pick, useId: second })
   assert.equal(Object.keys(actor.targets).length, 0)
   assert.equal(actor.play.root.ap, 3)
 })
@@ -210,4 +212,30 @@ test('SRD 42 · Remove Bane preserves zero, successful and failed Final DoS for 
     assert.equal(watch('restriction.if-success').length,Number(fdos>=0))
     assert.equal(watch('restriction.if-failure').length,Number(fdos<0))
   }
+})
+
+// SRD 42 · Interpose and Selections. The original picks bind even when only
+// one condition is present on the guard.
+test('Interpose retains the original Remove groups and fails only the missing pick',async()=>{
+  const {settleUnavailable}=await import('../src/library/pending-resolution.ts')
+  const {room,actor,pay}=encounter(['unique.multiremoval'])
+  const guard=structuredClone(actor)
+  guard.id=crypto.randomUUID()
+  guard.name='Knight'
+  guard.play.root.effects.pop()
+  const useId=crypto.randomUUID()
+  applyCommand(room,'gm',{...pay,useId})
+  const reaction=crypto.randomUUID()
+  guard.play.root.skillUses=[{id:crypto.randomUUID(),useId:reaction,triggerId:useId,eventTags:['interposing','oppose'],
+    declared:[actor.id],options:[],range:'any'}]
+  const actors=[actor,guard]
+  const next=settleUnavailable(actor.play,actors,[],actor.id)
+  const redirected=next.root.skillUses![0]
+  assert.deepEqual(redirected.redirects,[{reaction,from:[actor.id],to:guard.id}])
+  assert.deepEqual(redirected.removal?.targets,[guard.id])
+  assert.deepEqual(redirected.removal?.pending?.map(p=>p.group),[pay.picks[0].group])
+  assert.equal(redirected.removalOutcomes?.[0].failed,true)
+  assert.match(redirected.removal!.history.join(' '),/Fatigue.*Failed/)
+  assert.equal(settleUnavailable(next,actors,[],actor.id),next)
+  assert.equal(isPlayState(next,actor.sheet),true)
 })

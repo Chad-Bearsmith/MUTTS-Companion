@@ -107,7 +107,8 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     const zone = zones.find(z=>z.id===id)
     const save = (z: EnvironmentalZone) => persist(()=>saveZone(z))
     return <>{error && <p role="alert">{error}</p>}
-      {id && <a className="back-link" href={zoneLibraryHref}>← Environmental Zones</a>}
+      {turn&&round>1&&<Reactions actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
+    {id && <a className="back-link" href={zoneLibraryHref}>← Environmental Zones</a>}
       {!rows ? <p role="status">Opening Environmental Zones…</p>  :
         zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={zone.active ? rows : []} save={save}/> : <p role="status">This Environmental Zone could not be found.</p>}
     </>
@@ -132,6 +133,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
   const base = combatHref + '/' + id
   return <>
     {error && <p className="notice" role="alert">{error}</p>}
+    {turn&&round>1&&<Reactions actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
       row && (section !== 'independent' || independent) ? <TrackedTurn.Provider value={{actor:actors.find(a=>a.id===row.id)!,turn,round,send:advance,edit:(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}}><PlaySheet temporary
@@ -145,7 +147,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
         {!!rows.length&&<TurnControls areas={zones} round={round} turn={turn} actors={actors} busy={busy} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {(sorted?ordered({actors}):actors).map(row => <CombatRow reactions={turn&&round>1&&<Reactions shortcut={row.id} actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>} tracked={turn?{first:first===row.id,actor:actors.find(a=>a.id===row.id)!,turn,round,busy,send:advance,areas:zones}:undefined} current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:turn?row.position:undefined}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {(sorted?ordered({actors}):actors).map(row => <CombatRow tracked={turn?{first:first===row.id,actor:actors.find(a=>a.id===row.id)!,turn,round,busy,send:advance,areas:zones}:undefined} current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:turn?row.position:undefined}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {

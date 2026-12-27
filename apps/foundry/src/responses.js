@@ -1,4 +1,5 @@
 import {openCardPrompt} from './card-prompt.js'
+import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
@@ -19,13 +20,17 @@ import { entryCard } from './sheet-model.js'
 import { rollDialog } from './roll.js'
 import { availability } from './skill-controls.js'
 import { tokenFor, tokenSide, zoneOf } from './zone-position.js'
-import { button, el, sheetDialog, showPanel, isCarouselPortrait } from './controls.js'
+import { button, el, sheetDialog, showPanel } from './controls.js'
 
 const waiting = new WeakMap()
 export const waitingResponse = (message) => Boolean(waiting.get(message))
 const mode = () => globalThis.game.settings.get('mutts', 'reactionMode')
 
 function options(message, event, scene) {
+  // Table rolls have no tracker to collect a Pass. Never gate them on an
+  // unattended response, or reopen a prior encounter's decisions.
+  const flags=message.flags?.mutts
+  if(!globalThis.game.combat?.started||(flags?.movement??flags?.rollCard)?.eventScope!==eventScope())return []
   const facts = scene.map(({ token, doc }) => {
     const t = globalThis.fromUuidSync(token)
     return { key: token, zone: zoneOf(t), side: tokenSide(t), state: doc.isOwner ? currentScope(doc).state : undefined }
@@ -124,7 +129,6 @@ const required = (rows) => rows.some((r) => !r.unavailable && (r.automatic || mo
 const playerOwners = (actor) =>
   Array.from(globalThis.game.users ?? []).filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER'))
 const rolling = new Set()
-const ordering = new Map()
 async function launch(message, event, r) {
   const key = JSON.stringify([message.id, r.doc.uuid, r.entry.id])
   if (rolling.has(key)) return
@@ -137,7 +141,7 @@ async function launch(message, event, r) {
       JSON.stringify(current) !== JSON.stringify(event)
     )
       throw new Error('Review this trigger again.')
-    await rollDialog(
+    return await rollDialog(
       r.actor,
       r.entry.name,
       r.inspect,
@@ -246,54 +250,6 @@ function passableActors(rows) {
       !rows.some((r) => r.actor === a && r.automatic && !r.unavailable),
   )
 }
-function choose(message, event, rows) {
-  const dialog = sheetDialog('Reactions', event.label)
-  for (const r of rows) {
-    const line = el('div'),
-      info = el('div')
-    info.className = 'mutts-response-summary'
-    line.className = 'prompt-row'
-    info.append(
-      el('strong', r.label + ' · ' + r.entry.name),
-      el(
-        'small',
-        (r.unavailable ? 'Unavailable · ' : r.automatic ? 'Automatic · ' : 'Optional · ') +
-          'Skill Total ' +
-          r.card.value +
-          ' · ' +
-          r.cost +
-          ' · ' +
-          r.targets.map((t) => t.label).join(', '),
-      ),
-    )
-    const use = button(r.unavailable ? 'Unavailable' : 'Roll', () => {
-      if (!eligibleEvent(message, event, r.doc, r.entry)) throw new Error('Review this trigger again.')
-      dialog.close()
-      return launch(message, event, r)
-    })
-    if (!r.unavailable) {
-      use.title = 'Roll · ' + r.entry.name
-      use.setAttribute('aria-label', use.title)
-      use.classList.add('mutts-response-roll')
-      use.innerHTML = icon('die')
-    }
-    use.disabled = Boolean(r.unavailable)
-    line.append(info, use)
-    dialog.append(line)
-  }
-  const passable = passableActors(rows)
-  if (passable.length) {
-    const key = message.id + '/' + (event.outcomes ? 'After Resolution' : 'Before Resolution')
-    const decline = async (actors) => {
-      if (await passFor(actors, message, key)) dialog.close()
-    }
-    if (passable.length > 1) dialog.append(button('Pass All', () => decline(passable)))
-    for (const actor of passable) dialog.append(button('Pass · ' + actor.name, () => decline([actor])))
-  }
-  showPanel(dialog)
-  return dialog
-}
-
 export function reactionControls(message) {
   const host = el('section')
   host.className = 'mutts-response'
@@ -305,16 +261,15 @@ export function reactionControls(message) {
     const scope = (message.flags.mutts.rollCard ?? message.flags.mutts.movement)?.eventScope
     if (scope && scope !== eventScope()) {
       host.replaceChildren()
+      delete host.dataset.checking
+      delete host.dataset.held
       waiting.delete(message)
       return
     }
     const scene = sceneRecipients()
     const event = await reactionEvent(message, scene)
     if (current !== revision) return
-    const stage = event?.outcomes ? 'After Resolution' : 'Before Resolution'
-    const key = message.id + '/' + stage
     const rows = event ? options(message, event, scene) : []
-    const mandatory = rows.some((r) => r.automatic && !r.unavailable)
     const children=pendingChildren(message)
     let hold = required(rows) || !!children.length
     if(!hold && childRolls(message).length)hold=await localHold(message)
@@ -337,48 +292,7 @@ export function reactionControls(message) {
       refreshParent(message.id)
     }
     host.replaceChildren()
-    if(children.length){
-      for(const child of children)host.append(button('Resolve · '+child.flags.mutts.rollCard.name,()=>openCardPrompt(child)))
-      return
-    }
-    if (!rows.length) {
-      if (hold) host.append(el('small', 'Awaiting Reaction'))
-      return
-    }
-    const line = el('div')
-    line.className = 'prompt-row'
-    line.append(
-      button((mandatory ? 'Automatic Reaction' : 'React') + ' · ' + rows.length, () => choose(message, event, rows)),
-    )
-    // A GM may control several combatants. Passing for one must not
-    // silently pass for every other responder on the same client.
-    const actors = new Set(rows.map((r) => r.actor))
-    const passable = passableActors(rows)
-    if (passable.length > 1)
-      line.append(
-        button('Pass All', async () => {
-          await passFor(passable, message, key)
-          await update()
-        }),
-      )
-    for (const actor of passable) {
-      line.append(
-        button(actors.size === 1 ? 'Pass' : 'Pass · ' + actor.name, async () => {
-          await passFor([actor], message, key)
-          await update()
-        }),
-      )
-    }
-    host.append(el('small', stage), line)
-    if (hold && globalThis.game.user.isGM) {
-      const names = [...actors]
-        .filter((a) => required(rows.filter((r) => r.actor === a)))
-        .map((a) => {
-          const owners = playerOwners(a)
-          return a.name + (owners.length && !owners.some((u) => u.active) ? ' (Disconnected)' : '')
-        })
-      if (names.length) host.append(el('small', 'Awaiting · ' + names.join(', ')))
-    }
+    if(hold)host.append(el('small','Awaiting Reaction'))
   }
   host.addEventListener('mutts-reaction-refresh', update)
   void update()
@@ -393,126 +307,120 @@ function refreshParent(id) {
   }
 }
 
-// Sheet and tracker shortcuts use the same trigger eligibility and roll
-// dialog as chat. Resolve events on demand, including cards scrolled away.
-export function responseShortcut(roller) {
-  return button('Reactions', async () => {
-    const scene = sceneRecipients()
-    const events = await recentEvents()
-    const dialog = sheetDialog('Reactions', roller?.name ?? 'Combat')
-    let count = 0
-    for(const m of globalThis.game.messages??[]){
-      const {movement,rollCard:roll}=m.flags?.mutts??{}
-      if(!m.visible || !m.isContentVisible || (movement??roll)?.eventScope!==eventScope())continue
-      const pending=movement?.pending&&!movement.effect || roll?.triggerMessage&&!rollExpired(roll)&&(!roll.delay || roll.delay.released)&&pendingRoll(m)
-      if(!pending || pendingChildren(m).length)continue
-      const doc=globalThis.fromUuidSync(roll?.roller??movement.token)
-      if(roller && roller.uuid!==doc?.uuid && roller.uuid!==doc?.actor?.uuid)continue
-      if(!globalThis.game.user.isGM&&!m.isAuthor&&!doc?.isOwner)continue
-      count++
-      dialog.append(button(roll?'Resolve · '+roll.name:'Complete Move · '+(doc?.name??'Token'),()=>{
-        dialog.close()
-        return openCardPrompt(m)
-      }))
-    }
-    for (const [id, event] of events) {
-      const message = globalThis.game.messages.get(id)
-      if (!message) continue
-      const rows = options(message, event, scene).filter((r) => !roller || r.doc.uuid === roller.uuid)
-      if (!rows.length) continue
-      count++
-      dialog.append(
-        button(event.label + ' · ' + rows.length, () => {
-          dialog.close()
-          choose(message, event, rows)
-        }),
-      )
-    }
-    if (!count) dialog.append(el('p', 'No eligible Reactions.'))
-    showPanel(dialog)
-  })
+// Chat, turns and movement share one live, non-modal decision. Nested paid
+// responses have priority. Closing a roll returns to the unpassed offer.
+let active, timer, failedAutomatic, generation=0, launching=false
+function schedule(){
+  generation++
+  globalThis.clearTimeout(timer)
+  timer=setTimeout(()=>sync(generation).catch(e=>globalThis.ui.notifications.warn(e.message)),65)
 }
-
-// Recalculate on chat, roster and ownership changes, including cloned
-// Carolingian combatants. Never replace the Zone badge or Initiative.
-let badges = new Map(),
-  version = 0
-export function decorateResponder(li, token, carousel, anchor) {
-  const old = li.querySelector(':scope > .mutts-react-badge')
-  const data = badges.get(token?.uuid)
-  if (!data) {
-    old?.remove()
+function control(r){
+  const {user}=globalThis.game
+  if(r.automatic)return user.isActiveGM
+  const owner=playerOwners(r.actor).find(u=>u.active)
+  return owner?owner===user:user.isActiveGM
+}
+async function sync(version){
+  if(launching||!globalThis.game?.ready)return
+  const {game}=globalThis
+  const scene=game.combat?.started?sceneRecipients():[]
+  const events=game.combat?.started?await recentEvents():[]
+  if(version!==generation)return
+  let next
+  for(const [id,event] of events){
+    const message=game.messages.get(id)
+    if(!message)continue
+    const all=options(message,event,scene).filter(r=>!r.unavailable)
+    const mandatory=all.some(r=>r.automatic)
+    const rows=all.filter(r=>r.automatic===mandatory&&control(r))
+    if(!rows.length)continue
+    next={id,event,rows,message,mandatory}
+    break
+  }
+  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.targets.map(t=>t.token)])])
+  if(active?.dialog.open && active.signature===signature)return
+  if(active?.dialog.dataset.committing)return schedule()
+  active?.dialog.close()
+  active=undefined
+  if(!next){failedAutomatic=undefined;return}
+  const {message,event,rows,mandatory}=next
+  async function start(r){
+    if(launching||generation!==version && active?.signature!==signature)return
+    launching=true
+    active?.dialog.close()
+    try{
+      const dialog=await launch(message,event,r)
+      if(dialog?.open){
+        active={signature,dialog}
+        dialog.addEventListener('close',schedule,{once:true})
+      }
+    }finally{launching=false;schedule()}
+  }
+  if(mandatory&&rows.length===1&&failedAutomatic!==signature){
+    try{await start(rows[0]);failedAutomatic=undefined}
+    catch(e){failedAutomatic=signature;throw e}
     return
   }
-  const label = 'Reactions · ' + data.count
-  if (old?.dataset.signature === label + carousel && old.muttsDoc === data.doc) return
-  old?.remove()
-  const b = responseShortcut(data.doc)
-  b.className = 'mutts-react-badge'
-  b.title = label
-  b.setAttribute('aria-label', label)
-  b.dataset.signature = label + carousel
-  b.muttsDoc = data.doc // Cloned DOM nodes need their own click listener.
-  b.innerHTML = icon('die') + ' ' + data.count
-  b.style.cssText =
-    'display:flex!important;align-items:center;justify-content:center;gap:3px;flex:none;width:40px!important;height:26px!important;padding:2px!important;background:#efafb3!important;color:#21191a!important;border-radius:5px;' +
-    (carousel
-      ? 'position:absolute!important;top:5px!important;left:5px!important;z-index:6;margin:0!important;'
-      : 'margin:0 4px;')
-  if (carousel) li.append(b)
-  else li.insertBefore(b, anchor)
-}
-async function updateBadges() {
-  const revision = ++version
-  const combat = globalThis.game.combat
-  const next = new Map()
-  if (combat?.started && combat.round > 1) {
-    const scene = sceneRecipients()
-    for (const [id, event] of await recentEvents()) {
-      const message = globalThis.game.messages.get(id)
-      if (!message) continue
-      for (const row of options(message, event, scene)) {
-        const key = scene.find((r) => r.doc === row.doc)?.token
-        if (row.unavailable || !key) continue
-        next.set(key, { doc: row.doc, count: (next.get(key)?.count ?? 0) + 1 })
-      }
+  const stage=event.outcomes?'After Resolution':'Before Resolution'
+  const dialog=sheetDialog('Reactions',stage)
+  dialog.classList.add('mutts-reaction-dialog')
+  dialog.querySelector('.heading button').remove()
+  dialog.addEventListener('cancel',e=>e.preventDefault())
+  const summary=el('div'), card=message.flags.mutts.rollCard
+  summary.className='mutts-response-summary'
+  if(card)summary.append(el('strong',card.name))
+  summary.append(el('small',card?event.label.replace(' · '+card.name,''):event.label))
+  if(mandatory)summary.append(el('strong',rows.length>1?'Choose Automatic Reaction Order':'Review Automatic Reaction'))
+  dialog.append(summary)
+  const pass=async actors=>{
+    if(active?.dialog!==dialog)return
+    dialog.inert=true
+    try{await passFor(actors,message,message.id+'/'+stage)}
+    finally{dialog.inert=false;schedule()}
+  }
+  for(const actor of new Set(rows.map(r=>r.actor))){
+    const section=el('section'),head=el('div')
+    head.className='prompt-row'
+    const disconnected=game.user.isGM&&playerOwners(actor).length
+    head.append(el('strong',actor.name+(disconnected?' · Disconnected':'')))
+    head.append(mandatory?el('small','Automatic'):button(disconnected?'Pass for '+actor.name:'Pass',()=>pass([actor])))
+    section.append(head)
+    for(const r of rows.filter(r=>r.actor===actor)){
+      const line=el('div'),info=el('div'),total=el('div')
+      line.className='mutts-reaction-line'
+      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',(r.cost||'0 AP')+(hasRule(r.entry,'unique.interpose')?' · Interpose':'')))
+      total.append(el('strong',String(r.card.value)),el('small','Skill Total'))
+      const use=button('',()=>start(r))
+      use.title='Roll · '+r.entry.name
+      use.setAttribute('aria-label',use.title)
+      use.className='mutts-response-roll primary'
+      use.innerHTML=icon('die')
+      line.append(info,total,use)
+      section.append(line)
     }
+    dialog.append(section)
   }
-  if (revision !== version) return
-  badges = next
-  for (const li of document.querySelectorAll(':is(#combat,#combat-popout) li.combatant')) {
-    const token = combat?.combatants.get(li.dataset.combatantId || li.dataset.cloneSourceId)?.token
-    const carousel = isCarouselPortrait(li)
-    const anchor = li.querySelector(':scope > .token-initiative')
-    if (anchor || carousel) decorateResponder(li, token, carousel, anchor)
+  const actors=passableActors(rows)
+  if(actors.length>1){
+    const footer=el('footer')
+    footer.className='actions'
+    footer.append(button('Pass All',()=>pass(actors)))
+    dialog.append(footer)
   }
+  active={signature,dialog:showPanel(dialog)}
+  dialog.addEventListener('close',schedule,{once:true})
 }
-
-// Only live events trigger dice. Reopening a sheet or reloading chat never rolls.
-async function automaticResponse(message) {
-  const { game } = globalThis
-  if (!game.user.isActiveGM || !game.combat?.started || !message) return
-  const scene = sceneRecipients()
-  const event = await reactionEvent(message, scene)
-  if (!event) return
-  const queue = options(message, event, scene).filter((r) => r.automatic && !r.unavailable)
-  const current = ordering.get(message.id)
-  const signature = JSON.stringify(queue.map((r) => [r.doc.uuid, r.entry.id]))
-  if (current?.dialog.open && current.signature === signature) return
-  current?.dialog.close()
-  ordering.delete(message.id)
-  if (queue.length === 1) await launch(message, event, queue[0])
-  else if (queue.length > 1) {
-    const dialog = choose(message, event, queue)
-    ordering.set(message.id, { signature, dialog })
-    dialog.addEventListener(
-      'close',
-      () => {
-        if (ordering.get(message.id)?.dialog === dialog) ordering.delete(message.id)
-      },
-      { once: true },
-    )
+async function resume(){
+  const {game}=globalThis
+  if(!game.combat?.started)return
+  for(const m of Array.from(game.messages).reverse()){
+    const {movement,rollCard:roll}=m.flags?.mutts??{}
+    if(!m.visible||!m.isContentVisible||(movement??roll)?.eventScope!==eventScope()||pendingChildren(m).length)continue
+    if(!(movement?.pending&&!movement.effect||roll?.triggerMessage&&!rollExpired(roll)&&(!roll.delay||roll.delay.released)&&pendingRoll(m)))continue
+    if(m.isAuthor||game.user.isActiveGM&&!m.author?.active){await openCardPrompt(m);break}
   }
+  schedule()
 }
 export function registerResponses() {
   const { Hooks } = globalThis
@@ -534,21 +442,22 @@ export function registerResponses() {
       scope: 'world',
       config: true,
       type: String,
-      default: 'Assisted',
+      default: 'Guided',
       choices: { Assisted: 'Assisted', Guided: 'Guided', Manual: 'Manual' },
-      onChange: () => { refresh(); globalThis.ui.combat?.render() },
+      onChange: () => {
+        refresh()
+        for(const node of document.querySelectorAll('[data-recipient-message]'))
+          node.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
+        globalThis.ui.combat?.render()
+      },
     }),
   )
   Hooks.on('renderCombatTracker', (_app, root) => {
-    const combat = _app.viewed ?? globalThis.game.combat
-    const header = root?.querySelector?.('.combat-tracker-header')
-    const entry = combat?.started && combat.round > 1 && mode() !== 'Manual' ? responseShortcut() : null
-    entry?.classList.add('mutts-reactions')
-    trackerSettings(header,entry)
+    trackerSettings(root?.querySelector?.('.combat-tracker-header'))
   })
-  for (const hook of ['ready', 'canvasReady', 'renderCombatTracker']) Hooks.on(hook, () => void updateBadges())
+  for(const hook of ['ready','canvasReady'])Hooks.on(hook,resume)
   function refresh() {
-    void updateBadges()
+    schedule()
     for (const node of document.querySelectorAll('[data-reaction-message]'))
       node.dispatchEvent(new globalThis.Event('mutts-reaction-refresh'))
   }
@@ -568,18 +477,11 @@ export function registerResponses() {
       rendering.delete(m)
       if (roll?.triggerMessage) rendering.delete(globalThis.game.messages.get(roll.triggerMessage))
       refresh()
-      if (hook !== 'deleteChatMessage') {
-        void automaticResponse(m).catch((e) => globalThis.ui.notifications.warn(e.message))
-        if (roll?.triggerMessage)
-          void automaticResponse(globalThis.game.messages.get(roll.triggerMessage)).catch((e) =>
-            globalThis.ui.notifications.warn(e.message),
-          )
-      }
       if (!roll?.triggerMessage) return
-      if (roll.interpose && !roll.delay && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
+      if (roll.interpose && (!roll.delay||roll.delay.released) && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
       refreshParent(roll.triggerMessage)
     })
-  for (const hook of ['updateUser', 'updateCombat', 'updateToken', 'updateActor', 'updateItem']) Hooks.on(hook, refresh)
+  for (const hook of ['updateUser', 'updateCombat', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
 }
 
 // Non-Skill occurrences have no D100. Only a real step or a turn effect can
@@ -643,16 +545,51 @@ async function applyInterpose(child, roll) {
   )
     return
   const flags = parent.flags.mutts
-  if (!flags.rollCard || !flags.selectedRecipients) return
+  if (!flags.rollCard || !flags.selectedRecipients || flags.redirects?.[child.id]) return
+  const resolved=id=>Object.values(flags.history??{}).some(h=>h.selectionIds?.includes(id))
+  if(resolved(roll.interpose))return
   const changed = {}
   const targets = Object.values(roll.linkTargets ?? {})
   for (const [id, selected] of Object.entries(flags.selectedRecipients)) {
     if (!selected || (!targets.includes('all') && !targets.includes(id))) continue
-    if (Object.values(flags.history ?? {}).some((h) => h.selectionIds?.includes(id))) continue
+    if(id===roll.interpose||resolved(id))continue
     changed[id] = false
   }
   if (Object.keys(changed).length) {
-    changed[roll.interpose] = true
-    await parent.update({ 'flags.mutts.selectedRecipients': changed })
+    const from=Object.keys(changed)
+    const to=roll.interpose
+    const update={'flags.mutts.selectedRecipients':{...changed,[to]:true},
+      ['flags.mutts.redirects.'+child.id]:{from,to}}
+    await bindRedirectedRemovals(parent,roller,from,to,update)
+    if(parent.flags.mutts.redirects?.[child.id]||resolved(to)||from.some(id=>resolved(id)||!parent.flags.mutts.selectedRecipients[id]))return
+    await parent.update(update)
+  }
+}
+
+// Only the GM compares condition identities. Picks are hashed independently
+// for every recipient. A miss is a failed effect, never a new declaration.
+export async function bindRedirectedRemovals(parent,guard,from,to,update,scope=currentScope){
+  const {rollCard:card,removals,selectedRecipients}=parent.flags.mutts
+  if(!card.removals)return
+  for(const [i,effect] of card.effects.entries()){
+    if(effect.action!=='remove')continue
+    const picks=id=>card.removals[id]?.[i]??removals?.[id]?.[i]??[]
+    const next=new Set(selectedRecipients[to]?picks(to):[])
+    const available=removalOptions(guard,effect,scope)??[]
+    const keys=available.map(groupKey)
+    for(const id of from){
+      const original=await Promise.all(keys.map(k=>removalId(parent,id,k)))
+      for(const pick of picks(id)){
+        const index=original.indexOf(pick)
+        if(index!==-1)next.add(await removalId(parent,to,keys[index]))
+        else{
+          next.add(pick)
+          const key=parent.id+'_'+i+'_'+pick
+          update['flags.mutts.history.'+await stableId(key+'missing')]={key,selectionIds:[to],
+            label:'Failed',effectOutcome:'failure',details:'Failed · Selected condition unavailable'}
+        }
+      }
+    }
+    update['flags.mutts.rollCard.removals.'+to+'.'+i]=[...next]
   }
 }

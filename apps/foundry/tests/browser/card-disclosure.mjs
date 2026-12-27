@@ -100,11 +100,23 @@ test('Targeting · native targets seed the review once and a lost target must be
     document.body.append(controls.area)
     const skill={fn:'Action',tags:['Range Self','Range 0'],effects:[]}
     const othersContext=controls.render(skill)
-    // The live Foundry target set can change until Apply Selection pins the review.
+    // The live Foundry target set can change until Confirm pins the review.
     controls.area.querySelector('button').click()
-    Array.from(document.querySelectorAll('dialog button')).find(b=>b.textContent==='Apply Selection').click()
+    Array.from(document.querySelectorAll('dialog button')).find(b=>b.textContent==='Confirm').click()
     globalThis.game.user.targets.clear()
     const declared=controls.read(skill).targets.map(row=>row.target)
+    globalThis.game.combat={started:true}
+    const empty=rollTargets(actor,()=>{})
+    empty.render(skill)
+    document.body.append(empty.area)
+    empty.area.querySelector('button').click()
+    const picker=document.querySelector('dialog[open]')
+    const required=empty.missing()&&!picker.textContent.includes('At the Table')&&
+      Array.from(picker.querySelectorAll('button')).find(b=>b.textContent==='Confirm').disabled
+    picker.close()
+    let refused=false
+    try{empty.read(skill)}catch{refused=true}
+    globalThis.game.combat=undefined
     sighted.object.isVisible=false
     let notice
     try{controls.read(skill)}catch(error){notice=error.message}
@@ -115,8 +127,9 @@ test('Targeting · native targets seed the review once and a lost target must be
     const selfContext=controls.render({...skill,selfTarget:true})
     const emptyContext=rollTargets(actor,()=>{}).render(skill)
     controls.render({fn:'Expertise'})
-    return {declared,notice,deferred,self,othersContext,deferredContext,selfContext,emptyContext,hidden:controls.area.hidden}
+    return {required,refused,declared,notice,deferred,self,othersContext,deferredContext,selfContext,emptyContext,hidden:controls.area.hidden}
   },newActor('character','Courier'))
+  assert.ok(states.required&&states.refused)
   assert.deepEqual(states.declared,['Scene.s.Token.sentry'])
   assert.match(states.notice,/no longer visible/)
   assert.equal(states.deferred,undefined)

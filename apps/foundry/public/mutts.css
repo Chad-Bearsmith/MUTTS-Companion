@@ -281,7 +281,6 @@ dialog.mutts-prompt.mutts-zone-setup::backdrop{background:#1f1a1728}
   border-radius: 5px;
   background: color-mix(in srgb, currentColor 7%, transparent);
 }
-.mutts-response .prompt-row { display:flex; gap:0.4rem; align-items:center }
 .mutts-response-summary { display:grid; gap:0.15rem; min-width:0; overflow-wrap:anywhere }
 .mutts-response-roll { display:inline-grid;place-items:center;width:2rem;height:2rem;padding:0 }
 .mutts-response-roll svg { width:1rem;height:1rem;fill:none;stroke:currentColor }
@@ -295,19 +294,37 @@ dialog .mode-list input[type=radio]::before,dialog .mode-list input[type=radio]:
 dialog .mode-list .mode-choice span span,dialog .mode-list .mode-note,dialog .mode-list em{display:block;font-size:.93em;color:var(--muted);margin-top:3px}
 dialog .mode-list .mode-note b{color:var(--ink)}
 dialog .mode-list .mode-choice small{display:inline;font-size:.79em;color:var(--muted);margin-left:9px}
-.mutts-combat-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:0 6px;box-sizing:border-box}
-.mutts-combat-actions .mutts-reactions{flex:1;min-width:0;width:auto}
 .combat-tracker-header button.mutts-combat-settings{display:grid;place-items:center;flex:none;min-width:32px!important;width:32px;min-height:32px!important;height:32px;max-height:32px!important;padding:0!important;border:1px solid #f0b1b355;background:#f0b1b312;border-radius:5px;color:#f0b1b3}
-.combat-tracker-header button.mutts-combat-settings i{margin:0;font-size:15px!important;line-height:1!important}
 .combat-tracker-header button.mutts-combat-settings:hover{border-color:currentColor}
 dialog.mutts-prompt:has(.mode-list) .actions button{min-width:68px;min-height:34px}
 fieldset[data-finish-step]{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:0;border:none;padding:0;min-width:0}
 fieldset[data-finish-step]:disabled button{opacity:.5;cursor:default}
 dialog.mutts-prompt.mutts-floating[open]{position:fixed;inset:0;margin:auto;height:fit-content;z-index:100000}
 dialog.mutts-prompt.mutts-floating[data-move-token]:has([data-resolution-pending]) .zp-grid button:disabled:is(.curr,.dest){opacity:1}
-#combat .combat-tracker-header .mutts-combat-actions, #combat-popout .combat-tracker-header .mutts-combat-actions{display:flex!important;align-items:center;gap:6px}
 :is(#combat,#combat-popout) .combat-tracker-header button.mutts-combat-settings{flex:0 0 32px!important;max-width:32px!important;width:32px!important;height:32px!important;box-sizing:border-box;background-color:#f0b1b312!important;border:1px solid #f0b1b355!important;border-radius:5px!important}
-:is(#combat,#combat-popout) .mutts-combat-actions button.mutts-reactions{flex:1!important;width:auto!important}
 dialog.mutts-prompt .mode-list .mode-choice input[type=radio]{outline:none;border:1px solid var(--muted)!important;border-radius:50%!important;background:none!important;box-shadow:none!important;filter:none!important}
 dialog.mutts-prompt .mode-list .mode-choice input[type=radio]:checked{border-color:var(--accent)!important;background:radial-gradient(circle,var(--accent) 44%,transparent 49%)!important}
 dialog.mutts-prompt .mode-list .mode-choice:focus-within{outline:1px solid var(--accent)}
+:is(#combat,#combat-popout,.combat-tracker-header) .mutts-combat-actions {
+  display:grid!important;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;width:100%;padding:0 6px;box-sizing:border-box;
+}
+.mutts-combat-actions [data-mutts-phase]{grid-column:2;text-align:center}
+.mutts-combat-actions button.mutts-combat-settings{grid-column:3}
+.combat-tracker-header button.mutts-combat-settings {display:grid!important;place-content:center!important;place-items:center!important;padding:0!important;line-height:0}
+.combat-tracker-header .mutts-combat-settings svg{display:block;width:17px;height:17px;stroke:currentColor;stroke-width:2;stroke-linejoin:round;fill:none;margin:0}
+dialog.mutts-prompt.mutts-reaction-dialog[open]{width:min(450px,96vw);z-index:100010}
+.mutts-reaction-dialog section{margin-top:.7rem}
+.mutts-reaction-dialog .prompt-row,dialog.mutts-prompt:has(.mutts-recipient-list) .prompt-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.mutts-reaction-dialog .prompt-row button{width:auto;min-width:60px}
+.mutts-reaction-line{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;gap:12px;align-items:center;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-top:6px}
+.mutts-reaction-line>div{display:grid;gap:2px;overflow-wrap:anywhere}
+.mutts-reaction-line>div:nth-child(2){text-align:center;font-size:11px}
+.mutts-reaction-line>div:nth-child(2) strong{font: bold 18px var(--font-h2,serif)}
+dialog.mutts-prompt .mutts-reaction-line button.mutts-response-roll{width:36px;height:36px;padding:0}
+dialog.mutts-prompt label.mutts-check:not([hidden]){display:flex!important;align-items:center;gap:9px;cursor:pointer;min-height:32px;margin:0;width:auto}
+dialog.mutts-prompt .mutts-check input[type=checkbox]{margin:0;flex:none;width:18px;height:18px;min-width:0;min-height:0}
+dialog.mutts-prompt .mutts-check small{margin-left:auto;text-align:right}
+dialog.mutts-prompt .mutts-recipient-list{display:grid;gap:5px;margin-block:8px}
+dialog.mutts-prompt .mutts-recipient-list label.mutts-check{border:1px solid var(--line);background:var(--panel);padding:6px 9px;border-radius:5px}
+dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:checked){background:color-mix(in srgb,var(--accent) 12%,var(--panel));border-color:var(--accent)}
+dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:disabled){cursor:default;color:var(--muted)}

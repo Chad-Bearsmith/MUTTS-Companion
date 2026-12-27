@@ -2,7 +2,7 @@ import {linkKind,reactionTotals,type ReactionLink} from '@mutts/core/library/rea
 import {Destinations,ZoneChange} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
-import { RecipientAdjustments, adjustedDos, valueFor } from './RecipientAdjustments'
+import { ReactionBreakdown, RecipientAdjustments, adjustedDos, valueFor } from './RecipientAdjustments'
 import { useState } from 'react'
 
 import type { PaidSkillUse } from '@mutts/core/domain/play'
@@ -11,7 +11,7 @@ import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
   paid, areas,links=[],
-  drafts,
+  manual, drafts,
   setDrafts,
   candidates,
   self,
@@ -19,6 +19,7 @@ export function ResolveAttack({
   busy,
 }: {
   drafts: Record<string, string>
+  manual:boolean
   setDrafts: (drafts: Record<string, string>) => void
   areas: EnvironmentalZone[]
   links?:ReactionLink[]
@@ -26,7 +27,7 @@ export function ResolveAttack({
   candidates: Recipient[]
   self: string
   busy: boolean
-  onCancel: () => void
+  onCancel?: () => void
   onApply: (input: ResolutionInput) => void
 }) {
   const use = paid.combat!
@@ -54,6 +55,8 @@ export function ResolveAttack({
     support: valueFor(drafts, 'support', key)+linked.support,
     bindings,
   }
+  const before = adjustedDos(initial,{weak:drafts.weak},key,false)
+  const equation = before+(input.opposing?' − '+input.opposing:'')+(input.support?' + '+input.support:'')
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
   const [moves,setMoves]=useState<Record<string,number>>({})
   const moving=preview?.destinations.find(d=>d.to===moves[key])
@@ -109,10 +112,8 @@ export function ResolveAttack({
               />
             </label>
           )}
-          {links.length ? <>
-            <div className="zo-line"><strong>Linked Reactions</strong><span>Opposition −{linked.opposing} · Support +{linked.support}</span></div>
-            <details><summary>At the Table</summary><RecipientAdjustments {...shared} only={multi ? key : undefined} /></details>
-          </>:<RecipientAdjustments {...shared} only={multi ? key : undefined} />}
+          <ReactionBreakdown {...linked}/>
+          {manual&&<RecipientAdjustments {...shared} only={multi ? key : undefined} />}
           {kind&&!results.length&&!use.movement&&<div className="zo-line">
             <b>{adjusted(key)} FDoS</b>
             <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind==='support'?'Support':'Opposition'}</button>
@@ -127,7 +128,7 @@ export function ResolveAttack({
             </>:<small>Position unknown · Resolve movement at the table.</small>}
             {!results.length&&<div className="zo-confirm">
               <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>
-              <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Close</button>
+              {onCancel&&<button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Close</button>}
             </div>}
           </div>}
           {results.length > 0 && (
@@ -157,7 +158,8 @@ export function ResolveAttack({
                     <div className="effect-confirm-row">
                       <div className="effect-math">
                         <small>
-                          {raw} FDoS{modifiers.map((m) => ' ' + signed(m.value) + ' ' + m.label).join('')} → {fdos} FDoS
+                          {modifiers.length ? equation+' '+modifiers.map(m=>signed(m.value)+' '+m.label).join(' ')+' → '
+                            : Number(raw)!==fdos ? equation+' → ' : equation!==raw ? equation+' = ' : ''}{fdos} FDoS
                         </small>
                         {!failed &&
                           (recover ? (
@@ -248,7 +250,7 @@ export function ResolveAttack({
           {stamps.length} of {count} Resolved
         </small>
       </div>
-      <RecipientAdjustments {...shared} only="" />
+      {manual&&<RecipientAdjustments {...shared} only="" />}
       <div className="recipient-stack">
         {order.map((id) => {
           const stamp = stamps.find((r) => r.id === id)

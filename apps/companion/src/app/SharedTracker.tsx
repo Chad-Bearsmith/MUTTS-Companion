@@ -158,6 +158,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
   return <section className="combat-tracker shared-tracker" aria-label="Shared Combat Tracker">
     <a className="back-link" href={actorId ? (independent ? base + '/' + actorId + '/independents' : base) : tracker}>← {actorId ? (independent ? actor?.name : 'Shared Encounter') : 'Local Tracker'}</a>
+    {view?.turn&&view.round>1&&<SharedCombat.Provider value={{view,send,offline}}><Reactions actors={view.actors} round={view.round} send={send}/></SharedCombat.Provider>}
     {view&&<TransferInbox view={view} send={send} saved={saved} updateLibrary={updateLibrary}/>}
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
     {!view ? !connection && <p role="status">Opening shared encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={view.actors} editable={view.gm} save={z=>send({type:'zone',zone:z})}/> : actorId ?
@@ -192,7 +193,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       <SharedCombat.Provider value={{view,send,offline}}><TurnControls areas={view.zones} round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/></SharedCombat.Provider>
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
-        return <CombatRow reactions={view.turn&&view.round>1&&<SharedCombat.Provider value={{view,send,offline}}><Reactions shortcut={a.id} actors={view.actors} round={view.round}/></SharedCombat.Provider>} tracked={view.turn?{first:first===a.id,actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:view.turn?a.position:undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
+        return <CombatRow tracked={view.turn?{first:first===a.id,actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:view.turn?a.position:undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
           initiative={{value:a.pendingInitiative?null:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
           change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
           onRemove={owned ? async () => {

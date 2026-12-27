@@ -386,6 +386,9 @@ export function resolutionView(message,roll,scope,open){
     const links=linkedRolls(message)
     linked.replaceChildren(...links.map(l=>el('div',l.pending?'Awaiting Reaction · '+l.label:
       '✓ '+l.label+(l.results.length?' · '+l.results.map(r=>r.value+' FDoS').join(', '):''))))
+    const name=id=>recipients.find(r=>targetKey(r)===id)?.label??'Unavailable'
+    for(const {from,to} of Object.values(message.getFlag('mutts','redirects')??{}))
+      linked.prepend(el('small',name(to)+' · Interposed for '+from.map(name).join(', ')))
     reactions.draw(roster)
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
@@ -542,7 +545,7 @@ export function resolutionView(message,roll,scope,open){
       review(roster,history,belongs)
       if(roster.length)count.textContent=roster.filter(r=>!r.pending).length+' of '+roster.length+' Resolved'
     }
-    editTargets.hidden=!!roster.length && !missing.length && roster.every(r=>!r.pending)
+    editTargets.hidden=declarationLocked(roll)&&!globalThis.game.user.isGM || !!roster.length && !missing.length && roster.every(r=>!r.pending)
     editTargets.textContent=addedRows.length||roll.declaredTargets?.length?'Edit Targets':'Add'
     toggle.disabled=!addedRows.length
     displayDisclosure()
@@ -551,7 +554,7 @@ export function resolutionView(message,roll,scope,open){
     pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
   function pickRecipients(){
-    const dialog=sheetDialog('Select Recipients',roll.name)
+    const dialog=sheetDialog('Edit Targets',roll.name)
     dialog.dataset.sceneRecipients=''
     const list=el('div'),edits=new Map()
     // Preserve the paid declaration and its original range check. Only an
@@ -561,12 +564,18 @@ export function resolutionView(message,roll,scope,open){
     correction.type='checkbox'
     if(fixedTargets && globalThis.game.user.isGM){
       const label=el('label')
+      label.className='mutts-check'
       label.append(correction,el('span','GM Correction'))
       correction.onchange=()=>{edits.clear();rendered=undefined;populate()}
       dialog.append(label)
     }
     const frozen=()=>declarationLocked(roll,globalThis.game.user.isGM,correction.checked)
-    let redirect
+    function valid(){
+      const pending=visibleRows().filter(r=>!locked(r.doc.uuid))
+      const selected=pending.filter(r=>edits.get(r.doc.uuid)??enrolled(r.doc.uuid))
+      return !frozen()&&(!globalThis.game.combat?.started||selected.length>0)&&(!fixedTargets||
+        selected.length===pending.filter(r=>enrolled(r.doc.uuid)).length)
+    }
     list.className='mutts-recipient-list'
     const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,preferSelected)
     let rendered
@@ -580,27 +589,23 @@ export function resolutionView(message,roll,scope,open){
       list.replaceChildren()
       for(const {doc,label} of rows){
         const line=el('label'),box=el('input')
+        line.className='mutts-check'
         box.type='checkbox';box.value=doc.uuid
         box.disabled=locked(doc.uuid)||frozen()
         box.checked=locked(doc.uuid) || (edits.get(doc.uuid)??enrolled(doc.uuid))
-        box.onchange=()=>{if(!frozen())edits.set(doc.uuid,box.checked)}
+        box.onchange=()=>{if(!frozen())edits.set(doc.uuid,box.checked);apply.disabled=!valid()}
         line.append(box,el('span',label))
         if(locked(doc.uuid))line.append(el('small','Resolved'))
         list.append(line)
         if(doc.uuid===focused && !box.disabled)box.focus()
       }
+      apply.disabled=!valid()
       if(!list.childElementCount)list.append(el('small','No visible recipients in this scene.'))
     }
-    const apply=button('Apply Selection',async()=>{
+    const apply=button('Confirm',async()=>{
       refresh()
       const rows=visibleRows().filter(r=>edits.has(r.doc.uuid) && !locked(r.doc.uuid))
-      if(frozen() && edits.size){
-        const current=visibleRows().filter(r=>enrolled(r.doc.uuid) && !locked(r.doc.uuid))
-        if(!redirect || !(message.isAuthor || globalThis.game.user.isGM) ||
-          rows.length!==edits.size || rows.some(r=>redirect.tokens.get(r.doc.uuid)!==r.token) ||
-          JSON.stringify(current.map(r=>r.token))!==redirect.original)
-          throw new Error('The selection changed. Reopen Edit Targets.')
-      }
+      if(frozen()||rows.length!==edits.size||!valid())throw new Error('Review the pending targets.')
       const changes={}
       const shared=message.isAuthor || globalThis.game.user.isGM
       for(const {doc,token} of rows){
@@ -633,32 +638,6 @@ export function resolutionView(message,roll,scope,open){
       dialog.close()
     })
     dialog.append(list)
-    if(!self && (message.isAuthor || globalThis.game.user.isGM)){
-      const available=visibleRows().filter(r=>!locked(r.doc.uuid))
-      const selected=available.filter(r=>enrolled(r.doc.uuid))
-      // Interpose may merge two unresolved selections into one recipient.
-      if(selected.length && available.length>1){
-        const section=el('details')
-        section.append(el('summary','Interpose'))
-        const original=choose(section,'Opposed Target',[['all','Initiator · Replace All Unresolved Targets'],...selected.map(r=>[r.doc.uuid,r.label])])
-        const replacement=choose(section,'Interposing Entity',[['','Choose Entity'],...available.map(r=>[r.doc.uuid,r.label])])
-        original.onchange=()=>{
-          for(const option of replacement.options)option.disabled=option.value===original.value
-          if(replacement.value===original.value)replacement.value=''
-        }
-        section.append(button('Replace in Selection',()=>{
-          if(!replacement.value)return
-          edits.clear()
-          redirect={tokens:new Map(available.map(r=>[r.doc.uuid,r.token])),original:JSON.stringify(selected.map(r=>r.token))}
-          for(const r of selected)if(original.value==='all' || r.doc.uuid===original.value)edits.set(r.doc.uuid,false)
-          edits.set(replacement.value,true)
-          rendered=undefined
-          populate()
-          section.open=false
-        }))
-        dialog.append(section)
-      }
-    }
     dialog.append(promptActions(dialog,apply))
     dialog.addEventListener('mutts-recipients-changed',populate)
     populate()

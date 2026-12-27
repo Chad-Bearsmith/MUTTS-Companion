@@ -1,321 +1,135 @@
-import { entityPlay } from '@mutts/core/domain/play'
-import { relatedEvents } from '../shared/targets'
+import { tableFields, type TableEvent } from '@mutts/core/library/reactions'
+import type { Skill } from '@mutts/core/domain/sheet'
+import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SheetIcon } from './SheetIcon'
-import { useContext, useState } from 'react'
-import type { OrderActor } from '../shared/model'
 import { SharedCombat } from '../shared/context'
-import { responses, reactionMode } from '../shared/responses'
-import { skillsFor, type TaskCommand } from '../shared/turn-review'
+import { reactionMode, responses } from '../shared/responses'
+import { receipts, pendingReaction } from '../shared/targets'
+import { skillsFor, type TaskCommand, type SkillRow } from '../shared/turn-review'
+import type { OrderActor } from '../shared/model'
 import type { Edit } from './TurnReview'
 import { SheetDialog } from './SheetDialog'
 import { SkillUse } from './SkillUse'
+import './reactions.css'
 
-export function Reactions({
-  actors,
-  round,
-  edit,
-  send,
-  only,
-  scope,
-  trigger,
-  shortcut,
-}: {
-  shortcut?: string
-  trigger?: string
-  scope?: string
-  actors: OrderActor[]
-  round: number
-  edit?: Edit
-  send?: (cmd: TaskCommand) => Promise<void>
-  only?: string
-}) {
-  const shared = useContext(SharedCombat)
-  const [picked, pick] = useState<ReturnType<typeof responses>>([])
-  const open = picked[0]?.key ?? ''
-  const show = (key: string) => pick(active.filter((r) => r.key === key))
-  const mode = reactionMode(actors)
-  const turn = useContext(TrackedTurn)
-  edit ??= turn?.edit
-  const command = send ?? shared?.send ?? turn?.send
-  const owned = (a: string) => !shared || shared.view.owned.includes(a)
-  const choices = responses(actors, round, trigger, shortcut ?? only).filter(
-    (r) =>
-      (!only || (only === r.actor.id && scope === (r.row.owner?.id ?? ''))) && (owned(r.actor.id) || shared?.view.gm),
-  )
-  const active = choices
-    .filter((r) => (!r.passed || r.automatic) && !r.actor.review?.gmRoll)
-    .sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked) || Number(b.automatic) - Number(a.automatic))
-  const groups = [...new Set(active.map((r) => r.key))]
-  // Keep the mounted SkillUse while a paid child resolves. Never offer a stale row again.
-  const current = active.filter((r) => r.key === open)
-  const committed = picked.flatMap((r) => {
-    const actor = actors.find((a) => a.id === r.actor.id)
-    if (!actor?.play || current.some((c) => c.self === r.self && c.row.key === r.row.key)) return []
-    return entityPlay(actor.play, r.row.owner?.id).skillUses?.some(
-      (u) =>
-        u.id === r.row.skill.id && u.triggerId === r.event.id && !u.result && !u.combat?.delay && !u.removal?.delay,
-    )
-      ? [{ ...r, actor }]
-      : []
-  })
-  const rows = [...current, ...committed]
-  // A parent shows the innermost outstanding receipt, even after reconnect.
-  const pending = actors.flatMap(a=>skillsFor(a).flatMap(row=>row.pending
-    .filter(u=>u.triggerId && !u.combat?.delay && !u.removal?.delay)
-    .map(use=>({a,row,use}))))
-  const related = trigger && relatedEvents(actors, trigger)
-  const belongs = (id?: string) => !related || (id && related.has(id))
-  const tracker = !shortcut && !only
-  const passableActors = actors.filter(
-    (a) =>
-      current.some((r) => r.actor.id === a.id && !r.automatic) &&
-      !current.some((r) => r.actor.id === a.id && r.automatic && !r.blocked),
-  )
-  async function pass(ids: OrderActor[]) {
-    const [actor, ...rest] = ids
-    if (!actor || !command) return
-    const others = ids.filter((a) => !owned(a.id))
-    if (others.length && !window.confirm('Pass for ' + others.map((a) => a.name).join(', ') + '?')) return
-    await command({
-      type: 'turn-task',
-      action: 'reaction-pass',
-      id: actor.id,
-      revision: actor.revision,
-      round,
-      key: open,
-      others: rest.map((a) => a.id),
-    })
-    show('')
+type Response=ReturnType<typeof responses>[number]
+const keyOf=(r:Response)=>JSON.stringify([r.key,r.self,r.row.key])
+
+// One dispatcher per encounter, including while viewing a participant sheet.
+// Derive every offer from live state. Never persist an open dialog as a pass.
+export function Reactions({actors,round,edit,send}:{
+  actors:OrderActor[]; round:number; edit?:Edit; send:(cmd:TaskCommand)=>Promise<void>
+}){
+  const shared=useContext(SharedCombat)
+  const [picked,pick]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [error,report]=useState('')
+  const owned=(a:{id:string})=>!shared||shared.view.owned.includes(a.id)
+  const controls=(a:{id:string})=>owned(a)||!!(shared?.view.gm&&shared.offline?.includes(a.id))
+  const all=receipts(actors)
+  const parents=new Map(all.map(({use})=>[use.useId,use.triggerId]))
+  function depth(id:string){
+    const seen=new Set<string>()
+    for(let key:string|undefined=id;key&&!seen.has(key);key=parents.get(key))seen.add(key)
+    return seen.size
   }
-  return (
-    <>
-      {!shortcut &&
-        actors.map((a) => {
-          const request = a.review?.gmRoll
-          if (
-            !request ||
-            !shared ||
-            (!owned(a.id) && !shared.view.gm) ||
-            !belongs(request.command.triggerId) ||
-            (only && only !== a.id)
-          )
-            return null
-          return (
-            <div key={a.id} className="panel zo-line" role="status">
-              <strong>
-                Awaiting GM Choice · {a.name} · {request.name}
-              </strong>
-              <span>
-                D100 {request.command.entry?.raw} · {Math.abs(request.degrees)} {request.degrees < 0 ? 'DoF' : 'DoS'}
-              </span>
-              {shared.view.gm &&
-                request.options.map((choice) => (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    key={choice}
-                    onClick={() =>
-                      void shared.send({ type: 'gm-critical', id: a.id, useId: request.command.useId!, choice })
-                    }
-                  >
-                    {choice}
-                  </button>
-                ))}
-            </div>
-          )
-        })}
-      {tracker && pending.filter(({use})=>belongs(use.triggerId) && !pending.some(r=>r.use.triggerId===use.useId))
-        .map(({a,row,use})=>(
-          <div className="panel zo-line" key={use.useId ?? a.id+row.key}>
-            <strong>Awaiting Reaction · {a.name} · {row.skill.name}</strong>
-            {(owned(a.id)||shared?.view.gm) && <SkillUse
-              review="pending" resumeId={use.useId} character={a} play={a.play!}
-              skill={row.skill} total={row.total} owner={row.owner} inTracker
-              liveRoster={actors} reactionEdit={edit} eventRound={round}
-              onChange={edit ? edit(a,row.owner?.id)
-                : (change)=>shared!.send({type:'play',id:a.id,play:change(a.play!)})}
-            />}
-          </div>
-        ))}
-      {shortcut && groups.length > 1 && (
-        <button
-          type="button"
-          className="secondary-button"
-          aria-label={'Reactions · ' + active.length}
-          onClick={() => pick(active)}
-        >
-          <SheetIcon name="Die" />
-          {active.length}
-        </button>
-      )}
-      {(!shortcut || groups.length === 1) &&
-        groups.map((key) => {
-          const options = active.filter((o) => o.key === key)
-          const { event, stage } = options[0]
-          const usable = options.filter((r) => !r.blocked)
-          const mandatory = options.some((r) => r.automatic && !r.blocked)
-          if (shortcut)
-            return (
-              <button
-                type="button"
-                key={key}
-                className="secondary-button"
-                title={event.label}
-                aria-label={'React · ' + options.length}
-                onClick={() => show(key)}
-              >
-                <SheetIcon name="Die" />
-                {options.length}
-              </button>
-            )
-          return (
-            <div className="panel zo-line" key={key}>
-              <div>
-                <small>{stage}</small>
-                <div>
-                  <b>{event.label}</b>
-                  {!!usable.length && (mandatory || mode === 'Guided') && (
-                    <small>
-                      Awaiting ·{' '}
-                      {[
-                        ...new Set(
-                          options
-                            .filter((r) => !r.blocked && (mode === 'Guided' || r.automatic))
-                            .map(
-                              (r) => r.actor.name + (shared?.offline?.includes(r.actor.id) ? ' (Disconnected)' : ''),
-                            ),
-                        ),
-                      ].join(', ')}
-                    </small>
-                  )}
-                </div>
-              </div>
-              <button type="button" className="primary-button" onClick={() => show(key)}>
-                {!usable.length ? 'Unavailable' : mandatory ? 'Automatic Reaction' : 'React'} ·{' '}
-                {usable.length || options.length}
-              </button>
-            </div>
-          )
-        })}
-      {open && groups.length > 0 && picked.some((r) => r.key !== open) && (
-        <SheetDialog title="Reactions" caption="Choose Event" busy={false} onClose={() => show('')}>
-          {groups.map((k) => (
-            <button key={k} className="secondary-button" onClick={() => show(k)}>
-              {active.find((r) => r.key === k)?.event.label}
-            </button>
-          ))}
-        </SheetDialog>
-      )}
-      {open && rows.length > 0 && picked.every((r) => r.key === open) && (
-        <SheetDialog
-          title="Reactions"
-          caption={rows[0]?.event.label ?? 'Trigger event'}
-          onClose={() => show('')}
-          busy={false}
-        >
-          {command && passableActors.length > 1 && (
-            <button className="secondary-button" onClick={() => void pass(passableActors)}>
-              Pass All
-            </button>
-          )}
-          {actors.map((a) => {
-            const options = rows.filter((r) => r.actor.id === a.id)
-            if (!options.length) return null
-            const passable = command && passableActors.includes(a)
-            return (
-              <section className="sheet-fields" key={a.id}>
-                <div className="zo-line">
-                  <strong>
-                    {a.name}
-                    {shared?.offline?.includes(a.id) ? ' · Disconnected' : ''}
-                  </strong>
-                  {passable && (
-                    <button type="button" className="secondary-button" onClick={() => void pass([a])}>
-                      {owned(a.id) ? 'Pass' : 'Pass for ' + a.name}
-                    </button>
-                  )}
-                </div>
-                {(owned(a.id) || shared?.view.gm) &&
-                  options.map(({ row, event, targets, automatic, blocked, ap }) => (
-                    <div className="panel zo-line" key={row.key}>
-                      <div>
-                        <strong>
-                          {row.owner && row.owner.name + ' · '}
-                          {row.skill.name}
-                        </strong>
-                        <div>
-                          <small>
-                            {blocked ? 'Unavailable · ' : automatic ? 'Automatic · ' : 'Optional · '}Skill Total{' '}
-                            {row.total} · {ap ?? 0} AP{blocked ? ' · ' + blocked : ''}
-                          </small>
-                        </div>
-                      </div>
-                      {!blocked && !a.review?.gmRoll && (
-                        <SkillUse
-                          character={a}
-                          skill={row.skill}
-                          owner={row.owner}
-                          total={row.total}
-                          play={a.play!}
-                          inTracker
-                          liveRoster={actors}
-                          reactionEdit={edit}
-                          eventId={event.id}
-                          eventTargets={targets.length === 1 ? targets : []}
-                          eventRound={round}
-                          onChange={
-                            edit
-                              ? edit(a, row.owner?.id)
-                              : (change) => shared!.send({ type: 'play', id: a.id, play: change(a.play!) })
-                          }
-                        />
-                      )}
-                    </div>
-                  ))}
-              </section>
-            )
-          })}
-        </SheetDialog>
-      )}
-    </>
-  )
+  const pending=actors.flatMap(actor=>skillsFor(actor).flatMap(row=>row.pending.flatMap(use=>
+    use.triggerId && use.useId && !use.combat?.delay && !use.removal?.delay && !pendingReaction(actors,use.useId,all)
+      ? [{actor,row,id:use.useId}] : []))).sort((a,b)=>depth(b.id)-depth(a.id))[0]
+  const request=actors.find(a=>a.review?.gmRoll&&(controls(a)||shared?.view.gm))
+  const gm=request?.review?.gmRoll
+  if(gm&&request)return <SheetDialog title={gm.name} caption={request.name+' · Awaiting GM Choice'} required busy={false} onClose={()=>{}}>
+    <div className="sheet-fields"><strong>D100 {gm.command.entry?.raw} · {Math.abs(gm.degrees)} {gm.degrees<0?'DoF':'DoS'}</strong>
+    {shared?.view.gm ? gm.options.map(choice=><button key={choice} className="secondary-button" onClick={()=>
+      void shared.send({type:'gm-critical',id:request.id,useId:gm.command.useId!,choice})}>{choice}</button>):'Awaiting GM Choice'}</div>
+  </SheetDialog>
+  const eligible=responses(actors,round).filter(r=>!r.blocked&&!r.passed&&!r.actor.review?.gmRoll&&
+    !actors.some(a=>a.review?.gmRoll?.command.triggerId===r.event.id)&&
+    (!pending||r.event.id===pending.id||depth(r.event.id)>depth(pending.id)))
+    .sort((a,b)=>depth(b.event.id)-depth(a.event.id)||Number(b.automatic)-Number(a.automatic))
+  const first=eligible.find(r=>controls(r.actor))
+  const group=eligible.filter(r=>r.key===first?.key)
+  const mandatory=group.some(r=>r.automatic)
+  const options=group.filter(r=>controls(r.actor)&&(!mandatory||r.automatic))
+  if(picked&&!options.some(r=>keyOf(r)===picked))pick('')
+  const selected=mandatory&&options.length===1?options[0]:options.find(r=>keyOf(r)===picked)
+  function renderRoll(a:OrderActor,row:SkillRow,key:string,resumeId?:string,offer?:Response){
+    return <SkillUse key={key} autoOpen required={!!resumeId||offer?.automatic}
+      onExit={()=>pick('')} character={a} skill={row.skill} owner={row.owner} total={row.total} play={a.play!}
+      inTracker liveRoster={actors} eventId={offer?.event.id} resumeId={resumeId}
+      eventTargets={offer?.targets.length===1?offer.targets:[]} eventRound={round}
+      onChange={edit?edit(a,row.owner?.id):change=>shared!.send({type:'play',id:a.id,play:change(a.play!)})}/>
+  }
+  if(selected)return renderRoll(actors.find(a=>a.id===selected.actor.id)!,selected.row,keyOf(selected),undefined,selected)
+  if(!first||!options.length){
+    if(!eligible.length&&pending&&controls(pending.actor))return renderRoll(pending.actor,pending.row,pending.id,pending.id)
+    return pending||eligible.some(r=>r.automatic)?<small role="status">Awaiting Reaction</small>:null
+  }
+  const {event,stage,key}=first
+  const responding=actors.filter(a=>options.some(r=>r.actor===a))
+  async function pass(ids:OrderActor[]){
+    const [actor,...rest]=ids
+    const other=ids.filter(a=>!owned(a))
+    if(!actor||busy||other.length&&!window.confirm('Pass for '+other.map(a=>a.name).join(', ')+'?'))return
+    setBusy(true);report('')
+    try{
+      await send({type:'turn-task',action:'reaction-pass',id:actor.id,revision:actor.revision,
+        round,key,others:rest.map(a=>a.id)})
+      pick('')
+    }catch(e){report(e instanceof Error?e.message:'Review the current event.')}
+    finally{setBusy(false)}
+  }
+  const names=(id:string)=>{
+    const [who,sub]=id.split('/')
+    const a=actors.find(a=>a.id===who)
+    return (sub?a?.sheet?.skills.find(s=>s.id===sub)?.name:a?.name)??'Participant'
+  }
+  const targets=event.trigger.recipients.map(names)
+  const list=<div className="reaction-list">
+      <div><strong>{event.label.split(' · ').slice(1).filter(s=>!s.startsWith('Use ')).join(' · ')||event.label}</strong>
+        <small>{names(event.trigger.source)}{targets.length?' → '+targets.join(', '):''}</small></div>
+      {mandatory&&<small>Choose which mandatory Reaction goes first.</small>}
+      {responding.map(a=><section key={a.id}>
+        <div className="zo-line"><strong>{a.name}{shared?.offline?.includes(a.id)?' · Disconnected':''}</strong>
+          {mandatory?<small>Automatic</small>:<button className="secondary-button" disabled={busy}
+            onClick={()=>void pass([a])}>{owned(a)?'Pass':'Pass for '+a.name}</button>}</div>
+        {options.filter(r=>r.actor===a).map(r=><div key={keyOf(r)} className="panel reaction-line">
+          <div><strong>{r.row.owner&&r.row.owner.name+' · '}{r.row.skill.name}</strong>
+            <small>{r.ap} AP{r.row.skill.tags.some(t=>t.reference?.definitionId==='unique.interpose')?' · Interpose':''}</small></div>
+          <div className="reaction-total"><b>{r.row.total??'—'}</b><small>Skill Total</small></div>
+          <button className="primary-button skill-use-trigger" disabled={busy} aria-label={'Use '+r.row.skill.name}
+            onClick={()=>pick(keyOf(r))}><SheetIcon name="Die"/></button>
+        </div>)}
+      </section>)}
+      {!mandatory&&responding.length>1&&<div className="condition-actions"><button disabled={busy}
+        className="secondary-button" onClick={()=>void pass(responding)}>Pass All</button></div>}
+      {error&&<p role="alert">{error}</p>}
+    </div>
+  if(!mandatory&&reactionMode(actors)==='Assisted')
+    return <AssistedPrompt key={key} stage={stage}>{list}</AssistedPrompt>
+  return <SheetDialog key={key} title="Reactions" caption={stage} required busy={busy} onClose={()=>{}}>{list}</SheetDialog>
 }
 
-import { TrackedTurn } from './TrackedTurn'
-import type { Transfer } from '../library/transfer'
-import type { ChangePlay } from '../storage/characters'
-
-export function SheetReactions({
-  actors,
-  onChange,
-  independent,
-}: {
-  actors: Transfer['roster']
-  onChange: ChangePlay
-  independent?: { id: string }
-}) {
-  const turn = useContext(TrackedTurn)
-  if (!turn?.turn || turn.round <= 1) return null
-  return (
-    <Reactions
-      actors={actors.map((a) => ({
-        initiative: 0,
-        tie: 0,
-        surprise: false,
-        ...a,
-        ...(a.id === turn.actor.id ? turn.actor : {}),
-      }))}
-      edit={turn.edit ?? (() => onChange)}
-      only={turn.actor.id}
-      scope={independent?.id ?? ''}
-      send={turn.send}
-      round={turn.round}
-    />
-  )
+// Optional Assisted decisions must remain reachable without making a paid
+// outcome inert. Follow its native dialog through open, close and reload.
+function activeBody(){
+  const dialogs=document.querySelectorAll('dialog.sheet-dialog[open]')
+  return dialogs[dialogs.length-1]?.querySelector(':scope > .dialog-body')??document.body
+}
+function observeDialogs(refresh:()=>void){
+  const observer=new MutationObserver(refresh)
+  observer.observe(document.body,{childList:true,subtree:true,attributeFilter:['open']})
+  return ()=>observer.disconnect()
+}
+function AssistedPrompt({stage,children}:{stage:string;children:ReactNode}){
+  const body=useSyncExternalStore(observeDialogs,activeBody)
+  return createPortal(<section role="dialog" aria-label="Reactions" className="sheet-dialog assisted-prompt">
+    <header><div><small>{stage}</small><h2>Reactions</h2></div></header>
+    <div className="dialog-body">{children}</div>
+  </section>,body)
 }
 
-import { tableFields, type TableEvent } from '@mutts/core/library/reactions'
-import type { Skill } from '@mutts/core/domain/sheet'
 
 export function TableTrigger({
   event,

@@ -6,10 +6,10 @@ import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './t
 import type { Positioned } from './movement.ts'
 
 export function reactionMode(actors: Positioned[]) {
-  return actors.find((a) => a.review?.reactionMode)?.review?.reactionMode ?? 'Assisted'
+  return actors.find((a) => a.review?.reactionMode)?.review?.reactionMode ?? 'Guided'
 }
 
-export function responses(actors: Positioned[], round: number, only?: string, responder?: string) {
+export function responses<T extends Positioned>(actors: T[], round: number, only?: string, responder?: string) {
   const mode = reactionMode(actors)
   const related = only && relatedEvents(actors, only)
 

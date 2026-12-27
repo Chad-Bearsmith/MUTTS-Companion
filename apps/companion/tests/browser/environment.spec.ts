@@ -77,7 +77,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   await card.getByRole('button',{name:/^Use /}).click()
   await btn('Choose Targets').click()
   await page.getByRole('checkbox',{name:'Cursed Ground',exact:true}).check()
-  await btn('Done').click()
+  await btn('Confirm').click()
   await page.getByRole('checkbox',{name:'Cursed Ground · Fatigue'}).check()
   await page.locator('.roll-dice input').fill('31')
   await btn('Pay Cost').click()

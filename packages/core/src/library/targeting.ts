@@ -143,11 +143,21 @@ export function targeting(
     }
     return expand([...(limit === 1 && !area ? [] : ids), key])
   }
-  function problem(ids: string[]) {
+  function problem(ids: string[], required = false) {
+    if (required && !ids.length) return 'Choose an eligible target.'
+    if (ids.some(id=>!reasons.has(id))) return 'Target unavailable.'
     for (const key of ids) if (reasons.get(key)) return reasons.get(key)
     if ((area ? zones(ids).size : ids.length) > limit) return area ? 'Too many Combat Zones.' : 'Too many targets.'
     if (expand(ids).some((k) => !ids.includes(k))) return 'Include every eligible target.'
     return ''
   }
   return { automatic, manualTrigger, area, explosive, limit, expand, toggle, problem, reasons }
+}
+
+// SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending
+// Skill can change recipients. A Reaction may also have unrelated targets.
+export function redirectTargets(source:string, pending:string[], opposed:string[], guard:string) {
+  const all=opposed.includes(source)
+  const from=pending.filter(key=>key!==guard && (all||opposed.includes(key)))
+  return {all,from,replace:(key:string)=>from.includes(key)?guard:key}
 }

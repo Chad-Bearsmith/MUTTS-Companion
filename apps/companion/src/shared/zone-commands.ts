@@ -78,7 +78,7 @@ export function resolveRemoval(
   const rule = use.removal
   if (!rule || use.result || typeof cmd.table !== 'boolean' || !Number.isSafeInteger(cmd.fdos))
     throw new Error('Review the pending Remove use.')
-  if(rule.delay || (!cmd.table && rule.pending && !rule.pending.some(s=>s.target===cmd.target && s.group===cmd.group)))
+  if(cmd.table && rule.targets.length || rule.delay || (!cmd.table && rule.pending && !rule.pending.some(s=>s.target===cmd.target && s.group===cmd.group)))
     throw new Error('Choose an unresolved declaration.')
   let line = 'Handled at Table'
   if (!cmd.table) {

@@ -69,3 +69,11 @@ export function RecipientAdjustments({
     </details>
   )
 }
+
+export function ReactionBreakdown({opposing,support}:{opposing:number;support:number}){
+  if(!opposing&&!support)return null
+  return <div className="roll-pair linked-values">
+    <b>Linked Reactions</b>
+    <span>{!!opposing&&<span>Opposition −{opposing}</span>}{!!support&&<span>Support +{support}</span>}</span>
+  </div>
+}

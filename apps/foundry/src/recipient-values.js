@@ -59,8 +59,10 @@ export function recipientValues(message, state, notify) {
   function get(key, kind) {
     return recipientValue(stored('shared', kind), key === 'shared' ? 0 : stored(key, kind))
   }
+  const manualMode=()=>!globalThis.game.combat?.started||globalThis.game.settings.get('mutts','reactionMode')==='Manual'
   function draw(rows) {
-    const signature = JSON.stringify(rows.map((r) => [r.key, r.label, r.pending, r.editable]))
+    const manual=manualMode()
+    const signature = manual+JSON.stringify(rows.map((r) => [r.key, r.label, r.pending, r.editable]))
     if (drawn !== signature) {
       drawn = signature
       controls = []
@@ -71,6 +73,11 @@ export function recipientValues(message, state, notify) {
         line.className = 'mc-reactions'
         lines.set(key, line)
         line.append(el('strong', label))
+        if(!manual){
+          const existing=fields.map(([kind,title])=>get(key,kind)?title+' '+get(key,kind):'').filter(Boolean)
+          if(existing.length)line.append(el('small',existing.join(' · ')))
+          return
+        }
         const pair = el('div')
         pair.className = 'mc-pair'
         line.append(pair)
@@ -111,7 +118,7 @@ export function recipientValues(message, state, notify) {
         }
       }
       const shared = rows.length > 1
-      if (shared && rows.some((r) => r.pending))
+      if (manual && shared && rows.some((r) => r.pending))
         pair(
           'shared',
           'All Recipients',
@@ -137,5 +144,5 @@ export function recipientValues(message, state, notify) {
   function valid(key) {
     return controls.every(c => (c.key !== 'shared' && c.key !== key) || c.input.validity.valid)
   }
-  return { host, get, draw, lines, valid }
+  return { host, get, draw, lines, valid, manual:manualMode }
 }

@@ -101,10 +101,19 @@ export function delayControl(message,roll){
     section.append(el('small',waitingForTurn(combat,roll.delay)?'Waiting for the caster’s former initiative position.':'Caster removed from combat. Confirm the declared timing at the table.'))
   if(message.isAuthor || globalThis.game.user.isGM){
     const caster=globalThis.fromUuidSync(roll.roller)
-    const deferred=roll.deferredTags&&caster?.isOwner&&roll.delay.targets!=='now'
+    const deferred=roll.deferredTags&&roll.delay.targets!=='now'
+    if(deferred&&!caster?.isOwner){
+      section.append(el('small','Awaiting the caster or GM to choose targets.'))
+      return section
+    }
     const entry={function:roll.fn,tags:roll.deferredTags}
     const declaration={...roll}
-    const targets=deferred&&rollTargets(caster,()=>targets.render(declaration,false,true,entry),roll.deploymentCombat)
+    let release
+    const review=()=>{
+      targets.render(declaration,false,true,entry)
+      if(release)release.disabled=targets.missing()
+    }
+    const targets=deferred&&rollTargets(caster,review,roll.deploymentCombat)
     if(targets){
       targets.render(declaration,false,true,entry)
       section.append(targets.area)
@@ -115,11 +124,11 @@ export function delayControl(message,roll){
         reactionEvent(globalThis.game.messages.get(roll.triggerMessage)).then(event=>{
           declaration.trigger=event
           label.textContent=event?'Trigger · '+event.label:'Trigger unavailable · Check at the table'
-          targets.render(declaration,false,true,entry)
+          review()
         })
       }
     }
-    section.append(button('Release Skill',async()=>{
+    release=button('Release Skill',async()=>{
       if(rollExpired(roll))throw new Error('This scene has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
       if(waitingForTurn(c,delay))
@@ -132,7 +141,9 @@ export function delayControl(message,roll){
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }
       await message.update(changes)
-    }))
+    })
+    if(targets)release.disabled=targets.area.hidden||targets.missing()
+    section.append(release)
   }
   return section
 }

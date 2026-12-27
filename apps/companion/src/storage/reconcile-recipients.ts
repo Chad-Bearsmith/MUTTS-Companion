@@ -14,7 +14,7 @@ export function reconcileRecipients(tx: IDBTransaction) {
     for(const row of rows)if(row.play?.root.defeated)releaseControl({actors:rows},row)
     for (const [index,actor] of rows.entries()) {
       if (!actor.play) continue
-      const play = settleUnavailable(actor.play, actors.result, zones.result)
+      const play = settleUnavailable(actor.play, actors.result, zones.result,actor.id)
       if (play !== actor.play||revisions[index]!==actor.revision)
         store.put({ ...actor, play, revision: actor.revision + 1, updatedAt: new Date().toISOString() })
     }

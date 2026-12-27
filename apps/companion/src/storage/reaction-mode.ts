@@ -6,7 +6,7 @@ export function preferredMode(): ReactionMode {
     const mode = localStorage.getItem(preference)
     if (isReactionMode(mode)) return mode
   } catch { /* Storage can be disabled. The encounter still has its own mode. */ }
-  return 'Assisted'
+  return 'Guided'
 }
 export function rememberMode(mode: ReactionMode) {
   try { localStorage.setItem(preference, mode) } catch { /* Encounter-only preference. */ }

@@ -10,7 +10,7 @@ export function TargetPicker({
   value,
   change,
   busy,
-  table = true,
+  table = false,
 }: {
   caption: string
   rows: Row[]
@@ -22,7 +22,7 @@ export function TargetPicker({
 }) {
   const [draft, setDraft] = useState<string[]>()
   const [show, setShow] = useState(false)
-  const allowed = (r: Row) => !rules.reasons.get(r.key)
+  const allowed = (r: Row) => rules.reasons.get(r.key)===''
   const legal = rows.filter(allowed)
   const ids = draft && (rules.automatic ? rules.expand([]) : draft.filter((id) => legal.some((r) => r.key === id)))
   function finish(next: string[]) {
@@ -54,6 +54,8 @@ export function TargetPicker({
       {ids && (
         <SheetDialog title="Choose Targets" caption={caption} onClose={() => setDraft(undefined)}>
           <div className="combat-target-list" role="group" aria-label="Eligible Targets">
+            <div className="target-heading">
+              <strong>{rules.automatic || !Number.isFinite(rules.limit) ? ids.length+' Selected' : rules.area ? 'Up to '+rules.limit+' Zones' : ids.length+' of '+rules.limit+' Selected'}</strong>
             {legal.length !== rows.length && (
               <div>
                 <input
@@ -65,13 +67,15 @@ export function TargetPicker({
                 Show Ineligible
               </div>
             )}
+            </div>
+            {!legal.length&&<small>No eligible targets.</small>}
             {rows.map((row) => {
               const reason = rules.reasons.get(row.key)
               if (reason && !show) return null
               const checked = ids.includes(row.key)
               const next = rules.toggle(ids, row.key)
               return (
-                <div key={row.key} className="combat-target-row">
+                <div key={row.key} className={'combat-target-row'+(checked?' selected':'')}>
                   <input
                     type="checkbox"
                     aria-label={row.name}
@@ -81,8 +85,8 @@ export function TargetPicker({
                   />
                   <span>
                     {row.name}
-                    {reason ? ' · ' + reason : ''}
                   </span>
+                  {reason && <small>{reason}</small>}
                 </div>
               )
             })}
@@ -99,10 +103,10 @@ export function TargetPicker({
             <button
               type="button"
               className="primary-button"
-              disabled={busy || !!rules.problem(ids)}
+              disabled={busy || !!rules.problem(ids,!table)}
               onClick={() => finish(ids)}
             >
-              Done
+              Confirm
             </button>
           </div>
         </SheetDialog>

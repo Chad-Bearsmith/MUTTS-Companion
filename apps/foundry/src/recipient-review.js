@@ -20,7 +20,7 @@ export function recipientReview({ state, message, roll, reactions, notify, group
   return (roster, history, belongs) => {
     const pending = roster.filter((r) => r.pending)
     if (state.currentTarget !== '' && !pending.some((r) => r.key === state.currentTarget)) state.currentTarget = pending[0]?.key
-    const shape = JSON.stringify([roster.map((r) => [r.key, r.label, r.editable, r.pending]), groups.map((g) => g.signature)])
+    const shape = JSON.stringify([reactions.manual(),roster.map((r) => [r.key, r.label, r.editable, r.pending]), groups.map((g) => g.signature)])
     if (shape !== signature) {
       signature = shape
       updates = []

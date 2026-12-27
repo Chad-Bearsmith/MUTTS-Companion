@@ -55,6 +55,7 @@ test('Reaction Skills resolve visible declarations only when every participant i
   assert.deepEqual(await reactionEvent(roll, rows), {
     source: 't1',
     recipients: ['copy'],
+    pending: ['copy'],
     label: 'Rowan · Gale → Bog Hound',
   })
   assert.equal(await reactionEvent({ ...roll, visible: false }, rows), undefined)
@@ -154,4 +155,23 @@ test('Guided resolution consults the active GM again at commit, even without loc
     delete globalThis.game.users.activeGM
     await assert.rejects(requireResponses(message),/GM connection/)
   }finally{delete globalThis.game}
+})
+
+test('Interpose keeps Remove picks private, rekeys present groups and records absent groups as failures',async()=>{
+  const {bindRedirectedRemovals}=await import('../src/responses.js')
+  const {removalId,groupKey}=await import('../src/removal.js')
+  const {groupsOf}=await import('../src/effect-panel.js')
+  const effects=['Blind','Fatigue'].map(name=>({name,kind:'Bane',active:true,current:5}))
+  const parent={id:'roll',flags:{mutts:{selectedRecipients:{rowan:true},rollCard:{effects:[{action:'remove'}]}}}}
+  const [blind,fatigue]=groupsOf(effects).map(groupKey)
+  const missing=await removalId(parent,'rowan',fatigue)
+  parent.flags.mutts.rollCard.removals={rowan:{0:[await removalId(parent,'rowan',blind),missing]}}
+  const changes={}
+  await bindRedirectedRemovals(parent,{isOwner:true},['rowan'],'knight',changes,()=>({state:{effects:effects.slice(0,1)}}))
+  assert.deepEqual(changes['flags.mutts.rollCard.removals.knight.0'],[await removalId(parent,'knight',blind),missing])
+  const failed=Object.entries(changes).find(([k])=>k.startsWith('flags.mutts.history.'))[1]
+  assert.equal(failed.effectOutcome,'failure')
+  assert.deepEqual(failed.selectionIds,['knight'])
+  assert.equal(failed.key,'roll_0_'+missing)
+  assert.doesNotMatch(JSON.stringify(changes),/Blind|Fatigue/)
 })

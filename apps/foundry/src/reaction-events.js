@@ -86,6 +86,7 @@ export async function reactionEvent(message, rows = sceneRecipients()) {
   }
   return {
     ...facts,source: origin.token,
+    pending: facts.outcomes?[]:[...hashes].filter(([id])=>!Object.values(message.flags.mutts.history??{}).some(r=>r.selectionIds?.includes(id))).map(([,token])=>token),
     recipients,
     label:
       origin.label +

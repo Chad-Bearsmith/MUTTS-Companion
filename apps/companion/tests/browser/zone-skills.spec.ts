@@ -31,6 +31,9 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
     await button('End Turn').click()
   }
   await button('Later').click()
+  await button('Combat Settings').click()
+  await page.getByRole('radio',{name:'Manual'}).check()
+  await button('Save').click()
   await page.getByRole('article', { name: 'Hound 1' }).getByRole('link').click()
   const ap = page.locator('.play-sheet').getByLabel('Action Points', { exact: true })
   await ap.fill('3')
@@ -38,26 +41,14 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   await button('Use Gale').click()
   await button('Choose Targets').click()
   await check('Hound 2').check()
-  await button('Done').click()
+  await button('Confirm').click()
   await page.getByLabel('D100 Gale', { exact: true }).fill('38')
   await button('Pay Cost').click()
-  await button('Destination 5').click()
-  for (const box of await page.locator('.zo-dests button').all()) expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(44)
-  await expect(page.getByRole('dialog')).toContainText('3 → 5')
-  await button('Confirm Movement').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(ap).toHaveValue('2')
-  await page.reload()
+  // Manual suppresses optional offers. Check the paid Move's participants
+  // before completing it, while the success-only response is still ineligible.
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
   await button('Use Return').click()
   await expect(page.getByRole('combobox', { name: 'Trigger' })).toHaveCount(0)
-  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
-  await button('Use Swift').click()
-  const trigger = page.getByRole('combobox', { name: 'Trigger' })
-  const targets = page.locator('.target-step')
-  await expect(targets).toContainText('At the Table')
-  await trigger.selectOption({ label: 'Hound 1 · Gale · Use 1' })
-  await expect(targets).toContainText('Hound 1, Hound 2')
-  await expect(targets).not.toContainText('Hound 3')
   await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
   await button('Use Counter').click()
   await page.getByRole('combobox', { name: 'Trigger' }).selectOption({ label: 'Hound 1 · Gale · Use 1' })
@@ -67,9 +58,26 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   await check('Show Ineligible').check()
   await expect(check('Hound 3')).toBeDisabled()
   await expect(page.getByRole('dialog').last()).toContainText('Outside Trigger')
+  await page.reload()
+  await page.getByRole('button',{name:/^1 pending use.*Gale/}).click()
+  await page.locator('.pending-list button').click()
+  await button('Destination 5').click()
+  for (const box of await page.locator('.zo-dests button').all()) expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await expect(page.getByRole('dialog')).toContainText('3 → 5')
+  await button('Confirm Movement').click()
+  await expect(ap).toHaveValue('2')
+  // [Automatic] takes priority even in Manual mode and survives a reload.
+  for(const reload of [false,true]){
+    if(reload)await page.reload()
+    const auto=page.getByRole('dialog',{name:'Swift'})
+    await expect(auto).toContainText('Hound 1, Hound 2')
+    await expect(auto.locator('.target-step')).not.toContainText('Hound 3')
+    await expect(auto.getByRole('button',{name:/Pass|Close|Cancel/})).toHaveCount(0)
+  }
 })
 
-test('SRD 42 · a paid Defend on a phone uses the rolled trigger and changes the pending damage once',async({page})=>{
+for(const mode of ['Guided','Assisted']){
+test('SRD 42 · '+mode+' Defend on a phone responds to a paid roll without duplicating opposition',async({page})=>{
   await page.setViewportSize({width:360,height:800})
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   await page.goto('/')
@@ -87,6 +95,11 @@ test('SRD 42 · a paid Defend on a phone uses the rolled trigger and changes the
   await initiative(page,['Hound 1','Hound 2'])
   for(const zone of [2,3]){await deploy(page,zone);await button('End Turn').click()}
   await button('Later').click()
+  if(mode==='Assisted'){
+    await button('Combat Settings').click()
+    await page.getByRole('radio',{name:mode}).check()
+    await button('Save').click()
+  }
   await page.getByRole('article',{name:'Hound 1'}).getByRole('link').click()
   const ap=page.locator('.play-sheet').getByLabel('Action Points',{exact:true})
   await ap.fill('3')
@@ -94,14 +107,26 @@ test('SRD 42 · a paid Defend on a phone uses the rolled trigger and changes the
   await button('Use Bite').click()
   await button('Choose Targets').click()
   await page.getByRole('checkbox',{name:'Hound 2'}).check()
-  await button('Done').click()
+  await button('Confirm').click()
   await expect(button('React · 1')).toHaveCount(0)
   await page.getByLabel('D100 Bite',{exact:true}).fill('37')
   await button('Pay Cost').click()
-  await button('React · 1').click()
   const top=page.locator('dialog[open]').last()
+  if(mode==='Assisted'){
+    const offer=page.getByRole('dialog',{name:'Reactions',exact:true})
+    await expect(offer).toBeVisible()
+    await expect(top.getByRole('spinbutton',{name:'Opposing Final DoS'})).toHaveCount(0)
+    await button('Confirm').click()
+    await expect(offer).toHaveCount(0)
+    await expect(ap).toHaveValue('2')
+    return
+  }
+  await expect(top).toHaveAccessibleName('Reactions')
+  await page.keyboard.press('Escape')
+  await expect(top).toHaveAccessibleName('Reactions')
+  await expect(top.getByRole('button',{name:'Close'})).toHaveCount(0)
   await top.getByRole('button',{name:'Use Block'}).click()
-  await expect(top.getByRole('combobox',{name:'Trigger'})).not.toHaveValue('')
+  await expect(top).toContainText('Responding to')
   await page.getByLabel('D100 Block',{exact:true}).fill('60')
   await button('Pay Cost').click()
   await expect(page.locator('body')).toContainText('Awaiting Reaction')
@@ -113,3 +138,4 @@ test('SRD 42 · a paid Defend on a phone uses the rolled trigger and changes the
   await button('Confirm').click()
   await expect(ap).toHaveValue('2')
 })
+}

@@ -1,6 +1,5 @@
 import {useContext} from 'react'
 import {SharedCombat} from '../shared/context'
-import {Reactions} from './Reactions'
 import {CombatZones} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import { useState } from 'react'
@@ -96,7 +95,6 @@ export function TurnControls({
         )}
         </div>
       </section>
-      {current&&round>1&&<Reactions {...{actors,round,edit,send}}/>}
       {moving && <div className="panel zo-line">
         <div><strong>{step.label}</strong>
           <small>{step.paid?'1 AP paid':'1 AP'}{plan?.prevented?' · Prevented by Immobile':''}</small>

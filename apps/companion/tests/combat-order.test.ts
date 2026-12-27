@@ -442,10 +442,14 @@ test('Delayed N · ordinary Skills hold targets, costs and rolls through release
   assert.equal(due(a, 4, 'start').length, 1)
   applyCommand(room, 'gm', { type: 'release-delay', ...use })
   assert.equal(due(a, 4, 'start').length, 1)
+  assert.throws(()=>applyCommand(room, 'gm', {
+    type: 'combat-resolve', ...use,
+    input: {target:a.id,fdos:15,bindings:{},mode:'table'},
+  }),/declared target/)
   applyCommand(room, 'gm', {
     type: 'combat-resolve',
     ...use,
-    input: { target: a.id, fdos: 15, bindings: {}, mode: 'table' },
+    input: { target: a.id, fdos: 15, bindings: {}, mode: 'apply' },
   })
   assert.equal(due(a, 4, 'start').length, 0)
   assert.equal(a.play.root.ap, 2)
@@ -641,6 +645,7 @@ test('Reaction Skills · Guided movement stays committed through Pass and spends
 test('Action Points · Stamina resumes from the recorded roll and awards AP only once',()=>{
   const a:Participant=participant('Scout'), room=encounter(a)
   room.round=3
+  Object.assign(a,{review:{reactionMode:'Assisted'}})
   room.turn=a.id
   a.position=2
   a.play!.root.ap=0
@@ -745,6 +750,7 @@ test('Guided Pass All checks ownership and never passes a mandatory response',()
 
 test('An optional after-resolution offer closes when the combatant changes',()=>{
   const {a,b,room,bite,offers,command}=reactionEncounter('trigger.on-attack','effect.recover','restriction.if-success','range.any')
+  Object.assign(a,{review:{reactionMode:'Assisted'}})
   applyCommand(room,'gm',bite)
   applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,input:{mode:'apply',fdos:45,target:b.id,bindings:{}}})
   assert.equal(offers()[0]?.stage,'After Resolution')
@@ -848,4 +854,37 @@ test('No Effort honors a remaining Free use at zero AP and still rejects unfunde
   assert.equal(b.play.root.ap,0)
   assert.equal(b.play.root.trackers[0].count,1)
   assert.equal(b.play.root.skillUses?.[0].roll?.choice,'No Effort')
+})
+
+test('SRD 42 · a tracked Skill must have a legal target before payment in every Reaction mode',()=>{
+  for(const mode of ['Manual','Assisted','Guided'] as const){
+    const {a,room,bite,command}=reactionEncounter('trigger.on-attack','opposition.defend','range.self-only')
+    applyCommand(room,'gm',{...command(),action:'reaction-mode',mode})
+    const before=structuredClone(a.play)
+    assert.throws(()=>applyCommand(room,'gm',{...bite,targets:[]}),/target/i)
+    assert.throws(()=>applyCommand(room,'gm',{...bite,targets:['table']}),/target/i)
+    assert.deepEqual(a.play,before)
+  }
+})
+
+test('SRD 42 · multiple Interposes combine pending hits and preserve the original declaration',async()=>{
+  const {interposed}=await import('../src/shared/targets.ts')
+  const {a,b,c,room,bite}=reactionEncounter('trigger.on-attack','opposition.defend','range.self-only')
+  applyCommand(room,'gm',bite)
+  const parent=a.play.root.skillUses![0]
+  const d=participant('Second Guard')
+  const skill=parent.id
+  const guard=(target:string)=>({id:skill,useId:crypto.randomUUID(),triggerId:parent.useId,declared:[target],
+    range:'any' as const,options:[],eventTags:['interposing','defend']})
+  parent.combat!.remaining.push('second','third')
+  parent.combat!.recipientOrder=[b.id,'second','third']
+  c.play.root.skillUses=[{...guard(b.id),declared:[b.id,'second']}]
+  const first=interposed(room.actors,parent,a.id)
+  assert.deepEqual(first.combat!.remaining,[c.id,'third'])
+  d.play.root.skillUses=[guard(a.id)]
+  const redirected=interposed([...room.actors,d],first,a.id)
+  assert.deepEqual(redirected.combat!.remaining,[d.id])
+  assert.deepEqual(redirected.declared,[b.id])
+  assert.equal(redirected.redirects?.length,2)
+  assert.equal(interposed([...room.actors,d],redirected,a.id),redirected)
 })

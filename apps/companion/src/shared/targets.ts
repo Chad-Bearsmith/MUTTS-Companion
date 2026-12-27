@@ -1,6 +1,6 @@
 import { acceptsEvent, eventTags,relevantEvent, reactionTotals, type ReactionLink } from '@mutts/core/library/reactions'
 import type { EnvironmentalZone } from '../library/environment.ts'
-import { targeting, type Trigger, type TargetFacts } from '@mutts/core/library/targeting'
+import { redirectTargets, targeting, type Trigger, type TargetFacts } from '@mutts/core/library/targeting'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { entityPlay,type PaidSkillUse } from '@mutts/core/domain/play'
 import { availableTarget } from '../library/combat-targets.ts'
@@ -51,7 +51,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
           events.push({id:task.id,label:name+' · '+task.label,trigger})
       }
       const move = actor.review?.lastMove
-      if (move?.round === round && move.owner === owner?.id && task?.id!==source+'/move/'+move.revision &&
+      if (move?.round === round && !pendingReaction(actors,source+'/move/'+move.revision,all) && move.owner === owner?.id && task?.id!==source+'/move/'+move.revision &&
           acceptsEvent(skill, self, {source, recipients:[source]}, undefined, ['move','other']))
         events.push({
           id: source + '/move/' + move.revision,
@@ -63,7 +63,9 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
         if(actor.review?.closedEvents?.includes(use.useId))continue
         const current=interposed(actors,use,source)
-        const targets=current.combat?.recipientOrder??use.declared??use.removal?.targets??current.combat?.remaining
+        const targets=current.combat?.recipientOrder??(current.redirects?.length
+          ? [...new Set([...(current.removal?.targets??[]),...(current.removalOutcomes??[]).map(r=>r.target)])]
+          : use.declared??use.removal?.targets??current.combat?.remaining)
         const recipients=targets?.length?targets:[source]
         if(pendingReaction(actors,use.useId,all)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
@@ -113,11 +115,11 @@ export function receipts(actors: Positioned[]) {
   })
 }
 
-export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"useId">, source:string):ReactionLink[] {
+export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"useId">, source:string):(ReactionLink & {useId?:string})[] {
   if(!parent.useId)return []
   return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
     .map(({use,label,source:responder})=>({
-      source,label,keys:use.eventTags??[],pending:!use.result,
+      source,label,useId:use.useId,keys:use.eventTags??[],pending:!use.result,
       results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply').map(r=>({target:use.eventTags?.includes("interposing")?responder:r.id,value:r.link??r.fdos})),
     }))
 }
@@ -163,16 +165,41 @@ export function pendingReaction(actors: Positioned[], id: string, all = receipts
 
 // SRD 42 · Interpose changes pending targets only. An initiator selection
 // replaces every target, but never applies the same effect to the guard twice.
+export function redirectable(parent:PaidSkillUse) {
+  if(parent.result || parent.removal?.delay || parent.combat?.delay)return []
+  const done=new Set([...(parent.combat?.resolved??[]).map(r=>r.id),...(parent.removalOutcomes??[]).map(r=>r.target)])
+  return [...new Set([...(parent.combat?.remaining??[]),...(parent.removal?.targets??[])])].filter(k=>!done.has(k))
+}
+
+export function interposePreview(actors:Positioned[],id:string|undefined,guard:string,opposed:string[]){
+  const origin=id&&receipts(actors).find(r=>r.use.useId===id)
+  if(!origin)return
+  const parent=origin.use
+  if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))return
+  const plan=redirectTargets(origin.source,redirectable(parent),opposed,guard)
+  if(plan.from.length)return plan
+}
+
 export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {
-  if(!parent.useId||!parent.combat)return parent
-  let remaining=parent.combat.remaining
+  if(!parent.useId||parent.result||(!parent.combat&&!parent.removal))return parent
   for(const {use,source:guard} of receipts(actors)){
-    if(use.triggerId!==parent.useId||!use.eventTags?.includes('interposing')||use.combat?.delay)continue
+    const reaction=use.useId
+    if(!reaction||use.triggerId!==parent.useId||!use.eventTags?.includes('interposing')||
+       use.combat?.delay||use.removal?.delay||parent.redirects?.some(r=>r.reaction===reaction))continue
     if(!actors.some(a=>a.id===guard.split('/')[0]&&availableTarget(a,guard.split('/')[1])))continue
-    const all=use.declared?.includes(source)
-    if(!all&&!remaining.some(id=>use.declared?.includes(id)))continue
-    remaining=[...new Set(remaining.map(id=>all||use.declared?.includes(id)?guard:id))]
+    if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))continue
+    const {from,replace}=redirectTargets(source,redirectable(parent),use.declared??[],guard)
+    if(!from.length)continue
+    const unique=(keys:string[])=>[...new Set(keys.map(replace))]
+    const {combat,removal}=parent
+    parent={...parent,redirects:[...parent.redirects??[],{reaction,from,to:guard}]}
+    if(combat)parent.combat={...combat,remaining:unique(combat.remaining),
+      recipientOrder:unique(combat.recipientOrder??[...combat.resolved?.map(r=>r.id)??[],...combat.remaining])}
+    if(removal){
+      const picks=removal.pending?.map(p=>({...p,target:replace(p.target)}))
+      parent.removal={...removal,targets:unique(removal.targets),
+        pending:picks?.filter((p,i)=>picks.findIndex(r=>r.target===p.target&&r.group===p.group)===i)}
+    }
   }
-  if(remaining===parent.combat.remaining)return parent
-  return {...parent,combat:{...parent.combat,remaining,recipientOrder:[...parent.combat.resolved?.map(r=>r.id)??[],...remaining]}}
+  return parent
 }

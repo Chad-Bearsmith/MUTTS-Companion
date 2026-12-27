@@ -110,7 +110,7 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
     if (actor.revision !== row.revision || Boolean(row.current) !== current || row.round !== order.round) {
       const next = {
         ...row,
-        current,
+        current: order.turn ? current : undefined,
         round: order.round,
         revision: row.revision + 1,
         updatedAt: new Date().toISOString(),

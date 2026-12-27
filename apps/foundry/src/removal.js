@@ -121,7 +121,7 @@ export function removalDeclaration(roller, scope, onChange) {
     if (!late)
       for (const [index, effect] of (profile?.effects ?? []).entries()) {
         if (effect?.action !== 'remove') continue
-        if (!targets.length) area.append(el('small', 'Declare any conditions at the table before rolling.'))
+        if (!targets.length && !globalThis.game.combat?.started) area.append(el('small', 'Declare any conditions at the table before rolling.'))
         for (const { doc, target, label } of targets) {
           const options = removalChoices(doc, effect, scope)
           if (!options) {

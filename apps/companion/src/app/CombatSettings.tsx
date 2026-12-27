@@ -30,7 +30,7 @@ export function CombatSettings({ mode, busy, save }: {
             <label key={key} className="mode-choice">
               <input type="radio" name="reaction-mode" aria-label={key} checked={key === (save ? draft : mode)}
                 disabled={!save || busy} onChange={() => select(key)}/>
-              <span><b>{key}</b>{key === 'Assisted' && <small>Default</small>}<span>{reactionModes[key]}</span></span>
+              <span><b>{key}</b>{key === 'Guided' && <small>Default</small>}<span>{reactionModes[key]}</span></span>
             </label>)}
           <div className="mode-note"><b>[Automatic]</b> Reactions are always mandatory.</div>
           {!save && <em>Only the host can change this setting.</em>}

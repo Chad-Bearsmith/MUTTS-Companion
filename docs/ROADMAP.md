@@ -4,6 +4,12 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.194] and Foundry 0.15.221
+
+Tracked Actions and Reactions require legal targets at declaration or deferred release. Guided and Assisted encounters open grouped Reaction decisions automatically. Passes apply per combatant and timing window. The decision closes when no eligible responses remain. Both apps show linked results and reserve manual opposition and support fields for Manual mode and untracked play.
+
+Interpose previews the replacement on the opposing Reaction, preserves completed recipients and keeps the original [Remove] selections. Only unavailable picks fail. Foundry separates GM corrections from Interpose, centers the settings gear and schedules fully specified delayed conditions directly when the clock is unambiguous.
+
 ## Companion [v.193] and Foundry 0.15.220
 
 During tracked Deployment, AP stays at zero and only authorized Deployment choices are available. Regular movement waits for Start of Turn. Companion keeps a pending GM Critical tied to its payment and original participants, preserves valid Free funding for No Effort and records the result of each Remove selection. Foundry checks Automatic Self Only against the acting token, settles reserved Critical costs once and updates paid Move controls after a position change.

@@ -1,5 +1,6 @@
 import {ActionButton} from './ActionButton'
-import {Reactions} from './Reactions'
+import {reactionMode} from '../shared/responses'
+import {interposePreview} from '../shared/targets'
 import {waitingOn,requireResponses,committedResponse} from '../shared/responses'
 import {reactionLinks,checkReactions,interposed} from '../shared/targets'
 import {TargetPicker} from './TargetPicker'
@@ -36,7 +37,7 @@ import type {ResolutionInput,Recipient} from '../library/fdos'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import { SharedCombat } from '../shared/context'
 import { targetLimit, skillUseKey } from '../shared/model'
-import { useContext, useRef, useState } from 'react'
+import { useContext, useRef, useState, useEffect } from 'react'
 import type { Character } from '@mutts/core/domain/character'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
@@ -69,7 +70,7 @@ function recipients(sheet: Character): Recipient[] {
 }
 
 interface Props {
-  reactionEdit?:import('./TurnReview').Edit
+  autoOpen?:boolean; required?:boolean; onExit?:()=>void
   resumeId?:string;eventId?:string;eventTargets?:string[];eventRound?:number
   total:number|null
   inTracker:boolean
@@ -94,7 +95,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   </>
 }
 
-export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,resumeId,eventId,eventTargets,eventRound,reactionEdit }: Props) {
+export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,resumeId,eventId,eventTargets,eventRound,autoOpen,required,onExit }: Props) {
   const [context,setContext]=useState<'ordinary'|'other-target'>('ordinary')
   const [die,setDie]=useState(''),[critical,pickCritical]=useState('')
   const [rollMode,setRollMode]=useState('Ordinary')
@@ -207,14 +208,20 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   // roster for removals while a target picker is open in another tab.
   const targetRows=[...candidates,...(payment!=='deployment'&&removalRule(skill)&&range!=='self'?(shared?.view.zones??zones).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
   const declaredOptions=targetRows.filter(t=>!rules.reasons.get(t.key))
-  const invalidTarget=!deferred && declared.some(id=>!declaredOptions.some(t=>t.key===id))
+  const tracked=!!(inTracker||shared)
+  const requireTrigger=tracked && !!round && round>1 && skill.function==='Reaction' && (plan.automatic||reactionMode(participants)!=='Manual')
+  const preview=!deferred && skill.tags.some(t=>t.reference?.definitionId==='unique.interpose') &&
+    skill.tags.some(t=>['opposition.defend','opposition.oppose'].includes(t.reference?.definitionId??'')) &&
+    interposePreview(participants,triggerId,selfKey,declared)
+  const nameOf=(id:string)=>targetRows.find(t=>t.key===id)?.name??'Unavailable'
+  const invalidTarget=!deferred && ((tracked&&!expertise&&!declared.length)||declared.some(id=>!declaredOptions.some(t=>t.key===id)))
   const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id,pending?.useId)] ?? []
   const choices = !open || !pending ? [] : candidates.filter(row => !shared || remaining.includes(row.key))
     .filter(row => pending?.range === 'self' ? row.key === selfKey : pending?.range !== 'others' || row.key !== selfKey)
   const preferred = option?.kind === 'Bane' ? choices.find(row => row.sheet.id !== character.id) : choices.find(row => row.key === selfKey)
-  const key = (choices.some(c => c.key === recipientKey) || recipientKey === 'table' ? recipientKey : '') || preferred?.key || (pending?.range === 'self' ? selfKey : 'table')
+  const key = (choices.some(c => c.key === recipientKey) || !tracked&&recipientKey === 'table' ? recipientKey : '') || preferred?.key || (pending?.range === 'self' ? selfKey : tracked ? choices[0]?.key??'' : 'table')
   const target = choices.find(row => row.key === key)
-  const table = key === 'table' || (!!shared && !choices.length)
+  const table = !tracked && key === 'table'
   const targetSkills = target ? skillTargets(availableSkills(target.sheet.sheet?.skills ?? [], target.owner), target.owner) : []
   const coreTarget = conditionTargetKind(option?.catalog?.definitionId)
   const automation = option?.automation
@@ -242,9 +249,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     list(false);setOpen(true);setError('')
   }
   function cancel(){
+    if(onExit){onExit();return}
     setOpen(false)
     if(uses.length)list(true)
   }
+  const started=useRef(false)
+  useEffect(()=>{
+    if(autoOpen&&!started.current){started.current=true;start()}
+  })
   function start() {
     void commit(async () => {
       const rows: Character[] = shared ? shared.view.actors : inTracker ? await listCombat() : []
@@ -252,7 +264,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       let hasPending=uses.length>0
       if(!shared){
         setZones(availableZones)
-        const cleaned=settleUnavailable(play,[character,...rows],availableZones)
+        const cleaned=settleUnavailable(play,[character,...rows.filter(r=>r.id!==character.id)],availableZones,character.id)
         if(cleaned!==play){
           await onChange(()=>cleaned,character.revision)
           hasPending=!!entityPlay(cleaned,owner?.id).skillUses?.some(u=>u.id===skill.id&&!u.result)
@@ -281,11 +293,12 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       if(deploying && review!=='deployment')throw new Error('Wait until Deployment ends.')
       if(blocked||status.expended)throw new Error(notice)
       if(triggerId&&!shared&&inTracker&&!reactionEvents(await listCombat(),round,skill,selfKey).some(e=>e.id===triggerId))throw new Error('This trigger has changed.')
-      if(triggerId&&!trigger)throw new Error('Review the trigger event.')
+      if(requireTrigger&&!triggerId||triggerId&&!trigger)throw new Error('Review the trigger event.')
       if(invalidTarget)throw new Error('A target left combat. Review the targets again.')
       const useId=crypto.randomUUID()
+      if(interpose&&!preview)throw new Error('Review Interpose.')
       const chosen=deferred?[]:range==='self'?[selfKey]:declared
-      const issue=!deferred&&(inTracker||shared||chosen.length)&&rules.problem(chosen)
+      const issue=!deferred&&(inTracker||shared||chosen.length)&&rules.problem(chosen,tracked&&!expertise)
       if(triggerId&&!deferred&&!chosen.length)throw new Error('Choose a trigger participant.')
       if(issue)throw new Error(issue)
       const timing=delayed?{when:mandatory||when,deferred}:undefined
@@ -371,7 +384,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     if(!pending||!delayInfo)return
     const targets=range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
     void commit(async()=>{
-      const issue=delayInfo.deferred&&rules.problem(targets)
+      const issue=delayInfo.deferred&&rules.problem(targets,tracked)
       if(issue)throw new Error(issue)
       const next=releaseDelayed(pending,selfKey,targets,candidates,round)
       if(shared)await shared.send({type:'release-delay',id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
@@ -383,7 +396,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const button = (label: string, action: () => void, primary = false, disabled = false) =>
     <button type="button" className={primary ? 'primary-button' : 'secondary-button'} disabled={busy || disabled} onClick={action}>{label}</button>
   return <>
-    {resumeId?<ActionButton icon="Popout" label={'Resolve '+printed.name} onClick={start} disabled={busy}/>:review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
+    {autoOpen?null:resumeId?<ActionButton icon="Popout" label={'Resolve '+printed.name} onClick={start} disabled={busy}/>:review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
       aria-label={label} title={label} disabled={busy||(deploying||status.expended)&&!uses.length} onClick={start} aria-haspopup="dialog">
       <SheetIcon name={status.expended?'Expended':status.depleted?'Depleted':status.locked?'Cooldown':'Die'}/>
       {status.locked&&!status.depleted&&!status.expended&&status.ready}
@@ -394,23 +407,30 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       busy={busy} choose={choose} close={()=>list(false)}/>}
     {!open && error && <p role="alert">{error}</p>}
     {open && <SheetDialog title={skill.name} caption={(owner?.name??character.name)+' · '+(pending?[pending.round && 'Round '+pending.round,'Use '+(pending.sequence??1)].filter(Boolean).join(' · '):skill.function+' Skill')}
-      onClose={()=>setOpen(false)} busy={busy}>
+      onClose={()=>{setOpen(false);onExit?.()}} required={required} busy={busy}>
     <section className="sheet-fields skill-use" aria-label={'Use ' + skill.name}>
     {pending && <div className="paid-receipt"><strong>✓ {pending.paymentReceipt??'Cost Paid'}</strong>
       <small>{[pending.rollMode,pending.combat?.total!=null?'Skill Total '+pending.combat.total:'',pending.combat?.damage].filter(Boolean).join(' · ')}</small></div>}
     {pending?.roll&&<div className="roll-receipt"><div className="roll-pair"><b>D100 {pending.roll.raw}{pending.roll.raw!==pending.roll.die?' → '+pending.roll.die:''}</b><b>{Math.abs(pending.roll.degrees)} {pending.roll.degrees<0?'DoF':'DoS'}</b></div>
       {pending.roll.choice&&<small>{pending.roll.choice}</small>}{pending.roll.receipt&&<small className="good">✓ {pending.roll.receipt}</small>}</div>}
-    {pending?.useId&&round&&round>1&&pending.roll&&open&&<Reactions trigger={pending.useId} actors={participants.map(a=>({initiative:0,tie:0,surprise:false,...a}))} round={round} edit={reactionEdit}/>}
-    {waiting?(response&&!links.some(l=>l.pending)?<div role="status">Awaiting Reaction · {response.actor.name}</div>:null):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
-      {delayInfo.deferred&&range!=='self'&&<TargetPicker caption={skill.name} rows={candidates} rules={rules} busy={busy}
+    {pending?.redirects?.map(r=>{
+      const guard=links.find(l=>l.useId===r.reaction)
+      const outcome=guard?.results.find(row=>row.target===r.to)
+      return <div key={r.reaction} className="reaction-hold redirected">
+        <b>{nameOf(r.to)} · Interposed for {r.from.map(nameOf).join(', ')}</b>
+        {guard&&<small>{guard.label.slice(guard.label.indexOf(' · ')+3)}{outcome&&!guard.pending?' · '+outcome.value+' FDoS':''}</small>}
+      </div>
+    })}
+    {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+      {delayInfo.deferred&&range!=='self'&&<TargetPicker table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Resolve Delay',release,true)}</div>:pending?.removal ? <RemoveEffect round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+      {button('Resolve Delay',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.removal ? <RemoveEffect manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
       {pending.range === 'self' && (!shared || remaining.length > 0) ? <dl className="skill-use-terms"><div><dt>Recipient</dt><dd>{target?.name} · Self</dd></div></dl> :
         <label>Recipient<select value={key} onChange={e => { setRecipient(e.target.value); setBinding('') }}>
-          {choices.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}<option value="table">At the Table</option></select></label>}
+          {choices.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}{!tracked&&<option value="table">At the Table</option>}</select></label>}
       {!table && targetKind && (bound ? <dl className="skill-use-terms"><div><dt>Affected Skills</dt><dd>{selected?.affected.join(' & ') || selected?.label}</dd></div></dl> :
         <label>Affected Skill{targetKind !== 'skill' && ' or Tag'}<select value={binding} onChange={e => setBinding(e.target.value)}>
           <option value="">Choose…</option>{targets.map(t => <option key={t.id} value={t.id}>{t.label} · {t.detail}</option>)}</select></label>)}
@@ -462,20 +482,23 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
         {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
       </>}
-      {(events.length>0||triggerId)&&<label>Trigger<select disabled={!!eventId} value={triggerId} onChange={e=>{
+      {eventId ? <small>Responding to <b>{events.find(e=>e.id===triggerId)?.label}</b></small> :
+        (events.length>0||requireTrigger||!!triggerId)&&<label>Trigger<select value={triggerId} onChange={e=>{
         replaceTarget(false);triggerChoice(e.target.value);setPicks([]);setDeclared(range==='self'?[selfKey]:[])
-      }}><option value="">At the Table</option>
+      }}><option value="">{requireTrigger?'Choose a trigger':'Manual Trigger'}</option>
         {triggerId&&!trigger&&<option value={triggerId} disabled>Unavailable</option>}
         {events.map(e=><option key={e.id} value={e.id}>{e.label}</option>)}
       </select></label>}
-      {trigger&&skill.tags.some(t=>t.reference?.definitionId==='unique.interpose')&&
-        <div className="zo-line"><input aria-label="Interpose" type="checkbox" checked={interpose} onChange={e=>replaceTarget(e.target.checked)}/>
-          <span>{declared.includes(trigger.source)?'Interpose · Replace All Targets':'Interpose · Replace Selected Targets'}</span></div>}
-      {rules.manualTrigger&&range!=='self'&&<small>Choose the trigger participants or handle this Reaction at the table.</small>}
       {!deferred && <div className="target-step">
         {range==='self'?<div className="roll-pair"><b>Targets</b><small>{owner?.name??character.name}</small></div>:
-          <TargetPicker caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}
-            change={ids=>{setPicks(picks.filter(p=>ids.includes(p.target)));setDeclared(ids)}}/>}
+          <TargetPicker table={!tracked} caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}
+            change={ids=>{setPicks(picks.filter(p=>ids.includes(p.target)));replaceTarget(false);setDeclared(ids)}}/>}
+      </div>}
+      {preview&&<div className="interpose-option">
+        <div><input aria-label="Interpose" type="checkbox" checked={interpose} onChange={e=>replaceTarget(e.target.checked)}/>
+        <b>{preview.all?'Interpose for All Targets':'Interpose'}</b></div>
+        {interpose&&<div className="reaction-hold">{preview.from.map(nameOf).join(', ')} → {owner?.name??character.name}
+          {preview.from.length>1&&<small>Apply once to {owner?.name??character.name}.</small>}</div>}
       </div>}
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
@@ -499,10 +522,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       {!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
-      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{button('Cancel', cancel)}</div>
+      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||requireTrigger&&!trigger||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{!required&&button('Cancel', cancel)}</div>
       </div>}
     </>}
-    {fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}
+    {!required && fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}
     {error && <p role="alert">{error}</p>}
   </section></SheetDialog>}
   </>

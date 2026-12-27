@@ -261,7 +261,6 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         'restriction.if-recipient-x':'Check that the specified condition was applied to the chosen target.',
         'restriction.if-initial-success':'Check the initial success of the trigger roll.',
         'restriction.if-initial-failure':'Check the initial failure of the trigger roll.',
-        'unique.interpose':'On the original card, replace the chosen target or all targets if opposing the initiator.',
       }
       for(const tag of combined(value).tags)if(notes[tagId(tag)])guidance.append(el('p',notes[tagId(tag)]))
     }
@@ -299,7 +298,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     renderRestrictions(value,status)
     const issue=declarationIssue(value,status)
     issueText.textContent=issue??'';issueText.hidden=!issue
-    submit.disabled=rolling || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
+    submit.disabled=rolling || declarations.missing() || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
     totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
   }
   form.oninput=preview
@@ -443,13 +442,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   form.onsubmit=async event=>{
     event.preventDefault()
     if(submit.disabled || rolling || !form.reportValidity())return
-    rolling=true;submit.disabled=true
+    rolling=true;submit.disabled=true;dialog.dataset.committing='true'
     const fields=[...form.children].filter(node=>node.tagName!=='FOOTER' && !node.inert)
     for(const field of fields)field.inert=true
     try {await rollReviewed()}
     catch(error){globalThis.ui.notifications.error(error.message)}
     finally {
-      rolling=false
+      rolling=false;delete dialog.dataset.committing
       for(const field of fields)field.inert=false
       if(dialog.open)preview()
     }
@@ -460,9 +459,21 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     return declarations.ready.then(async()=>{
       if(declarations.triggerId()!==initialTrigger)throw new Error('Review the trigger event.')
       preview()
-      if(submit.disabled||!form.checkValidity()){showDialog(dialog);return}
+      if(submit.disabled||!form.checkValidity()){
+        dialog.querySelector('.heading button')?.remove()
+        dialog.querySelector('footer.actions button:not(.primary)')?.remove()
+        dialog.addEventListener('cancel',event=>event.preventDefault())
+        return showDialog(dialog)
+      }
       await rollReviewed()
     })
   }
-  showDialog(dialog)
+  if(initialEntry && ['Action','Reaction'].includes(initialEntry.function)){
+    const hooks=globalThis.Hooks
+    const listener=hooks?.on?.('targetToken',user=>{
+      if(user===globalThis.game.user && !rolling && dialog.open)preview()
+    })
+    if(listener!=null)dialog.addEventListener('close',()=>hooks.off('targetToken',listener),{once:true})
+  }
+  return showDialog(dialog)
 }

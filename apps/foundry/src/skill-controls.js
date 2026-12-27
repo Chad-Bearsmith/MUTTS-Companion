@@ -2,7 +2,6 @@ import {skillAvailability} from '@mutts/core/library/skill-availability'
 import {el,button,sheetDialog,showDialog} from './controls.js'
 import {matchesTableEvent,tableFields,defaultTableEvent} from '@mutts/core/library/reactions'
 import {choose,field} from './controls.js'
-import {responseShortcut} from './responses.js'
 import {icon} from './icons.js'
 import {openCardPrompt} from './card-prompt.js'
 import {rollExpired,outstanding} from './roll-status.js'
@@ -149,7 +148,7 @@ export function bindSkills(root,roller,cards,editable){
   if(editable&&reactions.length){
     const heading=root.querySelector('[data-panel="Combat"] .heading')
     const tracked=globalThis.game.combat?.started&&globalThis.game.settings?.get?.('mutts','reactionMode')!=='Manual'
-    if(heading)heading.append(tracked?responseShortcut(roller):button('Declare Trigger',()=>tableTrigger(root,reactions)))
+    if(heading&&!tracked)heading.append(button('Declare Trigger',()=>tableTrigger(root,reactions)))
   }
   for(const node of root.querySelectorAll('[data-skill-action]')){
     const card=cards.find(c=>c.portableId===node.dataset.skillAction)

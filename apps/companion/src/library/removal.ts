@@ -47,7 +47,7 @@ export function reduceSources(effects: Effect[], key: string, amount: number, pr
   })
 }
 
-export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string, group?:string, fdos?:number) {
+export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string, group?:string, fdos?:number, unavailable=false) {
   const rule = use.removal
   if (!rule || use.result) throw new Error('This Remove use has already been resolved.')
   if(rule.delay) throw new Error('Resolve the delay first.')
@@ -58,8 +58,8 @@ export function removalReceipt(use: PaidSkillUse, target: string, handled: boole
   const next = { ...use }
   // SRD 42 · If Success/Failure. A failed reduction and a successful
   // reduction of zero have identical magnitudes but different triggers.
-  if (!handled && target && group && fdos !== undefined) {
-    const failed = fdos < 0 || !!(use.roll?.choice && use.roll.degrees < 0)
+  if (!handled && target && group && (unavailable||fdos !== undefined)) {
+    const failed = unavailable || (fdos??0) < 0 || !!(use.roll?.choice && use.roll.degrees < 0)
     const keys = (use.eventTags ?? []).filter(k => k.startsWith('remove'))
     next.removalOutcomes = [...use.removalOutcomes ?? [], {target, group, failed, keys}]
   }

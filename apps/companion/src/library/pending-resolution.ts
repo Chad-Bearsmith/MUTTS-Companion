@@ -1,3 +1,4 @@
+import {interposed} from '../shared/targets.ts'
 import {availableTarget} from './combat-targets.ts'
 import type { Character } from '@mutts/core/domain/character'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
@@ -8,12 +9,12 @@ import { removalReceipt } from './removal.ts'
 import { replaceUse } from './skill-use.ts'
 
 // Resolve only missing declarations, never substitute another target or spend a second payment.
-export function settleUnavailable(play: PlayState, actors: Character[], zones: EnvironmentalZone[]) {
+export function settleUnavailable(play: PlayState, actors: Character[], zones: EnvironmentalZone[], actorId?:string) {
   let next = play
   for (const { id, state } of [{ id: undefined, state: play.root }, ...play.independent]) {
     for (const original of state.skillUses ?? []) {
       if (original.result || original.removal?.delay?.deferred) continue
-      let use: PaidSkillUse = original
+      let use: PaidSkillUse = actorId ? interposed(actors,original,actorId+(id?'/'+id:'')) : original
       const rule = use.removal
       // Legacy declarations stored only the target, with no locked group list.
       if (rule && !rule.pending && !rule.delay) {
@@ -26,11 +27,12 @@ export function settleUnavailable(play: PlayState, actors: Character[], zones: E
         for (const pick of rule.pending) {
           const row = removalTarget(pick.target, rule, actors, zones)
           if (row?.groups.some((g) => g.key === pick.group)) continue
-          const line = (row?.name ?? 'Left Encounter') + ' · ' + pick.name + ' · No Longer Available'
+          const redirected=use.redirects?.some(r=>r.to===pick.target)
+          const line = (row?.name ?? 'Left Encounter') + ' · ' + pick.name + (redirected?' · Failed · Missing condition':' · No Longer Available')
           if (use.removal?.delay) {
             const pending = use.removal.pending!.filter((p) => p !== pick)
             use = { ...use, removal: { ...use.removal, pending, history: [...use.removal.history, line] } }
-          } else use = removalReceipt(use, pick.target, false, line, pick.group)
+          } else use = removalReceipt(use, pick.target, false, line, pick.group, undefined,redirected)
         }
       }
       if (use.combat) {

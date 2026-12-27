@@ -63,7 +63,7 @@ test('A sighted player without sheet access requests a GM review; the GM can dra
   }
   await player.getByRole('button',{name:'Add',exact:true}).click()
   await player.getByRole('checkbox',{name:'Sentry'}).check()
-  await player.getByRole('button',{name:'Apply Selection'}).click()
+  await player.getByRole('button',{name:'Confirm'}).click()
   assert.equal(await player.getByText('Secret GM Sheet Name').count(),0)
   await player.getByRole('button',{name:'Open Resolution'}).click()
   const playerPrompt=player.getByRole('dialog',{name:'Strike'})
