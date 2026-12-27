@@ -29,7 +29,9 @@ function options(doc,activeOnly=true){
 }
 
 function signature({flaw,tag,n}){
-  return JSON.stringify([flaw.id,tag.id,tagId(tag),tagVariableValue(tag,'X'),tag.nestedTag?.category,n,flaw.bane?.id,...(tag.whenTarget?[tag.whenTarget.kind,tag.whenTarget.id]:[])])
+  return JSON.stringify([flaw.id,tag.id,tagId(tag),tag.whenTarget?.id??tagVariableValue(tag,'X'),tag.nestedTag?.category,n,
+    flaw.bane?.id,flaw.bane?.reference?.definitionId,flaw.bane && tagDisplayName(flaw.bane),
+    ...(tag.whenTarget?[tag.whenTarget.kind,tag.whenTarget.id]:[])])
 }
 
 export async function snapshotUses(doc,roll){

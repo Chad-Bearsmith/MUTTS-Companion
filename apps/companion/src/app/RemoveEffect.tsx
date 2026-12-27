@@ -76,7 +76,7 @@ export function RemoveEffect({
         const selected = delay.deferred ? targets : rule.targets
         const issue=delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
-        const next = releaseRemoval({...use,eventRound:round,...(delay?.deferred&&{declared:selected})}, self, selected, picks, actors, zones)
+        const next = releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones)
         if (shared)
           await shared.send({
             type: 'release-removal',

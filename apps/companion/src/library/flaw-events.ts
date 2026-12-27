@@ -25,13 +25,15 @@ export function flawOptions(sheet:CharacterSheet, state:EntityPlay, owner?:strin
 }
 
 type Option = ReturnType<typeof flawOptions>[number]
-function signature({flaw,tag,trigger}:Option) {
+function signature({flaw,tag,trigger}:Option,legacy=false) {
   const bane=flaw.bane
-  return JSON.stringify([flaw.id,tag.id,trigger,tag.whenTarget?.kind,tag.whenTarget?.id,
+  return JSON.stringify([flaw.id,tag.id,!legacy && tag.whenTarget?.id?[tag.reference?.definitionId,tagVariableValue(tag,'N')]:trigger,tag.whenTarget?.kind,tag.whenTarget?.id,
     bane?.id,bane?.reference?.definitionId,bane && tagDisplayName(bane)])
 }
 export function currentEvent(row:Option,event:FlawEvent) {
-  return event.tag===row.tag.id && event.trigger===row.trigger && event.signature===signature(row)
+  return event.tag===row.tag.id && (event.signature===signature(row) ||
+    // Older events include the printed trigger even when the Skill ID is known.
+    (event.trigger===row.trigger && event.signature===signature(row,true)))
 }
 function queue(state:EntityPlay, row:Option, source:string, waitFor?:string):EntityPlay {
   const event:FlawEvent={id:crypto.randomUUID(),tag:row.tag.id,signature:signature(row),trigger:row.trigger,source,...(waitFor && {waitFor,outcome:row.rule.endsWith('-failure')?'failure' as const:'success' as const})}

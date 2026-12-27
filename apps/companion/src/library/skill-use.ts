@@ -27,13 +27,16 @@ export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
 // A table declaration has no recipient sheet to change. Record the final ruling once.
 export function resolveTable(state:EntityPlay,useId:string,ruling:'Success'|'Failure'|'Mixed'){
   const use=state.skillUses?.find(u=>u.useId===useId)
-  if(!use?.table || use.round || use.result || use.declared || use.triggerId || use.range==='self' ||
-    use.combat?.resolved?.length || use.combat?.delay || use.removal?.delay ||
+  if(!use?.table || use.round || use.result || use.eventRound!==undefined ||
+    (use.declared && (use.declared.length || !use.removal)) || use.triggerId || use.range==='self' ||
+    use.removal?.pending?.length || use.removal?.history.length || use.removalOutcomes?.length ||
+    use.combat?.history.length || use.combat?.scheduled?.length || use.combat?.resolved?.length || use.combat?.delay || use.removal?.delay ||
     use.combat?.remaining.length || use.removal?.targets.length ||
     !['Success','Failure',...(use.table==='multiple'?['Mixed']:[])].includes(ruling))
     throw new Error('Review the pending table roll.')
   const next:PaidSkillUse={...use,options:[],result:{title:'Resolved at the Table',detail:ruling}}
   delete next.table
+  delete next.declared
   delete next.removal
   return replaceUse(finishFlaws(state,next,ruling),next)
 }
@@ -95,7 +98,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if (status.locked) throw new Error('This Skill is on Cooldown until Round ' + status.ready + '.')
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const delays:NonNullable<CombatDeclaration['delays']>=[]
-  const options = skillEffectOptions(skill,round&&combat?delays:undefined)
+  const options = skillEffectOptions(skill,combat?delays:undefined)
   if(combat&&delays.length)combat={...combat,delays}
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
   if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
@@ -131,11 +134,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if(!round && roll && useId && declared?.length===0 && (combat || removal) &&
     !combat?.remaining.length && !removal?.targets.length && use.range!=='self'){
     const outputs=options.length+Number(!!removal)+Number(!!combat?.damage)+Number(!!combat?.movement)+
-      Number(!!combat?.recovery)+Number(keys.some(k=>['support','oppose','defend'].includes(k)))+
-      skill.tags.filter(t=>t.reference?.definitionId.endsWith('.delayed-n-x')).length
+      Number(!!combat?.recovery)+Number(keys.some(k=>['support','oppose','defend'].includes(k)))
     if(outputs){
       delete use.result
-      const multiple=linked(skill).some(({id,tag})=>id==='unique.multitarget-n'||id==='unique.explosive-n'||
+      const multiple=linked(skill).some(({id,tag})=>id==='restriction.automatic'||id==='unique.multitarget-n'||id==='unique.explosive-n'||
         id==='unique.multiremoval'||(id==='unique.n-targets' && Number(tagVariableValue(tag,'N'))>1))
       use.table=outputs>1 || multiple?'multiple':'single'
     }

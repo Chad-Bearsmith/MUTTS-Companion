@@ -22,7 +22,7 @@ import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect, EntityPlay, SkillTracker } from '@mutts/core/domain/play'
 import { conditionCatalogKey, conditionPin, coreConditions } from '../library/core'
 import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
-import { conditionTargetKind } from '@mutts/core/library/automatic-play'
+import { bindFortune, fortuneTargets, conditionTargetKind } from '@mutts/core/library/automatic-play'
 import type { skillTargets } from '@mutts/core/library/automatic-play'
 import { applyIncomingModifiers, conditionId, isEffectActive } from '@mutts/core/library/skill-totals'
 import { Check } from './Check'
@@ -478,6 +478,16 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
     <header className="condition-head"><h2 id={list.headingId}>{list.title}</h2>
       {canAdd && !adding && <button type="button" ref={trigger} className="secondary-button"
         onClick={() => setAdding(true)}><span aria-hidden="true">+ </span>Apply {kind}</button>}</header>
+    {state.effects.filter(e=>e.kind===kind && e.needsTarget && list.contains(e)).map(e=>
+      <label key={e.id}>{effectDisplayName(e)} · {e.source}
+        <select value="" onChange={event=>{
+          const id=event.target.value
+          if(id)update(e.id,source=>bindFortune(source,targets,id))
+        }}>
+          <option value="">Choose a Skill or Tag…</option>
+          {fortuneTargets(e,targets).map(t=><option key={t.id} value={t.id}>{t.label} · {t.category??t.detail}</option>)}
+        </select>
+      </label>)}
     {canAdd && adding && <SheetDialog caption={recipient} emblem={kind} title={'Apply '+kind} onClose={closePrompt}><AddConditionPrompt effects={state.effects} onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
       bindings={bindings} sources={sources} kind={kind} onAdd={effect => {
         edit(current => {

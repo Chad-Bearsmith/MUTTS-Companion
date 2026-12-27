@@ -211,3 +211,105 @@ test('Delayed Boons check On Boon at resolution including zero and schedule only
     assert.equal(op.acknowledge(paid).root.skillUses![0].combat?.scheduled?.length??0,fdos>0?1:0)
   }
 })
+
+import {declareRemoval,releaseRemoval} from '../src/library/removal-declaration.ts'
+import {bindFortune,skillTargets} from '@mutts/core/library/automatic-play'
+import {refreshSheetRules} from '@mutts/core/library/official-rules'
+import {tagDisplayName} from '@mutts/core/domain/bound-name'
+import {evaluateRoll} from '../src/library/rolls.ts'
+
+test('Delayed Remove at the table restores empty v202 declarations and keeps the payment',()=>{
+  const cleanse={...skill,tags:[tag('effect.remove-bane'),tag('restriction.delayed-n',{N:'1'}),tag('range.any')]}
+  const sheet={...emptySheet(),skills:[cleanse]}
+  const play=resolveCorePlay(emptyPlay(),sheet)
+  play.root.ap=2
+  const timing={when:'1 turn',deferred:true}
+  const removal=declareRemoval(cleanse,[],[],timing,1,[],[])
+  const p=prepareCombatUse(cleanse,{tags:[],omit:[]},'',60,[],[],timing,1)
+  const uid=id(),paid=paySkill(play,p.skill,undefined,'ap','parent',p.combat,removal,uid,undefined,'Ordinary',
+    {sheet,entry:{mode:'Ordinary',raw:41},base:60,ignored:[]},[])
+  assert.throws(()=>resolveTable(paid.root,uid,'Success'))
+  const pending=releaseRemoval({...paid.root.skillUses![0],declared:[]},'me',[],[],[],[])
+  assert.equal(pending.declared,undefined)
+  for(const use of [pending,{...pending,declared:[]}]){
+    paid.root.skillUses=[use]
+    const saved=JSON.parse(JSON.stringify(paid))
+    assert.ok(isPlayState(saved,sheet))
+    for(const ruling of ['Failure','Success'] as const){
+      const done=resolveTable(saved.root,uid,ruling)
+      assert.equal(done.ap,1)
+      assert.ok(isPlayState({...paid,root:done},sheet))
+      assert.throws(()=>resolveTable(done,uid,ruling))
+    }
+  }
+  paid.root.skillUses=[{...pending,declared:[id()]}]
+  assert.equal(isPlayState(paid,sheet),false)
+  assert.throws(()=>resolveTable(paid.root,uid,'Failure'))
+})
+
+test('When follows a renamed Skill ID without renaming the Damage binding',()=>{
+  const same={...skill,id:id(),name:'Fire'}
+  const choices=whenChoices([same],true)
+  const flaws=['Skill','Damage'].map(kind=>{
+    const f=flaw('when-x','Fire')
+    return {...f,tags:[selectWhen(f.tags[0],'Fire · '+kind,choices)]}
+  })
+  const sheet={...emptySheet(),skills:[{...same,name:'Flame'}],flaws}
+  refreshSheetRules(sheet)
+  assert.deepEqual(flaws.map(f=>tagDisplayName(f.tags[0])),['5 When Flame','5 When Fire'])
+  assert.deepEqual(itemWarnings(flaws[0],sheet.skills),[])
+  assert.equal(tagDisplayName(copyEntries([...sheet.skills,...flaws],id).flaws[0].tags[0]),'5 When Flame')
+})
+
+test('Legacy Fortune and Misfortune wait for an unambiguous Skill or Tag binding',()=>{
+  const same={...skill,id:id(),name:'Fire',tags:[tag('effect.attack'),slash]}
+  const sheet={...emptySheet(),skills:[same,skill]}
+  const targets=skillTargets(sheet.skills)
+  for(const boon of [true,false]){
+    const play=emptyPlay()
+    play.root.effects=[{id:id(),name:boon?'Fortune X':'Misfortune X',kind:boon?'Boon':'Bane',active:true,
+      variable:'Fire',source:'Spell',current:1,baseline:null,static:false,
+      catalog:{...conditionPin,definitionId:boon?'condition.boon.fortune-x':'condition.bane.misfortune-x'}}]
+    const state=resolveCorePlay(play,sheet).root
+    assert.equal(state.effects[0].needsTarget,true)
+    assert.ok(isPlayState({...play,root:state},sheet))
+    for(const s of sheet.skills)assert.equal(evaluateRoll({raw:51,mode:'Ordinary'},60,state,s).mode,'Ordinary')
+    for(const [chosen,other,target] of [[same,skill,'skill:'+same.id],[skill,same,effectTagTarget(fire)]] as const){
+      const fixed=bindFortune(state.effects[0],targets,target)
+      const reloaded=resolveCorePlay({...play,root:{...state,effects:[fixed]}},sheet)
+      assert.ok(isPlayState(reloaded,sheet))
+      assert.equal(evaluateRoll({raw:51,mode:'Ordinary'},60,reloaded.root,chosen).mode,boon?'Advantage':'Disadvantage')
+      assert.equal(evaluateRoll({raw:51,mode:'Ordinary'},60,reloaded.root,other).mode,'Ordinary')
+      assert.throws(()=>bindFortune(fixed,targets,target))
+    }
+  }
+})
+
+test('Untracked Delayed N X keeps the effect and checks incoming Flaws without applying it early',()=>{
+  for(const boon of [true,false]){
+    const name=boon?'Regenerate':'Blind',prefix=boon?'boon.':'bane.'
+    const delayed={...tag(prefix+'delayed-n-x',{N:'1',X:name}),nestedTag:tag(prefix+name.toLowerCase())}
+    const echo={...skill,tags:[tag(boon?'effect.bolster':'effect.attack'),delayed,...(boon?[]:[slash])]}
+    const sheet={...emptySheet(),skills:[echo],flaws:[flaw(boon?'on-boon':'on-bane')]}
+    const play=resolveCorePlay(emptyPlay(),sheet)
+    play.root.ap=2
+    const target=id(),recipient={key:target,name:'A',sheet:{sheet,play,id:target,name:'A',revision:1,createdAt:'',updatedAt:''}}
+    const p=prepareCombatUse(echo,{tags:[],omit:[]},boon?'':slash.id,60,[target])
+    const paid=paySkill(play,p.skill,undefined,'ap','parent',p.combat,undefined,id(),undefined,'Ordinary',
+      {sheet,entry:{mode:'Ordinary',raw:41},base:60,ignored:[]},[target])
+    const use=paid.root.skillUses![0]
+    assert.equal(use.options.length,1)
+    assert.equal(use.combat?.delays?.[0].turns,1)
+    assert.ok(isPlayState(paid,sheet))
+    for(const fdos of [-1,0,5]){
+      const op=resolveUse(use,recipient,'self',{target,mode:'apply',fdos,bindings:{}})
+      const after=op.apply?.(play)??play
+      assert.equal(after.root.flawEvents?.length??0,fdos>=0?1:0)
+      assert.equal(after.root.effects.length,play.root.effects.length)
+      assert.equal(after.root.damage,boon?0:Math.max(0,fdos))
+      const done=op.acknowledge(paid).root.skillUses![0]
+      assert.equal(done.combat?.scheduled?.length??0,0)
+      assert.equal(JSON.stringify(done).includes('Apply manually after'),fdos>0)
+    }
+  }
+})

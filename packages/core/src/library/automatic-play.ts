@@ -50,6 +50,24 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
   return [...targets, ...tags.values()]
 }
 
+// Legacy Fortune and Misfortune effects only recorded X as text. Never spend a
+// use for an ambiguous name until the owner has selected its intended identity.
+export function fortuneTargets(effect:Effect,targets:readonly SkillTarget[]) {
+  const id=effect.catalog?.definitionId
+  if((id!=='condition.boon.fortune-x' && id!=='condition.bane.misfortune-x') || !effect.variable)return []
+  const name=bareName(effect.variable).toLowerCase()
+  return targets.filter(t=>t.label.toLowerCase()===name)
+}
+
+export function bindFortune(effect:Effect,targets:readonly SkillTarget[],id:string):Effect {
+  const matches=fortuneTargets(effect,targets)
+  const match=matches.find(t=>t.id===id)
+  if(!match || effect.target || matches.length<2)throw new Error('Review the current Fortune or Misfortune target.')
+  const next={...effect,target:match.id,variable:match.label}
+  delete next.needsTarget
+  return next
+}
+
 export function resolveSkillTarget(binding: string, targets: readonly SkillTarget[], definitionId?: string) {
   const name = bareName(binding).toLowerCase()
   // A Boost/Hinder bound to [Universal] identifies the Function, even on older
@@ -214,7 +232,23 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         ...(kind === 'Boon' && (ids.has('unique.stackable') || coreId(pack, tag) === 'boon.cumulative-x') && { stackable: true }),
       })
     }
-    const next = { ...state, effects, trackers: automaticCounters(skills, state.trackers, pack) }
+    const reviewed=effects.map(effect=>{
+      if(!effect.target){
+        const matches=fortuneTargets(effect,targets)
+        if(matches.length>1){
+          const old=effect.automatic && previous.get(effect.id)
+          if(old && old.variable===effect.variable && old.target && matches.some(t=>t.id===old.target)){
+            return {...effect,target:old.target}
+          }
+          return {...effect,needsTarget:true as const}
+        }
+      }
+      if(!effect.needsTarget)return effect
+      const next={...effect}
+      delete next.needsTarget
+      return next
+    })
+    const next = { ...state, effects:reviewed, trackers: automaticCounters(skills, state.trackers, pack) }
     return resolveConditions ? resolveConditions(next, [...passiveSkills, ...appliedFlaws], previous, owner) : next
   }
 

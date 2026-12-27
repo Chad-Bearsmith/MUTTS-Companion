@@ -12,7 +12,7 @@ function isPlayEntryId(id: unknown, automatic: unknown) {
 
 export function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
-    'catalog', 'target', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
+    'catalog', 'target', 'needsTarget', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
     if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
@@ -28,6 +28,7 @@ export function isEffect(value: unknown): value is Effect {
     (value.startingMagnitude === undefined || (value.automation !== undefined && isNumberEntry(value.startingMagnitude) && value.startingMagnitude !== null)) &&
     (value.ruleText === undefined || (value.catalog !== undefined && isNamed(value.ruleText))) &&
     (value.target === undefined || isNamed(value.target)) &&
+    (value.needsTarget === undefined || value.needsTarget === true) &&
     (value.variable === undefined || typeof value.variable === 'string') &&
     (value.manualModifier === undefined || typeof value.manualModifier === 'boolean') &&
     (value.keepAfterScene === undefined || typeof value.keepAfterScene === 'boolean') &&
@@ -135,7 +136,11 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       !['self', 'others', 'any'].some(range => range === value.range)) return false
   if (value.table!==undefined && (value.table!=='single' && value.table!=='multiple' ||
       value.round!==undefined || !value.useId || !value.roll || !!value.result ||
-      value.range==='self' || value.triggerId!==undefined || value.declared!==undefined ||
+      value.range==='self' || value.triggerId!==undefined || value.eventRound!==undefined ||
+      // Companion 202 stored [] when releasing a deferred Remove without recipients.
+      (value.declared!==undefined && (value.declared.length || !value.removal || value.removal.delay || value.combat?.delay)) ||
+      value.removal?.pending?.length || value.removal?.history.length || value.removalOutcomes?.length ||
+      value.combat?.history.length || value.combat?.scheduled?.length ||
       (!value.combat && !value.removal) || value.combat?.remaining.length ||
       value.combat?.resolved?.length || value.removal?.targets.length)) return false
   const result = value.result

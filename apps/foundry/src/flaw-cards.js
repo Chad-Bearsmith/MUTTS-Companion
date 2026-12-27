@@ -126,7 +126,10 @@ function renderCard(message,element){
     for(const entry of payload.entries){
       const receipt=receiptInfo(doc,entry.key)
       const option=receipt?null:liveFlaw(doc,entry)
-      if(!receipt && !option)continue
+      if(!receipt && !option){
+        list.append(el('small',entry.name+' · This Flaw event is no longer available.'))
+        continue
+      }
       const row=cardRow(message.id+'/'+entry.key,entry.name,Boolean(receipt),receipt?'Applied':'')
       row.body.append(el('small',entry.trigger+' · '+entry.label))
       if(receipt)row.body.append(receiptLine(doc,entry.key))

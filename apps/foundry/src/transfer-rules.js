@@ -11,7 +11,7 @@ export function tableRoll(id,flags) {
 }
 
 export function tableOutcomes(roll) {
-  return roll.effects.length>1 || roll.multiremoval ||
+  return roll.effects.length>1 || roll.multiremoval || roll.automatic ||
     roll.tags?.some(name=>/^(Explosive|Multitarget|All Targets)\b/i.test(name) ||
       (/^\d+ Targets$/i.test(name) && Number.parseInt(name,10)>1))
     ? ['Failure','Mixed','Success'] : ['Failure','Success']

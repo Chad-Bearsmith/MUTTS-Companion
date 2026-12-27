@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Universal Skills and Flaw events in 0.15.229
+
+The Build tab shows centered BP controls and **Base Total** for Health and Stamina, including editable Independent Health. The header keeps the adjusted total.
+
+**Automatic** table rolls offer **Mixed**. **When X** follows renamed Skills. A pending Flaw event cannot increase a changed Bane. Older events without a verifiable Bane binding require manual review through **Declare a Flaw Event**.
+
+Fortune and Misfortune bound to **Universal** work for both Health and Stamina. If an older effect could refer to either a Skill or a Tag, select its target once in **Effects** before using it.
+
 ## Manual resolution in 0.15.228
 
 For a Skill rolled **At the Table** outside tracked combat, reopen its paid card and choose **Success**, **Failure** or, for multiple effects or possible targets, **Mixed**. The ruling completes the card without applying effects to a token or charging again. Tracked combat still requires targets.

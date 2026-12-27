@@ -2,7 +2,7 @@ import { manifest as originalManifest, officialCharges, publishedConditions, pub
 import { previousRulesRevisions } from '@mutts/data/rulebook'
 import type { Character } from '../domain/character.ts'
 import type { Effect } from '../domain/play.ts'
-import type { CharacterSheet, ManualTag, PackLock } from '../domain/sheet.ts'
+import type { CharacterSheet, Flaw, Skill, ManualTag, PackLock } from '../domain/sheet.ts'
 import { sheetPackLocks, sheetTagUses } from '../domain/sheet.ts'
 import { loadConditionReference } from './condition-reference.ts'
 import { loadReferencePack, tagSnapshot } from './reference.ts'
@@ -28,9 +28,28 @@ function isRetiredStunt(tag: ManualTag | undefined) {
   return ref?.packId === corePin.packId && ref.definitionId === 'unique.stunt' && !definitions.has(ref.definitionId)
 }
 
+// When X follows the chosen portable Skill ID. Historical rolls keep their own text.
+export function refreshWhenNames(skills: readonly Skill[], flaws: readonly Flaw[]) {
+  let changed=false
+  for(const flaw of flaws)for(const tag of flaw.tags){
+    if(tag.whenTarget?.kind!=='Skill' || !tag.whenTarget.id)continue
+    const name=skills.find(s=>s.id===tag.whenTarget?.id)?.name
+    const x=tag.variables.find(v=>v.name==='X')
+    if(name?.trim() && x && x.value!==name){
+      x.value=name
+      changed=true
+    }
+  }
+  return changed
+}
+
 // Mutate detached records only. Keep the instance identity, bindings, overrides and custom Tags.
 export function refreshSheetRules(sheet: CharacterSheet) {
-  let changed = false
+  let changed = refreshWhenNames(sheet.skills,sheet.flaws)
+  for(const skill of sheet.skills){
+    if(skill.function==='Independent' && skill.entity &&
+      refreshWhenNames([...skill.entity.skills,...sheet.skills],skill.entity.flaws))changed=true
+  }
   for (const { tag, owner, baneSlot } of sheetTagUses(sheet)) {
     if (!baneSlot && isRetiredStunt(tag)) {
       owner.tags = owner.tags.filter(original => original !== tag)

@@ -13,11 +13,13 @@
 .budget-figure strong {font:28px Georgia,serif;color:var(--ink)}
 .build-pools progress {display:block;width:100%;height:4px;accent-color:var(--accent);margin:4px 0}
 .build-universal {display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:10px;border-top:1px solid var(--line);padding:7px 0}
-.build-universal>b,.build-universal label {display:flex;align-items:center;gap:6px;margin:0}
-.build-universal input {width:58px}
-.build-stat {font-size:11px;color:var(--muted)}
-.build-stat strong {font:600 19px Georgia,serif;color:var(--ink)}
-.build-stat small,.entry-name small {display:block}
+.build-universal>b {display:flex;align-items:center;gap:6px;margin:0}
+.entry-name small {display:block}
+.build-universal .universal-points {display:grid;grid-template-columns:auto 30px 60px 30px;align-items:center;gap:3px;font-weight:600;font-size:12px}
+.build-universal .universal-points>span {margin-right:4px}
+.build-universal .universal-points :is(input,button) {min-width:0;width:100%;height:32px;padding:0;text-align:center}
+.build-universal .universal-points input {appearance:textfield}
+.build-universal .universal-points input::-webkit-inner-spin-button {appearance:none}
 .build-entry {border-bottom:1px solid var(--line);padding:6px 0}
 .build-entry:not([hidden]):not(:has(~ .build-entry:not([hidden]))) {border:0}
 .build-entry>b:first-child,.build-entry .entry-name {margin-right:auto}
@@ -26,8 +28,6 @@
 .build-study :is(button,select,input) {font-size:12px}
 @container(max-width:650px){.build-study section{padding:9px}.build-study .build-cap{flex-wrap:wrap}.build-pools{gap:6px}.build-entry{gap:4px}}
 }
-.mutts-desk .build-universal label {display:flex;gap:7px;margin:0}
-.mutts-desk .build-universal input {width:60px}
 .mutts-desk .build-study .build-budget {padding:10px 14px}
 .mutts-desk .build-study .build-cap {margin-bottom:6px}
 .mutts-desk .build-study .budget-figure strong {font:600 26px/1.15 Georgia,serif}
@@ -43,7 +43,6 @@
 .mutts-desk .build-universals {display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px}
 .mutts-desk .build-universals:has(.improvement-check) {grid-template-columns:auto minmax(0,1fr) auto auto}
 .mutts-desk .build-universals > :is(.build-cap,[data-build-status]) {grid-column:1/-1}
-.mutts-desk .build-universal .build-stat {justify-self:end;text-align:right}
 .mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check {width:48px;justify-self:start}
 @container(max-width:650px){.mutts-desk .build-universals,.mutts-desk .build-universal{column-gap:5px}.mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check{width:42px}}
 .mutts-desk .build-study input {box-shadow:none}

@@ -240,6 +240,7 @@ test('Edition 42 · Automatic uses the GM’s No Effort choice at the table with
   await expect(page.getByRole('dialog')).toContainText('No Effort · 0 AP')
   await page.getByRole('button', {name:'Pay Cost'}).click()
   await expect(page.getByRole('region',{name:'Manual Resolution'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Mixed',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Success',exact:true}).click()
   await expect(page.getByRole('button',{name:/pending use/})).toHaveCount(0)
   await expect(page.locator('section.skill-use')).toHaveCount(0)
@@ -424,4 +425,48 @@ test('a phone sheet preserves a Tag-based Flaw event offline and applies it only
   await page.reload()
   await page.getByRole('link',{name:'Flaws',exact:true}).click()
   await expect(page.getByLabel(/Debt.*Magnitude 10/)).toBeVisible()
+})
+
+for(const [title,kind] of [
+  ['Remove on resolution','[Action] [Remove Bane] [Delayed 1] [0]'],
+  ['delayed self Boon','[Action] [Bolster] [Delayed 1 Regenerate] [Self]'],
+  ['mandatory delay','[Action] [Attack] [Piercing] [Delayed 1] [0]'],
+  ['optional delay','[Action] [Attack] [Piercing] [Delay] [0]'],
+] as const)test('Untracked delayed Skill · '+title, async ({page})=>{
+  await page.goto('/')
+  await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles({
+    name:'Ward.txt', mimeType:'text/plain',
+    buffer:Buffer.from('Mara Vale\n50 Health\n50 Stamina\n75 Thorn Ward '+kind),
+  })
+  await openTextFiles(page)
+  await page.getByRole('combobox', {name:'Sheet Type', exact:true}).selectOption('character')
+  await page.getByRole('button', {name:'Import 1 Sheet', exact:true}).click()
+  await page.getByRole('link', {name:'Mara Vale', exact:true}).click()
+  await page.getByRole('link', {name:'Combat', exact:true}).click()
+  await expect(page.getByText('Defeat Threshold 250', {exact:true})).toBeVisible()
+  const ap=page.getByLabel('Action Points', {exact:true})
+  await ap.fill('2')
+  const card=page.locator('.skill-card').filter({hasText:'Thorn Ward'})
+  await expect(card).toHaveCount(1)
+  await expect(page.getByRole('button',{name:/^(Declare|Clear) Trigger$/})).toHaveCount(0)
+  await card.locator('.sheet-item > summary').click()
+  await card.getByRole('button',{name:/^Use /}).click()
+  await page.locator('.roll-dice input').fill('38')
+  if(title==='Remove on resolution')await page.getByLabel('Targets & Selections').selectOption({label:'On Resolution'})
+  const dlg=page.getByRole('dialog')
+  if(title==='optional delay'){
+    await dlg.getByRole('combobox',{name:'Resolve',exact:true}).selectOption('later')
+    await dlg.getByLabel('When to Resolve').fill('Next turn')
+    await dlg.getByLabel('Targets & Selections').selectOption({label:'On Resolution'})
+  }
+  await dlg.getByRole('button', {name:'Pay Cost'}).click()
+  if(title==='delayed self Boon'){
+    await expect(dlg).toContainText('Apply manually after 1 turn.')
+    await dlg.getByRole('button',{name:'Confirm',exact:true}).click()
+  }else{
+    await dlg.getByRole('button',{name:'Release Skill',exact:true}).click()
+    await dlg.getByRole('button',{name:'Success',exact:true}).click()
+  }
+  await expect(dlg).toHaveCount(0)
+  await expect(ap).toHaveValue('1')
 })

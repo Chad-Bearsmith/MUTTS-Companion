@@ -6,7 +6,7 @@ import { ReactionBreakdown, RecipientAdjustments, adjustedDos, valueFor } from '
 import { useState } from 'react'
 
 import type { PaidSkillUse } from '@mutts/core/domain/play'
-import { previewUse, outputName } from '../library/fdos'
+import { previewUse, outputName, manualDelayNote } from '../library/fdos'
 import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
@@ -137,11 +137,12 @@ export function ResolveAttack({
                 const { effect, modifiers, value, fdos, magnitudeLines, failed } = row
                 const damage = effect.kind === 'Damage'
                 const recover = effect.kind === 'Recover'
+                const delay=use.delays?.find(d=>d.id===effect.id)
                 return (
                   <details className="fdos-outcome" open={confirmed[effect.id] !== signature} key={key + effect.id}>
                     <summary className="fdos-title">
                       <strong>
-                        {outputName(effect)} {!recover && effect.kind} {use.delays?.some(d=>d.id===effect.id) && '· Delayed'}
+                        {outputName(effect)} {!recover && effect.kind} {delay && '· Delayed'}
                       </strong>
                       <b>
                         {confirmed[effect.id] === signature
@@ -157,6 +158,7 @@ export function ResolveAttack({
                     </summary>
                     <div className="effect-confirm-row">
                       <div className="effect-math">
+                        {delay && !paid.round && !failed && value>0 && <small>{manualDelayNote(delay.turns)}.</small>}
                         <small>
                           {modifiers.length ? equation+' '+modifiers.map(m=>signed(m.value)+' '+m.label).join(' ')+' → '
                             : Number(raw)!==fdos ? equation+' → ' : equation!==raw ? equation+' = ' : ''}{fdos} FDoS

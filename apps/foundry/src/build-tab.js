@@ -83,6 +83,23 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
       if(pending.has(path)) control.value=pending.get(path) ?? ''
       expected.set(path,control.value)
     }
+    for(const row of build.querySelectorAll('.universal-points')){
+      // replaceSheet preserves the focused input across renders to keep its caret.
+      const minus=row.querySelector('[data-bp-step="-1"]')
+      const syncStep=()=>{
+        const input=row.querySelector('input')
+        minus.disabled=input.disabled || !(input.valueAsNumber>0)
+      }
+      row.addEventListener('input',syncStep)
+      syncStep()
+      for(const button of row.querySelectorAll('[data-bp-step]'))button.onclick=()=>{
+        const input=row.querySelector('input')
+        if(!app.isEditable || input.disabled)return
+        if(button===minus)input.stepDown()
+        else input.stepUp()
+        input.dispatchEvent(new globalThis.Event('input',{bubbles:true}))
+      }
+    }
     const search=build.querySelector('[data-build-search]')
     const filter=build.querySelector('[data-build-function]')
     const empty=build.querySelector('[data-build-empty]')

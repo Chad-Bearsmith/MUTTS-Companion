@@ -48,6 +48,7 @@ test('Table rolls can be closed once without applying recipient effects, includi
     assert.equal(pendingEffects('r',{...ruled,eventScope:'combat/2'}, {},[]),true)
   }
   assert.deepEqual(tableOutcomes(roll),['Failure','Success'])
+  assert.deepEqual(tableOutcomes({...roll,automatic:true}),['Failure','Mixed','Success'])
   const mixed={...roll,effects:[...roll.effects,{action:'move'}],tableOutcome:'Mixed'}
   assert.equal(pendingEffects('r',mixed,{},[]),false)
   assert.equal(skillOutcome(mixed,[],true),undefined)
@@ -63,4 +64,26 @@ test('Fortune and Misfortune never fall back to the Skill name after an explicit
     assert.equal(fortuneGroups(groups,profile).length,0)
     assert.equal(fortuneGroups(groups,{...profile,targetIds:['tag:fire']}).length,1)
   }
+})
+
+import {rollProfile} from '../src/chat-card.js'
+import {emptyPlay} from '@mutts/core/domain/play'
+test('Universal bindings cover Health and Stamina and ambiguous effects stay unused',()=>{
+  for(const id of ['health','stamina'])for(const kind of ['Bane','Boon']){
+    const profile=rollProfile({id,name:id,tags:[]},emptyPlay().root,'character')
+    const rule=kind==='Bane'?'bane.misfortune-x':'boon.fortune-x'
+    const first={kind,variable:'Universal',target:'function:Universal',catalog:{...conditionPin,definitionId:'condition.'+rule}}
+    assert.equal(fortuneGroups([{first,value:1}],profile).length,1)
+    assert.equal(fortuneGroups([{first:{...first,target:undefined,needsTarget:true},value:1}],profile).length,0)
+  }
+})
+
+import {describeFlawEvent} from '../src/flaw-events.js'
+test('Flaw events are bound to the Bane definition and its resolved variable, even if the item ID stays the same',()=>{
+  const tag={id:'when',label:'N When X Failure',variables:[{name:'N',value:'5'},{name:'X',value:'Fire'}]}
+  const signature=(definitionId,value)=>describeFlawEvent({option:{n:5,tag,flaw:{id:'flaw',name:'Debt',
+    bane:{id:'bane',label:'Hinder X',reference:{definitionId},variables:[{name:'X',value}]}}}}).signature
+  const initial=signature('flaw-bane.hinder-x','Health')
+  assert.notEqual(initial,signature('flaw-bane.hinder-x','Stamina'))
+  assert.notEqual(initial,signature('flaw-bane.misfortune-x','Health'))
 })

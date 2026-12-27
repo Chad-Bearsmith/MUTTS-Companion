@@ -1,3 +1,4 @@
+import {refreshWhenNames} from '@mutts/core/library/official-rules'
 import { buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
 import { chooseLibrary } from './library-choice.js'
 import { attachedEntries, copyEntries, importItems, itemFile, itemSummary, parseItems } from '@mutts/core/library/item-exchange'
@@ -57,6 +58,10 @@ async function createItems(entries, actor) {
 }
 
 function exportDialog(entry, siblings, owner, save = false) {
+  if(!entry.function){
+    entry=globalThis.structuredClone(entry)
+    refreshWhenNames(siblings,[entry])
+  }
   const title = save ? 'Save to Library' : 'Export ' + (entry.function ? 'Skill' : 'Flaw')
   const dialog = sheetDialog(title, owner)
   row(dialog, entry)

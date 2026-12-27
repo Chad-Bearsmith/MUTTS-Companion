@@ -34,7 +34,7 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
 import {effective,fresh,mayStunt} from '../library/stunting'
-import {declaredSkill,damageTags,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos'
+import {declaredSkill,damageTags,prepareCombatUse,resolveUse,releaseDelayed,manualDelayNote} from '../library/fdos'
 import type {ResolutionInput,Recipient} from '../library/fdos'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import { SharedCombat } from '../shared/context'
@@ -171,7 +171,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked)
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
   const removal=removalRule(skill,declared)
-  const delayed=(!!removal || inTracker) && (!!mandatory || flexible && delay)
+  const delayed=!!mandatory || flexible && delay
   const deferred=delayed && later
   const fdosDrafts={...allDrafts[selectedUse],...(pending?.roll&&{base:String(pending.roll.degrees),weak:pending.roll.weak?'yes':'',minimal:pending.roll.minimal?'yes':'',critical:pending.roll.choice?(pending.roll.degrees>=0?'success':'failure'):''})}
 
@@ -465,10 +465,11 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
       {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Resolve Delay',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
+      {button('Release Skill',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
         <strong>Manual Resolution</strong>
         {tracked?<small>Return to the original sheet to resolve this table roll.</small>:<>
           <small>Resolve the effects at the table.</small>
+          {pending.combat?.delays?.map(d=><small key={d.id}>{pending.options.find(o=>o.id===d.id)?.name} · {manualDelayNote(d.turns)}</small>)}
           <div className="condition-actions pending-footer">
             {button('Failure',()=>recordTable('Failure'))}
             {pending.table==='multiple'&&button('Mixed',()=>recordTable('Mixed'))}
@@ -527,7 +528,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </details>
       <div className="roll-pair roll-total">Adjusted Skill Total <strong>{awaitingDamage||total===null?'—':adjusted.total}</strong></div>
       <div className={removal?'removal-targets':'skill-use-inline'}>
-      {(removal||inTracker) && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
+      {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
       {delayed && <>
         {mandatory?<small>{mandatory}</small>:<label>When to Resolve<input value={when} onChange={e=>setWhen(e.target.value)}/></label>}
         <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
@@ -553,7 +554,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </div>}
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
-      <><Dice r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
+      <>{state.effects.some(e=>e.needsTarget) && <small>Choose the target for Fortune or Misfortune in Effects before using it.</small>}
+      <Dice r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
       {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>

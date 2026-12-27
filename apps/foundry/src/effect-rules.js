@@ -63,7 +63,7 @@ export function fortuneGroups(groups,profile){
   return groups.filter(g=>{
     const rule=ruleOf(g.first)
     if(profile.unerring && g.first.kind==='Bane')return false
-    if(!g.value || !['fortune','fortune-x','misfortune','misfortune-x'].includes(rule))return false
+    if(g.first.needsTarget || !g.value || !['fortune','fortune-x','misfortune','misfortune-x'].includes(rule))return false
     if(!rule.endsWith('-x'))return true
     if(g.first.target && profile.targetIds)return profile.targetIds.includes(g.first.target)
     return names.includes(name(g.first.variable)) && Boolean(g.first.variable)

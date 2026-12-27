@@ -56,7 +56,8 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     lines=costs
     for(const [tag,{name,hint,amount,removeButton}] of rows){
       const cost=lines.find(line=>line.id===tag.id)
-      name.textContent=tagDisplayName(tag)
+      const bound=tag.whenTarget?.id && skills.find(s=>s.id===tag.whenTarget.id)
+      name.textContent=tagDisplayName(bound ? {...tag,variables:[...tag.variables,{name:'X',value:bound.name}]} : tag)
       if(removeButton){
         removeButton.title='Remove Tag: '+name.textContent
         removeButton.setAttribute('aria-label',removeButton.title)

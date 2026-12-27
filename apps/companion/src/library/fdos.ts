@@ -32,6 +32,10 @@ import type { StuntDraft } from './stunting.ts'
 import {move,preview,position} from '../shared/movement.ts'
 import {combatZones} from '@mutts/core/library/combat-zones'
 type Output = Effect | { kind: 'Recover'; name:string; id:string; resuscitate:boolean; locked:boolean } | { kind: 'Damage'; name: string; id: string }
+export function manualDelayNote(turns:number){
+  return 'Apply manually after '+turns+(turns===1?' turn':' turns')
+}
+
 export const outputName = (e: Output) => (e.kind === 'Damage' || e.kind === 'Recover' ? e.name : effectDisplayName(e))
 export interface Recipient {
   key: string
@@ -283,19 +287,25 @@ export function resolveUse(
     if(final)effects.push({keys:['move'],failed:final.failed})
     if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
     outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}
+    // Delayed N X resolves now. Without a turn clock the receipt preserves the later application.
+    const manualDelay=(id:string)=>{
+      const delay=!round && combat.delays?.find(d=>d.id===id)
+      return delay?' · '+manualDelayNote(delay.turns):''
+    }
     summary = rows
       .map(
         (r) =>
           outputName(r.effect) +
           ' · ' +
-          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')) + ' (' + r.fdos + ' FDoS)',
+          (r.failed ? 'Failed' : r.value + (r.effect.kind === 'Damage' ? ' Damage' : r.effect.kind === 'Recover' ? ' Damage restored' : ' Magnitude')) + ' (' + r.fdos + ' FDoS)' +
+          (!r.failed && r.value>0 ? manualDelay(r.effect.id) : ''),
       )
       .join(', ')
     if (!summary && !combat.movement) summary=(linkKind(use.eventTags)==='support'?'Support':'Opposition')+' · '+link+' FDoS'
     const immediate=rows.filter(({effect,value})=>{
       const delay=combat.delays?.find(d=>d.id===effect.id)
-      if(!delay||!round||effect.kind==='Damage'||effect.kind==='Recover')return true
-      if(value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
+      if(!delay||effect.kind==='Damage'||effect.kind==='Recover')return true
+      if(round && value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
       return false
     })
     if(immediate.some(r=>r.effect.kind==='Damage'||r.effect.kind==='Recover')){

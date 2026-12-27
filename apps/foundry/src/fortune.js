@@ -23,6 +23,8 @@ export function fortuneReview(doc,profile,mode,parent,ignored){
   profile={...profile,...queued}
   function matching(){return fortuneGroups(groupsOf(currentScope(doc).state.effects.filter(e=>!ignored?.has(e.id))),profile)}
   const initial=matching()
+  if(parent && currentScope(doc).state.effects.some(e=>e.needsTarget))
+    parent.append(el('small','Choose the target for Fortune or Misfortune in Effects before using it.'))
   const signature=gs=>JSON.stringify(gs.map(g=>[effectIdentity(g.first),g.value,g.sources.map(e=>e.id)]))
   const expected=signature(initial)
   const sources=[...initial.map(g=>g.name+' '+g.value),profile.lucky && 'Lucky',profile.unlucky && 'Unlucky',

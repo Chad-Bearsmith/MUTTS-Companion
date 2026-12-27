@@ -657,19 +657,20 @@ export function conditionControls(parent, doc, independent) {
     requireOwner(doc)
     if(expected!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
     const operations=[]
-    operations.push(...effectOperations(doc,portableSources(effects)))
+    // Foundry renders between operations. Avoid exposing the same ID in both stores.
     if(legacy.length){
       const stored=JSON.parse(doc.system.portable)
       storedState(doc,stored).effects=[]
       operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(stored)}))
     }
+    operations.push(...effectOperations(doc,portableSources(effects)))
     if(operations.length)await globalThis.foundry.documents.modifyBatch(operations)
     await enforceThreshold(doc)
   }
   let dialog
   const activations=new Map(activationGroups(record.sheet,record.play,independent).flatMap(g=>
     g.boons.map(e=>[e.id,()=>activationPrompt(doc,g.skill.id,e.id)])))
-  effectsPage(parent,{activations,sheet:record.sheet,state,liveEffects:()=>currentScope(doc).state.effects,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
+  effectsPage(parent,{activations,targets:skillTargets(availableSkills(record.sheet.skills,independent),independent),sheet:record.sheet,state,liveEffects:()=>currentScope(doc).state.effects,owner:independent,disclosures:effectDisclosures(globalThis.game.world.id,globalThis.game.user.id,doc.uuid),
     modal:(label,html)=>{dialog=sheetDialog(label,doc.name);dialog.insertAdjacentHTML('beforeend',html);showDialog(dialog)},
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
     openApply:kind=>openConditionDialog(kind,doc.name,()=>{

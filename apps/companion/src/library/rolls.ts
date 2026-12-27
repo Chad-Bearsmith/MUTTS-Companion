@@ -42,7 +42,7 @@ export function evaluateRoll(
   const groups = conditionGroups(state.effects).filter((g) => {
     const e = g.entries[0],
       id = conditionId(e, conditionCatalogKey)
-    if (!g.magnitude || ignored.includes(g.key) || (e.kind === 'Bane' && unerring)) return false
+    if (e.needsTarget || !g.magnitude || ignored.includes(g.key) || (e.kind === 'Bane' && unerring)) return false
     if (id === 'condition.boon.fortune' || id === 'condition.bane.misfortune') return true
     if (id !== 'condition.boon.fortune-x' && id !== 'condition.bane.misfortune-x') return false
     return e.target ? ids.includes(e.target) : names.some((n) => n.toLowerCase() === e.variable?.toLowerCase())

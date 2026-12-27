@@ -237,3 +237,13 @@ Outside tracked combat, **At the Table** leaves a paid Skill with unresolved eff
 Under the SRD sections Tag Variables and Flaw Tags, distinguish a Skill from a same-named Tag when selecting **When X**. Keep the Skill identity when copying it with the Flaw. Review ambiguous older bindings. Official templates accept an unspecified N and require values for X, Y and Z. Match the condition inside Cumulative and Delayed Tags. Check incoming Flaws at successful resolution, including 0 Final DoS, only once. Check When Summon for each confirmed deployment and redeployment, excluding removed children and scene setup.
 
 Companion verifies the original Flaw, trigger and Bane before applying a pending increase. Skip an unverifiable event and use **Declare a Flaw Event** if the original increase still applies. The roll preview waits for a Damage choice before displaying the adjusted total. Receipts distinguish declared Damage from paid Stunt Tags.
+
+### Universal Skills and delayed resolution · Companion 203 and Foundry 0.15.229
+
+In Build, show each editable Universal Skill as a row with its improvement control when eligible, icon, name, BP stepper and **Base Total**. Center numeric entry and keep a blank investment distinct from zero. Independent Health uses its own Skill investment and calculated base. The header retains the adjusted Skill Total and Base breakdown.
+
+For **Delay** and **Delayed N** outside tracked combat, Companion records the timing, payment and selection point once. Choose **Release Skill** when due. An empty recipient list for a released table Remove can be recovered from Companion 202 only without a tracked round, outstanding delay, recorded targets or application history. Under **Delayed N X**, resolve the incoming Bane or Boon now and check applicable Flaw events once. Apply immediate effects normally. Without a combat clock, the receipt gives the positive Magnitude and manual timing. Tracked play schedules the delayed application.
+
+Under **Automatic**, allow **Mixed** for a table roll even with one effect. **When X** follows a linked Skill through renames while historical roll text stays intact. Foundry checks the Bane definition and resolved binding again before increasing a Flaw. An old event that lacks this information cannot prove a match. Use **Declare a Flaw Event** after checking the original trigger.
+
+In **Effects**, choose the intended Skill or Tag for an ambiguous legacy Fortune or Misfortune. Until then the effect grants no roll mode and spends no use. A binding to the Universal Function covers both Health and Stamina.

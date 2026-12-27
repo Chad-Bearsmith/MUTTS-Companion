@@ -1,3 +1,4 @@
+import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import { whenBinding, whenChoices, whenHelp, whenIssue, whenValue, selectWhen } from '@mutts/core/library/flaw-events'
 import { SheetDialog } from './SheetDialog'
 import { ExportEntry, ImportEntries, SaveEntry } from './ItemExchange'
@@ -85,8 +86,8 @@ function sameDraft(first: unknown, second: unknown): boolean {
     Object.hasOwn(second, key) && sameDraft(Reflect.get(first, key), Reflect.get(second, key)))
 }
 
-function PointField({ label, value, onChange }: { label: string; value: number | null; onChange: Change<number | null> }) {
-  return <PlayNumber onClear={() => onChange(null)} label={label} value={value} onChange={onChange}
+function PointField({ label, value, onChange, shortLabel }: { label: string; shortLabel?:string; value: number | null; onChange: Change<number | null> }) {
+  return <PlayNumber shortLabel={shortLabel} onClear={() => onChange(null)} label={label} value={value} onChange={onChange}
     onStep={(delta) => onChange(stepValue(value ?? 0, delta))} />
 }
 
@@ -574,16 +575,37 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
     setDraftPlay((current) => editEntity(current ?? emptyPlay(), independent?.id, () => state))
   }
 
+  function universalRow(kind:'health'|'stamina',label:string) {
+    const value=independent ? independent.buildPoints : universalTotal(sheet[kind])
+    const total=independent
+      ? skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total
+      : sheetUniversalTotal(sheet, kind, 'display')
+    return <div className="build-universal-row" role="group" aria-label={label}>
+      {!enemy && !libraryEntry && <ImprovementMark skill={independent ?? {id:kind,name:label}}
+        state={draftPlay?.root ?? emptyPlay().root}
+        edit={change=>setDraftPlay(p=>editEntity(p??emptyPlay(),undefined,change))}
+        blocked={independent?.tags.some(t=>findLinkedTag(coreReference,t)?.id.endsWith('.no-improvement'))} />}
+      <b><SheetIcon name={kind==='health'?'Health':'Stamina'} />{label}</b>
+      <PointField label="Build Points" shortLabel="BP" value={value}
+        onChange={buildPoints=>setSheet(independent
+          ? {...sheet,skills:updateEntry(sheet.skills,{...independent,buildPoints})}
+          : {...sheet,[kind]:{total:null,buildPoints}})} />
+      <span className="build-base-total"><strong>{total ?? '—'}</strong><small>Base Total</small></span>
+    </div>
+  }
+
   function updateEntity(next: IndependentBuild) {
     if (independent) setSheet({ ...sheet, skills: updateEntry(sheet.skills, { ...independent, entity: next }) })
   }
 
   function updateSkills(next: Skill[]) {
     if (!conflict) setError('')
+    const updated=flaws.some(f=>f.tags.some(t=>t.whenTarget?.id)) ? structuredClone(flaws) : flaws
+    const renamed=updated!==flaws && refreshWhenNames(next,updated)
     if (!entity) {
-      setSheet({ ...sheet, skills: next })
+      setSheet({ ...sheet, skills: next, flaws:renamed?updated:flaws })
     } else if (next.every((skill): skill is SubordinateSkill => skill.function !== 'Independent')) {
-      updateEntity({ ...entity, skills: next })
+      updateEntity({ ...entity, skills: next, flaws:renamed?updated:flaws })
     }
   }
 
@@ -970,26 +992,10 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
         universal: (nativeFields) => (
           <section className="panel sheet-fields" aria-labelledby="universal-edit">
             <h2 id="universal-edit">Universal Skills</h2>
-            {independent ? (
-              <fieldset className="panel sheet-fields universal-value independent-health">
-                <legend>Health</legend>
-                <p>Skill Total <strong>{skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total ?? '—'}</strong></p>
-                <PointField label="Build Points" value={independent.buildPoints}
-                  onChange={buildPoints => setSheet({
-                    ...sheet, skills: updateEntry(sheet.skills, { ...independent, buildPoints }),
-                  })} />
-              </fieldset>
-            ) : <NativeFields section="universal" mode="build" settings={nativeFields} views={Object.fromEntries(
-              (['health', 'stamina'] as const).map((kind) => [kind, (label?: string) => (
-                <fieldset className="panel sheet-fields universal-value" aria-label={label ?? (kind === 'health' ? 'Health' : 'Stamina')}>
-                  <legend>{label ?? (kind === 'health' ? 'Health' : 'Stamina')}</legend>
-                  <p>Skill Total <strong>{sheetUniversalTotal(sheet, kind, 'display') ?? '—'}</strong></p>
-                  <PointField label="Build Points" value={universalTotal(sheet[kind])} onChange={(buildPoints) =>
-                    setSheet({ ...sheet, [kind]: { total: null, buildPoints } })
-                  } />
-                </fieldset>
-              )]),
-            )} defaults={(draw) => <div className="sheet-grid compact-play-grid universal-build-fields">
+            {independent ? universalRow('health','Health') : <NativeFields section="universal" mode="build" settings={nativeFields} views={{
+              health: label => universalRow('health',label ?? 'Health'),
+              stamina: label => universalRow('stamina',label ?? 'Stamina'),
+            }} defaults={(draw) => <div className="universal-build-fields">
               {draw('health')}{draw('stamina')}
             </div>} />}
           </section>

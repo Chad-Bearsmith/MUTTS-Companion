@@ -4,7 +4,7 @@ import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { ruleOf, effectIdentity } from './effect-rules.js'
-import { permanentSources } from '@mutts/core/library/automatic-play'
+import { bindFortune, fortuneTargets, permanentSources } from '@mutts/core/library/automatic-play'
 import { catalog, reference } from './exchange.ts'
 import { sameCondition } from './magnitude.ts'
 import { icon } from './icons.js'
@@ -30,7 +30,7 @@ export function displayEffectGroups(effects) {
     .map(g => ({ ...g, sources: alphabetical(g.sources, e => e.source) }))
 }
 
-export function effectsPage(pane,{activations=new Map(),sheet,state,liveEffects,owner,disclosures,modal,getDialog,refresh,save,openApply,assist,onError}) {
+export function effectsPage(pane,{activations=new Map(),targets=[],sheet,state,liveEffects,owner,disclosures,modal,getDialog,refresh,save,openApply,assist,onError}) {
   const effects=state.effects
   const protectedIds=permanentSources(sheet,reference,owner)
   const button=(action,label,id)=>`<button data-effect="${action}" data-source="${esc(id)}">${label}</button>`
@@ -71,6 +71,24 @@ export function effectsPage(pane,{activations=new Map(),sheet,state,liveEffects,
       const groups=display.filter(g=>g.first.kind===kind)
       return `<section class="effect-section"><div class="section-head"><h3>${kind}s</h3>${button('add','+ Apply '+kind,kind)}</div>${groups.map(g=>`<details class="effect-card" data-group="${esc(g.first.id)}" ${disclosures.isOpen(g.sources)?'open':''}><summary><span class="emblem ${kind.toLowerCase()}">${icon(kind.toLowerCase())}</span><span class="effect-name"><strong>${esc(g.name)}</strong><small>${g.sources.length} ${g.sources.length===1?'source':'sources'}</small></span>${stepper(g)}${icon('chevron')}</summary><div class="source-list">${g.sources.map(sourceRow).join('')}</div></details>`).join('')||'<p class="subtle">No '+kind+' sources.</p>'}</section>`
     }).join('')
+    for(const effect of effects.filter(e=>e.needsTarget && !e.environment)){
+      const label=document.createElement('label')
+      label.textContent=effectDisplayName(effect)+' · '+effect.source
+      const select=document.createElement('select')
+      select.add(new Option('Choose a Skill or Tag…',''))
+      for(const t of fortuneTargets(effect,targets))select.add(new Option(t.label+' · '+(t.category??t.detail),t.id))
+      select.onchange=async()=>{
+        if(saving || !select.value)return
+        saving=select.disabled=true
+        try{
+          await save(effects.map(e=>e===effect?bindFortune(e,targets,select.value):e))
+          refresh()
+        }catch(error){onError(error);select.value=''}
+        finally{saving=select.disabled=false}
+      }
+      label.append(select)
+      pane.querySelector('.heading').after(label)
+    }
     const cards = new Map(Array.from(pane.querySelectorAll('[data-group]'), card => [card.dataset.group, card]))
     for(const g of display){
       const details = cards.get(g.first.id)

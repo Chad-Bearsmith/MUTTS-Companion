@@ -16,6 +16,7 @@ export interface Effect {
   active: boolean
   catalog?: PackLock & { definitionId: string }
   target?: string
+  needsTarget?: true
   variable?: string
   manualModifier?: boolean
   keepAfterScene?: boolean
