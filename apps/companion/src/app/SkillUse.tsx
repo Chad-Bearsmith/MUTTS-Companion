@@ -1,5 +1,6 @@
+import {ActionButton} from './ActionButton'
 import {Reactions} from './Reactions'
-import {waitingOn,requireResponses} from '../shared/responses'
+import {waitingOn,requireResponses,committedResponse} from '../shared/responses'
 import {reactionLinks,checkReactions,interposed} from '../shared/targets'
 import {TargetPicker} from './TargetPicker'
 import {waitingForDelay} from '../shared/turn-review'
@@ -69,7 +70,7 @@ function recipients(sheet: Character): Recipient[] {
 
 interface Props {
   reactionEdit?:import('./TurnReview').Edit
-  eventId?:string;eventTargets?:string[];eventRound?:number
+  resumeId?:string;eventId?:string;eventTargets?:string[];eventRound?:number
   total:number|null
   inTracker:boolean
   review?:'deployment'|'pending'
@@ -93,7 +94,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   </>
 }
 
-export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,eventId,eventTargets,eventRound,reactionEdit }: Props) {
+export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,resumeId,eventId,eventTargets,eventRound,reactionEdit }: Props) {
   const [context,setContext]=useState<'ordinary'|'other-target'>('ordinary')
   const [die,setDie]=useState(''),[critical,pickCritical]=useState('')
   const [rollMode,setRollMode]=useState('Ordinary')
@@ -143,7 +144,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const candidateRoster=pending&&!shared&&!links.length?enemies:roster
   const candidates = !open&&!listing?[]:[...recipients(character), ...candidateRoster.filter(row => row.id !== character.id).flatMap(recipients)]
   const response=pending&&round?waitingOn(participants,round,pending.useId):undefined
-  const waiting=links.find(l=>l.pending)??(response&&{label:response.actor.name})
+  const waiting=response || (pending?.useId && committedResponse(participants,pending.useId))
   const events=open&&skill.function==='Reaction'&&!pending?reactionEvents(participants,round,skill,selfKey):[]
   const trigger=pending?.reactionTrigger??events.find(e=>e.id===triggerId)?.trigger
   const removalAreas=(pending?.removal || removalRule(skill)) ? shared?.view.zones ?? zones : undefined
@@ -268,7 +269,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       setBinding('')
       setOption('')
       setRecipient('')
-      const resumed=eventId&&uses.find(u=>u.triggerId===eventId)
+      const resumed=resumeId?uses.find(u=>u.useId===resumeId):eventId&&uses.find(u=>u.triggerId===eventId)
       if(resumed)choose(resumed)
       else if(review==='pending'&&uses.length===1)choose(uses[0])
       else if(hasPending&&!eventId){setOpen(false);list(true)}else setOpen(true)
@@ -380,7 +381,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const button = (label: string, action: () => void, primary = false, disabled = false) =>
     <button type="button" className={primary ? 'primary-button' : 'secondary-button'} disabled={busy || disabled} onClick={action}>{label}</button>
   return <>
-    {review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
+    {resumeId?<ActionButton icon="Popout" label={'Resolve '+printed.name} onClick={start} disabled={busy}/>:review?button(review==='deployment'?'Use':'Resolve',start,review==='deployment'):<button type="button" className={'primary-button skill-use-trigger'+(status.expended||status.depleted?' empty':status.locked?' cooling':'')}
       aria-label={label} title={label} disabled={busy||status.expended&&!uses.length} onClick={start} aria-haspopup="dialog">
       <SheetIcon name={status.expended?'Expended':status.depleted?'Depleted':status.locked?'Cooldown':'Die'}/>
       {status.locked&&!status.depleted&&!status.expended&&status.ready}
@@ -398,7 +399,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     {pending?.roll&&<div className="roll-receipt"><div className="roll-pair"><b>D100 {pending.roll.raw}{pending.roll.raw!==pending.roll.die?' → '+pending.roll.die:''}</b><b>{Math.abs(pending.roll.degrees)} {pending.roll.degrees<0?'DoF':'DoS'}</b></div>
       {pending.roll.choice&&<small>{pending.roll.choice}</small>}{pending.roll.receipt&&<small className="good">✓ {pending.roll.receipt}</small>}</div>}
     {pending?.useId&&round&&round>1&&pending.roll&&open&&<Reactions trigger={pending.useId} actors={participants.map(a=>({initiative:0,tie:0,surprise:false,...a}))} round={round} edit={reactionEdit}/>}
-    {waiting?<div role="status"><b>Awaiting Reaction</b> · {waiting.label}</div>:selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+    {waiting?(response&&!links.some(l=>l.pending)?<div role="status">Awaiting Reaction · {response.actor.name}</div>:null):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
       {delayInfo.deferred&&range!=='self'&&<TargetPicker caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
       {button('Resolve Delay',release,true)}</div>:pending?.removal ? <RemoveEffect round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={()=>setOpen(false)} busy={busy}/> : pending && option ? <>

@@ -27,6 +27,7 @@ export type Review = {
   reactionTask?:{
     id:string;round:number;key:string;keys:string[];label:string;owner?:string;origin?:string
     roll?:Pick<ReturnType<typeof evaluateRoll>,'deg'|'ok'|'crit'>
+    paid?:boolean;entry?:RollEntry;adjudicated?:boolean
     magnitude?:number;from?:number;to?:number;success?:boolean
   }
   reactionMode?:'Guided'|'Assisted'|'Manual'
@@ -45,7 +46,8 @@ export type Review = {
   automatic?: string[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
-  | { action:'finish-step';cancel?:boolean }
+  | { action:'finish-step' }
+  | { action:'adjudicate'; event:string; success:boolean }
   | { action: 'reaction-pass';key:string;others?:string[] }
   | { action: 'reaction-mode';mode:'Guided'|'Assisted'|'Manual' }
   | { action: 'move'; owner?:string; to:number }
@@ -288,6 +290,23 @@ export function startTasks(a: OrderActor) {
   )
   return { rolls, effects, delayed }
 }
+// SRD 42 · Movement and turn effects. Reactions can remove the source
+// after the roll or move is committed. Keep that event for a GM ruling.
+export function changedEvent(a: OrderActor) {
+  const event = a.review?.reactionTask
+  if (!event || event.success !== undefined) return
+  if (event.to) {
+    const now = position(a,event.owner)
+    if (now !== event.from) return now ? 'The mover is now in Zone ' + now + '.' : 'The mover is unavailable.'
+    try { preview(a,event.owner,event.to,undefined,event.paid) }
+    catch (error) { return (error as Error).message }
+  } else {
+    const {rolls,effects} = startTasks(a)
+    if (!rolls.some(r=>r.key===event.key) && !effects.some(g=>g.task===event.key))
+      return 'The original turn task no longer applies.'
+  }
+}
+
 export function complete(room: Order, cmd: TaskCommand) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
@@ -301,6 +320,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     if(typeof cmd.key!=='string'||!cmd.key.startsWith(room.round+':')||cmd.key.length>256)throw new Error('Review the event.')
     const live=responses(room.actors,room.round).filter(row=>row.key===cmd.key)
     const actors=[...new Set([a.id,...(cmd.others??[])])].map(id=>{
+      if(room.actors.find(actor=>actor.id===id)?.review?.gmRoll)throw new Error('Awaiting GM Choice')
       const options=live.filter(row=>row.actor.id===id)
       if(!options.some(row=>!row.automatic)||options.some(row=>row.automatic&&!row.blocked))throw new Error('Review the pending Reactions.')
       return room.actors.find(other=>other.id===id)!
@@ -331,32 +351,38 @@ export function complete(room: Order, cmd: TaskCommand) {
     requireResponses(room.actors,room.round,task.id)
   }
   let occurrence:Review['reactionTask']
-  const openWindow=(event:NonNullable<Review['reactionTask']>)=>{
+  const openWindow=(event:NonNullable<Review['reactionTask']>,play=a.play!)=>{
     occurrence=event
-    const copy={...a,review:{...a.review,reactionTask:event}}
+    const copy={...a,play,review:{...a.review,reactionTask:event}}
     if(!responses(room.actors.map(actor=>actor===a?copy:actor),room.round,event.id).some(r=>!r.blocked))return false
-    save(a,p=>p,copy.review)
+    save(a,()=>play,copy.review)
     return true
   }
   if(pending){
     if(pendingReaction(room.actors,pending.id))throw new Error('Resolve the pending Reaction first.')
+    requireResponses(room.actors,room.round,pending.id)
+    const changed=changedEvent(a)
+    if(cmd.action==='adjudicate'){
+      if(!changed||cmd.event!==pending.id||typeof cmd.success!=='boolean')throw new Error('Review the current event.')
+      return save(a,p=>p,{...a.review,done:[...(a.review?.done??[]),pending.key],
+        reactionTask:{...pending,success:cmd.success,adjudicated:true}})
+    }
+    if(changed)throw new Error(changed+' Awaiting GM Choice.')
     if(cmd.action==='finish-step'&&pending.to){
-      if(cmd.cancel)return save(a,p=>p,{...a.review,reactionTask:undefined})
-      requireResponses(room.actors,room.round,pending.id)
-      if(position(a,pending.owner)!==pending.from)throw new Error('Position changed. Cancel and review movement.')
-      const next=move(a,pending.owner,pending.to)
+      if('cancel' in cmd && cmd.cancel)throw new Error('A committed Move cannot be cancelled.')
+      const next=move(a,pending.owner,pending.to,undefined,pending.paid)
       return save(a,()=>next,{...a.review,reactionTask:{...pending,success:position(a,pending.owner)===pending.to}})
     }
-    if(cmd.action!=='complete'||pending.key!==cmd.key)throw new Error('Resolve the pending event first.')
-    requireResponses(room.actors,room.round,pending.id)
+    if(cmd.action!=='complete'||pending.key!==cmd.key||cmd.entry)throw new Error('Resolve the pending event first.')
   }
-  if(cmd.action==='finish-step')throw new Error('That movement has already finished.')
+  if(cmd.action==='finish-step'||cmd.action==='adjudicate')throw new Error('That event has already finished.')
   if(cmd.action==='move'||cmd.action==='summon'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
     if(cmd.action==='move'){
-      const {from}=preview(a,cmd.owner,cmd.to)
+      const {from,pool,points}=preview(a,cmd.owner,cmd.to)
+      const paid=editEntity(a.play,pool==='own'?cmd.owner:undefined,s=>({...s,ap:points-1}))
       if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,
-        keys:['move','other'],owner:cmd.owner,from,to:cmd.to}))return
+        keys:['move','other'],owner:cmd.owner,from,to:cmd.to,paid:true},paid))return
     }
     const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
     if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}
@@ -414,7 +440,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     const id=a.id+'/turn/'+a.revision
     if(openWindow({id,key:cmd.key,round:room.round,owner,keys,label:r?.stat??g!.label,
       origin:g?'effect/'+id:undefined,magnitude:g?.magnitude,
-      roll:rolled&&{deg:rolled.deg,crit:rolled.crit,ok:rolled.ok}})){
+      entry:cmd.entry,roll:rolled&&{deg:rolled.deg,crit:rolled.crit,ok:rolled.ok}})){
       if(rolled&&r){
         const bad=rolled.crit&&!rolled.ok
         save(a,p=>recordRoll(p,a.sheet!,rolled,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined).play)

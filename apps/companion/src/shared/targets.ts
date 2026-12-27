@@ -65,7 +65,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         const current=interposed(actors,use,source)
         const targets=current.combat?.recipientOrder??use.declared??use.removal?.targets??current.combat?.remaining
         const recipients=targets?.length?targets:[source]
-        if(all.some(r=>r.use.triggerId===use.useId&&!r.use.result&&!r.use.combat?.delay&&!r.use.removal?.delay)) continue
+        if(pendingReaction(actors,use.useId,all)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
         if(use.result){
           const rows=use.combat?.resolved?.filter(r=>r.mode==='apply')??[]
@@ -123,7 +123,7 @@ export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"us
 
 export function checkReactions(actors:Positioned[],use:PaidSkillUse,source:string,input?:import('../library/fdos.ts').ResolutionInput) {
   const links=reactionLinks(actors,use,source)
-  if(links.some(l=>l.pending))throw new Error('Resolve the pending Reaction first.')
+  if(use.useId && pendingReaction(actors,use.useId))throw new Error('Resolve the pending Reaction first.')
   if(!input)return
   const totals=reactionTotals(links,input.target)
   if(totals.support!==(input.linked?.support??0)||totals.opposing!==(input.linked?.opposing??0))
@@ -137,8 +137,27 @@ export function checkReactions(actors:Positioned[],use:PaidSkillUse,source:strin
     throw new Error('Check the linked Reaction adjustments.')
 }
 
-export function pendingReaction(actors:Positioned[],id:string){
-  return receipts(actors).some(({use})=>use.triggerId===id&&!use.result&&!use.combat?.delay&&!use.removal?.delay)
+// A resolved Reaction can itself trigger an After Resolution response.
+// Walk through resolved receipts too, without adding their modifiers to the parent.
+export function relatedEvents(actors: Positioned[], id: string, all = receipts(actors)) {
+  const children = new Map<string, string[]>()
+  for (const { use } of all) {
+    if (!use.triggerId || !use.useId || use.combat?.delay || use.removal?.delay) continue
+    const ids = children.get(use.triggerId) ?? []
+    ids.push(use.useId)
+    children.set(use.triggerId, ids)
+  }
+  const related = new Set([id])
+  for (const parent of related) {
+    for (const child of children.get(parent) ?? []) related.add(child)
+  }
+  return related
+}
+
+export function pendingReaction(actors: Positioned[], id: string, all = receipts(actors)) {
+  const related = relatedEvents(actors, id, all)
+  return all.some(({ use }) => use.triggerId && related.has(use.triggerId) &&
+    !use.result && !use.combat?.delay && !use.removal?.delay)
 }
 
 // SRD 42 · Interpose changes pending targets only. An initiator selection

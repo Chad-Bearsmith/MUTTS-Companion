@@ -1,3 +1,5 @@
+import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
+import {skillCostPlan} from '@mutts/core/library/skill-payment'
 import {requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
@@ -47,6 +49,7 @@ export interface Participant extends Character {
   targets: Record<string, string[]>
 }
 export interface Encounter {
+  reactionMode?:ReactionMode
   transfers?:Ticket[]
   revision: number
   round: number
@@ -119,7 +122,7 @@ export function membership(room: Room, key: string) {
 }
 export function publicView(room: Room, key: string): View {
   const { revision, round, turn, actors } = room
-  return { revision, round, turn, actors,...(room.transfers && {transfers:room.transfers}),...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
+  return { revision, round, turn, actors,...(room.reactionMode && {reactionMode:room.reactionMode}),...(room.transfers && {transfers:room.transfers}),...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
 }
 function update(actor: Character, change: (p: PlayState) => PlayState) {
   const play = applyPlayChange(actor.play ?? emptyPlay(), actor.sheet!, change, true)
@@ -256,7 +259,12 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
 
 export function removeTurn(room: Order, id: string) {
   const removed=room.actors.find(a=>a.id===id)
-  if(removed)releaseControl(room,removed)
+  if(removed){
+    const task=removed.review?.reactionTask
+    check(!removed.review?.gmRoll && (!task || task.success!==undefined) &&
+      !receipts([removed]).some(({use})=>use.triggerId&&!use.result),'Resolve the pending event before removal.')
+    releaseControl(room,removed)
+  }
   const current = room.turn === id
   if (current) room.turn = successor(room)
   room.actors = room.actors.filter((actor) => actor.id !== id)
@@ -292,18 +300,16 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
     }
   }
 }
-function applyRoomCommand(room: Room, key: string, cmd: Command) {
+function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false) {
   const gm = room.gmKey === key
   if(cmd.type==='gm-critical'){
     check(gm,'Only the GM may choose this Critical outcome.')
     const actor=room.actors.find(a=>a.id===cmd.id)
     const request=actor?.review?.gmRoll
     check(actor&&request&&request.command.useId===cmd.useId,'Review the pending roll.')
-    if(cmd.choice){
-      check(request.options.includes(cmd.choice),'Choose a Critical outcome.')
-      const pay=request.command
-      applyRoomCommand(room,key,{...pay,entry:{...pay.entry!,choice:cmd.choice},payment:cmd.choice==='No Effort'?'critical':pay.payment})
-    }
+    check(!!cmd.choice&&request.options.includes(cmd.choice),'Choose a Critical outcome.')
+    const pay=request.command
+    applyRoomCommand(room,key,{...pay,entry:{...pay.entry!,choice:cmd.choice},payment:cmd.choice==='No Effort'?'critical':pay.payment},true)
     delete actor.review!.gmRoll
     actor.revision++
     return
@@ -336,14 +342,22 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
         play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
+        ...(room.reactionMode && {review:{reactionMode:room.reactionMode}}),
         initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
     }
   } else if(cmd.type==='turn-task'){
+    if(cmd.action==='reaction-mode'){
+      check(gm,'Only the host can change Reaction mode.')
+      check(isReactionMode(cmd.mode)&&cmd.round===room.round,'Review the Reaction mode.')
+      if(room.actors.length) complete(room,cmd)
+      room.reactionMode=cmd.mode
+      return
+    }
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
     if(cmd.action==='reaction-pass'&&cmd.others)check(gm||cmd.others.every(id=>room.owners[id]===key),'Only the host can pass for another player.')
-    check(cmd.action!=='reaction-mode'||gm,'Only the host can change Reaction mode.')
+    check(cmd.action!=='adjudicate'||gm,'Only the GM can settle a changed event.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
     complete(room,cmd)
   } else if (cmd.type === 'advance') {
@@ -461,7 +475,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       }
       const skill=prepared?.skill??printed
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
+        check(deciding || !actor.review?.gmRoll,'Awaiting GM Choice')
         const triggerId=cmd.type==='combat-pay'?cmd.triggerId:undefined
+        if(triggerId&&!deciding)check(!room.actors.some(a=>a.review?.gmRoll?.command.triggerId===triggerId),'Awaiting GM Choice')
         const trigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
         check(!triggerId||trigger&&roll&&cmd.useId&&(cmd.targets.length||cmd.type==='combat-pay'&&cmd.timing?.deferred),'Review the trigger event.')
         const removal=cmd.type==='combat-pay'&&cmd.assistedRemove?declareRemoval(skill,cmd.targets,cmd.picks??[],cmd.timing,targetLimit(skill),room.actors,room.zones??[]):undefined
@@ -477,6 +493,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           check(!actor.review?.gmRoll,'Awaiting GM Choice')
           const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored)
           if(rolled.crit){
+            check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool).available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
             actor.review={...actor.review,gmRoll:{command:structuredClone(cmd),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++

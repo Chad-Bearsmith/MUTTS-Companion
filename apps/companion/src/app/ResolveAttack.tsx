@@ -127,7 +127,7 @@ export function ResolveAttack({
             </>:<small>Position unknown · Resolve movement at the table.</small>}
             {!results.length&&<div className="zo-confirm">
               <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>
-              <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Close</button>
             </div>}
           </div>}
           {results.length > 0 && (

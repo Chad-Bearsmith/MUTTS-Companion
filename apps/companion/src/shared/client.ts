@@ -1,3 +1,4 @@
+import { preferredMode } from '../storage/reaction-mode'
 import type { Update } from './parts'
 import type { Command, View } from './model'
 
@@ -48,7 +49,7 @@ export function cacheView(id: string, view: View) {
   cached = { id, seat: token(), view }
 }
 export async function openByCode(code: string, create: boolean) {
-  const {id, view} = await request<{id: string; view: View}>('/by-code/' + code, create)
+  const {id, view} = await request<{id: string; view: View}>('/by-code/' + code + (create ? '?mode=' + preferredMode() : ''), create)
   cacheView(id, view)
   if (create) rememberRoom(id)
   return id

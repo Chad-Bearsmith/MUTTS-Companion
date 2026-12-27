@@ -8,7 +8,10 @@ import { initiativeRows, type OrderActor, type OrderCommand } from '../shared/mo
 import { ActionButton } from './ActionButton'
 import { InitiativeForm } from './InitiativeForm'
 import { SheetDialog } from './SheetDialog'
-import { arrivalFor } from '../shared/turn-review'
+import { CombatSettings } from './CombatSettings'
+import { heldEvent, reactionMode } from '../shared/responses'
+import { preview } from '../shared/movement'
+import { arrivalFor, changedEvent } from '../shared/turn-review'
 import { TurnReview, type Edit } from './TurnReview'
 import type { TaskCommand, Advance } from '../shared/turn-review'
 
@@ -28,9 +31,21 @@ export function TurnControls({
   send?: (command: OrderCommand | Advance | TaskCommand) => Promise<void>
 }) {
   const shared=useContext(SharedCombat)
+  const first = actors.find(a => a.play && a.sheet)
   const current = actors.find((a) => a.id === turn)
   const step=current?.review?.reactionTask
   const dispatch=send??shared?.send
+  const moving=current && step?.to && step.success===undefined
+  const changed=moving&&changedEvent(current)
+  const plan=moving&&!changed?preview(current,step.owner,step.to!,undefined,step.paid):undefined
+  const [error,report]=useState('')
+  function settle(success?:boolean) {
+    if(!dispatch || !current || !step)return
+    report('')
+    void dispatch({type:'turn-task',round,id:current.id,revision:current.revision,
+      ...(success===undefined?{action:'finish-step'}:{action:'adjudicate',event:step.id,success})})
+      .catch(e=>report(e.message))
+  }
   const arriving = arrivalFor({actors,round,turn})
   const [prompt, open] = useState<'start' | 'edit'>()
   const [dismissed, dismiss] = useState('')
@@ -59,6 +74,10 @@ export function TurnControls({
           </small>
           <h3>{arriving && !pending ? arriving.name + ' · Deployment' : current ? current.name + '’s Turn' : round === 1 ? 'Ready for Deployment' : 'Ready for Combat'}</h3>
         </div>
+        <div className="turn-actions">
+          <CombatSettings mode={shared?.view.reactionMode ?? reactionMode(actors)} busy={busy}
+            save={send && (first || shared) ? mode => send({type:'turn-task', action:'reaction-mode', round,
+              id:first?.id ?? '', revision:first?.revision ?? 0, mode}) : undefined}/>
         {current && !pending && !mode ? (
           <TurnReview
             key={round + '/' + current.id + '/' + (arriving?.id ?? '')}
@@ -75,11 +94,21 @@ export function TurnControls({
             </button>
           )
         )}
+        </div>
       </section>
       {current&&round>1&&<Reactions {...{actors,round,edit,send}}/>}
-      {current&&step?.to&&step.success===undefined&&dispatch&&(send||shared?.view.owned.includes(current.id))&&
-        <div className="panel zo-line"><strong>{step.label}</strong>{[true,false].map(cancel=><button type="button" key={String(cancel)}
-        disabled={busy} className={cancel?'secondary-button':'primary-button'} onClick={()=>void dispatch({type:'turn-task',round,action:'finish-step',id:current.id,revision:current.revision,cancel})}>{cancel?'Cancel':'Complete Move'}</button>)}</div>}
+      {moving && <div className="panel zo-line">
+        <div><strong>{step.label}</strong>
+          <small>{step.paid?'1 AP paid':'1 AP'}{plan?.prevented?' · Prevented by Immobile':''}</small>
+          {changed && <small>{changed} Resolve at the table · Awaiting GM Choice</small>}
+          {error && <small role="alert">{error}</small>}
+        </div>
+        {changed ? send && [true,false].map(success=><button key={String(success)} className="secondary-button"
+          disabled={busy||heldEvent(actors,round,step.id)} onClick={()=>settle(success)}>
+          {success?'Record Success':'Record Failure'}</button>) :
+          (send||shared?.view.owned.includes(current.id)) && <button className="primary-button"
+            disabled={busy||heldEvent(actors,round,step.id)} onClick={()=>settle()}>Complete Move</button>}
+      </div>}
       <CombatZones key={round+"/"+turn} {...{actors,turn,round,send,busy,areas}}/>
       <header className="page-heading">
         <h3>Initiative Order</h3>

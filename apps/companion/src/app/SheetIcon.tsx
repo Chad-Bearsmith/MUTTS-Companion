@@ -1,5 +1,6 @@
 // Sheet navigation uses the same symbols as the MUTTS Foundry sheets.
 const paths: Record<string, string> = {
+  Settings:'M10 2h4l.6 2.4 1.6.7 2.1-1.2 2.8 2.8-1.2 2.1.7 1.6L23 11v3l-2.4.6-.7 1.6 1.2 2.1-2.8 2.8-2.1-1.2-1.6.7L14 23h-4l-.6-2.4-1.6-.7-2.1 1.2-2.8-2.8 1.2-2.1-.7-1.6L1 14v-3l2.4-.6.7-1.6-1.2-2.1 2.8-2.8 2.1 1.2 1.6-.7Z M16 12.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   Popout:'M14 3h7v7 M21 3 11 13 M10 5H4v15h15v-7',
   Cooldown:'M5 3h14M5 21h14M7 3v3q0 2 5 6-5 4-5 6v3M17 3v3q0 2-5 6 5 4 5 6v3M9 8h6m-6 10h6',
   Depleted:'M4 6.5h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM22 10v4',

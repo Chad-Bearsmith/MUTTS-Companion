@@ -4,6 +4,7 @@ import { activationDialog } from '../activation-dialog'
 import { SharedCombat } from '../shared/context'
 import { ordered, retainedAP, successor, combatThresholds, type Order, type OrderActor } from '../shared/model'
 import {
+  changedEvent,
   pendingDeployment,
   startTasks,
   endTasks,
@@ -16,6 +17,7 @@ import {
 import { apGain, evaluateRoll, marks } from '../library/rolls'
 import type { ChangePlay } from '../storage/characters'
 import { SheetDialog } from './SheetDialog'
+import {heldEvent} from '../shared/responses'
 import {Reactions} from './Reactions'
 import { SkillUse } from './SkillUse'
 import { Dice, difficulty } from './RollFields'
@@ -137,7 +139,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const late = unlocked ? due(actor, round, 'end', !next) : []
   const { compel, disable } = endTasks(actor)
   const event=actor.review?.reactionTask
-  const start = !!(rolls.length || effects.length || delayed.length || early.length)
+  const changed=changedEvent(actor)
+  const held=!!event && heldEvent(actors,round,event.id)
+  const start = !!(event && !event.to && event.success===undefined || rolls.length || effects.length || delayed.length || early.length)
 
   const ap = retainedAP(actor)
   const pending = skillsFor(actor).filter((s) => s.pending.length)
@@ -182,7 +186,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const required = deploy || start || closing
   const outgoing = round > 1 && !!(ap !== undefined || late.length || pending.length || disable.length || compel.length)
   function open() {
-    if (!required && !outgoing) return finish()
+    if (!required && !outgoing && !held && (!event?.to || event.success!==undefined)) return finish()
     hide(false)
     showEnd(true)
     fail('')
@@ -303,12 +307,17 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                     {use(actor, s)}
                   </div>
                 ))}
+                {event && <Reactions actors={actors} round={round} edit={edit} send={send} trigger={event.id}/>}
+                {event?.to && event.success===undefined && <small>Complete Move in the Combat Tracker.</small>}
                 {start ? (
                   <>
-                    {event&&event.success===undefined&&<Reactions actors={actors} round={round} edit={edit} send={send} trigger={event.id}/>}
                     {event&&event.success===undefined&&!event.to?<div className="pr-pair pr-box">
                       <b>{event.label} · {event.roll?.deg??event.magnitude} DoS</b>
-                      <button className="primary-button" disabled={busy} onClick={()=>submit(event.key)}>Resolve</button>
+                      {changed ? <div>{changed} Resolve at the table · Awaiting GM Choice
+                        {advance && [true,false].map(success=><button className="secondary-button" key={String(success)}
+                          disabled={busy||held} onClick={()=>void send({...command(actor),action:'adjudicate',event:event.id,success}).catch(report)}>
+                          {success?'Record Success':'Record Failure'}</button>)}</div> :
+                        <button className="primary-button" disabled={busy||held} onClick={()=>submit(event.key)}>Resolve</button>}
                     </div>:<>
                     {rolls.map((row) => (
                       <TurnRoll
@@ -413,7 +422,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                   {start ? 'Later' : closing || !advance ? 'Close' : 'Cancel'}
                 </button>
                 {!start && !closing && advance && (
-                  <button className="primary-button" disabled={busy || !!late.length} onClick={finish}>
+                  <button className="primary-button" disabled={busy || !!late.length || held || !!event && event.success===undefined} onClick={finish}>
                     End Turn
                   </button>
                 )}

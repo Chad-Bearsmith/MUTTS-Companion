@@ -30,6 +30,7 @@ function readEntity(parts: Parts, prefix: string): EntityPlay {
 export function encounterParts(room: Encounter): Parts {
   const parts: Parts = new Map()
   parts.set('turn', { revision: room.revision, round: room.round, turn: room.turn })
+  if(room.reactionMode)parts.set('reactionMode',room.reactionMode)
   if(room.transfers)parts.set('transfers',room.transfers)
   if(room.zones)parts.set('zones',room.zones)
   parts.set('roster', room.actors.map(a => a.id))
@@ -60,7 +61,7 @@ export function fromParts(parts: Parts): Encounter {
       independent: settings.independent.map(child => ({ id: child, state: readEntity(parts, id + '/' + child) })) }
     return actor
   })
-  return { ...(parts.get('turn') as Omit<Encounter, 'actors'>), ...(parts.has('transfers')&&{transfers:parts.get('transfers') as Encounter['transfers']}), ...(parts.has('zones')&&{zones:parts.get('zones') as Encounter['zones']}), actors }
+  return { ...(parts.get('turn') as Omit<Encounter, 'actors'>), ...(parts.has('reactionMode')&&{reactionMode:parts.get('reactionMode') as Encounter['reactionMode']}), ...(parts.has('transfers')&&{transfers:parts.get('transfers') as Encounter['transfers']}), ...(parts.has('zones')&&{zones:parts.get('zones') as Encounter['zones']}), actors }
 }
 
 export function differences(before: Parts, after: Parts): Changes {

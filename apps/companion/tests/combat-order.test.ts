@@ -606,7 +606,7 @@ test('SRD 42 · Environmental Recurring Fire has no entry or exit trigger and no
   }
 })
 
-test('Reaction Skills · Guided movement can be cancelled or passed, and spends AP exactly once',()=>{
+test('Reaction Skills · Guided movement stays committed through Pass and spends AP exactly once',()=>{
   const a:Participant=participant('Scout'), room=encounter(a)
   room.round=3
   room.turn=a.id
@@ -617,13 +617,13 @@ test('Reaction Skills · Guided movement can be cancelled or passed, and spends 
     tags:['trigger.on-move','effect.recover','range.self-only'].map(id=>tag(id))}]
   const command=()=>({type:'turn-task' as const,id:a.id,revision:a.revision,round:3})
   const step=()=>applyCommand(room,'gm',{...command(),action:'move',to:3})
-  const finish=(cancel=false)=>applyCommand(room,'gm',{...command(),action:'finish-step',cancel})
+  const finish=()=>applyCommand(room,'gm',{...command(),action:'finish-step'})
   step()
   assert.throws(()=>finish(),/Awaiting Reaction/)
-  finish(true)
+  assert.throws(()=>applyCommand(room,'gm',{...command(),action:'finish-step',...{cancel:true}}))
   assert.equal(a.position,2)
-  assert.equal(a.play!.root.ap,2)
-  step()
+  assert.equal(a.play!.root.ap,1)
+  assert.throws(step,/Awaiting Reaction/)
   const offer=responses(room.actors,3)[0]
   applyCommand(room,'gm',{...command(),action:'reaction-pass',key:offer.key})
   assert.equal(responses(room.actors,3).length,0)
@@ -747,4 +747,50 @@ test('An optional after-resolution offer closes when the combatant changes',()=>
   applyCommand(room,'gm',{...command(),action:'complete',key:startTasks(a).rolls[0].key,entry:{raw:42,mode:'Ordinary'}})
   applyCommand(room,'gm',{type:'advance'})
   assert.equal(offers().length,0)
+})
+
+test('SRD 42 · a move survives GM Critical review, reconnect and duplicate completion',()=>{
+  const {a,b,room,command,pay}=reactionEncounter('trigger.on-move','effect.recover','restriction.automatic','range.any')
+  applyCommand(room,'gm',{...command(),action:'move',to:3})
+  const event=room.actors[0].review!.reactionTask!
+  const request=pay(b,22,a,event.id)
+  applyCommand(room,'player',request)
+  const copy=structuredClone(room)
+  const finish={...command(),action:'finish-step' as const}
+  assert.throws(()=>applyCommand(copy,'gm',{...finish,...{cancel:true}}),/Awaiting GM/)
+  const choice={type:'gm-critical' as const,id:b.id,useId:request.useId,choice:''}
+  assert.throws(()=>applyCommand(copy,'gm',choice),/Critical outcome/)
+  assert.equal(copy.actors[1].review?.gmRoll?.command.entry?.raw,22)
+  applyCommand(copy,'gm',{...choice,choice:'No Effort'})
+  assert.throws(()=>applyCommand(copy,'gm',finish),/pending Reaction/)
+  applyCommand(copy,'gm',{type:'combat-resolve',id:b.id,skill:request.skill,useId:request.useId,
+    input:{mode:'apply',fdos:58,target:a.id,bindings:{}}})
+  const settle={...finish,revision:copy.actors[0].revision}
+  // A second Reaction after the first one resolved must still hold the Move.
+  const nested=structuredClone(copy)
+  const first=nested.actors[1].play!.root.skillUses!.find(u=>u.useId===request.useId)!
+  nested.actors[1].play!.root.skillUses!.push({...first,triggerId:first.useId,useId:'nested',result:undefined})
+  assert.throws(()=>applyCommand(nested,'gm',settle),/pending Reaction/)
+  applyCommand(copy,'gm',settle)
+  assert.throws(()=>applyCommand(copy,'gm',settle))
+  assert.equal(copy.actors[0].position,3)
+  assert.equal(copy.actors[0].play!.root.ap,2)
+})
+
+test('A Reaction defeating the Stamina roller retains the original event for a GM ruling',()=>{
+  const {a,b,room,pay,command}=reactionEncounter('trigger.on-stamina','effect.attack','damage.piercing','range.any')
+  a.play.root.damage=249
+  const key=startTasks(a).rolls[0].key
+  applyCommand(room,'gm',{...command(),action:'complete',key,entry:{raw:42,mode:'Ordinary'}})
+  const event=room.actors[0].review!.reactionTask!
+  const req=pay(b,41,a,event.id)
+  applyCommand(room,'player',req)
+  applyCommand(room,'gm',{type:'combat-resolve',id:b.id,skill:req.skill,useId:req.useId,input:{mode:'apply',fdos:39,target:a.id,bindings:{}}})
+  assert.equal(a.play.root.defeated,true)
+  assert.throws(()=>applyCommand(room,'gm',{type:'advance'}),/pending event/)
+  const rule={...command(),action:'adjudicate' as const,event:event.id,success:false}
+  assert.throws(()=>applyCommand(room,'player',rule))
+  applyCommand(room,'gm',rule)
+  assert.equal(room.actors[0].review?.reactionTask?.entry?.raw,42)
+  applyCommand(room,'gm',{type:'advance'})
 })

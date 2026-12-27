@@ -58,8 +58,9 @@ export class CombatRoom extends DurableObject {
       try { socket.close(4004, 'Encounter ended') } catch { /* already disconnected */ }
     }
   }
-  async createRoom(key, instance) {
+  async createRoom(key, instance, mode) {
     const room = {revision: 1, round: 1, turn: null, actors: [], instance, gmKey: key, owners: {}, numbers: {}}
+    if (['Assisted','Guided','Manual'].includes(mode)) room.reactionMode = mode
     const parts = encounterParts(room)
     parts.set('private', privatePart(room))
     const now = Date.now()
@@ -68,12 +69,12 @@ export class CombatRoom extends DurableObject {
     await this.ctx.storage.setAlarm(Math.min(this.records.expire(now)??Infinity,now + lifetime))
     return publicView(room, key)
   }
-  async accessCode(code, key, create) {
+  async accessCode(code, key, create, mode) {
     if (this.room && this.records.lastChange() + lifetime <= Date.now()) this.finish()
     if (!this.room) {
       if (!create) return reject('No active encounter uses that code.', 404)
       const instance = crypto.randomUUID()
-      return Response.json({id: code + '~' + instance, view: await this.createRoom(key, instance)})
+      return Response.json({id: code + '~' + instance, view: await this.createRoom(key, instance, mode)})
     }
     if (create && this.room.gmKey !== key) return reject('That code is already in use. Choose another.', 409)
     return Response.json({id: code + '~' + this.room.instance, view: publicView(this.room, key)})
@@ -145,7 +146,7 @@ async function route(request, env) {
     const code = encounterCode(byCode[1])
     if (!code) return reject(codeHint)
     if (upgrade || !['GET','POST'].includes(request.method)) return reject('Unsupported request.', 405)
-    return env.ROOMS.getByName('code:' + code).accessCode(code, key, request.method === 'POST')
+    return env.ROOMS.getByName('code:' + code).accessCode(code, key, request.method === 'POST', url.searchParams.get('mode'))
   }
   const id = create ? crypto.randomUUID() : url.pathname.split('/')[2]
   const [code, instance, extra] = (id ?? '').split('~')

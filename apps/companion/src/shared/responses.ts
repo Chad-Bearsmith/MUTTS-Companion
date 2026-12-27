@@ -2,7 +2,7 @@ import { entityPlay } from '@mutts/core/domain/play'
 import { linked, paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import { skillsFor } from './turn-review.ts'
-import { eligibility, reactionEvents } from './targets.ts'
+import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
 import type { Positioned } from './movement.ts'
 
 export function reactionMode(actors: Positioned[]) {
@@ -11,6 +11,7 @@ export function reactionMode(actors: Positioned[]) {
 
 export function responses(actors: Positioned[], round: number, only?: string, responder?: string) {
   const mode = reactionMode(actors)
+  const related = only && relatedEvents(actors, only)
 
   return actors.flatMap((a) => {
     if ((responder && responder !== a.id) || !a.play || !a.sheet || a.play.root.recoveryLocked) return []
@@ -20,7 +21,7 @@ export function responses(actors: Positioned[], round: number, only?: string, re
       const self = a.id + (owner ? '/' + owner.id : '')
       const events = reactionEvents(actors, round, skill, self)
       return events.flatMap((event) => {
-        if (only && only !== event.id) return []
+        if (related && !related.has(event.id)) return []
         const rules = eligibility(skill, actors, self, false, event.trigger)
         const targets = Array.from(rules.reasons)
           .filter(([, reason]) => !reason)
@@ -75,9 +76,22 @@ export function waitingOn(actors: Positioned[], round: number, id?: string) {
   const guided = reactionMode(actors) === 'Guided'
   return responses(actors, round, id).find((r) => !r.blocked && (r.automatic || (guided && !r.passed)))
 }
+function awaitingChoice(actors: Positioned[], id?: string) {
+  const related = id && relatedEvents(actors, id)
+  return actors.some(a => a.review?.gmRoll && (!related || related.has(a.review.gmRoll.command.triggerId ?? '')))
+}
+
 export function requireResponses(actors: Positioned[], round: number, id?: string) {
-  if (actors.some((a) => a.review?.gmRoll && (!id || a.review.gmRoll.command.triggerId === id)))
+  if (awaitingChoice(actors,id))
     throw new Error('Awaiting GM Choice')
   const pending = waitingOn(actors, round, id)
   if (pending) throw new Error('Awaiting Reaction · ' + pending.actor.name)
+}
+
+export function committedResponse(actors: Positioned[], id: string) {
+  return pendingReaction(actors, id) || awaitingChoice(actors, id)
+}
+
+export function heldEvent(actors: Positioned[], round: number, id: string) {
+  return committedResponse(actors, id) || !!waitingOn(actors, round, id)
 }

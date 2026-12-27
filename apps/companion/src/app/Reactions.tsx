@@ -1,4 +1,5 @@
 import { entityPlay } from '@mutts/core/domain/play'
+import { relatedEvents } from '../shared/targets'
 import { SheetIcon } from './SheetIcon'
 import { useContext, useState } from 'react'
 import type { OrderActor } from '../shared/model'
@@ -41,7 +42,6 @@ export function Reactions({
     (r) =>
       (!only || (only === r.actor.id && scope === (r.row.owner?.id ?? ''))) && (owned(r.actor.id) || shared?.view.gm),
   )
-  const first = actors[0]
   const active = choices
     .filter((r) => (!r.passed || r.automatic) && !r.actor.review?.gmRoll)
     .sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked) || Number(b.automatic) - Number(a.automatic))
@@ -59,8 +59,13 @@ export function Reactions({
       : []
   })
   const rows = [...current, ...committed]
-  const tracker = !shortcut && !only && !trigger
-  const host = !shortcut && !only && !trigger && send && first
+  // A parent shows the innermost outstanding receipt, even after reconnect.
+  const pending = actors.flatMap(a=>skillsFor(a).flatMap(row=>row.pending
+    .filter(u=>u.triggerId && !u.combat?.delay && !u.removal?.delay)
+    .map(use=>({a,row,use}))))
+  const related = trigger && relatedEvents(actors, trigger)
+  const belongs = (id?: string) => !related || (id && related.has(id))
+  const tracker = !shortcut && !only
   const passableActors = actors.filter(
     (a) =>
       current.some((r) => r.actor.id === a.id && !r.automatic) &&
@@ -91,7 +96,7 @@ export function Reactions({
             !request ||
             !shared ||
             (!owned(a.id) && !shared.view.gm) ||
-            (trigger && trigger !== request.command.triggerId) ||
+            !belongs(request.command.triggerId) ||
             (only && only !== a.id)
           )
             return null
@@ -104,7 +109,7 @@ export function Reactions({
                 D100 {request.command.entry?.raw} · {Math.abs(request.degrees)} {request.degrees < 0 ? 'DoF' : 'DoS'}
               </span>
               {shared.view.gm &&
-                [...request.options, ''].map((choice) => (
+                request.options.map((choice) => (
                   <button
                     type="button"
                     className="secondary-button"
@@ -113,70 +118,25 @@ export function Reactions({
                       void shared.send({ type: 'gm-critical', id: a.id, useId: request.command.useId!, choice })
                     }
                   >
-                    {choice || 'Return Roll'}
+                    {choice}
                   </button>
                 ))}
             </div>
           )
         })}
-      {tracker &&
-        actors
-          .filter((a) => owned(a.id) || shared?.view.gm)
-          .map((a) =>
-            skillsFor(a).map((row) => {
-              const pending = row.pending.filter((u) => u.triggerId && !u.combat?.delay && !u.removal?.delay)
-              if (!pending.length) return null
-              return (
-                <div className="panel zo-line" key={a.id + row.key}>
-                  <strong>
-                    {a.name} · {row.skill.name} · Pending Reaction
-                  </strong>
-                  <SkillUse
-                    review="pending"
-                    character={a}
-                    play={a.play!}
-                    skill={row.skill}
-                    total={row.total}
-                    owner={row.owner}
-                    inTracker
-                    liveRoster={actors}
-                    reactionEdit={edit}
-                    eventRound={round}
-                    onChange={
-                      edit
-                        ? edit(a, row.owner?.id)
-                        : (change) => shared!.send({ type: 'play', id: a.id, play: change(a.play!) })
-                    }
-                  />
-                </div>
-              )
-            }),
-          )}
-      {host &&
-        actors.some((a) => a.sheet?.skills.some((s) => s.function === 'Reaction' || s.function === 'Independent')) && (
-          <div className="zo-line">
-            <b>Reactions</b>
-            <select
-              aria-label="Reaction Mode"
-              style={{ width: 'auto' }}
-              value={mode}
-              onChange={(e) =>
-                void send({
-                  type: 'turn-task',
-                  action: 'reaction-mode',
-                  id: first.id,
-                  revision: first.revision,
-                  round,
-                  mode: e.target.value as typeof mode,
-                })
-              }
-            >
-              {['Assisted', 'Guided', 'Manual'].map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
+      {tracker && pending.filter(({use})=>belongs(use.triggerId) && !pending.some(r=>r.use.triggerId===use.useId))
+        .map(({a,row,use})=>(
+          <div className="panel zo-line" key={use.useId ?? a.id+row.key}>
+            <strong>Awaiting Reaction · {a.name} · {row.skill.name}</strong>
+            {(owned(a.id)||shared?.view.gm) && <SkillUse
+              review="pending" resumeId={use.useId} character={a} play={a.play!}
+              skill={row.skill} total={row.total} owner={row.owner} inTracker
+              liveRoster={actors} reactionEdit={edit} eventRound={round}
+              onChange={edit ? edit(a,row.owner?.id)
+                : (change)=>shared!.send({type:'play',id:a.id,play:change(a.play!)})}
+            />}
           </div>
-        )}
+        ))}
       {shortcut && groups.length > 1 && (
         <button
           type="button"

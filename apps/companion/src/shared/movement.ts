@@ -35,7 +35,7 @@ export function immobile(a: Character, id?: string) {
   )
 }
 
-export function preview(a: Positioned, id: string | undefined, to: number, fdos?: number) {
+export function preview(a: Positioned, id: string | undefined, to: number, fdos?: number, paid = false) {
   const from = position(a, id),
     owner = child(a, id)
   if (!a.play || !from || !availableTarget(a, id) || (id && !owner)) throw new Error('Combatant unavailable.')
@@ -45,7 +45,8 @@ export function preview(a: Positioned, id: string | undefined, to: number, fdos?
   const pools = paymentPools(owner)
   const pool = pools.includes('own') && (entityPlay(a.play, id).ap ?? 0) > 0 ? 'own' : 'parent'
   const payer = entityPlay(a.play, pool === 'own' ? id : undefined)
-  if (plan.ap && (entityPlay(a.play, id).defeated || !pools.includes(pool) || payer.defeated || !payer.ap))
+  if (plan.ap && entityPlay(a.play, id).defeated) throw new Error('The mover is Defeated.')
+  if (plan.ap && !paid && (!pools.includes(pool) || payer.defeated || !payer.ap))
     throw new Error('Movement requires 1 available AP.')
   return { ...plan, bane, from, pool, points: payer.ap ?? 0 }
 }
@@ -60,10 +61,10 @@ export function place(a: Positioned, id: string | undefined, to: number | null) 
   }
   a.review = { ...a.review, children }
 }
-export function move(a: Positioned, id: string | undefined, to: number, fdos?: number) {
-  const plan = preview(a, id, to, fdos)
+export function move(a: Positioned, id: string | undefined, to: number, fdos?: number, paid = false) {
+  const plan = preview(a, id, to, fdos, paid)
   let play = a.play!
-  if (plan.ap)
+  if (plan.ap && !paid)
     play = editEntity(play, plan.pool === 'own' ? id : undefined, (s) => ({ ...s, ap: plan.points - plan.ap }))
   const bane = plan.bane
   if (plan.prevented && bane)

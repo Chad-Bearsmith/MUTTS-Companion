@@ -231,10 +231,14 @@ function MovePrompt({
     </SheetDialog>
   )
 }
+function committed(actor: OrderActor) {
+  const event = actor.review?.reactionTask
+  return !!event && event.success === undefined
+}
 export function ZoneButton(props: ZoneProps) {
   const [open, set] = useState(false)
   const { actor, turn, round, send, busy } = props
-  const enabled = !!send && turn === actor.id && round > 1 && !!actor.position && availableTarget(actor)
+  const enabled = !committed(actor) && !!send && turn === actor.id && round > 1 && !!actor.position && availableTarget(actor)
   return (
     <div className="combat-position new-zone">
       Zone
@@ -291,7 +295,7 @@ export function CombatZones({
           rules,
           enemy: side(actor) === 'Enemy',
           mine,
-          editable: !!mine && round > 1 && actor.id === turn && !busy && (!rules?.fixed || rules.summon),
+          editable: !committed(actor) && !!mine && round > 1 && actor.id === turn && !busy && (!rules?.fixed || rules.summon),
         },
       ]
     })

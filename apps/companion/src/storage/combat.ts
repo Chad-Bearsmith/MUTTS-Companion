@@ -1,3 +1,5 @@
+import { preferredMode } from './reaction-mode'
+import { reactionMode } from '../shared/responses'
 import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
@@ -69,7 +71,7 @@ function addLocal(source:Character,count:number){
           number++
           const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
-            sheet, play }
+            sheet, play, review:{reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
           store.add(copy)
         }
         done()
@@ -166,7 +168,10 @@ export function removeFromCombat(row: CombatParticipant) {
         return
       }
       const order=localOrder(rows,zones.result)
-      removeTurn(order,row.id)
+      try { removeTurn(order,row.id) } catch (error) {
+        abort(error instanceof Error ? error : new Error(String(error)))
+        return
+      }
       writeTurns(store,rows.filter(a=>a.id!==row.id),order)
       store.delete(row.id)
       reconcileRecipients(tx)

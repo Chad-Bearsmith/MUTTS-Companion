@@ -646,3 +646,19 @@ button:disabled {cursor:default;opacity:.56}
  .library .library-toolbar>.primary-button {padding-inline:.7rem;}
  .record-name small {text-wrap:balance}
 }
+dialog .mode-list {display:grid;gap:8px;color:var(--ink);line-height:1.35;text-align:left}
+dialog .mode-list .mode-choice {display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 11px;border:1px solid var(--line);background:var(--card,var(--surface));border-radius:6px;cursor:pointer;font-weight:400;color:var(--ink)}
+dialog .mode-list .mode-choice:has(:checked){background:color-mix(in srgb,var(--accent) 11%,var(--paper));border-color:var(--accent)}
+dialog .mode-list .mode-choice:has(:disabled){cursor:default}
+dialog .mode-list .mode-choice input[type=radio]{flex:none;margin:2px 0 0;min-height:0;min-width:0;width:15px;height:15px;padding:0;appearance:none;border:1px solid var(--muted);border-radius:50%;background:transparent;opacity:1}
+dialog .mode-list .mode-choice input[type=radio]:checked{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 46%,transparent 51%)}
+dialog .mode-list input[type=radio]::before,dialog .mode-list input[type=radio]::after{display:none}
+dialog .mode-list .mode-choice span span,dialog .mode-list .mode-note,dialog .mode-list em{display:block;font-size:.93em;color:var(--muted);margin-top:3px}
+dialog .mode-list .mode-note b{color:var(--ink)}
+dialog .mode-list .mode-choice small{display:inline;font-size:.79em;color:var(--muted);margin-left:9px}
+.shared-turn>div:first-child{flex:1;min-width:min(150px,100%)}
+.shared-turn .turn-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.shared-turn .turn-actions .icon-action{height:44px;min-width:44px}
+.shared-turn .turn-actions .sheet-icon{width:20px;height:20px}
+.sheet-dialog .combat-settings{display:grid;gap:13px}
+.sheet-dialog .combat-settings .condition-actions button{min-width:80px}
