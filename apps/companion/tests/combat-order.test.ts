@@ -937,3 +937,49 @@ test('SRD 42 · successful Zone removal survives a failed secondary hit and Inte
   b.sheet.skills[0].tags=b.sheet.skills[0].tags.filter(t=>t.reference?.definitionId!=='effect.remove-bane')
   assert.deepEqual(responses(room.actors,3,useId,[zone]),[])
 })
+
+test('SRD 42 · Zone restrictions are checked again before charging a Reaction',()=>{
+  for(const restriction of ['if-target-x','if-recipient-x','if-target-wounded','if-target-defeated']){
+    const {a,b,room,skill,pay}=reactionEncounter('trigger.on-remove-bane','restriction.recipient-only','effect.remove-bane','range.any')
+    b.sheet.skills[0].tags.push(tag('restriction.'+restriction,{X:'Blind'}))
+    a.sheet.skills=[skill('Bite',82,'effect.remove-bane','range.any')]
+    const zone={...newZone('Fog'),interactible:true,coverage:[2],effects:[environmentalEffect('condition.bane.fatigue',20)]}
+    room.zones=[zone]
+    const picks=[{target:zone.id,group:conditionKey(zone.effects[0])}]
+    const roll={...pay(a,37,b),targets:[zone.id],picks}
+    applyCommand(room,'gm',roll)
+    const offers=()=>responses(room.actors,3,roll.useId,room.zones)
+    assert.deepEqual(offers(),[])
+    if(restriction.endsWith('-x')){
+      zone.effects.push(environmentalEffect('condition.bane.blind',10))
+      assert.deepEqual(offers().map(r=>r.targets),[[zone.id]])
+      zone.effects[1].current=0
+      assert.deepEqual(offers(),[])
+    }
+    assert.throws(()=>applyCommand(room,'player',{...pay(b,54,a,roll.useId),targets:[zone.id],picks}),
+      /Condition Required|Not Wounded|Not Defeated/)
+    assert.equal(b.play.root.ap,3)
+  }
+})
+
+test('SRD 42 · Interpose redirects a Zone-only Remove and Move to the guard once',()=>{
+  const {a,b,room,skill,pay}=reactionEncounter('trigger.on-remove-bane','opposition.oppose','unique.interpose','restriction.source-only','range.any')
+  a.sheet.skills=[skill('Bite',82,'effect.remove-bane','effect.move','range.any')]
+  const zone={...newZone('Fog'),interactible:true,coverage:[3],effects:[environmentalEffect('condition.bane.fatigue',20)]}
+  room.zones=[zone]
+  const roll={...pay(a,37,b),targets:[zone.id],picks:[{target:zone.id,group:conditionKey(zone.effects[0])}]}
+  applyCommand(room,'gm',roll)
+  const guard={...pay(b,70,a,roll.useId),interpose:true}
+  applyCommand(room,'player',guard)
+  applyCommand(room,'gm',{type:'combat-resolve',id:b.id,skill:guard.skill,useId:guard.useId,
+    input:{target:a.id,mode:'apply',fdos:10,bindings:{}}})
+  const use=()=>a.play.root.skillUses![0]
+  assert.equal(use().removalOutcomes?.[0].failed,true)
+  assert.equal(use().result,undefined)
+  assert.deepEqual(use().combat?.remaining,[b.id])
+  applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:roll.skill,useId:roll.useId,
+    input:{target:b.id,mode:'apply',fdos:35,bindings:{},opposing:10,linked:{opposing:10,support:0},from:2,destination:3}})
+  assert.equal(room.actors.find(actor=>actor.id===b.id)?.position,3)
+  assert.equal(use().result?.title,'Resolved')
+  assert.equal(zone.effects[0].current,20)
+})

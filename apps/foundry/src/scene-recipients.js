@@ -1,4 +1,4 @@
-import {removed} from './zone-position.js'
+import {removed,tokenSide,zoneOf} from './zone-position.js'
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
 export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false) {
@@ -41,6 +41,30 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
 // changes alone are not rolls and never create an event.
 export function reactionScene() {
   return sceneRecipients(undefined, undefined, undefined, undefined, true)
+}
+
+// Preserve the declared token from each visible linked group. The other
+// tokens are aliases, never extra recipients or extra Reaction offers.
+export function eventRows(scene,event) {
+  const selected=new Set([...event.recipients,event.source])
+  return scene.map(row=>{
+    if(selected.has(row.token))return row
+    const token=row.aliasTokens?.find(id=>selected.has(id))
+    if(!token)return row
+    return {...row,token,label:globalThis.fromUuidSync(token)?.name??row.label,
+      aliasTokens:[row.token,...row.aliasTokens.filter(id=>id!==token)]}
+  })
+}
+
+// Offer, picker and final validation must agree without reading a private sheet.
+export function targetFacts(row,scope,deployment=false) {
+  const t=row.token && globalThis.fromUuidSync(row.token)
+  const doc=row.observed??row.doc
+  const coverage=row.environment ? Object.entries(t?.actor?.system?.coverage??{})
+    .flatMap(([zone,covered])=>covered?[Number(zone)]:[]) : undefined
+  return {key:row.token??doc.uuid,zone:row.environment?undefined:zoneOf(t),side:tokenSide(t),
+    coverage,removed:removed(doc)||!!deployment&&row.environment,
+    state:doc?.isOwner||row.observed?scope(doc).state:undefined}
 }
 
 // Range Tags belong to the roll snapshot, including any Tags added by Skill Stunting.

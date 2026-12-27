@@ -162,9 +162,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const trigger=pending?.reactionTrigger??events.find(e=>e.id===triggerId)?.trigger
   const tracked=!!(inTracker||shared)
   const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked)
-  const removalAreas=(pending?.removal || removalRule(skill)) ? shared?.view.zones ?? zones : undefined
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
-    participants,selfKey,payment==='deployment'||review==='deployment',trigger,removalAreas,tracked)
+    participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked)
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
   const removal=removalRule(skill,declared)
   const delayed=(!!removal || inTracker) && (!!mandatory || flexible && delay)
@@ -312,14 +311,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         if(triggerId&&!event)throw new Error('This trigger has changed.')
         setZones(areas)
         liveZones=areas
-        liveRules=eligibility(skill,actors,selfKey,payment==='deployment',event?.trigger,removalRule(skill)?areas:undefined)
+        liveRules=eligibility(skill,actors,selfKey,payment==='deployment',event?.trigger,areas)
       }
       if(requireTrigger&&!triggerId||triggerId&&!trigger)throw new Error('Review the trigger event.')
       if(invalidTarget)throw new Error('A target left combat. Review the targets again.')
       const useId=crypto.randomUUID()
       if(interpose&&!preview)throw new Error('Review Interpose.')
       const chosen=deferred?[]:range==='self'?[selfKey]:declared
-      const issue=!deferred&&(inTracker||shared||chosen.length)&&liveRules.problem(chosen,tracked&&!expertise)
+      const issue=liveRules.triggerProblem||!deferred&&(inTracker||shared||chosen.length)&&liveRules.problem(chosen,tracked&&!expertise)
       if(triggerId&&!deferred&&!chosen.length)throw new Error('Choose a trigger participant.')
       if(issue)throw new Error(issue)
       const timing=delayed?{when:mandatory||when,deferred}:undefined

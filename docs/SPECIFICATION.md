@@ -215,3 +215,11 @@ Both apps check the responder’s own restrictions before offering a Reaction. T
 ### Environmental targeting · Companion 197 and Foundry 0.15.224
 
 Both target pickers include eligible Environmental Zones in Explosive selections and check whether all selected recipients fit the permitted number of Combat Zones. When the choice changes who is affected, select the Environmental Zone by its Combat Zone number. A single environmental source appears once in the resulting declaration. Local and hosted Companion encounters include eligible Zones in Remove Reaction prompts, passes and resolution checks, including after mixed outcomes and Interpose.
+
+### Environmental Zone Reactions · Companion 199 and Foundry 0.15.225
+
+Check the active conditions on each visible Environmental Zone when offering a Reaction and again before payment. A Zone cannot be Wounded or Defeated. A Reaction can check the original recipient even if it targets only the initiator. Respect Foundry observation permissions and use the selected visible token when a Zone has several linked copies.
+
+A successful Move cannot count as a successful Remove. Match named reductions to their own results, including failures. When a guard takes a Zone's place, retain the original condition selections and resolve the remaining participant effects against the guard once.
+
+If a Zone disappears after the first of several reductions in Foundry, restore the Zone or choose **Edit Targets → GM Correction → Fail Remaining Selections**. The latter records failures only for the outstanding picks on that Zone. Completed reductions remain locked.

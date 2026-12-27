@@ -278,3 +278,100 @@ test('GM correction replaces only pending Reaction links and supports initiator 
   const path='flags.mutts.rollCard.linkTargets.'
   assert.deepEqual(update,{[path+'-=old']:null,[path+await selectionId(child,'other')]:await selectionId(parent,'other'),[path+await selectionId(child,'s')]:'all'})
 })
+
+test('SRD 42 · a visible linked Zone qualifies once using the selected token and observable conditions',async t=>{
+  const {eventRows,reactionScene,targetFacts}=await import('../src/scene-recipients.js')
+  const {targeting}=await import('@mutts/core/library/targeting')
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const saved={game:globalThis.game,canvas:globalThis.canvas,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,saved))
+  const actor={uuid:'Actor.fog',type:'environment',system:{interactible:true,coverage:{2:true}},
+    isOwner:false,testUserPermission:()=>true}
+  const tokens=['first','copy','hidden'].map(name=>({uuid:name,actor,actorLink:true,actorId:'fog',
+    object:{isVisible:true},getFlag:()=>null,hidden:name==='hidden'}))
+  globalThis.game={user:{isGM:false}}
+  globalThis.canvas={scene:{tokens}}
+  globalThis.fromUuidSync=id=>tokens.find(token=>token.uuid===id)
+  const event={source:'caster',recipients:['copy']}
+  const rows=eventRows(reactionScene(),event)
+  assert.deepEqual(rows.map(r=>r.token),['copy'])
+  assert.deepEqual(rows[0].aliasTokens,['first'])
+  const skill={function:'Reaction',tags:[tag('effect.remove-bane'),tag('restriction.recipient-only'),
+    tag('restriction.if-target-x',{X:'Blind'}),tag('range.any')]}
+  const state={effects:[]}
+  const facts=targetFacts(rows[0],doc=>{assert.equal(doc,actor);return {state}})
+  const problem=()=>targeting(skill,{key:'guard'},[facts],false,event,true).problem(['copy'],true)
+  assert.match(problem(),/Condition Required/)
+  state.effects.push({active:true,name:'Blind',kind:'Bane',current:5})
+  assert.ok(!problem())
+  actor.testUserPermission=()=>false
+  assert.equal(targetFacts(reactionScene()[0],()=>assert.fail('private Zone read')).state,undefined)
+})
+
+test('SRD 42 · On Remove Blind follows the named reduction alone, even alongside a successful Move',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {rollProfile}=await import('../src/chat-card.js')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {eventTags,relevantEvent}=await import('@mutts/core/library/reactions')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={user:{isGM:true},messages:[]}
+  const skill={id:'cleanse',function:'Action',tags:[
+    {...tag('effect.remove-specific',{X:'Blind'}),nestedTag:tag('bane.blind')},tag('effect.move')]}
+  const state=emptyPlay().root
+  const roll={roller:'caster',skillId:skill.id,eventTags:eventTags(skill),degrees:25,
+    effects:rollProfile(skill,state,'character').effects}
+  const flags={rollCard:roll}
+  const message={id:'m',visible:true,isContentVisible:true,flags:{mutts:flags}}
+  const rows=['caster','zone','ally'].map(token=>({token,doc:{uuid:token},environment:token==='zone'}))
+  const zone=await selectionId(message,'zone'),ally=await selectionId(message,'ally'),pick='0123456789abcdef'
+  flags.selectedRecipients={[zone]:true,[ally]:true}
+  roll.environmentTargets=[zone]
+  roll.removals={[zone]:{0:[pick]},[ally]:{0:[]}}
+  flags.history={remove:{key:'m_0_'+pick,selectionIds:[zone],effectOutcome:'failure'},
+    move:{key:'m_1',selectionIds:[ally],effectOutcome:'success'}}
+  const reaction=when=>({function:'Reaction',tags:[tag('trigger.on-remove-x',{X:'Blind'}),tag('restriction.if-'+when)]})
+  const check=(event,when)=>eligibleEvent(message,event,{uuid:'ally'},reaction(when),{state,limits:{}})
+  const event=await reactionEvent(message,rows)
+  assert.deepEqual(relevantEvent(reaction('failure'),event).outcomes,{success:[],failure:['zone']})
+  assert.equal(check(event,'success'),false)
+  assert.equal(check(event,'failure'),true)
+  flags.history.remove.effectOutcome='success'
+  assert.deepEqual(relevantEvent(reaction('success'),await reactionEvent(message,rows)).outcomes.success,['zone'])
+  delete flags.history.remove
+  roll.removals[zone][0]=[]
+  assert.equal(check(await reactionEvent(message,rows),'success'),false)
+})
+
+test('GM Correction · only the unresolved picks on a missing, partially reduced Zone can fail',async t=>{
+  const {interruptedZones,finishInterruptedZone}=await import('../src/zone-recovery.js')
+  const {pendingRoll}=await import('../src/reaction-events.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={user:{isGM:true}}
+  const picks=['0123456789abcdef','fedcba9876543210']
+  const flags={rollCard:{effects:[{action:'remove'},{action:'move'}],removals:{zone:{0:picks}},
+    environmentTargets:['zone']},selectedRecipients:{zone:true},history:{}}
+  const message={id:'m',flags:{mutts:flags},getFlag:(_,key)=>flags[key],update:changes=>{
+    assert.equal(Object.keys(changes).length,1)
+    flags.history.missing=Object.values(changes)[0]
+  }}
+  const absent=()=>new Set(),visible=()=>new Set(['zone'])
+  assert.deepEqual(interruptedZones(message,absent()),[])
+  flags.history.first={key:'m_0_'+picks[0],selectionIds:['zone'],effectOutcome:'success'}
+  assert.equal(pendingRoll(message),true)
+  assert.deepEqual(interruptedZones(message,visible()),[])
+  const [zone]=interruptedZones(message,absent())
+  const finish=visibleNow=>finishInterruptedZone(message,zone,visibleNow,async()=>{})
+  await assert.rejects(finish(visible),/changed/)
+  globalThis.game.user.isGM=false
+  await assert.rejects(finish(absent),/changed/)
+  globalThis.game.user.isGM=true
+  await finish(absent)
+  assert.equal(flags.history.first.effectOutcome,'success')
+  assert.equal(flags.history.missing.key,'m_0_'+picks[1])
+  assert.equal(flags.history.missing.effectOutcome,'failure')
+  assert.equal(pendingRoll(message),false)
+  assert.deepEqual(interruptedZones(message,absent()),[])
+  await assert.rejects(finish(absent),/changed/)
+})

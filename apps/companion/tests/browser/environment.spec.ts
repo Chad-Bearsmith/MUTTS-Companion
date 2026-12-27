@@ -300,7 +300,7 @@ test('Explosive Remove includes the chosen Zone and a Recipient Only Reaction se
   await context.setOffline(true)
   await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({
     name:'scout.txt',mimeType:'text/plain',
-    buffer:Buffer.from('Scout\n• 50 Health\n• 45 Stamina\n• 60 Gust [Action] – [Remove Bane] [Explosive 1] [Any]\n• 60 Dispel [Action] – [Remove Bane] [Any]\n• 60 Echo [Reaction] – [On Remove Bane] [Recipient Only] [Remove Bane] [Any]'),
+    buffer:Buffer.from('Scout\n• 50 Health\n• 45 Stamina\n• 60 Gust [Action] – [Remove Bane] [Explosive 1] [Any]\n• 60 Dispel [Action] – [Remove Bane] [Any]\n• 60 Echo [Reaction] – [On Remove Bane] [Recipient Only] [Remove Bane] [Any]\n• 60 Rescue [Reaction] – [On Remove Bane] [Recipient Only] [Remove Bane] [If Target Wounded] [Any]'),
   })
   await openTextFiles(page)
   await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('enemy')
@@ -350,6 +350,7 @@ test('Explosive Remove includes the chosen Zone and a Recipient Only Reaction se
   await button('Pay Cost').click()
   const prompt=page.getByRole('dialog',{name:'Reactions'})
   await expect(prompt).toContainText('Scout 1 → Fog')
+  await expect(prompt.getByRole('button',{name:'Use Rescue'})).toHaveCount(0)
   await prompt.getByRole('button',{name:'Use Echo'}).click()
   await expect(box('Fog · Fatigue')).toBeVisible()
 })

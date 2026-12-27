@@ -1,6 +1,6 @@
 import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
 import {removalRule} from './removal.ts'
-import {removalSettings,type Timing} from './removal-declaration.ts'
+import {hasParticipantEffects,removalSettings,type Timing} from './removal-declaration.ts'
 import {availableTarget} from './combat-targets.ts'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { availableSkills } from '@mutts/core/library/shared-skills'
@@ -380,7 +380,7 @@ export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],ava
  if(delay.deferred){
   if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||
    targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
-  if(linkKind(use.eventTags)||combat.movement||combat.damage||combat.recovery||use.options.length)combat.remaining=targets
+  if(hasParticipantEffects(use))combat.remaining=targets
  }
  return {...use,eventRound:round,...(delay.deferred&&{declared:targets}),combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
 }

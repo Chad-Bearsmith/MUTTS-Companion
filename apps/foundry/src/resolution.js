@@ -1,3 +1,4 @@
+import {interruptedZones,finishInterruptedZone} from './zone-recovery.js'
 import {waitingResponse,requireResponses} from './responses.js'
 import {correctionLinks,linkedRolls} from './reaction-events.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
@@ -358,12 +359,16 @@ export function resolutionView(message,roll,scope,open){
     const shared=selected[selectionIds.get(token)]
     return requested.includes(token) || (shared ?? (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
   }
-  function unavailableSelections(){
+  function visibleSelections(rows=recipients){
     if(!globalThis.game.user.isGM||self||!roll.declaredTargets?.length||
-       (message.speaker?.scene&&message.speaker.scene!==globalThis.canvas?.scene?.id))return []
-    const tokens=recipients.flatMap(r=>[r.token??r.doc.uuid,...r.aliasTokens??[]])
-    if(tokens.some(t=>!selectionIds.has(t)))return []
-    return missingSelections(message.flags.mutts,new Set(tokens.map(t=>selectionIds.get(t))))
+       (message.speaker?.scene&&message.speaker.scene!==globalThis.canvas?.scene?.id))return
+    const tokens=rows.flatMap(r=>[r.token??r.doc.uuid,...r.aliasTokens??[]])
+    if(tokens.some(t=>!selectionIds.has(t)))return
+    return new Set(tokens.map(t=>selectionIds.get(t)))
+  }
+  function unavailableSelections(){
+    const visible=visibleSelections()
+    return visible?missingSelections(message.flags.mutts,visible):[]
   }
   function refresh(){
     const restore=captureCardPosition(pane)
@@ -418,8 +423,9 @@ export function resolutionView(message,roll,scope,open){
       }
       const skipped=addedRows.filter(r=>r.environment && g.effect.action!=='remove')
       for(const r of skipped)for(const token of [r.token,...r.aliasTokens??[]])covered.add(selectionIds.get(token))
-      const outstanding=selected.some(id=>!covered.has(id) && declaredFor(g,id)?.length!==0)
-      const done=(records.length>0 || skipped.length>0 || added.length>0) && !pending.length && !outstanding
+      const zoneOnly=id=>g.effect.action!=='remove' && roll.environmentTargets?.includes(id)
+      const outstanding=selected.some(id=>!zoneOnly(id) && !covered.has(id) && declaredFor(g,id)?.length!==0)
+      const done=(records.length>0 || skipped.length>0 || added.length>0 || selected.some(zoneOnly)) && !pending.length && !outstanding
       const names=[...new Set(records.map(r=>r.name).filter(Boolean))]
       const declared=added.map(r=>declaredFor(g,targetKey(r)))
       const count=declared.length && declared.every(Array.isArray)?declared.flat().length:null
@@ -559,7 +565,13 @@ export function resolutionView(message,roll,scope,open){
       review(roster,history,belongs)
       if(roster.length)count.textContent=roster.filter(r=>!r.pending).length+' of '+roster.length+' Resolved'
     }
-    editTargets.hidden=declarationLocked(roll)&&!globalThis.game.user.isGM || !!roster.length && !missing.length && !unavailableSelections().length && roster.every(r=>!r.pending)
+    const interrupted=interruptedZones(message,visibleSelections())
+    if(interrupted.length)count.textContent=interrupted.reduce((n,z)=>n+z.pending.length,0)+' Pending · Zone Unavailable'
+    const finished=selected.length && !missing.length && !unavailableSelections().length &&
+      !interrupted.length && groups.every(g=>g.node.classList.contains('mc-applied'))
+    if(finished && !roster.length)count.textContent=selected.length+' of '+selected.length+' Resolved'
+    editTargets.hidden=declarationLocked(roll)&&!globalThis.game.user.isGM || finished ||
+      !!roster.length && !missing.length && !unavailableSelections().length && !interrupted.length && roster.every(r=>!r.pending)
     editTargets.textContent=addedRows.length||roll.declaredTargets?.length?'Edit Targets':'Add'
     toggle.disabled=!addedRows.length
     displayDisclosure()
@@ -584,7 +596,8 @@ export function resolutionView(message,roll,scope,open){
       dialog.append(label)
     }
     const hint=el('small')
-    if(fixedTargets)dialog.append(hint)
+    const recovery=el('div')
+    if(fixedTargets)dialog.append(hint,recovery)
     const frozen=()=>declarationLocked(roll,globalThis.game.user.isGM,correction.checked)
     function valid(){
       const pending=visibleRows().filter(r=>!locked(r.doc.uuid))
@@ -601,9 +614,26 @@ export function resolutionView(message,roll,scope,open){
       const absent=unavailableSelections()
       hint.textContent=frozen()?'Targets locked at roll.':absent.length?
         'Replace '+absent.length+' unavailable target'+(absent.length===1?'':'s')+'. Resolved targets stay locked.':'Only unresolved targets can change.'
-      const signature=absent.join()+JSON.stringify(rows.map(({doc,label})=>[doc.uuid,label,locked(doc.uuid),enrolled(doc.uuid)]))
+      const interrupted=interruptedZones(message,visibleSelections())
+      const signature=JSON.stringify(interrupted)+absent.join()+JSON.stringify(rows.map(({doc,label})=>[doc.uuid,label,locked(doc.uuid),enrolled(doc.uuid)]))
       if(rendered===signature)return
       rendered=signature
+      recovery.replaceChildren()
+      const recoveryOnly=!!interrupted.length && !absent.length && !rows.some(r=>enrolled(r.doc.uuid)&&!locked(r.doc.uuid))
+      list.hidden=apply.hidden=hint.hidden=recoveryOnly
+      if(interrupted.length){
+        recovery.append(el('small',frozen()?'Restore the missing Zone or enable GM Correction.':'Completed reductions stay locked. Only pending selections will fail.'))
+        if(!frozen())for(const zone of interrupted){
+          const prefix=interrupted.length>1?'Missing Zone '+zone.number+' · ':''
+          recovery.append(button(prefix+'Fail Remaining Selections ('+zone.pending.length+')',async()=>{
+            if(!correction.checked || edits.size)throw new Error('Finish target edits separately.')
+            await finishInterruptedZone(message,zone,
+              ()=>visibleSelections(resolutionRecipients(message.flags.mutts.rollCard,message,preferSelected)),requireResponses)
+            notify()
+            dialog.close()
+          }))
+        }
+      }
       const focused=list.contains(document.activeElement)?document.activeElement.value:null
       list.replaceChildren()
       for(const {doc,label} of rows){

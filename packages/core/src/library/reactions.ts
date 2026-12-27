@@ -94,7 +94,11 @@ export function effectKeys(action:string,name='') {
     return [kind,'x:'+norm(name),...(kind==='boon'?[]:['attack'])]
   if(kind==='degrees')return [norm(name)]
   if(kind==='heal')return ['recover']
-  if(kind==='remove')return ['remove','remove-'+norm(name).replace(/^remove /,'')]
+  if(kind==='remove'){
+    const selection=norm(name).replace(/^remove(?: |$)/,'')
+    if(!selection)return ['remove']
+    return [selection==='bane'||selection==='boon'?'remove-'+selection:'remove-x:'+selection]
+  }
   return [kind]
 }
 
@@ -109,7 +113,10 @@ export function relevantEvent(skill:Skill,event:Trigger):Trigger {
   })
   if(keys.some(k=>['all','action','reaction','other','stamina','health'].includes(k)))return event
   const matches=event.effects.filter(e=>e.keys.some(k=>keys.includes(k)))
-  if(!matches.length)return event
+  // A declared Remove with no selections has no outcome. Do not borrow
+  // success or failure from a different effect on the same Skill.
+  // Tags such as Innate can describe a whole Skill without their own receipt.
+  if(!matches.length && keys.some(k=>k.startsWith('x:')||k==='attack'))return event
   const outcomes={success:matches.filter(e=>!e.failed).map(e=>e.target),failure:matches.filter(e=>e.failed).map(e=>e.target)}
   return {...event,outcomes}
 }

@@ -460,7 +460,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise),'Review the declared timing.')
         if(paid.combat.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,paid.removal ? room.zones : undefined).problem(cmd.targets,printed.function!=='Expertise')
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors),room.round)
@@ -473,7 +473,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise)),'No pending delay.')
         if(paid.removal.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,paid.removal ? room.zones : undefined).problem(cmd.targets,printed.function!=='Expertise')
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseRemoval({...paid,eventRound:room.round,...(paid.removal.delay.deferred&&{declared:cmd.targets})},actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
@@ -539,8 +539,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           (deciding || cmd.targets.every(t => available.some(a => a.key === t))), 'Choose eligible encounter targets.')
-        if(!deciding && !(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
-          const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,removal?room.zones:undefined).problem(cmd.targets,printed.function!=='Expertise')
+        if(!deciding){
+          const rules=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,room.zones)
+          const issue=cmd.type==='combat-pay'&&cmd.timing?.deferred ? rules.triggerProblem : rules.problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
         }
         if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){

@@ -189,3 +189,9 @@ Under Skill Rules (Reaction Skills, Criticals and Skill costs), the owner confir
 
 - **Interacting with Environmental Zones, Explosive N and Multitarget N.** The published SRD treats an interactable Environmental Zone as occupying every affected Combat Zone. Count selected Combat Zones and include a matching environmental source once. Only in-range coverage qualifies. When a source could anchor different Explosive recipient lists, the player chooses the Combat Zone. Movement and untracked play retain their existing rules.
 - **Reaction Skills, Targeting and Interpose.** The owner approved checking active interactable Zones in Remove Reaction offers and preserving the Skill’s effective recipients across all its effects. Successful reductions and failed secondary hits are separate outcomes of one event. Automatic environmental applications and removals still create no events. Existing Foundry chat records remain unchanged.
+
+### Environmental Zone follow-up · Companion 199 and Foundry 0.15.225
+
+- **SRD 42 · Reaction Skills, Targeting and Interacting with Environmental Zones.** The owner approved using observable Zone conditions consistently across offers, targeting and payment. A linked token identifies the selected recipient without multiplying its effects. Automatic environmental entry and exit remain outside the trigger flow.
+- **SRD 42 · If Success, If Failure and Remove X.** For effect-specific checks, match the relevant recorded outcome. A missing selection supplies neither success nor failure. A named reduction retains its bound name when matching the outcome.
+- **SRD 42 · Interpose, Selections and Multiremoval.** A guard replacing a Zone can receive the other effects of the Skill. A missing condition fails only its own reduction. The owner approved explicit GM recovery for a missing, partially resolved Zone to avoid repeating a completed reduction or selecting new conditions after the roll.

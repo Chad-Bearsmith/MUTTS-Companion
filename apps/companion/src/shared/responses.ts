@@ -4,7 +4,6 @@ import { skillAvailability } from '@mutts/core/library/skill-availability'
 import { skillsFor } from './turn-review.ts'
 import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
 import type { EnvironmentalZone } from '../library/environment.ts'
-import { removalRule } from '../library/removal.ts'
 import type { Positioned } from './movement.ts'
 
 export function reactionMode(actors: Positioned[]) {
@@ -22,10 +21,9 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
       if (skill.function !== 'Reaction') return []
       const self = a.id + (owner ? '/' + owner.id : '')
       const events = reactionEvents(actors, round, skill, self)
-      const areas = events.length && zones?.length && removalRule(skill) ? zones : undefined
       return events.flatMap((event) => {
         if (related && !related.has(event.id)) return []
-        const rules = eligibility(skill, actors, self, false, event.trigger, areas)
+        const rules = eligibility(skill, actors, self, false, event.trigger, zones)
         const targets = Array.from(rules.reasons)
           .filter(([, reason]) => !reason)
           .map(([key]) => key)

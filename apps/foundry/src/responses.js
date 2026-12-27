@@ -6,7 +6,7 @@ import {trackerSettings} from './combat-settings.js'
 import { relevantEvent, reactionHints } from '@mutts/core/library/reactions'
 import { targeting } from '@mutts/core/library/targeting'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
-import { reactionScene } from './scene-recipients.js'
+import { eventRows, reactionScene, targetFacts } from './scene-recipients.js'
 import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
@@ -19,7 +19,7 @@ import { currentScope, checkCosts } from './play.js'
 import { entryCard } from './sheet-model.js'
 import { rollDialog } from './roll.js'
 import { availability } from './skill-controls.js'
-import { tokenFor, tokenSide, zoneOf } from './zone-position.js'
+import { tokenFor } from './zone-position.js'
 import { button, el, sheetDialog, showPanel } from './controls.js'
 
 const waiting = new WeakMap()
@@ -31,12 +31,8 @@ function options(message, event, scene) {
   // unattended response, or reopen a prior encounter's decisions.
   const flags=message.flags?.mutts
   if(!globalThis.game.combat?.started||(flags?.movement??flags?.rollCard)?.eventScope!==eventScope())return []
-  const facts = scene.map(({ token, doc, environment }) => {
-    const t = globalThis.fromUuidSync(token)
-    if (environment) return { key: token, coverage: Object.entries(t?.actor?.system?.coverage ?? {})
-      .flatMap(([zone,covered]) => covered ? [Number(zone)] : []) }
-    return { key: token, zone: zoneOf(t), side: tokenSide(t), state: doc.isOwner ? currentScope(doc).state : undefined }
-  })
+  scene=eventRows(scene,event)
+  const facts=scene.map(row=>targetFacts(row,currentScope))
   const result = []
   for (const { doc, token, label, environment } of scene) {
     if (environment || !doc.isOwner) continue

@@ -12,7 +12,7 @@ export interface TargetFacts {
   zone?: number
   coverage?: number[]
   side?: string
-  state?: EntityPlay
+  state?: Pick<EntityPlay, 'effects'> & Partial<Pick<EntityPlay, 'damage' | 'defeated'>>
   removed?: boolean
 }
 export type Trigger = { source: string; recipients: string[]
@@ -71,10 +71,11 @@ export function targeting(
   const positions = new Map(rows.map(t => [
     t.key, (t.coverage ?? (t.zone ? [t.zone] : [])).filter(z => inRange(t.key === source.key, z)),
   ]))
+  const triggerProblem = trigger && (!conditions(trigger.source,'restriction.if-source-x') ||
+    !trigger.recipients.some(qualified)) ? 'Trigger Condition Required' : ''
   function reason(t: TargetFacts) {
     const self = source.key === t.key
-    if(trigger && (!conditions(trigger.source,'restriction.if-source-x')||
-        !trigger.recipients.some(qualified)))return 'Trigger Condition Required'
+    if (triggerProblem) return triggerProblem
     if (t.removed) return 'Unavailable'
     if (tracked && area && !t.zone && !t.coverage?.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'
@@ -101,6 +102,9 @@ export function targeting(
       ))
         return 'Outside Trigger'
     }
+    // A Zone has no Damage or Defeated state, even if its effects are private.
+    if (t.coverage && has('restriction.if-target-wounded')) return 'Not Wounded'
+    if (t.coverage && has('restriction.if-target-defeated')) return 'Not Defeated'
     if (!t.state) return ''
     if (has('restriction.if-target-wounded') && !t.state.damage) return 'Not Wounded'
     if (has('restriction.if-target-not-wounded') && t.state.damage) return 'Wounded'
@@ -197,7 +201,7 @@ export function targeting(
     if (automatic && eligible.some(t => !ids.includes(t.key))) return 'Include every eligible target.'
     return ''
   }
-  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons }
+  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
 }
 
 // SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending

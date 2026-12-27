@@ -269,3 +269,13 @@ test('Interacting with Environmental Zones · area targets share in-range slots 
   assert.deepEqual(two.toggle(both,'west'), ['far','fog','east'])
   assert.equal(two.problem(both),'')
 })
+
+test('SRD 42 · an unselected Remove has no outcome to borrow from Move',()=>{
+  const event={source:'caster',recipients:['ally'],outcomes:{success:['ally'],failure:[]},
+    effects:[{target:'ally',keys:['move'],failed:false}]}
+  const keys=['action','remove-bane','move']
+  const react=counter('trigger.on-remove-bane','restriction.if-success')
+  assert.equal(acceptsEvent(react,'me',event,'s',keys),false)
+  assert.equal(acceptsEvent(counter('trigger.on-action','restriction.if-success'),'me',event,'s',keys),true)
+  assert.equal(acceptsEvent(counter('trigger.on-remove-bane'),'me',{source:'caster',recipients:['ally']},'s',keys),true)
+})

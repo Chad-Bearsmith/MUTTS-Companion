@@ -2,10 +2,10 @@
 import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
 import {relevantEvent,triggerRole} from '@mutts/core/library/reactions'
 import {targeting,redirectTargets} from '@mutts/core/library/targeting'
-import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
+import {zoneOf,tokenSide,tokenFor} from './zone-position.js'
 import {currentScope} from './play.js'
 import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.js'
-import {rollRecipients,targetsSelf} from './scene-recipients.js'
+import {eventRows,reactionScene,rollRecipients,targetFacts,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
 
 export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
@@ -55,7 +55,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     trigger.parentElement.hidden=locked
     triggerSummary.textContent=locked?events.get(previous)?.label??'Trigger unavailable':''
   }
-  async function validateTrigger(){
+  async function validateTrigger(declaration){
     const id=trigger?.value
     if(!id&&initialTrigger)throw new Error("Wait for the trigger review.")
     if(!id&&needsTrigger())throw new Error('Choose a trigger event.')
@@ -64,6 +64,14 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const event=await reactionEvent(message)
     if(!eligibleEvent(message,event,roller,entry) || JSON.stringify(event)!==JSON.stringify(events?.get(id)))
       throw new Error('Trigger unavailable or already used. Review the trigger event.')
+    // A funding dialog can outlive a condition that made the Reaction legal.
+    const available=rows()
+    if(rules.triggerProblem)throw new Error(rules.triggerProblem)
+    if(declaration){
+      const ids=targetsSelf(profile)?available.map(r=>r.token??r.doc.uuid):declaration.targets.map(r=>r.target)
+      const issue=rules.problem(ids,tracked())
+      if(issue)throw new Error(issue)
+    }
     return event
   }
   if(fn==='Reaction'){
@@ -87,15 +95,15 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,
       targetsSelf(profile) && token ? id=>id===token.uuid : prefer)
     const source={key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(roller).state}
-    const facts=options.map(r=>{
-      const t=r.token&&globalThis.fromUuidSync(r.token)
-      const doc=r.observed??r.doc
-      const coverage=r.environment ? Object.entries(t?.actor?.system?.coverage ?? {})
-        .flatMap(([zone,covered])=>covered?[Number(zone)]:[]) : undefined
-      return {key:r.token??doc.uuid,zone:r.environment?undefined:zoneOf(t),side:tokenSide(t),
-        coverage,removed:removed(doc)||!!deployment&&r.environment,
-        state:doc?.isOwner||r.observed?currentScope(doc).state:undefined}
-    })
+    const facts=options.map(r=>targetFacts(r,currentScope,deployment))
+    // Self/Source Only responses can still require a condition on a Zone
+    // that isn't selectable by this Skill.
+    if(event && entry?.tags.some(t=>t.reference?.definitionId==='restriction.if-recipient-x')){
+      for(const row of eventRows(reactionScene(),event)){
+        if(row.environment && event.recipients.includes(row.token) && !facts.some(f=>f.key===row.token))
+          facts.push({...targetFacts(row,currentScope),removed:true})
+      }
+    }
     rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event,tracked())
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
   }

@@ -98,6 +98,11 @@ export function declareRemoval(
   return rule
 }
 
+export function hasParticipantEffects(use: PaidSkillUse) {
+  const combat=use.combat
+  return !!(combat && (linkKind(use.eventTags) || combat.movement || combat.damage || combat.recovery || use.options.length))
+}
+
 export function releaseRemoval(
   use: PaidSkillUse,
   self: string,
@@ -124,7 +129,7 @@ export function releaseRemoval(
       throw new Error('Review the targets and range.')
     next.removal.targets = [...targets]
     next.removal.pending = selections(next.removal, delay.mode, picks, actors, zones)
-    if (use.combat && (linkKind(use.eventTags) || use.combat.movement || use.combat.damage || use.combat.recovery || use.options.length))
+    if (use.combat && hasParticipantEffects(use))
       next.combat = {
         ...use.combat,
         remaining: targets.filter((t) => !zones.some((z) => z.id === t)), recipientOrder:undefined,

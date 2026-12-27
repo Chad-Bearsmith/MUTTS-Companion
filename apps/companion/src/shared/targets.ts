@@ -1,5 +1,7 @@
 import { responderEligible } from '@mutts/core/library/passive-conditions'
 import { coreReference } from '../library/core.ts'
+import { removalRule } from '../library/removal.ts'
+import { hasParticipantEffects } from '../library/removal-declaration.ts'
 import { damageLimit } from '../library/fdos.ts'
 import { acceptsEvent, eventTags,relevantEvent, reactionTotals, type ReactionLink } from '@mutts/core/library/reactions'
 import type { EnvironmentalZone } from '../library/environment.ts'
@@ -27,8 +29,14 @@ export function eligibility(
     })
     return [fact(), ...(a.sheet?.skills.flatMap((s) => (s.function === 'Independent' ? [fact(s.id)] : [])) ?? [])]
   })
-  if (!deployment) for (const area of areas) {
-    if (area.active && area.interactible) rows.push({key: area.id, coverage: area.coverage})
+  // Even a Reaction aimed at the initiator may require a condition on
+  // the original recipient. Only Remove may actually select the Zone.
+  if (!deployment && areas.length) {
+    const selectable = !!removalRule(skill)
+    for (const area of areas) {
+      if (area.active && area.interactible && (selectable || trigger?.recipients.includes(area.id)))
+        rows.push({key: area.id, coverage: area.coverage, state: {effects: area.effects}, removed: !selectable})
+    }
   }
   return targeting(skill, rows.find((r) => r.key === self) ?? { key: self }, rows, deployment, trigger, tracked)
 }
@@ -221,8 +229,14 @@ export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string
     }
     names.push({id:reaction,name:label.slice(label.indexOf(' · ')+3)})
     parent={...parent,redirectNames:names,redirects:[...parent.redirects??[],{reaction,from,to:guard}]}
-    if(combat)parent.combat={...combat,remaining:unique(combat.remaining),
-      recipientOrder:unique(combat.recipientOrder??[...combat.resolved?.map(r=>r.id)??[],...combat.remaining])}
+    if(combat){
+      // A Zone had only Remove picks. Its replacement can also receive
+      // the participant effects, even when no participant was selected.
+      const addGuard=hasParticipantEffects(parent)?[guard]:[]
+      const order=combat.recipientOrder??[...combat.resolved?.map(r=>r.id)??[],...combat.remaining]
+      parent.combat={...combat,remaining:unique([...combat.remaining,...addGuard]),
+        recipientOrder:unique([...order,...addGuard])}
+    }
     if(removal){
       const picks=removal.pending?.map(p=>({...p,target:replace(p.target)}))
       parent.removal={...removal,targets:unique(removal.targets),

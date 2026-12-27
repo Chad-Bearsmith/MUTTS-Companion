@@ -367,7 +367,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const turn=context?.value==='turn' && offeredTurn
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
-    const triggerEvent=await declarations.validateTrigger()
+    const triggerEvent=await declarations.validateTrigger(declaration)
     const triggerId=declarations.triggerId()
     const id=key?await stableId(key+'/roll'):triggerId?await stableId(JSON.stringify([roller.uuid,entry.id,triggerId])):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
@@ -420,7 +420,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(inputs.payment || inputs.costs.length){
       inputs.funding=await fundingChoice(roller,inputs,automatic)
       if(!inputs.funding)return
-      if(triggerId)await declarations.validateTrigger()
+      if(triggerId)await declarations.validateTrigger(declaration)
       checkCosts(roller,inputs.costs,inputs.skillId)
     }
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
