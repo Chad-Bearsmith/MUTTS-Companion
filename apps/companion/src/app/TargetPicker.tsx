@@ -63,7 +63,7 @@ export function TargetPicker({
           {trigger&&oppose&&legal.some(r=>r.key===trigger.source)&&<small>Oppose the initiator to protect all unresolved targets.</small>}
           <div className="combat-target-list" role="group" aria-label="Eligible Targets">
             <div className="target-heading">
-              <strong>{rules.automatic || !Number.isFinite(rules.limit) ? ids.length+' Selected' : rules.area ? 'Up to '+rules.limit+' Zones' : ids.length+' of '+rules.limit+' Selected'}</strong>
+              <strong>{rules.automatic || !Number.isFinite(rules.limit) ? ids.length+' Selected' : rules.area ? 'Up to '+rules.limit+(rules.limit===1?' Zone':' Zones') : ids.length+' of '+rules.limit+' Selected'}</strong>
             {legal.length !== rows.length && (
               <div>
                 <input

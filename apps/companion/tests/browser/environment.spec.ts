@@ -334,6 +334,7 @@ test('Explosive Remove includes the chosen Zone and a Recipient Only Reaction se
   await ap.blur()
   await button('Use Gust').click()
   await button('Choose Targets').click()
+  await expect(page.locator('.target-heading strong')).toHaveText('Up to 1 Zone')
   await box('Fog · Zone 3').click()
   await expect(box('Scout 2')).toBeChecked()
   await expect(box('Scout 1')).toBeDisabled()
