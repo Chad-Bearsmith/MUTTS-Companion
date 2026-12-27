@@ -39,7 +39,7 @@ async function add(p: Page, name: string) {
 async function start(p: Page) {
   await p.getByRole('article', { name: 'Mara', exact: true }).getByRole('link').click()
   // Deployment clears AP. Give Mara her playtest budget in the normal round.
-  const ap=p.getByLabel('Action Points',{exact:true})
+  const ap=p.locator('.play-sheet').getByLabel('Action Points',{exact:true})
   await expect(ap).toHaveValue('0')
   await ap.fill('3')
   await ap.blur()
