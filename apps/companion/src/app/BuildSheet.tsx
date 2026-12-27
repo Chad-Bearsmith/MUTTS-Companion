@@ -30,7 +30,7 @@ import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import { independentInvestments } from '@mutts/core/library/build-profile'
-import { sheetFlawMagnitude, sheetUniversalTotal, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
+import { sheetFlawMagnitude, skillBase, universalTotal } from '@mutts/core/library/skill-totals'
 import { automaticCounters } from '@mutts/core/library/skill-trackers'
 import { NumberDraftReset, PlayNumber, stepValue } from './PlayNumber'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -579,7 +579,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
     const value=independent ? independent.buildPoints : universalTotal(sheet[kind])
     const total=independent
       ? skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total
-      : sheetUniversalTotal(sheet, kind, 'display')
+      : null
     return <div className="build-universal-row" role="group" aria-label={label}>
       {!enemy && !libraryEntry && <ImprovementMark skill={independent ?? {id:kind,name:label}}
         state={draftPlay?.root ?? emptyPlay().root}
@@ -590,7 +590,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
         onChange={buildPoints=>setSheet(independent
           ? {...sheet,skills:updateEntry(sheet.skills,{...independent,buildPoints})}
           : {...sheet,[kind]:{total:null,buildPoints}})} />
-      <span className="build-base-total"><strong>{total ?? '—'}</strong><small>Base Total</small></span>
+      {independent && <span className="build-base-total"><strong>{total ?? '—'}</strong><small>Base Total</small></span>}
     </div>
   }
 

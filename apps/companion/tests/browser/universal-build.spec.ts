@@ -1,7 +1,7 @@
 import {waitForBuildSave} from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
-test('Universal BP steppers preserve an empty entry and show Base Total on a phone', async ({ page, context }) => {
+test('Universal BP steppers align right without a duplicate total and allow blank values', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state', 'ready')
   await context.setOffline(true)
@@ -16,7 +16,13 @@ test('Universal BP steppers preserve an empty entry and show Base Total on a pho
     await bp.fill('30')
     await plus.click()
     await expect(bp).toHaveValue('31')
-    await expect(row.locator('.build-base-total')).toHaveText('31Base Total')
+    await expect(row).not.toContainText('Base Total')
+    for(const width of [320,360,1280]){
+      await page.setViewportSize({width,height:800})
+      const box=(await row.boundingBox())!, edge=(await plus.boundingBox())!
+      expect(Math.abs(box.x+box.width-edge.x-edge.width)).toBeLessThan(2)
+    }
+    await page.setViewportSize({width:360,height:800})
     await expect(bp).toHaveCSS('text-align','center')
     expect((await plus.boundingBox())!.width).toBeGreaterThanOrEqual(30)
     await minus.click()

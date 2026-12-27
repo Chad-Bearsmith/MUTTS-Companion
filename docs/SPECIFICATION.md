@@ -247,3 +247,7 @@ For **Delay** and **Delayed N** outside tracked combat, Companion records the ti
 Under **Automatic**, allow **Mixed** for a table roll even with one effect. **When X** follows a linked Skill through renames while historical roll text stays intact. Foundry checks the Bane definition and resolved binding again before increasing a Flaw. An old event that lacks this information cannot prove a match. Use **Declare a Flaw Event** after checking the original trigger.
 
 In **Effects**, choose the intended Skill or Tag for an ambiguous legacy Fortune or Misfortune. Until then the effect grants no roll mode and spends no use. A binding to the Universal Function covers both Health and Stamina.
+
+### Universal Skills · Companion 204 and Foundry 0.15.230
+
+In Build, right-align the BP steppers for standard Health and Stamina and omit **Base Total** on those rows. Keep **Base Total** beside Independent Health because the Skill's costs affect its base. Leave the header breakdown and all calculations unchanged.

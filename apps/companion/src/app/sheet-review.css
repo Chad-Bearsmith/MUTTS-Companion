@@ -364,7 +364,7 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .sheet-dialog .damage-choices button[aria-pressed=true]::before {border:4px solid var(--accent)}
 .sheet-dialog .damage-choices small {color:var(--green)}
 
-/* Universal Skills use the same BP and unmodified total in both Build views. */
+/* Only Independent Health needs a separate base beside its BP. */
 .sheet-edit [aria-labelledby="universal-edit"] {container-type:inline-size}
 .sheet-edit .universal-build-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
 .build-universal-row {display:flex;align-items:center;gap:.625rem;border-top:1px solid var(--line);padding:.5rem 0;min-width:0}
@@ -387,9 +387,11 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
   .build-universal-row>b {gap:3px}
 }
 @container (max-width:302px) {
-  .build-universal-row>b svg {display:none}
-  .build-universal-row .play-number {display:grid;gap:2px}
-  .build-universal-row .number-heading {justify-self:center}
+  .build-universal-row:has(.build-base-total) {
+    &>b svg {display:none}
+    .play-number {display:grid;gap:2px}
+    .number-heading {justify-self:center}
+  }
 }
 @container (max-width:270px) {
   .build-universal-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto}

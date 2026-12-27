@@ -40,8 +40,9 @@
 .mutts-desk .build-filters label {display:grid;gap:4px;flex:1 1 130px;font-size:12px;font-weight:600}
 .mutts-desk .build-filters :is(select,input) {width:100%;min-width:0}
 .mutts-desk .build-filters [hidden] {display:none}
-.mutts-desk .build-universals {display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px}
-.mutts-desk .build-universals:has(.improvement-check) {grid-template-columns:auto minmax(0,1fr) auto auto}
+.mutts-desk .build-universals {display:grid;grid-template-columns:var(--mark-column,) minmax(0,1fr) auto var(--base-column,);column-gap:10px}
+.mutts-desk .build-universals:has(.improvement-check) {--mark-column:auto}
+.mutts-desk .build-universals:has(.build-universal>.total) {--base-column:auto}
 .mutts-desk .build-universals > :is(.build-cap,[data-build-status]) {grid-column:1/-1}
 .mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check {width:48px;justify-self:start}
 @container(max-width:650px){.mutts-desk .build-universals,.mutts-desk .build-universal{column-gap:5px}.mutts-desk .build-universal .improvement-check,.mutts-desk .build-entry .improvement-check{width:42px}}

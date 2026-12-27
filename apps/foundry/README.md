@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Universal Skills in 0.15.230
+
+In Build, Health and Stamina end with their BP controls. Independent Health keeps **Base Total** because its Skill costs affect the result. The sheet header still shows adjusted totals and the Base breakdown.
+
 ## Universal Skills and Flaw events in 0.15.229
 
 The Build tab shows centered BP controls and **Base Total** for Health and Stamina, including editable Independent Health. The header keeps the adjusted total.
