@@ -5,20 +5,21 @@ import {portableSources} from '../src/conditions.js'
 import {sceneRecipients,rollRecipients} from '../src/scene-recipients.js'
 
 const actor='Actor.courier', independent='Actor.courier.Item.drone'
+const scene={tokens:[{actor:{uuid:actor},flags:{mutts:{zone:1}}},{actor:{uuid:independent},flags:{mutts:{zone:3}}}]}
 function zone(id,member=actor){
   const fatigue=zoneCondition({id:'condition.bane.fatigue',kind:'Bane',label:'Fatigue'},5)
-  return {id,uuid:'Actor.'+id,name:id,type:'environment',system:{interactible:true,conditions:{fatigue},members:{[memberKey(member)]:member}}}
+  return {id,uuid:'Actor.'+id,name:id,type:'environment',system:{interactible:true,conditions:{fatigue},coverage:{[member===actor?1:3]:true},members:{[memberKey(member)]:member}}}
 }
-test('occupants read each checked zone independently, without copying effects into their saves',()=>{
+test('occupants read each covering zone independently, without copying effects into their saves',()=>{
   const a=zone('first'),b=zone('second'),c=zone('third',independent)
-  const effects=occupantEffects(actor,[a,b,c])
+  const effects=occupantEffects(actor,[a,b,c],scene)
   assert.deepEqual(effects.map(e=>e.environment),[a.uuid,b.uuid])
   effects[0].current=1
   assert.equal(a.system.conditions.fatigue.current,5)
   assert.deepEqual(portableSources(effects),[])
-  assert.deepEqual(occupantEffects(independent,[a,b,c]).map(e=>e.environment),[c.uuid])
-  delete a.system.members[memberKey(actor)]
-  assert.equal(occupantEffects(actor,[a,b,c]).length,1)
+  assert.deepEqual(occupantEffects(independent,[a,b,c],scene).map(e=>e.environment),[c.uuid])
+  delete a.system.coverage[1]
+  assert.equal(occupantEffects(actor,[a,b,c],scene).length,1)
 })
 test('only Remove Skills see interactable zones, and linked copies share a recipient',()=>{
   const a=zone('first'),b=zone('second');b.system.interactible=false
@@ -58,11 +59,16 @@ test('Independent and parent use separate live adjustments with no change to the
   const guard={id:globalThis.crypto.randomUUID(),kind:'Boon',active:true,current:7,catalog:{...conditionPin,definitionId:'condition.boon.reduce-environmental-bane'}}
   play.root.effects.push(guard)
   const z=zone('Heat')
-  z.system.members[memberKey(independent)]=independent
-  const view=()=>livePlay({sheet,play},()=>({}),()=>false,item=>occupantEffects(item?independent:actor,[z]))
+  z.system.coverage[3]=true
+  const view=()=>livePlay({sheet,play},()=>({}),()=>false,item=>occupantEffects(item?independent:actor,[z],scene))
   assert.equal(view().root.effects.find(e=>e.environment).current,0)
   assert.equal(view().independent[0].state.effects.find(e=>e.environment).current,5)
   guard.active=false
   assert.equal(view().root.effects.find(e=>e.environment).current,5)
   assert.equal(z.system.conditions.fatigue.current,5)
+})
+test('Position is authoritative even when old member flags disagree',()=>{
+ const area=zone('Swamp')
+ assert.deepEqual(occupantEffects(actor,[area],{tokens:[]}),[])
+ assert.deepEqual(occupantEffects(actor,[area],{tokens:[{actor:{uuid:actor},flags:{mutts:{zone:2}}}]}),[])
 })

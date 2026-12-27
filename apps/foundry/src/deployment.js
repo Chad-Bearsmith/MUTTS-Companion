@@ -1,3 +1,7 @@
+import {unresolved} from './skill-controls.js'
+import {openCardPrompt} from './card-prompt.js'
+import {rollExpired} from './roll-status.js'
+import {dueNow} from './turn-boundary.js'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 // Skill Tags → Deployment. Players decide whether the Skill and its target are appropriate.
 import {hasRule} from './declarations.js'
@@ -105,6 +109,14 @@ function groupedSkills(rows) {
   }
   return groups
 }
+function pendingFreeUses(combat){
+  return unresolved(Array.from(globalThis.game.messages??[]).flatMap(message=>{
+    const roll=message.flags?.mutts?.rollCard
+    if(roll?.deploymentCombat!==combat.id||!message.isContentVisible||rollExpired(roll))return []
+    if(roll.delay&&!roll.delay.released&&!dueNow(roll.delay,combat,combat.combatant,'end'))return []
+    return [{message,roll}]
+  }))
+}
 async function refresh(combat,force=false) {
   const old = panels.get(combat.id)
   if (!inDeployment(combat) || state(combat)!=='open') {
@@ -114,9 +126,10 @@ async function refresh(combat,force=false) {
   const rows = await remaining(combat)
   if (!inDeployment(combat) || state(combat)!=='open') return
   const {user} = globalThis.game
+  const pending=pendingFreeUses(combat)
   const own = rows.filter(r => r.owner.id === user.id)
-  if (!user.isGM && !own.length) { panels.get(combat.id)?.close(); return }
-  if (!rows.length && user.isActiveGM){
+  if (!user.isGM && !own.length&&!pending.length) { panels.get(combat.id)?.close(); return }
+  if (!rows.length && !pending.length && user.isActiveGM){
     if(!advancing.has(combat))await combat.nextRound({finishDeployment:true})
     return
   }
@@ -135,7 +148,7 @@ async function refresh(combat,force=false) {
   }
   const list = panel.querySelector('section')
   list.className='mutts-deployment-list turn-review pr-found pr-stack'
-  list.replaceChildren(el('p','Each Skill can be used once for 0 AP. Target yourself or an ally.'))
+  list.replaceChildren(el('strong',(pending.length+rows.length)+' Pending'),el('p','Each Skill can be used once for 0 AP. Target yourself or an ally.'))
   for(const [actor,skills] of groupedSkills(rows)){
     const group=el('div')
     group.className='pr-box'
@@ -160,7 +173,14 @@ async function refresh(combat,force=false) {
     }
     list.append(group)
   }
-  list.append(button('Close',()=>panel.close()))
+  for(const {message,roll} of pending){
+    const line=el('div');line.className='pr-pair pr-box'
+    line.append(el('strong',roll.name),button('Resolve',()=>openCardPrompt(message)))
+    list.append(line)
+  }
+  const footer=el('div');footer.className='pr-footer pr-controls'
+  footer.append(button('Close',()=>panel.close()))
+  list.append(el('small','Finish or pass each use before the next round.'),footer)
 }
 
 function sameTurn(combat,step) {
@@ -177,7 +197,7 @@ async function reviewAsGM(combat,step) {
     if (state(combat)!=='open') {
       const rows=await remaining(combat)
       if (!sameTurn(combat,step) || state(combat)==='complete') return 'stale'
-      if (!rows.length) return 'clear'
+      if (!rows.length&&!pendingFreeUses(combat).length) return 'clear'
       await combat.setFlag('mutts','deploymentReview','open')
     }
     await refresh(combat,true)
@@ -226,6 +246,7 @@ export function advanceDeploymentRound(combat,finish,advance) {
   const step=currentStep(combat)
   const pending=(async () => {
     if (globalThis.game.user.isGM) {
+      if(finish&&(pendingFreeUses(combat).length||(await remaining(combat)).length))return combat
       const confirmed=finish && state(combat)==='open'
       if (!confirmed && await reviewAsGM(combat,step)!=='clear') return combat
     } else if (!await requestPlayerReview(combat,step)) return combat
@@ -255,7 +276,7 @@ export function registerDeployment() {
   }
   Hooks.once('ready',() => sync(true))
   Hooks.on('userConnected',() => sync(true))
-  for (const event of ['updateActor','updateItem','deleteItem','createItem','createCombatant','deleteCombatant']) Hooks.on(event,() => sync())
+  for (const event of ['createChatMessage','updateChatMessage','deleteChatMessage','updateActor','updateItem','deleteItem','createItem','createCombatant','deleteCombatant']) Hooks.on(event,() => sync())
   Hooks.on('renderCombatTracker',(tracker,element) => {
     const combat = tracker.viewed
     if (combat && inDeployment(combat) && state(combat)==='open') {

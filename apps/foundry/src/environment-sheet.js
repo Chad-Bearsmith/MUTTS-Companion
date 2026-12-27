@@ -15,20 +15,12 @@ import {sheetElement} from './sheet-shell.js'
 import {sceneRecipients} from './scene-recipients.js'
 import {conditionPicker,conditionBinding} from './condition-picker.js'
 import {button,el,field,promptActions,sheetDialog,showDialog} from './controls.js'
-import {isZone,memberKey,zoneSources,zoneCondition} from './environment.js'
+import {zoneOf} from './zone-position.js'
+import {isZone,zoneSources,zoneCondition} from './environment.js'
 import {sameCondition} from './magnitude.ts'
 
 function participants(zone){
-  const members=new Map()
-  for(const row of sceneRecipients()){
-    const doc=row.doc
-    if(doc.isOwner || globalThis.game.user.isGM)members.set(memberKey(doc.uuid),{uuid:doc.uuid,name:row.label})
-  }
-  for(const [key,uuid] of Object.entries(zone.system.members)){
-    const doc=globalThis.fromUuidSync(uuid)
-    if((doc?.visible || globalThis.game.user.isGM) && !members.has(key))members.set(key,{uuid,name:doc?.name??'Unavailable Participant'})
-  }
-  return [...members].map(([key,row])=>({...row,key,checked:Boolean(zone.system.members[key])})).sort((a,b)=>a.name.localeCompare(b.name))
+  return sceneRecipients().filter(row=>row.token).map(row=>({name:row.label,checked:!!zone.system.coverage[zoneOf(globalThis.fromUuidSync(row.token))]}))
 }
 
 function addCondition(zone,kind){
@@ -80,8 +72,7 @@ export function registerEnvironment(){
         const input=e.target,d=input.dataset
         if(!doc.isOwner||!this.isEditable)return
         let changes
-        if(d.member)changes=input.checked?{['system.members.'+memberKey(d.member)]:d.member}:{['system.members.-='+memberKey(d.member)]:null}
-        else if(d.zone)changes={['system.coverage.'+d.zone]:input.checked}
+        if(d.zone)changes={['system.coverage.'+d.zone]:input.checked}
         else if(input.hasAttribute('data-interactable'))changes={'system.interactible':input.checked}
         if(changes)await doc.update(changes)
       }
@@ -113,9 +104,9 @@ export function registerEnvironment(){
   Hooks.on('preUpdateToken',(token,change)=>{if(isZone(globalThis.game.actors.get(change.actorId??token.actorId)) && (change.actorLink===false||change.actorId))change.actorLink=true})
   Hooks.on('preUpdateActor',(actor,change)=>{if(isZone(actor)&&change.prototypeToken)change.prototypeToken.actorLink=true})
   Hooks.on('preCreateCombatant',c=>{if(isZone(c.actor??globalThis.game.actors.get(c.actorId)))return false})
-  const refresh=(zonesOnly=false)=>{
-    for(const app of foundry.applications.instances.values())if(app.rendered && (isZone(app.document)||!zonesOnly && app.element?.classList.contains('mutts-actor')))app.render()
+  const refresh=()=>{
+    for(const app of foundry.applications.instances.values())if(app.rendered && (isZone(app.document)||app.element?.classList.contains('mutts-actor')))app.render()
   }
   for(const hook of ['updateActor','deleteActor'])Hooks.on(hook,doc=>{if(isZone(doc))refresh()})
-  for(const hook of ['createToken','deleteToken','canvasReady'])Hooks.on(hook,()=>refresh(true))
+  for(const hook of ['createToken','updateToken','deleteToken','createRegion','updateRegion','deleteRegion','canvasReady'])Hooks.on(hook,()=>refresh())
 }

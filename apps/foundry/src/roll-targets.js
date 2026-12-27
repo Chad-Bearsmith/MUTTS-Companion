@@ -1,5 +1,7 @@
-// SRD · Targeting. The table declares eligibility. Read the
-// user's native targets once so later canvas changes cannot rewrite the roll.
+// SRD · Targeting. Freeze eligible recipients when the declaration is paid.
+import {targeting} from '@mutts/core/library/targeting'
+import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
+import {currentScope} from './play.js'
 import {el,button,sheetDialog,showDialog,promptActions} from './controls.js'
 import {rollRecipients,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
@@ -12,23 +14,34 @@ export function rollTargets(roller,onChange,deployment){
   caption.append(el('strong','Targets'),summary)
   header.append(caption,chooseTargets);area.append(header)
   const native=new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
-  let selected,profile
-  function rows(){return rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id)).filter(r=>{
-    if(!deployment)return true
-    const token=globalThis.fromUuidSync(r.token)
-    const actor=token?.actor??r.doc.actor??r.doc
-    return !r.environment&&actor.type===(roller.actor??roller).type
-  })}
+  let selected,profile,entry,rules
+  function rows(all=false){
+    const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id))
+    const token=tokenFor(roller)
+    const source={key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(roller).state}
+    const facts=options.map(r=>{
+      const t=r.token&&globalThis.fromUuidSync(r.token)
+      const doc=r.observed??r.doc
+      return {key:r.token??doc.uuid,zone:zoneOf(t),side:tokenSide(t),removed:removed(doc)||!!deployment&&r.environment,
+        state:doc?.isOwner||r.observed?currentScope(doc).state:undefined}
+    })
+    rules=targeting(entry??{tags:[]},source,facts,!!deployment,profile.trigger)
+    return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
+  }
   function chosen(available){
     if(targetsSelf(profile))return [{target:roller.uuid,label:roller.name,isMover:true}]
     return available.filter(r=>selected.has(r.token)).map(r=>({target:r.token,label:r.label,isMover:r.doc.uuid===roller.uuid}))
   }
-  function render(value,deferred=false,timed=false){
+  function render(value,deferred=false,timed=false,skill){
+    entry=skill
     profile=value
     area.hidden=deferred || !(timed || ['Action','Reaction'].includes(profile?.fn))
     if(area.hidden)return deferred?'deferred':undefined
     const available=rows()
-    if(!targetsSelf(profile))selected??=new Set(available.filter(r=>native.has(r.token)).map(r=>r.token))
+    if(!targetsSelf(profile)){
+      const ids=selected?[...selected]:available.filter(r=>native.has(r.token)).map(r=>r.token)
+      selected=new Set(rules.expand(ids))
+    }
     const targets=chosen(available)
     const self=targetsSelf(profile)
     chooseTargets.hidden=self
@@ -36,15 +49,25 @@ export function rollTargets(roller,onChange,deployment){
     if(targets.length)return targets.some(row=>!row.isMover)?'other-target':'ordinary'
   }
   function pick(){
+    if(!selected||targetsSelf(profile))return
     const dialog=sheetDialog('Choose Targets',roller.name)
     dialog.dataset.sceneRecipients=''
     const list=el('div'),draft=new Set(rows().filter(r=>selected.has(r.token)).map(r=>r.token))
     list.className='mutts-recipient-list'
+    const show=el('input'),hintRow=el('label')
+    show.type='checkbox';show.onchange=populate;hintRow.append(show,el('span','Show Ineligible'))
+    dialog.append(hintRow)
     function populate(){
       list.replaceChildren()
-      for(const {token,label} of rows()){
+      for(const {token,label,reason} of rows(show.checked)){
         const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
-        box.onchange=()=>{if(box.checked)draft.add(token);else draft.delete(token)}
+        box.disabled=!!reason||rules.automatic||!box.checked&&!!rules.problem(rules.toggle([...draft],token))
+        if(reason)line.append(el('small',reason))
+        box.onchange=()=>{
+          const next=rules.toggle([...draft],token)
+          draft.clear();for(const id of next)draft.add(id)
+          populate()
+        }
         line.append(box,el('span',label));list.append(line)
       }
       if(!list.childElementCount)list.append(el('small','No visible tokens in this scene.'))
@@ -55,6 +78,7 @@ export function rollTargets(roller,onChange,deployment){
         for(const id of draft)if(!visible.has(id))draft.delete(id)
         populate();throw new Error('A target is no longer visible. Review the selection.')
       }
+      const issue=rules.problem([...draft]);if(issue)throw new Error(issue)
       selected=draft;onChange();dialog.close()
     })
     const hint=profile.tags?.filter(t=>/^(?:Multitarget |Explosive |\d+ Targets?$|Automatic$)/.test(t)).join(' · ')
@@ -62,12 +86,16 @@ export function rollTargets(roller,onChange,deployment){
     dialog.addEventListener('mutts-recipients-changed',populate)
     populate();showDialog(dialog)
   }
-  function read(value,deferred,timed){
-    const context=render(value,deferred,timed)
+  function read(value,deferred,timed,skill){
+    const context=render(value,deferred,timed,skill)
     if(area.hidden)return
     const available=rows()
     if(!targetsSelf(profile) && [...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible. Choose Targets to review the selection.')
-    return {targets:chosen(available),context}
+    const targets=chosen(available)
+    if(targetsSelf(profile)&&!available.length)throw new Error('Self is ineligible.')
+    const issue=rules.problem(targets.map(t=>t.target))
+    if(issue)throw new Error(issue)
+    return {targets,context}
   }
   function targets(){
     if(area.hidden || !profile?.effects?.some(e=>e.action==='remove'))return []

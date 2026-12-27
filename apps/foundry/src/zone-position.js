@@ -1,0 +1,158 @@
+// Combat Zones · a Region is authoritative on a mapped Scene. The token flag
+// is the fall-back for free play and disambiguates a point in two Regions.
+import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
+import { readItem } from './exchange.ts'
+import { documentUpdate } from './cleanup.js'
+
+export const regionZone = (r) => Number(r.flags?.mutts?.zone)
+export const mapped = (scene) => Array.from(scene?.regions ?? []).some((r) => combatZones.includes(regionZone(r)))
+export function zonesAt(scene, point) {
+  return [
+    ...new Set(
+      Array.from(scene?.regions ?? [])
+        .filter((r) => combatZones.includes(regionZone(r)) && r.testPoint(point))
+        .map(regionZone),
+    ),
+  ]
+}
+export function tokenDoc(t) {
+  const link = t?.flags?.mutts?.independentItem
+  return link ? globalThis.fromUuidSync(link) : t?.actor
+}
+export function tokenFor(doc, scene = globalThis.canvas?.scene) {
+  if (!doc) return
+  if (doc.token) return doc.token
+  return Array.from(scene?.tokens ?? []).find(
+    (t) =>
+      t.uuid === doc.uuid ||
+      t.flags?.mutts?.independentItem === doc.uuid ||
+      (!t.flags?.mutts?.independentItem && t.actor?.uuid === doc.uuid),
+  )
+}
+export function placement(doc, combat = globalThis.game?.combat) {
+  const root = doc?.actor ?? doc
+  return root?.getFlag?.('mutts', 'placements')?.[combat?.id]
+}
+export function removed(doc) {
+  return doc?.documentName === 'Item' && placement(doc)?.children?.[readItem(doc).entry.id] === null
+}
+export function tokenSide(t) {
+  return t?.disposition != null ? String(t.disposition) : t?.actor?.type
+}
+function size(t) {
+  const grid = t.parent.grid.size
+  return { w: t.object?.w ?? t.width * grid, h: t.object?.h ?? t.height * grid }
+}
+export function at(t, position) {
+  const { w, h } = size(t)
+  return zonesAt(t.parent, {
+    x: position.x + w / 2,
+    y: position.y + h / 2,
+    elevation: position.elevation ?? t.elevation,
+  })
+}
+export function zoneOf(t) {
+  if (!t) return
+  const doc = tokenDoc(t)
+  if (removed(doc)) return
+  const place = placement(doc)
+  const saved =
+    t.flags?.mutts?.zone ??
+    (doc?.documentName === 'Item' ? place?.children?.[readItem(doc).entry.id] : place?.zone)
+  if (!mapped(t.parent)) return saved
+  const found = at(t, t)
+  return found.length === 1
+    ? found[0]
+    : found.includes(saved) || (!found.length && t.flags?.mutts?.gap === t.x + ',' + t.y)
+      ? saved
+      : undefined
+}
+export function fixed(doc) {
+  return doc?.documentName === 'Item' && independentRules(readItem(doc).entry).fixed
+}
+// Test actual token footprints against other tokens. Prefer grid positions,
+// falling back to a finer scan for narrow Regions and gridless scenes.
+function nearest(t, to, reserved) {
+  const { w, h } = size(t),
+    scene = t.parent,
+    { sceneRect: r } = scene.dimensions
+  const blocked = Array.from(scene.tokens)
+    .filter((o) => o !== t && !reserved.has(o.id))
+    .map((o) => ({ ...size(o), x: o.x, y: o.y }))
+    .concat([...reserved.values()])
+  let best,
+    min = Infinity
+  for (const step of [scene.grid.size, Math.max(8, scene.grid.size / 4)]) {
+    for (let y = r.y; y <= r.bottom - h; y += step)
+      for (let x = r.x; x <= r.right - w; x += step) {
+        const distance = (t.x - x) ** 2 + (t.y - y) ** 2
+        if (
+          distance >= min ||
+          !at(t, { x, y }).includes(to) ||
+          blocked.some((b) => b.x < x + w && x < b.x + b.w && b.y < y + h && y < b.y + b.h)
+        )
+          continue
+        min = distance
+        best = { x, y }
+      }
+    if (best) break
+  }
+  if (!best)
+    throw new Error(
+      'No open position for ' + t.name + ' in Zone ' + to + '. Clear space or place the token manually.',
+    )
+  return best
+}
+export function tokenMoves(t, to, point, children) {
+  const scene = t.parent,
+    reserved = new Map(),
+    updates = []
+  function add(token, n, coords) {
+    if (n === null) {
+      updates.push({ _id: token.id, hidden: true, 'flags.mutts.removed': true })
+      return
+    }
+    const data = { _id: token.id, 'flags.mutts.zone': n }
+    if (token.flags?.mutts?.removed) Object.assign(data, { hidden: false, 'flags.mutts.removed': false })
+    if (mapped(scene)) {
+      const chosen =
+        coords ??
+        (at(token, token).includes(n) && !reserved.size ? { x: token.x, y: token.y } : nearest(token, n, reserved))
+      Object.assign(data, chosen, { 'flags.mutts.gap': at(token, chosen).length ? '' : chosen.x + ',' + chosen.y })
+      reserved.set(token.id, { ...chosen, ...size(token) })
+    }
+    updates.push(data)
+  }
+  add(t, to, point)
+  if (!t.flags?.mutts?.independentItem)
+    for (const other of scene.tokens) {
+      if (!other.flags?.mutts?.independentItem) continue
+      const item = tokenDoc(other)
+      if (!item || item.actor?.uuid !== t.actor?.uuid) continue
+      const entry = readItem(item).entry
+      if (children && Object.hasOwn(children, entry.id)) add(other, children[entry.id])
+      else if (!removed(item) && independentRules(entry).anchored) add(other, to)
+    }
+  return { action: 'update', documentName: 'Token', parent: scene, updates, muttsRelocate: true, animate: false }
+}
+export function relocate(doc, to, changes, operations, point, t = tokenFor(doc), parentChanges = {}) {
+  if (!t) throw new Error('Place the recipient token before moving.')
+  const combat = globalThis.game.combat,
+    prior = placement(doc)
+  if (prior) {
+    const key = 'flags.mutts.placements.' + combat.id
+    if (doc.documentName === 'Item')
+      parentChanges[key + '.children.' + readItem(doc).entry.id] = to
+    else {
+      changes[key + '.zone'] = to
+      for (const item of doc.items) {
+        if (item.type !== 'skill' || !item.system.portable) continue
+        const s = readItem(item).entry
+        if (s.function === 'Independent' && independentRules(s).anchored && prior.children[s.id] !== null)
+          changes[key + '.children.' + s.id] = to
+      }
+    }
+  }
+  if (Object.keys(parentChanges).length) operations.push(documentUpdate(doc.actor, parentChanges))
+  operations.push(tokenMoves(t, to, point))
+}

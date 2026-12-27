@@ -1,3 +1,4 @@
+import {removed} from './zone-position.js'
 import {ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
 import {definitions,tagInstance} from './tag-editor.js'
@@ -260,7 +261,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       }
       for(const tag of combined(value).tags)if(notes[tagId(tag)])guidance.append(el('p',notes[tagId(tag)]))
     }
-    const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)))
+    const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)),combined(value))
     const changed=removals.render(value.profile,declarations.targets(),deferred(value))
     removalSignature=removals.signature()
     if(changed){reviewFortune();value=values()}
@@ -301,6 +302,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const submit=el('button','Roll D100')
   submit.type='submit'
   async function rollReviewed() {
+    if(removed(roller))throw new Error('Deploy this Independent before rolling.')
     const value=values()
     const { total,base,modifiers,profile,entry,penalty } = value
     const issue=declarationIssue(value)
@@ -318,7 +320,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
     const targetsDeferred=deferred(value)
-    const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(combined(value)))
+    const declaration=declarations.read(profile,targetsDeferred,timing.isDelayed?.(combined(value)),combined(value))
     if(context && declaration && context.value!==(declaration.context??manualContext)){
       preview()
       throw new Error('The targets changed. Review the Roll Context before rolling.')
@@ -350,6 +352,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(deployment)deployment.validate()
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
+    if(deployment)inputs.deploymentCombat=deployment.combat.id
+    if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
     if(inputs.effects.some(e=>e.action==='remove')){
       inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)

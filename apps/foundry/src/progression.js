@@ -1,4 +1,4 @@
-import { frozenBoons } from '@mutts/core/library/activation'
+import { deactivateRestricted, frozenBoons } from '@mutts/core/library/activation'
 import { chooseUniversal, isUniversalId, universalAdvancement, universalRow, universalStatus } from '@mutts/core/library/universal-improvement'
 // Skill Improvement, Improving & Upgrading a Passive Skill, and Companion PlayCleanup.
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -107,7 +107,7 @@ export function completeCleanup(play,scopes,session,results,enemy=false){
   applyAwards(results)
   function clean(state,reset,skills=[]){
     const frozen=frozenBoons([...(scopes[0]?.skills??[]),...skills],state)
-    return session?endSession(state,reset,frozen):endScene(state,reset,false,frozen)
+    return deactivateRestricted([...(scopes[0]?.skills??[]),...skills],session?endSession(state,reset,frozen):endScene(state,reset,false,frozen))
   }
   play.root=clean(play.root,enemy)
   play.independent=play.independent.map(({id,state},i)=>({id,state:clean(state,Boolean(scopes[i+1].owner?.tags.some(t=>findLinkedTag(reference,t)?.id==='independent.reset')),scopes[i+1].skills)}))

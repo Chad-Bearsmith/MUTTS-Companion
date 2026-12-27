@@ -25,6 +25,7 @@ import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
+import {relocate} from './zone-position.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView,rollFlawEvents } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
@@ -570,14 +571,14 @@ export function registerCards() {
             await commitReceipt(doc,key,effect.label,()=>{
               review.validate()
               if(!mover?.isOwner)throw new Error('A GM or owner of the mover must confirm movement.')
-              if(!prevented)return {changes:{},details,review:review.notes}
               const group=groupsOf(currentScope(mover).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
-              const reduction=conditionReduction(mover,group,prevented,true)
+              const reduction=prevented?conditionReduction(mover,group,prevented,true):{changes:{},operations:[]}
+              if(!to&&moved&&end)relocate(mover,end,reduction.changes,reduction.operations,undefined,globalThis.fromUuidSync(review.move.token))
               if(doc!==mover){
                 reduction.operations.push(documentUpdate(mover,reduction.changes))
                 reduction.changes={}
               }
-              return {...reduction,details:details+' · '+reduction.details,review:review.notes}
+              return {...reduction,details:details+(end?' · Zone '+end:'')+(reduction.details?' · '+reduction.details:''),review:review.notes}
             },prevented?mover.uuid:doc.uuid)
             return
           }
@@ -659,7 +660,7 @@ export function conditionControls(parent, doc, independent) {
   if(legacy.length)parent.append(button('Convert Saved Conditions to Active Effects',()=>save(state.effects)))
 }
 
-function conditionReduction(doc,group,n,movement=false){
+export function conditionReduction(doc,group,n,movement=false){
   const {state,record}=currentScope(doc)
   const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
   const sources=state.effects.filter(e=>!e.environment&&sameCondition(e,group.first)&&isEffectActive(e)&&!protectedIds.has(e.id))

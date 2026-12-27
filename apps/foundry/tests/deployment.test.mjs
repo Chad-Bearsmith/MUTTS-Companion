@@ -101,3 +101,16 @@ test('Deployment · GM completion still uses one native advance and later rounds
   await combat.nextRound()
   assert.deepEqual(updates,[{round:2,turn:0,'flags.mutts.deploymentReview':'complete'},{round:3,turn:0}])
 })
+
+test('End of Deployment · finish cannot bypass an unresolved final free roll',async t=>{
+  const {game,gm,combat,updates,flags}=encounter(t)
+  game.user=gm
+  flags.deploymentReview='open'
+  const roll={deploymentCombat:combat.id,effects:[{action:'damage'}]}
+  game.messages=[{id:'last',visible:true,isContentVisible:true,getFlag:()=>undefined,flags:{mutts:{rollCard:roll}}}]
+  await combat.nextRound({finishDeployment:true})
+  assert.equal(updates.length,0)
+  roll.effects=[]
+  await combat.nextRound({finishDeployment:true})
+  assert.equal(updates.length,1)
+})

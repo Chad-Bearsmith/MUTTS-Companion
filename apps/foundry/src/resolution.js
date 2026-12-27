@@ -1,5 +1,6 @@
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
+import {tokenFor,zoneOf,fixed} from './zone-position.js'
 import {zones,zone,moveTo} from './movement.js'
 import {recipientReview} from './recipient-review.js'
 import {recipientValues} from './recipient-values.js'
@@ -56,7 +57,7 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
   }
   const removal=lockedPick??(effect.action==='remove'?choose(form,'Condition to Reduce',[]):null)
   if(removal && !lockedPick)form.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
-  const attempted=effect.action==='move'?choose(form,'Distance to Move',[['','Choose Distance']]):null
+  const attempted=effect.action==='move'?choose(form,'Destination',[['','Choose Zone']]):null
   let start,end
   const startZone=()=>zone(roll.originZone)??zone(start?.value)
   const endZone=()=>zone(declared)??zone(end?.value)
@@ -88,11 +89,16 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
     if(movingTo)move=moveTo(startZone(),endZone(),immobile?.value??0)
     if(attempted && result){
       const max=movement(result.degrees,0,0).max
-      const choices=Array.from({length:max+1},(_,i)=>[String(i),String(i)])
-      options(attempted,[['','Choose Distance'],...choices])
-      if(draft.attempted!=null && choices.some(([v])=>v===draft.attempted))attempted.value=draft.attempted
-      if(!max)attempted.value='0'
-      move={...movement(result.degrees,attempted.value===''?NaN:Number(attempted.value),immobile?.value??0),max,attempted:Number(attempted.value)}
+      const token=tokenFor(state.doc),from=zoneOf(token)
+      const choices=from?zones.filter(([z])=>Math.abs(Number(z)-from)<=max&&(!fixed(state.doc)||+z===from))
+        :Array.from({length:Math.min(max,4)+1},(_,i)=>[String(i),i+' Zones · At the Table'])
+      options(attempted,[['','Choose Destination'],...choices])
+      if(draft.attempted!=null&&choices.some(([v])=>v===draft.attempted))attempted.value=draft.attempted
+      if(choices.length===1)attempted.value=choices[0][0]
+      const dest=Number(attempted.value)
+      const distance=!attempted.value?NaN:from?Math.abs(dest-from):dest
+      const resultMove=movement(result.degrees,distance,immobile?.value??0)
+      move={...resultMove,max,attempted:distance,from,end:from?from+Math.sign(dest-from)*resultMove.moved:undefined,token:token?.uuid}
     }
     return {removed,lines,delta,result,move,immobile,opposing,support}
 
@@ -162,7 +168,7 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
     if(attempted && calc.move){
       const m=calc.move
       amountLine.lastChild.textContent=m.max
-      sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'))
+      sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'+(m.end?' · Ends in Zone '+m.end:'')))
       apply.textContent='Confirm Movement'
     }
     if(movingTo){

@@ -4,6 +4,16 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.186] and Foundry 0.15.212
+
+The owner approved one adjacent Combat Zone per regular movement declaration so that players can react between steps (Combat Rules, Movement). Each attempt costs 1 AP, including a step prevented by Immobile. Moving within a Zone is free. A [Move] effect lets the user choose up to Final DoS divided by 25, rounded up, in a single resolution. Preview the resulting Zone and any Immobile reduction before confirming. Environmental Zone membership follows the position and active coverage automatically. The owner retired manual occupancy overrides to avoid stale effects after movement.
+
+Companion shows five Zones above Initiative Order in local and hosted combat. Use the overview or the combatant’s Zone button to move. Edit sides for allies and opponents. Tracked AP and Defeat Recovery rolls share the Start of Turn tasks, including after reopening. A Character can participate in one tracked encounter at a time. Returning Characters retain compatible library edits. Conflicts that cannot be merged safely keep a separate Combat Recovery copy.
+
+In Foundry, use Scene Region controls → MUTTS Zone Setup to preview columns or rows or assign existing Regions. Setup samples existing coverage at elevation 0. Ambiguous drops ask for a Zone. The Combat Tracker, Token HUD and Carolingian UI carousel show positional Zones on mapped Scenes. Drag the token to move. On unmapped Scenes, use those same controls as pickers. GM corrections bypass movement costs and triggers. End of Deployment waits for the last free Skill to resolve or be deferred.
+
+Both apps check known range, side, conditions and recipient limits at declaration (Targeting, Range Tags and Multiple Targets). Show Ineligible explains exclusions without requiring private information. Unknown facts remain table decisions. Independent deployment and movement respect Summon, Detached, Anchored, Stationary and Revive. Confirmed cleanup deactivates [X Activation] Boons on owners and Independents while preserving ordinary [Activated] Passives.
+
 ## Companion [v.185] and Foundry 0.15.211
 
 The approved combat review covers Deployment, End of Deployment, Start of Turn and End of Turn (Combat Rules, Deployment, Surprise and Action Point Threshold). Closing a required start prompt keeps the turn pending. End-of-turn AP reductions, Disable and fulfilled Compel changes wait for confirmation. Confirmed Skill and effect resolutions stand independently. Companion uses the same checks in local and hosted play. Foundry uses the native tracker and retains manual map token placement.

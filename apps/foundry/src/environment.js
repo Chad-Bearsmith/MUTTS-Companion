@@ -1,5 +1,6 @@
 import { allowedInZone } from '@mutts/core/domain/environment'
-// SRD · Environmental Effects. Membership is a table decision. Occupants read the
+import {zoneOf,tokenFor} from './zone-position.js'
+// SRD · Environmental Effects. Occupants read the
 // current zone source so entering or leaving never produces an application trigger.
 import {conditionPin,refreshCondition} from '@mutts/core/library/official-rules'
 import {effectDisplayName} from '@mutts/core/domain/bound-name'
@@ -16,11 +17,12 @@ export function zoneSources(zone){
   })
 }
 
-export function occupantEffects(uuid,zones=globalThis.game?.actors){
+export function occupantEffects(uuid,zones=globalThis.game?.actors,scene=globalThis.canvas?.scene){
   if(!uuid || !zones)return []
+  const n=zoneOf(tokenFor({uuid},scene))
   const effects=[]
   for(const zone of zones){
-    if(!isZone(zone) || !zone.system.members[memberKey(uuid)])continue
+    if(!isZone(zone) || !zone.system.coverage?.[n])continue
     for(const e of zoneSources(zone))effects.push({...e,zoneMagnitude:e.current,id:zone.id+'/'+e.id,environment:zone.uuid})
   }
   return effects

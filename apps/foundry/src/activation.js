@@ -1,3 +1,4 @@
+import {tokenSide,tokenMoves,zoneOf} from './zone-position.js'
 import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
@@ -12,11 +13,11 @@ export function placementOf(member){
 }
 function deploymentFor(member,record){
   const occupied=Array.from(member.parent.combatants).flatMap(c=>{
-    if(!c.actor||c.actor.type===member.actor.type)return []
+    if(!c.actor||c===member||tokenSide(c.token)===tokenSide(member.token))return []
     const p=placementOf(c)
-    return p?[p.zone,...Object.values(p.children)]:[]
+    return p?[zoneOf(c.token)??p.zone,...Object.values(p.children)]:[]
   })
-  return deployment(record.sheet,record.play,occupied)
+  return deployment(record.sheet,record.play,occupied,zoneOf(member.token))
 }
 export function activationPrompt(doc,skill,toggle,member){
   if(!doc?.isOwner)return
@@ -42,6 +43,7 @@ export function activationPrompt(doc,skill,toggle,member){
         const plan=deploymentFor(member,live.record)
         const children=checkPlacement(plan,placement)
         changes['flags.mutts.placements.'+member.parent.id]={zone:placement.zone,children}
+        if(member.token)operations.push(tokenMoves(member.token,placement.zone,undefined,children))
         receipt.changes.unshift('Combat Zone '+placement.zone)
         for(const child of plan.children){
           const zone=children[child.id]

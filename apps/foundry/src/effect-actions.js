@@ -59,6 +59,16 @@ export function turnTasks(doc,type){
   return tasks.map(t=>({...t,doc:doc.uuid}))
 }
 
+export function disableReductions(doc){
+  const {record,state}=currentScope(doc)
+  const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
+  const after=groupsOf(state.effects.map(e=>!e.environment&&ruleOf(e)==='disable-x'&&isEffectActive(e)&&!frozen(e,state.effects)&&!protectedIds.has(e.id)?{...e,current:Math.max(0,e.current-1)}:e))
+  return groupsOf(state.effects).flatMap(g=>{
+    if(!g.value||ruleOf(g.first)!=='disable-x')return []
+    const next=after.find(a=>effectIdentity(a.first)===effectIdentity(g.first))?.value??0
+    return next<g.value?[{name:g.name,value:g.value,next}]:[]
+  })
+}
 export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   const data=currentScope(doc),{state,record}=data,groups=groupsOf(state.effects)
   const group=groups.find(g=>effectIdentity(g.first)===task.group && g.value && (!task.sources||g.sources.some(e=>task.sources.includes(e.id)&&isEffectActive(e))))
@@ -253,7 +263,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     }else review.textContent=proposal.details
     confirm.disabled=adjustable && (!opposing.validity.valid||!adjustment.validity.valid)
   }
-  const confirm=button('Confirm '+task.label,async()=>{
+  const confirm=button(adjustable?'Apply':'Confirm '+task.label,async()=>{
     const expected=proposal?.details
     await commitReceipt(doc,key,task.label,()=>{
       validate()
@@ -313,8 +323,12 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       priority=choose(body,options.length>1?'Choose Priority':'Priority',options.map(g=>[effectIdentity(g.first),g.name+' · '+g.value]))
       priority.onchange=preview
     }
-    if(adjustable)body.append(base)
-    if(adjustable||degrees)body.append(fields)
+    if(adjustable){
+      const details=el('details')
+      details.className='mutts-adjustments'
+      details.append(el('summary','Adjustments'),base,fields)
+      body.append(details)
+    }else if(degrees)body.append(fields)
     body.append(review,confirm);preview()
   }
   node.dataset.effectReview=''

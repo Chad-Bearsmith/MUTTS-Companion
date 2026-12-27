@@ -5,9 +5,8 @@ import { phaseAt } from './combat-phases.js'
 import { button, el, sheetDialog } from './controls.js'
 import { currentScope, storedState } from './play.js'
 import { documentUpdate } from './cleanup.js'
-import { entities, prepareEffectTask, priorityGroups } from './effect-actions.js'
-import { numberTag, ruleOf } from './effect-rules.js'
-import { groupsOf } from './effect-panel.js'
+import { disableReductions, entities, prepareEffectTask, priorityGroups } from './effect-actions.js'
+import { numberTag } from './effect-rules.js'
 import { readItem } from './exchange.ts'
 import { openCardPrompt } from './card-prompt.js'
 import { unresolved } from './skill-controls.js'
@@ -80,7 +79,7 @@ function preview(c) {
   const cap = limits.ap != null && state.ap > limits.ap ? Math.max(0, limits.ap) : undefined
   const conditions = activeEntities(c).map((doc) => {
     const effects = currentScope(doc).state.effects
-    const disable = groupsOf(effects).filter((g) => g.value && ruleOf(g.first) === 'disable-x')
+    const disable = disableReductions(doc)
     const compel = priorityGroups(effects, 'compel-x')
     return { doc, disable, compel }
   })
@@ -182,7 +181,7 @@ export async function reviewAdvance(combat, advance, startPending) {
         pair(
           body,
           (doc === c.actor ? '' : doc.name + ' · ') + g.name,
-          el('strong', g.value + ' → ' + (g.value - 1)),
+          el('strong', g.value + ' → ' + g.next),
           'pr-soft',
         )
       }

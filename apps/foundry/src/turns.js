@@ -237,11 +237,19 @@ function reminder(t,dialog,message){
     const next=reminder(t,dialog,message)
     if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
+    if(dialog?.querySelector?.('[data-pending-count]'))dialog.querySelector('[data-pending-count]').textContent=next.querySelectorAll('[data-turn-pending]').length+' Pending'
     if(dialog && !next.querySelector('[data-turn-pending]') && (card.querySelector('[data-turn-pending]') || !next.querySelector('[data-delay-reminders]')))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
   card.addEventListener('mutts-turn-refresh',refresh)
-  for(const text of t.automatic??[])card.append(el('small','✓ '+text))
+  const first=el('div')
+  if(start)card.append(first)
+  if(t.automatic?.length){
+    const auto=el('details')
+    auto.append(el('summary',t.automatic.length+' Automatic Refresh'+(t.automatic.length===1?'':'es')))
+    for(const text of t.automatic)auto.append(el('div','✓ '+text))
+    card.append(auto)
+  }
   if(start&&c)for(const doc of activeEntities(c)){
     const priority=priorityGroups(currentScope(doc).state.effects,'compel-x')
     if(priority.length)card.append(el('p',priority.map(g=>g.name).join(' / ')+' · Spend at least 1 AP'))
@@ -291,7 +299,7 @@ function reminder(t,dialog,message){
   const saved=actor.getFlag('mutts','appliedCards')?.[key]
   if(saved){
     const applied=cardRow(key,start?'Stamina · Action Points':'Excess Action Points',true)
-    applied.body.append(receiptLine(actor,key));card.append(applied.node);return card
+    applied.body.append(receiptLine(actor,key));(start?first:card).append(applied.node);return card
   }
   if(!c)return card
   if(start){
@@ -300,12 +308,12 @@ function reminder(t,dialog,message){
     if(rolled){
       const award=staminaAward(rolled,rolled.getFlag('mutts','rollCard'),dialog?'popup':'reminder')
       award.querySelector('.mc-action-body').append(button('Open Stamina Roll Card',()=>openRollCard(rolled.id)))
-      card.append(award)
+      first.append(award)
       return card
     }
     const stamina=cardRow(key+'/roll','Stamina',false,'Roll for AP')
     stamina.node.dataset.turnPending=''
-    card.append(stamina.node)
+    first.append(stamina.node)
     stamina.body.append(button('Roll Stamina for AP',async()=>{
       requireTurn(t)
       const existing=globalThis.game.messages.get(await stableId(awardKey(t)+'/roll'))
@@ -368,7 +376,10 @@ function showTurn(t,message){
     const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
     const review=reminder(t,dialog,message)
     if(!review.querySelector('[data-turn-pending],[data-delay-reminders]'))return
-    dialog.append(review,button('Later',()=>dialog.close()))
+    const footer=el('div'),count=el('small',review.querySelectorAll('[data-turn-pending]').length+' Pending')
+    count.dataset.pendingCount=''
+    footer.className='mutts-turn-footer';footer.append(count,button('Later',()=>dialog.close()))
+    dialog.append(review,footer)
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){
       stack=el('div');stack.className='mutts-turn-prompts'

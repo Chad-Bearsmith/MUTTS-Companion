@@ -1,3 +1,5 @@
+import {rollTargets} from './roll-targets.js'
+import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
 import {findLinkedTag,tagVariableValue} from '@mutts/core/library/reference'
 import {skillCost} from '@mutts/core/library/build-cost'
@@ -97,12 +99,23 @@ export function delayControl(message,roll){
   else if(combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster))
     section.append(el('small',waitingForTurn(combat,roll.delay)?'Waiting for the caster’s former initiative position.':'Caster removed from combat. Confirm the declared timing at the table.'))
   if(message.isAuthor || globalThis.game.user.isGM){
+    const caster=globalThis.fromUuidSync(roll.roller)
+    const deferred=roll.deferredTags&&caster?.isOwner&&roll.delay.targets!=='now'
+    const entry={function:roll.fn,tags:roll.deferredTags}
+    const targets=deferred&&rollTargets(caster,()=>targets.render(roll,false,true,entry),roll.deploymentCombat)
+    if(targets){targets.render(roll,false,true,entry);section.append(targets.area)}
     section.append(button('Release Skill',async()=>{
       if(rollExpired(roll))throw new Error('This scene has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
       if(waitingForTurn(c,delay))
         throw new Error('The declared turn has not begun.')
-      await message.setFlag('mutts','rollCard.delay.released',true)
+      const changes={'flags.mutts.rollCard.delay.released':true}
+      if(targets){
+        const ids=await Promise.all(targets.read(roll,false,true,entry).targets.map(row=>selectionId(message,row.target)))
+        changes['flags.mutts.rollCard.declaredTargets']=ids
+        changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
+      }
+      await message.update(changes)
     }))
   }
   return section

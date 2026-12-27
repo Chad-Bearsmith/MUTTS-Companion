@@ -1,3 +1,4 @@
+import {removed} from './zone-position.js'
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
 export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false) {
@@ -9,6 +10,7 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     if(!gm && (token.hidden || !token.object?.isVisible))continue
     const link=token.getFlag('mutts','independentItem')
     let doc=link?resolve(link):token.actor
+    if(token.flags?.mutts?.removed||removed(doc))continue
     const zone=doc?.type==='environment'
     if(zone && (!includeZones || !doc.system.interactible))continue
     const observed=!gm && !doc?.isOwner && doc?.testUserPermission?.(globalThis.game?.user,'OBSERVER') ? doc : null
@@ -74,5 +76,5 @@ export function watchSceneRecipients(hooks){
   }
   for(const event of ['canvasReady','canvasTearDown','sightRefresh','updateUser','updateActor',
     'createToken','updateToken','deleteToken','createActiveEffect','updateActiveEffect','deleteActiveEffect',
-    'createItem','updateItem','deleteItem'])hooks.on(event,schedule)
+    'createRegion','updateRegion','deleteRegion','createItem','updateItem','deleteItem'])hooks.on(event,schedule)
 }

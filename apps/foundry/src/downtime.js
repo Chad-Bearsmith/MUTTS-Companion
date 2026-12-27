@@ -1,3 +1,4 @@
+import {deactivateRestricted} from '@mutts/core/library/activation'
 import { markUniversals } from '@mutts/core/library/universal-improvement'
 import { applyDefeatThreshold, entityPlay, editEntity } from '@mutts/core/domain/play'
 import { findLinkedTag } from '@mutts/core/library/reference'
@@ -63,9 +64,10 @@ export function downtimeDialog(actor,action){
   })
   const planned=new Map()
   for(const pool of pools){
-    if(pool.skip)continue
     const {doc,entry,state,live}=pool
-    if(resting)planned.set(entry?.id,restedEffects(state.effects,live.effects))
+    if(pool.skip&&!resting)continue
+    if(resting)planned.set(entry?.id,deactivateRestricted([...original.sheet.skills,...(entry?.entity?.skills??[])],
+      {...state,effects:pool.skip?state.effects:restedEffects(state.effects,live.effects)}).effects)
     else{
       pool.interval=missedInterval(state.effects,live.effects,doc.getFlag('mutts','missedRestSource'))
       const {prior,next}=pool.interval

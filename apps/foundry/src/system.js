@@ -1,3 +1,4 @@
+import {registerZones} from "./zone-controls.js"
 import { libraryChoices } from '@mutts/core/library/library-selection'
 import { chooseLibrary } from './library-choice.js'
 import {validateBuildTags} from './build-review.js'
@@ -121,6 +122,7 @@ Hooks.once('init', () => {
   registerTurns()
   registerEnemyDefeat()
   registerDeployment()
+  registerZones()
   registerFlawCards()
   registerGroupRolls()
   registerCardPrompts()
