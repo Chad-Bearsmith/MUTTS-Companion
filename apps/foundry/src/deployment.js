@@ -117,14 +117,19 @@ function pendingFreeUses(combat){
     return [{message,roll}]
   }))
 }
+export function activeReview(combat){
+  const active=globalThis.game?.combats?.active
+  return combat.active!==false && (!active || active.id===combat.id) &&
+    (!combat.scene || !globalThis.canvas?.scene || combat.scene.id===globalThis.canvas.scene.id)
+}
 async function refresh(combat,force=false) {
   const old = panels.get(combat.id)
-  if (!inDeployment(combat) || state(combat)!=='open') {
+  if (!activeReview(combat) || !inDeployment(combat) || state(combat)!=='open') {
     old?.close()
     return
   }
   const rows = await remaining(combat)
-  if (!inDeployment(combat) || state(combat)!=='open') return
+  if (!activeReview(combat) || !inDeployment(combat) || state(combat)!=='open') return
   const {user} = globalThis.game
   const pending=pendingFreeUses(combat)
   const own = rows.filter(r => r.owner.id === user.id)
@@ -269,17 +274,18 @@ export function registerDeployment() {
       await combat.setFlag('mutts','deploymentReview','complete')
     }
   })
-  Hooks.on('updateCombat',(combat,change) => refresh(combat,change.flags?.mutts?.deploymentReview==='open'))
+  Hooks.on('updateCombat',(combat,change) => refresh(combat,change.active===true||change.flags?.mutts?.deploymentReview==='open'))
   Hooks.on('deleteCombat',combat => panels.get(combat.id)?.close())
   const sync = (force=false) => {
     for (const combat of game.combats) if (state(combat)==='open') void refresh(combat,force)
   }
   Hooks.once('ready',() => sync(true))
+  Hooks.on('canvasReady',()=>sync(true))
   Hooks.on('userConnected',() => sync(true))
   for (const event of ['createChatMessage','updateChatMessage','deleteChatMessage','updateActor','updateItem','deleteItem','createItem','createCombatant','deleteCombatant']) Hooks.on(event,() => sync())
   Hooks.on('renderCombatTracker',(tracker,element) => {
     const combat = tracker.viewed
-    if (combat && inDeployment(combat) && state(combat)==='open') {
+    if (combat && activeReview(combat) && inDeployment(combat) && state(combat)==='open') {
       const header=element.querySelector('.combat-tracker-header')
       header?.append(button('Review Deployment',() => refresh(combat,true)))
     }

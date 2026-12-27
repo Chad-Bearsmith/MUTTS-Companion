@@ -1,0 +1,68 @@
+import { reactionEvent } from '../src/reaction-events.js'
+import { selectionId } from '../src/card-history.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { movementTurn } from '../src/zone-controls.js'
+import { activeReview } from '../src/deployment.js'
+
+test('tracked movement follows the active turn and the Independent’s parent', () => {
+  const actor = { uuid: 'Actor.a' },
+    member = { id: 'a', tokenId: 't', actor }
+  const token = { id: 't', parent: { id: 's' } }
+  const independent = { documentName: 'Item', actor }
+  const combat = {
+    active: true,
+    started: true,
+    scene: { id: 's' },
+    round: 1,
+    combatants: [member],
+    combatant: member,
+  }
+  assert.equal(movementTurn(token, actor, combat), false)
+  combat.round = 2
+  assert.equal(movementTurn(token, actor, combat), true)
+  combat.combatant = { id: 'other' }
+  assert.equal(movementTurn(token, actor, combat), false)
+  assert.equal(movementTurn({ ...token, id: 'child' }, independent, combat), false)
+  assert.equal(movementTurn({ ...token, id: 'free' }, actor, combat), true)
+  assert.equal(movementTurn(token, actor, { ...combat, started: false }), true)
+})
+test('deployment ignores inactive encounters and other scenes', () => {
+  globalThis.canvas = { scene: { id: 's' } }
+  globalThis.game = { combats: { active: { id: 'current' } } }
+  try {
+    const combat = { active: true, id: 'current', scene: { id: 's' } }
+    assert.equal(activeReview(combat), true)
+    assert.equal(activeReview({ ...combat, active: false }), false)
+    assert.equal(activeReview({ ...combat, id: 'other' }), false)
+    assert.equal(activeReview({ ...combat, scene: { id: 'elsewhere' } }), false)
+  } finally {
+    delete globalThis.canvas
+    delete globalThis.game
+  }
+})
+
+test('Reaction Skills resolve visible declarations only when every participant is known', async () => {
+  const rows = [
+    { label: 'Rowan', token: 't1', doc: { uuid: 'a1' } },
+    { label: 'Bog Hound', token: 't2', aliasTokens: ['copy'], doc: { uuid: 'a2' } },
+  ]
+  const message = { id: 'm', visible: true, isContentVisible: true }
+  const declaredTargets = [await selectionId(message, 'copy')]
+  const flags = { mutts: { rollCard: { roller: 'a1', name: 'Gale', declaredTargets } } }
+  const roll = { ...message, flags }
+  assert.deepEqual(await reactionEvent(roll, rows), {
+    source: 't1',
+    recipients: ['t2'],
+    label: 'Rowan · Gale → Bog Hound',
+  })
+  assert.equal(await reactionEvent({ ...roll, visible: false }, rows), undefined)
+  assert.equal(await reactionEvent({ ...roll, speaker: { scene: 'elsewhere' } }, rows), undefined)
+  assert.equal(await reactionEvent(roll, rows.slice(0, 1)), undefined)
+  const move = { ...message, flags: { mutts: { movement: { token: 't2', from: 3, end: 4 } } } }
+  assert.deepEqual(await reactionEvent(move, rows), {
+    source: 't2',
+    recipients: ['t2'],
+    label: 'Bog Hound · Move 3 → 4',
+  })
+})

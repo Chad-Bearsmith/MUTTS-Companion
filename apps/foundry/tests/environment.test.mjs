@@ -5,13 +5,14 @@ import {portableSources} from '../src/conditions.js'
 import {sceneRecipients,rollRecipients} from '../src/scene-recipients.js'
 
 const actor='Actor.courier', independent='Actor.courier.Item.drone'
-const scene={tokens:[{actor:{uuid:actor},flags:{mutts:{zone:1}}},{actor:{uuid:independent},flags:{mutts:{zone:3}}}]}
+const scene={tokens:[...['first','second','third','Heat'].map(actorId=>({actorId})),{actor:{uuid:actor},flags:{mutts:{zone:1}}},{actor:{uuid:independent},flags:{mutts:{zone:3}}}]}
 function zone(id,member=actor){
   const fatigue=zoneCondition({id:'condition.bane.fatigue',kind:'Bane',label:'Fatigue'},5)
   return {id,uuid:'Actor.'+id,name:id,type:'environment',system:{interactible:true,conditions:{fatigue},coverage:{[member===actor?1:3]:true},members:{[memberKey(member)]:member}}}
 }
 test('occupants read each covering zone independently, without copying effects into their saves',()=>{
   const a=zone('first'),b=zone('second'),c=zone('third',independent)
+  assert.deepEqual(occupantEffects(actor,[zone('Other Scene')],scene),[])
   const effects=occupantEffects(actor,[a,b,c],scene)
   assert.deepEqual(effects.map(e=>e.environment),[a.uuid,b.uuid])
   effects[0].current=1

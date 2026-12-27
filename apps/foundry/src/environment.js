@@ -17,12 +17,16 @@ export function zoneSources(zone){
   })
 }
 
+// A library Actor becomes active only through a token on this Scene.
+export function onScene(zone,scene=globalThis.canvas?.scene){
+  return Array.from(scene?.tokens??[]).some(t=>(zone.id && t.actorId===zone.id) || (zone.uuid && t.actor?.uuid===zone.uuid))
+}
 export function occupantEffects(uuid,zones=globalThis.game?.actors,scene=globalThis.canvas?.scene){
   if(!uuid || !zones)return []
   const n=zoneOf(tokenFor({uuid},scene))
   const effects=[]
   for(const zone of zones){
-    if(!isZone(zone) || !zone.system.coverage?.[n])continue
+    if(!isZone(zone) || !zone.system.coverage?.[n] || !onScene(zone,scene))continue
     for(const e of zoneSources(zone))effects.push({...e,zoneMagnitude:e.current,id:zone.id+'/'+e.id,environment:zone.uuid})
   }
   return effects

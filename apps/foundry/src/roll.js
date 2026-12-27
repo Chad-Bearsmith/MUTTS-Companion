@@ -205,7 +205,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   const issueText=el('small')
   issueText.setAttribute('role','status');rows.append(issueText)
-  const declarations=rollTargets(roller,preview,deployment)
+  const declarations=rollTargets(roller,preview,deployment,initialEntry?.function)
   const combined=value=>value.entry && {...value.entry,tags:[...value.entry.tags,...temporary]}
   const deferred=value=>timing.deferTargets?.(combined(value))
   function restrictions(value){
@@ -353,6 +353,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const key=deployment?.claim ?? recovery?.key ?? (turn && awardKey(turn))
     const id=key?await stableId(key+'/roll'):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
+    if(targetsDeferred&&declarations.triggerId())inputs.triggerMessage=declarations.triggerId()
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
     if(inputs.effects.some(e=>e.action==='remove')){
@@ -402,7 +403,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   preview()
   form.append(detail,rows)
-  form.append(declarations.area,removals.area,promptActions(dialog,submit))
+  form.append(declarations.triggerArea,declarations.area,removals.area,promptActions(dialog,submit))
   form.onsubmit=async event=>{
     event.preventDefault()
     if(submit.disabled || rolling || !form.reportValidity())return

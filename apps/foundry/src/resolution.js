@@ -58,6 +58,17 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
   const removal=lockedPick??(effect.action==='remove'?choose(form,'Condition to Reduce',[]):null)
   if(removal && !lockedPick)form.append(el('small','Review roll-time penalties and Disadvantage from the selected condition.'))
   const attempted=effect.action==='move'?choose(form,'Destination',[['','Choose Zone']]):null
+  const destination=attempted && el('div'),current=attempted && el('small'),grid=attempted && el('div')
+  if(destination){
+    destination.className='zr'
+    destination.hidden=true
+    const header=el('div')
+    header.className='pair'
+    header.append(el('b','Destination'),current)
+    grid.className='zp-grid'
+    destination.append(header,grid)
+    attempted.parentElement.after(destination)
+  }
   let start,end
   const startZone=()=>zone(roll.originZone)??zone(start?.value)
   const endZone=()=>zone(declared)??zone(end?.value)
@@ -147,6 +158,10 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
     if(removal && !lockedPick)options(removal,[['','Choose a Condition'],...selectableGroups(effect,state.groups).map(g=>[groupKey(g),g.first.kind+' · '+g.name])])
     if(removal && !lockedPick && draft.selection && [...removal.options].some(o=>o.value===draft.selection))removal.value=draft.selection
     const calc=calculate(state),result=calc.result
+    if(attempted && !calc.move){
+      destination.hidden=true
+      attempted.parentElement.hidden=false
+    }
     displayed=signature(state,calc)
     sources.replaceChildren()
     if(roll.weak)sources.append(el('small','Weak · Halve positive DoS before opposition.'))
@@ -167,8 +182,25 @@ function proposalForm({lockedPick,roll,effect,index,row,uuid,draft,scope,open,is
     }
     if(attempted && calc.move){
       const m=calc.move
+      attempted.parentElement.hidden=!!m.from
+      destination.hidden=!m.from
+      if(m.from){
+        current.textContent='Current Zone '+m.from
+        grid.replaceChildren()
+        for(const [id,label] of zones){
+          const b=button(id,()=>{
+            attempted.value=id
+            attempted.dispatchEvent(new globalThis.Event('input',{bubbles:true}))
+          })
+          b.ariaLabel=label
+          b.ariaPressed=String(attempted.value===id)
+          b.className=attempted.value===id?'dest':Number(id)===m.from?'curr':''
+          b.disabled=![...attempted.options].some(o=>o.value===id)
+          grid.append(b)
+        }
+      }
       amountLine.lastChild.textContent=m.max
-      sources.append(el('small',m.prevented===undefined?'Enter a distance within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'+(m.end?' · Ends in Zone '+m.end:'')))
+      sources.append(el('small',m.prevented===undefined?'Choose a destination within the maximum.':m.prevented+' prevented · '+m.moved+' Combat Zones moved'+(m.end?' · Ends in Zone '+m.end:'')))
       apply.textContent='Confirm Movement'
     }
     if(movingTo){

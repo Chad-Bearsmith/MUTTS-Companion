@@ -10,12 +10,29 @@ import { readItem } from './exchange.ts'
 import { zoneSetup } from './zone-setup.js'
 import { placeIndependent } from './independent-token.js'
 
+// SRD · Movement. A standalone token remains usable outside tracked combat.
+function trackedMember(t, doc, combat) {
+  if (!combat?.started || combat.active === false || (combat.scene && combat.scene.id !== t.parent.id)) return
+  return Array.from(combat.combatants).find(c => doc.documentName === 'Item'
+    ? c.actor?.uuid === doc.actor?.uuid
+    : c.tokenId === t.id || (t.uuid && c.token?.uuid === t.uuid))
+}
+function activeCombat() {
+  return globalThis.game?.combats?.active ?? globalThis.game?.combat
+}
+export function movementTurn(t, doc, combat = activeCombat()) {
+  const member = trackedMember(t, doc, combat)
+  return !member || (combat.round > 1 && member.id === combat.combatant?.id)
+}
+
 function plan(t, to, correction) {
   const doc = tokenDoc(t),
     from = zoneOf(t)
   if (!doc?.isOwner || removed(doc) || !combatZones.includes(to))
     throw new Error('Review token ownership and deployment.')
-  if (!from || correction) return { from, end: to, ap: 0, prevented: 0 }
+  if (correction && !globalThis.game.user.isGM) throw new Error('Only the GM can correct a position.')
+  if (!correction && !movementTurn(t,doc)) throw new Error('Wait for this combatant’s turn.')
+  if (!from || correction) return { from, end: to, ap: 0, prevented: 0, points: currentScope(doc).state.ap }
   if (fixed(doc)) throw new Error('This Independent cannot move independently.')
   const { state } = currentScope(doc)
   const group = groupsOf(state.effects).find((g) => g.value && ruleOf(g.first) === 'immobile')
@@ -43,7 +60,9 @@ function signature(p) {
 }
 function movePrompt(t, to, point, choices = combatZones) {
   const doc = tokenDoc(t)
-  const dialog = sheetDialog(zoneOf(t) ? 'Move' : 'Set Combat Zone', t.name),
+  const combat = activeCombat()
+  const caption = trackedMember(t, doc, combat) ? t.name + ' · Round ' + combat.round : t.name
+  const dialog = sheetDialog(zoneOf(t) ? 'Move' : 'Set Combat Zone', caption),
     box = el('div'),
     grid = el('div'),
     preview = el('div')
@@ -53,10 +72,13 @@ function movePrompt(t, to, point, choices = combatZones) {
   dialog.append(box)
   if (point && choices.length !== 1)
     box.append(el('small', 'Position is ambiguous. Choose the destination Combat Zone.'))
-  box.append(grid, preview)
+  const heading=el('div'),current=el('small')
+  heading.className='pair'
+  heading.append(el('b','Destination'),current)
+  box.append(heading,grid, preview)
   const gm = globalThis.game.user.isGM && zoneOf(t) ? field(box, 'GM Correction', false, 'checkbox') : null
   let expected
-  const confirm = button('Confirm', async () => {
+  const confirm = button('Move', async () => {
     const correction = gm?.checked
     const p = plan(t, to, correction)
     if (
@@ -101,7 +123,10 @@ function movePrompt(t, to, point, choices = combatZones) {
   })
   function render() {
     const from = zoneOf(t)
+    current.textContent=from?'Current Zone '+from:''
+    confirm.textContent=gm?.checked || !from ? 'Set Zone' : 'Move'
     grid.replaceChildren()
+    box.querySelector('.total')?.remove()
     preview.replaceChildren()
     confirm.disabled = true
     for (const n of combatZones) {
@@ -123,9 +148,17 @@ function movePrompt(t, to, point, choices = combatZones) {
         line.append(el('span', name), el('strong', value))
         preview.append(line)
       }
-      if (p.ap) row('Action Points', p.blocked ? 'Insufficient' : p.points + ' → ' + (p.points - 1))
-      if (p.prevented) row('Immobile', p.group.value + ' → ' + (p.group.value - p.prevented))
-      row('Final Combat Zone', (from ? from + ' → ' : '') + p.end)
+      if (p.prevented) {
+        row('Immobile', p.group.value + ' → ' + (p.group.value - p.prevented))
+        preview.append(el('small','1 Zone of movement prevented'))
+      }
+      row('Combat Zone', (from ? from + ' → ' : '') + p.end)
+      if (p.points!=null) {
+        row('Action Points', p.blocked ? 'Insufficient' : p.points + ' → ' + (p.points - p.ap))
+        const cost = preview.lastElementChild
+        cost.classList.add('total')
+        preview.after(cost)
+      }
       confirm.disabled = !!p.blocked
     } catch (e) {
       preview.append(el('small', e.message))
@@ -234,7 +267,7 @@ function decorate(parent, anchor, t, carousel = false, hud = false) {
     return
   }
   const lock = mapped(t.parent),
-    canEdit = !lock && tokenDoc(t).isOwner,
+    canEdit = !lock && tokenDoc(t).isOwner && (globalThis.game.user.isGM || movementTurn(t,tokenDoc(t))),
     n = zoneOf(t) ?? '–'
   const cls = 'mutts-zone icon ' + (carousel ? 'mz-pin' : 'zt')
   if (!b) {

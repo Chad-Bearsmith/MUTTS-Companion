@@ -1,21 +1,37 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
+import {recentEvents} from './reaction-events.js'
 import {targeting} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
 import {currentScope} from './play.js'
-import {el,button,sheetDialog,showDialog,promptActions} from './controls.js'
+import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.js'
 import {rollRecipients,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
 
-export function rollTargets(roller,onChange,deployment){
+export function rollTargets(roller,onChange,deployment,fn){
   const area=el('section'),header=el('div'),summary=el('span')
   area.className='mutts-roll-targets';header.className='prompt-row'
   const chooseTargets=button('Choose Targets',pick)
   const caption=el('div')
   caption.append(el('strong','Targets'),summary)
   header.append(caption,chooseTargets);area.append(header)
-  const native=new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
+  // Keep the native selection live until an explicit dialog choice overrides it.
+  let manual=false, invalid=false
+  const nativeTargets=()=>new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
   let selected,profile,entry,rules
+  const triggerArea=el('div')
+  triggerArea.hidden=true
+  let trigger,events
+  if(fn==='Reaction'){
+    trigger=choose(triggerArea,'Trigger',[['','At the Table']])
+    recentEvents().then(list=>{
+      events=list
+      for(const [id,event] of list)trigger.add(new Option(event.label,id))
+      triggerArea.hidden=!list.size
+    })
+    trigger.onchange=()=>{manual=false;onChange()}
+  }
   function rows(all=false){
+    const native=nativeTargets()
     const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,id=>native.has(id))
     const token=tokenFor(roller)
     const source={key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(roller).state}
@@ -25,7 +41,7 @@ export function rollTargets(roller,onChange,deployment){
       return {key:r.token??doc.uuid,zone:zoneOf(t),side:tokenSide(t),removed:removed(doc)||!!deployment&&r.environment,
         state:doc?.isOwner||r.observed?currentScope(doc).state:undefined}
     })
-    rules=targeting(entry??{tags:[]},source,facts,!!deployment,profile.trigger)
+    rules=targeting(entry??{tags:[]},source,facts,!!deployment,trigger?.value?events?.get(trigger.value):profile.trigger)
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
   }
   function chosen(available){
@@ -39,13 +55,14 @@ export function rollTargets(roller,onChange,deployment){
     if(area.hidden)return deferred?'deferred':undefined
     const available=rows()
     if(!targetsSelf(profile)){
-      const ids=selected?[...selected]:available.filter(r=>native.has(r.token)).map(r=>r.token)
+      const ids=manual?[...selected]:[...nativeTargets()]
+      invalid=!rules.automatic && (ids.some(id=>!available.some(r=>r.token===id)) || (invalid && !manual && !ids.length))
       selected=new Set(rules.expand(ids))
     }
     const targets=chosen(available)
     const self=targetsSelf(profile)
     chooseTargets.hidden=self
-    summary.textContent=self?roller.name+' · Self':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':'Declared at Table'
+    summary.textContent=self?roller.name+' · Self':invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':'Declared at Table'
     if(targets.length)return targets.some(row=>!row.isMover)?'other-target':'ordinary'
   }
   function pick(){
@@ -55,7 +72,7 @@ export function rollTargets(roller,onChange,deployment){
     const list=el('div'),draft=new Set(rows().filter(r=>selected.has(r.token)).map(r=>r.token))
     list.className='mutts-recipient-list'
     const show=el('input'),hintRow=el('label')
-    show.type='checkbox';show.onchange=populate;hintRow.append(show,el('span','Show Ineligible'))
+    show.type='checkbox';show.checked=invalid;show.onchange=populate;hintRow.append(show,el('span','Show Ineligible'))
     dialog.append(hintRow)
     function populate(){
       list.replaceChildren()
@@ -79,10 +96,12 @@ export function rollTargets(roller,onChange,deployment){
         populate();throw new Error('A target is no longer visible. Review the selection.')
       }
       const issue=rules.problem([...draft]);if(issue)throw new Error(issue)
-      selected=draft;onChange();dialog.close()
+      if(invalid&&!draft.size)throw new Error('Choose an eligible target or select At the Table.')
+      manual=true;selected=draft;onChange();dialog.close()
     })
     const hint=profile.tags?.filter(t=>/^(?:Multitarget |Explosive |\d+ Targets?$|Automatic$)/.test(t)).join(' · ')
-    dialog.append(el('p',hint||'One target by default. Leave unchecked for a target declared at the table.'),list,promptActions(dialog,save))
+    dialog.append(el('p',hint||'One target by default. Choose At the Table for an unrecorded target.'),list,promptActions(dialog,save))
+    if(!rules.automatic)save.before(button('At the Table',()=>{manual=true;selected=new Set();onChange();dialog.close()}))
     dialog.addEventListener('mutts-recipients-changed',populate)
     populate();showDialog(dialog)
   }
@@ -90,7 +109,7 @@ export function rollTargets(roller,onChange,deployment){
     const context=render(value,deferred,timed,skill)
     if(area.hidden)return
     const available=rows()
-    if(!targetsSelf(profile) && [...selected].some(id=>!available.some(r=>r.token===id)))throw new Error('A target is no longer visible. Choose Targets to review the selection.')
+    if(!targetsSelf(profile) && (invalid || [...selected].some(id=>!available.some(r=>r.token===id))))throw new Error('Ineligible target. Use Choose Targets to correct it or select At the Table.')
     const targets=chosen(available)
     if(targetsSelf(profile)&&!available.length)throw new Error('Self is ineligible.')
     const issue=rules.problem(targets.map(t=>t.target))
@@ -105,7 +124,7 @@ export function rollTargets(roller,onChange,deployment){
       return {...t,doc:r?.observed??r?.doc}
     })
   }
-  return {area,render,read,targets}
+  return {area,render,read,targets,triggerArea,triggerId:()=>trigger?.value}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the

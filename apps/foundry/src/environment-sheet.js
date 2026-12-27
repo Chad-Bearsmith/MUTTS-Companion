@@ -16,10 +16,11 @@ import {sceneRecipients} from './scene-recipients.js'
 import {conditionPicker,conditionBinding} from './condition-picker.js'
 import {button,el,field,promptActions,sheetDialog,showDialog} from './controls.js'
 import {zoneOf} from './zone-position.js'
-import {isZone,zoneSources,zoneCondition} from './environment.js'
+import {onScene,isZone,zoneSources,zoneCondition} from './environment.js'
 import {sameCondition} from './magnitude.ts'
 
 function participants(zone){
+  if(!onScene(zone))return []
   return sceneRecipients().filter(row=>row.token).map(row=>({name:row.label,checked:!!zone.system.coverage[zoneOf(globalThis.fromUuidSync(row.token))]}))
 }
 
@@ -61,7 +62,7 @@ export function registerEnvironment(){
       const groups=['Bane','Boon'].map(kind=>({kind,rows:zoneSources(doc).filter(e=>e.kind===kind).map(e=>({...e,label:effectDisplayName(e)})).sort((a,b)=>a.label.localeCompare(b.label))}))
       const defaults=doc.constructor.getDefaultArtwork(doc._source)
       const portrait=doc.img===defaults.img?null:doc.img
-      const root=await sheetElement('environment',{name:doc.name,portrait,kind:'Environmental Zone',editable:this.isEditable && doc.isOwner,groups,people,count:people.filter(p=>p.checked).length,
+      const root=await sheetElement('environment',{name:doc.name,portrait,kind:'Environmental Zone',editable:this.isEditable && doc.isOwner,groups,people,placed:onScene(doc),count:people.filter(p=>p.checked).length,
         zones:[1,2,3,4,5].map(n=>({n,checked:doc.system.coverage[n]})),interactable:doc.system.interactible})
       if(doc.isOwner)root.querySelector('[data-zone-export]').append(button('Export Environmental Zone',async()=>{
         const backup=createBackup([],undefined,undefined,[await zoneRecord(doc)])

@@ -1,3 +1,4 @@
+import {reactionEvent} from './reaction-events.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
@@ -102,8 +103,22 @@ export function delayControl(message,roll){
     const caster=globalThis.fromUuidSync(roll.roller)
     const deferred=roll.deferredTags&&caster?.isOwner&&roll.delay.targets!=='now'
     const entry={function:roll.fn,tags:roll.deferredTags}
-    const targets=deferred&&rollTargets(caster,()=>targets.render(roll,false,true,entry),roll.deploymentCombat)
-    if(targets){targets.render(roll,false,true,entry);section.append(targets.area)}
+    const declaration={...roll}
+    const targets=deferred&&rollTargets(caster,()=>targets.render(declaration,false,true,entry),roll.deploymentCombat)
+    if(targets){
+      targets.render(declaration,false,true,entry)
+      section.append(targets.area)
+      if(roll.triggerMessage){
+        const label=el('small','Checking trigger…')
+        section.append(label)
+        targets.area.hidden=true
+        reactionEvent(globalThis.game.messages.get(roll.triggerMessage)).then(event=>{
+          declaration.trigger=event
+          label.textContent=event?'Trigger · '+event.label:'Trigger unavailable · Check at the table'
+          targets.render(declaration,false,true,entry)
+        })
+      }
+    }
     section.append(button('Release Skill',async()=>{
       if(rollExpired(roll))throw new Error('This scene has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
@@ -111,7 +126,8 @@ export function delayControl(message,roll){
         throw new Error('The declared turn has not begun.')
       const changes={'flags.mutts.rollCard.delay.released':true}
       if(targets){
-        const ids=await Promise.all(targets.read(roll,false,true,entry).targets.map(row=>selectionId(message,row.target)))
+        if(targets.area.hidden)throw new Error('Wait for the trigger review.')
+        const ids=await Promise.all(targets.read(declaration,false,true,entry).targets.map(row=>selectionId(message,row.target)))
         changes['flags.mutts.rollCard.declaredTargets']=ids
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }
