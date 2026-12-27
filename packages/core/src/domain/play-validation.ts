@@ -99,7 +99,9 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+      (value.redirectNames!==undefined&&(!Array.isArray(value.redirectNames)||!value.redirectNames.every(r=>
+        hasShape(r,['id','name']) && isNamed(r.id) && isNamed(r.name)))) ||
       (value.redirects!==undefined&&(!Array.isArray(value.redirects)||!value.redirects.every(r=>
         hasShape(r,['reaction','from','to']) && isNamed(r.reaction) && isNamed(r.to) &&
         Array.isArray(r.from) && r.from.length && r.from.every(isNamed)))) ||
@@ -121,7 +123,10 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       (value.triggerId!==undefined&&!isNamed(value.triggerId))||
       (value.eventTags!==undefined&&(!Array.isArray(value.eventTags)||!value.eventTags.every(isNamed)))||
       (value.reactedTo!==undefined&&(!Array.isArray(value.reactedTo)||!value.reactedTo.every(isNamed)))||
-      (value.reactionTrigger!==undefined&&(!hasShape(value.reactionTrigger,['source','recipients'])||
+      (value.reactionTrigger!==undefined&&(!isObject(value.reactionTrigger)||!containsOnly(value.reactionTrigger,['source','recipients','outcomes'])||
+        (value.reactionTrigger.outcomes!==undefined&&(!hasShape(value.reactionTrigger.outcomes,['success','failure'])||
+          !Array.isArray(value.reactionTrigger.outcomes.success)||!value.reactionTrigger.outcomes.success.every(isNamed)||
+          !Array.isArray(value.reactionTrigger.outcomes.failure)||!value.reactionTrigger.outcomes.failure.every(isNamed)))||
         !isNamed(value.reactionTrigger.source)||!Array.isArray(value.reactionTrigger.recipients)||!value.reactionTrigger.recipients.every(isNamed)))||
       (value.deferredTags !== undefined && (!Array.isArray(value.deferredTags)||!value.deferredTags.every(t=>isTag(t)))) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||

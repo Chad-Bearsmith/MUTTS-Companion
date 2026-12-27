@@ -1,6 +1,6 @@
 import {deploying} from './combat-phases.js'
-import {eventScope} from './reaction-events.js'
-import {eventTags} from '@mutts/core/library/reactions'
+import {eventScope,reactionTargets,freezeTrigger} from './reaction-events.js'
+import {eventTags,relevantEvent} from '@mutts/core/library/reactions'
 import {tokenFor,removed} from './zone-position.js'
 import {ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
@@ -369,6 +369,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration)inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+    if(triggerEvent && targetsDeferred)
+      inputs.deferredTrigger=await freezeTrigger({id},relevantEvent(combined(value),triggerEvent))
     if(triggerEvent && declaration){
       // Translate between per-message selection hashes without publishing token UUIDs.
       const parent=globalThis.game.messages.get(triggerId)
@@ -377,11 +379,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         if(!replacement||!inputs.eventTags.some(k=>['defend','oppose'].includes(k)))throw new Error('Review Interpose.')
         inputs.interpose=await selectionId(parent,replacement.uuid)
       }
-      inputs.linkTargets={}
-      for(const [i,row] of declaration.targets.entries()){
-        const token=row.target===roller.uuid?tokenFor(roller)?.uuid:row.target
-        inputs.linkTargets[inputs.declaredTargets[i]]=token===triggerEvent.source||parent.flags.mutts.movement?.effect?'all':await selectionId(parent,token)
-      }
+      inputs.linkTargets=await reactionTargets(parent,triggerEvent,roller,declaration.targets,inputs.declaredTargets)
     }
     if(inputs.effects.some(e=>e.action==='remove')){
       inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)

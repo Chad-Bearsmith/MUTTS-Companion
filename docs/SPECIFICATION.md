@@ -201,3 +201,7 @@ Foundry keeps the Move and Reaction windows open together. The same pending Move
 **Declare Trigger** on a sheet outside tracked combat filters possible responses without inventing a linked roll. The table checks the details of an external event, including actual targets and individual outcomes.
 
 The review in [Rules review](RULES_REVIEW.md#edition-42-reaction-review) distinguishes event timing from the application of Environmental Banes and Boons. Neither projection nor removal creates a response opportunity. Actual movement and turn Damage are independent events.
+
+### Combat decisions and receipts · Companion 195 and Foundry 0.15.222
+
+Reaction target lists identify the initiator and recipients. Offer rows include applicable targeting restrictions. Automatic targets are summarized, and fixed AP allocations show their cost without a payment choice. Unreleased uses with deferred targets say “Targets Deferred”. Show deferred Remove selections directly, with a single release action. Preserve the original recipients, ordered redirects and resulting Damage change on the receipt. Foundry shares only selection identifiers and honors document visibility for private outcomes.

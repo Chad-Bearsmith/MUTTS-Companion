@@ -51,7 +51,7 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
               : ''
         const stage = event.trigger.outcomes ? 'After Resolution' : 'Before Resolution'
         const key = [round, event.id, stage].join(':')
-        const passed = !!a.review?.reactionPasses?.includes(key)
+        const passed = !automatic && !!a.review?.reactionPasses?.includes(key)
         return [
           {
             actor: a,

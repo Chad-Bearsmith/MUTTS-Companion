@@ -267,7 +267,7 @@ export function resolveUse(
   if (mode === 'apply') {
     if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
     if(!availableTarget(recipient.sheet,recipient.owner?.id))throw new Error('This target left the encounter.')
-    const { results, cap,from,allowance,final,destinations } = previewUse(use, recipient, self, input)
+    const { results, state, cap,from,allowance,final,destinations } = previewUse(use, recipient, self, input)
     if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
       throw new Error('Check the FDoS and effect selections.')
     const rows = results.map((r) => r.row)
@@ -292,6 +292,10 @@ export function resolveUse(
       if(value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
       return false
     })
+    if(immediate.some(r=>r.effect.kind==='Damage'||r.effect.kind==='Recover')){
+      const after=applyOutcomes(state,immediate.filter(r=>r.effect.kind==='Damage'||r.effect.kind==='Recover'),cap)
+      summary+=' · Damage Value '+state.damage+' → '+after.damage
+    }
     const to=input.destination
     const moving=destinations.find(d=>d.to===to)
     if(to!==undefined&&(!moving||from!==input.from))throw new Error('Review the movement destination.')

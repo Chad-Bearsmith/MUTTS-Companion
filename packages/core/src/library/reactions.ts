@@ -158,3 +158,17 @@ export function matchesTableEvent(skill:Skill, event:TableEvent) {
   }
   return acceptsEvent(skill,'me',trigger,isSkill||universal?'external':undefined,keys)
 }
+
+// Keep the prompt compact while making target restrictions explicit.
+export function reactionHints(skill:Skill) {
+  const tags=new Set(linked(skill).map(t=>t.id))
+  return [
+    tags.has('range.self-only') && 'Self Only',
+    tags.has('restriction.source-only') && 'Source Only',
+    tags.has('restriction.recipient-only') && 'Recipient Only',
+    tags.has('unique.interpose') && 'Interpose',
+  ].filter(Boolean).join(' · ')
+}
+export function triggerRole(trigger:Pick<Trigger,'source'|'recipients'>,id:string){
+  return [trigger.source===id&&'Initiator',trigger.recipients.includes(id)&&'Recipient'].filter(Boolean).join(' · ')
+}

@@ -10,7 +10,7 @@ export function PendingUses({caption,uses,drafts,names,notice,spent,busy,choose,
   return <SheetDialog caption={caption} title="Pending Uses" onClose={close} busy={busy}>
     <div className="pending-list">
       {uses.map(use=>{
-        const delay=use.removal?.delay
+        const delay=use.removal?.delay??use.combat?.delay
         const targets=use.removal?.targets ?? use.combat?.remaining ?? []
         const total=use.combat?.total
         const fdos=drafts[use.useId??use.id]?.base ?? use.roll?.degrees ?? use.combat?.lastFdos
@@ -18,7 +18,7 @@ export function PendingUses({caption,uses,drafts,names,notice,spent,busy,choose,
         const status=delay?'Delayed':awaiting?'Awaiting FDoS':'Ready'
         return <button type="button" key={use.useId??use.id} disabled={busy} onClick={()=>choose(use)}>
           <span><small>{use.round && 'Round '+use.round+' · '}Use {use.sequence??1}</small>
-            <strong>{targets.map(key=>names.get(key)??(key==='table'?'At the Table':'Unavailable target')).join(', ')||'At the Table'}</strong>
+            <strong>{targets.map(key=>names.get(key)??(key==='table'?'At the Table':'Unavailable target')).join(', ')||(delay?.deferred?'Targets Deferred':'At the Table')}</strong>
             <small>{delay?.when || [use.rollMode!=='Ordinary'?use.rollMode:'',total!=null?'Skill Total '+total:'',fdos!=null&&fdos!==''?'FDoS '+fdos:'',use.combat?.damage, use.removal?.label].filter(Boolean).join(' · ') || 'Cost paid'}</small>
           </span>
           <b className={delay||awaiting?'waiting':''}>{status}</b>›

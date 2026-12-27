@@ -15,7 +15,8 @@ export async function fundingChoice(user,roll,automatic){
     (roll.deploymentCombat ? c.claim===roll.payment.deployments?.find(d=>d.combat===roll.deploymentCombat)?.claim && c.claim : !c.claim))
   const preferred=defaultPayment(choices)??choices[0]
   if(!preferred)throw new Error('No payment available.')
-  if(automatic || (choices.length===1 && !preferred.range))
+  const fixed=!preferred.range||preferred.range.min===preferred.range.max
+  if(automatic || (choices.length===1 && fixed))
     return {id:preferred.id,own:preferred.range?.min}
   const dialog=sheetDialog('Payment',user.name)
   const select=choose(dialog,'Payment',choices.map(c=>[c.id,c.label]))
@@ -23,7 +24,7 @@ export async function fundingChoice(user,roll,automatic){
   const own=field(dialog,'Autonomous AP',0,'number')
   function refresh(){
     const range=choices.find(c=>c.id===select.value)?.range
-    own.parentElement.hidden=!range
+    own.parentElement.hidden=!range||range.min===range.max
     if(range)Object.assign(own,{min:range.min,max:range.max,value:range.min,required:true})
   }
   select.onchange=refresh

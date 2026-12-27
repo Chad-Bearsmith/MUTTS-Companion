@@ -4,11 +4,12 @@ import { emptyPlay } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { targeting } from '@mutts/core/library/targeting'
 import { tag } from './activation-fixture.ts'
-import { acceptsEvent, eventTags } from '@mutts/core/library/reactions'
+import { acceptsEvent, eventTags, reactionTotals, reactionHints, triggerRole } from '@mutts/core/library/reactions'
 import { paySkill } from '../src/library/skill-use.ts'
 import { isPlayState } from '@mutts/core/domain/play-validation'
 import { example } from './activation-fixture.ts'
-import { reactionEvents } from '../src/shared/targets.ts'
+import { responses,waitingOn } from '../src/shared/responses.ts'
+import { reactionEvents,reactionLinks } from '../src/shared/targets.ts'
 
 const source = { key: 'me', side: 'red', zone: 1, state: emptyPlay().root }
 const rows = [
@@ -159,4 +160,53 @@ test('Reaction Skills · external Piercing Damage filters the sheet without crea
   assert(matchesTableEvent(counter('trigger.on-attack','opposition.defend'),event))
   assert(!matchesTableEvent(counter('trigger.on-damage','effect.support'),event))
   assert(!matchesTableEvent(counter('trigger.on-attack','opposition.defend'),{...event,timing:'After Success'}))
+})
+
+test('SRD 42 · an optional Pass cannot hide an Automatic Reaction that becomes affordable',()=>{
+  const a=example()
+  const optional=counter('trigger.on-move','effect.move','range.any','unique.innate')
+  const auto=counter('trigger.on-move','effect.move','range.any','restriction.automatic')
+  a.sheet.skills.push(optional,auto)
+  const actor={...a,review:{lastMove:{round:3,revision:1},reactionPasses:[] as string[]}}
+  actor.play.root.ap=0
+  const offered=responses([actor],3).filter(r=>!r.blocked)
+  assert.deepEqual(offered.map(r=>r.row.skill.id),[optional.id])
+  actor.review.reactionPasses.push(offered[0].key)
+  actor.play.root.ap=1
+  assert.equal(waitingOn([actor],3)?.row.skill.id,auto.id)
+  assert.deepEqual(responses([actor],3).filter(r=>!r.passed&&!r.blocked).map(r=>r.row.skill.id),[auto.id])
+})
+
+test('SRD 42 · Delay preserves qualified success and failure recipients through backup',()=>{
+  for(const restriction of ['restriction.if-success','restriction.if-failure']){
+    const a=example(),skill=counter('trigger.on-attack','effect.attack','range.any','unique.delay',restriction)
+    a.sheet.skills.push(skill)
+    const trigger={source:'near',recipients:['me','friend'],outcomes:{success:['friend'],failure:['me']}}
+    const play=paySkill(a.play,skill,undefined,'ap','parent',{remaining:[],tags:[],history:[],total:50,
+      unreducable:false,delay:{when:'Next turn',limit:1,deferred:true}},undefined,crypto.randomUUID(),3,'Ordinary',undefined,[],trigger,'event')
+    assert(isPlayState(play,a.sheet))
+    const snapshot=play.root.skillUses![0].reactionTrigger!
+    const rules=targeting(skill,source,rows,false,snapshot)
+    assert.equal(rules.problem(['friend'])==='',restriction.endsWith('success'))
+    assert.equal(rules.problem(['me'])==='',restriction.endsWith('failure'))
+    assert.equal(triggerRole(snapshot,'near'),'Initiator')
+    assert.equal(triggerRole(snapshot,'friend'),'Recipient')
+  }
+})
+
+test('SRD 42 · Interpose against the initiator survives a second redirect, recipient-only opposition stays local',()=>{
+  const a=example(),b=example()
+  const guard=counter('trigger.on-attack','opposition.defend','unique.interpose','restriction.recipient-only')
+  assert.equal(reactionHints(guard),'Recipient Only · Interpose')
+  function defend(actor:typeof a,id:string,value:number){
+    actor.play.root.skillUses=[{id:guard.id,range:'any',options:[],triggerId:'bite',eventTags:['defend','interposing'],
+      result:{title:'Resolved',detail:'Guard'},combat:{remaining:[],tags:[],history:[],total:75,unreducable:false,
+        resolved:[{id,mode:'apply',opposing:0,support:0,name:id,summary:'Guard',fdos:value}]}}]
+  }
+  defend(a,'hound',21)
+  defend(b,a.id,11)
+  const damage=()=>45-reactionTotals(reactionLinks([a,b],{useId:'bite'},'hound'),b.id).opposing
+  assert.equal(damage(),13)
+  defend(a,'rowan',21)
+  assert.equal(damage(),34)
 })

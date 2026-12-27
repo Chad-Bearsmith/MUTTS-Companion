@@ -1,10 +1,12 @@
+import { triggerRole } from '@mutts/core/library/reactions'
+import type { Trigger } from '@mutts/core/library/targeting'
 import { useState } from 'react'
 import { SheetDialog } from './SheetDialog'
 import type { eligibility } from '../shared/targets'
 
 type Row = { key: string; name: string }
 export function TargetPicker({
-  caption,
+  trigger,oppose,caption,
   rows,
   rules,
   value,
@@ -12,6 +14,8 @@ export function TargetPicker({
   busy,
   table = false,
 }: {
+  trigger?:Trigger
+  oppose?:boolean
   caption: string
   rows: Row[]
   rules: ReturnType<typeof eligibility>
@@ -29,6 +33,9 @@ export function TargetPicker({
     change(next)
     setDraft(undefined)
   }
+  if(rules.automatic)return <div className="roll-pair">
+    <b>Automatic Targets</b><small>{legal.map(r=>r.name).join(', ')||'No eligible targets.'}</small>
+  </div>
   return (
     <>
       <div className="roll-pair">
@@ -53,6 +60,7 @@ export function TargetPicker({
       </div>
       {ids && (
         <SheetDialog title="Choose Targets" caption={caption} onClose={() => setDraft(undefined)}>
+          {trigger&&oppose&&legal.some(r=>r.key===trigger.source)&&<small>Oppose the initiator to protect all unresolved targets.</small>}
           <div className="combat-target-list" role="group" aria-label="Eligible Targets">
             <div className="target-heading">
               <strong>{rules.automatic || !Number.isFinite(rules.limit) ? ids.length+' Selected' : rules.area ? 'Up to '+rules.limit+' Zones' : ids.length+' of '+rules.limit+' Selected'}</strong>
@@ -86,6 +94,7 @@ export function TargetPicker({
                   <span>
                     {row.name}
                   </span>
+                  {trigger&&triggerRole(trigger,row.key)&&<small>{triggerRole(trigger,row.key)}</small>}
                   {reason && <small>{reason}</small>}
                 </div>
               )

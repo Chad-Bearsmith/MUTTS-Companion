@@ -172,3 +172,9 @@ Under Skill Rules (Reaction Skills, Criticals and Skill costs), the owner confir
 | Degrees of Success, Criticals and R12 | Initial results precede opposition. Zero is a success except for a Critical Failure bounded at zero. A failed Piercing effect cannot fuel Vampiric Drain merely because an unrelated Bane on the same target succeeded. |
 | [Automatic] and [Innate] | Automatic alone pays the usual costs. Innate alone does not grant permission while Defeated. Together they can trigger while Defeated. The GM chooses any required decisions. |
 | Order of Operations & Resolutions | Resolve the newest linked event first. Completed effects cannot be retroactively adjusted. A rolled Skill survives its initiator's Defeat. Clear unresolved effects at the end of the scene or combat. |
+
+### Approved targeting and Reaction follow-up · Companion 195 and Foundry 0.15.222
+
+- **Reaction Skills and Interpose.** Opposition against the initiator follows the attack through further redirects. Count each linked Skill once. Opposition against an individual recipient remains local to the recipient covered by that Reaction. With 45 DoS and two Interposes worth 21 then 11, the final recipient takes 13 Damage if the first guard opposed the initiator, or 34 if the first guard covered only the replaced recipient.
+- **Automatic and Delay.** Passing on an optional response never waives a later mandatory response. Keep the trigger’s relevant success and failure outcomes for deferred targeting. Commit every deferred Remove selection with the release, before offering Reactions, so Interpose can only transfer the original selections.
+- **Controller visibility and GM Correction.** A GM can respond when the owner cannot see the event, without disclosing hidden participants. A missing token leaves an unresolved slot for explicit GM correction. Completed recipients remain locked.

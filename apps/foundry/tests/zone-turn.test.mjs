@@ -175,3 +175,51 @@ test('Interpose keeps Remove picks private, rekeys present groups and records ab
   assert.equal(failed.key,'roll_0_'+missing)
   assert.doesNotMatch(JSON.stringify(changes),/Blind|Fatigue/)
 })
+
+test('SRD 42 · the GM receives only offers an active owner cannot see',async()=>{
+  const {controlledResponses}=await import('../src/responses.js')
+  const {stableId}=await import('../src/card-history.js')
+  const actor={uuid:'Actor.guard',testUserPermission:()=>true}
+  const row={actor,doc:actor,entry:{id:'guard'}}
+  const message={id:'hit'}
+  const owner={id:'p',active:true,query:async(name,data)=>{
+    assert.equal(name,'mutts.visibleReactions')
+    assert.deepEqual(data,{id:'hit'})
+    return [await stableId(JSON.stringify(['hit',actor.uuid,'guard']))]
+  }}
+  globalThis.game={user:{isActiveGM:true},users:[owner]}
+  try{
+    assert.deepEqual(await controlledResponses(message,[row]),[])
+    owner.query=async()=>[]
+    assert.deepEqual(await controlledResponses(message,[row]),[row])
+    owner.active=false
+    assert.deepEqual(await controlledResponses(message,[row]),[row])
+  }finally{delete globalThis.game}
+})
+
+test('GM Correction · count unavailable slots without touching the original roll or any completed receipt',async()=>{
+  const {missingSelections}=await import('../src/resolution.js')
+  const flags={selectedRecipients:{lost:true,done:true,other:true,old:false},history:{done:{selectionIds:['done']}}}
+  assert.deepEqual(missingSelections(flags,new Set(['other'])),['lost'])
+  assert.deepEqual(missingSelections(flags,new Set(['lost','other'])),[])
+})
+
+test('SRD 42 · delayed opposition restores private target links and preserves initiator opposition after a second Interpose',async()=>{
+  const {reactionTargets,freezeTrigger,thawTrigger,linkedRolls}=await import('../src/reaction-events.js')
+  const {reactionTotals}=await import('@mutts/core/library/reactions')
+  const attack={id:'bite',flags:{mutts:{rollCard:{}}}}
+  const event={source:'hound',recipients:['rowan'],outcomes:{success:['rowan'],failure:[]}}
+  const guard={id:'guard'},rows=[{token:'hound'},{token:'rowan'}]
+  const saved=await freezeTrigger(guard,event)
+  assert.doesNotMatch(JSON.stringify(saved),/hound|rowan/)
+  const restored=await thawTrigger(guard,saved,rows)
+  assert.deepEqual(restored,event)
+  const linkTargets=await reactionTargets(attack,restored,{uuid:'knight'},[{target:'hound'},{target:'rowan'}],['a','b'])
+  assert.deepEqual(linkTargets,{a:'all',b:await selectionId(attack,'rowan')})
+  const child=(id,links,n)=>({id,visible:true,isContentVisible:true,flags:{mutts:{
+    rollCard:{triggerMessage:attack.id,eventTags:['defend'],effects:[],interpose:id,linkTargets:links},
+    history:{receipt:{selectionIds:['a'],reactionValue:n,effectOutcome:'success'}}}}})
+  globalThis.game={messages:[child('knight',linkTargets,21),child('mira',{a:'knight'},11)]}
+  try{assert.equal(45-reactionTotals(linkedRolls(attack),'mira').opposing,13)}
+  finally{delete globalThis.game}
+})

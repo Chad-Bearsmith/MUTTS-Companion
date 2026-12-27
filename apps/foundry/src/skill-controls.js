@@ -76,7 +76,7 @@ async function offer(roller,card,start,returning=false){
     const delay=roll.delay&&!roll.delay.released
     const labels=await declaredLabels(message,roll)
     summary.append(el('small',(round?'Round '+round+' · ':'')+'Use '+number),
-      el('strong',labels.join(', ')||'At the Table'),
+      el('strong',labels.join(', ')||(delay&&roll.delay.targets==='later'?'Targets Deferred':'At the Table')),
       el('small',delay?roll.delay.when:'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
     const state=el('b',delay?'Delayed':roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':'Ready')
     if(delay)state.className='waiting'

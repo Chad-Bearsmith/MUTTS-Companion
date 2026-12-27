@@ -61,7 +61,6 @@ export function RemoveEffect({
   const actors = people.map((p) => p.sheet)
   const delay = rule.delay
   const targets = rules.automatic && delay?.deferred ? rules.expand([]) : selection
-  const [choosing, setChoosing] = useState(false)
   const rows = [
     ...people.filter((r) =>
       use.range !== 'self' || r.key === self,
@@ -94,9 +93,9 @@ export function RemoveEffect({
       <>
         <h4>{rule.label} · Delayed</h4>
         <small>{delay.when}</small>
-        {delay.deferred && !choosing ? <small>Choose targets and conditions on resolution.</small> : delay.deferred ? (
+        {delay.deferred ? (
           <>
-            {use.range!=='self'&&<TargetPicker table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
+            {use.range!=='self'&&<TargetPicker trigger={use.reactionTrigger} table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
               change={ids=>{setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
             <RemovalChoices
               rule={{ ...rule, targets }}
@@ -120,8 +119,8 @@ export function RemoveEffect({
           ))
         )}
         <div className="condition-actions">
-          <button className="primary-button" disabled={busy||!!round&&delay.deferred&&choosing&&!targets.length} onClick={delay.deferred && !choosing ? () => setChoosing(true) : release}>
-            {delay.deferred && choosing ? 'Confirm Selections' : 'Resolve Delay'}
+          <button className="primary-button" disabled={busy||!!round&&delay.deferred&&!targets.length} onClick={release}>
+            Release Skill
           </button>
         </div>
       </>

@@ -3,7 +3,7 @@ import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
-import { relevantEvent } from '@mutts/core/library/reactions'
+import { relevantEvent, reactionHints } from '@mutts/core/library/reactions'
 import { targeting } from '@mutts/core/library/targeting'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { sceneRecipients } from './scene-recipients.js'
@@ -125,6 +125,7 @@ function displayHold(message) {
   return check
 }
 const query = 'mutts.reactionHold'
+const visibilityQuery='mutts.visibleReactions'
 const required = (rows) => rows.some((r) => !r.unavailable && (r.automatic || mode() === 'Guided'))
 const playerOwners = (actor) =>
   Array.from(globalThis.game.users ?? []).filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER'))
@@ -321,6 +322,36 @@ function control(r){
   const owner=playerOwners(r.actor).find(u=>u.active)
   return owner?owner===user:user.isActiveGM
 }
+// A connected owner may not see the attacker, another recipient, or the
+// Scene. Ask their client which offers it can actually display. Only send
+// the chat ID, never the GM's list of participants, capabilities, or names.
+const offerId=(message,r)=>stableId(JSON.stringify([message.id,r.doc.uuid,r.entry.id]))
+async function visibleOffers({id},{user}){
+  if(!user?.isActiveGM)return []
+  const m=globalThis.game.messages.get(id)
+  if(!m)return []
+  const scene=sceneRecipients()
+  const event=await reactionEvent(m,scene)
+  if(!event)return []
+  const available=options(m,event,scene).filter(r=>!r.unavailable&&!r.automatic&&control(r))
+  return Promise.all(available.map(r=>offerId(m,r)))
+}
+export async function controlledResponses(message,rows){
+  const {user}=globalThis.game
+  if(!user.isActiveGM)return rows.filter(control)
+  const checks=new Map()
+  async function needsGM(r){
+    if(control(r))return true
+    const owner=playerOwners(r.actor).find(u=>u.active)
+    if(!owner||message.blind||message.whisper?.length&&!message.whisper.includes(owner.id)&&message.author?.id!==owner.id)return true
+    if(owner.viewedScene&&message.speaker?.scene&&owner.viewedScene!==message.speaker.scene)return true
+    if(!checks.has(owner))checks.set(owner,owner.query(visibilityQuery,{id:message.id},{timeout:3000}).catch(()=>[]))
+    const visible=await checks.get(owner)
+    return !Array.isArray(visible)||!visible.includes(await offerId(message,r))
+  }
+  const decisions=await Promise.all(rows.map(needsGM))
+  return rows.filter((_,i)=>decisions[i])
+}
 async function sync(version){
   if(launching||!globalThis.game?.ready)return
   const {game}=globalThis
@@ -333,12 +364,13 @@ async function sync(version){
     if(!message)continue
     const all=options(message,event,scene).filter(r=>!r.unavailable)
     const mandatory=all.some(r=>r.automatic)
-    const rows=all.filter(r=>r.automatic===mandatory&&control(r))
+    const rows=await controlledResponses(message,all.filter(r=>r.automatic===mandatory))
+    if(version!==generation)return
     if(!rows.length)continue
     next={id,event,rows,message,mandatory}
     break
   }
-  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.targets.map(t=>t.token)])])
+  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
   if(active?.dialog.open && active.signature===signature)return
   if(active?.dialog.dataset.committing)return schedule()
   active?.dialog.close()
@@ -382,14 +414,16 @@ async function sync(version){
   for(const actor of new Set(rows.map(r=>r.actor))){
     const section=el('section'),head=el('div')
     head.className='prompt-row'
-    const disconnected=game.user.isGM&&playerOwners(actor).length
-    head.append(el('strong',actor.name+(disconnected?' · Disconnected':'')))
-    head.append(mandatory?el('small','Automatic'):button(disconnected?'Pass for '+actor.name:'Pass',()=>pass([actor])))
+    const owners=playerOwners(actor)
+    const proxy=game.user.isGM&&owners.length&&!mandatory
+    const status=owners.some(u=>u.active)?' · GM Review':' · Disconnected'
+    head.append(el('strong',actor.name+(proxy?status:'')))
+    head.append(mandatory?el('small','Automatic'):button(proxy?'Pass for '+actor.name:'Pass',()=>pass([actor])))
     section.append(head)
     for(const r of rows.filter(r=>r.actor===actor)){
       const line=el('div'),info=el('div'),total=el('div')
       line.className='mutts-reaction-line'
-      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',(r.cost||'0 AP')+(hasRule(r.entry,'unique.interpose')?' · Interpose':'')))
+      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',reactionHints(r.entry)].filter(Boolean).join(' · ')))
       total.append(el('strong',String(r.card.value)),el('small','Skill Total'))
       const use=button('',()=>start(r))
       use.title='Roll · '+r.entry.name
@@ -425,6 +459,7 @@ async function resume(){
 export function registerResponses() {
   const { Hooks } = globalThis
   Hooks.once('init', () => {
+    globalThis.CONFIG.queries[visibilityQuery]=visibleOffers
     globalThis.CONFIG.queries[query] = async ({ id }, { user }) => {
       const message = globalThis.game.messages.get(id)
       if (
@@ -481,7 +516,7 @@ export function registerResponses() {
       if (roll.interpose && (!roll.delay||roll.delay.released) && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
       refreshParent(roll.triggerMessage)
     })
-  for (const hook of ['updateUser', 'updateCombat', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
+  for (const hook of ['updateUser', 'updateCombat', 'sightRefresh', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
 }
 
 // Non-Skill occurrences have no D100. Only a real step or a turn effect can

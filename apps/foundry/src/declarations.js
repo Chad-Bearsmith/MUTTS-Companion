@@ -1,4 +1,6 @@
-import {eventScope,reactionEvent} from './reaction-events.js'
+import {currentScope} from './play.js'
+import {removalDeclaration} from './removal.js'
+import {eventScope,reactionEvent,reactionTargets,thawTrigger} from './reaction-events.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
@@ -108,41 +110,52 @@ export function delayControl(message,roll){
     }
     const entry={function:roll.fn,tags:roll.deferredTags}
     const declaration={...roll}
+    const parent=roll.triggerMessage&&globalThis.game.messages.get(roll.triggerMessage)
+    const getTrigger=()=>roll.deferredTrigger?thawTrigger(message,roll.deferredTrigger):reactionEvent(parent)
     let release
-    const review=()=>{
-      targets.render(declaration,false,true,entry)
-      if(release)release.disabled=targets.missing()
-    }
     const targets=deferred&&rollTargets(caster,review,roll.deploymentCombat)
-    if(targets){
+    const removals=targets&&roll.effects?.some(e=>e.action==='remove')&&removalDeclaration(caster,currentScope,review)
+    function review(){
       targets.render(declaration,false,true,entry)
-      section.append(targets.area)
-      if(roll.triggerMessage){
-        const label=el('small','Checking trigger…')
-        section.append(label)
-        targets.area.hidden=true
-        reactionEvent(globalThis.game.messages.get(roll.triggerMessage)).then(event=>{
-          declaration.trigger=event
-          label.textContent=event?'Trigger · '+event.label:'Trigger unavailable · Check at the table'
-          review()
-        })
-      }
+      if(removals)removals.render(declaration,targets.targets(),false)
+      release.disabled=targets.missing()||!!removals.unavailable
     }
     release=button('Release Skill',async()=>{
-      if(rollExpired(roll))throw new Error('This scene has ended.')
+      if(rollExpired(roll)||message.flags?.mutts?.rollCard?.delay?.released)throw new Error('This delay has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
-      if(waitingForTurn(c,delay))
-        throw new Error('The declared turn has not begun.')
+      if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
       if(targets){
-        if(targets.area.hidden)throw new Error('Wait for the trigger review.')
-        const ids=await Promise.all(targets.read(declaration,false,true,entry).targets.map(row=>selectionId(message,row.target)))
+        if(roll.triggerMessage&&(!parent||!declaration.trigger))throw new Error('Review the original trigger.')
+        const chosen=targets.read(declaration,false,true,entry).targets
+        const ids=await Promise.all(chosen.map(row=>selectionId(message,row.target)))
+        if(parent)changes['flags.mutts.rollCard.linkTargets']=await reactionTargets(parent,declaration.trigger,caster,chosen,ids)
+        if(removals){
+          const seen=removals.signature()
+          review()
+          if(seen!==removals.signature()||removals.unavailable)throw new Error('Review the selected conditions.')
+          changes['flags.mutts.rollCard.removals']=await removals.snapshot(message.id,chosen,ids)
+        }
         changes['flags.mutts.rollCard.declaredTargets']=ids
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }
       await message.update(changes)
     })
-    if(targets)release.disabled=targets.area.hidden||targets.missing()
+    if(targets){
+      section.append(targets.area)
+      if(removals)section.append(removals.area)
+      if(roll.triggerMessage){
+        const label=el('small','Checking trigger…')
+        section.append(label)
+        release.disabled=targets.area.hidden=true
+        getTrigger().then(event=>{
+          if(!event||!parent){label.textContent='Original trigger unavailable.';return}
+          declaration.trigger=event
+          label.textContent=event.label?'Trigger · '+event.label:'Responding to '+(parent.flags.mutts.rollCard?.name??'the original event')
+          review()
+        }).catch(error=>{label.textContent=error.message;release.disabled=true})
+      }else review()
+    }
     section.append(release)
   }
   return section

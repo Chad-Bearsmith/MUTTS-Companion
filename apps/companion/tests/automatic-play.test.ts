@@ -1,6 +1,6 @@
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { paySkill } from '../src/library/skill-use.ts'
+import { paySkill,paymentOptions } from '../src/library/skill-use.ts'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import assert from 'node:assert/strict'
 import { conditions as catalog, manifest, tagFiles } from '@mutts/data'
@@ -262,6 +262,10 @@ test('Shared Skills use one build and separate counters, bindings, and AP paymen
   const initial = resolveCorePlay(emptyPlay(), sheet)
   initial.root.ap = 2
   entityPlay(initial, first.id).ap = 1
+  const forced=paymentOptions(shared,initial,first,'ap','parent',true)
+  assert.equal(forced.pool,'split/1')
+  assert.deepEqual(forced.pools,['split/1'])
+  assert.equal(forced.plan.available,true)
   assert.throws(() => paySkill(initial, shared, first, 'ap', 'split/2'))
   // No Effort waives only AP. Both pools still have to cover the original cost.
   assert.throws(() => paySkill(initial, shared, first, 'critical', 'split/2'))

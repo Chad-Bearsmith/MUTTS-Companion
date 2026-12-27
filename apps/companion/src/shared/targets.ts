@@ -120,7 +120,7 @@ export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"us
   return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
     .map(({use,label,source:responder})=>({
       source,label,useId:use.useId,keys:use.eventTags??[],pending:!use.result,
-      results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply').map(r=>({target:use.eventTags?.includes("interposing")?responder:r.id,value:r.link??r.fdos})),
+      results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply').map(r=>({target:use.eventTags?.includes("interposing") && r.id!==source ? responder : r.id,value:r.link??r.fdos})),
     }))
 }
 
@@ -182,7 +182,7 @@ export function interposePreview(actors:Positioned[],id:string|undefined,guard:s
 
 export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {
   if(!parent.useId||parent.result||(!parent.combat&&!parent.removal))return parent
-  for(const {use,source:guard} of receipts(actors)){
+  for(const {use,source:guard,label} of receipts(actors)){
     const reaction=use.useId
     if(!reaction||use.triggerId!==parent.useId||!use.eventTags?.includes('interposing')||
        use.combat?.delay||use.removal?.delay||parent.redirects?.some(r=>r.reaction===reaction))continue
@@ -192,7 +192,17 @@ export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string
     if(!from.length)continue
     const unique=(keys:string[])=>[...new Set(keys.map(replace))]
     const {combat,removal}=parent
-    parent={...parent,redirects:[...parent.redirects??[],{reaction,from,to:guard}]}
+    // Preserve display names even when an original recipient leaves the roster.
+    const names=[...parent.redirectNames??[]]
+    for(const id of [...parent.declared??[],...from,guard]){
+      if(names.some(n=>n.id===id))continue
+      const [root,child]=id.split('/')
+      const actor=actors.find(a=>a.id===root)
+      const name=child?actor?.sheet?.skills.find(s=>s.id===child)?.name:actor?.name
+      if(name)names.push({id,name})
+    }
+    names.push({id:reaction,name:label.slice(label.indexOf(' · ')+3)})
+    parent={...parent,redirectNames:names,redirects:[...parent.redirects??[],{reaction,from,to:guard}]}
     if(combat)parent.combat={...combat,remaining:unique(combat.remaining),
       recipientOrder:unique(combat.recipientOrder??[...combat.resolved?.map(r=>r.id)??[],...combat.remaining])}
     if(removal){

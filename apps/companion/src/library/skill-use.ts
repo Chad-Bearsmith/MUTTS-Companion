@@ -10,7 +10,7 @@ import { sourceCondition,specifiedTarget } from '@mutts/core/library/automatic-p
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import {tagVariableValue} from '@mutts/core/library/reference'
 import {bareName} from '@mutts/core/domain/bound-name'
-import { linked, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
+import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
@@ -103,7 +103,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
     ...(round && useId && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
-    ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{source:reactionTrigger.source,recipients:reactionTrigger.recipients}}),
+    ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
+      source:reactionTrigger.source,recipients:reactionTrigger.recipients,
+      ...(reactionTrigger.outcomes&&{outcomes:reactionTrigger.outcomes}),
+    }}),
     ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
@@ -125,4 +128,34 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
       ...(ids.includes('restriction.weak')&&{weak:true}),...(ids.includes('restriction.minimal')&&{minimal:true})}}
   }
   return editEntity(spent, owner?.id, state => replaceUse(state, use))
+}
+
+// Only ask about meaningful choices. Derive the payment again when a stunt,
+// Critical, or live AP change affects available funding.
+export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean) {
+  const pools=paymentPools(owner)
+  const plans=(kind:string)=>{
+    const direct=pools.map(pool=>({pool,plan:skillCostPlan(skill,play,owner,kind,pool)}))
+    const range=direct[0]?.plan.split
+    if(range){
+      const n=Number(preferred.split('/')[1])
+      const pool='split/'+(Number.isSafeInteger(n)&&n>=range.min&&n<=range.max?n:range.min)
+      direct.push({pool,plan:skillCostPlan(skill,play,owner,kind,pool)})
+    }
+    return direct.filter(p=>p.plan.available)
+  }
+  const ordinary=plans('ap')
+  const base=ordinary[0]?.plan??skillCostPlan(skill,play,owner,'ap',preferred)
+  const methods=[
+    ...(ordinary.length?['ap']:[]),
+    ...(base.free&&plans('free').length?['free']:[]),
+    ...(!tracked&&base.deployment&&plans('deployment').length?['deployment']:[]),
+  ]
+  const fixed=method==='critical'||tracked&&method==='deployment'
+  const payment=fixed||methods.includes(method)?method:methods[0]??'ap'
+  const available=payment==='ap'?ordinary:plans(payment)
+  const choice=available.find(p=>p.pool===preferred)??available[0]
+  return {methods,payment,pool:choice?.pool??preferred,
+    plan:choice?.plan??skillCostPlan(skill,play,owner,payment,preferred),
+    pools:payment==='ap'&&base.points>0?available.map(p=>p.pool):[]}
 }

@@ -1,6 +1,6 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
 import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
-import {relevantEvent} from '@mutts/core/library/reactions'
+import {relevantEvent,triggerRole} from '@mutts/core/library/reactions'
 import {targeting,redirectTargets} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor,removed} from './zone-position.js'
 import {currentScope} from './play.js'
@@ -111,7 +111,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(area.hidden)return deferred?'deferred':undefined
     const available=rows()
     if(!targetsSelf(profile)){
-      const ids=manual?[...selected]:trigger?.value?(available.length===1?[available[0].token]:[]):rules.manualTrigger?[]:[...nativeTargets()]
+      const ids=manual?[...selected]:(trigger?.value||profile.trigger)?(available.length===1?[available[0].token]:[]):rules.manualTrigger?[]:[...nativeTargets()]
       invalid=!rules.automatic && (ids.some(id=>!available.some(r=>r.token===id)) || (invalid && !manual && !ids.length))
       selected=new Set(rules.expand(ids))
     }
@@ -126,8 +126,9 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     preview.hidden=!interpose.checked
     if(interpose.checked)preview.textContent=(swap.all?'All Pending Targets · ':'')+swap.from.map(id=>globalThis.fromUuidSync(id)?.name??'Target').join(', ')+' → '+roller.name
     const self=targetsSelf(profile)
-    chooseTargets.hidden=self
-    summary.textContent=self?roller.name+' · Self':invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':tracked()?'Choose a target':'At the Table'
+    chooseTargets.hidden=self||rules.automatic
+    summary.textContent=self?roller.name+' · Self':rules.automatic?
+      'Automatic · '+(targets.map(r=>r.label).join(', ')||'No eligible targets'):invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':tracked()?'Choose a target':'At the Table'
     if(targets.length)return targets.some(row=>!row.isMover)?'other-target':'ordinary'
   }
   function pick(){
@@ -147,6 +148,10 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     heading.className='prompt-row'
     heading.append(total,hintRow)
     dialog.append(heading)
+    const event=trigger?.value?events.get(trigger.value):profile.trigger
+    if(event && !rules.reasons.get(event.source) && rules.reasons.has(event.source) &&
+      (entry?.tags.some(t=>t.category==='Opposition')||profile.eventTags?.some(k=>['defend','oppose'].includes(k))))
+      dialog.append(el('small','Oppose the initiator to protect all unresolved targets.'))
     function populate(){
       list.replaceChildren()
       const all=rows(true)
@@ -162,7 +167,11 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
           draft.clear();for(const id of next)draft.add(id)
           populate()
         }
-        line.append(box,el('span',label));if(reason)line.append(el('small',reason));list.append(line)
+        line.append(box,el('span',label))
+        const role=event&&triggerRole(event,token)
+        if(role)line.append(el('small',role))
+        if(reason)line.append(el('small',reason))
+        list.append(line)
       }
       if(!list.childElementCount)list.append(el('small','No visible tokens in this scene.'))
     }

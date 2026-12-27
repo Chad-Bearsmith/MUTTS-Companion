@@ -1,4 +1,4 @@
-import { tableFields, type TableEvent } from '@mutts/core/library/reactions'
+import { reactionHints, tableFields, type TableEvent } from '@mutts/core/library/reactions'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -96,7 +96,7 @@ export function Reactions({actors,round,edit,send}:{
             onClick={()=>void pass([a])}>{owned(a)?'Pass':'Pass for '+a.name}</button>}</div>
         {options.filter(r=>r.actor===a).map(r=><div key={keyOf(r)} className="panel reaction-line">
           <div><strong>{r.row.owner&&r.row.owner.name+' · '}{r.row.skill.name}</strong>
-            <small>{r.ap} AP{r.row.skill.tags.some(t=>t.reference?.definitionId==='unique.interpose')?' · Interpose':''}</small></div>
+            <small>{[r.ap+' AP',reactionHints(r.row.skill)].filter(Boolean).join(' · ')}</small></div>
           <div className="reaction-total"><b>{r.row.total??'—'}</b><small>Skill Total</small></div>
           <button className="primary-button skill-use-trigger" disabled={busy} aria-label={'Use '+r.row.skill.name}
             onClick={()=>pick(keyOf(r))}><SheetIcon name="Die"/></button>

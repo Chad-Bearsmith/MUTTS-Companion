@@ -22,6 +22,13 @@ import { targetsSelf, sceneRecipients, rollRecipients } from './scene-recipients
 import { groupsOf } from './effect-panel.js'
 
 
+// A token may disappear after declaration. Keep its slot until the GM
+// explicitly replaces it. Never retire completed or partially applied slots.
+export function missingSelections(flags,visible){
+  const done=new Set(Object.values(flags.history??{}).flatMap(row=>row.selectionIds??[]))
+  return Object.keys(flags.selectedRecipients??{}).filter(id=>
+    flags.selectedRecipients[id]&&!visible.has(id)&&!done.has(id))
+}
 const draftByMessage=new WeakMap()
 let disclosureId=0
 
@@ -351,6 +358,13 @@ export function resolutionView(message,roll,scope,open){
     const shared=selected[selectionIds.get(token)]
     return requested.includes(token) || (shared ?? (roll.delay?.targets==='now' && roll.delay.tokens?.includes(token)))
   }
+  function unavailableSelections(){
+    if(!globalThis.game.user.isGM||self||!roll.declaredTargets?.length||
+       (message.speaker?.scene&&message.speaker.scene!==globalThis.canvas?.scene?.id))return []
+    const tokens=recipients.flatMap(r=>[r.token??r.doc.uuid,...r.aliasTokens??[]])
+    if(tokens.some(t=>!selectionIds.has(t)))return []
+    return missingSelections(message.flags.mutts,new Set(tokens.map(t=>selectionIds.get(t))))
+  }
   function refresh(){
     const restore=captureCardPosition(pane)
     recipients=resolutionRecipients(roll,message,preferSelected)
@@ -388,7 +402,7 @@ export function resolutionView(message,roll,scope,open){
       '✓ '+l.label+(l.results.length?' · '+l.results.map(r=>r.value+' FDoS').join(', '):''))))
     const name=id=>recipients.find(r=>targetKey(r)===id)?.label??'Unavailable'
     for(const {from,to} of Object.values(message.getFlag('mutts','redirects')??{}))
-      linked.prepend(el('small',name(to)+' · Interposed for '+from.map(name).join(', ')))
+      linked.append(el('small',name(to)+' · Interposed for '+from.map(name).join(', ')))
     reactions.draw(roster)
     for(const g of groups){
       const records=history.filter(r=>relevant(g,r))
@@ -545,7 +559,7 @@ export function resolutionView(message,roll,scope,open){
       review(roster,history,belongs)
       if(roster.length)count.textContent=roster.filter(r=>!r.pending).length+' of '+roster.length+' Resolved'
     }
-    editTargets.hidden=declarationLocked(roll)&&!globalThis.game.user.isGM || !!roster.length && !missing.length && roster.every(r=>!r.pending)
+    editTargets.hidden=declarationLocked(roll)&&!globalThis.game.user.isGM || !!roster.length && !missing.length && !unavailableSelections().length && roster.every(r=>!r.pending)
     editTargets.textContent=addedRows.length||roll.declaredTargets?.length?'Edit Targets':'Add'
     toggle.disabled=!addedRows.length
     displayDisclosure()
@@ -569,12 +583,14 @@ export function resolutionView(message,roll,scope,open){
       correction.onchange=()=>{edits.clear();rendered=undefined;populate()}
       dialog.append(label)
     }
+    const hint=el('small')
+    if(fixedTargets)dialog.append(hint)
     const frozen=()=>declarationLocked(roll,globalThis.game.user.isGM,correction.checked)
     function valid(){
       const pending=visibleRows().filter(r=>!locked(r.doc.uuid))
       const selected=pending.filter(r=>edits.get(r.doc.uuid)??enrolled(r.doc.uuid))
       return !frozen()&&(!globalThis.game.combat?.started||selected.length>0)&&(!fixedTargets||
-        selected.length===pending.filter(r=>enrolled(r.doc.uuid)).length)
+        selected.length===pending.filter(r=>enrolled(r.doc.uuid)).length+unavailableSelections().length)
     }
     list.className='mutts-recipient-list'
     const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,preferSelected)
@@ -582,7 +598,10 @@ export function resolutionView(message,roll,scope,open){
     function populate(){
       refresh()
       const rows=visibleRows()
-      const signature=JSON.stringify(rows.map(({doc,label})=>[doc.uuid,label,locked(doc.uuid),enrolled(doc.uuid)]))
+      const absent=unavailableSelections()
+      hint.textContent=frozen()?'Targets locked at roll.':absent.length?
+        'Replace '+absent.length+' unavailable target'+(absent.length===1?'':'s')+'. Resolved targets stay locked.':'Only unresolved targets can change.'
+      const signature=absent.join()+JSON.stringify(rows.map(({doc,label})=>[doc.uuid,label,locked(doc.uuid),enrolled(doc.uuid)]))
       if(rendered===signature)return
       rendered=signature
       const focused=list.contains(document.activeElement)?document.activeElement.value:null
@@ -607,6 +626,9 @@ export function resolutionView(message,roll,scope,open){
       const rows=visibleRows().filter(r=>edits.has(r.doc.uuid) && !locked(r.doc.uuid))
       if(frozen()||rows.length!==edits.size||!valid())throw new Error('Review the pending targets.')
       const changes={}
+      const absent=unavailableSelections()
+      if(fixedTargets&&correction.checked&&globalThis.game.user.isGM)
+        for(const id of absent)changes['flags.mutts.selectedRecipients.-='+id]=null
       const shared=message.isAuthor || globalThis.game.user.isGM
       for(const {doc,token} of rows){
         if(!shared || !token)continue
@@ -621,6 +643,8 @@ export function resolutionView(message,roll,scope,open){
           if(token===value)changes['flags.mutts.requestedTokens.-='+key]=null
         }
       }
+      if(!valid()||absent.join()!==unavailableSelections().join()||rows.some(r=>locked(r.doc.uuid)))
+        throw new Error('Review the pending targets.')
       if(Object.keys(changes).length)await message.update(changes)
       for(const {doc,token} of rows){
         const id=doc.uuid,checked=edits.get(id)

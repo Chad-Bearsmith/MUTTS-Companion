@@ -180,10 +180,41 @@ export function linkedRolls(message) {
     const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
       if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
       return (row.selectionIds??[]).flatMap(id=>{
-        const target=roll.interpose??roll.linkTargets?.[id]
+        // Opposition against the initiator applies even after further redirects.
+        const original=roll.linkTargets?.[id]
+        const target=original==='all'?original:roll.interpose??original
         return target?[{target,value:row.reactionValue}]:[]
       })
     })
     return {source:'all',keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)||!!pendingChildren(child).length}
   })
+}
+
+// An initiating target opposes every recipient. Token identities are always
+// translated between the two cards, including when targets are declared late.
+export async function reactionTargets(parent,event,roller,targets,ids){
+  const pairs=await Promise.all(targets.map(async({target},i)=>{
+    const token=target===roller.uuid?tokenFor(roller)?.uuid:target
+    if(!token)throw new Error('Review the reacting token.')
+    const all=token===event.source||parent.flags.mutts.movement?.effect
+    return [ids[i],all?'all':await selectionId(parent,token)]
+  }))
+  return Object.fromEntries(pairs)
+}
+
+// A delayed reaction can outlive the original response window. Freeze the
+// qualified participants without putting private UUIDs or labels onto chat.
+export async function freezeTrigger(message,event){
+  const ids=keys=>Promise.all(keys.map(k=>selectionId(message,k)))
+  return {source:await selectionId(message,event.source),recipients:await ids(event.recipients),
+    ...(event.outcomes&&{outcomes:{success:await ids(event.outcomes.success),failure:await ids(event.outcomes.failure)}})}
+}
+export async function thawTrigger(message,snapshot,scene=sceneRecipients()){
+  const names=new Map()
+  await Promise.all(scene.flatMap(r=>[r.token,...r.aliasTokens??[]]).filter(Boolean).map(async t=>names.set(await selectionId(message,t),t)))
+  // Unavailable participants aren't selectable. Keep their event identity for
+  // source-only/recipient-only qualifications without revealing their names.
+  const key=id=>names.get(id)??'unavailable/'+id
+  return {source:key(snapshot.source),recipients:snapshot.recipients.map(key),
+    ...(snapshot.outcomes&&{outcomes:{success:snapshot.outcomes.success.map(key),failure:snapshot.outcomes.failure.map(key)}})}
 }
