@@ -47,7 +47,7 @@ async function collect(room: string) {
         const conflict = records.some((r) => !rows.some((row) => row.sourceId === r.id))
         playNotice(
           conflict
-            ? 'Library edits preserved. Look for a separate Combat Recovery Character.'
+            ? 'The original sheet was missing or had conflicting edits. Combat progress was saved separately as Combat Recovery.'
             : 'Combat progress saved to your library.',
         )
       }

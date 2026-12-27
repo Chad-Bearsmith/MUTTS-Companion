@@ -1,5 +1,6 @@
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
+import {side,move,summon} from './movement.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { linked } from '@mutts/core/library/skill-payment'
@@ -20,6 +21,7 @@ import type { OrderActor, Order } from './model.ts'
 
 // Encounter-only state. Never attach turn receipts or placements to a library sheet.
 export type Review = {
+  side?: 'Character'|'Enemy'
   children?: Placement['children']
   closing?: boolean
   passed?: string[]
@@ -29,13 +31,16 @@ export type Review = {
   automatic?: string[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
+  | { action: 'move'; owner?:string; to:number }
+  | { action: 'summon'; owner:string; to:number|null }
+  | { action: 'side'; side:'Character'|'Enemy' }
   | { action: 'deploy'; choice: ActivationChoice; placement: Placement }
   | { action: 'pass'; key: string }
   | { action: 'complete'; key: string; entry?: RollEntry; difficulty?: number }
 )
 export type Advance = { type: 'advance'; fulfilled?: string[] }
 export function allies(a: OrderActor, b: OrderActor) {
-  return isEnemy(a.sheet?.sheetType) === isEnemy(b.sheet?.sheetType)
+  return side(a)===side(b)
 }
 export function planFor(room: Order, a: OrderActor) {
   const occupied = room.actors
@@ -263,6 +268,10 @@ export function startTasks(a: OrderActor) {
 export function complete(room: Order, cmd: TaskCommand) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
+  if(cmd.action==='side'){
+    if(!a?.sheet||!a.play||a.revision!==cmd.revision||!['Character','Enemy'].includes(cmd.side))throw new Error('Review the combatant.')
+    return save(a,p=>p,{...a.review,side:cmd.side})
+  }
   if (!current || !a?.sheet || !a.play || a.revision !== cmd.revision || cmd.round !== room.round)
     throw new Error('Review the current turn.')
   if (cmd.action === 'pass') {
@@ -271,6 +280,11 @@ export function complete(room: Order, cmd: TaskCommand) {
     return save(a, (p) => p, { ...a.review, passed: [...(a.review?.passed ?? []), cmd.key] })
   }
   if (a !== current) throw new Error('Review the active combatant.')
+  if(cmd.action==='move'||cmd.action==='summon'){
+    if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
+    const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
+    return save(a,()=>next)
+  }
   if (cmd.action === 'deploy') {
     if (room.round !== 1 || a.review?.children) throw new Error('Deployment is already complete.')
     const plan = planFor(room, a),
@@ -285,7 +299,7 @@ export function complete(room: Order, cmd: TaskCommand) {
           if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
         return next
       },
-      { children },
+      { ...a.review,children },
     )
     a.position = cmd.placement.zone
     return

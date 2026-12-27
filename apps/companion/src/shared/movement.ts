@@ -1,0 +1,98 @@
+import { combatZones, independentRules, movementPlan, paySummon } from '@mutts/core/library/combat-zones'
+import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
+import type { Character } from '@mutts/core/domain/character'
+import { paymentPools } from '@mutts/core/library/skill-payment'
+import { isEnemy } from '@mutts/core/domain/sheet-type'
+import { conditionId } from '@mutts/core/library/skill-totals'
+import { permanentSources } from '@mutts/core/library/automatic-play'
+import { conditionGroups } from '../library/condition-groups.ts'
+import { conditionCatalogKey, coreReference } from '../library/core.ts'
+import { reduceSources } from '../library/removal.ts'
+import { availableTarget } from '../library/combat-targets.ts'
+import type { OrderActor } from './model.ts'
+
+export type Positioned = Character & Pick<OrderActor, 'position' | 'review'>
+export function side(a: Positioned) {
+  return a.review?.side ?? (isEnemy(a.sheet?.sheetType) ? 'Enemy' : 'Character')
+}
+export function position(a: Positioned, id?: string) {
+  return id
+    ? a.review?.children?.[id] === null
+      ? undefined
+      : (a.review?.children?.[id] ?? a.position)
+    : a.position
+}
+export function child(a: Character, id?: string) {
+  return a.sheet?.skills.find((s) => s.id === id && s.function === 'Independent') as
+    import('@mutts/core/domain/sheet').IndependentSkill | undefined
+}
+export function immobile(a: Character, id?: string) {
+  return (
+    a.play &&
+    conditionGroups(entityPlay(a.play, id).effects).find(
+      (g) => g.magnitude > 0 && conditionId(g.entries[0], conditionCatalogKey) === 'condition.bane.immobile',
+    )
+  )
+}
+
+export function preview(a: Positioned, id: string | undefined, to: number, fdos?: number) {
+  const from = position(a, id),
+    owner = child(a, id)
+  if (!a.play || !from || !availableTarget(a, id) || (id && !owner)) throw new Error('Combatant unavailable.')
+  if (owner && independentRules(owner).fixed) throw new Error('This Independent cannot be moved.')
+  const bane = immobile(a, id)
+  const plan = movementPlan(from, to, fdos === undefined ? 'step' : 'skill', bane?.magnitude, fdos)
+  const pools = paymentPools(owner)
+  const pool = pools.includes('own') && (entityPlay(a.play, id).ap ?? 0) > 0 ? 'own' : 'parent'
+  const payer = entityPlay(a.play, pool === 'own' ? id : undefined)
+  if (plan.ap && (entityPlay(a.play, id).defeated || !pools.includes(pool) || payer.defeated || !payer.ap))
+    throw new Error('Movement requires 1 available AP.')
+  return { ...plan, bane, from, pool, points: payer.ap ?? 0 }
+}
+export function place(a: Positioned, id: string | undefined, to: number | null) {
+  const children = { ...a.review?.children }
+  if (id) children[id] = to
+  else if (to) {
+    a.position = to
+    for (const s of a.sheet!.skills)
+      if (s.function === 'Independent' && independentRules(s).anchored && children[s.id] !== null)
+        children[s.id] = to
+  }
+  a.review = { ...a.review, children }
+}
+export function move(a: Positioned, id: string | undefined, to: number, fdos?: number) {
+  const plan = preview(a, id, to, fdos)
+  let play = a.play!
+  if (plan.ap)
+    play = editEntity(play, plan.pool === 'own' ? id : undefined, (s) => ({ ...s, ap: plan.points - plan.ap }))
+  const bane = plan.bane
+  if (plan.prevented && bane)
+    play = editEntity(play, id, (s) => ({
+      ...s,
+      effects: reduceSources(
+        s.effects,
+        bane.key,
+        plan.prevented,
+        permanentSources(a.sheet!, coreReference, child(a, id)),
+      ),
+    }))
+  place(a, id, plan.end)
+  return play
+}
+export function summon(a: Positioned, id: string, to: number | null): PlayState {
+  const owner = child(a, id)
+  if (!owner || !a.position || !a.play || !independentRules(owner).summon) throw new Error('Summon unavailable.')
+  const removed = a.review?.children?.[id] === null
+  if (
+    (to !== null) !== removed ||
+    (to !== null && (!combatZones.includes(to) || (to !== a.position && !independentRules(owner).detached)))
+  )
+    throw new Error('Review deployment.')
+  let play = a.play
+  if (to !== null) {
+    play = paySummon(owner, play)
+    if (independentRules(owner).revive) play = editEntity(play, id, (s) => ({ ...s, damage: 0, defeated: false }))
+  }
+  place(a, id, to)
+  return play
+}

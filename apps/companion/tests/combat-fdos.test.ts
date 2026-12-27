@@ -82,3 +82,21 @@ test('each output uses its own active target adjustments before division and rou
   use.combat!.unreducable = true
   assert.equal(rows(12)[0].value, 12)
 })
+
+test('Move · round up adjusted FDoS, skip intermediate Zones, consume Immobile before applying new effects',()=>{
+ const play=emptyPlay()
+ play.root.ap=2
+ play.root.effects=[effect('Bane','Immobile','immobile',1)]
+ const target={key:'t',name:'Hound',sheet:{id:'t',name:'Hound',createdAt:'',updatedAt:'',revision:1,play,sheet:emptySheet(),position:1}}
+ const paid:PaidSkillUse={id:crypto.randomUUID(),range:'any',options:[],combat:{tags:[],movement:true,unreducable:false,total:50,history:[],remaining:['t']}}
+ const input={mode:'apply' as const,target:'t',fdos:26,bindings:{},from:1,destination:3}
+ assert.throws(()=>resolveUse(paid,target,'a',{...input,fdos:25}))
+ const result=resolveUse(paid,target,'a',input)
+ assert.equal(result.destination,2)
+ const next=result.apply!(play)
+ assert.equal(next.root.ap,2)
+ assert.equal(next.root.effects.length,0)
+ assert.equal(play.root.effects[0].current,1)
+ assert.throws(()=>resolveUse(paid,target,'a',{...input,from:2}))
+ assert.equal(resolveUse(paid,target,'a',{...input,destination:undefined}).destination,undefined)
+})

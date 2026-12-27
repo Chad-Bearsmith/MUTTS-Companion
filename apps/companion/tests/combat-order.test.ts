@@ -476,3 +476,24 @@ test('Delayed Boons survive the paid receipt and apply only once when due', () =
   assert.equal(startTasks(a).delayed.length, 0)
   assert.throws(() => applyCommand(room, 'gm', cmd))
 })
+
+test('Movement · one adjacent step, one AP, authoritative owner and revision, including Immobile',()=>{
+ const a:Participant=participant('Scout'), room=encounter(a)
+ room.round=2;room.turn=a.id;room.owners[a.id]='player'
+ a.position=2;a.play!.root.ap=2
+ const step=(to:number,revision=a.revision,user='player')=>applyCommand(room,user,{type:'turn-task',action:'move',round:2,id:a.id,revision,to})
+ assert.throws(()=>step(4),/adjacent/)
+ assert.throws(()=>step(3,a.revision,'other'),/owner/)
+ assert.equal(a.play!.root.ap,2)
+ a.play!.root.effects.push({id:crypto.randomUUID(),name:'Immobile',kind:'Bane',static:false,baseline:null,source:'Web',active:true,current:1,catalog:{...conditionPin,definitionId:'condition.bane.immobile'}})
+ const rev=a.revision
+ step(3)
+ assert.equal(a.position,2)
+ assert.equal(a.play!.root.ap,1)
+ assert.equal(a.play!.root.effects.filter(e=>e.current>0).length,0)
+ assert.throws(()=>step(3,rev),/turn/)
+ step(3)
+ assert.equal(a.position,3)
+ assert.equal(a.play!.root.ap,0)
+ assert.throws(()=>step(2),/AP/)
+})

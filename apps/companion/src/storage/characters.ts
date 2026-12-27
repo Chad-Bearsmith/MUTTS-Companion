@@ -1,3 +1,4 @@
+import {place,type Positioned} from '../shared/movement.ts'
 import {reconcileRecipients} from './reconcile-recipients.ts'
 import { refreshOfficialRules } from '../library/current-rules.ts'
 import { normalizeCharacterName } from '@mutts/core/domain/character'
@@ -190,10 +191,11 @@ export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, chan
   return resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
 }
 
-export type CombatPlayChange = { id:string; revision:number; zoneReduction:{source:string; amount:number} } | {
+export type CombatPlayChange = { id:string; relocateOnly:true;destination:number;owner?:string } | { id:string; revision:number; zoneReduction:{source:string; amount:number} } | {
   id: string
   owner?: string
   revision: number
+  destination?:number
   change: (play: PlayState) => PlayState
 }
 
@@ -226,10 +228,11 @@ export function savePlay(
         try {
           const record = refreshOfficialRules(saved)
           const temporary=store.name===combatStore
-          const original=temporary?zonePlay(record.play,zones!.result,(saved as {position?:number}).position):record.play??emptyPlay()
+          const original=temporary?zonePlay(record.play,zones!.result,(saved as Positioned).position,(saved as Positioned).review?.children):record.play??emptyPlay()
           const changed=applyPlayChange(original,record.sheet??emptySheet(),update,temporary)
           const play=temporary?zonePlay(changed,[]):changed
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
+          if(temporary&&recipient?.id===saved.id&&'destination' in recipient&&recipient.destination)place(updated,recipient.owner,recipient.destination)
           store.put(updated)
           next(updated)
         } catch (error) {
@@ -243,7 +246,7 @@ export function savePlay(
     }
     // The recipient effect and the sender receipt must commit together.
     write(tx.objectStore(storeName), id, owner, expectedRevision, change, saved => {
-      if (!recipient) return finish(saved)
+      if (!recipient||'relocateOnly' in recipient) return finish(saved)
       if ('zoneReduction' in recipient) {
         const zone=(zones!.result as EnvironmentalZone[]).find(z=>z.id===recipient.id)
         const {source,amount}=recipient.zoneReduction

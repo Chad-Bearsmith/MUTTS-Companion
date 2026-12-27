@@ -66,6 +66,7 @@ export interface RollReceipt {
 }
 
 export interface CombatDeclaration {
+  movement?: true
   delays?:{id:string;turns:number}[]
   scheduled?:{id:string;target:string;name:string;round:number;effect:Effect}[]
   delay?:{when:string;deferred:boolean;limit:number}
@@ -86,6 +87,7 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  deferredTags?:import('./sheet.ts').ManualTag[]
   // id remains the portable Skill id. Legacy records had one use per Skill.
   useId?: string
   sequence?: number

@@ -35,16 +35,21 @@ export function zonePlay(
   play: PlayState = emptyPlay(),
   zones: EnvironmentalZone[],
   position?: number,
+  children?:Record<string,number|null>,
 ): PlayState {
-  const effects = occupied(zones, position).flatMap((z) =>
+  function project(state: PlayState["root"], at?:number){
+  const effects = occupied(zones, at).flatMap((z) =>
     z.effects.filter(e => allowedInZone(e.catalog?.definitionId ?? '')).map((source) => {
       const effect = { ...source, zoneMagnitude: source.current, id: 'environment/' + z.id + '/' + source.id, source: z.name }
       refreshCondition(effect)
       return effect
     }),
   )
+  return {...state,effects:adjustedZoneEffects([...state.effects.filter(e=>!projected(e)),...effects])}
+  }
   return {
     ...play,
-    root: { ...play.root, effects: adjustedZoneEffects([...play.root.effects.filter((e) => !projected(e)), ...effects]) },
+    root:project(play.root,position),
+    independent:play.independent.map(x=>({...x,state:project(x.state,children?.[x.id]===null?undefined:children?.[x.id]??position)})),
   }
 }

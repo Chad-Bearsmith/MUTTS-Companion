@@ -1,3 +1,4 @@
+import {TrackedTurn} from './TrackedTurn'
 import {TurnControls} from './TurnControls'
 import type {Advance,TaskCommand} from '../shared/turn-review'
 import type {OrderCommand} from '../shared/model'
@@ -118,7 +119,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     persist(() => savePlay(participant.id, owner, change, revision, combatStore, recipient))
   function returned(records:Character[]){
     updateLibrary(records)
-    if(records.some(r=>r.name.endsWith('(Combat Recovery)')))setError('Library changes were preserved. Combat progress was saved as a separate Combat Recovery Character.')
+    if(records.some(r=>r.name.endsWith('(Combat Recovery)')))setError('The original sheet was missing or had conflicting edits. Combat progress was saved separately as Combat Recovery.')
   }
   async function remove(participant: CombatParticipant) {
     if (!await confirmAction('Remove', `Remove ${participant.name} from combat?`)) return
@@ -131,18 +132,18 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     {error && <p className="notice" role="alert">{error}</p>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
-      row && (section !== 'independent' || independent) ? <PlaySheet temporary
+      row && (section !== 'independent' || independent) ? <TrackedTurn.Provider value={{actor:actors.find(a=>a.id===row.id)!,turn,round,send:advance}}><PlaySheet temporary
         transfer={{roster:rows,saved:key=>library.some(s=>s.id===rows.find(r=>r.id===key)?.sourceId),
           submit:offer=>persist(async()=>updateLibrary(await saveTransfer(row,rows.find(r=>r.id===offer.to)!,offer,true,library)))}} key={independent?.id ?? id} character={row}
         path={independent ? base + '/independent/' + independent.id : base} independent={independent}
-        screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /> :
+        screen={independent ? childTab : section} onChange={(change, revision, recipient) => edit(row, change, revision, independent?.id, recipient)} /></TrackedTurn.Provider> :
         <p role="status">This combat sheet is no longer in the encounter.</p> :
       <section className="combat-tracker" aria-label="Combat Tracker">
         <TrackerHeader track={track} panel={panel} onPanel={setPanel} />
         <ZoneList rows={rows} zones={zones} save={z=>persist(()=>saveZone(z))}/>
-        {!!rows.length&&<TurnControls round={round} turn={turn} actors={actors} busy={busy} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
+        {!!rows.length&&<TurnControls areas={zones} round={round} turn={turn} actors={actors} busy={busy} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
         <div className="combat-count"><strong>Encounter</strong><span>{rows.length} {rows.length === 1 ? 'Participant' : 'Participants'}</span></div>
-        {(sorted?ordered({actors}):actors).map(row => <CombatRow current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
+        {(sorted?ordered({actors}):actors).map(row => <CombatRow tracked={turn?{actor:actors.find(a=>a.id===row.id)!,turn,round,busy,send:advance,areas:zones}:undefined} current={row.id===turn} initiative={sorted?{value:row.pendingInitiative?null:row.initiative,stamina:stamina(row)}:undefined} key={row.id} row={row} zone={{zones, position:row.position, move:(n,choice)=>persist(()=>positionParticipant(row,n,choice))}} href={combatHref + '/' + row.id} busy={busy} onRemove={() => remove(row)} change={change => edit(row, change)} />)}
         {!rows.length && <p className="sheet-note">{library.length ? 'No participants in this encounter.' : 'Create or import a Character or Enemy Sheet to start an encounter.'}</p>}
         <AddParticipants library={library} present={rows.filter(a => !isEnemy(a.sheet?.sheetType)).map(a => a.sourceId)}
           busy={busy} panel={panel} select={setPanel} add={async (source, count) => {

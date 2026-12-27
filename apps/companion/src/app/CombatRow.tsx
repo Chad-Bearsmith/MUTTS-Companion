@@ -1,3 +1,4 @@
+import {ZoneButton,type ZoneProps} from './CombatZones'
 import { activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { activationDialog } from '../activation-dialog'
 import { zoneMagnitudeLabel } from '@mutts/core/library/environmental-magnitude'
@@ -13,8 +14,9 @@ import { combatThresholds } from '../shared/model'
 import { resolveCorePlay } from '../library/core'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone}: {
+export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone, tracked}: {
   row: Character; href?: string; change?: ChangePlay; onRemove?: () => void; busy: boolean
+  tracked?:ZoneProps
   zone?: { zones: EnvironmentalZone[]; position?: number; move?: (position?: number, declaration?: ActivationChoice) => Promise<void> }
   initiative?: {value: number|null; stamina: number}; current?: boolean
 }) {
@@ -54,7 +56,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
         onStep={delta => adjust('damage', n => stepValue(n, delta))} /><small role="note" aria-label={'Defeat Threshold ' + (thresholds.defeat ?? '—')}><span className="wide-label">Defeat Threshold</span><span className="narrow-label">Defeat</span> <strong>{thresholds.defeat ?? '—'}</strong></small></div>
       <div><PlayNumber label="Action Points" shortLabel="AP" value={root.ap ?? 0} disabled={root.defeated || busy || !change} onChange={n => adjust('ap', () => n)}
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
-      {zone && <label className="combat-position">Zone
+      {tracked ? <ZoneButton {...tracked}/> : zone && <label className="combat-position">Zone
         <select aria-label={'Zone for ' + row.name} value={zone.position ?? ''} disabled={busy || !zone.move}
           onChange={event => move(Number(event.target.value) || undefined)}>
           <option value="">—</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}

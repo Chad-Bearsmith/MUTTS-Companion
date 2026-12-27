@@ -88,7 +88,7 @@ export function Downtime({
       await onChange(
         (current) =>
           review.rows.reduce((play, row) => {
-            if (row.skipped) return play
+            if (row.skipped && !review.rest) return play
             const after = entityPlay(result, row.id)
             return editEntity(play, row.id, (state) => {
               const next = {

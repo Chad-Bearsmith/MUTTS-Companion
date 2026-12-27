@@ -1,4 +1,4 @@
-import { frozenBoons } from '@mutts/core/library/activation'
+import { deactivateRestricted, frozenBoons } from '@mutts/core/library/activation'
 import { isUniversalId, universalAdvancement, universalRow, universalStatus } from '@mutts/core/library/universal-improvement'
 import { trainingCost } from '@mutts/core/library/training'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -19,7 +19,8 @@ export function cleanupPlay(play: PlayState, sheet: CharacterSheet, endingSessio
   const clean = (state: PlayState['root'], reset: boolean, id?: string) => {
     const owner = sheet.skills.find(s => s.id === id)
     const frozen = frozenBoons([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],state)
-    return endingSession ? endSession(state,reset,frozen) : endScene(state,reset,false,frozen)
+    return deactivateRestricted([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],
+      endingSession ? endSession(state,reset,frozen) : endScene(state,reset,false,frozen))
   }
   return { ...play, root: clean(play.root, false),
     independent: play.independent.map(({ id, state }) => ({ id, state: clean(state, resetIds.has(id),id) })),

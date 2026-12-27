@@ -1,5 +1,5 @@
 import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
-import {saveReturns} from './combat-return'
+import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
 import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
@@ -23,6 +23,7 @@ export interface CombatParticipant extends Character {
   position?:number
   review?:Review
   sourceId: string
+  sourcePlay?:Character["play"]
   sourceRevision?:number
   sourceUpdated?:string
   number?: number
@@ -32,12 +33,16 @@ export function listCombat(): Promise<CombatParticipant[]> {
   return transactStores([combatStore,zoneStore],'readonly',(tx,done)=>{
     const rows=tx.objectStore(combatStore).getAll()
     const zones=tx.objectStore(zoneStore).getAll()
-    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position)})))
+    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position,row.review?.children)})))
   })
 }
 
 export function addToCombat(source: Character, count: number) {
+  return joinOnce(source.id,()=>addLocal(source,count))
+}
+function addLocal(source:Character,count:number){
   const enemy = isEnemy(source.sheet?.sheetType)
+  if(!enemy&&hostedElsewhere(source.id))throw new Error('This Character is already in a hosted encounter.')
   if (!enemy && count !== 1) throw new Error('Add one Character at a time.')
   if (!Number.isInteger(count) || count < 1 || count > 30) throw new Error('Choose between 1 and 30 enemies.')
   return transactStores<void>([characterStore, combatStore], 'readwrite', (tx, done, abort) => {
@@ -62,7 +67,7 @@ export function addToCombat(source: Character, count: number) {
         const play = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
+          const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
             sheet, play }
           store.add(copy)
@@ -85,7 +90,7 @@ export function localOrder(rows: CombatParticipant[], zones: EnvironmentalZone[]
     actors: sorted.map((a, i) => ({
       ...a,
       pendingInitiative: a.pendingInitiative ?? (!turn && a.initiative === undefined),
-      play: zones.length ? zonePlay(a.play, zones, a.position) : a.play,
+      play: zones.length ? zonePlay(a.play, zones, a.position, a.review?.children) : a.play,
       initiative: a.initiative ?? 0,
       tie: a.tie ?? i,
       surprise: a.surprise ?? false,

@@ -82,3 +82,17 @@ test('hosted combat validates ownership, revision, deployment and direct play ed
   assert.deepEqual(actor.play.root.effects.filter(e=>e.active).map(e=>e.id),[free.boons[1].id])
   assert.equal(actor.play.root.ap,1)
 })
+
+test('End Scene and End Session deactivate only the restricted Passive without another payment',()=>{
+ const {sheet,play}=example()
+ const [ordinary,restricted]=activationGroups(sheet,play)
+ const base=activate(sheet,play,undefined,{pool:'parent',selected:[ordinary.boons[0].id]})
+ const on=activate(sheet,base,undefined,{pool:'parent',skill:restricted.skill.id,selected:restricted.boons.map(b=>b.id)})
+ for(const endSession of [false,true]){
+   const reopened=resolveCorePlay(cleanupPlay(on,sheet,endSession),sheet)
+   assert.deepEqual(reopened.root.effects.map(e=>e.active),[true,false,false,false])
+   assert.equal(on.root.effects.filter(e=>e.active).length,3)
+   reopened.root.ap=1
+   assert.throws(()=>activate(sheet,reopened,undefined,{pool:'parent',skill:restricted.skill.id,selected:restricted.boons.map(b=>b.id)}))
+ }
+})

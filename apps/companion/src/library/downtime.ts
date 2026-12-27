@@ -1,3 +1,4 @@
+import {deactivateRestricted} from '@mutts/core/library/activation'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { Effect, EntityPlay, PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
@@ -45,6 +46,7 @@ export function downtimePlan(sheet: CharacterSheet, play: PlayState, name: strin
         .map(e => isFatigue(e) ? { ...e, current: 0 } : e)
       next = editEntity(next, id, current => ({ ...current, effects }))
     }
+    if(rest) next=editEntity(next,id,s=>deactivateRestricted([...sheet.skills,...(owner?.entity?.skills??[])],s))
     return { owner, name: owner?.name ?? name, id, damage: state.damage, skipped, interval,
       fatigue: groupMagnitude(state.effects.filter(e => isFatigue(e) && isEffectActive(e))) }
   })

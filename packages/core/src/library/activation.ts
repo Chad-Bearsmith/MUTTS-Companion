@@ -87,3 +87,17 @@ export function frozenBoons(skills: readonly Skill[], state: EntityPlay) {
   return new Set(state.effects.filter(e => !e.active && e.automatic && e.kind === 'Boon' &&
     activated.some(s => e.id.startsWith('auto:' + s.id + '/'))).map(e => e.id))
 }
+
+// SRD · X Activation. Apply after ordinary reset so active sources refresh
+// normally while already frozen sources retain their current Magnitude.
+export function deactivateRestricted(skills: readonly Skill[], state: EntityPlay): EntityPlay {
+  const prefixes = skills.filter(s => s.function === 'Passive' &&
+    linked(s).some(t => t.id === 'restriction.x-activation')).map(s => 'auto:' + s.id + '/')
+  if (!prefixes.length) return state
+  return {...state, effects: state.effects.map(e => {
+    if (!e.automatic || e.kind !== 'Boon' || !prefixes.some(p => e.id.startsWith(p))) return e
+    const off = {...e, active:false}
+    delete off.conditionConfirmed
+    return off
+  })}
+}

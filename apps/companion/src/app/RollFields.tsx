@@ -1,7 +1,9 @@
 import {playNotice} from './PlayNotice'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import type { CharacterSheet, IndependentSkill } from '@mutts/core/domain/sheet'
-import { useState, useId } from 'react'
+import {TrackedTurn} from './TrackedTurn'
+import {startTasks} from '../shared/turn-review'
+import { useState, useId, useContext } from 'react'
 import type { ChangePlay } from '../storage/characters'
 import { apGain, marks, recordRoll, evaluateRoll, modes, type Roll } from '../library/rolls'
 import { PlayNumber } from './PlayNumber'
@@ -164,8 +166,12 @@ export function ResourceRoll({ kind, ...ctx }: ResourceProps & { kind: 'ap' | 'r
   const recovery = kind === 'recovery',
     owner = ctx.owner,
     state = entityPlay(ctx.play, owner?.id)
+  const tracked=useContext(TrackedTurn)
+  const task=tracked?.turn===tracked?.actor.id && tracked && tracked.round>1
+    ?startTasks(tracked.actor).rolls.find(r=>r.recovery===recovery && r.owner?.id===owner?.id):undefined
+  if(tracked?.turn&&!task)return null
   const { health, threshold } = ctx
-  const base = recovery ? health : ctx.stamina
+  const base = task?.total ?? (recovery ? health : ctx.stamina)
   if (base === null || (owner && !recovery) || state.recoveryLocked || recovery !== state.defeated) return null
   const name = recovery ? 'Defeat Recovery' : 'Action Points',
     skill = recovery ? 'Health' : 'Stamina'
@@ -179,7 +185,8 @@ export function ResourceRoll({ kind, ...ctx }: ResourceProps & { kind: 'ap' | 'r
     if (busy || !r.valid) return
     wait(true)
     try {
-      await ctx.onChange((play) => {
+      if(task&&tracked) await tracked.send({type:'turn-task',action:'complete',id:tracked.actor.id,revision:ctx.revision,round:tracked.round,key:task.key,entry:{raw:Number(val),mode},difficulty:mod})
+      else await ctx.onChange((play) => {
         const next = recordRoll(play, ctx.sheet, r, skill, owner, !recovery && bad ? 'Disadvantage' : undefined)
         return editEntity(next.play, owner?.id, (current) =>
           recovery

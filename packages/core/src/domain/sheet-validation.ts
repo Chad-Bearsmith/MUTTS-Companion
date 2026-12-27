@@ -70,7 +70,7 @@ function isTagReference(value: unknown): value is TagReference {
     Object.values(value.snapshot).every(isNamed)
 }
 
-function isTag(value: unknown, depth = 0): value is ManualTag {
+export function isTag(value: unknown, depth = 0): value is ManualTag {
   const fields = ['id', 'label', 'category', 'variables']
   if (isObject(value) && Object.hasOwn(value, 'reference')) {
     if (!isTagReference(value.reference) || value.category === null) return false

@@ -3,7 +3,7 @@ import { isListPlacement } from './sheet-layout.ts'
 import { resetScopes } from './play.ts'
 import type { Effect, EntityPlay, Improvement, PaidSkillUse, PlayState, SkillTracker } from './play.ts'
 import type { CharacterSheet } from './sheet.ts'
-import { containsOnly, hasShape, isId, isLayoutEntryId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
+import { isTag, containsOnly, hasShape, isId, isLayoutEntryId, isList, isNamed, isNumberEntry, isObject, isPackLock } from './sheet-validation.ts'
 
 function isPlayEntryId(id: unknown, automatic: unknown) {
   if (automatic !== true) return isId(id)
@@ -64,7 +64,8 @@ function isImprovement(value: unknown): value is Improvement {
 }
 
 function isCombatDeclaration(value: unknown) {
-  return isObject(value) && containsOnly(value, ['delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
+  return isObject(value) && containsOnly(value, ['movement','delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
+    (value.movement===undefined||value.movement===true)&&
     (value.delays===undefined||isList(value.delays, (d):d is {id:string}=>hasShape(d,['id','turns'])&&isId(d.id)&&typeof d.turns==='number'&&Number.isSafeInteger(d.turns)&&d.turns>0))&&
     (value.scheduled===undefined||isList(value.scheduled, (d):d is {id:string}=>hasShape(d,['id','round','effect','target','name'])&&isId(d.id)&&isNamed(d.target)&&isNamed(d.name)&&isEffect(d.effect)&&typeof d.round==='number'&&Number.isSafeInteger(d.round)&&d.round>0))&&
     (value.delay===undefined||(hasShape(value.delay,['when','deferred','limit'])&&isNamed(value.delay.when)&&
@@ -96,7 +97,7 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
       (value.roll!==undefined&&(!isObject(value.roll)||!containsOnly(value.roll,['raw','die','degrees','choice','receipt','weak','minimal'])||[value.roll.weak,value.roll.minimal].some(v=>v!==undefined&&v!==true)||
         ![value.roll.raw,value.roll.die].every(n=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=100)||
         !Number.isSafeInteger(value.roll.degrees)||typeof value.roll.choice!=='string'||typeof value.roll.receipt!=='string'))||
@@ -107,6 +108,7 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       ![value.sequence,value.round,value.cooldownRound].every(n => n === undefined || typeof n === 'number' && Number.isSafeInteger(n) && n >= 1) ||
       !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
+      (value.deferredTags !== undefined && (!Array.isArray(value.deferredTags)||!value.deferredTags.every(t=>isTag(t)))) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
       (value.removal !== undefined && !isRemoval(value.removal)) ||
       (value.result === undefined && !value.options.length && !value.combat && !value.removal) ||

@@ -1,3 +1,5 @@
+import {TrackedTurn} from './TrackedTurn'
+import {joinOnce,prepareHosted} from '../storage/combat-return'
 import {TurnControls} from './TurnControls'
 import {trackSeat,endSeat} from './CombatSync'
 import {TransferInbox} from './TransferInbox'
@@ -141,10 +143,13 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const independent = section === 'independent' ? actor?.sheet?.skills.find(s => s.id === child && s.function === 'Independent') : undefined
   const canEdit = view && actor && (view.gm || view.owned.includes(actor.id))
   const toggle = (name: string) => { setPanel(panel === name ? '' : name); setCopied(false) }
-  function add(source: Character, quantity: number) {
+  async function add(source: Character, quantity: number) {
+    return joinOnce(source.id,async()=>{
+    if(!isEnemy(source.sheet?.sheetType))await prepareHosted(source)
     const sheet = {id: source.id, name: source.name, sheet: source.sheet ?? emptySheet(), play: {...(source.play ?? emptyPlay()), notes: ''},
       createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
     return send({type:'add', sheet, quantity})
+    })
   }
   const saved=(id:string)=>library.find(c=>c.id===view?.sources?.[id])
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
@@ -154,7 +159,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
     {!view ? !connection && <p role="status">Opening shared encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={view.actors} editable={view.gm} save={z=>send({type:'zone',zone:z})}/> : actorId ?
       canEdit && actor && (section !== 'independent' || independent?.function === 'Independent') ?
-        <SharedCombat.Provider value={{view, send}}><PlaySheet temporary
+        <SharedCombat.Provider value={{view, send}}><TrackedTurn.Provider value={{actor,turn:view.turn,round:view.round,send}}><PlaySheet temporary
           transfer={{roster:view.actors,owned:view.gm&&!view.owned.includes(actor.id)?view.actors.map(a=>a.id):view.owned,saved:id=>!!saved(id),submit:async offer=>{
             const ticket=crypto.randomUUID()
             if(offer.keep)await authorizeTransfer(ticket,saved(offer.id),saved(offer.to))
@@ -166,7 +171,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
           onChange={async (change, revision) => {
             if (revision !== undefined && revision !== actor.revision) throw new Error('Review the current sheet and try again.')
             await send({type:'play', id:actor.id, play:zonePlay(change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!)),[])})
-          }} /></SharedCombat.Provider> : <p>This combat sheet is unavailable to this seat.</p> :
+          }} /></TrackedTurn.Provider></SharedCombat.Provider> : <p>This combat sheet is unavailable to this seat.</p> :
     <>
       <header className="page-heading tracker-header"><div className="encounter-actions">
         {view.gm ? <>
@@ -181,10 +186,10 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {canJoin && panel === 'character' && <ParticipantForm kind="join" busy={busy} add={add}
         choices={library.filter(a => !isEnemy(a.sheet?.sheetType))} close={() => setPanel('')} />}
       <ZoneList loadLibrary={listZones} zones={view.zones??[]} rows={view.actors} editable={view.gm} href={base+'/environment/'} save={z=>send({type:'zone',zone:z})}/>
-      <SharedCombat.Provider value={{view,send}}><TurnControls round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/></SharedCombat.Provider>
+      <SharedCombat.Provider value={{view,send}}><TurnControls areas={view.zones} round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/></SharedCombat.Provider>
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
-        return <CombatRow key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
+        return <CombatRow tracked={view.turn?{actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:a.position, move:owned ? (n,declaration)=>send({type:'position',id:a.id,position:n??null,revision:a.revision,declaration}) : undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
           initiative={{value:a.pendingInitiative?null:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
           change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
           onRemove={owned ? async () => {

@@ -43,15 +43,18 @@ export function ResolveAttack({
     bindings,
   }
   const preview = target && entered ? previewUse(paid, target, self, input) : undefined
+  const [moves,setMoves]=useState<Record<string,number>>({})
+  const moving=preview?.destinations.find(d=>d.to===moves[key])
+  if(moving){input.destination=moving.to;input.from=moving.from}
   const results = preview?.results ?? []
   // Confirm rows independently, then apply together against one pre-effect snapshot.
   const [checks, setChecks] = useRollDraft<Record<string, Record<string, string>>>(draftKey+'.checks',{})
   const confirmed = checks[key] ?? {}
   const confirm = (next: Record<string, string>) => setChecks({ ...checks, [key]: next })
-  const signature = JSON.stringify([key, raw, input.opposing, input.support, bindings, results])
+  const signature = JSON.stringify([key, raw, input.opposing, input.support, bindings, results,moving?.to,moving?.from])
   const multiple = results.filter((r) => confirmed[r.row.effect.id] !== signature).length > 1
   const safe =
-    results.length > 0 &&
+    (!!preview&&!!use.movement||results.length > 0) &&
     results.every((r) => !r.needed && Number.isSafeInteger(r.row.fdos) && Number.isSafeInteger(r.row.value))
   const state = preview?.state,
     cap = preview?.cap
@@ -95,6 +98,13 @@ export function ResolveAttack({
             </label>
           )}
           <RecipientAdjustments {...shared} only={multi ? key : undefined} />
+          {use.movement&&preview&&<div className="fdos-outcome">
+            <strong>Move · {preview.allowance} FDoS</strong>
+            <div className="condition-actions"><button type="button" aria-pressed={!moving} onClick={()=>setMoves({...moves,[key]:0})}>Stay</button>
+            {preview.destinations.map(d=><button type="button" key={d.to} aria-pressed={moving===d} onClick={()=>setMoves({...moves,[key]:d.to})}>Zone {d.to}</button>)}</div>
+            {moving&&<small>Zone {moving.from} → {moving.end} · Immobile −{moving.prevented}</small>}
+            {!results.length&&<button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm</button>}
+          </div>}
           {results.length > 0 && (
             <div className="fdos-outcomes" aria-live="polite">
               {results.map(({ row, field, choices }) => {

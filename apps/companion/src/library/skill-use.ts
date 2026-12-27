@@ -63,7 +63,7 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
 export function skillRange(skill: Skill) {
   const tags = linked(skill)
   const ranges = tags.filter(({ tag }) => tag.category === 'Range')
-  const self = ranges.length > 0 && ranges.every(({ id }) => id === 'range.self' || id === 'range.self-only')
+  const self = tags.some(t=>t.id==='range.self-only') || ranges.length > 0 && ranges.every(({ id }) => id === 'range.self' || id === 'range.self-only')
   const others = tags.some(({ id }) => id === 'restriction.others') || (ranges.length > 0 && ranges.every(({ id }) => id?.startsWith('range.distance-')))
   return self ? 'self' : others ? 'others' : 'any'
 }
@@ -85,7 +85,8 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
     ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
   const dueWhen=removal?.delay?.when??combat?.delay?.when
-  let use: PaidSkillUse = { id: skill.id,...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+  let use: PaidSkillUse = { id: skill.id,
+    ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),

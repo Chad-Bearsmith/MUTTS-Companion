@@ -15,6 +15,7 @@ export function RemoveEffect({
   drafts,
   setDrafts,
   use,
+  rules,
   people,
   zones,
   owner,
@@ -29,6 +30,7 @@ export function RemoveEffect({
   drafts:Record<string,string>
   setDrafts:(next:Record<string,string>)=>void
   use: PaidSkillUse
+  rules:ReturnType<typeof import('../shared/targets').eligibility>
   people: Recipient[]
   zones: EnvironmentalZone[]
   owner?: string
@@ -62,11 +64,13 @@ export function RemoveEffect({
     ...zones
       .filter((z) => z.active && z.interactible && use.range !== 'self')
       .map((z) => ({ name: z.name, key: z.id })),
-  ].filter((r) => !rule.targets.length || rule.targets.includes(r.key))
+  ].filter((r) => delay?.deferred?!rules.reasons.get(r.key):!rule.targets.length || rule.targets.includes(r.key))
   if (delay) {
     const release = () =>
       void commit(async () => {
         const selected = delay.deferred ? targets : rule.targets
+        const issue=delay.deferred&&rules.problem(selected)
+        if(issue)throw new Error(issue)
         const next = releaseRemoval(use, self, selected, picks, actors, zones)
         if (shared)
           await shared.send({
@@ -113,9 +117,9 @@ export function RemoveEffect({
                     type="checkbox"
                     aria-label={o.name}
                     checked={targets.includes(o.key)}
-                    disabled={!targets.includes(o.key) && targets.length >= delay.limit}
-                    onChange={(e) => {
-                      setTargets(e.target.checked ? [...targets, o.key] : targets.filter((t) => t !== o.key))
+                    disabled={!targets.includes(o.key) && !!rules.problem(rules.toggle(targets,o.key))}
+                    onChange={() => {
+                      setTargets(rules.toggle(targets,o.key))
                       setPicks(picks.filter((p) => p.target !== o.key))
                     }}
                   />

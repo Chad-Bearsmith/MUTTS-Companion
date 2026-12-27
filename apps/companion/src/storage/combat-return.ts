@@ -10,9 +10,56 @@ import { applyPlayChange } from './characters.ts'
 import { combatStore, characterStore, transferStore, transactStores } from './database.ts'
 
 export interface CombatReturn extends Character {
+  sourcePlay?: Character['play']
   sourceId: string
   sourceRevision?: number
   sourceUpdated?: string
+}
+
+// Only keep the starting play locally. Private notes never enter a room.
+function key(id: string, revision?: number) {
+  return 'starting-play/' + id + '/' + revision
+}
+// Serialize simultaneous joins from different tabs until the server has
+// acknowledged the seat and the local source link has been recorded.
+export async function joinOnce<T>(id: string, join: () => Promise<T>) {
+  return globalThis.navigator?.locks ? navigator.locks.request('mutts-join/' + id, join) : join()
+}
+export function hostedElsewhere(id: string) {
+  if (typeof localStorage === 'undefined') return false
+  return Object.keys(localStorage).some(
+    (k) =>
+      k.startsWith('mutts.combat.links.') &&
+      Object.values(JSON.parse(localStorage.getItem(k) ?? '{}') ?? {}).includes(id),
+  )
+}
+export function prepareHosted(source: Character) {
+  return transactStores<void>([combatStore, transferStore], 'readwrite', (tx, done, abort) => {
+    const read = tx.objectStore(combatStore).getAll()
+    read.onsuccess = () => {
+      if (hostedElsewhere(source.id) || read.result.some((a) => a.sourceId === source.id))
+        return abort(new Error('This Character is already in combat.'))
+      tx.objectStore(transferStore).put(
+        { ...(source.play ?? emptyPlay()), notes: '' },
+        key(source.id, source.revision),
+      )
+      done()
+    }
+  })
+}
+
+// Merge independent edits to distinct fields. Lists are atomic, so conflicting
+// changes to effects or uses cannot silently discard a source.
+function merge(base: unknown, library: unknown, progress: unknown): unknown {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  if (same(library, base) || same(progress, library)) return progress
+  if (same(progress, base)) return library
+  if (![base, library, progress].every((a) => a && typeof a === 'object' && !Array.isArray(a)))
+    throw new Error('Concurrent combat edits')
+  const [a, b, c] = [base, library, progress] as Record<string, unknown>[]
+  return Object.fromEntries(
+    [...new Set([...Object.keys(b), ...Object.keys(c)])].map((k) => [k, merge(a[k], b[k], c[k])]),
+  )
 }
 
 // Keep the library build, private notes and placement. Only scene-cleaned play
@@ -27,16 +74,30 @@ export function returnedCharacter(row: CombatReturn, current?: Character): Chara
   )
     throw new Error('Invalid combat Character. The saved sheet was left untouched.')
   const now = new Date().toISOString()
-  const original =
+  let original =
     current &&
     !isEnemy(current.sheet?.sheetType) &&
     current.revision === row.sourceRevision &&
     current.updatedAt === row.sourceUpdated
       ? refreshOfficialRules(current)
       : undefined
+  let merged = row.play
+  if (!original && current?.sheet && !isEnemy(current.sheet.sheetType) && row.sourcePlay) {
+    try {
+      const live = refreshOfficialRules(current)
+      const clean = (play: Character['play']) => ({ ...(play ?? emptyPlay()), notes: '' })
+      const progress = merge(clean(row.sourcePlay), clean(live.play), clean(row.play)) as typeof row.play
+      if (isPlayState(progress, live.sheet!)) {
+        original = live
+        merged = progress
+      }
+    } catch {
+      /* A recovery copy preserves both versions. */
+    }
+  }
   const sheet = original?.sheet ?? row.sheet
   const previous = original?.play ?? emptyPlay()
-  const combat = zonePlay(row.play, [])
+  const combat = zonePlay(merged, [])
   // A temporary transfer does not authorize replacing the library's Skills.
   for (const item of previous.independent) {
     if (!combat.independent.some((s) => s.id === item.id) && sheet.skills.some((s) => s.id === item.id))
@@ -73,11 +134,14 @@ export function saveReturns(
     const marker = 'returned/' + row.id
     const prior = receipts.get(marker)
     const baseline = receipts.get('transfer/' + row.id)
+    const startKey = key(row.sourceId, row.sourceRevision)
+    const start = receipts.get(startKey)
     const read = library.get(row.sourceId)
     read.onsuccess = () => {
       if (prior.result) return write(index + 1)
       try {
-        const record = returnedCharacter({ ...row, ...baseline.result }, read.result)
+        const record = returnedCharacter({ sourcePlay: start.result, ...row, ...baseline.result }, read.result)
+        receipts.delete(startKey)
         library.put(record)
         if (!tx.objectStoreNames.contains(combatStore)) receipts.put(true, marker)
         receipts.delete('transfer/' + row.id)

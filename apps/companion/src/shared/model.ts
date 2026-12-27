@@ -1,3 +1,5 @@
+import {place} from './movement.ts'
+import {eligibility} from './targets.ts'
 import {allies,begin,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
@@ -237,14 +239,21 @@ export function removeTurn(room: Order, id: string) {
   const current = room.turn === id
   if (current) room.turn = successor(room)
   room.actors = room.actors.filter((actor) => actor.id !== id)
-  if (current && !room.turn && room.actors.length) nextRound(room)
+  if (current && !room.turn && room.actors.length) {
+    if(room.round===1 && outstanding(room)){
+      const anchor=room.actors.find(a=>skillsFor(a).some(s=>s.available||s.pending.length))!
+      room.turn=anchor.id
+      anchor.review={...anchor.review,children:anchor.review?.children??{},closing:true}
+      anchor.revision++
+    } else nextRound(room)
+  }
   if(current)begin(room)
 }
 
 export function applyCommand(room: Room, key: string, cmd: Command) {
   const projected=room.zones?.some(z=>z.active)
   const conscious=room.actors.filter(a=>!a.play?.root.defeated)
-  if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position)
+  if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position,actor.review?.children)
   try{applyRoomCommand(room,key,cmd)}
   finally{if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,[])}
   for(const a of conscious)if(a.play?.root.defeated&&room.actors.includes(a))releaseControl(room,a)
@@ -271,6 +280,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
   }else if(cmd.type==='position'){
     const actor=room.actors.find(a=>a.id===cmd.id)
     check(actor&&(gm||room.owners[cmd.id]===key),'You can move only your own participant.')
+    check(!room.turn,'Use the movement prompt during combat.')
     check(cmd.position===null||Number.isInteger(cmd.position)&&cmd.position>=1&&cmd.position<=5,'Choose a Combat Zone.')
     const revision=actor.revision
     if(!actor.position && cmd.position && actor.sheet && activationGroups(actor.sheet,resolveCorePlay(actor.play??emptyPlay(),actor.sheet)).length){
@@ -309,6 +319,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
     }
   } else if(cmd.type==='turn-task'){
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
+    check(cmd.action!=='side'||gm,'Only the host can change sides.')
     complete(room,cmd)
   } else if (cmd.type === 'advance') {
     check(gm && room.actors.length, 'Only the GM can advance a populated encounter.')
@@ -351,7 +362,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const previous=entityPlay(actor.play??emptyPlay(),owner)
         check(JSON.stringify(previous.skillUses??[])===JSON.stringify(state.skillUses??[]),'Pay and resolve through Use Skill.')
       }
-      update(actor, () => zonePlay(cmd.play,room.zones??[],actor.position))
+      update(actor, () => zonePlay(cmd.play,room.zones??[],actor.position,actor.review?.children))
     } else {
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner && s.function === 'Independent')
       check(!cmd.owner || owner?.function === 'Independent', 'Independent Skill is unavailable.')
@@ -364,6 +375,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if(cmd.type==='release-delay'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise),'Review the declared timing.')
+        if(paid.combat.delay.deferred){
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:'')).problem(cmd.targets)
+          check(!issue,issue||'Choose eligible targets.')
+        }
         const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors))
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
@@ -373,6 +388,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
       if(cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise)),'No pending delay.')
+        if(paid.removal.delay.deferred){
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:'')).problem(cmd.targets)
+          check(!issue,issue||'Choose eligible targets.')
+        }
         const next=releaseRemoval(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[])
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
@@ -419,6 +438,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           cmd.targets.every(t => available.some(a => a.key === t)), 'Choose eligible encounter targets.')
+        if(!(cmd.type==='combat-pay'&&cmd.timing?.deferred)){
+          const issue=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment').problem(cmd.targets)
+          check(!issue,issue||'Choose eligible targets.')
+        }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
           room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
@@ -441,8 +464,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command) {
           const dest=room.actors.find(a=>a.id===targetId)
           const sub=dest?.sheet?.skills.find(s=>s.id===child&&s.function==='Independent')
           const recipient=dest&&availableTarget(dest,child)&&(!child||sub?.function==='Independent')?{key:input.target,name:sub?dest.name+' · '+sub.name:dest.name,sheet:dest,owner:sub?.function==='Independent'?sub:undefined}:undefined
-          const {apply,acknowledge}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input,room.round,actor.surprise)
+          const {apply,acknowledge,destination}=resolveUse(use,recipient,actor.id+(cmd.owner?'/'+cmd.owner:''),input,room.round,actor.surprise)
           if(apply&&dest&&dest!==actor)update(dest,apply)
+          if(destination&&dest)place(dest,child,destination)
           update(actor,p=>acknowledge(apply&&dest===actor?apply(p):p,cmd.owner))
           actor.targets[key]=(actor.targets[key]??[]).filter(k=>k!==input.target)
           if(!actor.targets[key].length)delete actor.targets[key]

@@ -26,6 +26,8 @@ import { conditionTargets } from './condition-targets.ts'
 import { checkedDraft, effective, receipt } from './stunting.ts'
 import type { StuntDraft } from './stunting.ts'
 
+import {move,preview,position} from '../shared/movement.ts'
+import {combatZones} from '@mutts/core/library/combat-zones'
 type Output = Effect | { kind: 'Recover'; name:string; id:string; resuscitate:boolean; locked:boolean } | { kind: 'Damage'; name: string; id: string }
 export const outputName = (e: Output) => (e.kind === 'Damage' || e.kind === 'Recover' ? e.name : effectDisplayName(e))
 export interface Recipient {
@@ -35,7 +37,7 @@ export interface Recipient {
   owner?: IndependentSkill
 }
 export interface ResolutionInput {
-  opposing?:number;support?:number
+  opposing?:number;support?:number; destination?:number; from?:number
   target: string
   fdos: number
   bindings: Record<string, string>
@@ -230,7 +232,15 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
       input.bindings,
     ),
   )
-  return { state, cap: damageLimit(recipient, state), results }
+  // Move has its own FDoS modifiers, independent of the other outputs.
+  const from=position(recipient.sheet,recipient.owner?.id)
+  const final=combat.movement?calculate(combat.unreducable,{kind:'Damage',id:'move',name:'Move'},input.fdos,state,self===recipient.key,use.roll):undefined
+  const allowance=final&&!final.failed?Math.max(0,final.fdos):0
+  const destinations=from&&allowance?combatZones.flatMap(to=>{
+    if(to===from)return []
+    try{return [{to,...preview(recipient.sheet,recipient.owner?.id,to,allowance)}]}catch{return []}
+  }):[]
+  return { from,allowance,destinations,state, cap: damageLimit(recipient, state), results }
 }
 
 export function resolveUse(
@@ -246,17 +256,18 @@ export function resolveUse(
   // Keep the primary final value for single-output consumers. Freeze the
   // individual results in the receipt before any recipient state changes.
   const scheduled=[...combat.scheduled??[]]
+  let destination:number|undefined
   let primaryFinal = 0
   let summary = mode === 'miss' ? 'No Effect' : 'Resolved at the Table'
   let apply: ((p: PlayState) => PlayState) | undefined
   if (mode === 'apply') {
     if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
     if(!availableTarget(recipient.sheet,recipient.owner?.id))throw new Error('This target left the encounter.')
-    const { results, cap } = previewUse(use, recipient, self, input)
+    const { results, cap,from,allowance,destinations } = previewUse(use, recipient, self, input)
     if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
       throw new Error('Check the FDoS and effect selections.')
     const rows = results.map((r) => r.row)
-    primaryFinal=rows[0]?.fdos??0
+    primaryFinal=rows[0]?.fdos??allowance
     summary = rows
       .map(
         (r) =>
@@ -271,7 +282,15 @@ export function resolveUse(
       if(value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
       return false
     })
-    if(immediate.length)apply = (p) => editEntity(p, recipient.owner?.id, (state) => applyOutcomes(state, immediate, cap))
+    const to=input.destination
+    const moving=destinations.find(d=>d.to===to)
+    if(to!==undefined&&(!moving||from!==input.from))throw new Error('Review the movement destination.')
+    if(combat.movement)summary=[summary,moving?'Zone '+from+' → '+moving.end+' · Immobile −'+moving.prevented:'No movement'].filter(Boolean).join(', ')
+    destination=moving?.end
+    if(immediate.length||moving)apply = (p) => {
+      const moved=moving?move({...recipient.sheet,play:p},recipient.owner?.id,moving.to,allowance):p
+      return editEntity(moved, recipient.owner?.id, (state) => applyOutcomes(state, immediate, cap))
+    }
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
   const {opposing=0,support=0}=input
   if(![opposing,support].every(n=>Number.isSafeInteger(n)&&n>=0))throw new Error('Invalid recipient adjustments.')
@@ -284,7 +303,7 @@ export function resolveUse(
     ...(!remaining.length && { options: [], result: { title: 'Resolved', detail: history.join(' / ') } }),
   }
   return {
-    apply,
+    apply,destination,
     acknowledge: (p: PlayState, owner?: string) => editEntity(p, owner, (state) => replaceUse(state, next)),
   }
 }
@@ -307,7 +326,8 @@ export function prepareCombatUse(
   const info = receipt(printed, checked, base ?? 0)
   const linked = skill.tags.map(t => findLinkedTag(coreReference,t)?.id)
   const recovery = linked.includes('effect.recover')
-  const hasOutputs = Boolean(recovery || selected || skillEffectOptions(skill,[]).length)
+  const movement=linked.includes('effect.move')
+  const hasOutputs = Boolean(movement || recovery || selected || skillEffectOptions(skill,[]).length)
   let combat: CombatDeclaration | undefined
   const {mandatory,flexible}=removalSettings(skill)
   const delayed=!removalRule(skill)&&(mandatory||timing)
@@ -317,6 +337,7 @@ export function prepareCombatUse(
     combat = {
       ...(delayed&&timing&&{delay:{when:mandatory||timing.when.trim(),deferred:timing.deferred,limit:Math.min(limit,Number.MAX_SAFE_INTEGER)}}),
       remaining: hasOutputs ? targets.filter(id => !zoneIds.includes(id)) : [],
+      ...(movement && {movement:true as const}),
       ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,
@@ -345,7 +366,7 @@ export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],ava
  if(delay.deferred){
   if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||
    targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
-  if(combat.damage||combat.recovery||use.options.length)combat.remaining=targets
+  if(combat.movement||combat.damage||combat.recovery||use.options.length)combat.remaining=targets
  }
  return {...use,combat,...(!combat.remaining.length&&{result:{title:'Resolved',detail:'Handled at Table'}})}
 }

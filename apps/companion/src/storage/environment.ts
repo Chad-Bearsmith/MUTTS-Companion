@@ -31,8 +31,10 @@ export function saveZone(zone: EnvironmentalZone) {
 }
 export function positionParticipant(row: CombatParticipant, position: number | undefined, declaration?: ActivationChoice) {
   return transact<void>(combatStore, 'readwrite', (store, done, abort) => {
+    const roster=store.getAll()
     const r = store.get(row.id)
     r.onsuccess = () => {
+      if(roster.result.some(a=>a.current))return abort(new Error('Use the movement prompt during combat.'))
       if (r.result?.revision !== row.revision)
         return abort(new Error('Participant changed. Review its zone again.'))
       const sheet = row.sheet!

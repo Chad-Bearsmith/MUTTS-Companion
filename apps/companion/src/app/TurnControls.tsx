@@ -1,3 +1,5 @@
+import {CombatZones} from './CombatZones'
+import type {EnvironmentalZone} from '../library/environment'
 import { useState } from 'react'
 import { initiativeRows, type OrderActor, type OrderCommand } from '../shared/model'
 import { ActionButton } from './ActionButton'
@@ -9,14 +11,14 @@ import type { TaskCommand, Advance } from '../shared/turn-review'
 export function TurnControls({
   round,
   turn,
-  actors,
+  actors,areas=[],
   busy,
   send,
   edit,
 }: {
   round: number
   turn: string | null
-  actors: OrderActor[]
+  actors: OrderActor[];areas?:EnvironmentalZone[]
   busy: boolean
   edit?: Edit
   send?: (command: OrderCommand | Advance | TaskCommand) => Promise<void>
@@ -66,6 +68,7 @@ export function TurnControls({
           )
         )}
       </section>
+      <CombatZones key={round+"/"+turn} {...{actors,turn,round,send,busy,areas}}/>
       <header className="page-heading">
         <h3>Initiative Order</h3>
         {send && current && !pending && (

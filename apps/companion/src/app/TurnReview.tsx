@@ -206,6 +206,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     void send({ ...command(actor), action: 'complete', key, ...fields })
       .then(() => showEnd(false))
       .catch(report)
+  const tasks=closing?groups.reduce((n,g)=>n+g.rows.filter(pendingDeployment).length,0):start?rolls.length+effects.length+delayed.length+early.length:late.length
   const caption = closing
     ? 'Round 1 · Deployment'
     : actor.name + ' · Round ' + round + (round === 2 ? ' · Surprise' : '')
@@ -217,7 +218,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
         </button>
       )}
       {show && (
-        <SheetDialog title={title} caption={caption} onClose={close} busy={busy}>
+        <SheetDialog title={title} caption={caption+(tasks?' · '+tasks+' Pending':'')} onClose={close} busy={busy}>
           <section className="turn-review pr-stack sheet-fields skill-use">
             {error && <p role="alert">{error}</p>}
             {closing ? (
@@ -332,9 +333,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                         </span>
                       </div>
                     ))}
-                    {actor.review?.automatic?.map((line, i) => (
-                      <small key={i}>✓ {line}</small>
-                    ))}
+                    {!!actor.review?.automatic?.length && <details className="pr-box"><summary>Automatic Refresh · {actor.review.automatic.length}</summary>{actor.review.automatic.map((line, i) => (
+                      <div key={i}><small>✓ {line}</small></div>
+                    ))}</details>}
                   </>
                 ) : (
                   <>
@@ -384,7 +385,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
             <div className="pr-stack pr-footer">
               <small>
                 {closing
-                  ? 'Resolve each Skill to continue.'
+                  ? 'Finish or pass each use before the next round.'
                   : start
                     ? rolls.some((r) => r.recovery && !r.owner)
                       ? 'Resolve Health before Stamina.'

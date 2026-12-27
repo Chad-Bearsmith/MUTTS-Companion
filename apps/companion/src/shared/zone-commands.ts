@@ -127,5 +127,5 @@ export function resolveRemoval(
   update(actor, (p) => editEntity(p, cmd.owner, (s) => replaceUse(s, next)))
 }
 export function projectedActor(actor: Participant, zones: EnvironmentalZone[]): Participant {
-  return { ...actor, play: zonePlay(actor.play, zones, actor.position) }
+  return { ...actor, play: zonePlay(actor.play, zones, actor.position, actor.review?.children) }
 }

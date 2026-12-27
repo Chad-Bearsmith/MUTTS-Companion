@@ -13,6 +13,7 @@ type ZoneParticipant = {
   id: string
   name: string
   position?: number
+  review?: {children?:Record<string,number|null>}
   sheet?: import('@mutts/core/domain/sheet').CharacterSheet
 }
 import { LibraryActions } from './CharacterActions'
@@ -22,6 +23,12 @@ import { ActionButton } from './ActionButton'
 
 type Save = (zone: EnvironmentalZone) => Promise<void>
 const localHref = '#/library/combat/environment/'
+function participants(rows:ZoneParticipant[]){
+  return rows.flatMap(row=>[row,...(row.sheet?.skills??[]).flatMap(skill=>{
+    const position=row.review?.children?.[skill.id]
+    return skill.function==='Independent'&&position?[{id:row.id+'/'+skill.id,name:row.name+' · '+skill.name,position}]:[]
+  })])
+}
 const positions = [1, 2, 3, 4, 5]
 export const zoneLibraryHref = '#/library/environment'
 
@@ -150,7 +157,7 @@ export function ZoneList({
               <a href={href + z.id}>{z.name}</a>
               <small>
                 Combat Zones {z.coverage.join(', ') || '—'} ·{' '}
-                {rows.filter((r) => z.coverage.includes(r.position ?? 0)).length} Affected
+                {participants(rows).filter((r) => z.coverage.includes(r.position ?? 0)).length} Affected
               </small>
             </div>
             {editable && (
@@ -378,7 +385,7 @@ export function ZoneSheet({
         ))}
         <section className="zone-panel zone-occupants">
           <h3>Affected Participants</h3>
-          {rows.map((r) => (
+          {participants(rows).map((r) => (
             <div className="zone-line" key={r.id}>
               <strong>{r.name}</strong>
               <small>
