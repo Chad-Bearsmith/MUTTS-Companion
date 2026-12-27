@@ -1,3 +1,4 @@
+import {deploying} from './combat-phases.js'
 import {tokenSide,tokenMoves,zoneOf} from './zone-position.js'
 import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
@@ -29,6 +30,7 @@ export function activationPrompt(doc,skill,toggle,member){
   return activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
     plan:member&&deploymentFor(member,record),
     submit:async(choice,receipt,placement)=>{
+      if(!member && deploying(doc))throw new Error('Declare active Boons through Deployment.')
       const live=currentScope(doc)
       if(!doc.isOwner || expected!==JSON.stringify([live.record.sheet,live.state,live.record.play.root.ap,live.record.play.root.defeated]))
         throw new Error('The sheet changed. Reopen the declaration.')

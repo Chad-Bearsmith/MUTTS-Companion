@@ -244,11 +244,15 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const degrees=task.kind==='recovery' && task.critical && task.success && field(fields,'Final Degrees of Success',values.degrees??task.degrees,'number')
   const recovery=task.kind==='recovery'&&Array.from(globalThis.game.messages??[]).find(m=>m.flags?.mutts?.rollCard?.healthTurn?.key===key)
   let occurrence=recovery||undefined
-  const eventKey=adjustable?stableId(identity):null
+  const eventKey=adjustable?stableId('turn-effect/'+identity):null
+  const oldKey=adjustable?stableId(identity):null
   const findEvent=id=>Array.from(globalThis.game.messages).find(m=>{
     const event=m.flags?.mutts?.movement
     return event?.eventKey===id && event.pending && event.eventScope===eventScope()
   })
+  async function pendingOccurrence(){
+    return findEvent(await eventKey) ?? findEvent(await oldKey)
+  }
   function attach(message){
     occurrence=message
     host.append(reactionControls(message))
@@ -276,6 +280,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     if(!proposal){review.append(el('small','No applicable change'));confirm.disabled=true;return}
     if(proposal.breakdown){
       const b=proposal.breakdown
+      confirm.textContent=b.degrees<0?'Confirm Failure':'Apply'
       const delta=b.after-b.before
       update(false,b.degrees<0?'Failed':Math.abs(delta)+(task.kind==='regenerate'?' Recovery':' Damage'))
       base.append(el('span','Total Magnitude '+b.base),...b.lines.map(l=>el('span',l.name+' '+l.amount)))
@@ -289,14 +294,23 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     if(adjustable&&!occurrence){
       validate()
       const id=await eventKey
-      const existing=findEvent(id)
+      const existing=await pendingOccurrence()
       if(existing){attach(existing);return}
       const group=groupsOf(currentScope(doc).state.effects).find(g=>effectIdentity(g.first)===task.group)
       const keys=task.kind==='regenerate'?['other','recover']:['other','attack','damage','x:'+(task.variable??group?.first.variable??'').toLowerCase()]
-      const message=await offerOccurrence(tokenFor(doc),{effect:task.label,keys,eventKey:id,incoming:proposal.breakdown.base},task.label)
+      const turn=key.match(/^(turn_.+)_(start|end)_\d+$/)
+      const sourceCard=turn ? await stableId(turn[1]+'/'+turn[2]) :
+        task.turn ? await stableId(task.turn+'/start') : key.split('_')[0]
+      const message=await offerOccurrence(tokenFor(doc),{
+        effect:task.label,keys,eventKey:id,sourceCard,incoming:proposal.breakdown.base
+      },task.label)
       if(message){attach(message);return}
     }
     if(occurrence)await requireResponses(occurrence)
+    if(adjustable && occurrence && !occurrence.flags.mutts.movement.pending){
+      render()
+      return
+    }
     const expected=proposal?.details
     await commitReceipt(doc,key,task.label,()=>{
       validate()
@@ -379,8 +393,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   })
   render()
   // Restore the same committed event when a turn prompt reopens.
-  if(adjustable && !initial && !expired)void eventKey.then(id=>{
-    const message=findEvent(id)
+  if(adjustable && !initial && !expired)void pendingOccurrence().then(message=>{
     if(message&&!occurrence)attach(message)
   })
   return host

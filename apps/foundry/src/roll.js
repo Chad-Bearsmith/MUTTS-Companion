@@ -1,3 +1,4 @@
+import {deploying} from './combat-phases.js'
 import {eventScope} from './reaction-events.js'
 import {eventTags} from '@mutts/core/library/reactions'
 import {tokenFor,removed} from './zone-position.js'
@@ -396,6 +397,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
     const round=casterEncounter(combats)?.round
+    if(!deployment && deploying(roller) && (['Action','Reaction','Expertise'].includes(inputs.fn)||stamina))
+      throw new Error('Wait until Deployment ends.')
     if(round)inputs.useRound=round
     await preparePayment(inputs,combats)
     if(!canFund(roller,inputs))throw new Error('Insufficient Action Points or free uses for this Skill.')

@@ -1,3 +1,4 @@
+import {startPending} from './turns.js'
 import {commitReceipt} from './card-receipt.js'
 import {openCardPrompt} from './card-prompt.js'
 import {offerOccurrence,requireResponses,decorateResponder} from './responses.js'
@@ -83,17 +84,20 @@ function resumePlan(t,step){
     if(!p.blocked)return p
   } catch { /* The token, its owner or the turn changed. The GM records the actual result. */ }
 }
-function stepControls(message,content){
+function stepControls(message,content,previous){
   const step=message.flags.mutts.movement
   if(!step?.pending || step.effect || step.eventScope!==eventScope())return
   const t=globalThis.fromUuidSync(step.token),doc=tokenDoc(t)
   const gm=globalThis.game.user.isGM
-  if(!gm && (!doc?.isOwner || !message.isAuthor))return
+  if(!gm && (!doc?.isOwner || !message.isAuthor))return previous?.remove()
   const row=el('fieldset')
   row.dataset.resolutionPending=''
-  row.dataset.finishStep=''
+  row.dataset.finishStep=message.id
   row.disabled=!!content.querySelector('[data-reaction-message]:is([data-held],[data-checking])')
   const review=resumePlan(t,step)
+  const mode=review ? (review.prevented?'prevented':'ready') : gm?'adjudicate':'waiting'
+  if(previous?.dataset.stepMode===mode)return
+  row.dataset.stepMode=mode
   async function finish(ruling){
     await requireResponses(message)
     const current=()=>message.flags.mutts.movement?.pending && step.eventScope===eventScope()
@@ -126,7 +130,18 @@ function stepControls(message,content){
     row.append(el('small','The mover changed or is unavailable. Awaiting GM Choice.'))
     if(gm)row.append(button('Record Success',()=>finish(true)),button('Record Failure',()=>finish(false)))
   }
-  content.append(row)
+  if(previous)previous.replaceWith(row)
+  else content.append(row)
+}
+// Both chat and the floating panel render the same paid receipt. Replace only
+// its action row, keeping focus, scroll and the active Reaction intact.
+function refreshSteps(){
+  for(const row of document.querySelectorAll('[data-finish-step]')){
+    const message=globalThis.game.messages.get(row.dataset.finishStep)
+    const step=message?.flags?.mutts?.movement
+    if(!step?.pending || step.eventScope!==eventScope()){row.remove();continue}
+    stepControls(message,row.parentElement,row)
+  }
 }
 const declaring=new Set()
 function movePrompt(t, to, point, choices = combatZones) {
@@ -166,6 +181,8 @@ function movePrompt(t, to, point, choices = combatZones) {
     declaring.add(t.uuid)
     try {
       if(p.ap){
+        const member=trackedMember(t,doc,combat)
+        if(member && await startPending(combat,member,combat.round))return
         const label=t.name+' · Move · Zone '+p.from+' → '+to+' · 1 AP paid'
         const occurrence=await offerOccurrence(t,{from:p.from,to,end:p.end,point,paid:true},label,async (data,id)=>{
           await commitReceipt(p.payer,id+'_stepAP','Move · 1 AP',()=>{
@@ -181,6 +198,7 @@ function movePrompt(t, to, point, choices = combatZones) {
           // Keep the same draggable window and locked destination. The card
           // supplies the live controls and can reopen it after a reload.
           if(dialog.open){
+            current.textContent='From Zone '+p.from
             grid.querySelectorAll('button').forEach(b=>{b.disabled=true})
             gm?.parentElement.remove()
             box.querySelector('.total')?.remove()
@@ -433,6 +451,7 @@ export function registerZones() {
       pending = true
       globalThis.requestAnimationFrame(() => {
         pending = false
+        refreshSteps()
         refresh()
       })
     }
@@ -488,7 +507,9 @@ export function registerZones() {
     'updateActor',
     'updateUser',
     'updateCombat',
-    'updateToken',
+    'updateToken', 'deleteToken', 'updateItem', 'deleteItem', 'deleteActor',
+    'updateCombatant', 'deleteCombatant', 'updateChatMessage', 'deleteChatMessage',
+    'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
     'createRegion',
     'deleteRegion',
     'updateRegion',

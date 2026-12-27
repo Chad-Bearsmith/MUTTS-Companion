@@ -130,3 +130,65 @@ test('Movement · a mapped Move stays open and leaves a Reaction card clickable'
   await page.locator('dialog[data-mutts-card]').waitFor({state:'detached',timeout:3000})
   await page.locator('dialog[data-move-token]').getByRole('button',{name:'Move',exact:true}).click({trial:true,timeout:3000})
 })
+
+test('Automatic Self Only validates a scene token and records the Actor exactly once', async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  const {newActor}=await import('../../src/exchange.ts')
+  const {tag}=await import('../../../companion/tests/activation-fixture.ts')
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/roll-targets.js',import.meta.url)),name:'targetUI',formats:['iife']}}})
+  await page.addScriptTag({content:assets[0].output[0].code})
+  const result=await page.evaluate(({data,tags})=>{
+    const actor={...data,uuid:'Actor.roller',name:'Courier',isOwner:true,documentName:'Actor',getFlag:()=>null,effects:[]}
+    const token={uuid:'Scene.s.Token.a',name:'Courier',actor,actorLink:true,actorId:'roller',object:{isVisible:true},getFlag:()=>null}
+    const other={...token,uuid:'Scene.s.Token.b'}
+    globalThis.fromUuidSync=id=>[actor,token,other].find(row=>row.uuid===id)
+    globalThis.game={user:{isGM:true,targets:new Set([{document:other}])},messages:[]}
+    globalThis.canvas={scene:{tokens:[token,other]}}
+    const controls=globalThis.targetUI.rollTargets(actor,()=>{})
+    const entry={id:'probe',name:'Probe',function:'Reaction',tags}
+    return controls.read({fn:'Reaction',selfTarget:true,effects:[],trigger:{source:token.uuid,recipients:[token.uuid]}},false,false,entry).targets
+  },{data:newActor('character','Courier'),tags:['restriction.automatic','range.self-only','effect.recover','trigger.on-move'].map(id=>tag(id))})
+  assert.deepEqual(result.map(t=>t.target),['Actor.roller'])
+})
+
+test('Paid Move refreshes both open controls after leaving, returning and losing the token', async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  const {newActor}=await import('../../src/exchange.ts')
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/zone-controls.js',import.meta.url)),name:'zoneUI',formats:['iife']}}})
+  await page.addScriptTag({content:assets[0].output[0].code})
+  await page.evaluate(data=>{
+    const {document}=globalThis
+    const hooks={}
+    globalThis.Hooks={on:(key,fn)=>{hooks[key]=fn}}
+    const actor={...data,uuid:'Actor.roller',name:'Courier',isOwner:true,documentName:'Actor',getFlag:()=>null,effects:[]}
+    const token={uuid:'Scene.s.Token.a',id:'a',name:'Courier',actor,flags:{mutts:{zone:2}},parent:{tokens:new Set(['a'])}}
+    globalThis.fromUuidSync=()=>token
+    const movement={pending:true,token:token.uuid,eventScope:'table',from:2,to:3,paid:true}
+    const message={isContentVisible:true,flags:{mutts:{movement}},id:'step'}
+    globalThis.game={user:{isGM:true},messages:new Map([['step',message]])}
+    globalThis.zoneUI.registerZones()
+    for(const tag of ['div','dialog']){
+      const panel=document.createElement(tag)
+      panel.innerHTML='<div class="message-content"></div>'
+      document.body.append(panel)
+      hooks.renderChatMessageHTML(message,panel)
+      if(tag==='dialog')panel.show()
+    }
+    globalThis.relocate=zone=>{
+      if(zone===null)token.parent.tokens.clear()
+      else token.flags.mutts.zone=zone
+      hooks[zone===null?'deleteToken':'updateToken']()
+    }
+  },newActor('character','Courier'))
+  for(const [zone,label] of [[2,'Complete Move'],[undefined,'Record Failure'],[5,'Record Failure'],[2,'Complete Move'],[null,'Record Failure']]){
+    await page.evaluate(n=>globalThis.relocate(n),zone)
+    await page.getByRole('button',{name:label,exact:true}).nth(1).waitFor({timeout:3000})
+    assert.equal(await page.locator('dialog[open]').count(),1)
+  }
+})

@@ -14,6 +14,7 @@ import {declaredLabels} from './roll-targets.js'
 
 // A Shared Skill has one portable id, but each roller has separate costs and timing.
 import {removed} from './zone-position.js'
+import {deploying} from './combat-phases.js'
 export function skillMessages(roller,id){
   return Array.from(globalThis.game.messages).flatMap(message=>{
     const roll=message.flags?.mutts?.rollCard
@@ -88,7 +89,7 @@ async function offer(roller,card,start,returning=false){
   if(notice)dialog.append(el('small',notice))
   const footer=el('footer'),next=button('New Roll',()=>{dialog.close();start()})
   footer.className='actions'
-  next.className='primary';next.disabled=spent
+  next.className='primary';next.disabled=spent||deploying(roller)
   next.insertAdjacentHTML('afterbegin',icon('die'))
   footer.append(button('Close',()=>dialog.close()),next)
   dialog.append(footer)
@@ -168,7 +169,7 @@ export function bindSkills(root,roller,cards,editable){
       }
       const title=[uses.length?uses.length+' pending '+(uses.length===1?'use':'uses'):'Roll',card.name,statusText(status)].filter(Boolean).join(' · ')
       node.title=title;node.setAttribute('aria-label',title)
-      node.disabled=removed(roller)||spent&&!uses.length
+      node.disabled=removed(roller)||(spent||deploying(roller))&&!uses.length
       const timing=node.closest('.skill').querySelector('[data-last-use]')
       if(timing)timing.textContent=status.ready!==undefined?'Last used in Round '+status.last+' · Available in Round '+status.ready:''
     }

@@ -71,8 +71,9 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const pinTrigger=event && !entry?.tags.some(t=>t.reference?.definitionId==='unique.dynamic')
     const prefer=id=>pinTrigger
       ? event.source===id || event.recipients.includes(id) : native.has(id)
-    const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,prefer)
     const token=tokenFor(roller)
+    const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,
+      targetsSelf(profile) && token ? id=>id===token.uuid : prefer)
     const source={key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(roller).state}
     const facts=options.map(r=>{
       const t=r.token&&globalThis.fromUuidSync(r.token)
@@ -159,7 +160,10 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const targets=chosen(available)
     if(targetsSelf(profile)&&!available.length)throw new Error('Self is ineligible.')
     if(trigger?.value&&!targets.length)throw new Error('Choose a trigger participant.')
-    const issue=rules.problem(targets.map(t=>t.target))
+    // Eligibility uses scene keys. Self receipts intentionally keep the portable
+    // Actor or Independent document identity for resolution off the canvas.
+    const issue=rules.problem(targetsSelf(profile)
+      ? available.map(r=>r.token??r.doc.uuid) : targets.map(t=>t.target))
     if(issue)throw new Error(issue)
     return {targets,context,interpose:!offer.hidden&&interpose.checked}
   }

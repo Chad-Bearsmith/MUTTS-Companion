@@ -4,6 +4,12 @@ The Companion remains an independently usable, offline-first PWA. The planned Fo
 
 Build `[v.43]` removes Companion content packs and sheet-layout authoring. The baseline below records the earlier release.
 
+## Companion [v.193] and Foundry 0.15.220
+
+During tracked Deployment, AP stays at zero and only authorized Deployment choices are available. Regular movement waits for Start of Turn. Companion keeps a pending GM Critical tied to its payment and original participants, preserves valid Free funding for No Effort and records the result of each Remove selection. Foundry checks Automatic Self Only against the acting token, settles reserved Critical costs once and updates paid Move controls after a position change.
+
+Recurring and Regenerate events have their own message IDs. End Turn returns to the original effect controls. A failed effect records the Final DoS without changing Damage. Pending events from 0.15.219 remain resolvable.
+
 ## Companion [v.192] and Foundry 0.15.219
 
 Combat Settings groups the three Reaction modes by the turn controls in Companion and in the Foundry tracker. Hosted encounters store the host's selection in Shared Combat. Paid Moves and Skill rolls can be resumed while nested Reactions resolve. Foundry keeps the Move window available beside the response, handles unassigned ground on mapped Scenes and positions Zone indicators above Initiative controls in the Carolingian carousel.

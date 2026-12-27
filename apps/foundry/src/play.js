@@ -1,3 +1,4 @@
+import {deploying} from './combat-phases.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {linkedRolls} from './reaction-events.js'
 import {reactionControls,registerResponses,waitingResponse,requireResponses} from './responses.js'
@@ -127,6 +128,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
   function prepare() {
     validate?.()
     const { state, limits } = currentScope(doc)
+    if(resource==='ap' && delta>0 && deploying(doc))throw new Error('Action Points stay at 0 during Deployment.')
     if (state[resource] === null || (resource === 'ap' && state.defeated && delta > 0)) throw new Error('AP is unavailable for this recipient.')
     if (resource === 'damage' && delta < 0 && locked(doc)) throw new Error('Damage Recovery is locked.')
     const next = Math.max(0, state[resource] + delta)

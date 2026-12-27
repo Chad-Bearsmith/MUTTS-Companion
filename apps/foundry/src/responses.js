@@ -10,7 +10,8 @@ import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, r
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
 import { actionPointTerms, canFund } from './payment.js'
-import { selectionId } from './card-history.js'
+import { tokenDoc } from './zone-position.js'
+import { stableId, selectionId } from './card-history.js'
 import { rollExpired } from './roll-status.js'
 import { icon } from './icons.js'
 import { currentScope, checkCosts } from './play.js'
@@ -178,6 +179,19 @@ async function authoritativeHold(message) {
 export async function requireResponses(message) {
   if (await authoritativeHold(message)) throw new Error('Resolve Reactions first.')
 }
+// A Recurring or Regenerate occurrence is the Reaction signal. Its controls
+// live on the original Skill receipt or turn prompt, even after a reload.
+export async function effectSource(event){
+  const messages=globalThis.game.messages
+  const source=messages.get(event.sourceCard)
+  if(source?.visible && source.isContentVisible)return source
+  const doc=tokenDoc(globalThis.fromUuidSync(event.token))
+  if(!doc?.isOwner)return
+  for(const [key,receipt] of Object.entries(doc.getFlag('mutts','cardReceipts')??{})){
+    if(!receipt.task || event.eventKey!==await stableId(doc.uuid+'/'+key+'_event'))continue
+    return messages.get(key.split('_')[0])
+  }
+}
 export async function finishReactionWindow(combat) {
   if (!globalThis.game.user.isGM) return
   for(const m of globalThis.game.messages??[]){
@@ -185,8 +199,9 @@ export async function finishReactionWindow(combat) {
     if(!m.visible || !m.isContentVisible || (movement??roll)?.eventScope!==eventScope())continue
     if(movement?.pending || roll && !rollExpired(roll) && (!roll.delay || roll.delay.released) &&
       (roll.funding&&!roll.costReceipt || roll.triggerMessage && pendingRoll(m))){
-      await openCardPrompt(m)
-      throw new Error('Resolve the pending event first.')
+      const source=movement?.effect ? await effectSource(movement) : m
+      if(source)await openCardPrompt(source)
+      throw new Error(movement?.effect ? 'Resolve '+movement.effect+' on the original card first.' : 'Resolve the pending event first.')
     }
   }
   const closed = []

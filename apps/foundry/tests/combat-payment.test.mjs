@@ -176,3 +176,36 @@ test('Reaction Skills · an unresolved grandchild suspends its ancestors and hid
     assert.equal(linkedRolls(parent)[0].pending,false)
   }finally{globalThis.game=original}
 })
+
+test('A reserved Critical settles once at zero AP and never charges Damage again',async()=>{
+  const {newActor}=await import('../src/exchange.ts')
+  const {prepareDebit,settleDebit}=await import('../src/skill-debit.js')
+  const paid={}
+  const actor={...newActor('character','Scout'),uuid:'Actor.scout',isOwner:true,documentName:'Actor',effects:[],
+    getFlag:(_,key)=>key==='appliedCards'?paid:undefined}
+  const data=JSON.parse(actor.system.portable)
+  data.play.root.ap=2
+  actor.system.portable=JSON.stringify(data)
+  const roll={funding:{id:'ap/Actor.scout'},payment:{amount:2},costs:[{kind:'damage',amount:1}],criticalChoiceRequired:true}
+  const reservation=prepareDebit(actor,roll)
+  paid.card_payment=reservation.value
+  actor.system.portable=reservation.changes['system.portable']
+  assert.equal(JSON.parse(actor.system.portable).play.root.ap,0)
+  assert.deepEqual(settleDebit(actor,roll,'card','double').changes,{})
+  const next=JSON.parse(settleDebit(actor,roll,'card','free').changes['system.portable']).play.root
+  assert.equal(next.ap,2)
+  assert.equal(next.damage,1)
+})
+
+test('Deployment applies only to participating Actors and their Independent pools',async t=>{
+  const {deploying}=await import('../src/combat-phases.js')
+  const original=globalThis.game
+  t.after(()=>{globalThis.game=original})
+  const actor={uuid:'Actor.1'},combat={started:true,round:1,combatants:[{actor}]}
+  globalThis.game={combat}
+  assert.equal(deploying(actor),true)
+  assert.equal(deploying({actor}),true)
+  assert.equal(deploying({uuid:'Actor.2'}),false)
+  combat.round=2
+  assert.equal(deploying(actor),false)
+})

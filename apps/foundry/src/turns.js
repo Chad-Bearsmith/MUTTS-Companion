@@ -9,7 +9,7 @@ import {navigateSurprise, phaseAt} from './combat-phases.js'
 import { button, el, sheetDialog, showDialog } from './controls.js'
 import { cleanupDialog,documentUpdate,prepareCleanup } from './cleanup.js'
 import {rollExpired} from './roll-status.js'
-import { applyResource, currentScope, staminaAward } from './play.js'
+import { applyResource, currentScope, staminaAward, storedState } from './play.js'
 import { rollDialog } from './roll.js'
 import { universalRoll } from './sheet-model.js'
 import { entities, locked, taskControl, turnTasks,prepareEffectTask,priorityGroups } from './effect-actions.js'
@@ -461,6 +461,22 @@ export function registerTurns(){
     }
     if(!combat.started || !next || (previous && !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn))))return
     if(phaseAt(combat,next.round).mode==='deployment'){
+      if(game.user.isActiveGM){
+        // A participant waiting for placement must not retain precombat AP.
+        const resets=[]
+        const roots=combat.combatants.filter(c=>!c.token?.getFlag('mutts','independentItem'))
+          .map(c=>c.actor).filter(a=>a?.system?.portable && a.type!=='environment')
+        for(const actor of new Set(roots)){
+          for(const member of entities(actor)){
+            const data=JSON.parse(member.system.portable)
+            const state=storedState(member,data)
+            if(!state?.ap)continue
+            state.ap=0
+            resets.push(documentUpdate(member,{'system.portable':JSON.stringify(data)}))
+          }
+        }
+        if(resets.length)await globalThis.foundry.documents.modifyBatch(resets)
+      }
       const participant=combat.combatants.get(next.combatantId)
       const doc=participant && participantDocument(participant)
       if(doc?.documentName==='Actor'&&!placementOf(participant)&&assignee(doc)?.id===game.user.id)activationPrompt(doc,undefined,undefined,participant)

@@ -1,5 +1,6 @@
 // SRD 42 · Paying Skill Costs. Build one batch for the roll and all pools.
-// Store the choice before the die, then settle after Critical effects.
+// Reserve payment with the die. Keep the funding component separate so a
+// Critical can waive it without rolling back Damage, Charges or Boon costs.
 import {isEffectActive} from '@mutts/core/library/skill-totals'
 import {button,choose,field,promptActions,sheetDialog,showDialog} from './controls.js'
 import {paymentChoices,defaultPayment} from './payment.js'
@@ -58,10 +59,12 @@ export function prepareDebit(user,roll){
     }
     return records.get(doc).target
   }
+  const funding=[]
   function spend(doc,amount){
     const target=state(doc)
     if(!Number.isSafeInteger(amount)||amount<0||target.ap==null||target.ap<amount)throw new Error('Review available AP.')
     target.ap-=amount
+    if(amount)funding.push({parent:doc!==user,amount})
     receipt.push(amount+' AP · '+doc.name)
   }
   function count(id){
@@ -93,6 +96,7 @@ export function prepareDebit(user,roll){
     const payer=currentScope(user).state.ap==null?user.actor:user
     if(payer && state(payer).ap>0)spend(payer,1)
   }
+  const costsAt=receipt.length
   let effects
   for(const cost of roll.costs??[]){
     if(cost.kind==='counter')count(cost.counter)
@@ -119,17 +123,63 @@ export function prepareDebit(user,roll){
   }
   for(const [doc,{stored}] of records)edits(doc)['system.portable']=JSON.stringify(stored)
   for(const [doc,changes] of updates)if(doc!==user)operations.push(documentUpdate(doc,changes))
-  return {changes:updates.get(user)??{},operations,details:receipt.join(' · ')}
+  const value=roll.criticalChoiceRequired && !roll.criticalChoice ? {
+    funding, costs:receipt.slice(costsAt), details:receipt.join(' · '),
+    ...(roll.funding?.id==='free' && {counter:p.counter}),
+    ...(roll.funding?.id==='stuntFree' && p.stuntPool && {stunt:p.stuntPool})
+  } : true
+  return {changes:updates.get(user)??{},operations,details:receipt.join(' · '),value}
 }
 
 export async function postPaidRoll(user,roll,id,data){
-  if(roll.criticalChoiceRequired || !roll.funding)
+  if(!roll.funding)
     return globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
   await commitReceipt(user,id+'_payment','Skill Cost',()=>{
     const debit=prepareDebit(user,roll)
-    data.flags.mutts.rollCard.costReceipt=debit.details
+    if(!roll.criticalChoiceRequired)data.flags.mutts.rollCard.costReceipt=debit.details
     debit.operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{...data,_id:id}]})
     return debit
   })
   return globalThis.game.messages.get(id)
+}
+
+// Settle against the document receipt, never against mutable chat amounts.
+// A pre-reservation card from an older world still needs its original debit.
+export function settleDebit(user,roll,id,choice){
+  const paid=user.getFlag('mutts','appliedCards')?.[id+'_payment']
+  if(!paid)return prepareDebit(user,{...roll,criticalChoice:choice})
+  if(!Array.isArray(paid.funding))throw new Error('Review the original Skill payment.')
+  const changes={},operations=[]
+  const waived=choice==='free'&&!roll.deploymentCombat&&!roll.payment?.innate
+  const details=waived?['No Effort · 0 AP',...paid.costs]:[paid.details]
+  function update(doc,patch){
+    if(doc===user)Object.assign(changes,patch)
+    else operations.push(documentUpdate(doc,patch))
+  }
+  const pools=waived?[...paid.funding]:[]
+  if(waived && paid.counter)pools.push({parent:false,amount:0})
+  if(choice==='effort')pools.push({parent:currentScope(user).state.ap==null,amount:-1})
+  for(const {parent,amount} of pools){
+    const doc=parent?user.actor:user
+    if(!doc)continue
+    const stored=JSON.parse(doc.system.portable)
+    const target=storedState(doc,stored),live=currentScope(doc).state
+    if(waived && paid.counter){
+      target.trackers=globalThis.structuredClone(live.trackers)
+      const tracker=target.trackers.find(t=>t.id===paid.counter)
+      if(tracker)tracker.count=Math.min(tracker.resetTo??Number.MAX_SAFE_INTEGER,tracker.count+1)
+    }
+    if(live.ap!=null && !live.defeated && amount){
+      target.ap=Math.max(0,live.ap+amount)
+      if(!Number.isSafeInteger(target.ap))throw new Error('Action Points out of range.')
+      if(amount<0 && live.ap>0)details.push('Overextended Effort −1 AP')
+    }
+    update(doc,{'system.portable':JSON.stringify(stored)})
+  }
+  if(waived && paid.stunt){
+    const root=user.actor??user
+    const n=root.getFlag('mutts','stuntedFreeUses')?.[paid.stunt]??0
+    update(root,{['flags.mutts.stuntedFreeUses.'+paid.stunt]:Math.max(0,n-1)})
+  }
+  return {changes,operations,details:details.filter(Boolean).join(' · ')}
 }

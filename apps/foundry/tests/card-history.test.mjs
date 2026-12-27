@@ -92,3 +92,32 @@ test('A confirmed Flaw occurrence retains its applied entry and a retry cannot a
   await assert.rejects(confirm(),/Already applied/)
   assert.equal(writes,1)
 })
+
+test('A pending Recurring trigger from 0.15.219 is not a receipt, including on failure',async t=>{
+  const {stableId}=await import('../src/card-history.js')
+  const {effectSource}=await import('../src/responses.js')
+  const saved={game:globalThis.game,foundry:globalThis.foundry,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,saved))
+  const records={roll_0:{task:{kind:'recurring-x'}}},applied={},key='roll_0_event'
+  const doc={id:'wolf',uuid:'Actor.wolf',documentName:'Actor',isOwner:true,effects:new Map(),
+    getFlag:(_,flag)=>({appliedCards:applied,cardReceipts:records})[flag]}
+  const id=await stableId(doc.uuid+'/'+key)
+  const movement={pending:true,effect:'Recurring Piercing',eventKey:id,token:'Token.wolf'}
+  const original={id:'roll',visible:true,isContentVisible:true}
+  globalThis.game={messages:new Map([[id,{flags:{mutts:{movement}}}],['roll',original]])}
+  globalThis.fromUuidSync=()=>({actor:doc})
+  assert.equal(await effectSource(movement),original)
+  globalThis.game.messages.delete('roll')
+  let writes=0
+  globalThis.foundry={utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch:async operations=>{
+    const [update]=operations.find(op=>op.documentName==='Actor').updates
+    records[key]=update['flags.mutts.cardReceipts.'+key]
+    applied[key]=update['flags.mutts.appliedCards.'+key]
+    writes++
+  }}}
+  const confirm=()=>commitReceipt(doc,key,movement.effect,()=>({changes:{},details:'Failed · Final DoS -24'}),doc.uuid,true)
+  await confirm()
+  assert.equal(records[key].details,'Failed · Final DoS -24')
+  await assert.rejects(confirm(),/Already applied/)
+  assert.equal(writes,1)
+})

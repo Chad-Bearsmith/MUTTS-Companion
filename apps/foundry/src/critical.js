@@ -1,4 +1,4 @@
-import {prepareDebit} from './skill-debit.js'
+import {settleDebit} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
 import {gmChoosesCritical} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
@@ -119,7 +119,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
     const targets=group?affectedCharacters(group,selected).map(row=>globalThis.game.actors.get(row.actor)):[doc]
     if(targets.some(target=>!target?.isOwner))throw new Error('An affected Character is unavailable.')
     const result={'flags.mutts.rollCard.criticalChoice':choice}
-    const debit=roll.funding?prepareDebit(doc,{...roll,criticalChoice:choice}):null
+    const debit=roll.funding?settleDebit(doc,roll,message.id,choice):null
     if(debit)result['flags.mutts.rollCard.costReceipt']=debit.details
     if(group)result['flags.mutts.rollCard.criticalRecipients']=targets.map(target=>target.name)
     if(roll.pendingCritical)result['flags.mutts.rollCard.-=pendingCritical']=null

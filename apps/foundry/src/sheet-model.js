@@ -1,3 +1,4 @@
+import {deploying} from './combat-phases.js'
 import { recoveryBlock } from '@mutts/core/domain/play'
 import { locked } from './effect-actions.js'
 import {independentPools} from '@mutts/core/library/skill-trackers'
@@ -112,8 +113,9 @@ export function skillList(name,cards,editable) {
 
 export function parentAPMeter(actor, record) {
   const parent = record.play.root
+  const lockedAP = parent.defeated || deploying(actor)
   const card = meter('ap', actor.name + '’s Action Points', parent.ap, 'Parent AP Threshold',
-    thresholds(actor,record,parent).ap, {parentAP:true, apLocked:parent.defeated, atMaximum:parent.defeated || parent.ap === Number.MAX_SAFE_INTEGER})
+    thresholds(actor,record,parent).ap, {parentAP:true, apLocked:lockedAP, atMaximum:lockedAP || parent.ap === Number.MAX_SAFE_INTEGER})
   return {...card, signature:JSON.stringify([card.name, card.value, card.threshold, card.atMaximum, card.apLocked])}
 }
 
@@ -126,8 +128,9 @@ export function railView(doc,record,state,entry) {
     recoveryReason:block==='locked' ? 'Locked until combat ends.' : block==='threshold' ? 'Reduce Damage below threshold.' : null
   })]
   const pools=entry?independentPools(reference,entry):{own:true,parent:false}
+  const lockedAP = state.defeated || deploying(doc)
   if(pools.own && state.ap!==null)resources.push(meter('ap',entry?'Autonomous AP':'Action Points',state.ap,
-    entry?null:'Action Point Threshold',limits.ap,{apLocked:state.defeated,atMaximum:state.defeated || state.ap===Number.MAX_SAFE_INTEGER}))
+    entry?null:'Action Point Threshold',limits.ap,{apLocked:lockedAP,atMaximum:lockedAP || state.ap===Number.MAX_SAFE_INTEGER}))
   if (pools.parent && record.play.root.ap !== null) resources.push(parentAPMeter(doc.actor,record))
   if (!entry && (doc.type !== 'enemy' || record.play.wealth != null)) resources.push(meter('wealth','Wealth',record.play.wealth ?? 0))
   const effects = conditionGroups(state.effects)

@@ -31,7 +31,15 @@ export async function commitReceipt(doc,key,label,prepare,identity=doc.uuid,orde
   const poolGuard=primaryPool?.isOwner?await receiptGuard(primaryPool):null
   const sequence=doc.getFlag('mutts','effectSequence')??0
   const legacy=await stableId(orderEffects?doc.uuid+'/effect-sequence/'+sequence:identity+'/'+key)
-  if(appliedReceipt(doc,key) || globalThis.game.messages.has(legacy) || (orderEffects && globalThis.game.messages.has(await stableId(identity+'/'+key))))throw new Error('Already applied.')
+  if(appliedReceipt(doc,key) || globalThis.game.messages.has(legacy))throw new Error('Already applied.')
+  if(orderEffects){
+    // 0.15.219 used the old receipt ID as the pending Reaction message ID.
+    // Only that still-open occurrence is safe to finish. Keep duplicate guards.
+    const id=await stableId(identity+'/'+key)
+    const prior=globalThis.game.messages.get(id)
+    const event=prior?.flags?.mutts?.movement
+    if(prior && !(event?.pending && event.effect && event.eventKey===id))throw new Error('Already applied.')
+  }
   const {changes,operations=[],value=true,task,details,review,flawEvent,relatedKeys=[]}=prepare()
   if(orderEffects)changes['flags.mutts.effectSequence']=sequence+1
   // An Independent may spend a different document's AP or Free Uses. Guard both pools.
