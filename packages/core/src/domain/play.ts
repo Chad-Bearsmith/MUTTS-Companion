@@ -87,6 +87,8 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  eventTags?:string[]
+  reactedTo?:string[]
   declared?:string[]
   reactionTrigger?: { source:string; recipients:string[] }
   deferredTags?:import('./sheet.ts').ManualTag[]

@@ -264,6 +264,25 @@
 .zo-total strong {
   color: var(--ink);
 }
+.sheet-dialog .fdos-outcome.zo-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.sheet-dialog .zo-content .zo-dests button {
+  width: 100%;
+  justify-self: stretch;
+}
+.zo-confirm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.zo-confirm button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 6px;
+}
 .zo-dests button {
   height: 44px;
   min-width: 0;

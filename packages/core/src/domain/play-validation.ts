@@ -97,7 +97,7 @@ function isRemoval(value: unknown) {
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
       (value.roll!==undefined&&(!isObject(value.roll)||!containsOnly(value.roll,['raw','die','degrees','choice','receipt','weak','minimal'])||[value.roll.weak,value.roll.minimal].some(v=>v!==undefined&&v!==true)||
         ![value.roll.raw,value.roll.die].every(n=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=100)||
         !Number.isSafeInteger(value.roll.degrees)||typeof value.roll.choice!=='string'||typeof value.roll.receipt!=='string'))||
@@ -109,6 +109,8 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       !isList(value.options, isEffect) ||
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.declared!==undefined&&(!Array.isArray(value.declared)||!value.declared.every(isNamed)))||
+      (value.eventTags!==undefined&&(!Array.isArray(value.eventTags)||!value.eventTags.every(isNamed)))||
+      (value.reactedTo!==undefined&&(!Array.isArray(value.reactedTo)||!value.reactedTo.every(isNamed)))||
       (value.reactionTrigger!==undefined&&(!hasShape(value.reactionTrigger,['source','recipients'])||
         !isNamed(value.reactionTrigger.source)||!Array.isArray(value.reactionTrigger.recipients)||!value.reactionTrigger.recipients.every(isNamed)))||
       (value.deferredTags !== undefined && (!Array.isArray(value.deferredTags)||!value.deferredTags.every(t=>isTag(t)))) ||

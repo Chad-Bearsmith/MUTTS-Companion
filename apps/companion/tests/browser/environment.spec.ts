@@ -14,7 +14,7 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
     .setInputFiles({
       name: 'hound.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Stone Hound\n• 50 Health\n• 45 Stamina\n• Shelter [Passive] – Magnitude 2 [Reduce Environmental Bane]\n• 55 Dispel [Action] – [Remove Bane] [1]'),
+      buffer: Buffer.from('Stone Hound\n• 50 Health\n• 45 Stamina\n• Shelter [Passive] – Magnitude 2 [Reduce Environmental Bane]\n• 55 Dispel [Action] – [Remove Bane] [0]\n• 60 Distant [Action] – [Remove Bane] [1]'),
     })
   await openTextFiles(page)
   await page.getByRole('combobox', { name: 'Sheet Type', exact: true }).selectOption('enemy')
@@ -59,6 +59,13 @@ test('a paid Remove use resumes offline and reduces the zone for all occupants',
   const ap = page.locator('.play-sheet').getByRole('spinbutton', { name: 'Action Points', exact: true })
   await ap.fill('2')
   await ap.blur()
+  await btn('Use Distant').click()
+  await btn('Choose Targets').click()
+  await page.getByLabel('Show Ineligible', {exact:true}).check()
+  await expect(page.getByRole('checkbox',{name:'Cursed Ground',exact:true})).toBeDisabled()
+  await expect(page.getByRole('dialog').last()).toContainText('Out of Range')
+  await page.getByRole('dialog').last().getByRole('button',{name:'Cancel',exact:true}).click()
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
   const card = page
     .locator('.skill-card')
     .filter({ has: page.locator('.entry-title', { hasText: 'Dispel' }) })

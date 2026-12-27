@@ -130,9 +130,12 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const range = pending?.range??skillRange(skill)
   const round=shared?.view.round ?? (inTracker?(character as Character & {round?:number}).round??1:undefined)
   const [triggerId,triggerChoice]=useState('')
-  const events=open&&skill.function==='Reaction'&&!pending?reactionEvents([character,...roster.filter(r=>r.id!==character.id)],round):[]
+  const participants=open?[character,...roster.filter(r=>r.id!==character.id)]:[]
+  const events=open&&skill.function==='Reaction'&&!pending?reactionEvents(participants,round,skill,selfKey):[]
   const trigger=pending?.reactionTrigger??events.find(e=>e.id===triggerId)?.trigger
-  const rules=eligibility(pending?.deferredTags?{...skill,tags:pending.deferredTags}:skill,!open?[]:[character,...roster.filter(t=>t.id!==character.id)],selfKey,payment==='deployment'||review==='deployment',trigger)
+  const removalAreas=(pending?.removal || removalRule(skill)) ? shared?.view.zones ?? zones : undefined
+  const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
+    participants,selfKey,payment==='deployment'||review==='deployment',trigger,removalAreas)
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
   const removal=removalRule(skill,declared)
   const delayed=(!!removal || inTracker) && (!!mandatory || flexible && delay)
@@ -270,7 +273,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const waiting=removal?.delay || removal?.pending?.length
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id),timing,capacity)
       if(shared)await shared.send({type:'combat-pay',triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
-      else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger),character.revision)
+      else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId),character.revision)
       if(!waiting&&!prepared.combat?.delay&&!prepared.combat?.remaining.length){
         playNotice(printed.name,resultRoll.tag,Math.abs(degrees)+(degrees<0?' DoF':' DoS'),choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
         setOpen(false)
@@ -373,7 +376,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     {selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
       {delayInfo.deferred&&range!=='self'&&<TargetPicker caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Resolve Delay',release,true)}</div>:pending?.removal ? <RemoveEffect rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} busy={busy}/> : pending && option ? <>
+      {button('Resolve Delay',release,true)}</div>:pending?.removal ? <RemoveEffect rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={pending} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -437,6 +440,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {triggerId&&!trigger&&<option value={triggerId} disabled>Unavailable</option>}
         {events.map(e=><option key={e.id} value={e.id}>{e.label}</option>)}
       </select></label>}
+      {rules.manualTrigger&&range!=='self'&&<small>Choose the trigger participants or handle this Reaction at the table.</small>}
       {!deferred && <div className="target-step">
         {range==='self'?<div className="roll-pair"><b>Targets</b><small>{owner?.name??character.name}</small></div>:
           <TargetPicker caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}

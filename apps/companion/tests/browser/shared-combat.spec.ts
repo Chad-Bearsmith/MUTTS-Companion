@@ -328,7 +328,7 @@ test('a hosted player resolves Remove on the shared zone and both seats see the 
     await button(gm,'Add Bane').click();await gm.getByRole('combobox',{name:'Bane',exact:true}).selectOption('condition.bane.fatigue')
     await gm.getByLabel('Magnitude',{exact:true}).fill('10');await button(gm,'Add Bane').click();await expect.poll(async()=>await button(gm,'Increase Fatigue').count() ? 'Saved' : (await gm.getByRole('alert').allTextContents()).join(' / '),{timeout:15000}).toBe('Saved')
     await back(gm)
-    await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• Shelter [Passive] – Magnitude 5 [Reduce Environmental Bane]\n• Tireless [Passive] – Magnitude 3 [Reduce Fatigue]\n• 55 Dispel [Action] – [Remove Bane] [1]')})
+    await player.goto(base);await player.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Rowan.txt',mimeType:'text/plain',buffer:Buffer.from('Rowan\n• 50 Health\n• 50 Stamina\n• Shelter [Passive] – Magnitude 5 [Reduce Environmental Bane]\n• Tireless [Passive] – Magnitude 3 [Reduce Fatigue]\n• 55 Dispel [Action] – [Remove Bane] [0]')})
     await openTextFiles(player)
     await player.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character');await button(player,'Import 1 Sheet').click()
     await player.getByRole('link',{name:'Combat Tracker',exact:true}).click();await button(player,'Join Encounter').click();await player.getByLabel('Encounter Code').fill(code);await button(player,'Join').click()

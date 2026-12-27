@@ -1,3 +1,4 @@
+import {eventTags} from '@mutts/core/library/reactions'
 import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import {isId} from '@mutts/core/domain/sheet-validation'
@@ -68,7 +69,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger']) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
   const prior = state.skillUses?.find(use => use.id === skill.id)
@@ -85,7 +86,16 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
     ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
   const dueWhen=removal?.delay?.when??combat?.delay?.when
+  // Keep claims on the newest receipt even after another use resolves.
+  const reactedTo = new Set(state.skillUses?.flatMap(u =>
+    u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
+  if (triggerId) {
+    if (!reactionTrigger || reactedTo.has(triggerId)) throw new Error('Review the trigger event.')
+    reactedTo.add(triggerId)
+  }
   let use: PaidSkillUse = { id: skill.id,
+    ...(reactedTo.size && {reactedTo:[...reactedTo]}),
+    ...(round && useId && {eventTags:eventTags(skill, combat?.damage)}),
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger}),
     ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),

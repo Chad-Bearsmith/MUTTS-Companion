@@ -14,7 +14,7 @@ export function ResolveAttack({
   setDrafts,
   candidates,
   self,
-  onApply,
+  onApply, onCancel,
   busy,
 }: {
   drafts: Record<string, string>
@@ -24,6 +24,7 @@ export function ResolveAttack({
   candidates: Recipient[]
   self: string
   busy: boolean
+  onCancel: () => void
   onApply: (input: ResolutionInput) => void
 }) {
   const use = paid.combat!
@@ -109,7 +110,10 @@ export function ResolveAttack({
                 choose={to=>setMoves({...moves,[key]:to})}/>
               <ZoneChange from={preview.from} areas={areas} plan={moving??{end:preview.from,prevented:0}}/>
             </>:<small>Position unknown · Resolve movement at the table.</small>}
-            {!results.length&&<button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>}
+            {!results.length&&<div className="zo-confirm">
+              <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
+            </div>}
           </div>}
           {results.length > 0 && (
             <div className="fdos-outcomes" aria-live="polite">

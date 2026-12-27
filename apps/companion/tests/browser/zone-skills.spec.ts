@@ -15,7 +15,7 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
       name: 'hound.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from(
-        'Hound\n• 50 Health\n• 50 Stamina\n• 99 Gale [Action] – [Move] [Any]\n• 80 Counter [Reaction] – [Move] [Any]',
+        'Hound\n• 50 Health\n• 50 Stamina\n• 99 Gale [Action] – [Move] [Any]\n• 80 Counter [Reaction] – [On Move] [Move] [Any]\n• 75 Swift [Reaction] – [On Move] [Move] [Automatic] [Any]\n• 70 Return [Reaction] – [On Reaction] [Move] [Reactive] [Any]',
       ),
     },
   ])
@@ -42,10 +42,22 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   await page.getByLabel('D100 Gale', { exact: true }).fill('38')
   await button('Pay Cost').click()
   await button('Destination 5').click()
+  for (const box of await page.locator('.zo-dests button').all()) expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(44)
   await expect(page.getByRole('dialog')).toContainText('3 → 5')
   await button('Confirm Movement').click()
   await expect(ap).toHaveValue('2')
   await page.reload()
+  await button('Use Return').click()
+  await expect(page.getByRole('combobox', { name: 'Trigger' })).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
+  await button('Use Swift').click()
+  const trigger = page.getByRole('combobox', { name: 'Trigger' })
+  const targets = page.locator('.target-step')
+  await expect(targets).toContainText('At the Table')
+  await trigger.selectOption({ label: 'Hound 1 · Gale · Use 1' })
+  await expect(targets).toContainText('Hound 1, Hound 2')
+  await expect(targets).not.toContainText('Hound 3')
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
   await button('Use Counter').click()
   await page.getByRole('combobox', { name: 'Trigger' }).selectOption({ label: 'Hound 1 · Gale · Use 1' })
   await button('Choose Targets').click()

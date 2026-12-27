@@ -9,6 +9,7 @@ import { tagVariableValue } from './reference.ts'
 export interface TargetFacts {
   key: string
   zone?: number
+  coverage?: number[]
   side?: string
   state?: EntityPlay
   removed?: boolean
@@ -26,11 +27,15 @@ export function targeting(
   const has = (id: string) => tags.some((t) => t.id === id)
   const count = (id: string) =>
     Math.max(1, ...tags.filter((t) => t.id === id).map((t) => Number(tagVariableValue(t.tag, 'N')) || 1))
-  const automatic = has('restriction.automatic')
+  const autoTag = has('restriction.automatic')
+  // An unrecorded event has no known participant set. The table declares
+  // its participants explicitly, even for an Automatic Reaction.
+  const manualTrigger = autoTag && skill.function === 'Reaction' && !trigger && !has('unique.dynamic')
+  const automatic = autoTag && !manualTrigger
   const explosive = has('unique.explosive-n')
   const area = explosive || has('unique.multitarget-n')
   const mandatory = has('restriction.self-destructive')
-  const limit = automatic
+  const limit = autoTag
     ? Infinity
     : count(area ? (explosive ? 'unique.explosive-n' : 'unique.multitarget-n') : 'unique.n-targets')
   const ranges = tags.filter((t) => t.id?.startsWith('range.'))
@@ -39,7 +44,9 @@ export function targeting(
     if (t.removed) return 'Unavailable'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
-    const distance = self ? 0 : source.zone && t.zone ? Math.abs(source.zone - t.zone) : undefined
+    const origin = source.zone
+    const positions = t.coverage ?? (t.zone ? [t.zone] : undefined)
+    const distances = self ? [0] : origin && positions ? positions.map(n => Math.abs(origin - n)) : undefined
     if (
       ranges.length &&
       !ranges.some(
@@ -47,7 +54,7 @@ export function targeting(
           id === 'range.any' ||
           (id === 'range.self' || id === 'range.self-only'
             ? self
-            : distance === undefined || id === (distance ? 'range.distance-' + distance : 'range.same-zone')),
+            : !distances || distances.some(distance => id === (distance ? 'range.distance-' + distance : 'range.same-zone'))),
       )
     )
       return 'Out of Range'
@@ -123,5 +130,5 @@ export function targeting(
     if (expand(ids).some((k) => !ids.includes(k))) return 'Include every eligible target.'
     return ''
   }
-  return { automatic, area, explosive, limit, expand, toggle, problem, reasons }
+  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, problem, reasons }
 }
