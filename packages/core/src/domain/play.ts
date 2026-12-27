@@ -123,7 +123,17 @@ export interface PaidSkillUse {
   result?: SkillResolution
 }
 
+export interface FlawEvent {
+  id: string
+  tag: string
+  trigger: string
+  source: string
+  waitFor?: string
+  outcome?: 'success' | 'failure'
+}
+
 export interface EntityPlay {
+  flawEvents?: FlawEvent[]
   nextMode?: 'Advantage' | 'Disadvantage'
   recoveryLocked?: true
   skillUses?: PaidSkillUse[]
@@ -202,6 +212,7 @@ export function conditionResets(effect: Effect, session: boolean) {
 export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
   delete cleaned.skillUses
+  delete cleaned.flawEvents
   delete cleaned.recoveryLocked
   delete cleaned.nextMode
   return {

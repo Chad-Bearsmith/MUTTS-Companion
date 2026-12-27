@@ -8,7 +8,7 @@ export function textSuggestions(values: readonly string[]): Suggestion[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].map((value) => ({ value, label: value }))
 }
 
-export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, preFiltered = false, noResults,
+export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, selectOnly = false, grouped = false, preFiltered = false, noResults,
   browse = false, filterValue, placeholder, required, describedBy, invalid }: {
   label: string
   value: string
@@ -16,6 +16,7 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   onChange: (value: string) => void
   onPick?: (value: string) => void
   onBlur?: () => void
+  grouped?: boolean
   selectOnly?: boolean
   preFiltered?: boolean
   browse?: boolean
@@ -33,9 +34,9 @@ export function SuggestInput({ label, value, choices, onChange, onPick, onBlur, 
   const selected = selectOnly && value ? choices.find((choice) => choice.value === value) : undefined
   const text = selectOnly ? query ?? selected?.label ?? '' : value
   const search = (selectOnly ? query ?? '' : filterValue ?? value).trim().toLocaleLowerCase()
-  const matches = !open && !browse ? [] : preFiltered ? choices : alphabetical(
-    choices.filter(({ label, detail }) => `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search)), choice => choice.label,
-  )
+  const filtered = !open && !browse ? [] : preFiltered ? choices :
+    choices.filter(({ label, detail }) => `${label} ${detail ?? ''}`.toLocaleLowerCase().includes(search))
+  const matches = grouped || preFiltered ? filtered : alphabetical(filtered, choice => choice.label)
   const expanded = matches.length > 0
   const combobox = selectOnly || preFiltered || choices.length > 0
 

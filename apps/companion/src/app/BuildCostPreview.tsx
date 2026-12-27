@@ -1,11 +1,11 @@
+import { costDisplayOrder } from '@mutts/core/domain/tag-display'
 import { useState } from 'react'
 import type { CostBreakdown } from '@mutts/core/library/build-cost'
 import type { ManualTag } from '@mutts/core/domain/sheet'
 
 export function BuildCostPreview({ open, cost, tags, award }: { open: boolean; cost: CostBreakdown; tags: readonly ManualTag[]; award?: (amount: number) => void }) {
   const [given, setGiven] = useState(() => tags.map(t => t.id))
-  const order = ['function', ...tags.flatMap(({ id, category }, index) =>
-    category === 'Trigger' && tags[index + 1]?.category !== 'Trigger' ? [id, 'trigger-cap'] : [id])]
+  const order = costDisplayOrder(tags)
   const ranks = new Map(order.map((id, index) => [id, index]))
   const lines = [...cost.lines].sort((a, b) => (ranks.get(a.id) ?? order.length) - (ranks.get(b.id) ?? order.length))
   return open ? (

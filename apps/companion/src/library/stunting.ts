@@ -1,3 +1,4 @@
+import { orderedTags } from '@mutts/core/domain/tag-display'
 import { coreReference } from './core.ts'
 import { tagSnapshot, canUseTagDefinition, hasTagBinding } from '@mutts/core/library/reference'
 import { editableTagCost, skillCost } from '@mutts/core/library/build-cost'
@@ -64,8 +65,8 @@ export function receipt(s: Skill, draft: StuntDraft, base: number) {
     penalty,
     ignored,
     total: base - penalty - ignored,
-    names: draft.tags.map(name),
-    omissions: [...s.tags, ...draft.tags].filter((t) => draft.omit.includes(t.id)).map(name),
+    names: orderedTags(draft.tags, categoryOrder[s.function]).map(name),
+    omissions: orderedTags([...s.tags, ...draft.tags], categoryOrder[s.function]).filter((t) => draft.omit.includes(t.id)).map(name),
   }
 }
 

@@ -75,7 +75,7 @@ export function TagLibrary({ entry, params }: { entry?: string; params?: URLSear
       {manifest.sections?.[tag.section] && <ReferenceEntry id={tag.id + '-rules'} view={view} summary="Category Rules">
         <p className="sheet-description">{manifest.sections[tag.section]}</p>
       </ReferenceEntry>}
-      <ReferenceParameters parameters={tag.parameters} />
+      <ReferenceParameters id={tag.id} parameters={tag.parameters} />
     </ReferenceEntry>
   }
 

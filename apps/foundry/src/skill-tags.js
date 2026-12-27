@@ -1,4 +1,5 @@
-import { categoryOrder, orderTags, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
+import { displayTags } from '@mutts/core/domain/tag-display'
+import { orderTags, skillFunctions, tagCategories } from '@mutts/core/domain/sheet'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { el } from './controls.js'
 
@@ -17,8 +18,7 @@ export function sortedTags(tags, categories, label = tagDisplayName, category = 
 }
 
 export function entryTags(entry) {
-  const tags = entry.bane ? [...entry.tags, entry.bane] : entry.tags ?? []
-  return sortedTags(tags, categoryOrder[entry.function] ?? ['Flaw', 'Bane'])
+  return displayTags({...entry,tags:entry.tags??[]})
 }
 
 export function tagLabels(entry) {

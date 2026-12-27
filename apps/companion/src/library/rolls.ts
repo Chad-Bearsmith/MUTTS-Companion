@@ -1,3 +1,4 @@
+import {useFlaws} from './flaw-events.ts'
 import { modeReason, resolveRoll, staminaActionPoints, initiativeScore as score } from '@mutts/core/library/dice'
 // SRD · Advantage & Disadvantage, Criticals, Skill Improvement, Start of Turn and Resting.
 import { editEntity, entityPlay, type EntityPlay, type PlayState } from '@mutts/core/domain/play'
@@ -110,6 +111,7 @@ export function recordRoll(
   target: RollTarget,
   owner?: IndependentSkill,
   next?: EntityPlay['nextMode'],
+  waitFor?: string,
 ) {
   if (!r.valid || !Number.isSafeInteger(r.degrees)) throw new Error('Enter a D100 roll from 1 to 100 with a valid Skill Total.')
   const protectedIds = permanentSources(sheet, coreReference, owner)
@@ -126,7 +128,7 @@ export function recordRoll(
     const copy = { ...state, effects }
     delete copy.nextMode
     if (next) copy.nextMode = next
-    return copy
+    return useFlaws(sheet,copy,owner?.id,target,r.ok?'success':'failure',waitFor)
   })
   const marked = target === 'Health' && owner ? owner : target
   const parent =

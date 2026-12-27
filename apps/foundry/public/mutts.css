@@ -47,7 +47,7 @@ dialog.mutts-prompt .difficulty-stepper input::-webkit-inner-spin-button {appear
 dialog.mutts-prompt .difficulty-stepper button {min-width:28px}
 dialog.mutts-prompt .prompt-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0}
 dialog.mutts-prompt .prompt-row h3 {font:650 14px/1.35 system-ui}
-dialog.mutts-prompt .prompt-stunt-tags .tag {background:var(--soft);color:var(--accent)}
+dialog.mutts-prompt .mutts-tag-row .tag.stunted {background:var(--soft);color:var(--accent)}
 dialog.mutts-prompt .prompt-summary {display:grid;gap:3px;background:var(--panel);border-radius:5px;padding:7px 9px;margin:8px 0}
 dialog.mutts-prompt .pool {padding:3px 0;gap:8px}
 dialog.mutts-prompt .prompt-summary .pool {border:0;padding:0}

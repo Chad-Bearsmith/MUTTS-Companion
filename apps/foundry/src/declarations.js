@@ -1,3 +1,4 @@
+import {entryTags} from './skill-tags.js'
 import {currentScope} from './play.js'
 import {removalDeclaration} from './removal.js'
 import {eventScope,reactionEvent,reactionTargets,thawTrigger} from './reaction-events.js'
@@ -35,7 +36,7 @@ export function tagChoices(parent,entry,omitted,onChange,extra=[]){
   const section=el('details')
   section.className='tag-declarations'
   section.append(el('summary','Declare Tags for This Roll'))
-  for(const tag of entry.tags){
+  for(const tag of entryTags(entry)){
     if(['unique.ignore','unique.versatile','reward.uses'].includes(tagId(tag)) || (tag.category==='Restriction'?!ignore:!versatile))continue
     const box=field(section,tagDisplayName(tag),true,'checkbox');box.checked=!omitted.has(tag.id)
     box.onchange=()=>{if(box.checked)omitted.delete(tag.id);else omitted.add(tag.id);onChange()}

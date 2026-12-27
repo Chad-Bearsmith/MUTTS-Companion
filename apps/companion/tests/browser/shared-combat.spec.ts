@@ -171,7 +171,7 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await picker.getByRole('button',{name:'Add Tag',exact:true}).click()
   await button(player,'Done').click()
   await expect(button(player,'Pay Cost')).toBeDisabled()
-  await player.getByRole('dialog').getByLabel('Damage Tag',{exact:true}).selectOption({label:'[Fire]'})
+  await player.getByRole('dialog').getByRole('group',{name:'Choose Damage'}).getByRole('button',{name:/^Fire/}).click()
   await player.getByRole('dialog').getByRole('button',{name:'Choose Targets'}).click()
   for(const n of [2,1])await player.getByRole('dialog').getByRole('checkbox',{name:'Stone Hound [F Rank] '+n,exact:true}).check()
   await expect(player.getByRole('dialog').getByRole('checkbox',{name:'Rowan [F Rank]',exact:true})).toBeDisabled()

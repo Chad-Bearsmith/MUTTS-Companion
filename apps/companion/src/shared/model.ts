@@ -1,3 +1,4 @@
+import {decideFlaw,incomingFlaws,type FlawDecision} from '../library/flaw-events.ts'
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
 import {resetDeploymentAP} from '../deployment.ts'
@@ -70,6 +71,7 @@ export type Command = {type:'gm-critical';id:string;useId:string;choice:string} 
   | Advance | TaskCommand | { type: 'end' }
   | { type: 'remove'; id: string }
   | TransferCommand
+  | { type: 'flaw-event'; id:string; owner?:string; revision:number; decision:FlawDecision }
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
@@ -423,7 +425,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
     const deploying = room.round===1 && !!room.turn
-    if (cmd.type === 'activation') {
+    if(cmd.type==='flaw-event'){
+      check(actor.revision===cmd.revision,'Review the current Flaw event.')
+      check(!cmd.owner || actor.sheet.skills.some(s=>s.id===cmd.owner && s.function==='Independent'),'Independent Skill is unavailable.')
+      update(actor,p=>editEntity(p,cmd.owner,s=>decideFlaw(actor.sheet!,s,cmd.owner,cmd.decision)))
+    } else if (cmd.type === 'activation') {
       check(!deploying,'Declare active Boons through Deployment.')
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner)
       check(!cmd.owner || owner?.function === 'Independent','Independent Skill is unavailable.')
@@ -613,7 +619,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
             ...(option.automation?.basis === 'starting' && {startingMagnitude: cmd.amount}),
             ...(required && selected && {target: selected.id, variable: selected.label}), ...(variable && {variable: cmd.binding.trim()})},
             entityPlay(dest.play!, child).effects)
-          update(dest, p => editEntity(p, child, s => ({...s, effects: effect.current ? [...s.effects, effect] : s.effects})))
+          update(dest, p => editEntity(p, child, s => ({...incomingFlaws(dest.sheet!,s,child,effect), effects: effect.current ? [...s.effects, effect] : s.effects})))
           const name = targetDetails([dest]).find(t => t.key === cmd.target)!.name
           result = {title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: name, magnitude: effect.current}
           actor.targets[key] = remaining.filter(t => t !== cmd.target)

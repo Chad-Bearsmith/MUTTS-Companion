@@ -1,3 +1,4 @@
+import {finishFlaws} from './flaw-events.ts'
 import {eventTags} from '@mutts/core/library/reactions'
 import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
@@ -14,6 +15,7 @@ import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/libr
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
+  state = finishFlaws(state,use)
   const prior = state.skillUses ?? []
   const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
   const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]
@@ -121,7 +123,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     const extra=choice==='Overextended Effort'
     if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
     if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
-    const saved=recordRoll(spent,roll.sheet,r,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined)
+    const saved=recordRoll(spent,roll.sheet,r,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined,use.result?undefined:useId)
     spent=saved.play
     const ids=linked(skill).map(t=>t.id)
     use={...use,rollMode:r.mode,roll:{raw,die,degrees,choice,receipt:saved.receipt,

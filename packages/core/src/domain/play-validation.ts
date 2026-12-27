@@ -150,6 +150,14 @@ function isEntityPlay(value: unknown): value is EntityPlay {
     if(value.recoveryLocked!==true||!value.defeated)return false
     fields.push('recoveryLocked')
   }
+  if (isObject(value) && value.flawEvents !== undefined) {
+    if (!Array.isArray(value.flawEvents) || !value.flawEvents.every(e => isObject(e) &&
+      containsOnly(e,['id','tag','trigger','source','waitFor','outcome']) && isId(e.id) && isId(e.tag) &&
+      isNamed(e.trigger) && isNamed(e.source) && (e.waitFor === undefined ? e.outcome === undefined :
+        isId(e.waitFor) && (e.outcome==='success' || e.outcome==='failure'))) ||
+      new Set(value.flawEvents.map(e=>e.id)).size !== value.flawEvents.length) return false
+    fields.push('flawEvents')
+  }
   if (isObject(value) && value.skillUses !== undefined) fields.push('skillUses')
   return hasShape(value, fields) &&
     (value.skillUses === undefined || (Array.isArray(value.skillUses) && value.skillUses.every(isPaidUse) &&

@@ -1,3 +1,4 @@
+import {useFlaws} from '../library/flaw-events.ts'
 import { combatZones, independentRules, movementPlan, paySummon } from '@mutts/core/library/combat-zones'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -92,6 +93,7 @@ export function summon(a: Positioned, id: string, to: number | null): PlayState 
   let play = a.play
   if (to !== null) {
     play = paySummon(owner, play)
+    play = editEntity(play,undefined,s=>useFlaws(a.sheet!,s,undefined,owner,'summon'))
     if (independentRules(owner).revive) play = editEntity(play, id, (s) => ({ ...s, damage: 0, defeated: false }))
   }
   place(a, id, to)

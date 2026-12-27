@@ -65,7 +65,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(!omitted.size)return value
     const full=inspectRaw(context).entry
     const delta=ignorePenalty(full,omitted,extra)
-    return delta?{...value,total:value.total==null?null:value.total+delta,modifiers:[...value.modifiers,{name:'Ignore',amount:delta,sources:full.tags.filter(t=>t.category==='Restriction'&&omitted.has(t.id)).map(tagDisplayName)}]}:value
+    return delta?{...value,total:value.total==null?null:value.total+delta,modifiers:[...value.modifiers,{name:'Ignore',amount:delta,sources:entryTags(full).filter(t=>t.category==='Restriction'&&omitted.has(t.id)).map(tagDisplayName)}]}:value
   }
   const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
@@ -108,14 +108,19 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
   const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.tags])
   const combat=allowsStunt(initialEntry)
-  const stuntLabels=el('div'),damageArea=el('div')
+  const damageArea=el('div')
   const rollContext=()=>['other-target','deferred'].includes(context?.value)?context.value:'ordinary'
   function damageChoices(){
     displayedChoices=choiceSignature(damage.options)
     damageArea.replaceChildren()
     if(initialEntry){
-      const tags=initialEntry.tags.filter(t=>t.category!=='Damage'||damage.options.length===1&&t.id===damage.selected?.id)
-      chips.replaceChildren(tagChips(initialEntry.function,tagLabels({...initialEntry,tags})))
+      const entry=inspect(rollContext(),temporary).entry
+      const tags=entryTags({...entry,tags:[...entry.tags,...temporary]})
+      const row=tagChips(entry.function,tags.map(tagDisplayName))
+      tags.forEach((tag,i)=>{
+        if(temporary.includes(tag))row.children[row.childElementCount-tags.length+i].classList.add('stunted')
+      })
+      chips.replaceChildren(row)
     }
     damageArea.hidden=damage.options.length<2
     if(damageArea.hidden)return
@@ -172,8 +177,6 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   function showStunts(){
     declare()
     if(edit)edit.textContent=temporary.length?'Edit Stunt Tags…':'Choose Stunt Tags…'
-    stuntLabels.replaceChildren(tagChips(null,tagLabels({function:initialEntry.function,tags:temporary})))
-    stuntLabels.hidden=!temporary.length
     damage=damageDeclaration(inspect(rollContext(),temporary).entry,temporary,selection)
     selection=damage.options.length>1?damage.selected?.id:undefined
     damageChoices();reviewFortune();preview()
@@ -192,7 +195,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       },roller.name)
     })
     const row=el('div');row.className='prompt-row';row.append(el('h3','Skill Stunting'),edit)
-    stuntLabels.hidden=true;stuntLabels.className='prompt-stunt-tags';form.append(row,stuntLabels)
+    form.append(row)
   }
   form.append(warning)
   const mode = choose(fields,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
@@ -346,7 +349,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       throw new Error('The available conditions changed. Review your selections.')
     }
     const inputs = {
-      ...timing(combined(value)),omittedTags:initialEntry?.tags?.filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
+      ...timing(combined(value)),omittedTags:initialEntry && entryTags(initialEntry).filter(t=>omitted.has(t.id)).map(tagDisplayName),fortune:fortunes(),usedNextModes:fortunes.nextModes,roller:roller.uuid, name, base, total, modifiers, fn:'Untrained', tags:[], effects:[], ...profile,
       mode:fortunes.mode(), context:context?.selectedOptions?.[0].text ?? 'Ordinary',
       difficulty:difficulty.valueAsNumber, stunt:-penalty,
       ...(shown && {displayTags:shown.map(tagDisplayName)}),

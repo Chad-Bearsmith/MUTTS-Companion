@@ -1,3 +1,4 @@
+import { displayTags } from '../domain/tag-display.ts'
 // Portable build definitions only. A copy is not a Wealth & Rewards transfer.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { parseBackupData } from '../domain/backup.ts'
@@ -107,7 +108,7 @@ export function copyEntries(entries: readonly BuildEntry[], nextId: () => string
 
 export function itemSummary(entry: BuildEntry) {
   const skill = isSkillEntry(entry)
-  const tags = !skill && entry.bane ? [...entry.tags, entry.bane] : entry.tags
+  const tags = displayTags(entry)
   const parts = [skill ? entry.function : 'Flaw', ...tags.map(tagDisplayName)]
   if (skill && entry.function === 'Independent' && entry.entity)
     parts.push('Skills ' + entry.entity.skills.length, 'Flaws ' + entry.entity.flaws.length)
@@ -130,7 +131,7 @@ export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = f
       const parents = skills.filter(s => s.tags.some(t => findLinkedTag(coreReference, t)?.id === 'reward-unique.transferable')
         && (s.id === x || s.name === x))
       if (parents.length !== 1) warnings.push('Review Attached To · ' + x + ' needs one matching Transferable Skill.')
-    } else if ((id.startsWith('flaw.n-when-x') || ['flaw.n-when-summon-x','flaw-bane.disable-x','flaw-bane.hinder-x','flaw-bane.misfortune-x'].includes(id))
+    } else if (['flaw.n-when-summon-x','flaw-bane.disable-x','flaw-bane.hinder-x','flaw-bane.misfortune-x'].includes(id)
       && !['Health','Stamina'].includes(x) && !skills.some(s => s.name === x || s.id === x)) {
       warnings.push('Review the Skill binding for ' + x + '.')
     }

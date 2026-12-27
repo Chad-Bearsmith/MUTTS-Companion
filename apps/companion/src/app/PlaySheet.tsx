@@ -1,3 +1,4 @@
+import {FlawEvents} from './FlawEvents'
 import { conditionGroups } from '../library/condition-groups'
 import { ActionButton } from './ActionButton'
 import '../activation.css'
@@ -380,7 +381,9 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           const tags = orderedTags(flaw.tags, ['Flaw'])
           const cost = flawCost(coreReference, flaw)
           const condition = conditionSummaries.get(flaw.id)
-          const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
+          const baseMagnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
+          const growth = state.trackers.find(t=>t.id===flaw.id && t.skillId===flaw.id)?.count??0
+          const magnitude = baseMagnitude===null?null:baseMagnitude+growth
           const allTags = flaw.bane ? [...tags, flaw.bane] : tags
           return (
             <PlayEntryCard key={flaw.id} entry={flaw} tags={allTags} condition={condition} stat={magnitude} statLabel="Static Mag."
@@ -482,6 +485,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
       {['Combat','Expertise','Independent','Flaws'].includes(tab) && <input type="search" aria-label={'Search '+sectionTitle}
         placeholder="Name or Tag" value={query} onChange={e=>setSearch({tab,text:e.target.value})}/>}
     </header>
+    {!template && !children && !removed && <FlawEvents key={independent?.id??character.id} sheet={sheet} state={state}
+      id={character.id} owner={independent?.id} revision={character.revision} onChange={onChange} manual={tab==='Flaws'}/>}
     {children ?? draw(visible)}
     {tab === 'Effects' && <>
       <ContextualTotal skill={healthSkill} base={healthBase} state={state} label="Health modifier context" />

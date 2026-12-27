@@ -1,3 +1,4 @@
+import {costDisplayOrder,displayTags} from '@mutts/core/domain/tag-display'
 import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
 import { builderExchange } from './item-exchange.js'
@@ -397,7 +398,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
       for(const control of parent.querySelectorAll('[data-save],[data-cancel]'))control.disabled=!(this.dirty || this.creating)
       breakdown.replaceChildren()
-      for(const line of lines) {
+      const ranks=new Map(costDisplayOrder(displayTags(entry)).map((id,i)=>[id,i]))
+      for(const line of [...lines].sort((a,b)=>(ranks.get(a.id)??ranks.size)-(ranks.get(b.id)??ranks.size))) {
         const row=el('div');row.append(el('span',line.label+(line.note?' · '+line.note:'')),el('b',(line.amount??'—')+' '+unit));breakdown.append(row)
         if(editable && entry.function && entry.buildPoints!=null && line.amount && entry.tags.some(t=>t.id===line.id) && !ui.rewarded.has(line.id)){
           row.append(button('Reward +'+Math.abs(line.amount)+' BP',()=>{
@@ -451,8 +453,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         rebuild()
       }
     }
-    const bindings = skillTargets(availableSkills(backup?.characters[0].sheet.skills ?? [],root.function === 'Independent' ? root : undefined),root.function === 'Independent' ? root : undefined)
-    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child)
+    const parentSkill=root.function === 'Independent' ? root : undefined
+    const available=availableSkills(backup?.characters[0].sheet.skills ?? [],parentSkill)
+    const bindings = skillTargets(available,parentSkill)
+    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child,available,!parentSkill)
     if(independent)find('[data-edit-independent]').onclick=async()=>{
       parent.inert=true
       try {

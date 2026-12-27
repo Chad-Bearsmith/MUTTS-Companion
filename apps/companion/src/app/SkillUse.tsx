@@ -1,3 +1,5 @@
+import {incomingFlaws} from '../library/flaw-events'
+import {displayTags} from '@mutts/core/domain/tag-display'
 import {ActionButton} from './ActionButton'
 import {reactionMode} from '../shared/responses'
 import {interposePreview} from '../shared/targets'
@@ -32,7 +34,7 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
 import {effective,fresh,mayStunt} from '../library/stunting'
-import {damageTags,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos'
+import {declaredSkill,damageTags,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos'
 import type {ResolutionInput,Recipient} from '../library/fdos'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import { SharedCombat } from '../shared/context'
@@ -114,9 +116,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [difficulty,setDifficulty]=useState(0)
   const shared = useContext(SharedCombat)
   const [draft,setDraft]=useState(fresh),[expanded,setExpanded]=useState(false),[damageId,setDamageId]=useState('')
-  const skill=effective(printed,draft)
-  const damages=damageTags(skill)
+  const available=effective(printed,draft)
+  const damages=damageTags(available)
   const damage=damages.length===1?damages[0]:damages.find(t=>t.id===damageId)
+  const skill=declaredSkill(available,damage?.id)
   const [selectedUse,selectUse]=useState('')
   const [listing,list]=useState(false)
   const [fromList,setFromList]=useState(false)
@@ -384,7 +387,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           ...(option.automation?.basis === 'starting' && { startingMagnitude: Number(amount) }),
           ...(needsVariable && { variable: binding.trim() }),
           ...(targetKind && selected && { target: selected.id, variable: selected.label }) }, entityPlay(targetPlay, target.owner?.id).effects)
-        apply = current => editEntity(current, target.owner?.id, s => ({ ...s, effects: effect.current ? [...s.effects, effect] : s.effects }))
+        apply = current => editEntity(current, target.owner?.id, s => ({ ...incomingFlaws(target.sheet.sheet!,s,target.owner?.id,effect), effects: effect.current ? [...s.effects, effect] : s.effects }))
         result = { title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: target.name, magnitude: effect.current }
       }
       const external = apply && target && target.sheet.id !== character.id
@@ -460,11 +463,20 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         </div>
     </> : <>
       <div className="tag-chips"><small className="function-tag">{skill.function}</small>
-        {skill.tags.map(t=><small key={t.id} className={draft.tags.includes(t)?'stunted':''}>{tagDisplayName(t)}</small>)}</div>
+        {displayTags(available).map(t=><small key={t.id} className={draft.tags.includes(t)?'stunted':''}>{tagDisplayName(t)}</small>)}</div>
       <SkillRollFields roll={resultRoll} context={targetContext} onContext={setContext}
         fixed={deferred?'Deferred Targets':declared.length?(targetContext==='ordinary'?'Self':'Other Target'):undefined}
         onMode={value=>{setRollMode(value);chooseCritical('')}}/>
       <PlayNumber wholeInput label="Difficulty Modifier" value={difficulty} min={-Number.MAX_SAFE_INTEGER} onChange={v=>{setDifficulty(v);chooseCritical('')}} onStep={delta=>{setDifficulty(difficulty+delta);chooseCritical('')}}/>
+      {damages.length>1&&<section>
+        <div className="roll-pair"><b>Choose Damage</b><small>Select One Before Rolling</small></div>
+        <div className="damage-choices" role="group" aria-label="Choose Damage">
+          {damages.map(t=><button key={t.id} type="button" className="secondary-button"
+            aria-pressed={damage?.id===t.id} onClick={()=>{if(damage?.id!==t.id){setDamageId(t.id);chooseCritical('')}}}>
+            {tagDisplayName(t)}{draft.tags.includes(t)&&<small>Stunted</small>}
+          </button>)}
+        </div>
+      </section>}
       {mayStunt(printed)&&total!==null&&<><div className="roll-pair"><b>Skill Stunting</b>{button('Choose Stunt Tags…',()=>{restoreStunt({draft,declared,picks,ignore:beforeIgnore});setExpanded(true)})}</div>
         {expanded&&<SheetDialog title="Skill Stunting" caption={skill.name} onClose={cancelStunt}><StuntPanel original={printed} draft={draft} base={rollTotal??total} change={next=>{
           remember(undefined);setDraft(next);setPicks([])
@@ -486,9 +498,6 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <div className="roll-pair">Skill Stunting <b>{-adjusted.penalty-adjusted.ignored}</b></div>
       </details>
       <div className="roll-pair roll-total">Adjusted Skill Total <strong>{total===null?'—':adjusted.total}</strong></div>
-      {damages.length>1&&<label>Damage Tag<select aria-label="Damage Tag" value={damage?.id??''} onChange={e=>setDamageId(e.target.value)}>
-        <option value="">Choose a Damage Tag…</option>{damages.map(t=><option key={t.id} value={t.id}>[{tagDisplayName(t)}]</option>)}</select></label>}
-      {damages.length===1&&<dl className="skill-use-terms"><div><dt>Damage Tag</dt><dd>[{tagDisplayName(damages[0])}]</dd></div></dl>}
       <div className={removal?'removal-targets':'skill-use-inline'}>
       {(removal||inTracker) && flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
       {delayed && <>

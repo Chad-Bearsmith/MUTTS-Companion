@@ -1,3 +1,4 @@
+import {incomingFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {reactionTotals} from '@mutts/core/library/reactions'
@@ -420,7 +421,7 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
     const [id, child] = scheduled.target.split('/')
     const target = room.actors.find((b) => b.id === id)
     if (target && availableTarget(target, child))
-      save(target, (p) => editEntity(p, child, (s) => applyScheduled(s, scheduled.effect)))
+      save(target, (p) => editEntity(p, child, (s) => applyScheduled(incomingFlaws(target.sheet!,s,child,scheduled.effect), scheduled.effect)))
     save(a, (p) =>
       editEntity(p, scheduled.owner?.id, (s) => ({
         ...s,

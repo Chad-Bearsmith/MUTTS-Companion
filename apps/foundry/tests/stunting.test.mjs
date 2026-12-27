@@ -61,7 +61,7 @@ test('Skill Rules · a printed Damage choice is required before rolling and appl
   const fire=tag('damage.fire'),cold=tag('damage.cold'),attack=tag('effect.attack')
   const entry=skill('Action',attack,fire,cold)
   const undecided=damageDeclaration(entry)
-  assert.deepEqual(undecided.options,[fire,cold])
+  assert.deepEqual(undecided.options,[cold,fire])
   assert.equal(undecided.selected,undefined)
   assert.deepEqual(skillInspection(entry,[],null).tags,[attack])
   const choice=damageDeclaration(entry,[],cold.id)

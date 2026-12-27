@@ -49,6 +49,12 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
       {tracked && tracked.actor.position && <ZoneButton {...tracked}/>}
     </div>
+    {href && [ {id:'',state:root},...play.independent ].map(({id,state})=>{
+      const count=state.flawEvents?.filter(e=>!e.waitFor).length
+      if(!count)return null
+      const owner=sheet.skills.find(s=>s.id===id)
+      return <a key={id} href={href+(id?'/independent/'+id:'')+'/flaws'}>{owner?owner.name+' · ':''}Flaw Events ({count})</a>
+    })}
     {environmental&&<small className="zone-effects">{environmental}</small>}
   </article>
 }

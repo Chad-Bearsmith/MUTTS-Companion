@@ -1,3 +1,4 @@
+import {whenBinding,whenChoices,whenHelp} from '@mutts/core/library/flaw-events'
 import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, tagCategories, modifierFunctions } from '@mutts/core/domain/sheet'
@@ -24,7 +25,7 @@ function sortedDefinitions(options, categories) {
   return sortedTags(options, categories, option => option.def.label, option => option.def.category)
 }
 
-export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=false) {
+export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=false,skills=[],stamina=true) {
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
   const catalog = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
   const unit = entry.function ? 'BP' : 'FP'
@@ -135,7 +136,8 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       const param=definition?.parameters.find(p=>p.name===variable.name)
       const numeric=param?.kind==='integer'
       const nested=param?.kind==='tag' && depth<8
-      const label=numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
+      const when=variable.name==='X' && whenBinding(definition?.id)
+      const label=when?'Skill or Tag (X)':numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
       const row=tag.reference?article:el('div')
       if(!tag.reference){
         row.className='builder-variable'
@@ -161,12 +163,15 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         }
       }
       const suggestions=definition?.id.endsWith('-x-function') && variable.name==='X'?modifierFunctions:bindings
-      if(!numeric && (choices.size || suggestions.length)){
+      if(!numeric && (when || choices.size || suggestions.length)){
         const list=el('datalist')
         list.id='bindings-'+crypto.randomUUID()
-        for(const text of nested?choices.keys():new Set(suggestions))list.append(new Option(text))
+        if(when){
+          for(const {value,detail} of whenChoices(skills,stamina))list.append(new Option(detail,value))
+          article.append(el('small',whenHelp))
+        }else for(const text of nested?choices.keys():new Set(suggestions))list.append(new Option(text))
         input.setAttribute('list',list.id)
-        input.placeholder=nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
+        input.placeholder=when?'Search Skills or Tags…':nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
         article.append(list)
       }
       input.oninput=()=>{

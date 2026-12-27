@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Damage and Flaw choices in 0.15.227
+
+The roll header keeps every available Tag in sheet order. **Choose Damage** shows the selection. Only the chosen Damage type appears on the resulting card. Stunted Tags keep their styling. The three **When X** Flaw bindings accept a Skill or a Damage, Bane, Boon, Unique or Restriction Tag.
+
 ## End Session in 0.15.207
 
 **Train Skills** opens a searchable list with prices, Independent headings and a Wealth preview. Confirm returns the selection to End Session. Cancel keeps the previous selection. Only **End Session** pays for Training and rolls for Improvement. A warning appears for unresolved Skill uses or delayed effects. **End Scene/Combat** keeps its cleanup preview and uses **Confirm**.

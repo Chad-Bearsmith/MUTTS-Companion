@@ -1,3 +1,5 @@
+import {incomingFlaws} from './flaw-events.ts'
+import { orderedTags } from '@mutts/core/domain/tag-display'
 import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
 import {removalRule} from './removal.ts'
 import {hasParticipantEffects,removalSettings,type Timing} from './removal-declaration.ts'
@@ -48,10 +50,14 @@ export interface ResolutionInput {
 type Modifier = { label: string; value: number }
 
 const norm = (s = '') => bareName(s).toLowerCase()
+// SRD · Damage Tags. Keep the full build for pricing and choice display.
+export function declaredSkill(skill: Skill, damageId?: string): Skill {
+  return { ...skill, tags: skill.tags.filter(t => t.category !== 'Damage' || t.id === damageId) }
+}
 export function damageTags(skill: Skill) {
   if (!skill.tags.some((t) => t.reference?.definitionId === 'effect.attack' || norm(t.label) === 'attack'))
     return []
-  return skill.tags.filter((t) => t.category === 'Damage')
+  return orderedTags(skill.tags.filter((t) => t.category === 'Damage'), ['Damage'])
 }
 function adjustment(source: Effect, effect: Output, self: boolean) {
   const id = conditionId(source, conditionCatalogKey)
@@ -303,7 +309,12 @@ export function resolveUse(
     destination=moving?.end
     if(immediate.length||moving)apply = (p) => {
       const moved=moving?move({...recipient.sheet,play:p},recipient.owner?.id,moving.to,allowance):p
-      return editEntity(moved, recipient.owner?.id, (state) => applyOutcomes(state, immediate, cap))
+      return editEntity(moved, recipient.owner?.id, (state) => {
+        for (const {effect,failed} of immediate) {
+          if (!failed && effect.kind!=='Recover') state=incomingFlaws(recipient.sheet.sheet!,state,recipient.owner?.id,effect)
+        }
+        return applyOutcomes(state, immediate, cap)
+      })
     }
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
   const {opposing=0,support=0}=input
@@ -360,7 +371,7 @@ export function prepareCombatUse(
       history: [],
     }
   }
-  return { skill, combat }
+  return { skill: declaredSkill(skill, selected?.id), combat }
 }
 
 export function applyScheduled(state:EntityPlay,effect:Effect){

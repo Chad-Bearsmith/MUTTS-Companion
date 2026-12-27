@@ -356,3 +356,10 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .entry-dialog .editor-points>.editor-cost:is(:hover,[aria-expanded=true]){background:var(--wash)}
 .entry-dialog .editor-cost strong small{font-size:11px}
 .editor-breakdown{background:var(--wash);padding:10px;border-radius:6px}
+
+.sheet-dialog .damage-choices {display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.sheet-dialog .damage-choices button {display:flex;align-items:center;gap:7px;min-width:86px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.sheet-dialog .damage-choices button::before {content:"";flex:none;width:12px;height:12px;box-sizing:border-box;border:1px solid var(--muted);border-radius:50%}
+.sheet-dialog .damage-choices button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:var(--tint)}
+.sheet-dialog .damage-choices button[aria-pressed=true]::before {border:4px solid var(--accent)}
+.sheet-dialog .damage-choices small {color:var(--green)}

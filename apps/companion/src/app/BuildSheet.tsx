@@ -1,3 +1,4 @@
+import { whenBinding, whenChoices, whenHelp } from '@mutts/core/library/flaw-events'
 import { SheetDialog } from './SheetDialog'
 import { ExportEntry, ImportEntries, SaveEntry } from './ItemExchange'
 import { ActionButton } from './ActionButton'
@@ -170,6 +171,14 @@ function TagFields({ categoryLabel, tag, categories, onChange, onRemove, draftEv
               return <NestedCostBinding key={parameter.name} parameter={parameter} value={variable.value} nested={tag.nestedTag}
                 suggestions={buildBindingNames(parameter, definition, bindings)}
                 onChange={(value, nestedTag) => onChange(withNestedBinding(tag, value, nestedTag))} />
+            }
+            if (parameter.name==='X' && whenBinding(definition.id)) {
+              return <div className="tag-parameter-field" key="X">
+                <SuggestInput label="Skill or Tag (X)" placeholder="Search Skills or Tags…" grouped
+                  choices={whenChoices(bindings.skills,bindings.hasStamina)} value={variable.value}
+                  onChange={value=>changeVariable(index,{...variable,value})} />
+                <p className="sheet-note">{whenHelp}</p>
+              </div>
             }
             return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
               suggestions={buildBindingNames(parameter, definition, bindings)}

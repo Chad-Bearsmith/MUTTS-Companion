@@ -1,3 +1,4 @@
+import { orderedTags } from '@mutts/core/domain/tag-display'
 import { useState } from 'react'
 import { coreReference } from '../library/core'
 import { hasTagBinding } from '@mutts/core/library/reference'
@@ -25,7 +26,8 @@ export function StuntPanel({
     [vars, bind] = useState<Record<string, string>>({}),
     [query, search] = useState('')
   const [manual, setManual] = useState('')
-  const all = [...original.tags, ...draft.tags]
+  const selected = orderedTags(draft.tags, categoryOrder[original.function])
+  const all = orderedTags([...original.tags, ...draft.tags], categoryOrder[original.function])
   const eligible = coreReference.tags.filter((d) => eligibleTag(d, original))
   const cats = categoryOrder[original.function]
   const results = eligible.filter((d) =>
@@ -97,7 +99,7 @@ export function StuntPanel({
       </div>
       {!!draft.tags.length && (
         <ul className="stunt-tags">
-          {draft.tags.map((t) => (
+          {selected.map((t) => (
             <li key={t.id}>
               <span>{name(t)}</span>
               <small>{cost(t)} BP</small>
@@ -223,7 +225,7 @@ export function StuntPanel({
             {draft.tags.length
               ? base +
                 ' − 10 − ' +
-                draft.tags.map((t) => cost(t)).join(' − ') +
+                selected.map((t) => cost(t)).join(' − ') +
                 (r.ignored ? ' − ' + r.ignored + ' (Ignore)' : '')
               : r.ignored
                 ? base + ' − ' + r.ignored + ' (Ignore)'

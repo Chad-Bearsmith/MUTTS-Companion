@@ -1,3 +1,4 @@
+import {orderedTags} from '@mutts/core/domain/tag-display'
 // Skill Rules → Skill Stunting. Price the temporary Tags separately from the permanent build.
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import {requiredFunctions,skillWarnings} from '@mutts/core/library/build-warnings'
@@ -169,7 +170,7 @@ export function stuntDialog(entry,selected,inspect,apply,actorName){
 
 // Damage Tags are alternatives for a single roll (Skill Rules → Damage Tags).
 export function damageDeclaration(entry,extra=[],selectedId){
-  const options=[...(entry?.tags??[]),...extra].filter(tag=>tag.category==='Damage')
+  const options=orderedTags([...(entry?.tags??[]),...extra].filter(tag=>tag.category==='Damage'),['Damage'])
   const selected=options.length===1?options[0]:options.find(tag=>tag.id===selectedId)
   return {options,selected}
 }

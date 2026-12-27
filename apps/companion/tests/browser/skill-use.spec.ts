@@ -140,7 +140,9 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await button('Done').click()
   await expect(dialog.locator('.roll-total strong')).toHaveText('50')
   await expect(button('Pay Cost')).toBeDisabled()
-  await dialog.getByLabel('Damage Tag',{exact:true}).selectOption({label:'[Fire]'})
+  await expect(dialog.locator('.tag-chips small')).toHaveText(['Action','Attack','Bludgeoning','Fire','Immobile','0'])
+  await expect(dialog.locator('.tag-chips .stunted')).toHaveText('Fire')
+  await dialog.getByRole('group',{name:'Choose Damage'}).getByRole('button',{name:/^Fire/}).click()
   await button('Choose Stunt Tags…').click()
   await picker.getByLabel('Temporary Tag',{exact:true}).selectOption('unique.explosive-n')
   await picker.getByRole('spinbutton',{name:'N',exact:true}).fill('1')
@@ -210,7 +212,7 @@ test('an offline stunt locks its Damage Tag and resolves each target adjustment 
   await expect(card.getByRole('status')).toContainText('Hound 2')
   await expect(ap).toHaveValue('1')
   await card.getByRole('button',{name:/^Use /}).click()
-  await expect(dialog.getByRole('combobox',{name:'Damage Tag'})).toHaveCount(0)
+  await expect(dialog.getByRole('group',{name:'Choose Damage'})).toHaveCount(0)
 })
 
 test('Edition 42 · Automatic uses the GM’s No Effort choice at the table without a trigger prompt', async ({page}) => {
@@ -375,4 +377,41 @@ test('Skill Roll · a situational choice cancels Lucky without changing the ente
     await button('Edit Situational Modifier').click()
     await button('None').click()
   }
+})
+
+test('a phone sheet preserves a Tag-based Flaw event offline and applies it only once',async({page,context})=>{
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await context.setOffline(true)
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({name:'Cut.txt',mimeType:'text/plain',
+    buffer:Buffer.from(['Test Dude','• 50 Health','• 50 Stamina',
+      '• 70 Cut [Action] – [Attack] [Slashing] [Recurring Slashing] [0] [Fire]',
+      '• Debt [Flaw] [5 When Fire] – Magnitude 5 [Hinder Initiative]'].join('\n'))})
+  await classifyTextFiles(page,['character'])
+  await page.getByRole('button',{name:'Import 1 Sheet'}).click()
+  await page.getByRole('link',{name:/^Test Dude/}).click()
+  await page.getByLabel('Action Points',{exact:true}).fill('2')
+  const card=page.locator('.skill-card').filter({hasText:'Cut'}).first()
+  await card.locator('.sheet-item > summary').click()
+  await card.getByRole('button',{name:/^Use /}).click()
+  const dialog=page.getByRole('dialog')
+  const header=dialog.locator('.tag-chips small')
+  const tags=['Action','Attack','Fire','Slashing','Recurring Slashing','0']
+  await expect(header).toHaveText(tags)
+  const choices=dialog.getByRole('group',{name:'Choose Damage'})
+  await expect(choices.getByRole('button')).toHaveText(['Fire','Slashing'])
+  await choices.getByRole('button',{name:'Fire'}).click()
+  await expect(header).toHaveText(tags)
+  await expect(choices.getByRole('button',{pressed:true})).toHaveText('Fire')
+  await dialog.locator('.roll-dice input').fill('35')
+  await dialog.getByRole('button',{name:'Pay Cost'}).click()
+  const events=page.getByRole('region',{name:'Flaw Events'})
+  await expect(events).toContainText('5 When Fire')
+  await page.reload()
+  await expect(events).toContainText('Static Magnitude 5 → 10')
+  await events.getByRole('button',{name:'Confirm Event'}).click()
+  await expect(events.getByRole('button',{name:'Confirm Event'})).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('link',{name:'Flaws',exact:true}).click()
+  await expect(page.getByLabel(/Debt.*Magnitude 10/)).toBeVisible()
 })

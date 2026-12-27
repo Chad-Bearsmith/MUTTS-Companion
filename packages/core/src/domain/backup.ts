@@ -13,7 +13,7 @@ import type { ContentPack } from '../library/content-pack.ts'
 
 const format = 'mutts-companion-backup'
 function backupVersion(rows: readonly { play?: PlayState }[]): 19 | 20 {
-  return rows.some(({ play }) => play && [play.root, ...play.independent.map(e => e.state)].some(s => s.skillUses !== undefined)) ? 20 : 19
+  return rows.some(({ play }) => play && [play.root, ...play.independent.map(e => e.state)].some(s => s.skillUses !== undefined || s.flawEvents !== undefined)) ? 20 : 19
 }
 
 export interface BackupCharacter extends Omit<Character, 'revision'> {

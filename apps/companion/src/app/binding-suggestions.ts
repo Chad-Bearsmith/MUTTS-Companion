@@ -1,3 +1,4 @@
+import { whenBinding, whenChoices } from '@mutts/core/library/flaw-events'
 import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect } from '@mutts/core/domain/play'
 import type { ManualTag, Skill } from '@mutts/core/domain/sheet'
@@ -45,7 +46,7 @@ export function buildBindingNames(parameter: ReferenceParameter, definition: Ref
     return ['Health', ...(scope.hasStamina ? ['Stamina'] : []), ...scope.skills.map(({ name }) => name)]
   }
   if (id === 'flaw-bane.disable-x') return scope.skills.filter(({ function: kind }) => kind !== 'Independent').map(({ name }) => name)
-  if (id.startsWith('flaw.n-when-x')) return scope.skills.map(({ name }) => name)
+  if (whenBinding(id)) return whenChoices(scope.skills,scope.hasStamina).map(t=>t.value)
   if (id === 'flaw.n-when-summon-x') return scope.skills.filter(({ function: kind, tags }) =>
     kind === 'Independent' && tags.some(({ reference }) =>
       reference?.definitionId === 'independent.summon' || reference?.definitionId === 'independent.x-summon')).map(({ name }) => name)
