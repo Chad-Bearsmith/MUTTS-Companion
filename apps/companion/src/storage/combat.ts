@@ -92,6 +92,7 @@ export function localOrder(rows: CombatParticipant[], zones: EnvironmentalZone[]
   return {
     round: rows[0]?.round ?? 1,
     turn,
+    zones,
     actors: sorted.map((a, i) => ({
       ...a,
       pendingInitiative: a.pendingInitiative ?? (!turn && a.initiative === undefined),

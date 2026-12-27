@@ -7,6 +7,7 @@ import { SharedCombat } from '../shared/context'
 import { reactionMode, responses } from '../shared/responses'
 import { receipts, pendingReaction } from '../shared/targets'
 import { skillsFor, type TaskCommand, type SkillRow } from '../shared/turn-review'
+import type { EnvironmentalZone } from '../library/environment'
 import type { OrderActor } from '../shared/model'
 import type { Edit } from './TurnReview'
 import { SheetDialog } from './SheetDialog'
@@ -18,8 +19,8 @@ const keyOf=(r:Response)=>JSON.stringify([r.key,r.self,r.row.key])
 
 // One dispatcher per encounter, including while viewing a participant sheet.
 // Derive every offer from live state. Never persist an open dialog as a pass.
-export function Reactions({actors,round,edit,send}:{
-  actors:OrderActor[]; round:number; edit?:Edit; send:(cmd:TaskCommand)=>Promise<void>
+export function Reactions({actors,round,edit,send,zones}:{
+  actors:OrderActor[]; zones?:EnvironmentalZone[]; round:number; edit?:Edit; send:(cmd:TaskCommand)=>Promise<void>
 }){
   const shared=useContext(SharedCombat)
   const [picked,pick]=useState('')
@@ -44,7 +45,7 @@ export function Reactions({actors,round,edit,send}:{
     {shared?.view.gm ? gm.options.map(choice=><button key={choice} className="secondary-button" onClick={()=>
       void shared.send({type:'gm-critical',id:request.id,useId:gm.command.useId!,choice})}>{choice}</button>):'Awaiting GM Choice'}</div>
   </SheetDialog>
-  const eligible=responses(actors,round).filter(r=>!r.blocked&&!r.passed&&!r.actor.review?.gmRoll&&
+  const eligible=responses(actors,round,undefined,zones).filter(r=>!r.blocked&&!r.passed&&!r.actor.review?.gmRoll&&
     !actors.some(a=>a.review?.gmRoll?.command.triggerId===r.event.id)&&
     (!pending||r.event.id===pending.id||depth(r.event.id)>depth(pending.id)))
     .sort((a,b)=>depth(b.event.id)-depth(a.event.id)||Number(b.automatic)-Number(a.automatic))
@@ -83,7 +84,7 @@ export function Reactions({actors,round,edit,send}:{
   const names=(id:string)=>{
     const [who,sub]=id.split('/')
     const a=actors.find(a=>a.id===who)
-    return (sub?a?.sheet?.skills.find(s=>s.id===sub)?.name:a?.name)??'Participant'
+    return (sub?a?.sheet?.skills.find(s=>s.id===sub)?.name:a?.name)??zones?.find(z=>z.id===id)?.name??'Participant'
   }
   const targets=event.trigger.recipients.map(names)
   const list=<div className="reaction-list">

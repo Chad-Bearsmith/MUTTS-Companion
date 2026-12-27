@@ -121,3 +121,48 @@ test('One Damage Tag, calculated Roll Mode, and loss of the selected token while
   assert.equal(await page.locator('.fixed-context .roll-value').first().innerText().then(s=>s.includes('Targeting Others')),true)
   assert.equal(await page.getByRole('combobox',{name:'Roll Context'}).count(),0)
 })
+
+test('Remove targeting uses Combat Zone coverage in the Foundry picker and the paid declaration',async t=>{
+  const {tag}=await import('../../../companion/tests/activation-fixture.ts')
+  const [asset]=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/roll-targets.js',import.meta.url)),name:'targetUI',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  page.setDefaultTimeout(6000)
+  await page.route('https://roll.test/',route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
+  await page.goto('https://roll.test/')
+  await page.addScriptTag({content:asset.output[0].code})
+  await page.evaluate(({data,tags})=>{
+    const actor={...data,documentName:'Actor',name:'Mara',uuid:'Actor.mara',getFlag:()=>null,isOwner:true}
+    const tokens=['Mara','West','East','Cloud','Fire'].map((name,i)=>({
+      name,uuid:'Token.'+name,getFlag:()=>null,flags:{mutts:{zone:[1,2,4][i]}},
+      actor:i===0?actor:{uuid:'Actor.'+name,...(i>=3&&{type:'environment',system:{interactible:true,coverage:i===3?{2:true,4:true}:{4:true}}})},
+    }))
+    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combat:{started:true,round:3}}
+    globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
+    globalThis.canvas={scene:{tokens}}
+    globalThis.fromUuidSync=id=>tokens.find(r=>r.uuid===id)
+    const entry={name:'Gust',id:'gust',function:'Action',tags}
+    const profile={fn:'Action',effects:[{action:'remove'}],tags:[]}
+    const args=[profile,false,false,entry]
+    const picker=globalThis.targetUI.rollTargets(actor,()=>picker.render(...args),false,'Action')
+    globalThis.document.body.append(picker.area)
+    picker.render(...args)
+    globalThis.readTargets=()=>picker.read(...args).targets
+  },{data:newActor('character','Mara'),tags:[tag('effect.remove-bane'),tag('range.any'),tag('unique.explosive-n',{N:'1'})]})
+  const box=name=>page.getByRole('checkbox',{name,exact:true})
+  await page.getByRole('button',{name:'Choose Targets'}).click()
+  await box('Cloud · Zone 2').click()
+  assert.equal(await box('West').isChecked(),true)
+  assert.equal(await box('East').isDisabled(),true)
+  assert.equal(await box('Fire').isDisabled(),true)
+  await box('West').click()
+  await box('East').click()
+  assert.equal(await box('Cloud').isChecked(),true)
+  assert.equal(await box('Fire').isChecked(),true)
+  await page.getByRole('button',{name:'Confirm'}).click()
+  const targets=await page.evaluate(()=>globalThis.readTargets())
+  assert.deepEqual(targets.map(r=>r.label),['Cloud','East','Fire'])
+  assert.equal(targets.filter(r=>r.environment).length,2)
+})

@@ -81,23 +81,25 @@ export function TargetPicker({
               const reason = rules.reasons.get(row.key)
               if (reason && !show) return null
               const checked = ids.includes(row.key)
-              const next = rules.toggle(ids, row.key)
-              return (
-                <div key={row.key} className={'combat-target-row'+(checked?' selected':'')}>
-                  <input
-                    type="checkbox"
-                    aria-label={row.name}
-                    checked={checked}
-                    disabled={!!reason || rules.automatic || (!checked && !!rules.problem(next))}
-                    onChange={() => setDraft(next)}
-                  />
-                  <span>
-                    {row.name}
-                  </span>
-                  {trigger&&triggerRole(trigger,row.key)&&<small>{triggerRole(trigger,row.key)}</small>}
-                  {reason && <small>{reason}</small>}
-                </div>
-              )
+              return rules.choices(ids, row.key).map(({zone, targets: next}) => {
+                const label = zone ? row.name + ' · Zone ' + zone : row.name
+                return (
+                  <div key={row.key + '/' + zone} className={'combat-target-row'+(checked?' selected':'')}>
+                    <input
+                      type="checkbox"
+                      aria-label={label}
+                      checked={checked}
+                      disabled={!!reason || rules.automatic || (!checked && !!rules.problem(next))}
+                      onChange={() => setDraft(next)}
+                    />
+                    <span>
+                      {label}
+                    </span>
+                    {trigger&&triggerRole(trigger,row.key)&&<small>{triggerRole(trigger,row.key)}</small>}
+                    {reason && <small>{reason}</small>}
+                  </div>
+                )
+              })
             })}
             {table && !rules.automatic && (
               <button type="button" className="secondary-button" onClick={() => finish([])}>

@@ -73,9 +73,17 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
         if(actor.review?.closedEvents?.includes(use.useId))continue
         const current=interposed(actors,use,source)
-        const targets=current.combat?.recipientOrder??(current.redirects?.length
-          ? [...new Set([...(current.removal?.targets??[]),...(current.removalOutcomes??[]).map(r=>r.target)])]
-          : use.declared??use.removal?.targets??current.combat?.remaining)
+        // A mixed Skill has one trigger. The combat order excludes Environmental
+        // Zones, and completed Remove picks leave the pending list. Keep both,
+        // applying Interpose in order without reviving replaced recipients.
+        const declared = (current.declared ?? []).map(id =>
+          (current.redirects ?? []).reduce((key, r) => r.from.includes(key) ? r.to : key, id))
+        const targets = [...new Set([
+          ...declared,
+          ...(current.combat?.recipientOrder ?? current.combat?.remaining ?? []),
+          ...(current.removal?.targets ?? []),
+          ...(current.removalOutcomes ?? []).map(r => r.target),
+        ])]
         const recipients=targets?.length?targets:[source]
         if(pendingReaction(actors,use.useId,all)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}

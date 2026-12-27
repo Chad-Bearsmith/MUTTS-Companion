@@ -139,7 +139,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const { compel, disable } = endTasks(actor)
   const event=actor.review?.reactionTask
   const changed=changedEvent(actor)
-  const held=!!event && heldEvent(actors,round,event.id)
+  const held=!!event && heldEvent(actors,round,event.id,room.zones)
   const start = !!(event && !event.to && event.success===undefined || rolls.length || effects.length || delayed.length || early.length)
 
   const ap = retainedAP(actor)

@@ -135,7 +135,7 @@ function update(actor: Character, change: (p: PlayState) => PlayState) {
 // Combat · Initiative, Deployment and Surprise. Both trackers share the same
 // transition. A removed combatant keeps their place until we find a successor.
 export type OrderActor = Character & { review?:Review; position?:number; initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
-export type Order = { actors: OrderActor[]; turn: string | null; round: number }
+export type Order = { zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
 function participants(room: Order) {
   return ordered(room).filter((actor) => !actor.pendingInitiative && (room.round !== 2 || actor.surprise))
 }
@@ -194,7 +194,7 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     check(!due(current,room.round,'start',participants(room)[0]===current).length&&!due(current,room.round,'end',!next).length,'Resolve delayed Skills first.')
   }
   if(room.round>1){
-    requireResponses(room.actors,room.round)
+    requireResponses(room.actors,room.round,undefined,room.zones)
     check(!receipts(room.actors).some(({use})=>use.triggerId&&!use.result&&!use.combat?.delay&&!use.removal?.delay),'Resolve the pending Reaction first.')
     for(const a of room.actors){
       const uses=receipts([a])
@@ -485,7 +485,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if(cmd.type==='resolve-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal,'This Remove use is no longer pending.')
-        requireResponses(room.actors,room.round,paid.useId)
+        requireResponses(room.actors,room.round,paid.useId,room.zones)
         checkReactions(room.actors,paid,actor.id+(cmd.owner?'/'+cmd.owner:''))
         resolveRemoval(room,actor,paid,cmd,update)
         if(!pendingUse(entityPlay(actor.play!,cmd.owner),cmd.skill,cmd.useId))delete actor.targets[skillUseKey(cmd.skill,cmd.owner,paid.useId)]
@@ -568,7 +568,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       } else {
         const use = pendingUse(entityPlay(actor.play!, cmd.owner),skill.id,cmd.useId)
         check(use && !use.result && !use.removal, 'This Skill has already been resolved.')
-        requireResponses(room.actors,room.round,use.useId)
+        requireResponses(room.actors,room.round,use.useId,room.zones)
         checkReactions(room.actors,use,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.type==='combat-resolve'?cmd.input:undefined)
         let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
         if(cmd.type==='combat-resolve'){

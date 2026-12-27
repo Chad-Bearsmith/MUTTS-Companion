@@ -888,3 +888,52 @@ test('SRD 42 · multiple Interposes combine pending hits and preserve the origin
   assert.equal(redirected.redirects?.length,2)
   assert.equal(interposed([...room.actors,d],redirected,a.id),redirected)
 })
+
+import { conditionKey } from '../src/library/condition-groups.ts'
+
+test('SRD 42 · a Recipient Only Remove Reaction can pass or pay on an interactable Zone, with Guided resolution held',()=>{
+  for (const pass of [true,false]) {
+    const {a,b,room,skill,pay}=reactionEncounter('trigger.on-remove-bane','restriction.recipient-only','effect.remove-bane','range.any')
+    a.sheet.skills=[{...skill('Dispel',82,'effect.remove-bane','range.any'),function:'Action'}]
+    const zone={...newZone('Fog'),interactible:true,coverage:[2],effects:[environmentalEffect('condition.bane.blind',20)]}
+    room.zones=[zone]
+    const picks=[{target:zone.id,group:conditionKey(zone.effects[0])}]
+    const roll={...pay(a,37,b),targets:[zone.id],picks}
+    applyCommand(room,'gm',roll)
+    const offers=()=>responses(room.actors,3,roll.useId,room.zones)
+    assert.deepEqual(offers().map(r=>r.targets),[[zone.id]])
+    zone.interactible=false
+    assert.deepEqual(offers(),[])
+    zone.interactible=true
+    const resolve={type:'resolve-removal' as const,id:a.id,skill:roll.skill,useId:roll.useId,...picks[0],fdos:45,table:false}
+    assert.throws(()=>applyCommand(room,'gm',resolve),/Awaiting Reaction/)
+    if(pass){
+      applyCommand(room,'player',{type:'turn-task',id:b.id,action:'reaction-pass',key:offers()[0].key,round:3,revision:b.revision})
+      assert.deepEqual(offers(),[])
+      applyCommand(room,'gm',resolve)
+      assert.equal(room.zones[0].effects[0].current,11)
+    }else{
+      applyCommand(room,'player',{...pay(b,54,a,roll.useId),targets:[zone.id],picks})
+      assert.equal(b.play.root.ap,2)
+      assert.deepEqual(b.play.root.skillUses![0].declared,[zone.id])
+    }
+  }
+})
+
+test('SRD 42 · successful Zone removal survives a failed secondary hit and Interpose',()=>{
+  const {a,b,c,room}=reactionEncounter('trigger.on-remove-bane','restriction.if-success','restriction.recipient-only','effect.remove-bane','range.any')
+  const zone={...newZone('Fog'),interactible:true,coverage:[2],effects:[environmentalEffect('condition.bane.blind',20)]}
+  const useId=crypto.randomUUID()
+  a.play.root.skillUses=[{id:a.sheet.skills[0].id,useId,round:3,range:'any',options:[],eventTags:['action','remove-bane','damage'],
+    declared:[b.id,zone.id],redirects:[{reaction:crypto.randomUUID(),from:[b.id],to:c.id}],
+    roll:{degrees:22,die:60,raw:60,choice:'',receipt:'Success'},result:{title:'Resolved',detail:'Done'},
+    removalOutcomes:[{target:zone.id,group:'Blind',failed:false,keys:['remove-bane']}],
+    combat:{recipientOrder:[c.id],remaining:[],history:[],total:82,unreducable:false,tags:[],
+      resolved:[{id:c.id,mode:'apply',opposing:0,support:0,name:c.name,summary:'Failed',fdos:-1}]}}]
+  const [offer]=responses(room.actors,3,useId,[zone])
+  assert.deepEqual(offer.event.trigger.recipients,[c.id,zone.id])
+  assert.equal(offer.stage,'After Resolution')
+  assert.deepEqual(offer.targets,[zone.id])
+  b.sheet.skills[0].tags=b.sheet.skills[0].tags.filter(t=>t.reference?.definitionId!=='effect.remove-bane')
+  assert.deepEqual(responses(room.actors,3,useId,[zone]),[])
+})

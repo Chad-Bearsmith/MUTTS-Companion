@@ -158,7 +158,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))
   return <section className="combat-tracker shared-tracker" aria-label="Shared Combat Tracker">
     <a className="back-link" href={actorId ? (independent ? base + '/' + actorId + '/independents' : base) : tracker}>← {actorId ? (independent ? actor?.name : 'Shared Encounter') : 'Local Tracker'}</a>
-    {view?.turn&&view.round>1&&<SharedCombat.Provider value={{view,send,offline}}><Reactions actors={view.actors} round={view.round} send={send}/></SharedCombat.Provider>}
+    {view?.turn&&view.round>1&&<SharedCombat.Provider value={{view,send,offline}}><Reactions zones={view.zones} actors={view.actors} round={view.round} send={send}/></SharedCombat.Provider>}
     {view&&<TransferInbox view={view} send={send} saved={saved} updateLibrary={updateLibrary}/>}
     {connection && <p className="notice" role="status">{connection}</p>}{error && <p role="alert" className="notice">{error}</p>}
     {!view ? !connection && <p role="status">Opening shared encounter…</p> : zone ? <ZoneSheet key={zone.id} zone={zone} rows={view.actors} editable={view.gm} save={z=>send({type:'zone',zone:z})}/> : actorId ?

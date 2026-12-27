@@ -164,19 +164,20 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
         ? draft.size+' Selected · Up to '+rules.limit+' Combat Zone'+(rules.limit===1?'':'s')
         : draft.size+(rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
       for(const {token,label,reason} of all.filter(r=>!r.reason||show.checked)){
-        const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
-        box.disabled=!!reason||rules.automatic||!box.checked&&!!rules.problem(rules.toggle([...draft],token))
-        line.className='mutts-check'
-        box.onchange=()=>{
-          const next=rules.toggle([...draft],token)
-          draft.clear();for(const id of next)draft.add(id)
-          populate()
+        for(const {zone,targets:next} of rules.choices([...draft],token)){
+          const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
+          box.disabled=!!reason||rules.automatic||!box.checked&&!!rules.problem(next)
+          line.className='mutts-check'
+          box.onchange=()=>{
+            draft.clear();for(const id of next)draft.add(id)
+            populate()
+          }
+          line.append(box,el('span',zone?label+' · Zone '+zone:label))
+          const role=event&&triggerRole(event,token)
+          if(role)line.append(el('small',role))
+          if(reason)line.append(el('small',reason))
+          list.append(line)
         }
-        line.append(box,el('span',label))
-        const role=event&&triggerRole(event,token)
-        if(role)line.append(el('small',role))
-        if(reason)line.append(el('small',reason))
-        list.append(line)
       }
       if(!list.childElementCount)list.append(el('small','No visible tokens in this scene.'))
     }

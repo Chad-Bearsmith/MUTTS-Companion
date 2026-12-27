@@ -107,7 +107,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
     const zone = zones.find(z=>z.id===id)
     const save = (z: EnvironmentalZone) => persist(()=>saveZone(z))
     return <>{error && <p role="alert">{error}</p>}
-      {turn&&round>1&&<Reactions actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
+      {turn&&round>1&&<Reactions zones={zones} actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
     {id && <a className="back-link" href={zoneLibraryHref}>← Environmental Zones</a>}
       {!rows ? <p role="status">Opening Environmental Zones…</p>  :
         zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={zone.active ? rows : []} save={save}/> : <p role="status">This Environmental Zone could not be found.</p>}
@@ -133,7 +133,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
   const base = combatHref + '/' + id
   return <>
     {error && <p className="notice" role="alert">{error}</p>}
-    {turn&&round>1&&<Reactions actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
+    {turn&&round>1&&<Reactions zones={zones} actors={actors} round={round} send={advance} edit={(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}/>}
     {id && <a className="back-link" href={independent ? base + '/independents' : combatHref}>← {independent ? row?.name : 'Combat Tracker'}</a>}
     {!rows ? <p role="status">Opening encounter…</p> : zone ? <ZoneSheet onLibraryAction={onZoneAction} key={zone.id} zone={zone} rows={rows} save={z=>persist(()=>saveZone(z))}/> : id ?
       row && (section !== 'independent' || independent) ? <TrackedTurn.Provider value={{actor:actors.find(a=>a.id===row.id)!,turn,round,send:advance,edit:(a,o)=>(change,revision,recipient)=>edit(a as CombatParticipant,change,revision,o,recipient)}}><PlaySheet temporary

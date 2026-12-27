@@ -238,3 +238,34 @@ test('Combat Zones · area targeting requires placement only for tracked combata
   }
   assert.equal(targeting({function:'Action',tags:[tag('range.any')]} as Skill,source,loose,false,undefined,true).problem(['a']),'')
 })
+
+test('Interacting with Environmental Zones · area targets share in-range slots and each blast includes every source once', () => {
+  const field = [...rows, { key:'fog', coverage:[2,3] }, { key:'west', coverage:[2] }, { key:'east', coverage:[3] }]
+  const area = (kind: string, n = 1, range = 'range.any') => targeting({
+    ...counter(), function:'Action', total:60,
+    tags:[tag('effect.remove-bane'), tag(range), tag('unique.'+kind+'-n',{N:String(n)})],
+  }, source, field, false, undefined, true)
+  for (const kind of ['multitarget','explosive']) {
+    const rules = area(kind)
+    assert.match(rules.problem(['west','east'])!, /Too many Combat Zones/)
+    assert.match(rules.problem(['near','east'])!, /Too many Combat Zones/)
+    assert.equal(rules.problem(['fog','near','west']), '')
+    assert.equal(rules.problem(['east','fog','far']), '')
+    assert.equal(area(kind,1,'range.distance-1').reasons.get('east'), 'Out of Range')
+  }
+  const multi = area('multitarget')
+  assert.equal(multi.problem(['fog','near']), '')
+  const blast = area('explosive')
+  assert.deepEqual(blast.expand(['near']), ['near','fog','west'])
+  assert.deepEqual(blast.expand(['west']), ['west','near','fog'])
+  assert.match(blast.problem(['near','west'])!, /every eligible/)
+  assert.deepEqual(blast.choices([], 'fog'), [
+    {zone:2, targets:['fog','near','west']}, {zone:3, targets:['fog','far','east']},
+  ])
+  assert.deepEqual(area('explosive',1,'range.distance-1').expand(['fog']), ['fog','near','west'])
+  const two = area('explosive',2)
+  const both = two.expand(['near','far'])
+  assert.deepEqual(both,['near','far','fog','west','east'])
+  assert.deepEqual(two.toggle(both,'west'), ['far','fog','east'])
+  assert.equal(two.problem(both),'')
+})

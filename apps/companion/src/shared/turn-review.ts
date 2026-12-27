@@ -323,7 +323,7 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
       return
     }
     if(typeof cmd.key!=='string'||!cmd.key.startsWith(room.round+':')||cmd.key.length>256)throw new Error('Review the event.')
-    const live=responses(room.actors,room.round).filter(row=>row.key===cmd.key)
+    const live=responses(room.actors,room.round,undefined,room.zones).filter(row=>row.key===cmd.key)
     const actors=[...new Set([a.id,...(cmd.others??[])])].map(id=>{
       if(room.actors.find(actor=>actor.id===id)?.review?.gmRoll)throw new Error('Awaiting GM Choice')
       const options=live.filter(row=>row.actor.id===id)
@@ -353,19 +353,19 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
   const pending=task&&task.success===undefined?task:undefined
   if(task?.success!==undefined && (cmd.action==='move'||cmd.action==='complete')){
     if(pendingReaction(room.actors,task.id))throw new Error('Resolve the pending Reaction first.')
-    requireResponses(room.actors,room.round,task.id)
+    requireResponses(room.actors,room.round,task.id,room.zones)
   }
   let occurrence:Review['reactionTask']
   const openWindow=(event:NonNullable<Review['reactionTask']>,play=a.play!)=>{
     occurrence=event
     const copy={...a,play,review:{...a.review,reactionTask:event}}
-    if(!responses(room.actors.map(actor=>actor===a?copy:actor),room.round,event.id).some(r=>!r.blocked))return false
+    if(!responses(room.actors.map(actor=>actor===a?copy:actor),room.round,event.id,room.zones).some(r=>!r.blocked))return false
     save(a,()=>play,copy.review)
     return true
   }
   if(pending){
     if(pendingReaction(room.actors,pending.id))throw new Error('Resolve the pending Reaction first.')
-    requireResponses(room.actors,room.round,pending.id)
+    requireResponses(room.actors,room.round,pending.id,room.zones)
     const changed=changedEvent(a)
     if(cmd.action==='adjudicate'){
       if(!changed||cmd.event!==pending.id||typeof cmd.success!=='boolean')throw new Error('Review the current event.')

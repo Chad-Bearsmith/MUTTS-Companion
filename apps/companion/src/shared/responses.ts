@@ -3,13 +3,15 @@ import { linked, paymentPools, skillCostPlan } from '@mutts/core/library/skill-p
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import { skillsFor } from './turn-review.ts'
 import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
+import type { EnvironmentalZone } from '../library/environment.ts'
+import { removalRule } from '../library/removal.ts'
 import type { Positioned } from './movement.ts'
 
 export function reactionMode(actors: Positioned[]) {
   return actors.find((a) => a.review?.reactionMode)?.review?.reactionMode ?? 'Guided'
 }
 
-export function responses<T extends Positioned>(actors: T[], round: number, only?: string, responder?: string) {
+export function responses<T extends Positioned>(actors: T[], round: number, only?: string, zones?: EnvironmentalZone[], responder?: string) {
   const mode = reactionMode(actors)
   const related = only && relatedEvents(actors, only)
 
@@ -20,9 +22,10 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
       if (skill.function !== 'Reaction') return []
       const self = a.id + (owner ? '/' + owner.id : '')
       const events = reactionEvents(actors, round, skill, self)
+      const areas = events.length && zones?.length && removalRule(skill) ? zones : undefined
       return events.flatMap((event) => {
         if (related && !related.has(event.id)) return []
-        const rules = eligibility(skill, actors, self, false, event.trigger)
+        const rules = eligibility(skill, actors, self, false, event.trigger, areas)
         const targets = Array.from(rules.reasons)
           .filter(([, reason]) => !reason)
           .map(([key]) => key)
@@ -72,19 +75,19 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
   })
 }
 
-export function waitingOn(actors: Positioned[], round: number, id?: string) {
+export function waitingOn(actors: Positioned[], round: number, id?: string, zones?: EnvironmentalZone[]) {
   const guided = reactionMode(actors) === 'Guided'
-  return responses(actors, round, id).find((r) => !r.blocked && (r.automatic || (guided && !r.passed)))
+  return responses(actors, round, id, zones).find((r) => !r.blocked && (r.automatic || (guided && !r.passed)))
 }
 function awaitingChoice(actors: Positioned[], id?: string) {
   const related = id && relatedEvents(actors, id)
   return actors.some(a => a.review?.gmRoll && (!related || related.has(a.review.gmRoll.command.triggerId ?? '')))
 }
 
-export function requireResponses(actors: Positioned[], round: number, id?: string) {
+export function requireResponses(actors: Positioned[], round: number, id?: string, zones?: EnvironmentalZone[]) {
   if (awaitingChoice(actors,id))
     throw new Error('Awaiting GM Choice')
-  const pending = waitingOn(actors, round, id)
+  const pending = waitingOn(actors, round, id, zones)
   if (pending) throw new Error('Awaiting Reaction · ' + pending.actor.name)
 }
 
@@ -92,6 +95,6 @@ export function committedResponse(actors: Positioned[], id: string) {
   return pendingReaction(actors, id) || awaitingChoice(actors, id)
 }
 
-export function heldEvent(actors: Positioned[], round: number, id: string) {
-  return committedResponse(actors, id) || !!waitingOn(actors, round, id)
+export function heldEvent(actors: Positioned[], round: number, id: string, zones?: EnvironmentalZone[]) {
+  return committedResponse(actors, id) || !!waitingOn(actors, round, id, zones)
 }

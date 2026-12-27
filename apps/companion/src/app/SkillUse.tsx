@@ -156,7 +156,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   // intentionally update other sheets while the parent remains open.
   const candidateRoster=pending&&!shared&&!links.length?enemies:roster
   const candidates = !open&&!listing?[]:[...recipients(character), ...candidateRoster.filter(row => row.id !== character.id).flatMap(recipients)]
-  const response=pending&&round?waitingOn(participants,round,pending.useId):undefined
+  const response=pending&&round?waitingOn(participants,round,pending.useId,shared?.view.zones??zones):undefined
   const waiting=response || (pending?.useId && committedResponse(participants,pending.useId))
   const events=open&&skill.function==='Reaction'&&!pending?reactionEvents(participants,round,skill,selfKey):[]
   const trigger=pending?.reactionTrigger??events.find(e=>e.id===triggerId)?.trigger
@@ -304,20 +304,29 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     void commit(async () => {
       if(deploying && review!=='deployment')throw new Error('Wait until Deployment ends.')
       if(blocked||status.expended)throw new Error(notice)
-      if(triggerId&&!shared&&inTracker&&!reactionEvents(await listCombat(),round,skill,selfKey).some(e=>e.id===triggerId))throw new Error('This trigger has changed.')
+      let liveRules=rules
+      let liveZones=shared?.view.zones??zones
+      if(!shared && inTracker && (triggerId || removalRule(skill))){
+        const [actors,areas]=await Promise.all([listCombat(),listZones()])
+        const event=triggerId?reactionEvents(actors,round,skill,selfKey).find(e=>e.id===triggerId):undefined
+        if(triggerId&&!event)throw new Error('This trigger has changed.')
+        setZones(areas)
+        liveZones=areas
+        liveRules=eligibility(skill,actors,selfKey,payment==='deployment',event?.trigger,removalRule(skill)?areas:undefined)
+      }
       if(requireTrigger&&!triggerId||triggerId&&!trigger)throw new Error('Review the trigger event.')
       if(invalidTarget)throw new Error('A target left combat. Review the targets again.')
       const useId=crypto.randomUUID()
       if(interpose&&!preview)throw new Error('Review Interpose.')
       const chosen=deferred?[]:range==='self'?[selfKey]:declared
-      const issue=!deferred&&(inTracker||shared||chosen.length)&&rules.problem(chosen,tracked&&!expertise)
+      const issue=!deferred&&(inTracker||shared||chosen.length)&&liveRules.problem(chosen,tracked&&!expertise)
       if(triggerId&&!deferred&&!chosen.length)throw new Error('Choose a trigger participant.')
       if(issue)throw new Error(issue)
       const timing=delayed?{when:mandatory||when,deferred}:undefined
       const selected=picks.filter(p=>chosen.includes(p.target))
-      const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],shared?.view.zones??zones)
+      const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],liveZones)
       const waiting=removal?.delay || removal?.pending?.length
-      const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,(shared?.view.zones??zones).map(zone=>zone.id),timing,capacity)
+      const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,liveZones.map(zone=>zone.id),timing,capacity)
       if(shared)await shared.send({type:'combat-pay',interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose),character.revision)
       if(askGM){setOpen(false);return}
@@ -345,7 +354,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       else{
         if(inTracker){
           const actors=await listCombat()
-          requireResponses(actors,round!,paid.useId)
+          requireResponses(actors,round!,paid.useId,await listZones())
           checkReactions(actors,paid,selfKey,input)
         }
         const recipient=candidates.find(row=>row.key===input.target)

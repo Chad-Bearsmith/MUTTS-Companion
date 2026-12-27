@@ -80,7 +80,7 @@ export function TurnControls({
         {current && !pending && !mode ? (
           <TurnReview
             key={round + '/' + current.id + '/' + (arriving?.id ?? '')}
-            room={{ actors, round, turn }}
+            room={{ actors, round, turn, zones: areas }}
             actor={arriving ?? current}
             advance={send}
             busy={busy}
@@ -102,10 +102,10 @@ export function TurnControls({
           {error && <small role="alert">{error}</small>}
         </div>
         {changed ? send && [true,false].map(success=><button key={String(success)} className="secondary-button"
-          disabled={busy||heldEvent(actors,round,step.id)} onClick={()=>settle(success)}>
+          disabled={busy||heldEvent(actors,round,step.id,areas)} onClick={()=>settle(success)}>
           {success?'Record Success':'Record Failure'}</button>) :
           (send||shared?.view.owned.includes(current.id)) && <button className="primary-button"
-            disabled={busy||heldEvent(actors,round,step.id)} onClick={()=>settle()}>Complete Move</button>}
+            disabled={busy||heldEvent(actors,round,step.id,areas)} onClick={()=>settle()}>Complete Move</button>}
       </div>}
       <CombatZones key={round+"/"+turn} {...{actors,turn,round,send,busy,areas}}/>
       <header className="page-heading">

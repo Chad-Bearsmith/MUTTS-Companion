@@ -5,6 +5,7 @@ import type { EntityPlay } from '../domain/play.ts'
 import { bareName, effectDisplayName } from '../domain/bound-name.ts'
 import { isEffectActive } from './skill-totals.ts'
 import { linked } from './skill-payment.ts'
+import { combatZones } from './combat-zones.ts'
 import { tagVariableValue } from './reference.ts'
 export interface TargetFacts {
   key: string
@@ -57,6 +58,19 @@ export function targeting(
     ? Infinity
     : count(area ? (explosive ? 'unique.explosive-n' : 'unique.multitarget-n') : 'unique.n-targets')
   const ranges = tags.filter((t) => t.id?.startsWith('range.'))
+  function inRange(self: boolean, zone?: number) {
+    const distance = self ? 0 : source.zone && zone ? Math.abs(source.zone - zone) : undefined
+    return !ranges.length || ranges.some(({ id }) =>
+      id === 'range.any' ||
+      (id === 'range.self' || id === 'range.self-only'
+        ? self
+        : distance === undefined || id === (distance ? 'range.distance-' + distance : 'range.same-zone')))
+  }
+  // Interacting with Environmental Zones · a source occupies every covered
+  // Combat Zone. Only its in-range positions can satisfy an area declaration.
+  const positions = new Map(rows.map(t => [
+    t.key, (t.coverage ?? (t.zone ? [t.zone] : [])).filter(z => inRange(t.key === source.key, z)),
+  ]))
   function reason(t: TargetFacts) {
     const self = source.key === t.key
     if(trigger && (!conditions(trigger.source,'restriction.if-source-x')||
@@ -65,19 +79,7 @@ export function targeting(
     if (tracked && area && !t.zone && !t.coverage?.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
-    const origin = source.zone
-    const positions = t.coverage ?? (t.zone ? [t.zone] : undefined)
-    const distances = self ? [0] : origin && positions ? positions.map(n => Math.abs(origin - n)) : undefined
-    if (
-      ranges.length &&
-      !ranges.some(
-        ({ id }) =>
-          id === 'range.any' ||
-          (id === 'range.self' || id === 'range.self-only'
-            ? self
-            : !distances || distances.some(distance => id === (distance ? 'range.distance-' + distance : 'range.same-zone'))),
-      )
-    )
+    if (t.coverage?.length ? !positions.get(t.key)?.length : !inRange(self, t.zone))
       return 'Out of Range'
     if (
       (deployment || has('restriction.if-target-defeated') || has('restriction.if-target-not-defeated')) &&
@@ -121,39 +123,81 @@ export function targeting(
   }
   const reasons = new Map(rows.map((t) => [t.key, reason(t)]))
   const eligible = rows.filter((t) => !reasons.get(t.key))
-  const zones = (ids: string[]) =>
-    new Set(eligible.flatMap((t) => (ids.includes(t.key) && t.zone ? [t.zone] : [])))
+  // Multiple Targets · at most five Combat Zones. Try every legal set so
+  // overlapping areas share a slot regardless of the order they were picked.
+  const sets: number[][] = [[]]
+  if (area) {
+    const zones = new Set(eligible.flatMap(t => positions.get(t.key)!))
+    for (const z of combatZones) {
+      if (zones.has(z)) sets.push(...sets.filter(set => set.length < limit).map(set => [...set, z]))
+    }
+    sets.sort((a, b) => a.length - b.length)
+  }
+  const covers = (set: number[], key: string) => positions.get(key)?.some(z => set.includes(z))
+  function fits(set: number[], ids: string[]) {
+    return ids.every(id => !positions.get(id)?.length || covers(set, id))
+  }
+  function occupants(set: number[]) {
+    return eligible.filter(t => (mandatory || t.key !== source.key) && covers(set, t.key)).map(t => t.key)
+  }
+  function completeSet(ids: string[]) {
+    return sets.find(set => fits(set, ids) && occupants(set).every(key => ids.includes(key)))
+  }
   function expand(ids: string[]) {
-    if (automatic) return eligible.map((t) => t.key)
-    if (!explosive) return ids
-    const selected = zones(ids)
-    return [
-      ...new Set([
-        ...ids,
-        ...eligible
-          .filter((t) => t.zone && selected.has(t.zone) && (mandatory || t.key !== source.key))
-          .map((t) => t.key),
-      ]),
-    ]
+    if (automatic) return eligible.map(t => t.key)
+    if (!explosive || completeSet(ids)) return ids
+    const matching = sets.filter(set => fits(set, ids))
+    if (!matching.length) return ids
+    // Native selections can identify an area without identifying a unique
+    // blast. Do not silently pick additional recipients in another Zone.
+    const smallest = matching.filter(set => set.length === matching[0].length)
+    const common = occupants(smallest[0]).filter(key => smallest.every(set => covers(set, key)))
+    return [...new Set([...ids, ...common])]
+  }
+  function blastChoices(ids: string[], key: string) {
+    if (!explosive || automatic || ids.includes(key) || reasons.get(key)) return []
+    const options = positions.get(key) ?? []
+    if (options.length < 2) return []
+    const current = completeSet(ids)
+    if (!current) return []
+    return options.flatMap(zone => {
+      const set = [...new Set([...current, zone])]
+      if (set.length > limit) return []
+      return [{ zone, targets: [...new Set([...ids, key, ...occupants(set)])] }]
+    })
   }
   function toggle(ids: string[], key: string) {
     if (automatic) return expand(ids)
-    const zone = eligible.find((t) => t.key === key)?.zone
     if (ids.includes(key)) {
-      const group = explosive && zone && (mandatory || key !== source.key)
-      return ids.filter((k) => k !== key && !(group && eligible.some((t) => t.key === k && t.zone === zone)))
+      if (explosive && (mandatory || key !== source.key)) {
+        const current = completeSet(ids)
+        if (current) {
+          const keep = current.filter(z => !covers([z], key))
+          return ids.filter(id => id !== key && (!positions.get(id)?.length || covers(keep, id)))
+        }
+      }
+      return ids.filter(id => id !== key)
     }
     return expand([...(limit === 1 && !area ? [] : ids), key])
+  }
+  function choices(ids: string[], key: string): { zone?: number; targets: string[] }[] {
+    const options = blastChoices(ids, key)
+    // A choice of position matters only when it changes the recipients.
+    if (options.some(o => o.targets.length !== options[0].targets.length ||
+        o.targets.some(id => !options[0].targets.includes(id)))) return options
+    return [{ targets: options[0]?.targets ?? toggle(ids, key) }]
   }
   function problem(ids: string[], required = false) {
     if (required && !ids.length) return 'Choose an eligible target.'
     if (ids.some(id=>!reasons.has(id))) return 'Target unavailable.'
     for (const key of ids) if (reasons.get(key)) return reasons.get(key)
-    if ((area ? zones(ids).size : ids.length) > limit) return area ? 'Too many Combat Zones.' : 'Too many targets.'
-    if (expand(ids).some((k) => !ids.includes(k))) return 'Include every eligible target.'
+    if (area && !sets.some(set => fits(set, ids))) return 'Too many Combat Zones.'
+    if (!area && ids.length > limit) return 'Too many targets.'
+    if (explosive && !automatic && !completeSet(ids)) return 'Include every eligible target.'
+    if (automatic && eligible.some(t => !ids.includes(t.key))) return 'Include every eligible target.'
     return ''
   }
-  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, problem, reasons }
+  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons }
 }
 
 // SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending
