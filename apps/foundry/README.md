@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Delayed effects and nested Tags in 0.15.234
+
+Pending Uses shows Ready or the remaining turns for numbered delays. After a caster leaves combat, resolve their due chat cards in order. The next combatant's Start of Turn waits for those cards and their immediate effects. A GM who reconnects can continue from the saved card.
+
+Nested Tags in the editor match their TXT equivalents. Leave N blank when referencing any number, or enter a number to require an exact match. For older rolls, a Reaction can use a unique matching condition result. If the saved results are ambiguous, the GM decides at the table.
+
 ## Effect results in 0.15.233
 
 Reactions with [If Success] or [If Failure] check the named effect even when it is Delayed or Cumulative. An unrelated successful hit no longer makes a failed Bane count as successful.

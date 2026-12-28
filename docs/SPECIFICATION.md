@@ -276,3 +276,9 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - A referenced Tag can leave N open inside Cumulative. TXT import, Reaction checks, Fortune and Misfortune respect that choice. Explicit values still have to match. Repeating the same modifier on one effect requires cost review under the [approved ruling](RULES_REVIEW.md).
 - Companion waits for the GM to finish due former combatants’ effects before refreshing the next combatant or recording their start-of-turn effects. The GM sees outstanding targets and selections separately from completed history.
 - Resolve in the turn prompt opens the only due use directly or lists just the uses due there. The sheet keeps all pending uses and shows which numbered delays are ready or how many turns remain.
+
+### Former Initiative positions and Tag bindings · Companion 208 and Foundry 0.15.234
+
+- **Tag Variables.** Compare bound nested Tags using the selected definition and completed child variables. A reference can leave N open through Cumulative and Delayed. The effect being scheduled still requires its own number. On older rolls, If Success and If Failure use the matching condition result per recipient when unique. Leave ambiguous results to the GM.
+- **Delayed N and Delayed N X.** Resolve crossed former positions in round order, then Initiative and tie order. Foundry keeps the current chat reference on Combat until the preceding application and its immediate follow-up finish. Start of Turn then records the incoming effects once. Numbered Pending Uses show readiness or turns left. Freeform delays keep their declared timing.
+- **Companion GM review.** Show the original Damage Tag, stored total, die adjustments, critical choice and degrees. Keep unavailable recipients separate from outstanding targets and completed history. Recheck the recipient IDs on confirmation without charging or applying the Skill again.
