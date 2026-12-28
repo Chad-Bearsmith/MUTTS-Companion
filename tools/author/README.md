@@ -6,6 +6,8 @@ Edits autosave to the private Durable Object. Other devices load the saved revis
 
 When the next repository edition changes only chapter formatting, opening the editor updates unedited chapter bodies in the private draft. Chapters you edited keep your complete text and formatting. Your chapter organization and catalog edits also carry forward. The editor checks the saved base against the repository before applying this update. When a published Tag changes only its contexts or functions, the editor also updates those individual fields if you left them unchanged. Your other edits to that Tag are retained. Other repository changes still require review.
 
+Publication converts curly apostrophes and quotation marks to straight single and double quotes in the chapters and catalog. The changelog preview uses the same wording so reviewed summaries survive publication. Private drafts retain the punctuation as typed or pasted.
+
 The Worker reads and publishes `packages/data/releases/srd.json` on main. Each reviewed commit includes the chapters and edited catalog definitions together. The Companion bundles the release for offline use on its next Pages build. Existing Charges drafts are carried into the private editor on first use.
 
 Install the workspace dependencies with `npm ci` at the repository root. From this directory, use Node 24 and `npm ci`, then `npm exec -- wrangler deploy --dry-run` to build. Deploy to the existing mutts-author Worker with its DRAFTS binding and ChargesDraft class to retain drafts, owner sessions and GitHub App registration. GitHub credentials stay in the Worker. The manifest supports Add to Home Screen on mobile.
