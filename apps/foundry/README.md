@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Reactions, effects and movement in 0.15.231
+
+[On X] recognizes the Bane or Boon inside [Cumulative X] and [Delayed N X]. Fortune and Misfortune retain their specified target even if a Skill shares the Tag name. Finish a paid Move before dragging the token out of its current Zone. Repositioning within that Zone remains available.
+
 ## Universal Skills in 0.15.230
 
 In Build, Health and Stamina end with their BP controls. Independent Health keeps **Base Total** because its Skill costs affect the result. The sheet header still shows adjusted totals and the Base breakdown.
