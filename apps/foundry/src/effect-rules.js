@@ -1,8 +1,8 @@
 // Banes & Boons, Movement, and Skill Tags. These functions calculate proposals only.
 import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { specifiedTarget } from '@mutts/core/library/automatic-play'
-import { conditionId, groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
+import { specifiedTarget, specifiesTarget } from '@mutts/core/library/automatic-play'
+import { conditionId, isEffectActive } from '@mutts/core/library/skill-totals'
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { catalog, reference } from './exchange.ts'
 
@@ -55,7 +55,7 @@ export function conditionProposal(tag){
   if(!c)return
   const variable=bareName(tagVariableValue(tag,z?'Z':'X'))
   const label=tagDisplayName(tag)
-  const bound=variable && ['condition.boon.boost-x','condition.bane.hinder-x'].includes(c.id)
+  const bound=variable && specifiesTarget(def.id)
   return {action:c.id,...(z && variable && {conditionName:variable}),...(bound && {bindingDefinition:def.id,boundTarget:specifiedTarget(reference,tag,def.id,variable)}),label:c.kind+' · '+(z&&variable?variable:label),tagName:label,...(variable&&{variable}),...(def.id==='bane.control'&&{controller:true})}
 }
 export function fortuneGroups(groups,profile){
@@ -81,10 +81,4 @@ export function numberTag(tags,id){
 }
 
 // With ordinary sources, effective Magnitude is highest + other active sources.
-// A new temporary source competes with the combined stackable Static sources as one group.
-export function cumulativeSource(active,incoming,reusing){
-  if(!active.length)return incoming
-  const total=groupMagnitude(active)+incoming
-  const others=active.length-(reusing?1:0)
-  return Math.max(1,total-others)
-}
+export { cumulativeSource } from '@mutts/core/library/skill-totals'

@@ -89,10 +89,16 @@ export function resolveSkillTarget(binding: string, targets: readonly SkillTarge
   return matches.length === 1 ? matches[0].id : undefined
 }
 
-// Boost and Hinder specify X when the Skill is built. Keep its identity on the roll.
+// SRD · Boost, Hinder, Fortune and Misfortune specify X at build time.
+// Restrict this to typed Skill Tags. Legacy conditions and Flaws may instead name a Skill.
+export function specifiesTarget(id?:string) {
+  return /^(boon\.(boost|fortune)|bane\.(hinder|misfortune))-x-(function|universal-or-category|damage-bane-boon)$/.test(id??'')
+}
+
 export function specifiedTarget(reference:ReferencePack,tag:ManualTag,definitionId:string,variable:string){
   if(tag.nestedTag?.reference){
-    if(findLinkedTag(reference,tag.nestedTag)?.id==='function.universal')return 'function:Universal'
+    const nested=findLinkedTag(reference,tag.nestedTag)
+    if(nested?.category==='Function')return resolveSkillTarget(nested.label,skillTargets([]),definitionId)
     return effectTagTarget(tag.nestedTag)
   }
   const universal=resolveSkillTarget(variable,skillTargets([]),definitionId)
@@ -218,7 +224,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const tagId = coreId(pack, tag)
       const bindingDefinition = tagId?.endsWith('.cumulative-x') ? definition?.id : tagId
       const target = variable && conditionTargetKind(definition?.id)
-        ? resolveSkillTarget(variable, targets, bindingDefinition) : undefined
+        ? tagId && specifiesTarget(tagId) ? specifiedTarget(pack,tag,tagId,variable)
+          : resolveSkillTarget(variable, targets, bindingDefinition) : undefined
       const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
       effects.push({
         id, automatic: true, name, source: owner.name, kind, baseline: noReset ? Math.min(baseline, old.baseline ?? baseline, old.current) : baseline, static: true,

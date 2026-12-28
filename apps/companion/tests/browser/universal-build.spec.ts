@@ -10,6 +10,7 @@ test('Universal BP steppers align right without a duplicate total and allow blan
   await page.setViewportSize({width:360,height:800})
   for(const name of ['Health','Stamina']){
     const row=page.getByRole('group',{name,exact:true})
+    await expect(row.getByRole('checkbox',{name:'Mark '+name+' for Improvement in Build',exact:true})).toHaveCount(1)
     const bp=row.getByLabel('Build Points',{exact:true})
     const plus=row.getByRole('button',{name:'Increase Build Points'})
     const minus=row.getByRole('button',{name:'Decrease Build Points'})

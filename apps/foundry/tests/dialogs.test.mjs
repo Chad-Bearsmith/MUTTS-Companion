@@ -6,14 +6,19 @@ import {packLockKey} from '@mutts/core/domain/sheet'
 import {skillWarnings} from '@mutts/core/library/build-warnings'
 import {catalog,reference} from '../src/exchange.ts'
 import {effectTagTarget,modifiedTotal} from '@mutts/core/library/skill-totals'
-import {conditionProposal} from '../src/effect-rules.js'
+import {rollProfile} from '../src/chat-card.js'
+import {conditionProposal,fortuneGroups} from '../src/effect-rules.js'
 import {effectOperations} from '../src/cleanup.js'
 import {completeCleanup} from '../src/progression.js'
 import {definitions,tagInstance} from '../src/tag-editor.js'
 
 const tag=id=>tagInstance(definitions.find(option=>option.def.id===id))
-test('Boost X and Hinder X carry their specified Skill, Function or Damage Tag into resolution',()=>{
+test('Boost, Hinder, Fortune and Misfortune carry their specified Skill, Function or Damage Tag into resolution',()=>{
   for(const [id,x,target] of [
+    ['boon.fortune-x-damage-bane-boon','Fire',effectTagTarget(tag('damage.fire'))],
+    ['bane.misfortune-x-damage-bane-boon','Fire',effectTagTarget(tag('damage.fire'))],
+    ['boon.fortune-x-function','Action','function:Action'],
+    ['bane.misfortune-x-universal-or-category','Health','skill:health'],
     ['boon.boost-x-universal-or-category','Health','skill:health'],
     ['boon.boost-x-universal-or-category','Stamina','skill:stamina'],
     ['bane.hinder-x-function','Reaction','function:Reaction'],
@@ -91,5 +96,19 @@ test('SRD 34 · Passive sources can modify rolls, but Passive and Independent ar
       assert.equal(Boolean(resolveSkillTarget(x,targets,id)),allowed)
       assert.equal(entry.variables[0].value,x)
     }
+  }
+})
+
+test('Fortune and Misfortune X · Fire identifies Damage across a saved proposal and a namesake Skill',()=>{
+  for(const id of ['boon.fortune','bane.misfortune']){
+    const built=tag(id+'-x-damage-bane-boon')
+    built.variables[0].value='Fire'
+    const proposal=JSON.parse(JSON.stringify(conditionProposal(built)))
+    const group={value:2,first:{kind:built.category,target:proposal.boundTarget,variable:proposal.variable,
+      catalog:{packId:catalog.id,rulesRevision:catalog.rulesRevision,contentVersion:catalog.contentVersion,definitionId:proposal.action}}}
+    const matches=(name,damage)=>fortuneGroups([group],rollProfile({id:name,name,function:'Action',
+      tags:[tag('effect.attack'),tag(damage)]},emptyPlay().root,'character')).length
+    assert.equal(matches('Fire','damage.slashing'),0)
+    assert.equal(matches('Cut','damage.fire'),1)
   }
 })

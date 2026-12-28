@@ -227,7 +227,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     return skillTargets(availableSkills(actorBackup(doc.actor??doc).characters[0].sheet.skills,entry),entry)
   }
   function definedTarget(doc){
-    if(!proposal?.variable || !/(?:boost|hinder)-x$/.test(proposal.action))return
+    if(!proposal?.variable || !(proposal.bindingDefinition || /(?:boost|hinder)-x$/.test(proposal.action)))return
     if(proposal.boundTarget && !proposal.boundTarget.endsWith('/function.universal'))return proposal.boundTarget
     return resolveSkillTarget(proposal.variable,targets(doc),proposal.bindingDefinition??proposal.action)
   }
@@ -240,7 +240,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
     const effects=type && doc?.testUserPermission(globalThis.game.user,'OBSERVER')?currentScope(doc).state.effects:[]
     readBinding=conditionBinding(bindingPanel,type,targetsForDoc,effects,{
       target:controller?.uuid??fixedTarget,variable:controller?.name??proposal?.variable,
-      needsTarget:type?.id==='condition.bane.controlled-by-x' && !controller || type && /(?:boost|hinder)-x$/.test(type.id) && !fixedTarget
+      needsTarget:type?.id==='condition.bane.controlled-by-x' && !controller || type && (proposal?.bindingDefinition || /(?:boost|hinder)-x$/.test(type.id)) && !fixedTarget
     })
     details.hidden=!type
     amount.parentElement.hidden=awaiting || actionId()==='recover'

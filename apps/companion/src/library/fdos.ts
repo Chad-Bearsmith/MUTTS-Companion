@@ -1,3 +1,5 @@
+import {projected} from './environment.ts'
+import {conditionKey} from './condition-groups.ts'
 import {incomingFlaws} from './flaw-events.ts'
 import { orderedTags } from '@mutts/core/domain/tag-display'
 import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
@@ -9,6 +11,7 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import {
   applyIncomingModifiers,
+  cumulativeSource,
   conditionId,
   effectiveThresholds,
   groupMagnitude,
@@ -44,6 +47,7 @@ export interface Recipient {
   owner?: IndependentSkill
 }
 export interface ResolutionInput {
+  legacyResult?:'Success'|'Failure'
   linked?:{support:number;opposing:number}
   opposing?:number;support?:number; destination?:number; from?:number
   target: string
@@ -149,7 +153,7 @@ function calculate(locked: boolean, effect: Output, input: number, state: Entity
   }
   return { effect, modifiers, fdos, value, failed, magnitudeLines }
 }
-function applyOutcomes(state: EntityPlay, rows: Pick<ReturnType<typeof calculate>,'effect'|'failed'|'value'>[], limit: number | null) {
+function applyOutcomes(state: EntityPlay, rows: Pick<ReturnType<typeof calculate>,'effect'|'failed'|'value'>[], limit: number | null, cumulative:readonly string[]=[]) {
   let {damage, defeated} = state
   const effects = [...state.effects]
   for (const { effect, value, failed } of rows) {
@@ -163,24 +167,21 @@ function applyOutcomes(state: EntityPlay, rows: Pick<ReturnType<typeof calculate
       damage = Math.min(limit ?? Number.MAX_SAFE_INTEGER, damage + value)
       continue
     }
-    const duplicate = effects.findIndex(
-      (e) =>
-        !e.static &&
-        e.kind === effect.kind &&
-        norm(effectDisplayName(e)) === norm(effectDisplayName(effect)) &&
-        e.target === effect.target &&
-        e.source === effect.source,
-    )
+    const key=conditionKey(effect)
+    const adding=cumulative.includes(effect.id)
+    const duplicate=effects.findIndex(e=>!e.static && !projected(e) && e.source===effect.source &&
+      conditionKey(e)===key && (!adding || isEffectActive(e)))
+    const amount=adding ? cumulativeSource(effects.filter(e=>isEffectActive(e)&&conditionKey(e)===key),value,duplicate>=0) : value
     if (duplicate < 0)
       effects.push({
         ...effect,
         id: crypto.randomUUID(),
-        current: value,
-        ...(effect.automation?.basis === 'starting' && { startingMagnitude: value }),
+        current: amount,
+        ...(effect.automation?.basis === 'starting' && { startingMagnitude: amount }),
       })
     else {
       const prior = effects[duplicate],
-        current = value > prior.current ? value : prior.current + 1
+        current = adding || amount > prior.current ? amount : prior.current + 1
       effects[duplicate] = {
         ...prior,
         current,
@@ -255,6 +256,15 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
   return { from,allowance,final,destinations,state, cap: damageLimit(recipient, state), results }
 }
 
+// Old receipts may have a paid roll and a recipient but no saved output.
+// Never reconstruct a missing effect from the current (editable) Skill.
+export function missingOutput(use: PaidSkillUse) {
+  const c=use.combat
+  return !!(use.roll && !use.result && !use.table && !use.removal && c?.remaining.length &&
+    !c.delay && !c.delays?.length && !c.scheduled?.length && !c.damage && !c.recovery &&
+    !c.movement && !use.options.length && !linkKind(use.eventTags))
+}
+
 export function resolveUse(
   use: PaidSkillUse,
   recipient: Recipient | undefined,
@@ -264,7 +274,9 @@ export function resolveUse(
 ) {
   const combat = use.combat
   if (use.result || combat?.delay || !combat?.remaining.includes(input.target)) throw new Error('This target is no longer pending.')
-  const { mode } = input
+  const { mode,legacyResult } = input
+  if(legacyResult!==undefined && (mode!=='apply' || !missingOutput(use) || !['Success','Failure'].includes(legacyResult)))
+    throw new Error('Review the saved Skill output.')
   // Keep the primary final value for single-output consumers. Freeze the
   // individual results in the receipt before any recipient state changes.
   const scheduled=[...combat.scheduled??[]]
@@ -301,7 +313,12 @@ export function resolveUse(
           (!r.failed && r.value>0 ? manualDelay(r.effect.id) : ''),
       )
       .join(', ')
-    if (!summary && !combat.movement) summary=(linkKind(use.eventTags)==='support'?'Support':'Opposition')+' · '+link+' FDoS'
+    if(missingOutput(use)){
+      if(!legacyResult)throw new Error('Record the original result.')
+      const failed=legacyResult==='Failure'
+      summary='Manual result · '+legacyResult+' · '+link+' FDoS'
+      outcome={effects:[{keys:[],failed}],success:!failed,failure:failed}
+    }else if (!summary && !combat.movement) summary=(linkKind(use.eventTags)==='support'?'Support':'Opposition')+' · '+link+' FDoS'
     const immediate=rows.filter(({effect,value})=>{
       const delay=combat.delays?.find(d=>d.id===effect.id)
       if(!delay||effect.kind==='Damage'||effect.kind==='Recover')return true
@@ -325,7 +342,7 @@ export function resolveUse(
         for (const {effect} of incoming) {
           if (effect.kind!=='Recover') state=incomingFlaws(recipient.sheet.sheet!,state,recipient.owner?.id,effect)
         }
-        return applyOutcomes(state, immediate, cap)
+        return applyOutcomes(state, immediate, cap,combat.cumulative)
       })
     }
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')

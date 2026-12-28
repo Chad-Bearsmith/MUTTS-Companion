@@ -97,6 +97,14 @@ export function groupMagnitude(group: readonly Effect[]) {
   return Math.max(normal, combined)
 }
 
+// SRD · Cumulative X. Only adjust the temporary source, leaving Static
+// baselines intact. Each other active source already contributes one.
+export function cumulativeSource(active: readonly Effect[], incoming:number, reusing:boolean) {
+  const total=groupMagnitude(active)+incoming
+  if(!Number.isSafeInteger(total))throw new Error('Magnitude out of range.')
+  return total-active.length+Number(reusing)
+}
+
 export function conditionId(effect: Effect, catalogKey: string) {
   return effect.catalog && packLockKey(effect.catalog) === catalogKey ? effect.catalog.definitionId : undefined
 }

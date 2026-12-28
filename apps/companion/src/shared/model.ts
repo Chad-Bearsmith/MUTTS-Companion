@@ -464,7 +464,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       let prepared
       if(cmd.type==='release-delay'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
-        check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise),'Review the declared timing.')
+        check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id),'Review the declared timing.')
         if(paid.combat.delay.deferred){
           const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
@@ -477,7 +477,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       }
       if(cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
-        check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise)),'No pending delay.')
+        check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'No pending delay.')
         if(paid.removal.delay.deferred){
           const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')

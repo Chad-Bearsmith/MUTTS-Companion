@@ -581,7 +581,8 @@ export function PlayCounters({ trackers, edit, compact = false, readOnly }: { re
   ))
 }
 
-export function ImprovementMark({ skill, state, edit, blocked = false }: {
+export function ImprovementMark({ skill, state, edit, blocked = false, buildRow = false }: {
+  buildRow?: boolean
   skill: SkillChoice & { function?: string }
   state: EntityPlay
   edit: EditEntity
@@ -593,7 +594,7 @@ export function ImprovementMark({ skill, state, edit, blocked = false }: {
   const label = blocked ? `${skill.name} has No Improvement` : status === 'resolved'
     ? `Improvement resolved for ${skill.name}` : `Mark ${skill.name} for Improvement`
   return (
-    <Check label={label} checked={status != null} disabled={blocked || status === 'resolved'}
+    <Check label={buildRow ? label+' in Build' : label} checked={status != null} disabled={blocked || status === 'resolved'}
       onChange={(marked) => edit((current) => {
         if (universal) return { ...current, improvement: markUniversals(current.improvement, marked) }
         const improvement = current.improvement.filter(({ skillId }) => skillId !== skill.id)

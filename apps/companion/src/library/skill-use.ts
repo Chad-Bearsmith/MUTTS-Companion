@@ -1,5 +1,5 @@
 import {finishFlaws} from './flaw-events.ts'
-import {eventTags} from '@mutts/core/library/reactions'
+import {eventTags,linkKind} from '@mutts/core/library/reactions'
 import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import {isId} from '@mutts/core/domain/sheet-validation'
@@ -7,7 +7,7 @@ import {removalReceipt} from './removal.ts'
 import type { CharacterSheet,IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
-import { sourceCondition,specifiedTarget } from '@mutts/core/library/automatic-play'
+import { sourceCondition,specifiedTarget,specifiesTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import {tagVariableValue} from '@mutts/core/library/reference'
 import {bareName} from '@mutts/core/domain/bound-name'
@@ -59,6 +59,11 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
     const exact = matches.length === 1 ? matches[0] : undefined
     const kind = exact?.kind ?? tag.category
     if (kind !== 'Boon' && kind !== 'Bane') continue
+    if(id?.endsWith('.cumulative-x') && tag.nestedTag){
+      const [bound]=skillEffectOptions({...skill,tags:[tag.nestedTag]})
+      if(bound?.kind===kind)options.push({...bound,id:tag.id})
+      continue
+    }
     if (id?.endsWith('.delayed-n-x')){
       if(!delays)continue
       const turns=Number(tagVariableValue(tag,'N'))
@@ -72,7 +77,7 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
     }
     const { name, definition, variable } = exact ? { name: exact.label, definition: exact, variable: undefined }
       : sourceCondition(tag, kind, coreReference, coreConditions)
-    const target=variable&&id&&['condition.boon.boost-x','condition.bane.hinder-x'].includes(definition?.id??'')?specifiedTarget(coreReference,tag,id,variable):undefined
+    const target=variable&&id&&specifiesTarget(id)?specifiedTarget(coreReference,tag,id,variable):undefined
     options.push({...(target&&{target}), id: tag.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
       ...(variable && { variable }), ...(definition && { catalog: { ...conditionPin, definitionId: definition.id },
         ...(definition.automation && { automation: definition.automation }) }) })
@@ -99,7 +104,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const delays:NonNullable<CombatDeclaration['delays']>=[]
   const options = skillEffectOptions(skill,combat?delays:undefined)
-  if(combat&&delays.length)combat={...combat,delays}
+  if(combat){
+    const cumulative=linked(skill).filter(({id})=>id?.endsWith('.cumulative-x')).map(({tag})=>tag.id)
+    combat={...combat,...(delays.length&&{delays}),...(cumulative.length&&{cumulative})}
+  }
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
   if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
@@ -120,7 +128,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   let use: PaidSkillUse = { id: skill.id,
     ...(triggerId && {triggerId}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
-    ...((round && useId || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
+    ...((round && useId || combat && linkKind(keys) || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,

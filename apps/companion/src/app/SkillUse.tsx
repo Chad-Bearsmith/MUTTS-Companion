@@ -177,7 +177,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
 
   const turnActor=character as Character&{surprise?:boolean;current?:boolean}
   const deploying=round===1 && !!(shared ? shared.view.turn : inTracker && turnActor.current!==undefined)
-  const waitingForTurn=!!pending&&!!(shared?shared.view.turn:turnActor.current!==undefined)&&waitingForDelay(pending,round,turnActor.surprise)
+  const casterTurn=shared ? shared.view.turn===character.id : turnActor.current===true
+  const waitingForTurn=!!pending&&!!(shared?shared.view.turn:inTracker&&turnActor.current!==undefined)&&
+    waitingForDelay(pending,round,turnActor.surprise,casterTurn)
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
@@ -422,7 +424,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const delayInfo=pending?.combat?.delay
   const [deferredTargets,selectDeferred]=useState<string[]>([])
   function release(){
-    if(!pending||!delayInfo)return
+    if(!pending||!delayInfo||waitingForTurn)return
     const targets=range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
     void commit(async()=>{
       const issue=delayInfo.deferred&&rules.problem(targets,tracked)

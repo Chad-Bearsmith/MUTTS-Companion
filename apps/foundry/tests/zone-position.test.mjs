@@ -60,3 +60,21 @@ test('Mapped ground · exit, move outside and re-enter without spending AP or re
   token.x=200
   assert.equal(zoneOf(token),3)
 })
+
+test('Movement · a paid Move blocks leaving the declared Zone until resolution',async t=>{
+  const {handleDrag}=await import('../src/zone-controls.js')
+  const {token}=board()
+  token.uuid='Token.test'
+  token.actor={isOwner:true,type:'character'}
+  const prior=globalThis.game
+  t.after(()=>{globalThis.game=prior})
+  const movement={pending:true,paid:true,from:1,to:2,token:token.uuid,eventScope:'battle/3'}
+  globalThis.game={combat:{id:'battle',started:true,round:3},messages:[{flags:{mutts:{movement}}}]}
+  assert.equal(handleDrag(token,{x:20,y:0}),undefined)
+  assert.equal(handleDrag(token,{x:300,y:0}),false)
+  assert.equal(handleDrag(token,{x:200,y:0}),false)
+  movement.pending=false
+  assert.equal(handleDrag(token,{x:300,y:0}),undefined)
+  token.x=300
+  assert.equal(handleDrag(token,{x:200,y:0}),undefined)
+})

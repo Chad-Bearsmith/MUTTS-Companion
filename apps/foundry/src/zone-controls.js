@@ -66,7 +66,7 @@ function signature(p) {
 // SRD 42 · Movement and Reaction Skills. The first transaction pays for
 // one step. The second consumes its receipt, even if another client resumes.
 export function pendingStep(t) {
-  return Array.from(globalThis.game.messages ?? []).find(message=>{
+  return Array.from(globalThis.game?.messages ?? []).find(message=>{
     const m=message.flags?.mutts?.movement
     return m?.pending && !m.effect && m.token===t.uuid && m.eventScope===eventScope()
   })
@@ -280,11 +280,12 @@ export function handleDrag(t, point, options) {
   const matches = at(t, point),
     from = zoneOf(t)
   if (matches.length === 1 && matches[0] === from) return
+  const active=pendingStep(t)
+  if(active){void openCardPrompt(active);return false}
+  if(declaring.has(t.uuid))return false
   // Gaps are ordinary scene space. A single match on re-entry sets the
   // position without a Move, AP debit or Reaction. Overlaps still need a choice.
   if (!matches.length || (!from && matches.length===1)) return
-  const active=pendingStep(t)
-  if(active){void openCardPrompt(active);return false}
   if (!globalThis.game.user.isGM && !tokenDoc(t).isOwner) return false
   const possible = matches
   movePrompt(t, possible.length === 1 ? possible[0] : undefined, { x: point.x, y: point.y }, possible)

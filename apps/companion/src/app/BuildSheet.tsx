@@ -581,7 +581,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
       ? skillBase(independent, skillCost(coreReference, independent), sheet, 'display').total
       : null
     return <div className="build-universal-row" role="group" aria-label={label}>
-      {!enemy && !libraryEntry && <ImprovementMark skill={independent ?? {id:kind,name:label}}
+      {!enemy && !libraryEntry && <ImprovementMark buildRow skill={independent ?? {id:kind,name:label}}
         state={draftPlay?.root ?? emptyPlay().root}
         edit={change=>setDraftPlay(p=>editEntity(p??emptyPlay(),undefined,change))}
         blocked={independent?.tags.some(t=>findLinkedTag(coreReference,t)?.id.endsWith('.no-improvement'))} />}

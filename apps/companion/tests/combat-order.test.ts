@@ -988,3 +988,43 @@ test('SRD 42 · Interpose redirects a Zone-only Remove and Move to the guard onc
   assert.equal(use().result?.title,'Resolved')
   assert.equal(zone.effects[0].current,20)
 })
+
+for(const remove of [false,true]){
+  test('Delayed N · '+(remove?'Remove':'Recover')+' waits for the caster even after the round changes',()=>{
+    const a=participant('Caster'), b=participant('First'), room=encounter(b,a)
+    const skill={id:crypto.randomUUID(),name:'Echo',function:'Action' as const,total:50,description:'',buildPoints:50,
+      tags:[tag(remove?'effect.remove-bane':'effect.recover'),tag('restriction.delayed-n',{N:'1'}),tag('range.any')]}
+    a.sheet.skills=[skill]
+    const start=order(room,'start')
+    for(const row of start.entries)row.initiative=row.id===b.id?70:30
+    applyCommand(room,'gm',start)
+    const advance=()=>applyCommand(room,'gm',{type:'advance'})
+    deploy(room)
+    advance()
+    deploy(room)
+    advance()
+    const begin=(actor:Participant)=>{
+      assert.equal(room.turn,actor.id)
+      for(const r of startTasks(actor).rolls)applyCommand(room,'gm',{type:'turn-task',id:actor.id,revision:actor.revision,
+        round:room.round,action:'complete',key:r.key,entry:{raw:42,mode:'Ordinary'}})
+    }
+    begin(b)
+    advance()
+    begin(a)
+    a.play.root.ap=4
+    const use={id:a.id,skill:skill.id,useId:crypto.randomUUID()}
+    applyCommand(room,'gm',{type:'combat-pay',...use,targets:remove?[]:[a.id],payment:'ap',pool:'parent',stunt:fresh(),
+      timing:{when:'after',deferred:remove},assistedRemove:true,entry:{raw:35,mode:'Ordinary'},damageId:'',picks:[]})
+    advance()
+    assert.equal(room.round,4)
+    begin(b)
+    const release=()=>applyCommand(room,'gm',{type:remove?'release-removal':'release-delay',...use,targets:[a.id],picks:[]})
+    assert.throws(release,/timing|pending delay/)
+    advance()
+    assert.equal(room.turn,a.id)
+    const ap=a.play.root.ap
+    release()
+    assert.equal(a.play.root.ap,ap)
+    assert.equal(a.play.root.skillUses![0].eventRound,4)
+  })
+}

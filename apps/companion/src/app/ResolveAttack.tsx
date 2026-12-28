@@ -6,7 +6,7 @@ import { ReactionBreakdown, RecipientAdjustments, adjustedDos, valueFor } from '
 import { useState } from 'react'
 
 import type { PaidSkillUse } from '@mutts/core/domain/play'
-import { previewUse, outputName, manualDelayNote } from '../library/fdos'
+import { previewUse, missingOutput, outputName, manualDelayNote } from '../library/fdos'
 import type { Recipient, ResolutionInput } from '../library/fdos'
 const signed = (n: number) => (n < 0 ? '−' + Math.abs(n) : '+' + n)
 export function ResolveAttack({
@@ -114,6 +114,15 @@ export function ResolveAttack({
           )}
           <ReactionBreakdown {...linked}/>
           {manual&&<RecipientAdjustments {...shared} only={multi ? key : undefined} />}
+          {missingOutput(paid)&&<div className="fdos-outcome">
+            <strong>{adjusted(key)} FDoS</strong>
+            <p>This older roll has no saved effect details. Handle the effect manually and record the result. No additional cost will be paid.</p>
+            <div className="condition-actions">
+              {(['Success','Failure'] as const).map(legacyResult=><button key={legacyResult} type="button"
+                className="secondary-button" disabled={busy||!entered}
+                onClick={()=>onApply({...input,legacyResult})}>Record {legacyResult}</button>)}
+            </div>
+          </div>}
           {kind&&!results.length&&!use.movement&&<div className="zo-line">
             <b>{adjusted(key)} FDoS</b>
             <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind==='support'?'Support':'Opposition'}</button>

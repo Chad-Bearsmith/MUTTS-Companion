@@ -68,6 +68,7 @@ export interface RollReceipt {
 
 export interface CombatDeclaration {
   movement?: true
+  cumulative?:string[]
   delays?:{id:string;turns:number}[]
   scheduled?:{id:string;target:string;name:string;round:number;effect:Effect}[]
   delay?:{when:string;deferred:boolean;limit:number}

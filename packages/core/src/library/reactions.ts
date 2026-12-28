@@ -2,6 +2,7 @@
 // rolled Skill, even when several of its Tags or targets match.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import type { Skill } from '../domain/sheet.ts'
+import { referencedTags } from './skill-totals.ts'
 import { linked } from './skill-payment.ts'
 import { tagVariableValue } from './reference.ts'
 import type { Trigger } from './targeting.ts'
@@ -12,7 +13,7 @@ const binding = (tag: Skill['tags'][number]) => norm(String(tagVariableValue(tag
 // Store only trigger facts from the effective declaration, never the whole sheet.
 export function eventTags(skill: Skill, damage?: string) {
   const keys = new Set<string>([skill.function === 'Action' ? 'action' : skill.function === 'Reaction' ? 'reaction' : 'other'])
-  for (const {id, tag} of linked(skill)) {
+  for (const {id, tag} of linked({...skill,tags:referencedTags(skill.tags)})) {
     const name = norm(tagDisplayName(tag))
     if (tag.category === 'Damage' && damage && name !== norm(damage)) continue
     if (id?.startsWith('effect.') || id?.startsWith('opposition.')) {

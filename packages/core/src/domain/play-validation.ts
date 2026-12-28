@@ -65,8 +65,9 @@ function isImprovement(value: unknown): value is Improvement {
 }
 
 function isCombatDeclaration(value: unknown): value is NonNullable<PaidSkillUse['combat']> {
-  return isObject(value) && containsOnly(value, ['movement','delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
+  return isObject(value) && containsOnly(value, ['movement','cumulative','delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
     (value.movement===undefined||value.movement===true)&&
+    (value.cumulative===undefined || Array.isArray(value.cumulative)&&value.cumulative.every(isId))&&
     (value.delays===undefined||isList(value.delays, (d):d is {id:string}=>hasShape(d,['id','turns'])&&isId(d.id)&&typeof d.turns==='number'&&Number.isSafeInteger(d.turns)&&d.turns>0))&&
     (value.scheduled===undefined||isList(value.scheduled, (d):d is {id:string}=>hasShape(d,['id','round','effect','target','name'])&&isId(d.id)&&isNamed(d.target)&&isNamed(d.name)&&isEffect(d.effect)&&typeof d.round==='number'&&Number.isSafeInteger(d.round)&&d.round>0))&&
     (value.delay===undefined||(hasShape(value.delay,['when','deferred','limit'])&&isNamed(value.delay.when)&&

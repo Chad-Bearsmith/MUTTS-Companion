@@ -251,3 +251,12 @@ In **Effects**, choose the intended Skill or Tag for an ambiguous legacy Fortune
 ### Universal Skills · Companion 204 and Foundry 0.15.230
 
 In Build, right-align the BP steppers for standard Health and Stamina and omit **Base Total** on those rows. Keep **Base Total** beside Independent Health because the Skill's costs affect its base. Leave the header breakdown and all calculations unchanged.
+
+### Paid Skills and Reactions · Companion 205 and Foundry 0.15.231
+
+- **Reaction Skills and Trigger Tags.** Match [On X] against the underlying Bane or Boon in [Cumulative X] and [Delayed N X] at Skill resolution. Keep one event per Skill. Applying a scheduled effect later or entering or leaving an Environmental Zone does not generate another trigger.
+- **Banes and Boons.** Companion saves the Cumulative output IDs with the payment. Both apps add the incoming Magnitude to the effective group without altering Static sources. New Fortune and Misfortune effects keep the specified Function, Universal Skill or Tag binding even when a recipient has a Skill of the same name. Legacy ambiguous effects still require a choice.
+- **Delay and Delayed N.** In tracked Companion combat a mandatory delayed Skill waits for its caster's turn in the due round. The same check covers delayed Remove selections. Outside tracked combat players continue to manage timing.
+- **Standalone Skill resolution.** Companion records the paid Support, Defend or Oppose output so it can be resolved on the selected recipient. When an older paid roll has a pending recipient and no recoverable outputs, players resolve it manually and record success or failure once. This keeps the original payment, roll and recipients intact.
+- **Movement.** Foundry allows repositioning within the current Zone during a paid Move. Resolve the Move before dragging into another Zone or onto unassigned ground. Normal free placement on unassigned ground resumes immediately afterward.
+- Companion distinguishes the Universal Skill improvement checks in Build from the synchronized header checks by their accessible names.

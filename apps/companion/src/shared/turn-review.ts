@@ -120,11 +120,13 @@ export function pendingDeployment(s: SkillRow) {
 export function outstanding(room: Order) {
   return room.actors.some((a) => skillsFor(a).some(pendingDeployment))
 }
-export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkillUse, round?: number, surprise = false) {
+export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkillUse, round?: number, surprise = false, casterTurn = true) {
   const turns = (use.dueWhen ?? use.removal?.delay?.when ?? use.combat?.delay?.when)?.match(
     /^start of your turn after (\d+) turn/i,
   )
-  return !!(turns && round && use.round && round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1]))
+  // SRD · Delayed N. Round rollover may precede this caster's turn.
+  if(!turns || !round || !use.round)return false
+  return !casterTurn || round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1])
 }
 export function due(a: OrderActor, round: number, when: 'start' | 'end', last = false) {
   return skillsFor(a).filter((s) =>
