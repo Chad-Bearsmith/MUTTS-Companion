@@ -106,7 +106,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       const state = await (await get('/api/book', session)).json();
       state.draft.chapters[0].body += '\n\nPrivate test paragraph.';
       state.draft.chapters.find(c => c.id === 'fixture-threshold').body = 'Defeat Threshold = Health Skill Total ×2';
-      state.draft.conditions['condition.boon.fixture'] = { id:'condition.boon.fixture',kind:'Boon',label:'Fixture',ruleText:'Private test condition.' };
+      state.draft.conditions['condition.boon.fixture'] = { id:'condition.boon.fixture',kind:'Boon',label:'Fixture',ruleText:'“Don’t” and ‘can’t’.' };
       assert.equal((await post('/api/book', 'PUT', state, 'https://example.org')).status, 403);
       state.draft.tags['effect.recover'] = null;
       state.draft.conditions['condition.boon.regenerate'] = null;
@@ -133,7 +133,7 @@ test('private drafts use optimistic concurrency and publish the reviewed SRD and
       assert.equal(book.tags['effect.recover'],null);
       assert.equal(book.conditions['condition.boon.regenerate'],null);
       assert.equal(book.chapters[0].body, state.draft.chapters[0].body);
-      assert.ok(book.conditions['condition.boon.fixture']);
+      assert.equal(book.conditions['condition.boon.fixture'].ruleText, `"Don't" and 'can't'.`);
       const before = await (await get('/api/book', session)).json();
       const [touched, untouched, removed] = before.draft.chapters.filter(c => c.parent !== null).slice(0, 3);
       const ownText = touched.body += '\n\nAn unpublished owner sentence.';

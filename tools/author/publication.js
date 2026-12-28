@@ -1,4 +1,4 @@
-import { draftChanges, noteKey, reviewChange } from './change-notes.js';
+import { draftChanges, noteKey, reviewChange, straight } from './change-notes.js';
 import { github, repository } from './github.js';
 import { baselineTagFiles } from '../../packages/data/index.ts';
 import baseConditions from '../../packages/data/conditions/reference.json';
@@ -141,10 +141,23 @@ export function mergeEditorialBodies(draft, previous, updated) {
   }
   return { draft: next, kept };
 }
+// Apply typography to prose at publication. Leave private drafts and historical releases intact.
+export function publicationRules(draft) {
+  const rules = straight(parts(draft));
+  for (const group of ['tags', 'conditions']) {
+    for (const [id, entry] of Object.entries(catalog[group])) {
+      if (Object.hasOwn(rules[group], id)) continue;
+      const cleaned = straight(entry);
+      if (JSON.stringify(cleaned) !== JSON.stringify(entry)) rules[group][id] = cleaned;
+    }
+  }
+  return rules;
+}
+
 export async function commitRelease(token, state) {
   const current = await openRelease(token);
   validate(state.draft);
-  const rules = parts(state.draft);
+  const rules = publicationRules(state.draft);
   const text = JSON.stringify(rules);
   if (JSON.stringify(current.draft) === text) return current;
   if (current.sha !== state.sha) throw Error('The repository changed. Export your draft and review the latest publication before publishing.');

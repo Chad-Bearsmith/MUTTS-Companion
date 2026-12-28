@@ -197,3 +197,14 @@ Under Skill Rules (Reaction Skills, Criticals and Skill costs), the owner confir
 - **SRD 42 · Interpose, Selections and Multiremoval.** A guard replacing a Zone can receive the other effects of the Skill. A missing condition fails only its own reduction. The owner approved explicit GM recovery for a missing, partially resolved Zone to avoid repeating a completed reduction or selecting new conditions after the roll.
 
 **Repeating a modifier within one Bane or Boon · Companion 207 and Foundry 0.15.233.** The owner approved flagging repeated Delayed N X or Cumulative X for review. The [Tag Variables](RULES.md#tag-variables) and individual Tag descriptions do not specify a combined wait or a second stacking benefit. Preserve the printed bindings, leave their cost pending review and warn that only one application is automated. This does not affect separate effects or a single Delayed and Cumulative in either order. See the paid outputs regression tests.
+
+### SRD Edition 43 · Companion 209 and Foundry 0.15.235
+
+The owner approved 77 entries in the focused Edition 42 checklist, including the author's C015 and C098 wording, plus two general rules. The published chapters and catalog overrides live in `packages/data/releases/srd.json`. The original reference files remain pinned for existing sheets.
+
+- **Order of Operations & Resolutions and Targeting** cover former Initiative positions and absent recipients, including pending applications. Keep both [Delayed N X] entries unchanged. A returning recipient keeps the original selection until it is due. Other recipients resolve independently.
+- **Selections, [Delay], [Delayed N] and [Compel]** establish when the user commits to a compulsion. Choose once before rolling, or at release if selections were deferred. [Interpose] keeps that choice. Deferring choices cannot avoid penalties or Disadvantage. A voluntary delay has no deadline and creates no turn task. The first trigger occurs on release.
+- **[N Free] and Skill Stunting** share a temporary allowance across repeated stunts on the same Skill until the owner's next turn. A new round alone does not reset it.
+- **Tag Variables and [Unreducible]** retain the existing official IDs and correct the printed spelling on read and import. Unlinked custom labels stay intact.
+
+Regression coverage includes both apps' `edition43` tests, Companion's removal selection and mobile Skill Use tests, and Foundry's former turn and recipient resolution tests.

@@ -1,6 +1,8 @@
 # MUTTS Core data
 
-The offline core pack contains all 220 Tag definitions in the Skill Tags, Flaw Tags, and Wealth & Rewards chapters. The separate condition reference contains all 25 Banes and 18 Boons and their seven shared rules. [Rulebook](../../docs/RULES.md) · [Tag library design](../../docs/TAG_LIBRARY.md)
+[Current SRD and official library overrides](releases/srd.json) contain the published chapters and changes since the original reference. The original files stay pinned so older sheet references remain identifiable.
+
+The offline core pack contains all 220 Tag definitions in the Skill Tags, Flaw Tags, and Wealth & Rewards chapters. The separate condition reference contains all 25 Banes and 18 Boons and their seven shared rules. [Original rulebook](../../docs/RULES.md) · [Tag library design](../../docs/TAG_LIBRARY.md)
 
 - `manifest.json` records the pack and schema versions, rulebook revision, source credit and license, file index, and section rules.
 - `tags/` holds the definitions by category and context. Flaw-only Banes and Reward variants have separate entries.
