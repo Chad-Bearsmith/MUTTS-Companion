@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Effect results in 0.15.233
+
+Reactions with [If Success] or [If Failure] check the named effect even when it is Delayed or Cumulative. An unrelated successful hit no longer makes a failed Bane count as successful.
+
+TXT import, Reactions, Fortune and Misfortune support references such as [Cumulative Delayed N Regenerate]. Repeating Delayed or Cumulative on the same effect flags its cost for review.
+
 ## Nested Tags and Reactions in 0.15.232
 
 [On X] follows the underlying Bane or Boon through combined Cumulative and Delayed Tags. Leave N unspecified in [On Use N Boost] to react to any amount of Boost. Specify the number to require that exact amount.

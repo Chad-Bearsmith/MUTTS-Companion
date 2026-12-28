@@ -269,3 +269,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - **Delayed N and Delayed N X.** In local and hosted Companion encounters count the caster’s granted turn starts after use or effect resolution, including a later turn in the current round. Count Surprise only for a participant who receives that turn. Older receipts without a remaining count retain their saved round timing. Future mandatory delays remain in Pending Uses and do not require End of Turn review.
 - **Former combatants.** During an ongoing encounter preserve a removed caster’s mandatory delays in the turn review. Use their former Initiative, Stamina and tie order. When due, the GM confirms a scheduled effect or records the original paid Skill’s resolution after resolving it with the table. Follow the approved removal ruling in [Rules review](RULES_REVIEW.md). Freeform Delay remains manual.
 - **Reaction Skills.** In Companion show the Support or Opposition adjustment alongside other effects in the same confirmation and receipt. An effect-specific modifier to a Boon does not change that adjustment.
+
+### Effect results and pending uses · Companion 207 and Foundry 0.15.233
+
+- Both apps retain the names of a Bane or Boon and its modifiers with that effect. On X with If Success or If Failure checks the matching outcome for each recipient. A successful Damage result cannot make a failed Delayed Bane succeed.
+- A referenced Tag can leave N open inside Cumulative. TXT import, Reaction checks, Fortune and Misfortune respect that choice. Explicit values still have to match. Repeating the same modifier on one effect requires cost review under the [approved ruling](RULES_REVIEW.md).
+- Companion waits for the GM to finish due former combatants’ effects before refreshing the next combatant or recording their start-of-turn effects. The GM sees outstanding targets and selections separately from completed history.
+- Resolve in the turn prompt opens the only due use directly or lists just the uses due there. The sheet keeps all pending uses and shows which numbered delays are ready or how many turns remain.
