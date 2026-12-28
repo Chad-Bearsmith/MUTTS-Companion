@@ -45,7 +45,7 @@ export function recipientAdjustments(groups,effect,{own,unreducable,removed}){
     }
     if(!applies)continue
     const reduction=rule==='hidden'||rule.startsWith('reduce-')
-    const ignored=reduction && (unreducable?'Unreducable':group===removed?'Selected for Removal':null)
+    const ignored=reduction && (unreducable?'Unreducible':group===removed?'Selected for Removal':null)
     lines.push({name:group.name,amount:ignored?0:(reduction?-group.value:group.value),
       sources:group.sources.filter(isEffectActive).map(e=>e.source),ignored:ignored||undefined})
   }

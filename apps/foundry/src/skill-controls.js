@@ -1,4 +1,4 @@
-import {delayStatus} from './declarations.js'
+import {delayLabel,delayStatus} from './declarations.js'
 import {skillAvailability} from '@mutts/core/library/skill-availability'
 import {el,button,sheetDialog,showDialog} from './controls.js'
 import {icon} from './icons.js'
@@ -76,7 +76,7 @@ async function offer(roller,card,start,returning=false){
     const labels=await declaredLabels(message,roll)
     summary.append(el('small',(round?'Round '+round+' · ':'')+'Use '+number),
       el('strong',labels.join(', ')||(delay&&roll.delay.targets==='later'?'Targets Deferred':'At the Table')),
-      el('small',delay?roll.delay.when:'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
+      el('small',delay?delayLabel(roll.delay):'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
     const status=delay && delayStatus(globalThis.game.combats.get(roll.delay.combat),roll.delay)
     const state=el('b',delay?status:roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':'Ready')
     if(delay && status!=='Ready')state.className='waiting'

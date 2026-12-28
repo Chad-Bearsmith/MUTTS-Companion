@@ -1,3 +1,5 @@
+import {trackedSelections} from './combat-recipients.js'
+import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {deploying} from './combat-phases.js'
 import {eventScope,reactionTargets,freezeTrigger} from './reaction-events.js'
 import {eventTags,relevantEvent} from '@mutts/core/library/reactions'
@@ -22,7 +24,7 @@ import { canFund, preparePayment } from './payment.js'
 import { fortuneReview, displayMode } from './fortune.js'
 import { activeTurn, casterEncounter, casterCombats, awardKey, requireTurn } from './turns.js'
 import { stableId } from './card-receipt.js'
-import { el, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
+import { el, field, button, choose, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 
 import { checkCosts, setImprovement } from './play.js'
 import { rollView } from './chat-card.js'
@@ -145,6 +147,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   const timingArea=el('div'),choicesArea=el('div')
   form.append(timingArea,choicesArea)
+  const compulsion=field(form,'Compulsion','')
   let timing,timingSignature
   function refreshTiming(entry){
     const relevant=entry?.tags.filter(t=>['unique.delay','restriction.delayed-n','restriction.cooldown-1','restriction.cooldown-2'].includes(tagId(t)))
@@ -277,6 +280,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       for(const tag of combined(value).tags)if(notes[tagId(tag)])guidance.append(el('p',notes[tagId(tag)]))
     }
     const required=declarations.render(value.profile,deferred(value),timing.isDelayed?.(combined(value)),combined(value))
+    const chooseCompulsion=!deferred(value) && value.profile?.effects?.some(needsCompulsion)
+    compulsion.parentElement.hidden=!chooseCompulsion
     const changed=removals.render(value.profile,declarations.targets(),deferred(value))
     removalSignature=removals.signature()
     if(changed){reviewFortune();value=values()}
@@ -314,7 +319,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     renderRestrictions(value,status)
     const issue=declarationIssue(value,status)
     issueText.textContent=issue??'';issueText.hidden=!issue
-    submit.disabled=rolling || declarations.missing() || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
+    submit.disabled=rolling || chooseCompulsion&&!compulsion.value.trim() || declarations.missing() || removals.unavailable || waiting || Boolean(issue) || (temporary.length>0 && penalty==null)
     totalNumber.textContent=!waiting && Number.isSafeInteger(total)?total:'—'
   }
   form.oninput=preview
@@ -356,6 +361,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       ...(temporary.length && {stuntTags:tagLabels({function:entry.function,tags:temporary.filter(t=>t.category!=='Damage' || t.id===live.selected?.id)})}),
       ...(live.selected && {declaredDamageId:live.selected.id,declaredDamage:tagDisplayName(live.selected),damageIndex:shown.indexOf(live.selected),stuntedDamage:temporary.some(t=>t.id===live.selected.id)}),
     }
+    if(!targetsDeferred)inputs.effects=declareCompulsion(inputs.effects,compulsion.value)
     // A custom Damage Tag can have no catalog definition. The player has still
     // declared its type; price and validate its build through the existing rules.
     if(live.selected && !inputs.effects.some(effect=>effect.action==='damage')){
@@ -386,6 +392,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
     if(declaration){
       inputs.declaredTargets=await Promise.all(declaration.targets.map(r=>selectionId({id},r.target)))
+      inputs.combatMembers=trackedSelections(declaration.targets,inputs.declaredTargets)
       const zones=inputs.declaredTargets.filter((_,i)=>declaration.targets[i].environment)
       if(zones.length)inputs.environmentTargets=zones
     }

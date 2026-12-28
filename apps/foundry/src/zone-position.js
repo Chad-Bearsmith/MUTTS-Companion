@@ -33,8 +33,8 @@ export function placement(doc, combat = globalThis.game?.combat) {
   const root = doc?.actor ?? doc
   return root?.getFlag?.('mutts', 'placements')?.[combat?.id]
 }
-export function removed(doc) {
-  return doc?.documentName === 'Item' && placement(doc)?.children?.[readItem(doc).entry.id] === null
+export function removed(doc,combat) {
+  return doc?.documentName === 'Item' && placement(doc,combat)?.children?.[readItem(doc).entry.id] === null
 }
 export function tokenSide(t) {
   return t?.disposition != null ? String(t.disposition) : t?.actor?.type

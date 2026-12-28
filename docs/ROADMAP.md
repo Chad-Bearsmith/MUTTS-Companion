@@ -199,7 +199,7 @@ Roll cards carry named Z Banes and Boons and offer separate, one-use controls fo
 
 ### Foundry 0.10.0
 
-Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducable appear in each effect’s review.
+Chat resolution selects a current-scene token before calculating recipient-specific Final DoS. Hidden, applicable Amplify and Reduce conditions, and Unreducible appear in each effect’s review.
 
 ### Foundry 0.15.23
 

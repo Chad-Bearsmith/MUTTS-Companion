@@ -1,3 +1,5 @@
+import {trackedSelections} from './combat-recipients.js'
+import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {entryTags} from './skill-tags.js'
 import {currentScope} from './play.js'
 import {removalDeclaration} from './removal.js'
@@ -56,8 +58,7 @@ export function rollTiming(parent,entry,roller){
     const last=c && Array.from(globalThis.game.messages).map(m=>m.getFlag('mutts','rollCard')).filter(r=>r?.roller===roller.uuid && r.skillId===entry.id && r.cooldown?.combat===c.id && !rollExpired(r)).at(-1)
     section.append(el('p',last?'Last used in Round '+last.cooldown.round+' · Available in Round '+(last.cooldown.round+cooldown):'Cooldown '+cooldown+' · No recorded use in this encounter'))
   }
-  const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','After a Declared Delay']])
-  const timing=flexible && field(section,'When to Resolve','')
+  const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','Delay Indefinitely']])
   const targets=(delayed||flexible) && choose(section,'Targets & Selections',[['now','On Use'],['later','On Resolution']])
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
@@ -67,11 +68,10 @@ export function rollTiming(parent,entry,roller){
     if(cooldown && c && effective?.tags.some(t=>tagId(t)?.startsWith('restriction.cooldown-')))data.cooldown={round:c.round,combat:c.id}
     const mandatory=delayed && hasRule(effective,'restriction.delayed-n')
     if(isDelayed(effective)){
-      if(!mandatory && !timing.value.trim())throw new Error('Declare when the delayed Skill will resolve.')
       const caster=c?.combatants.find(member=>member.actor?.uuid===(roller.actor??roller).uuid && !member.token?.getFlag('mutts','independentItem'))
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
-      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':timing.value.trim(),targets:targets.value,
+      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets.value,
         ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
     }
     return data
@@ -80,7 +80,6 @@ export function rollTiming(parent,entry,roller){
   timingData.deferTargets=effective=>{
     const active=isDelayed(effective)
     if(targets)targets.parentElement.hidden=!active
-    if(timing)timing.parentElement.hidden=!active
     return active && targets.value==='later'
   }
   return timingData
@@ -94,8 +93,12 @@ export function waitingForTurn(combat,delay){
   return Boolean((delay.trackSlot || clock?.removed || combat.combatants.has(delay.caster)) && (clock?.count??0)<delay.due)
 }
 
+export function delayLabel(delay){
+  return Number.isSafeInteger(delay.due) || /^Beginning of your turn after \d+ turn/i.test(delay.when) ? delay.when : 'Indefinitely'
+}
+
 export function delayStatus(combat,delay){
-  if(!Number.isSafeInteger(delay.due))return 'Delayed'
+  if(!Number.isSafeInteger(delay.due))return delayLabel(delay)==='Indefinitely'?'Ready':'Delayed'
   if(!waitingForTurn(combat,delay))return 'Ready'
   const remaining=delay.due-(combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)
   return remaining+' Turn'+(remaining===1?'':'s')+' Left'
@@ -110,11 +113,11 @@ export function delayControl(message,roll){
   section.addEventListener('mutts-turn-refresh',()=>{
     if(held || waiting())section.replaceWith(delayControl(message,roll))
   })
-  section.append(el('strong','Delayed Skill'),el('p',roll.delay.when+' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
+  section.append(el('strong','Delayed Skill'),el('p',delayLabel(roll.delay)+' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
   const combat=globalThis.game.combats.get(roll.delay.combat)
   if(roll.delay.dueNow)section.append(el('small','Due Now · Former Initiative Position'))
   const former=combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster)
-  if(former && !held && !roll.delay.dueNow)
+  if(former && !held && !roll.delay.dueNow && Number.isSafeInteger(roll.delay.due))
     section.append(el('small','Caster removed from combat. Confirm the declared timing at the table.'))
   if(held){
     const count=combat.getFlag('mutts','effectClock')?.[roll.delay.caster]?.count??0
@@ -134,12 +137,14 @@ export function delayControl(message,roll){
     const parent=roll.triggerMessage&&globalThis.game.messages.get(roll.triggerMessage)
     const getTrigger=()=>roll.deferredTrigger?thawTrigger(message,roll.deferredTrigger):reactionEvent(parent)
     let release
+    const compulsion=deferred && roll.effects?.some(needsCompulsion) && field(section,'Compulsion','')
+    if(compulsion)compulsion.oninput=review
     const targets=deferred&&rollTargets(caster,review,roll.deploymentCombat)
     const removals=targets&&roll.effects?.some(e=>e.action==='remove')&&removalDeclaration(caster,currentScope,review)
     function review(){
       targets.render(declaration,false,true,entry)
       if(removals)removals.render(declaration,targets.targets(),false)
-      release.disabled=targets.missing()||!!removals.unavailable
+      release.disabled=compulsion&&!compulsion.value.trim()||targets.missing()||!!removals.unavailable
     }
     release=button('Release Skill',async()=>{
       if(rollExpired(roll)||message.flags?.mutts?.rollCard?.delay?.released)throw new Error('This delay has ended.')
@@ -148,6 +153,7 @@ export function delayControl(message,roll){
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
       if(targets){
         if(roll.triggerMessage&&(!parent||!declaration.trigger))throw new Error('Review the original trigger.')
+        if(compulsion)changes['flags.mutts.rollCard.effects']=declareCompulsion(roll.effects,compulsion.value)
         const chosen=targets.read(declaration,false,true,entry).targets
         const ids=await Promise.all(chosen.map(row=>selectionId(message,row.target)))
         if(parent)changes['flags.mutts.rollCard.linkTargets']=await reactionTargets(parent,declaration.trigger,caster,chosen,ids)
@@ -159,6 +165,7 @@ export function delayControl(message,roll){
         }
         const zones=ids.filter((_,i)=>chosen[i].environment)
         if(zones.length)changes['flags.mutts.rollCard.environmentTargets']=zones
+        changes['flags.mutts.rollCard.combatMembers']=trackedSelections(chosen,ids)
         changes['flags.mutts.rollCard.declaredTargets']=ids
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }

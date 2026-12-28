@@ -43,7 +43,7 @@ test('MUTTS Final DoS use effective active Magnitudes per effect before conversi
   assert.equal(delta(groups,fatigue,{own:false,unreducable:true}),0)
 })
 
-test('Reduce X and Amplify X match the incoming Tag and category, Recover is independent, and Unreducable retains increases',()=>{
+test('Reduce X and Amplify X match the incoming Tag and category, Recover is independent, and Unreducible retains increases',()=>{
   const groups=groupsOf([source('Bane','amplify-x',4,'Fire'),source('Boon','reduce-x',3,'Fire Damage'),
     source('Bane','reduce-x',7,'Focus Boon'),source('Boon','amplify-x',2,'Focus'),source('Boon','amplify-recover',5)])
   assert.equal(delta(groups,fire,other),1)

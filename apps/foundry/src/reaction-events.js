@@ -62,7 +62,14 @@ export async function reactionEvent(message, rows = reactionScene()) {
         break
       }
   }
-  if (recipients.length !== declared.size) return
+  if (recipients.length !== declared.size) {
+    // A hidden token is never proof of absence. Only the GM may evaluate a
+    // partial roster before missing recipients get their failure receipts.
+    const failed=new Set(Object.values(message.flags.mutts.history??{})
+      .filter(r=>r.effectOutcome==='failure').flatMap(r=>r.selectionIds??[]))
+    if(!globalThis.game?.user?.isActiveGM && [...declared].some(id=>!hashes.has(id)&&!failed.has(id)))return
+    if(!recipients.length)return
+  }
   if(!declared.size)recipients.push(origin.token)
   const facts={}
   if(Number.isSafeInteger(roll.degrees)){

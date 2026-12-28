@@ -1,3 +1,4 @@
+import {inEncounter,settleDeparted} from './combat-recipients.js'
 import {openCardPrompt} from './card-prompt.js'
 import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
@@ -356,6 +357,12 @@ export async function controlledResponses(message,rows){
 async function sync(version){
   if(launching||!globalThis.game?.ready)return
   const {game}=globalThis
+  if(game.user.isActiveGM && game.combat?.started && game.combat.scene?.id===globalThis.canvas?.scene?.id){
+    for(const message of game.messages){
+      if(version!==generation)return
+      if(message.flags?.mutts?.rollCard?.declaredTargets?.length)await settleDeparted(message,game.combat,localHold)
+    }
+  }
   const scene=game.combat?.started?reactionScene():[]
   const events=game.combat?.started?await recentEvents():[]
   if(version!==generation)return
@@ -517,7 +524,7 @@ export function registerResponses() {
       if (roll.interpose && (!roll.delay||roll.delay.released) && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
       refreshParent(roll.triggerMessage)
     })
-  for (const hook of ['updateUser', 'updateCombat', 'sightRefresh', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
+  for (const hook of ['createCombatant','deleteCombatant','updateUser', 'updateCombat', 'sightRefresh', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
 }
 
 // Non-Skill occurrences have no D100. Only a real step or a turn effect can
@@ -596,6 +603,8 @@ async function applyInterpose(child, roll) {
     const to=roll.interpose
     const update={'flags.mutts.selectedRecipients':{...changed,[to]:true},
       ['flags.mutts.redirects.'+child.id]:{from,to}}
+    if(globalThis.game.combat?.started && inEncounter(globalThis.game.combat,roller,token))
+      update['flags.mutts.rollCard.combatMembers']=[...new Set([...(flags.rollCard.combatMembers??[]),to])]
     await bindRedirectedRemovals(parent,roller,from,to,update)
     if(parent.flags.mutts.redirects?.[child.id]||resolved(to)||from.some(id=>resolved(id)||!parent.flags.mutts.selectedRecipients[id]))return
     await parent.update(update)

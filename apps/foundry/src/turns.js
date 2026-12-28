@@ -1,3 +1,4 @@
+import {inEncounter} from './combat-recipients.js'
 import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
 import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
@@ -658,6 +659,10 @@ export async function startAfterFormer(combat,incoming,round){
   const first=work.sort(compareFormer)[0]
   if(first && incoming){
     const {message,doc,task,schedule}=first
+    if(!message && !inEncounter(combat,doc)){
+      await doc.unsetFlag('mutts','delayedEffects.'+schedule)
+      return startAfterFormer(combat,incoming,round)
+    }
     const id=message?.id??await stableId(doc.uuid+'/'+schedule+'/due')
     await combat.setFlag('mutts','formerStart',{member:incoming.id,round,message:id})
     if(message)await message.setFlag('mutts','rollCard.delay.dueNow',true)
@@ -688,9 +693,13 @@ function* schedules(combat,caster){
   }
 }
 
-async function delayedTasks(combat,caster,count,turn){
+export async function delayedTasks(combat,caster,count,turn){
   for(const {doc,schedule,task} of schedules(combat,caster)){
     if(task.due>count)continue
+    if(!inEncounter(combat,doc)){
+      await doc.unsetFlag('mutts','delayedEffects.'+schedule)
+      continue
+    }
     await notifyTask(doc,{kind:'delayed',turn,schedule,label:turn?task.label:task.label+' · Due Now',application:task.application},schedule+'/due')
   }
 }

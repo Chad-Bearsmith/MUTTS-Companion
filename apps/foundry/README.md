@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## SRD Edition 43 in 0.15.235
+
+Choose **Delay Indefinitely** to hold a paid roll until you use **Release Skill**, even on another combatant's turn. Reactions open on release. Numbered delays still count the caster's turns. Select one compulsion for [Compel] when you declare selections. It stays the same for every recipient.
+
+Missing recipients fail individually when an effect or application comes due. The system also corrects the official [Unreducible] spelling when opening older Items.
+
 ## Delayed effects and nested Tags in 0.15.234
 
 Pending Uses shows Ready or the remaining turns for numbered delays. After a caster leaves combat, resolve their due chat cards in order. The next combatant's Start of Turn waits for those cards and their immediate effects. A GM who reconnects can continue from the saved card.
@@ -301,7 +307,7 @@ Independent Skills use their parent's pool. Autonomous allows either pool and Se
 
 Linked tokens share one recipient. Unlinked tokens retain their own Damage and conditions, and a placed Independent resolves against its embedded Skill. The GM can also select hidden tokens. Add a recipient to see Hidden, Reduce and Amplify in each relevant effect. The card uses the effective Magnitude of each active condition, shows the sources and applies all Final DoS adjustments before converting to Damage or Magnitude. Enter any table adjustment and confirm the final amount. A change to the recipient or its applicable conditions requires another review before applying.
 
-For Remove, choose the condition to reduce. The selected condition cannot reduce its own removal roll’s Final DoS. Review any roll-time penalties or Disadvantage from that condition separately. Unreducable ignores reductions from Banes and Boons. Fatigue-specific receipt adjustments still apply to Magnitude.
+For Remove, choose the condition to reduce. The selected condition cannot reduce its own removal roll’s Final DoS. Review any roll-time penalties or Disadvantage from that condition separately. Unreducible ignores reductions from Banes and Boons. Fatigue-specific receipt adjustments still apply to Magnitude.
 
 ### Turn Effects and Condition Applications
 

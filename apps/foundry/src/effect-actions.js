@@ -1,3 +1,4 @@
+import {inEncounter} from './combat-recipients.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {offerOccurrence,requireResponses,reactionControls} from './responses.js'
 import {linkedRolls,eventScope} from './reaction-events.js'
@@ -362,12 +363,22 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     }
     if(expired){update(true,'Expired');body.append(el('small','Turn Expired'));return}
     if(task.kind==='delayed'){
-      if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule]){update(true,'Schedule Closed');return}
+      const schedule=doc.getFlag('mutts','delayedEffects')?.[task.schedule]
+      if(!schedule){update(true,'Schedule Closed');return}
+      const present=()=> {
+        const combat=globalThis.game.combats.get(schedule.combat)
+        return combat?.started && inEncounter(combat,doc)
+      }
+      if(!present()){
+        update(true,'Target Left Combat')
+        if(globalThis.game.user.isActiveGM)void doc.unsetFlag('mutts','delayedEffects.'+task.schedule)
+        return
+      }
       node.dataset.turnPending=''
       body.append(el('small',task.application.source+' · Magnitude '+task.application.magnitude),button('Apply Delayed Condition',async()=>{
         await applyCondition(doc,{...task.application,schedule:task.schedule},key,()=>{
           validate()
-          if(!doc.getFlag('mutts','delayedEffects')?.[task.schedule])throw new Error('Schedule closed.')
+          if(!present()||!doc.getFlag('mutts','delayedEffects')?.[task.schedule])throw new Error('Schedule closed.')
         })
         render();after()
       }))

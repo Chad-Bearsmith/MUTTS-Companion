@@ -1,0 +1,96 @@
+import {itemSource,newItem,readItem} from '../src/exchange.ts'
+import {rollProfile} from '../src/chat-card.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
+import {printedTag} from '@mutts/core/library/text-tags'
+import {conditionProposal} from '../src/effect-rules.js'
+import {delayLabel,delayStatus} from '../src/declarations.js'
+import {dueNow} from '../src/turn-boundary.js'
+import {delayedTasks} from '../src/turns.js'
+import {absentReceipts,settleDeparted,inEncounter} from '../src/combat-recipients.js'
+import {pendingEffects} from '../src/transfer-rules.js'
+import {selectionId} from '../src/card-history.js'
+
+test('Skill Rules · [Delay] never blocks a turn, including old descriptions',()=>{
+  const combat={started:true,getFlag:()=>({a:{count:2}})}
+  for(const when of ['End of next turn','Start of round 4','After the bell','Indefinitely']){
+    const delay={when}
+    assert.equal(delayLabel(delay),'Indefinitely')
+    assert.equal(delayStatus(combat,delay),'Ready')
+    assert.equal(dueNow(delay,combat,{id:'a'},'start'),false)
+    assert.equal(dueNow(delay,combat,{id:'a'},'end'),false)
+  }
+  assert.equal(dueNow({due:2},combat,{id:'a'},'start'),true)
+})
+
+test('Selections · only unbound Compel asks once, and a selection cannot be replaced',()=>{
+  const effect=conditionProposal(printedTag('Compel',['Bane']))
+  assert.ok(needsCompulsion(effect))
+  assert.throws(()=>declareCompulsion([effect],'  '))
+  const bound=declareCompulsion([effect],' Flee ')
+  assert.equal(bound[0].variable,'Flee')
+  assert.equal(declareCompulsion(bound,'Charge'),bound)
+})
+
+test('Targeting · expire only absent, unfinished recipient effects, after payment, release and Reactions',async()=>{
+  const scene={id:'scene',tokens:[]}
+  const doc={uuid:'Actor.A'}
+  const token={uuid:'Scene.scene.Token.A',actor:doc}
+  scene.tokens.push(token)
+  const combat={id:'combat',scene,combatants:[]}
+  const message={id:'card',update:async changes=>Object.assign(saved,changes)}
+  const id=await selectionId(message,token.uuid)
+  const saved={},pick='1234567890123456',done='aaaaaaaaaaaaaaaa'
+  const roll={eventScope:'combat/3',combatMembers:[id],declaredTargets:[id],funding:true,delay:{},
+    effects:[{action:'damage'},{action:'remove'}],removals:{[id]:{1:[done,pick]}}}
+  const flags={rollCard:roll,selectedRecipients:{[id]:true},history:{done:{key:'card_1_'+done,selectionIds:[id]}}}
+  message.flags={mutts:flags}
+  await settleDeparted(message,combat,()=>false)
+  roll.costReceipt='Paid'
+  await settleDeparted(message,combat,()=>false)
+  roll.delay.released=true
+  await settleDeparted(message,combat,()=>true)
+  combat.combatants.push({actor:doc,token})
+  await settleDeparted(message,combat,()=>false)
+  assert.deepEqual(saved,{})
+  combat.combatants=[]
+  await settleDeparted(message,combat,()=>false)
+  const rows=Object.values(saved)
+  assert.deepEqual(rows.map(r=>r.key),['card_0','card_1_'+pick])
+  assert.ok(rows.every(r=>r.effectOutcome==='failure'))
+  Object.assign(flags.history,saved)
+  assert.equal(pendingEffects('card',roll,flags.selectedRecipients,Object.values(flags.history)),false)
+  assert.deepEqual(await absentReceipts(message,new Set()),{})
+  flags.selectedRecipients.b=true
+  assert.deepEqual(await absentReceipts(message,new Set(['b'])),{})
+})
+
+test('[Delayed N X] retains schedules until due and expires an absent recipient without prompting',async t=>{
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const tasks={a:{caster:'one',combat:'c',due:4}}
+  const doc={uuid:'Actor.A',items:[],getFlag:()=>tasks,unsetFlag:(_,key)=>{assert.equal(key,'delayedEffects.a');delete tasks.a}}
+  const combat={id:'c',combatants:[]}
+  globalThis.game={actors:[doc],scenes:[]}
+  await delayedTasks(combat,'one',3)
+  assert.ok(tasks.a)
+  assert.equal(inEncounter(combat,doc),false)
+  combat.combatants.push({actor:doc})
+  assert.ok(inEncounter(combat,doc))
+  combat.combatants=[]
+  await delayedTasks(combat,'one',4)
+  assert.deepEqual(tasks,{})
+})
+
+test('C481 · opening and saving a native Item refreshes only the linked Tag and preserves its effect',()=>{
+  const entry=readItem(newItem('skill','Cut')).entry
+  const linked={...printedTag('Unreducible',['Unique']),id:crypto.randomUUID(),label:'Unreducable'}
+  linked.reference.contentVersion='1.1.42'
+  entry.tags=[linked,{...linked,id:crypto.randomUUID(),reference:undefined}]
+  const opened=readItem(itemSource(entry,0)).entry
+  assert.deepEqual(opened.tags.map(t=>t.label),['Unreducible','Unreducable'])
+  const saved=readItem(itemSource(opened,0)).entry
+  assert.equal(saved.tags[0].reference.definitionId,'unique.unreducable')
+  assert.equal(rollProfile(saved,{improvement:[]}).unreducable,true)
+})

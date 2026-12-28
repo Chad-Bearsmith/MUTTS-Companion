@@ -44,18 +44,8 @@ export async function refreshTurn(c) {
 export function dueNow(delay, combat, c, when) {
   const count = combat.getFlag('mutts', 'effectClock')?.[c.id]?.count ?? 0
   if (Number.isSafeInteger(delay.due)) return when === 'start' && count >= delay.due
-  const label =
-    delay.when
-      ?.toLowerCase()
-      .trim()
-      .replace(/^beginning /, 'start ') ?? ''
-  if (!label.startsWith(when + ' of ')) return false
-  if (label.includes('next') && combat.round <= (delay.round ?? 0)) return false
-  if (label.includes('round')) {
-    const index = when === 'start' ? 0 : combat.turns.length - 1
-    return combat.turn === index && Number(label.match(/round (\d+)/)?.[1] ?? combat.round) <= combat.round
-  }
-  return label.includes('turn')
+  // Free-form text on legacy [Delay] cards no longer schedules a turn.
+  return false
 }
 function pending(c) {
   const ids = new Set(activeEntities(c).map((d) => d.uuid))
@@ -63,15 +53,8 @@ function pending(c) {
   for (const message of globalThis.game.messages) {
     const roll = message.flags?.mutts?.rollCard
     if (!ids.has(roll?.roller) || !roll.skillId || rollExpired(roll) || !message.isContentVisible) continue
-    if (roll.delay && !roll.delay.released && !dueNow(roll.delay, c.parent, c, 'end')) continue
-    if (
-      roll.delay &&
-      !roll.delay.released &&
-      (!roll.delay.combat || roll.delay.combat === c.parent.id) &&
-      dueNow(roll.delay, c.parent, c, 'end')
-    )
-      rows.push({ message, roll, due: true })
-    else if (unresolved([{ message, roll }]).length) rows.push({ message, roll })
+    if (roll.delay && !roll.delay.released) continue
+    if (unresolved([{ message, roll }]).length) rows.push({ message, roll })
   }
   return rows
 }
@@ -89,7 +72,7 @@ function preview(c) {
     state.ap,
     cap,
     conditions.map(({ doc, disable, compel }) => [doc.uuid, disable, compel]),
-    uses.map((u) => [u.message.id, u.due]),
+    uses.map((u) => u.message.id),
   ])
   return { ap: state.ap, cap, conditions, uses, snapshot }
 }
@@ -152,13 +135,6 @@ export async function reviewAdvance(combat, advance, startPending) {
       return
     }
     const { cap, ap, conditions, uses, snapshot } = preview(c)
-    for (const { message, roll } of uses.filter((u) => u.due))
-      pair(
-        body,
-        'Delayed Skill · ' + roll.name,
-        button('Resolve', () => openCardPrompt(message)),
-        'pr-box',
-      )
     for (const { doc, compel } of conditions) {
       if (!compel.length) continue
       const box = el('div')
@@ -191,7 +167,7 @@ export async function reviewAdvance(combat, advance, startPending) {
           'pr-soft',
         )
       }
-    const rest = uses.filter((u) => !u.due)
+    const rest = uses
     if (rest.length) {
       const list = el('div')
       list.hidden = true
@@ -234,18 +210,14 @@ export async function reviewAdvance(combat, advance, startPending) {
         if (current()) await move(true)
       })
       finish.className = 'primary'
-      finish.disabled = uses.some((u) => u.due)
-      if (finish.disabled) body.append(el('small', 'Resolve the delayed Skill before advancing.'))
-      else {
-        const next = combat.turns
-          .slice(combat.turn + 1)
-          .find(
-            (m) =>
-              (!combat.settings.skipDefeated || !m.isDefeated) &&
-              (phase.mode !== 'surprise' || phase.granted.includes(m.id)),
-          )
-        body.append(el('small', next ? 'Next Turn · ' + next.name : 'End of Round'))
-      }
+      const next = combat.turns
+        .slice(combat.turn + 1)
+        .find(
+          (m) =>
+            (!combat.settings.skipDefeated || !m.isDefeated) &&
+            (phase.mode !== 'surprise' || phase.granted.includes(m.id)),
+        )
+      body.append(el('small', next ? 'Next Turn · ' + next.name : 'End of Round'))
       actions.append(finish)
     }
     body.append(actions)

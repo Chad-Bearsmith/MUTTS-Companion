@@ -39,13 +39,13 @@ import {startAfterFormer} from '../src/turns.js'
 import {newActor} from '../src/exchange.ts'
 import {conditionPin} from '@mutts/core/library/official-rules'
 
-test('Pending Uses follows the release gate for numbered delays and preserves freeform timing',()=>{
+test('Pending Uses follows the release gate for numbered delays and converts legacy voluntary delays',()=>{
   const c={started:true,combatants:new Set(['a']),getFlag:()=>({a:{count:2}})}
   assert.equal(delayStatus(c,{caster:'a',due:4}),'2 Turns Left')
   assert.equal(delayStatus(c,{caster:'a',due:3}),'1 Turn Left')
   assert.equal(delayStatus(c,{caster:'a',due:2}),'Ready')
   assert.equal(delayStatus(c,{caster:'b',trackSlot:true,due:4,dueNow:true}),'Ready')
-  assert.equal(delayStatus(c,{caster:'b',when:'After the bell'}),'Delayed')
+  assert.equal(delayStatus(c,{caster:'b',when:'After the bell'}),'Ready')
 })
 
 // SRD Delayed N X and Regenerate. A removed caster still acts at the original slot.
