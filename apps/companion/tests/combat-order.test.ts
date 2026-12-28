@@ -1030,7 +1030,7 @@ for(const remove of [false,true]){
   })
 }
 
-import { dueFormer } from '../src/shared/departed-delays.ts'
+import { dueFormer, formerRecipients } from '../src/shared/departed-delays.ts'
 import { encounterParts, fromParts } from '../src/shared/parts.ts'
 
 // SRD · Delayed N and Delayed N X count the next granted caster turn,
@@ -1185,4 +1185,54 @@ test('Delayed Recover preserves history but excludes completed targets on remova
   assert.deepEqual(item.recipients,['Other'])
   assert.match(item.use.combat!.history[0],/First/)
   assert.equal(b.play!.root.damage,25)
+})
+
+test('Delayed N · a second departure cannot leave a stale recipient for the GM',()=>{
+  const {a,b,other,room,advance,runStart}=delayEncounter(false,false,false,'1',true)
+  applyCommand(room,'gm',{type:'remove',id:a.id})
+  applyCommand(room,'gm',{type:'remove',id:other.id})
+  runStart(b);advance()
+  const item=dueFormer(b)[0]
+  assert.equal(item.kind,'skill')
+  assert.deepEqual(formerRecipients(room,item),{active:['First'],unavailable:['Other'],ids:[b.id]})
+  const command={type:'turn-task',action:'complete',key:item.key,id:b.id,round:room.round,revision:b.revision} as const
+  assert.throws(()=>applyCommand(room,'gm',{...command,recipients:[b.id,other.id]}),/recipients changed/)
+  applyCommand(room,'gm',{...command,recipients:[b.id]})
+  assert.equal(dueFormer(b).length,0)
+})
+
+for(const remove of [false,true])test('Delayed N X · apply before Cumulative across rollover, casters '+(remove?'removed':'present'),()=>{
+ const fast=participant('Quick'),mid=participant('Patient'),slow=participant('Slow'),room=encounter(fast,mid,slow)
+ const spell=(n:string,x:string,name:string)=>({id:crypto.randomUUID(),name,function:'Action' as const,total:50,description:'',buildPoints:50,tags:[tag('effect.bolster'),tag('boon.delayed-n-x',{N:n,X:x}),tag('range.any')]})
+ fast.sheet.skills=[spell('2','Cumulative Regenerate','Regen Plus')]
+ slow.sheet.skills=[spell('1','Regenerate','Regen')]
+ const start=order(room,'start')
+ for(const r of start.entries)r.initiative=r.id===fast.id?70:r.id===mid.id?50:30
+ const command=(c:import('../src/shared/model.ts').Command)=>applyCommand(room,'gm',c)
+ command(start)
+ const next=()=>command({type:'advance'})
+ for(let i=0;i<3;i++){deploy(room);next()}
+ const complete=(a:Participant,key:string,entry?:{raw:number;mode:'Ordinary'})=>command({type:'turn-task',action:'complete',key,id:a.id,round:room.round,revision:a.revision,...(entry&&{entry})})
+ const open=(a:Participant)=>{
+   assert.equal(a.id,room.turn)
+   for(const r of startTasks(a).rolls)complete(a,r.key,{raw:15,mode:'Ordinary'})
+   for(const s of startTasks(a).delayed)complete(a,s.id)
+ }
+ const cast=(a:typeof fast,raw:number)=>{
+  const use={id:a.id,skill:a.sheet.skills[0].id,useId:crypto.randomUUID()}
+  command({type:'combat-pay',...use,targets:[mid.id],payment:'ap',pool:'parent',stunt:fresh(),assistedRemove:true,entry:{raw,mode:'Ordinary'},damageId:'',picks:[]})
+  command({type:'combat-resolve',...use,input:{target:mid.id,mode:'apply',bindings:{},fdos:50-raw}})
+ }
+ open(fast);cast(fast,35);next();open(mid);next();open(slow);cast(slow,25)
+ if(remove){command({type:'remove',id:fast.id});command({type:'remove',id:slow.id})}
+ else{next();open(fast);next()}
+ open(mid);next()
+ if(!remove){open(slow);next();open(fast);next()}
+ else {
+   assert.deepEqual(dueFormer(mid).map(d=>d.counted),[4,5])
+   for(const d of dueFormer(mid))complete(mid,d.key)
+ }
+ assert.equal(room.round,5)
+ assert.equal(room.turn,mid.id)
+ assert.equal(startTasks(mid).effects[0].magnitude,8)
 })

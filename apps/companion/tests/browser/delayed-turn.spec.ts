@@ -14,7 +14,7 @@ for (const scenario of ['removed','single','multiple']) test(scenario==='removed
     .setInputFiles({
       name: 'Mara.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Mara\n50 Health\n50 Stamina\n75 Echo [Action] [Recover] [Delayed '+(multiple?2:1)+'] [Self]'),
+      buffer: Buffer.from('Mara\n50 Health\n50 Stamina\n75 Echo [Action] '+(removed?'[Attack] [Slashing] [Fire] [Delayed 1] [Any]':'[Recover] [Delayed '+(multiple?2:1)+'] [Self]')),
     })
   await classifyTextFiles(page, ['enemy'])
   await button('Import 1 Sheet').click()
@@ -36,7 +36,13 @@ for (const scenario of ['removed','single','multiple']) test(scenario==='removed
   await start()
   await page.getByRole('article', { name: 'Mara 2' }).getByRole('link').click()
   await button('Use Echo').click()
-  await page.locator('.roll-dice input').fill('38')
+  if (removed) {
+    await page.getByRole('group',{name:'Choose Damage'}).getByRole('button',{name:/^Fire/}).click()
+    await button('Choose Targets').click()
+    await page.getByRole('checkbox',{name:'Mara 1'}).check()
+    await button('Confirm').click()
+  }
+  await page.locator('.roll-dice input').fill(removed?'92':'38')
   await button('Pay Cost').click()
   await expect(page.getByText(/Waiting for the declared turn/)).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
@@ -98,6 +104,8 @@ for (const scenario of ['removed','single','multiple']) test(scenario==='removed
     await page.reload()
     await expect(page.getByRole('dialog')).toContainText('Mara 2 · Echo')
     await expect(page.getByRole('dialog')).toContainText('1 AP paid')
+    await expect(page.getByRole('dialog')).toContainText('Fire · Skill Total 75')
+    await expect(page.getByRole('dialog')).toContainText('D100 92 · 17 DoF')
     await record.click()
     await expect(record).toHaveCount(0)
     await page.reload()

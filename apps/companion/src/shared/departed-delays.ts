@@ -2,6 +2,7 @@
 // former initiative slot, without adding a targetable combatant or a turn.
 import type { CombatDeclaration, PaidSkillUse } from '@mutts/core/domain/play'
 import type { Order, OrderActor } from './model.ts'
+import { availableTarget } from '../library/combat-targets.ts'
 import { interposed, receipts } from './targets.ts'
 
 type Slot = { initiative: number; stamina: number; tie: number }
@@ -20,6 +21,29 @@ export type FormerDelay = Slot & {
 
 export function compareSlots(a: Slot, b: Slot) {
   return b.initiative - a.initiative || b.stamina - a.stamina || a.tie - b.tie
+}
+
+function outstanding(use: PaidSkillUse) {
+  // Declared targets include completed recipients. Only fall back to
+  // that list on receipts without a resolution queue.
+  const remove = use.removal?.pending?.map(p => p.target) ?? use.removal?.targets
+  return use.combat || remove
+    ? [...new Set([...(use.combat?.remaining ?? []), ...remove ?? []])]
+    : use.declared ?? []
+}
+
+// The frozen receipt already contains the IDs, including on older saves.
+// Preserve the original labels and never rebind a missing target by name.
+export function formerRecipients(room: Order, item: Extract<FormerDelay,{kind:'skill'}>) {
+  const active: string[] = [], unavailable: string[] = [], ids: string[] = []
+  outstanding(item.use).forEach((key,index) => {
+    const [id,child] = key.split('/')
+    const present = room.actors.some(a => a.id === id && availableTarget(a,child)) ||
+      room.zones?.some(z => z.id === id && z.active && z.interactible)
+    if (present) ids.push(key)
+    ;(present ? active : unavailable).push(item.recipients[index] ?? 'Unavailable')
+  })
+  return {active, unavailable, ids}
 }
 
 export function formerDelays(room: Order, actor: OrderActor, stamina: number): FormerDelay[] {
@@ -41,12 +65,7 @@ export function formerDelays(room: Order, actor: OrderActor, stamina: number): F
     const last = Math.max(slot.counted, room.round - 1, actor.surprise ? 1 : 2)
     if (!use.result && turns) {
       const left = use.turnsLeft ?? Math.max(0, Math.max(use.round ?? room.round, actor.surprise ? 1 : 2) + Number(turns[1]) - last)
-      // Declared targets include completed recipients. Only fall back to
-      // that list on receipts without a resolution queue.
-      const remove = use.removal?.pending?.map(p => p.target) ?? use.removal?.targets
-      const targets = use.combat || remove
-        ? [...new Set([...(use.combat?.remaining ?? []), ...remove ?? []])]
-        : use.declared ?? []
+      const targets = outstanding(use)
       const recipients = targets.map(key => {
         const picks = use.removal?.pending?.filter(p => p.target === key).map(p => p.name)
         return picks?.length ? name(key)+' · '+picks.join(', ') : name(key)
@@ -74,7 +93,7 @@ export function handOffDelays(room: Order, previous: OrderActor | undefined, rou
     previous.review = {...previous.review, former:undefined}
     previous.revision++
   }
-  const former = queue.sort(compareSlots).map(item => {
+  const former = queue.map(item => {
     let { counted, left } = item
     // At rollover cross the end of the previous round, then the slots
     // before the new first actor. Reordering cannot count a slot twice.
@@ -86,6 +105,8 @@ export function handOffDelays(room: Order, previous: OrderActor | undefined, rou
     }
     return {...item, counted, left}
   })
+  // A single handoff can cross the last slot of one round and the first of the next.
+  former.sort((a,b) => a.counted - b.counted || compareSlots(a,b))
   next.review = {...next.review, former}
   next.revision++
 }

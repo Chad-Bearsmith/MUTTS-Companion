@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../activation-dialog'
-import { dueFormer } from '../shared/departed-delays'
+import { dueFormer, formerRecipients } from '../shared/departed-delays'
 import { availableTarget } from '../library/combat-targets'
 import { SharedCombat } from '../shared/context'
 import { ordered, retainedAP, successor, combatThresholds, type Order, type OrderActor } from '../shared/model'
@@ -145,6 +145,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const held=!!event && heldEvent(actors,round,event.id,room.zones)
   const former = dueFormer(actor)
   const firstFormer = former[0]
+  const targets = firstFormer?.kind === 'skill' ? formerRecipients(room,firstFormer) : undefined
+  const paid = firstFormer?.kind === 'skill' ? firstFormer.use : undefined
+  const roll = paid?.roll
   const [recipient, child] = firstFormer?.kind === 'effect' ? firstFormer.scheduled.target.split('/') : []
   const applicable = actors.some(a => a.id === recipient && availableTarget(a,child))
   const start = !!(former.length || event && !event.to && event.success===undefined || rolls.length || effects.length || delayed.length || early.length)
@@ -244,11 +247,14 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                   <span>{firstFormer.scheduled.name} · {firstFormer.cumulative && 'Cumulative '}
                     {firstFormer.scheduled.effect.name} {firstFormer.scheduled.effect.current}</span>
                 ) : <>
-                  <span>{firstFormer.use.paymentReceipt}{firstFormer.use.roll &&
-                    ' · D100 '+firstFormer.use.roll.die+' · '+firstFormer.use.roll.degrees+' DoS'}</span>
-                  <span>{firstFormer.recipients.join(', ') ||
+                  <span>{[paid?.paymentReceipt, paid?.rollMode, paid?.combat?.damage,
+                    paid?.combat?.total != null && 'Skill Total '+paid.combat.total].filter(Boolean).join(' · ')}</span>
+                  {roll && <span>D100 {roll.raw}{roll.raw !== roll.die && ' → '+roll.die} · {Math.abs(roll.degrees)} {roll.degrees < 0 ? 'DoF' : 'DoS'}
+                    {roll.choice && ' · '+roll.choice}{roll.receipt && ' · '+roll.receipt}</span>}
+                  <span>{targets?.active.join(', ') ||
                     (firstFormer.use.removal?.delay?.deferred || firstFormer.use.combat?.delay?.deferred
                       ? 'Choose targets on resolution' : 'No remaining targets')}</span>
+                  {!!targets?.unavailable.length && <small>Unavailable · {targets.unavailable.join(', ')}</small>}
                   {!!(firstFormer.use.combat?.history.length || firstFormer.use.removal?.history.length) &&
                     <details><summary>Already Resolved</summary>
                       {[...firstFormer.use.combat?.history ?? [], ...firstFormer.use.removal?.history ?? []]
@@ -257,7 +263,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                   <small>{[...(firstFormer.use.combat?.tags ?? []), firstFormer.use.removal?.label].filter(Boolean).join(' · ')}</small>
                   <small>Resolve the original roll with the GM.</small>
                 </>}
-                {advance ? <button className="primary-button" disabled={busy} onClick={() => submit(firstFormer.key)}>
+                {advance ? <button className="primary-button" disabled={busy} onClick={() => submit(firstFormer.key,targets ? {recipients:targets.ids} : {})}>
                   {firstFormer.kind === 'skill' ? 'Record Resolution' : applicable ? 'Apply' : 'Target Unavailable · Clear'}
                 </button> : <small>Awaiting GM</small>}
               </div>

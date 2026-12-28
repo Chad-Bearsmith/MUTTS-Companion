@@ -1,4 +1,4 @@
-import { dueFormer, type FormerDelay } from './departed-delays.ts'
+import { dueFormer, formerRecipients, type FormerDelay } from './departed-delays.ts'
 import {useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -58,7 +58,7 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
   | { action: 'side'; side:'Character'|'Enemy' }
   | { action: 'deploy'; choice: ActivationChoice; placement: Placement }
   | { action: 'pass'; key: string }
-  | { action: 'complete'; key: string; entry?: RollEntry; difficulty?: number }
+  | { action: 'complete'; key: string; recipients?: string[]; entry?: RollEntry; difficulty?: number }
 )
 export type Advance = { type: 'advance'; fulfilled?: string[] }
 export function allies(a: OrderActor, b: OrderActor) {
@@ -443,6 +443,9 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
   if (former.length) {
     const item = former[0]
     if (cmd.key !== item.key || cmd.entry) throw new Error('Resolve the former combatant’s delay first.')
+    if (item.kind === 'skill' && cmd.recipients &&
+        JSON.stringify(formerRecipients(room,item).ids) !== JSON.stringify(cmd.recipients))
+      throw new Error('The recipients changed. Review the remaining targets.')
     if (item.kind === 'effect') {
       const [id, child] = item.scheduled.target.split('/')
       const target = room.actors.find(b => b.id === id)
