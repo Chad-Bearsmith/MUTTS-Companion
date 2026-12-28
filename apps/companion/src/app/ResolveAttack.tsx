@@ -1,4 +1,4 @@
-import {linkKind,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
+import {linkKind,reactionFinal,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import {Destinations,ZoneChange} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
@@ -122,6 +122,10 @@ export function ResolveAttack({
                 className="secondary-button" disabled={busy||!entered}
                 onClick={()=>onApply({...input,legacyResult})}>Record {legacyResult}</button>)}
             </div>
+          </div>}
+          {kind && entered && (!!results.length || use.movement) && <div className="zo-line">
+            <strong>{kind === 'support' ? 'Support' : 'Opposition'}</strong>
+            <b>{reactionFinal(input.fdos,paid.roll)} FDoS</b>
           </div>}
           {kind&&!results.length&&!use.movement&&<div className="zo-line">
             <b>{adjusted(key)} FDoS</b>

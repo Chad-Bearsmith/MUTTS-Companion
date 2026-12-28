@@ -70,7 +70,7 @@ export interface CombatDeclaration {
   movement?: true
   cumulative?:string[]
   delays?:{id:string;turns:number}[]
-  scheduled?:{id:string;target:string;name:string;round:number;effect:Effect}[]
+  scheduled?:{id:string;target:string;name:string;round:number;turnsLeft?:number;effect:Effect}[]
   delay?:{when:string;deferred:boolean;limit:number}
   recipientOrder?:string[]
   resolved?: {id:string;name:string;summary:string;opposing:number;support:number;fdos:number;mode:string;success?:boolean;failure?:boolean;link?:number;effects?:{keys:string[];failed:boolean}[]}[]
@@ -106,6 +106,7 @@ export interface PaidSkillUse {
   round?: number
   cooldownRound?: number
   dueWhen?:string
+  turnsLeft?:number
   roll?: RollReceipt
   rollMode?: string
   paymentReceipt?: string

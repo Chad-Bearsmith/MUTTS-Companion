@@ -5,7 +5,7 @@ import { emptyPlay } from '@mutts/core/domain/play'
 import { emptySheet, type Skill } from '@mutts/core/domain/sheet'
 import { tag } from '../activation-fixture'
 import { prepareCombatUse } from '../../src/library/fdos'
-import { paySkill } from '../../src/library/skill-use'
+import { paySkill, skillEffectOptions } from '../../src/library/skill-use'
 import { fresh } from '../../src/library/stunting'
 
 for (const effect of ['Support', 'Defend', 'Oppose'])
@@ -108,4 +108,31 @@ test('An old paid delayed Boon can be recorded once after offline restore', asyn
   await card.locator('.sheet-item > summary').click()
   await expect(card.getByRole('button', { name: /pending use/ })).toHaveCount(0)
   await expect(card).toContainText('Manual result · Success')
+})
+
+test('Reaction Skills · display Support separately from the amplified Boon before and after confirmation', async ({page}) => {
+  const id = crypto.randomUUID(), now = new Date().toISOString()
+  const s: Skill = { id:crypto.randomUUID(), function:'Reaction', name:'Echo', description:'', buildPoints:null,
+    total:60, tags:[tag('trigger.on-all'),tag('effect.support'),tag('effect.bolster'),tag('boon.regenerate'),tag('range.self-only')] }
+  const play = emptyPlay(), sheet = {...emptySheet(),skills:[s]}
+  play.root.ap = 2
+  play.root.effects = [{...skillEffectOptions({...s,tags:[tag('boon.amplify-boon')]})[0],id:crypto.randomUUID(),current:10}]
+  const backup = createBackup([{id,name:'Mara',createdAt:now,updatedAt:now,revision:1,sheet,play}])
+  await page.goto('/')
+  await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
+    name:'support.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup)),
+  })
+  await page.getByRole('button',{name:'Import',exact:true}).click()
+  await page.getByRole('link',{name:'Mara',exact:true}).click()
+  await page.getByRole('link',{name:'Combat',exact:true}).click()
+  const card = page.locator('.skill-card').filter({hasText:'Echo'})
+  await card.locator('.sheet-item > summary').click()
+  await card.getByRole('button',{name:/^Use /}).click()
+  await page.locator('.roll-dice input').fill('35')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button',{name:'Pay Cost'}).click()
+  await expect(dialog.getByText('25 FDoS',{exact:true})).toBeVisible()
+  await dialog.getByRole('button',{name:'Confirm',exact:true}).click()
+  await expect(card).toContainText('Support · 25 FDoS, Regenerate · 7 Magnitude (35 FDoS)')
+  await expect(page.getByLabel('Action Points',{exact:true})).toHaveValue('1')
 })

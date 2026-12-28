@@ -1,7 +1,9 @@
 import { initiative, deploy } from './deploy'
 import { classifyTextFiles } from './sheet-actions'
 import { test, expect } from '@playwright/test'
-test('Delayed N · Release Skill waits for the slower caster in local combat', async ({ page }) => {
+for (const removed of [false,true]) test(removed
+  ? 'Delayed N · a former caster’s paid roll survives local removal and reload'
+  : 'Delayed N · Release Skill waits for the slower caster in local combat', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const link = (name: string) => page.getByRole('link', { name, exact: true })
   await page.goto('/')
@@ -38,7 +40,7 @@ test('Delayed N · Release Skill waits for the slower caster in local combat', a
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await link('← Combat Tracker').click()
   await button('End Turn').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'End Turn', exact: true }).click()
+  await expect(page.getByText('1 Unresolved Skill Use')).toHaveCount(0)
   await start()
   const check = async () => {
     await page.getByRole('article', { name: 'Mara 2' }).getByRole('link').click()
@@ -50,8 +52,31 @@ test('Delayed N · Release Skill waits for the slower caster in local combat', a
   await expect(button('Release Skill')).toHaveCount(0)
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await link('← Combat Tracker').click()
+  if (removed) {
+    await button('Remove Mara 2').click()
+    await button('Remove').click()
+    await expect(button('Remove Mara 2')).toHaveCount(0)
+    await page.reload()
+  }
   await button('End Turn').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'End Turn', exact: true }).click()
+  // Mara 1 has 8 AP. A real threshold reduction still needs confirmation.
+  const end = page.getByRole('dialog', { name:'End of Turn' })
+  await expect(end).toContainText('8 → 5')
+  await expect(end).not.toContainText('Unresolved Skill Use')
+  await end.getByRole('button',{name:'End Turn',exact:true}).click()
+  if (removed) {
+    const record = button('Record Resolution')
+    await expect(record).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('dialog')).toContainText('Mara 2 · Echo')
+    await expect(page.getByRole('dialog')).toContainText('1 AP paid')
+    await record.click()
+    await expect(record).toHaveCount(0)
+    await page.reload()
+    await expect(button('Add Action Points')).toBeVisible()
+    await expect(record).toHaveCount(0)
+    return
+  }
   await button('Later').click()
   await check()
   await expect(button('Release Skill')).toBeEnabled()

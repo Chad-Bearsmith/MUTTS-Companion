@@ -1,3 +1,4 @@
+import { dueFormer, type FormerDelay } from './departed-delays.ts'
 import {useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -25,6 +26,7 @@ import type { OrderActor, Order } from './model.ts'
 
 // Encounter-only state. Never attach turn receipts or placements to a library sheet.
 export type Review = {
+  former?: FormerDelay[]
   reactionTask?:{
     id:string;round:number;key:string;keys:string[];label:string;owner?:string;origin?:string
     roll?:Pick<ReturnType<typeof evaluateRoll>,'deg'|'ok'|'crit'>
@@ -126,7 +128,10 @@ export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkill
   )
   // SRD · Delayed N. Round rollover may precede this caster's turn.
   if(!turns || !round || !use.round)return false
-  return !casterTurn || round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1])
+  // Older receipts only recorded the estimated due round.
+  return !casterTurn || (use.turnsLeft === undefined
+    ? round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1])
+    : use.turnsLeft > 0)
 }
 export function due(a: OrderActor, round: number, when: 'start' | 'end', last = false) {
   return skillsFor(a).filter((s) =>
@@ -241,7 +246,16 @@ export function begin(room: Order) {
               automatic.push(t.skillName + ' · ' + t.resetTo + ' Free refreshed')
               return { ...t, count: t.resetTo }
             })
-            return { ...state, trackers, ap: refresh ? n : state.ap }
+            // Delayed N counts granted caster turns. begin is guarded against
+            // repeat visits to this actor in the same round, including Surprise.
+            const skillUses = state.skillUses?.map(use => {
+              const next = {...use}
+              if (!use.result && use.turnsLeft) next.turnsLeft = use.turnsLeft - 1
+              if (use.combat?.scheduled?.length) next.combat = {...use.combat,
+                scheduled:use.combat.scheduled.map(s => s.turnsLeft ? {...s,turnsLeft:s.turnsLeft - 1} : s)}
+              return next
+            })
+            return { ...state, ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
           }),
         p,
       ),
@@ -287,8 +301,8 @@ export function startTasks(a: OrderActor) {
   const delayed = entities(a).flatMap((owner) =>
     (entityPlay(a.play!, owner?.id).skillUses ?? []).flatMap((use) =>
       (use.combat?.scheduled ?? [])
-        .filter((s) => s.round <= (a.review?.round ?? 0))
-        .map((s) => ({ ...s, owner, uid: use.useId, skill: use.id })),
+        .filter((s) => s.turnsLeft === undefined ? s.round <= (a.review?.round ?? 0) : !s.turnsLeft)
+        .map((s) => ({ ...s, cumulative:use.combat?.cumulative?.includes(s.effect.id), owner, uid: use.useId, skill: use.id })),
     ),
   )
   return { rolls, effects, delayed }
@@ -296,7 +310,7 @@ export function startTasks(a: OrderActor) {
 export function openingTasks(a:OrderActor,round:number,first=false){
   if(!a.sheet || !a.play || round<2)return false
   const {rolls,effects,delayed}=startTasks(a)
-  return !!(rolls.length||effects.length||delayed.length||due(a,round,'start',first).length)
+  return !!(dueFormer(a).length||rolls.length||effects.length||delayed.length||due(a,round,'start',first).length)
 }
 // SRD 42 · Movement and turn effects. Reactions can remove the source
 // after the roll or move is committed. Keep that event for a GM ruling.
@@ -422,12 +436,24 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
   }
   if (room.round < 2) throw new Error('Wait for a granted turn.')
   const { rolls, effects, delayed } = startTasks(a)
+  const former = dueFormer(a)
+  if (former.length) {
+    const item = former[0]
+    if (cmd.key !== item.key || cmd.entry) throw new Error('Resolve the former combatant’s delay first.')
+    if (item.kind === 'effect') {
+      const [id, child] = item.scheduled.target.split('/')
+      const target = room.actors.find(b => b.id === id)
+      if (target && availableTarget(target,child))
+        save(target, p => editEntity(p,child,s => applyScheduled(s,item.scheduled.effect,item.cumulative)))
+    }
+    return save(a,p=>p,{...a.review,former:a.review!.former!.filter(d => d.key !== item.key)})
+  }
   const scheduled = delayed.find((s) => s.id === cmd.key)
   if (scheduled) {
     const [id, child] = scheduled.target.split('/')
     const target = room.actors.find((b) => b.id === id)
     if (target && availableTarget(target, child))
-      save(target, (p) => editEntity(p, child, (s) => applyScheduled(s,scheduled.effect)))
+      save(target, (p) => editEntity(p, child, (s) => applyScheduled(s,scheduled.effect,scheduled.cumulative)))
     save(a, (p) =>
       editEntity(p, scheduled.owner?.id, (s) => ({
         ...s,

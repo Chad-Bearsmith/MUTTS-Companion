@@ -444,6 +444,7 @@ test('Delayed N · ordinary Skills hold targets, costs and rolls through release
   assert(isPlayState(a.play, a.sheet))
   assert.throws(() => applyCommand(room, 'gm', { type: 'release-delay', ...use }), /timing/)
   room.round = 4
+  begin(room)
   assert.equal(due(a, 4, 'start').length, 1)
   applyCommand(room, 'gm', { type: 'release-delay', ...use })
   assert.equal(due(a, 4, 'start').length, 1)
@@ -1028,3 +1029,121 @@ for(const remove of [false,true]){
     assert.equal(a.play.root.skillUses![0].eventRound,4)
   })
 }
+
+import { dueFormer } from '../src/shared/departed-delays.ts'
+import { encounterParts, fromParts } from '../src/shared/parts.ts'
+
+// SRD · Delayed N and Delayed N X count the next granted caster turn,
+// even when a Reaction is used before the caster acts this round.
+function delayEncounter(effect:boolean, offTurn:boolean, surprise=false, n='1') {
+  const a:Participant=participant('Caster'), b:Participant=participant('First'), room=encounter(b,a)
+  const skill = {
+    id:crypto.randomUUID(),name:'Echo',function:offTurn?'Reaction' as const:'Action' as const,
+    total:50,description:'',buildPoints:50,
+    tags:[...(offTurn?[tag('trigger.on-all')]:[]),
+      ...(effect?[tag('effect.bolster'),tag('boon.delayed-n-x',{N:n,X:'Regenerate'})]:
+        [tag('effect.recover'),tag('restriction.delayed-n',{N:n})]),
+      tag(offTurn?'range.self-only':'range.any')],
+  }
+  a.sheet!.skills=[skill]
+  const start=order(room,'start')
+  for(const row of start.entries){
+    row.initiative=row.id===b.id?70:30
+    row.surprise=surprise
+  }
+  applyCommand(room,'gm',start)
+  const advance=()=>applyCommand(room,'gm',{type:'advance'})
+  deploy(room)
+  advance()
+  deploy(room)
+  advance()
+  const runStart=(x:Participant)=>{
+    for(const r of startTasks(x).rolls)applyCommand(room,'gm',{type:'turn-task',id:x.id,revision:x.revision,
+      round:room.round,action:'complete',key:r.key,entry:{raw:42,mode:'Ordinary'}})
+  }
+  runStart(b)
+  if(!offTurn){advance();runStart(a)}
+  a.play!.root.ap=4
+  a.review={...a.review,reactionMode:'Manual'}
+  const target=offTurn?a.id:b.id
+  const use={id:a.id,skill:skill.id,useId:crypto.randomUUID()}
+  applyCommand(room,'gm',{type:'combat-pay',...use,targets:[target],payment:'ap',pool:'parent',stunt:fresh(),
+    ...(effect?{}:{timing:{when:'after',deferred:false}}),assistedRemove:true,
+    entry:{raw:35,mode:'Ordinary'},damageId:'',picks:[]})
+  if(effect)applyCommand(room,'gm',{type:'combat-resolve',...use,input:{target,fdos:15,bindings:{},mode:'apply'}})
+  assert.equal(a.play!.root.ap,3)
+  assert(isPlayState(a.play,a.sheet!))
+  return {a,b,room,advance,use,runStart}
+}
+for (const effect of [false,true]) {
+  const label=effect?'Delayed Boon':'Delayed Skill'
+  test(label+' · a Reaction before the caster’s turn can resolve during this round',()=>{
+    for(const surprise of [false,true]){
+      const {a,room,advance,use}=delayEncounter(effect,true,surprise)
+      const round=room.round
+      assert.equal(round,surprise?2:3)
+      assert.equal(startTasks(a).delayed.length,0)
+      assert.equal(due(a,round,'start').length,0)
+      advance()
+      assert.equal(room.turn,a.id)
+      assert.equal(room.round,round)
+      assert(isPlayState(a.play,a.sheet!))
+      if(effect)assert.equal(startTasks(a).delayed.length,1)
+      else {
+        assert.equal(due(a,round,'start').length,1)
+        applyCommand(room,'gm',{type:'release-delay',...use,targets:[a.id]})
+        assert.equal(a.play!.root.ap,3)
+      }
+    }
+  })
+  test(label+' · removed caster keeps their slot and payment through a shared reload',()=>{
+    const {a,b,room,advance,use,runStart}=delayEncounter(effect,false)
+    applyCommand(room,'gm',{type:'remove',id:a.id})
+    assert.equal(room.round,4)
+    assert.equal(dueFormer(b).length,0)
+    const saved=fromParts(structuredClone(encounterParts(room)))
+    assert.equal(saved.actors[0].review?.former?.[0].useId,use.useId)
+    runStart(b)
+    advance()
+    const [item]=dueFormer(b)
+    assert.equal(item.useId,use.useId)
+    if(item.kind==='skill'){
+      assert.equal(item.use.roll?.degrees,15)
+      assert.deepEqual(item.recipients,['First'])
+    }
+    const cmd={type:'turn-task' as const,id:b.id,round:room.round,revision:b.revision,action:'complete' as const,key:item.key}
+    room.owners[b.id]='player'
+    assert.throws(()=>applyCommand(room,'player',cmd),/GM/)
+    applyCommand(room,'gm',cmd)
+    assert.equal(dueFormer(b).length,0)
+    assert.equal(b.play!.root.effects[0]?.current,effect?3:undefined)
+    assert.throws(()=>applyCommand(room,'gm',cmd))
+  })
+}
+
+test('Delayed 2 · a second visit after an initiative edit cannot spend a second turn in the same round',()=>{
+  const {a,b,advance,room,runStart,use}=delayEncounter(false,true,false,'2')
+  advance()
+  runStart(a)
+  const reorder=(first:Participant)=>{
+    const change=order(room,'edit')
+    for(const entry of change.entries)entry.initiative=entry.id===first.id?70:30
+    applyCommand(room,'gm',change)
+  }
+  reorder(a)
+  advance()
+  assert.equal(room.turn,b.id)
+  reorder(b)
+  advance()
+  assert.equal(room.turn,a.id)
+  assert.equal(room.round,3)
+  assert.equal(a.play!.root.skillUses![0].turnsLeft,1)
+  const release=()=>applyCommand(room,'gm',{type:'release-delay',...use,targets:[a.id]})
+  assert.throws(release,/timing/)
+  advance()
+  runStart(b)
+  advance()
+  assert.equal(room.round,4)
+  release()
+  assert.equal(a.play!.root.skillUses![0].eventRound,4)
+})

@@ -64,12 +64,16 @@ function isImprovement(value: unknown): value is Improvement {
     isNamed(value.name) && (value.status === 'pending' || value.status === 'resolved')
 }
 
+function validRemaining(n: unknown) {
+  return n === undefined || typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
+}
+
 function isCombatDeclaration(value: unknown): value is NonNullable<PaidSkillUse['combat']> {
   return isObject(value) && containsOnly(value, ['movement','cumulative','delays','scheduled','delay','recipientOrder','resolved','remaining','damage','total','tags','unreducable','history','lastFdos','recovery']) &&
     (value.movement===undefined||value.movement===true)&&
     (value.cumulative===undefined || Array.isArray(value.cumulative)&&value.cumulative.every(isId))&&
     (value.delays===undefined||isList(value.delays, (d):d is {id:string}=>hasShape(d,['id','turns'])&&isId(d.id)&&typeof d.turns==='number'&&Number.isSafeInteger(d.turns)&&d.turns>0))&&
-    (value.scheduled===undefined||isList(value.scheduled, (d):d is {id:string}=>hasShape(d,['id','round','effect','target','name'])&&isId(d.id)&&isNamed(d.target)&&isNamed(d.name)&&isEffect(d.effect)&&typeof d.round==='number'&&Number.isSafeInteger(d.round)&&d.round>0))&&
+    (value.scheduled===undefined||isList(value.scheduled, (d):d is {id:string}=>isObject(d)&&containsOnly(d,['id','round','effect','target','name','turnsLeft'])&&validRemaining(d.turnsLeft)&&isId(d.id)&&isNamed(d.target)&&isNamed(d.name)&&isEffect(d.effect)&&typeof d.round==='number'&&Number.isSafeInteger(d.round)&&d.round>0))&&
     (value.delay===undefined||(hasShape(value.delay,['when','deferred','limit'])&&isNamed(value.delay.when)&&
       typeof value.delay.deferred==='boolean'&&typeof value.delay.limit==='number'&&Number.isSafeInteger(value.delay.limit)&&value.delay.limit>0))&&
     (value.recipientOrder===undefined||Array.isArray(value.recipientOrder)&&value.recipientOrder.every(isNamed)) &&
@@ -101,7 +105,7 @@ function isRemoval(value: unknown): value is NonNullable<PaidSkillUse['removal']
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen','turnsLeft', 'roll','rollMode', 'paymentReceipt']) ||
       (value.redirectNames!==undefined&&(!Array.isArray(value.redirectNames)||!value.redirectNames.every(r=>
         hasShape(r,['id','name']) && isNamed(r.id) && isNamed(r.name)))) ||
       (value.redirects!==undefined&&(!Array.isArray(value.redirects)||!value.redirects.every(r=>
@@ -114,6 +118,7 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
         ![value.roll.raw,value.roll.die].every(n=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=100)||
         !Number.isSafeInteger(value.roll.degrees)||typeof value.roll.choice!=='string'||typeof value.roll.receipt!=='string'))||
       (value.rollMode !== undefined && !['Ordinary','Advantage','Disadvantage'].some(mode=>value.rollMode===mode)) ||
+      !validRemaining(value.turnsLeft)||
       (value.dueWhen!==undefined&&!isNamed(value.dueWhen))||
       (value.paymentReceipt !== undefined && !isNamed(value.paymentReceipt)) ||
       !isId(value.id) || (value.useId !== undefined && !isId(value.useId)) ||

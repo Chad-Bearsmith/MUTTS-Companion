@@ -1,3 +1,4 @@
+import { compareSlots, formerDelays, handOffDelays, dueFormer } from './departed-delays.ts'
 import {decideFlaw,incomingFlaws,type FlawDecision} from '../library/flaw-events.ts'
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
@@ -98,8 +99,11 @@ export function initiativeChange(actor:Character,entry:InitiativeEntry){
   return recordRoll(play,sheet,r,'Stamina').play
  }
 }
+function slot(a: Character & {initiative:number; tie:number}) {
+  return {initiative:a.initiative, stamina:stamina(a), tie:a.tie}
+}
 export function ordered<T extends Character&{initiative:number;tie:number;pendingInitiative?:boolean}>(room: {actors:T[]}) {
-  return [...room.actors].sort((a, b) => Number(!!a.pendingInitiative)-Number(!!b.pendingInitiative) || b.initiative - a.initiative || stamina(b) - stamina(a) || a.tie - b.tie)
+  return [...room.actors].sort((a, b) => Number(!!a.pendingInitiative)-Number(!!b.pendingInitiative) || compareSlots(slot(a),slot(b)))
 }
 export function targetLimit(skill: Skill) {
   let limit = 1
@@ -182,6 +186,8 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
   check(cmd.fulfilled===undefined||Array.isArray(cmd.fulfilled)&&cmd.fulfilled.every(s=>typeof s==='string'),'Review the Compel choices.')
   check(!arrivalFor(room),'Confirm Deployment for new combatants first.')
   const next=successor(room)
+  const round = room.round
+  check(!dueFormer(current).length, 'Resolve the former combatant’s delay first.')
   if(room.round===1){
     check(current.review?.children,'Confirm Deployment before ending this turn.')
     if(!next&&outstanding(room)){
@@ -210,6 +216,8 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
   if (room.round > 1 && current.play && current.sheet) finish(current, retainedAP(current), cmd.fulfilled ?? [])
   room.turn = next
   if (!room.turn) nextRound(room)
+  const active = room.actors.find(a => a.id === room.turn)
+  handOffDelays(room,current,round,active && slot(active))
   begin(room)
 }
 
@@ -262,6 +270,9 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
 
 export function removeTurn(room: Order, id: string) {
   const removed=room.actors.find(a=>a.id===id)
+  const previous=room.actors.find(a=>a.id===room.turn)
+  const round=room.round
+  const saved=removed ? formerDelays(room, removed, stamina(removed)) : []
   if(removed){
     const task=removed.review?.reactionTask
     const involves=(target:string)=>target.split('/')[0]===id
@@ -271,7 +282,7 @@ export function removeTurn(room: Order, id: string) {
     const parents=new Set(uses.flatMap(({use})=>!use.result&&use.useId?[use.useId]:[]))
     const linked=uses.some(({source,use})=>
       (involves(source)||use.declared?.some(involves)) &&
-      (use.triggerId&&(!use.result||parents.has(use.triggerId)) || use.useId&&committedResponse(room.actors,use.useId)))
+      (use.triggerId&&!use.combat?.delay&&!use.removal?.delay&&(!use.result||parents.has(use.triggerId)) || use.useId&&committedResponse(room.actors,use.useId)))
     const requested=room.actors.some(a=>a.review?.gmRoll?.command.targets.some(involves))
     check(!linked && !requested && !(task && committedResponse(room.actors,task.id)) && !removed.review?.gmRoll && (!task || task.success!==undefined),'Resolve the pending event before removal.')
     releaseControl(room,removed)
@@ -287,6 +298,8 @@ export function removeTurn(room: Order, id: string) {
       anchor.revision++
     } else nextRound(room)
   }
+  const active=room.actors.find(a=>a.id===room.turn)
+  if(current || saved.length) handOffDelays(room,previous,round,active && slot(active),saved)
   if(current)begin(room)
 }
 
@@ -400,6 +413,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     }
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
     if(cmd.action==='reaction-pass'&&cmd.others)check(gm||cmd.others.every(id=>room.owners[id]===key),'Only the host can pass for another player.')
+    if(cmd.action==='complete' && room.actors.find(a=>a.id===cmd.id)?.review?.former?.some(f=>f.key===cmd.key))
+      check(gm,'Only the GM can resolve a former combatant’s delay.')
     check(cmd.action!=='adjudicate'||gm,'Only the GM can settle a changed event.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
     complete(room,cmd,eligible(room)[0]?.id===cmd.id)

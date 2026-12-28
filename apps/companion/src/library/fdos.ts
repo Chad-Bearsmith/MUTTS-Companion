@@ -318,11 +318,14 @@ export function resolveUse(
       const failed=legacyResult==='Failure'
       summary='Manual result · '+legacyResult+' · '+link+' FDoS'
       outcome={effects:[{keys:[],failed}],success:!failed,failure:failed}
-    }else if (!summary && !combat.movement) summary=(linkKind(use.eventTags)==='support'?'Support':'Opposition')+' · '+link+' FDoS'
+    } else if (linkKind(use.eventTags)) {
+      const label = linkKind(use.eventTags) === 'support' ? 'Support' : 'Opposition'
+      summary = [label+' · '+link+' FDoS', summary].filter(Boolean).join(', ')
+    }
     const immediate=rows.filter(({effect,value})=>{
       const delay=combat.delays?.find(d=>d.id===effect.id)
       if(!delay||effect.kind==='Damage'||effect.kind==='Recover')return true
-      if(round && value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
+      if(round && value>0)scheduled.push({id:crypto.randomUUID(),target:recipient.key,name:recipient.name,turnsLeft:delay.turns,round:Math.max(round,surprise?1:2)+delay.turns,effect:{...effect,current:value}})
       return false
     })
     if(immediate.some(r=>r.effect.kind==='Damage'||r.effect.kind==='Recover')){
@@ -403,8 +406,8 @@ export function prepareCombatUse(
   return { skill: declaredSkill(skill, selected?.id), combat }
 }
 
-export function applyScheduled(state:EntityPlay,effect:Effect){
- return applyOutcomes(state,[{effect,value:effect.current,failed:false}],null)
+export function applyScheduled(state:EntityPlay,effect:Effect,cumulative=false){
+ return applyOutcomes(state,[{effect,value:effect.current,failed:false}],null,cumulative?[effect.id]:[])
 }
 export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,amount:number,limit:number|null){
  const effect:Output=heal?{kind:'Recover',name:'Regenerate',id:'heal',resuscitate:false,locked:!!state.recoveryLocked}:{kind:'Damage',id:'damage',name:tag??'Recurring'}

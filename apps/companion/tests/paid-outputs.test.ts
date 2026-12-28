@@ -185,3 +185,90 @@ test('Fortune and Misfortune X · a Damage Tag keeps its identity even when abse
     }
   }
 })
+
+import { readTextEntry } from '@mutts/core/library/text-entry'
+import { relevantEvent } from '@mutts/core/library/reactions'
+import { applyScheduled } from '../src/library/fdos.ts'
+
+function imported(label:string, reaction=false) {
+  const text='60 Echo '+(reaction?'[Reaction]':'[Action]')+' ['+label+']'
+  const parsed=readTextEntry({text},1,new Map(),id,{})!
+  assert.deepEqual(parsed.notes,[])
+  return parsed.entry.tags[0]
+}
+
+test('Cumulative X and Delayed N X · both orders keep the trigger, timing and full amount',()=>{
+  for(const [kind,name] of [['boon','Regenerate'],['bane','Blind']]){
+    const ability=tag(kind==='boon'?'effect.bolster':'effect.attack')
+    for(const text of ['Cumulative Delayed 1 '+name,'Delayed 1 Cumulative '+name]){
+      const outer=imported(text)
+      assert.ok(outer.nestedTag?.nestedTag)
+      const s=skill('Pulse',ability,outer)
+      const {saved,use,recipient,input,sheet}=receipt(s,3)
+      const reaction=skill('React',imported('On '+name,true))
+      reaction.function='Reaction'
+      const keys=eventTags(s)
+      assert.equal(keys.filter(k=>k==='x:'+name.toLowerCase()).length,1)
+      assert.ok(acceptsEvent(reaction,'target',{source:'actor',recipients:['target']},s.id,keys))
+      assert.equal(saved.root.ap,1)
+      assert.ok(!use.result)
+      const op=resolveUse(use,recipient,'caster',input)
+      const done=op.acknowledge(saved)
+      assert(isPlayState(done,sheet))
+      assert.equal(done.root.ap,1)
+      const combat=done.root.skillUses![0].combat!
+      assert.equal(combat.scheduled!.length,1)
+      const {effect,turnsLeft}=combat.scheduled![0]
+      assert.equal(turnsLeft,1)
+      assert.equal(effect.current,5)
+      assert.ok(combat.cumulative!.includes(effect.id))
+      const state=op.apply!(recipient.sheet.play).root
+      assert.equal(state.effects.length,0)
+      assert.equal(applyScheduled(state,effect,true).effects[0].current,5)
+      state.effects.push({...effect,id:id()})
+      assert.equal(conditionGroups(applyScheduled(state,effect,true).effects)[0].magnitude,10)
+    }
+  }
+})
+
+test('Tag Variables · TXT links On X, and unspecified N filters both eligibility and outcomes',()=>{
+  for(const [template,actual,other] of [
+    ['Use N Boost','Use 5 Boost','Use 5 Regenerate'],
+    ['Exhausting N','Exhausting 2','Exhausting 3'],
+    ['Delayed N Regenerate','Delayed 2 Regenerate','Delayed 2 Blind'],
+  ]){
+    const s=skill('Pulse',imported(actual))
+    const keys=eventTags(s)
+    const event={source:'a',recipients:['b','c'],effects:[
+      {keys:['x:'+actual.toLowerCase()],target:'b',failed:false},
+      {keys:['x:other'],target:'c',failed:true},
+    ],outcomes:{success:['b'],failure:['c']}}
+    for(const x of [template,actual]){
+      const reaction=skill('React',imported('On '+x,true))
+      reaction.function='Reaction'
+      assert.equal(reaction.tags[0].reference?.definitionId,'trigger.on-x')
+      assert.ok(acceptsEvent(reaction,'b',event,s.id,keys),x)
+      assert.deepEqual(relevantEvent(reaction,event).outcomes,{success:['b'],failure:[]})
+    }
+    const wrong=skill('Other',tag('trigger.on-x',{X:other}))
+    assert.equal(acceptsEvent(wrong,'b',event,s.id,keys),false)
+  }
+  for (const text of ['On My Custom Thing','On Use N X']) {
+    const manual=readTextEntry({text:'60 Echo [Reaction] ['+text+']'},1,new Map(),id,{})!
+    assert.equal(manual.entry.tags[0].reference,undefined)
+  }
+})
+
+test('Fortune and Misfortune · a parameterized Tag survives TXT and payment without selecting a namesake',()=>{
+  for(const boon of [true,false])for(const name of ['Boost Attack','Delayed 1 Regenerate','Delayed N Regenerate']){
+    const t=imported((boon?'Fortune ':'Misfortune ')+name)
+    const {recipient,input,use}=receipt(skill('Fate',tag(boon?'effect.bolster':'effect.attack'),t),3)
+    const unrelated=skill(name,tag('effect.attack'),tag('damage.slashing'))
+    recipient.sheet.sheet.skills=[unrelated]
+    const state=resolveUse(use,recipient,'caster',input).apply!(emptyPlay()).root
+    const mode=(s:Skill)=>evaluateRoll({raw:42,mode:'Ordinary'},60,state,s).mode
+    assert.equal(mode(unrelated),'Ordinary')
+    assert.equal(mode(skill('Actual',imported(name.replace(' N ',' 1 ')))),boon?'Advantage':'Disadvantage')
+    if(name==='Delayed 1 Regenerate')assert.equal(mode(skill('Other',imported('Delayed 2 Regenerate'))),'Ordinary')
+  }
+})

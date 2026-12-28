@@ -10,7 +10,7 @@ import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } f
 import { sourceCondition,specifiedTarget,specifiesTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import {tagVariableValue} from '@mutts/core/library/reference'
-import {bareName} from '@mutts/core/domain/bound-name'
+import {referencedTags} from '@mutts/core/library/skill-totals'
 import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
@@ -50,35 +50,33 @@ export function pendingUse(state: EntityPlay, id: string, useId?: string) {
   return state.skillUses?.find(use => use.id === id && !use.result && use.useId === useId)
 }
 
-export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclaration["delays"]>): Effect[] {
+export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclaration["delays"]>, cumulative?:string[]): Effect[] {
   const options: Effect[] = []
-  for (const { tag, id } of linked(skill)) {
+  for (const { tag: outer } of linked(skill)) {
+    // Keep the outer ID across payment, resolution and application. Both
+    // [Delayed N X] and [Cumulative X] describe the same underlying output.
+    const chain = referencedTags([outer])
+    const tag = chain[chain.length - 1]
+    const id = tag.reference?.definitionId
     // Older TXT imports can retain an exact catalog name as an uncategorized manual Tag.
     const matches = tag.category === null && !tag.reference
       ? coreConditions.conditions.filter(condition => condition.label.toLowerCase() === tag.label.trim().toLowerCase()) : []
     const exact = matches.length === 1 ? matches[0] : undefined
     const kind = exact?.kind ?? tag.category
     if (kind !== 'Boon' && kind !== 'Bane') continue
-    if(id?.endsWith('.cumulative-x') && tag.nestedTag){
-      const [bound]=skillEffectOptions({...skill,tags:[tag.nestedTag]})
-      if(bound?.kind===kind)options.push({...bound,id:tag.id})
-      continue
+    const wrappers = chain.slice(0, -1)
+    const delayed = wrappers.find(t => t.reference?.definitionId.endsWith('.delayed-n-x'))
+    if (id?.endsWith('.delayed-n-x')) continue
+    if (delayed) {
+      const turns = Number(tagVariableValue(delayed, 'N'))
+      if (!delays || !Number.isSafeInteger(turns) || turns < 1) continue
+      delays.push({id:outer.id, turns})
     }
-    if (id?.endsWith('.delayed-n-x')){
-      if(!delays)continue
-      const turns=Number(tagVariableValue(tag,'N'))
-      const label=bareName(tagVariableValue(tag,'X'))
-      const inner=tag.nestedTag??{...tag,reference:undefined,label,category:null}
-      const [bound]=skillEffectOptions({...skill,tags:[inner]})
-      if(!Number.isSafeInteger(turns)||turns<1||!bound||bound.kind!==kind)continue
-      delays.push({id:tag.id,turns})
-      options.push({...bound,id:tag.id})
-      continue
-    }
+    if (chain.some(t => t.reference?.definitionId.endsWith('.cumulative-x'))) cumulative?.push(outer.id)
     const { name, definition, variable } = exact ? { name: exact.label, definition: exact, variable: undefined }
       : sourceCondition(tag, kind, coreReference, coreConditions)
     const target=variable&&id&&specifiesTarget(id)?specifiedTarget(coreReference,tag,id,variable):undefined
-    options.push({...(target&&{target}), id: tag.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
+    options.push({...(target&&{target}), id: outer.id, name, kind, source: skill.name, current: 0, baseline: null, active: true, static: false,
       ...(variable && { variable }), ...(definition && { catalog: { ...conditionPin, definitionId: definition.id },
         ...(definition.automation && { automation: definition.automation }) }) })
   }
@@ -103,9 +101,9 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if (status.locked) throw new Error('This Skill is on Cooldown until Round ' + status.ready + '.')
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const delays:NonNullable<CombatDeclaration['delays']>=[]
-  const options = skillEffectOptions(skill,combat?delays:undefined)
+  const cumulative:string[]=[]
+  const options = skillEffectOptions(skill,combat?delays:undefined,cumulative)
   if(combat){
-    const cumulative=linked(skill).filter(({id})=>id?.endsWith('.cumulative-x')).map(({tag})=>tag.id)
     combat={...combat,...(delays.length&&{delays}),...(cumulative.length&&{cumulative})}
   }
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
@@ -113,6 +111,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
     ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
   const dueWhen=removal?.delay?.when??combat?.delay?.when
+  const turns = round && dueWhen?.match(/^start of your turn after (\d+) turn/i)
   // Keep claims on the newest receipt even after another use resolves.
   const reactedTo = new Set(state.skillUses?.flatMap(u =>
     u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
@@ -134,7 +133,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,
       ...(reactionTrigger.outcomes&&{outcomes:reactionTrigger.outcomes}),
     }}),
-    ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+    ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), ...(turns && {turnsLeft:Number(turns[1])}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),

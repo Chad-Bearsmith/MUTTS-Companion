@@ -1,11 +1,14 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../activation-dialog'
+import { dueFormer } from '../shared/departed-delays'
+import { availableTarget } from '../library/combat-targets'
 import { SharedCombat } from '../shared/context'
 import { ordered, retainedAP, successor, combatThresholds, type Order, type OrderActor } from '../shared/model'
 import {
   changedEvent,
   pendingDeployment,
+  waitingForDelay,
   startTasks,
   endTasks,
   planFor,
@@ -140,10 +143,16 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const event=actor.review?.reactionTask
   const changed=changedEvent(actor)
   const held=!!event && heldEvent(actors,round,event.id,room.zones)
-  const start = !!(event && !event.to && event.success===undefined || rolls.length || effects.length || delayed.length || early.length)
+  const former = dueFormer(actor)
+  const firstFormer = former[0]
+  const [recipient, child] = firstFormer?.kind === 'effect' ? firstFormer.scheduled.target.split('/') : []
+  const applicable = actors.some(a => a.id === recipient && availableTarget(a,child))
+  const start = !!(former.length || event && !event.to && event.success===undefined || rolls.length || effects.length || delayed.length || early.length)
 
   const ap = retainedAP(actor)
-  const pending = skillsFor(actor).filter((s) => s.pending.length)
+  const pending = skillsFor(actor).map(s => ({
+    ...s, pending:s.pending.filter(use => !waitingForDelay(use, round, actor.surprise)),
+  })).filter(s => s.pending.length)
   const count = pending.reduce((n, s) => n + s.pending.length, 0)
   const groups = closing
     ? actors
@@ -181,7 +190,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const title = closing ? 'End of Deployment' : deploy ? 'Deployment' : start ? 'Start of Turn' : 'End of Turn'
   const show = closing
     ? (waiting || !!error) && !hidden
-    : round > 1 && !deploy && allowed && (start ? !hidden && (owned(actor) || end) : end)
+    : round > 1 && !deploy && allowed && (start ? !hidden && (owned(actor) || end || !!advance && !!firstFormer) : end)
   const required = deploy || start || closing
   const outgoing = round > 1 && !!(ap !== undefined || late.length || pending.length || disable.length || compel.length)
   function open() {
@@ -211,7 +220,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     void send({ ...command(actor), action: 'complete', key, ...fields })
       .then(() => showEnd(false))
       .catch(report)
-  const tasks=closing?groups.reduce((n,g)=>n+g.rows.filter(pendingDeployment).length,0):start?rolls.length+effects.length+delayed.length+early.length:late.length
+  const tasks=closing?groups.reduce((n,g)=>n+g.rows.filter(pendingDeployment).length,0):start?former.length+rolls.length+effects.length+delayed.length+early.length:late.length
   const caption = closing
     ? 'Round 1 · Deployment'
     : actor.name + ' · Round ' + round + (round === 2 ? ' · Surprise' : '')
@@ -226,7 +235,25 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
         <SheetDialog title={title} caption={caption+(tasks?' · '+tasks+' Pending':'')} onClose={close} busy={busy}>
           <section className="turn-review pr-stack sheet-fields skill-use">
             {error && <p role="alert">{error}</p>}
-            {closing ? (
+            {firstFormer ? (
+              <div className="pr-box pr-stack">
+                <b>{firstFormer.label}</b>
+                <small>Former Combatant · Initiative {firstFormer.initiative}</small>
+                {firstFormer.kind === 'effect' ? (
+                  <span>{firstFormer.scheduled.name} · {firstFormer.cumulative && 'Cumulative '}
+                    {firstFormer.scheduled.effect.name} {firstFormer.scheduled.effect.current}</span>
+                ) : <>
+                  <span>{firstFormer.use.paymentReceipt}{firstFormer.use.roll &&
+                    ' · D100 '+firstFormer.use.roll.die+' · '+firstFormer.use.roll.degrees+' DoS'}</span>
+                  <span>{firstFormer.recipients.join(', ') || 'Choose targets on resolution'}</span>
+                  <small>{[...(firstFormer.use.combat?.tags ?? []), firstFormer.use.removal?.label].filter(Boolean).join(' · ')}</small>
+                  <small>Resolve the original roll with the GM.</small>
+                </>}
+                {advance ? <button className="primary-button" disabled={busy} onClick={() => submit(firstFormer.key)}>
+                  {firstFormer.kind === 'skill' ? 'Record Resolution' : applicable ? 'Apply' : 'Target Unavailable · Clear'}
+                </button> : <small>Awaiting GM</small>}
+              </div>
+            ) : closing ? (
               <>
                 <div>
                   Each Skill can be used once for <b>0 AP</b>. Target yourself or an ally.
@@ -399,7 +426,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
             )}
             <div className="pr-stack pr-footer">
               <small>
-                {closing
+                {firstFormer ? 'Resolve before the next turn.' : closing
                   ? 'Finish or pass each use before the next round.'
                   : start
                     ? rolls.some((r) => r.recovery && !r.owner)
