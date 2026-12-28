@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Nested Tags and Reactions in 0.15.232
+
+[On X] follows the underlying Bane or Boon through combined Cumulative and Delayed Tags. Leave N unspecified in [On Use N Boost] to react to any amount of Boost. Specify the number to require that exact amount.
+
+TXT imports recognize these bindings. Fortune and Misfortune can select Tags such as [Boost Attack] without affecting a Skill that happens to share that name.
+
 ## Reactions, effects and movement in 0.15.231
 
 [On X] recognizes the Bane or Boon inside [Cumulative X] and [Delayed N X]. Fortune and Misfortune retain their specified target even if a Skill shares the Tag name. Finish a paid Move before dragging the token out of its current Zone. Repositioning within that Zone remains available.
