@@ -51,6 +51,20 @@ export function usesNestedCost(id: string) {
   return [...restrictionWrappers, ...cumulativeWrappers, ...delayedWrappers].includes(id)
 }
 
+// Owner review · Repeating one modifier on the same Bane or Boon has
+// no approved stacking rule. Preserve the Tag but do not price it twice.
+export function repeatedModifier(pack: ReferencePack, tag: ManualTag) {
+  const seen = new Set<string>()
+  let current: ManualTag | undefined = tag
+  while (current) {
+    const def = findLinkedTag(pack, current)
+    if (!def || !(delayedWrappers.includes(def.id) || cumulativeWrappers.includes(def.id))) break
+    if (seen.has(def.id)) return delayedWrappers.includes(def.id) ? 'Delayed' : 'Cumulative'
+    seen.add(def.id)
+    current = current.nestedTag ?? legacyNestedTag(pack, tagVariableValue(current,'X'), [def.category], true)
+  }
+}
+
 function escapePattern(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -108,6 +122,7 @@ function printedCost(tag: ManualTag, definition: ReferenceTag, pack: ReferencePa
   const n = tagVariableValue(tag, 'N')
   const numericN = parameter?.kind === 'integer' && hasTagBinding(n, parameter) ? Number(n) : null
   if (usesNestedCost(id)) {
+    if (repeatedModifier(pack,tag)) return null
     const x = definition.parameters.find(({ name }) => name === 'X')
     if (x?.kind !== 'tag') return null
     const restriction = restrictionWrappers.includes(id)
@@ -169,6 +184,8 @@ function tagLine(pack: ReferencePack, tag: ManualTag, kind: Skill['function'] | 
   const definition = pinnedCostDefinition(pack, tag, installed)
   if (!definition) return { ...line, amount: null, note: 'Cost unavailable for this linked version' }
   if(incompleteBinding(tag))return {...line,amount:null,note:'Complete the referenced Tag variables'}
+  const repeated = repeatedModifier(pack,tag)
+  if (repeated) return {...line,amount:null,note:'Review repeated '+repeated+' on the same effect'}
   const amount = printedCost(tag, definition, pack, installed)
   const isReward = definition.contexts.includes('Reward')
   if (kind === 'Flaw' ? !definition.contexts.includes('Flaw') :

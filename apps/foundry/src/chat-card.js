@@ -28,7 +28,11 @@ export function rollProfile(entry, state, sheetType) {
         ...(def.id==='effect.remove-specific' && {binding:conditionBinding(tag)})})
     for(const effect of effects.slice(first))effect.tagName=label
     const condition=conditionProposal(tag)
-    if(condition)effects.push(condition)
+    if(condition){
+      const modifiers=referencedTags([tag]).slice(0,-1).map(tagDisplayName)
+      if(modifiers.length)condition.modifiers=modifiers
+      effects.push(condition)
+    }
     const amount=Number(tagVariableValue(tag,'N'))
     const kind=({'restriction.use-n-x':'boon','restriction.draining-n':'damage','restriction.exhausting-n':'ap',
       'restriction.charges':'counter','reward.uses':'counter'})[def.id]

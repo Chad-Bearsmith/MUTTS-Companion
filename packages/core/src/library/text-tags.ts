@@ -69,7 +69,7 @@ export function textTagCandidates(raw: string, eligible: (t: ReferenceTag) => bo
       if (parameter?.kind === 'tag') {
         if (incompleteWhen(x)) continue
         if (usesNestedCost(definition.id) && depth < 8) {
-          nested = textTagCandidates(x, t => parameter.categories.includes(t.category) && t.contexts.includes('Skill'), named, nextId, depth + 1)
+          nested = textTagCandidates(x, t => parameter.categories.includes(t.category) && t.contexts.includes('Skill'), named, nextId, depth + 1, referenced)
           if (!nested.length && parameter.categories.length === 1 && (parameter.categories[0] === 'Boon' || parameter.categories[0] === 'Bane') &&
             kinds.has(parameter.categories[0])) nested = [namedCondition(x, parameter.categories[0], nextId)]
         }

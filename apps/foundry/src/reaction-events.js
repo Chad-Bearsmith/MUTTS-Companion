@@ -79,7 +79,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
         for(const id of row.selectionIds??[])if(hashes.has(id)){
           const target=hashes.get(id)
           facts.outcomes[row.effectOutcome].push(target)
-          facts.effects.push({target,keys:effectKeys(effect.action,effect.tagName),failed:row.effectOutcome==='failure'})
+          facts.effects.push({target,keys:effectKeys(effect.action,effect.tagName,effect.modifiers),failed:row.effectOutcome==='failure'})
         }
       }
     }

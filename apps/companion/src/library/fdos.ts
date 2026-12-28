@@ -295,7 +295,8 @@ export function resolveUse(
     const rows = results.map((r) => r.row)
     const link = reactionFinal(input.fdos,use.roll)
     primaryFinal=rows[0]?.fdos??final?.fdos??link
-    const effects=rows.map(row=>({keys:effectKeys(row.effect.kind,outputName(row.effect)),failed:row.failed}))
+    const effects=rows.map(row=>({keys:effectKeys(row.effect.kind,outputName(row.effect),
+      combat.modifiers?.find(m=>m.id===row.effect.id)?.names),failed:row.failed}))
     if(final)effects.push({keys:['move'],failed:final.failed})
     if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
     outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}

@@ -1,3 +1,4 @@
+import { repeatedModifier } from './build-cost.ts'
 import {incompleteBinding} from './when-variables.ts'
 import { bareName } from '../domain/bound-name.ts'
 import { categoryOrder, modifierFunctions } from '../domain/sheet.ts'
@@ -50,6 +51,8 @@ function checkTags(pack: ReferencePack, tags: readonly ManualTag[], warnings: Se
       const match = { entry, definition }
       linked.push(match)
       checkBindings(match, warnings)
+      const repeated = repeatedModifier(pack, entry)
+      if (repeated) warnings.add('Review repeated '+repeated+' on the same effect. Only one application is automated.')
     } else if (entry.reference && !entry.reference.packId.startsWith('mutts.')) {
       warnings.add('Review local pack Tag rules at the table.')
     } else if (entry.reference) {

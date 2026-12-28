@@ -75,12 +75,27 @@ export function effectTagTarget(tag: ManualTag) {
 export function namedEffectTarget(name: string) {
   return 'condition-tag:' + bareName(name).toLowerCase()
 }
+// A referenced Tag may leave N open inside X. Build the candidate from
+// catalog bindings so digits in a custom name are never treated as slots.
+function openNumbers(tag: ManualTag, depth = 0): ManualTag[] {
+  if (!tag.reference || depth >= 8) return []
+  const variants = [tag]
+  const inner = referencedTags([tag])[1]
+  if (inner) {
+    for (const child of openNumbers(inner, depth + 1)) {
+      variants.push({...tag, nestedTag:child, variables:tag.variables.map(v =>
+        v.name === 'X' ? {...v, value:tagDisplayName(child)} : v)})
+    }
+  }
+  if (tag.variables.some(v => v.name === 'N' && /^\d+$/.test(v.value.trim())))
+    variants.push(...variants.map(t => ({...t, variables:t.variables.map(v => v.name === 'N' ? {...v,value:'N'} : v)})))
+  return variants.slice(1)
+}
 export function alternateTagTargets(tag: ManualTag) {
   const ids: string[] = []
   if (['Damage', 'Bane', 'Boon'].includes(tag.category ?? ''))
     ids.push(namedEffectTarget(tagDisplayName(tag)))
-  if (tag.reference && tag.variables.some(v => v.name === 'N' && /^\d+$/.test(v.value.trim())))
-    ids.push(effectTagTarget({...tag, variables:tag.variables.map(v => v.name === 'N' ? {...v,value:'N'} : v)}))
+  for (const variant of openNumbers(tag)) ids.push(effectTagTarget(variant))
   return ids
 }
 

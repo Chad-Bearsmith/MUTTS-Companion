@@ -28,7 +28,7 @@ function receipt(s: Skill, round?: number, key = id()) {
     play = emptyPlay()
   play.root.ap = 2
   const targets = [key]
-  const prepared = prepareCombatUse(s, fresh(), '', 60, targets)
+  const prepared = prepareCombatUse(s, fresh(), s.tags.find(t=>t.category==='Damage')?.id ?? '', 60, targets)
   const paid = paySkill(
     play,
     prepared.skill,
@@ -236,6 +236,7 @@ test('Tag Variables · TXT links On X, and unspecified N filters both eligibilit
     ['Use N Boost','Use 5 Boost','Use 5 Regenerate'],
     ['Exhausting N','Exhausting 2','Exhausting 3'],
     ['Delayed N Regenerate','Delayed 2 Regenerate','Delayed 2 Blind'],
+    ['Cumulative Delayed N Regenerate','Cumulative Delayed 2 Regenerate','Cumulative Delayed 1 Regenerate'],
   ]){
     const s=skill('Pulse',imported(actual))
     const keys=eventTags(s)
@@ -260,7 +261,7 @@ test('Tag Variables · TXT links On X, and unspecified N filters both eligibilit
 })
 
 test('Fortune and Misfortune · a parameterized Tag survives TXT and payment without selecting a namesake',()=>{
-  for(const boon of [true,false])for(const name of ['Boost Attack','Delayed 1 Regenerate','Delayed N Regenerate']){
+  for(const boon of [true,false])for(const name of ['Boost Attack','Delayed 1 Regenerate','Delayed N Regenerate','Cumulative Delayed N Regenerate']){
     const t=imported((boon?'Fortune ':'Misfortune ')+name)
     const {recipient,input,use}=receipt(skill('Fate',tag(boon?'effect.bolster':'effect.attack'),t),3)
     const unrelated=skill(name,tag('effect.attack'),tag('damage.slashing'))
@@ -270,5 +271,42 @@ test('Fortune and Misfortune · a parameterized Tag survives TXT and payment wit
     assert.equal(mode(unrelated),'Ordinary')
     assert.equal(mode(skill('Actual',imported(name.replace(' N ',' 1 ')))),boon?'Advantage':'Disadvantage')
     if(name==='Delayed 1 Regenerate')assert.equal(mode(skill('Other',imported('Delayed 2 Regenerate'))),'Ordinary')
+  }
+})
+
+import { coreReference, conditionPin } from '../src/library/core.ts'
+import { skillWarnings } from '@mutts/core/library/build-warnings'
+import { skillCost } from '@mutts/core/library/build-cost'
+
+test('Owner review · preserve a repeated modifier without double pricing or silently stacking it',()=>{
+  for(const label of ['Delayed 1 Delayed 2 Regenerate','Cumulative Delayed 2 Cumulative Regenerate']){
+    const t=imported(label)
+    const s=skill('Echo',tag('effect.bolster'),t,tag('range.self'))
+    assert.ok(skillWarnings(coreReference,s).some(w=>w.includes('Review repeated')))
+    assert.equal(skillCost(coreReference,s).lines.find(l=>l.id===t.id)?.amount,null)
+    assert.ok(t.nestedTag?.nestedTag)
+  }
+  const t=imported('Delayed 1 Cumulative Regenerate')
+  const s=skill('Echo',tag('effect.bolster'),t,tag('range.self'))
+  assert.equal(skillCost(coreReference,s).lines.find(l=>l.id===t.id)?.amount,60)
+  assert.deepEqual(skillWarnings(coreReference,s),[])
+})
+
+test('If Success and If Failure use the wrapped condition result independently of Damage',()=>{
+  for(const blindFails of [false,true]){
+    const s=skill('Strike',tag('effect.attack'),tag('damage.slashing'),imported('Cumulative Delayed 1 Blind'),tag('range.any'))
+    const {saved,use,recipient,input}=receipt(s,3)
+    recipient.sheet.play.root.effects.push({id:id(),kind:'Boon',name:blindFails?'Reduce Bane':'Reduce X',
+      variable:blindFails?undefined:'Slashing',source:'Ward',current:30,baseline:null,static:false,active:true,
+      catalog:{...conditionPin,definitionId:blindFails?'condition.boon.reduce-bane':'condition.boon.reduce-x'}})
+    const done=resolveUse(use,recipient,'caster',input).acknowledge(saved)
+    const results=done.root.skillUses![0].combat!.resolved![0].effects!
+    const event={source:'caster',recipients:['target'],outcomes:{success:['target'],failure:['target']},
+      effects:results.map(r=>({...r,target:'target'}))}
+    for(const X of ['Blind','Delayed 1 Blind','Cumulative Delayed N Blind']){
+      const reaction=skill('Reply',tag('trigger.on-x',{X}))
+      assert.deepEqual(relevantEvent(reaction,event).outcomes,
+        blindFails?{success:[],failure:['target']}:{success:['target'],failure:[]})
+    }
   }
 })

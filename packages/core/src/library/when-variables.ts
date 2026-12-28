@@ -17,7 +17,8 @@ const templates=definitions.filter(d=>d.parameters.length).map(d=>{
     slots.push(part)
     return part==='N'?'(N|[0-9]+)':'(.+?)'
   }).join('')
-  return {kind:d.category,slots,pattern:new RegExp('^'+pattern+'$','i')}
+  const nested=d.parameters.filter(p=>p.kind==='tag').map(p=>p.name)
+  return {kind:d.category,slots,nested,pattern:new RegExp('^'+pattern+'$','i')}
 })
 
 export function incompleteWhen(value:string) {
@@ -33,16 +34,17 @@ export function incompleteBinding(tag:ManualTag){
     incompleteWhen(tag.variables.find(v=>v.name==='X')?.value??'')
 }
 
-export function tagMatches(value:string,name:string,kind?:string){
+export function tagMatches(value:string,name:string,kind?:string,depth=0):boolean{
   const label=bareName(value), actual=bareName(name)
   if(!label || !actual)return false
   if(label.toLowerCase()===actual.toLowerCase())return true
-  if(!/\bN\b/i.test(label))return false
-  return templates.some(({kind:category,pattern,slots})=>{
-    if((kind && kind!==category) || !slots.includes('N'))return false
+  if(depth>=8 || !/\bN\b/i.test(label))return false
+  return templates.some(({kind:category,pattern,slots,nested})=>{
+    if(kind && kind!==category)return false
     const expected=pattern.exec(label), resolved=pattern.exec(actual)
     return !!expected && !!resolved && slots.every((slot,i)=>
       slot==='N' && ['N','(N×10)'].includes(expected[i+1].toUpperCase()) ? /^\d+$/.test(resolved[i+1]) :
-        expected[i+1].toLowerCase()===resolved[i+1].toLowerCase())
+        expected[i+1].toLowerCase()===resolved[i+1].toLowerCase() ||
+        nested.includes(slot) && tagMatches(expected[i+1],resolved[i+1],undefined,depth+1))
   })
 }

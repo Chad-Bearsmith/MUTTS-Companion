@@ -114,12 +114,14 @@ test('Fortune and Misfortune X · Fire identifies Damage across a saved proposal
 })
 
 test('Tag Variables · typed Fortune and Misfortune only match the selected Boon, including optional N',()=>{
+  const nested=tag('boon.cumulative-x')
+  nested.variables[0].value='Delayed 2 Regenerate'
   const delayed=tag('boon.delayed-n-x')
   for(const v of delayed.variables)v.value=v.name==='N'?'2':'Regenerate'
   const boost=tag('boon.boost-x-universal-or-category')
   boost.variables[0].value='Attack'
   for(const id of ['boon.fortune','bane.misfortune']){
-    for(const [name,actual] of [['Boost Attack',boost],['Delayed 2 Regenerate',delayed],['Delayed N Regenerate',delayed]]){
+    for(const [name,actual] of [['Boost Attack',boost],['Delayed 2 Regenerate',delayed],['Delayed N Regenerate',delayed],['Cumulative Delayed N Regenerate',nested]]){
       const built=tag(id+'-x-damage-bane-boon')
       built.variables[0].value=name
       const p=JSON.parse(JSON.stringify(conditionProposal(built)))
@@ -137,4 +139,26 @@ test('Tag Variables · typed Fortune and Misfortune only match the selected Boon
   assert.equal(proposal.cumulative,true)
   assert.equal(proposal.delay,1)
   assert.equal(proposal.action,'condition.boon.regenerate')
+})
+
+import { reactionEvent } from '../src/reaction-events.js'
+import { selectionId } from '../src/card-history.js'
+import { eventTags, relevantEvent } from '@mutts/core/library/reactions'
+
+test('If Success · a successful Damage row cannot satisfy a failed Delayed Bane',async()=>{
+  const blind=tag('bane.delayed-n-x')
+  for(const v of blind.variables)v.value=v.name==='N'?'1':'Cumulative Blind'
+  const skill={id:'s',name:'Strike',function:'Action',tags:[tag('effect.attack'),tag('damage.slashing'),blind,tag('range.any')]}
+  const message={id:'test',visible:true,isContentVisible:true,flags:{mutts:{}}}
+  const hash=await selectionId(message,'target')
+  message.flags.mutts={rollCard:{...rollProfile(skill,emptyPlay().root,'character'),roller:'caster',degrees:25,
+    declaredTargets:[hash],eventTags:eventTags(skill)},history:{
+    one:{key:'test_0',selectionIds:[hash],effectOutcome:'success'},
+    two:{key:'test_1',selectionIds:[hash],effectOutcome:'failure'}}}
+  const event=await reactionEvent(message,['caster','target'].map(token=>({token,doc:{uuid:token},label:token})))
+  const trigger=tag('trigger.on-x')
+  for(const name of ['Blind','Cumulative Blind','Delayed N Cumulative Blind']){
+    trigger.variables[0].value=name
+    assert.deepEqual(relevantEvent({tags:[trigger]},event).outcomes,{success:[],failure:['target']})
+  }
 })

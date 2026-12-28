@@ -96,10 +96,10 @@ export function reactionTotals(links:ReactionLink[], key:string) {
   return totals
 }
 
-export function effectKeys(action:string,name='') {
+export function effectKeys(action:string,name='',modifiers:readonly string[]=[]) {
   const kind=action.toLowerCase().replace(/^condition\.(bane|boon)\..*/, '$1')
   if(kind==='damage'||kind==='bane'||kind==='boon')
-    return [kind,'x:'+norm(name),...(kind==='boon'?[]:['attack'])]
+    return [kind,'x:'+norm(name),...modifiers.map(m=>'x:'+norm(m)),...(kind==='boon'?[]:['attack'])]
   if(kind==='degrees')return [norm(name)]
   if(kind==='heal')return ['recover']
   if(kind==='remove'){

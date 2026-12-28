@@ -1,3 +1,4 @@
+import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {finishFlaws} from './flaw-events.ts'
 import {eventTags,linkKind} from '@mutts/core/library/reactions'
 import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
@@ -50,7 +51,7 @@ export function pendingUse(state: EntityPlay, id: string, useId?: string) {
   return state.skillUses?.find(use => use.id === id && !use.result && use.useId === useId)
 }
 
-export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclaration["delays"]>, cumulative?:string[]): Effect[] {
+export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclaration["delays"]>, cumulative?:string[], modifiers?:CombatDeclaration["modifiers"]): Effect[] {
   const options: Effect[] = []
   for (const { tag: outer } of linked(skill)) {
     // Keep the outer ID across payment, resolution and application. Both
@@ -65,6 +66,9 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
     const kind = exact?.kind ?? tag.category
     if (kind !== 'Boon' && kind !== 'Bane') continue
     const wrappers = chain.slice(0, -1)
+    // Freeze each modifier on its own effect. A different result on the
+    // same target cannot establish If Success or If Failure for this Tag.
+    if (wrappers.length) modifiers?.push({id:outer.id,names:wrappers.map(tagDisplayName)})
     const delayed = wrappers.find(t => t.reference?.definitionId.endsWith('.delayed-n-x'))
     if (id?.endsWith('.delayed-n-x')) continue
     if (delayed) {
@@ -102,9 +106,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if (!plan.available || (!useId && state.skillUses?.some(u => u.id === skill.id && !u.result))) throw new Error('This use cannot be paid. Review the current resources.')
   const delays:NonNullable<CombatDeclaration['delays']>=[]
   const cumulative:string[]=[]
-  const options = skillEffectOptions(skill,combat?delays:undefined,cumulative)
+  const modifiers:NonNullable<CombatDeclaration['modifiers']>=[]
+  const options = skillEffectOptions(skill,combat?delays:undefined,cumulative,modifiers)
   if(combat){
-    combat={...combat,...(delays.length&&{delays}),...(cumulative.length&&{cumulative})}
+    combat={...combat,...(modifiers.length&&{modifiers}),...(delays.length&&{delays}),...(cumulative.length&&{cumulative})}
   }
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
   if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
