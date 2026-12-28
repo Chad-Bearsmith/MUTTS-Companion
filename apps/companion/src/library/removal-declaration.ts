@@ -1,3 +1,4 @@
+import {declareCompulsion} from '@mutts/core/library/compulsion'
 import { linkKind } from '@mutts/core/library/reactions'
 import {availableTarget} from './combat-targets.ts'
 import { emptyPlay, entityPlay, type PaidSkillUse } from '@mutts/core/domain/play'
@@ -88,7 +89,7 @@ export function declareRemoval(
     )
       throw new Error('Declare the delay and selection timing.')
     rule.delay = {
-      when: mandatory || timing.when.trim(),
+      when: mandatory || 'Indefinitely',
       deferred: timing.deferred,
       mode,
       limit: Math.min(limit, Number.MAX_SAFE_INTEGER),
@@ -110,6 +111,7 @@ export function releaseRemoval(
   picks: Picks,
   actors: Character[],
   zones: EnvironmentalZone[],
+  compulsion?:string,
 ) {
   const rule = use.removal,
     delay = rule?.delay
@@ -127,6 +129,7 @@ export function releaseRemoval(
       )
     )
       throw new Error('Review the targets and range.')
+    next.options = declareCompulsion(use.options,compulsion)
     next.removal.targets = [...targets]
     next.removal.pending = selections(next.removal, delay.mode, picks, actors, zones)
     if (use.combat && hasParticipantEffects(use))
@@ -186,11 +189,11 @@ export function declaredTotal(
 ) {
   if (!Number.isSafeInteger(difficulty) || typeof otherTarget !== 'boolean') throw new Error('Invalid roll modifiers.')
   if (total === null) return null
-  const modifier = (entry: Skill, context: 'ordinary' | 'other-target') =>
+  const modifier = (entry: Skill, context: 'ordinary' | 'other-target' | 'deferred') =>
     modifiedTotal(0, entry, effects, conditionCatalogKey, context).total ?? 0
   const base = total - modifier(printed, 'ordinary') + difficulty
   if (removalRule(skill) && (deferred || targets.length))
     return removalTotal(base + modifier(skill, 'ordinary'), skill, self, effects, targets, picks, deferred)
   const other = targets.length ? targets.some(id => id !== self) : otherTarget
-  return base + modifier(skill, other ? 'other-target' : 'ordinary')
+  return base + modifier(skill, deferred ? 'deferred' : other ? 'other-target' : 'ordinary')
 }

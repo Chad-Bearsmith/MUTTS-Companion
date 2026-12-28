@@ -1,3 +1,4 @@
+import {needsCompulsion} from '@mutts/core/library/compulsion'
 import {incomingFlaws} from '../library/flaw-events'
 import {displayTags} from '@mutts/core/domain/tag-display'
 import {ActionButton} from './ActionButton'
@@ -49,7 +50,7 @@ import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { applyIncomingModifiers } from '@mutts/core/library/skill-totals'
 import { resolveCorePlay } from '../library/core'
-import { paymentPools, paySkill, resolveTable, skillRange, replaceUse, paymentOptions } from '../library/skill-use'
+import { skillEffectOptions, paymentPools, paySkill, resolveTable, skillRange, replaceUse, paymentOptions } from '../library/skill-use'
 import type { ChangePlay } from '../storage/characters'
 import { listCombat } from '../storage/combat'
 import { conditionTargets } from '../library/condition-targets'
@@ -133,7 +134,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [selection, setDeclared] = useState<string[]>([])
   const selfKey = character.id + (owner ? '/' + owner.id : '')
   const [picks,setPicks]=useState<Picks>([])
-  const [delay,setDelay]=useState(false),[when,setWhen]=useState(''),[later,setLater]=useState(false)
+  const [delay,setDelay]=useState(false),[compulsion,setCompulsion]=useState(''),[later,setLater]=useState(false)
   const {mode,flexible,mandatory}=removalSettings(skill)
   const [open, setOpen] = useState(false)
   const [method, setPayment] = useState('ap')
@@ -174,6 +175,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const removal=removalRule(skill,declared)
   const delayed=!!mandatory || flexible && delay
   const deferred=delayed && later
+  const selectCompulsion=pending ? pending.combat?.delay?.deferred && pending.options.some(needsCompulsion)
+    : !deferred && skillEffectOptions(skill,[]).some(needsCompulsion)
+  const missingCompulsion=!!selectCompulsion&&!compulsion.trim()
+  const compulsionField=selectCompulsion&&<label>Compulsion<input value={compulsion} onChange={e=>setCompulsion(e.target.value)}/></label>
   const fdosDrafts={...allDrafts[selectedUse],...(pending?.roll&&{base:String(pending.roll.degrees),weak:pending.roll.weak?'yes':'',minimal:pending.roll.minimal?'yes':'',critical:pending.roll.choice?(pending.roll.degrees>=0?'success':'failure'):''})}
 
   const turnActor=character as Character&{surprise?:boolean;current?:boolean}
@@ -290,7 +295,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         }
       }
       replaceTarget(false);triggerChoice(eventId??'');setDie('');pickCritical('');setDifficulty(0);setContext('ordinary');setRollMode('Ordinary')
-      setPicks([]);setDelay(false);setWhen('');setLater(false)
+      setPicks([]);setDelay(false);setCompulsion('');setLater(false)
       setDraft(fresh());setExpanded(false);setDamageId('')
       setDeclared(skillRange(printed) === 'self' ? [selfKey] : eventTargets??[])
       setEnemies(alphabetical(rows, row => row.name))
@@ -329,16 +334,16 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const issue=liveRules.triggerProblem||!deferred&&(inTracker||shared||chosen.length)&&liveRules.problem(chosen,tracked&&!expertise)
       if(triggerId&&!deferred&&!chosen.length)throw new Error('Choose a trigger participant.')
       if(issue)throw new Error(issue)
-      const timing=delayed?{when:mandatory||when,deferred}:undefined
+      const timing=delayed?{when:mandatory||'Indefinitely',deferred}:undefined
       const selected=picks.filter(p=>chosen.includes(p.target))
       const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],liveZones)
       const waiting=removal?.delay || removal?.pending?.length
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,liveZones.map(zone=>zone.id),timing,capacity)
-      if(shared)await shared.send({type:'combat-pay',interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
+      if(shared)await shared.send({type:'combat-pay',compulsion,interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else {
         let table=false
         await onChange(current=>{
-          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose)
+          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose,compulsion)
           table=!!entityPlay(next,owner?.id).skillUses?.some(u=>u.useId===useId && u.table)
           return next
         },character.revision)
@@ -430,8 +435,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     void commit(async()=>{
       const issue=delayInfo.deferred&&rules.problem(targets,tracked)
       if(issue)throw new Error(issue)
-      const next=releaseDelayed(pending,selfKey,targets,candidates,round)
-      if(shared)await shared.send({type:'release-delay',id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
+      const next=releaseDelayed(pending,selfKey,targets,candidates,round,compulsion)
+      if(shared)await shared.send({type:'release-delay',compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
       else await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
       selectDeferred([])
       if(next.result)setOpen(false)
@@ -467,9 +472,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </div>
     })}
     {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+      {compulsionField}
       {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Release Skill',release,true,tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
+      {button('Release Skill',release,true,missingCompulsion||tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
         <strong>Manual Resolution</strong>
         {tracked?<small>Return to the original sheet to resolve this table roll.</small>:<>
           <small>Resolve the effects at the table.</small>
@@ -532,12 +538,13 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </details>
       <div className="roll-pair roll-total">Adjusted Skill Total <strong>{awaitingDamage||total===null?'—':adjusted.total}</strong></div>
       <div className={removal?'removal-targets':'skill-use-inline'}>
-      {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">After a Declared Delay</option></select></label>}
+      {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">Delay Indefinitely</option></select></label>}
       {delayed && <>
-        {mandatory?<small>{mandatory}</small>:<label>When to Resolve<input value={when} onChange={e=>setWhen(e.target.value)}/></label>}
+        {mandatory&&<small>{mandatory}</small>}
         <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
         {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
       </>}
+      {compulsionField}
       {eventId ? <small>Responding to <b>{events.find(e=>e.id===triggerId)?.label}</b></small> :
         (events.length>0||requireTrigger||!!triggerId)&&<label>Trigger<select value={triggerId} onChange={e=>{
         replaceTarget(false);triggerChoice(e.target.value);setPicks([]);setDeclared(range==='self'?[selfKey]:[])
@@ -559,7 +566,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
       <>{state.effects.some(e=>e.needsTarget) && <small>Choose the target for Fortune or Misfortune in Effects before using it.</small>}
-      <Dice r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
+      <Dice disabled={missingCompulsion} r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
       {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
       <h4>Cost</h4>
@@ -579,7 +586,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       {!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
-      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||requireTrigger&&!trigger||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||delayed&&!mandatory&&!when.trim()||damages.length>1&&!damage)}{!required&&button('Cancel', cancel)}</div>
+      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||requireTrigger&&!trigger||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||missingCompulsion||damages.length>1&&!damage)}{!required&&button('Cancel', cancel)}</div>
       </div>}
     </>}
     {!required && fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}

@@ -142,6 +142,7 @@ export interface EntityPlay {
   flawEvents?: FlawEvent[]
   nextMode?: 'Advantage' | 'Disadvantage'
   recoveryLocked?: true
+  stuntedFreeUses?: {skill:string; spent:number}[]
   skillUses?: PaidSkillUse[]
   damage: number
   defeated: boolean
@@ -217,6 +218,7 @@ export function conditionResets(effect: Effect, session: boolean) {
 
 export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
+  delete cleaned.stuntedFreeUses
   delete cleaned.skillUses
   delete cleaned.flawEvents
   delete cleaned.recoveryLocked

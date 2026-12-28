@@ -6,7 +6,7 @@ import { SheetDialog } from './SheetDialog'
 import { SheetIcon } from './SheetIcon'
 import { SheetThumbnail } from './SheetThumbnail'
 import { SharedCombat } from '../shared/context'
-import { eligible, type Order, type OrderActor } from '../shared/model'
+import { type Order, type OrderActor } from '../shared/model'
 import { openingTasks, type TaskCommand } from '../shared/turn-review'
 import { availableTarget } from '../library/combat-targets'
 import { child, position, preview, side } from '../shared/movement'
@@ -45,7 +45,6 @@ const Fire = () => (
 
 type Send = (cmd: TaskCommand) => Promise<void>
 export type ZoneProps = {
-  first?: boolean
   actor: OrderActor
   round: number
   turn: string | null
@@ -136,7 +135,6 @@ export function ZoneChange({
   )
 }
 function MovePrompt({
-  first,
   actor,
   round,
   turn,
@@ -154,7 +152,7 @@ function MovePrompt({
   const rules = restrictions(actor, owner)
   const removed = actor.review?.children?.[owner ?? ''] === null
   const ready = !!send && actor.id === turn && round > 1 && !busy
-  const canMove = ready && !openingTasks(actor,round,first) && !rules?.fixed && !removed
+  const canMove = ready && !openingTasks(actor,round) && !rules?.fixed && !removed
   const legal = (n: number) =>
     removed ? rules?.detached || n === actor.position : canMove && from && Math.abs(from - n) === 1
   const to = removed && !rules?.detached ? actor.position : dest
@@ -240,7 +238,7 @@ function committed(actor: OrderActor) {
 export function ZoneButton(props: ZoneProps) {
   const [open, set] = useState(false)
   const { actor, turn, round, send, busy } = props
-  const enabled = !committed(actor) && !openingTasks(actor,round,props.first) && !!send && turn === actor.id && round > 1 && !!actor.position && availableTarget(actor)
+  const enabled = !committed(actor) && !openingTasks(actor,round) && !!send && turn === actor.id && round > 1 && !!actor.position && availableTarget(actor)
   return (
     <div className="combat-position new-zone">
       Zone
@@ -267,7 +265,6 @@ export function CombatZones({
   areas,
 }: Order & { busy: boolean; send?: Send; areas: EnvironmentalZone[] }) {
   const shared = useContext(SharedCombat)
-  const first=eligible({actors,turn,round})[0]?.id
   const [opened, expand] = useState(true),
     [sel, pick] = useState(''),
     [dest, go] = useState<number>(),
@@ -298,7 +295,7 @@ export function CombatZones({
           rules,
           enemy: side(actor) === 'Enemy',
           mine,
-          editable: !committed(actor) && (removed || !openingTasks(actor,round,first===actor.id)) && !!mine && round > 1 && actor.id === turn && !busy && (!rules?.fixed || rules.summon),
+          editable: !committed(actor) && (removed || !openingTasks(actor,round)) && !!mine && round > 1 && actor.id === turn && !busy && (!rules?.fixed || rules.summon),
         },
       ]
     })
@@ -448,7 +445,6 @@ export function CombatZones({
       )}
       {selected && dest !== undefined && (
         <MovePrompt
-          first={first===selected.actor.id}
           actor={selected.actor}
           owner={selected.owner}
           round={round}

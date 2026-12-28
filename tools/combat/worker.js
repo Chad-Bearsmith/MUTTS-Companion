@@ -1,3 +1,4 @@
+import { refreshOfficialRules } from '../../packages/core/src/library/official-play.ts'
 import { isEnemy } from '../../packages/core/src/domain/sheet-type.ts'
 import { encounterCode, codeHint } from '../../apps/companion/src/shared/encounter-code.ts'
 import { DurableObject } from 'cloudflare:workers'
@@ -16,6 +17,9 @@ export class CombatRoom extends DurableObject {
     super(ctx, env)
     this.records = new EncounterStorage(ctx.storage)
     this.room = this.records.load()
+    // Refresh historical official pins and pending timing on an existing room
+    // before serving a seat or validating its first command after an update.
+    for (const actor of this.room?.actors ?? []) refreshOfficialRules(actor)
   }
   presence(exclude) {
     if(!this.room)return

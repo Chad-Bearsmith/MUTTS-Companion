@@ -52,7 +52,8 @@ export const mayStunt = (s: Skill) =>
   )
 export const fresh = (): StuntDraft => ({ tags: [], omit: [] })
 export function effective(s: Skill, draft: StuntDraft): Skill {
-  return { ...s, tags: [...s.tags, ...draft.tags].filter((t) => !draft.omit.includes(t.id)) }
+  const free = draft.tags.find(t => t.reference?.definitionId === 'unique.n-free')
+  return { ...s, ...(free && {stuntedFreeId: free.id}), tags: [...s.tags, ...draft.tags].filter((t) => !draft.omit.includes(t.id)) }
 }
 export function receipt(s: Skill, draft: StuntDraft, base: number) {
   const penalty = draft.tags.length ? 10 + draft.tags.reduce((n, t) => n + (cost(t) ?? 0), 0) : 0

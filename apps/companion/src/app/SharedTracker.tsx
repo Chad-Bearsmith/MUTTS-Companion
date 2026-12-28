@@ -23,7 +23,7 @@ import { encounterCode, codeHint } from '../shared/encounter-code'
 import { applyUpdate } from '../shared/parts'
 import type { Update } from '../shared/parts'
 import { SharedCombat } from '../shared/context'
-import { eligible, ordered, stamina } from '../shared/model'
+import { ordered, stamina } from '../shared/model'
 import type { Command, View } from '../shared/model'
 import { PlaySheet } from './PlaySheet'
 import { CombatRow } from './CombatRow'
@@ -143,7 +143,6 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const zone=actorId==='environment'?view?.zones?.find(z=>z.id===section):undefined
   const actor = view?.actors.find(a => a.id === actorId)
   const independent = section === 'independent' ? actor?.sheet?.skills.find(s => s.id === child && s.function === 'Independent') : undefined
-  const first = view?.turn && eligible(view)[0]?.id
   const canEdit = view && actor && (view.gm || view.owned.includes(actor.id))
   const toggle = (name: string) => { setPanel(panel === name ? '' : name); setCopied(false) }
   async function add(source: Character, quantity: number) {
@@ -193,7 +192,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       <SharedCombat.Provider value={{view,send,offline}}><TurnControls areas={view.zones} round={view.round} turn={view.turn} actors={view.actors} busy={busy} send={view.gm?send:undefined}/></SharedCombat.Provider>
       {ordered(view).map(a => {
         const owned = view.gm || view.owned.includes(a.id)
-        return <CombatRow tracked={view.turn?{first:first===a.id,actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:view.turn?a.position:undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
+        return <CombatRow tracked={view.turn?{actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:view.turn?a.position:undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
           initiative={{value:a.pendingInitiative?null:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
           change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
           onRemove={owned ? async () => {

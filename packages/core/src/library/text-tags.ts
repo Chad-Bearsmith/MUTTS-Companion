@@ -43,7 +43,7 @@ export function namedCondition(name: string, kind: 'Bane' | 'Boon', nextId: () =
 // Prefer exact labels, then the most specific template with a compatible X.
 export function textTagCandidates(raw: string, eligible: (t: ReferenceTag) => boolean, named: ConditionNames,
   nextId: () => string, depth = 0, referenced = false): ManualTag[] {
-  const text = raw.trim().replace(/^Self-Only$/i, 'Self Only').replace(/^1 Charge$/i, '1 Charges')
+  const text = raw.trim().replace(/^Unreducable$/i, 'Unreducible').replace(/^Self-Only$/i, 'Self Only').replace(/^1 Charge$/i, '1 Charges')
   const matches: { tag: ManualTag; score: number }[] = []
   for (const { definition, slots, regex, literals } of patterns) {
     if (definition.category === 'Function' || !eligible(definition)) continue

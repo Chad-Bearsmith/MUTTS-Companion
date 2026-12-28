@@ -4,7 +4,7 @@ import { activationDialog } from '../activation-dialog'
 import { dueFormer, formerRecipients } from '../shared/departed-delays'
 import { availableTarget } from '../library/combat-targets'
 import { SharedCombat } from '../shared/context'
-import { ordered, retainedAP, successor, combatThresholds, type Order, type OrderActor } from '../shared/model'
+import { retainedAP, successor, combatThresholds, type Order, type OrderActor } from '../shared/model'
 import {
   changedEvent,
   pendingDeployment,
@@ -132,13 +132,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision, deploy, hidden, allowed, end])
   const next = successor(room)
-  const first = ordered(room).find(
-    (a) => !a.pendingInitiative && (round !== 2 || a.surprise) && !a.play?.root.recoveryLocked,
-  )
   const unlocked = !deploy && round > 1 && !play.root.recoveryLocked
   const { rolls, effects, delayed } = unlocked ? startTasks(actor) : { rolls: [], effects: [], delayed: [] }
-  const early = unlocked ? due(actor, round, 'start', actor === first) : []
-  const late = unlocked ? due(actor, round, 'end', !next) : []
+  const early = unlocked ? due(actor, round, 'start') : []
   const { compel, disable } = endTasks(actor)
   const event=actor.review?.reactionTask
   const changed=changedEvent(actor)
@@ -154,7 +150,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
 
   const ap = retainedAP(actor)
   const pending = skillsFor(actor).map(s => ({
-    ...s, pending:s.pending.filter(use => !waitingForDelay(use, round, actor.surprise)),
+    ...s, pending:s.pending.filter(use => !use.combat?.delay && !use.removal?.delay && !waitingForDelay(use, round, actor.surprise)),
   })).filter(s => s.pending.length)
   const count = pending.reduce((n, s) => n + s.pending.length, 0)
   const groups = closing
@@ -195,7 +191,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     ? (waiting || !!error) && !hidden
     : round > 1 && !deploy && allowed && (start ? !hidden && (owned(actor) || end || !!advance && !!firstFormer) : end)
   const required = deploy || start || closing
-  const outgoing = round > 1 && !!(ap !== undefined || late.length || pending.length || disable.length || compel.length)
+  const outgoing = round > 1 && !!(ap !== undefined || pending.length || disable.length || compel.length)
   function open() {
     if (!required && !outgoing && !held && (!event?.to || event.success!==undefined)) return finish()
     hide(false)
@@ -224,7 +220,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     void send({ ...command(actor), action: 'complete', key, ...fields })
       .then(() => showEnd(false))
       .catch(report)
-  const tasks=closing?groups.reduce((n,g)=>n+g.rows.filter(pendingDeployment).length,0):start?former.length+rolls.length+effects.length+delayed.length+early.length:late.length
+  const tasks=closing?groups.reduce((n,g)=>n+g.rows.filter(pendingDeployment).length,0):start?former.length+rolls.length+effects.length+delayed.length+early.length:0
   const caption = closing
     ? 'Round 1 · Deployment'
     : actor.name + ' · Round ' + round + (round === 2 ? ' · Surprise' : '')
@@ -341,7 +337,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                     )}
                   </div>
                 ))}
-                {(start ? early : late).map((s) => (
+                {early.map((s) => (
                   <div className="pr-pair pr-box" key={s.key}>
                     Delayed Skill · {s.skill.name}
                     {use(actor, s)}
@@ -373,7 +369,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                           {d.name} · {d.effect.name} {d.effect.current}
                         </b>
                         <button className="secondary-button" disabled={busy} onClick={() => submit(d.id)}>
-                          {actors.some((a) => a.id === d.target.split('/')[0]) ? 'Apply' : 'Target Unavailable · Clear'}
+                          {actors.some((a) => a.id === d.target.split('/')[0] && availableTarget(a,d.target.split('/')[1])) ? 'Apply' : 'Target Unavailable · Clear'}
                         </button>
                       </div>
                     ))}
@@ -450,9 +446,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                         : 'Threshold ' + (combatThresholds(sheet, play.root).ap ?? '—')
                     : !advance
                       ? 'Only the host can advance the turn.'
-                      : late.length
-                        ? 'Resolve the delayed Skill before advancing.'
-                        : next
+                      : next
                           ? 'Next Turn · ' + actors.find((a) => a.id === next)?.name
                           : 'End of Round'}
               </small>
@@ -461,7 +455,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                   {start ? 'Later' : closing || !advance ? 'Close' : 'Cancel'}
                 </button>
                 {!start && !closing && advance && (
-                  <button className="primary-button" disabled={busy || !!late.length || held || !!event && event.success===undefined} onClick={finish}>
+                  <button className="primary-button" disabled={busy || held || !!event && event.success===undefined} onClick={finish}>
                     End Turn
                   </button>
                 )}

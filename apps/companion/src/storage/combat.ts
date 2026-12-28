@@ -4,7 +4,7 @@ import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
 import {resetDeploymentAP} from '../deployment'
-import {eligible,advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
+import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -148,7 +148,7 @@ export function advanceLocal(expected: CombatParticipant[], command: OrderComman
       try {
         const order = localOrder(rows.map(refreshOfficialRules), zones.result)
         if (command.type === 'advance') advanceTurn(order,command)
-        else if(command.type==="turn-task")complete(order,command,eligible(order)[0]?.id===command.id)
+        else if(command.type==="turn-task")complete(order,command)
         else confirmOrder(order, command)
         writeTurns(store, rows, order)
         if(command.type==='turn-task')reconcileRecipients(tx)

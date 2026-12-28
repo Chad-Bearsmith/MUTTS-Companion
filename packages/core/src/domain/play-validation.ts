@@ -176,6 +176,13 @@ function isEntityPlay(value: unknown): value is EntityPlay {
       new Set(value.flawEvents.map(e=>e.id)).size !== value.flawEvents.length) return false
     fields.push('flawEvents')
   }
+  if (isObject(value) && value.stuntedFreeUses !== undefined) {
+    const rows = value.stuntedFreeUses
+    if (!Array.isArray(rows) || rows.some(row => !hasShape(row,['skill','spent']) || !isId(row.skill) ||
+      typeof row.spent !== 'number' || !Number.isSafeInteger(row.spent) || row.spent < 1) ||
+      new Set(rows.map(row => row.skill)).size !== rows.length) return false
+    fields.push('stuntedFreeUses')
+  }
   if (isObject(value) && value.skillUses !== undefined) fields.push('skillUses')
   return hasShape(value, fields) &&
     (value.skillUses === undefined || (Array.isArray(value.skillUses) && value.skillUses.every(isPaidUse) &&

@@ -1,3 +1,4 @@
+import {needsCompulsion} from '@mutts/core/library/compulsion'
 import {TargetPicker} from './TargetPicker'
 import { useContext, useState } from 'react'
 import { SharedCombat } from '../shared/context'
@@ -60,6 +61,8 @@ export function RemoveEffect({
 
   const actors = people.map((p) => p.sheet)
   const delay = rule.delay
+  const [compulsion,setCompulsion] = useState('')
+  const chooseCompulsion = delay?.deferred && use.options.some(needsCompulsion)
   const targets = rules.automatic && delay?.deferred ? rules.expand([]) : selection
   const rows = [
     ...people.filter((r) =>
@@ -76,10 +79,10 @@ export function RemoveEffect({
         const selected = delay.deferred ? targets : rule.targets
         const issue=delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
-        const next = releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones)
+        const next = releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
         if (shared)
           await shared.send({
-            type: 'release-removal',
+            type: 'release-removal', compulsion,
             id: actor,
             skill: use.id, useId:use.useId,
             owner,
@@ -93,6 +96,7 @@ export function RemoveEffect({
       <>
         <h4>{rule.label} · Delayed</h4>
         <small>{delay.when}</small>
+        {chooseCompulsion&&<label>Compulsion<input value={compulsion} onChange={e=>setCompulsion(e.target.value)}/></label>}
         {delay.deferred ? (
           <>
             {use.range!=='self'&&<TargetPicker trigger={use.reactionTrigger} table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
@@ -119,7 +123,7 @@ export function RemoveEffect({
           ))
         )}
         <div className="condition-actions">
-          <button className="primary-button" disabled={busy||!!round&&delay.deferred&&!targets.length} onClick={release}>
+          <button className="primary-button" disabled={busy||chooseCompulsion&&!compulsion.trim()||!!round&&delay.deferred&&!targets.length} onClick={release}>
             Release Skill
           </button>
         </div>

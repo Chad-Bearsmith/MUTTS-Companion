@@ -65,7 +65,10 @@ export function refreshSheetRules(sheet: CharacterSheet) {
         changed = true
       }
       const ref = item.reference
-      if (!ref || !needsRefresh(ref, corePin)) continue
+      if (!ref) continue
+      const spelling = ref.packId === corePin.packId && ref.definitionId === 'unique.unreducable' &&
+        item.label === 'Unreducable' && ref.contentVersion === corePin.contentVersion
+      if (!spelling && !needsRefresh(ref, corePin)) continue
       const definition = definitions.get(ref.definitionId)
       if (!definition || definition.category === 'Function') continue
       item.label = definition.label
@@ -95,6 +98,14 @@ export function refreshRuleLinks(record: Pick<Character, 'sheet' | 'play' | 'rul
   if (changed && record.sheet) record.packLocks = sheetPackLocks(record.sheet)
   if (record.play) {
     for (const state of [record.play.root, ...record.play.independent.map(entry => entry.state)]) {
+      for (const use of state.skillUses ?? []) {
+        const delay = use.removal?.delay ?? use.combat?.delay
+        if (delay && !/^Start of your turn after \d+ turn/i.test(delay.when) && delay.when !== 'Indefinitely') {
+          delay.when = use.dueWhen = 'Indefinitely'
+          delete use.turnsLeft
+          changed = true
+        }
+      }
       for (const effect of state.effects) if (refreshCondition(effect)) changed = true
     }
   }

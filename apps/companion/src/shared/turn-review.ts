@@ -133,19 +133,12 @@ export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkill
     ? round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1])
     : use.turnsLeft > 0)
 }
-export function due(a: OrderActor, round: number, when: 'start' | 'end', last = false) {
+export function due(a: OrderActor, round: number, when: 'start' | 'end') {
+  if (when !== 'start') return []
   return skillsFor(a).map(s => ({
-    ...s, pending:s.pending.filter(u => {
-      const delay = (u.dueWhen ?? u.removal?.delay?.when ?? u.combat?.delay?.when)
-        ?.trim()
-        .toLowerCase()
-        .replace(/^beginning /, 'start ')
-      if (!delay) return false
-      const turns = delay.match(/^start of your turn after (\d+) turn/)
-      if (turns) return when === 'start' && !waitingForDelay(u, round, a.surprise)
-      if (!delay.startsWith(when + ' of ')) return false
-      if (delay.includes('round')) return last && round >= Number(delay.match(/round (\d+)/)?.[1] ?? u.round ?? 1)
-      return delay.includes('turn') && round >= (u.round ?? 1) + Number(delay.includes('next'))
+    ...s, pending:s.pending.filter(use => {
+      const delay = use.dueWhen ?? use.removal?.delay?.when ?? use.combat?.delay?.when
+      return delay && /^start of your turn after \d+ turn/i.test(delay) && !waitingForDelay(use, round, a.surprise)
     }),
   })).filter(s => s.pending.length)
 }
@@ -258,7 +251,9 @@ export function begin(room: Order) {
                 scheduled:use.combat.scheduled.map(s => s.turnsLeft ? {...s,turnsLeft:s.turnsLeft - 1} : s)}
               return next
             })
-            return { ...state, ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
+            const updated = { ...state, ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
+            delete updated.stuntedFreeUses
+            return updated
           }),
         p,
       ),
@@ -310,10 +305,10 @@ export function startTasks(a: OrderActor) {
   )
   return { rolls, effects, delayed }
 }
-export function openingTasks(a:OrderActor,round:number,first=false){
+export function openingTasks(a:OrderActor,round:number){
   if(!a.sheet || !a.play || round<2)return false
   const {rolls,effects,delayed}=startTasks(a)
-  return !!(dueFormer(a).length||rolls.length||effects.length||delayed.length||due(a,round,'start',first).length)
+  return !!(dueFormer(a).length||rolls.length||effects.length||delayed.length||due(a,round,'start').length)
 }
 // SRD 42 · Movement and turn effects. Reactions can remove the source
 // after the roll or move is committed. Keep that event for a GM ruling.
@@ -332,7 +327,7 @@ export function changedEvent(a: OrderActor) {
   }
 }
 
-export function complete(room: Order, cmd: TaskCommand, first=false) {
+export function complete(room: Order, cmd: TaskCommand) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
   if(cmd.action==='reaction-mode'||cmd.action==='reaction-pass'){
@@ -404,7 +399,7 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
   if(cmd.action==='move'||cmd.action==='summon'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
     if(cmd.action==='move'){
-      if(openingTasks(a,room.round,first))throw new Error('Finish Start of Turn before moving.')
+      if(openingTasks(a,room.round))throw new Error('Finish Start of Turn before moving.')
       const {from,pool,points}=preview(a,cmd.owner,cmd.to)
       const paid=editEntity(a.play,pool==='own'?cmd.owner:undefined,s=>({...s,ap:points-1}))
       if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,

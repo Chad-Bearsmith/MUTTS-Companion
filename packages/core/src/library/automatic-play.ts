@@ -131,7 +131,7 @@ export function sourceCondition(tag: ManualTag, kind: Effect['kind'], pack: Refe
   if (!id) return { name: tagDisplayName(tag) }
   const prefix = `condition.${kind.toLowerCase()}.`
   const suffix = id.split('.')[1]
-  const normalized = suffix.replace(/-x-(function|universal-or-category|damage-bane-boon)$/, '-x')
+  const normalized = suffix === 'compel' ? 'compel-x' : suffix.replace(/-x-(function|universal-or-category|damage-bane-boon)$/, '-x')
   const options = catalog.conditions.filter((condition) => condition.kind === kind)
   const x = bareName(tagVariableValue(tag, 'X'))
   if (suffix === 'z-bane' || suffix === 'z-boon') return { name: bareName(tagVariableValue(tag, 'Z')) || tagDisplayName(tag) }

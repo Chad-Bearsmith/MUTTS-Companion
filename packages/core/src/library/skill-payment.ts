@@ -24,6 +24,14 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const automatic = has('restriction.automatic')
   const innate = skill.function === 'Reaction' && has('unique.innate')
   const free = has('unique.n-free')
+  // [N Free] gained by Skill Stunting has no permanent tracker. A new stunt
+  // instance on the same Skill draws from the same allowance this turn.
+  const temporary = 'stuntedFreeId' in skill && tags.find(({tag,id}) =>
+    id === 'unique.n-free' && tag.id === skill.stuntedFreeId)
+  const spent = state.stuntedFreeUses?.find(row => row.skill === skill.id)?.spent ?? 0
+  const allowance = temporary ? Number(tagVariableValue(temporary.tag,'N')) : 0
+  const remaining = Number.isSafeInteger(allowance) ? allowance - spent : 0
+  const stuntSpend = temporary && payment === 'free' ? {skill:skill.id,spent:spent+1} : undefined
   const deployment = skill.function === 'Action' && has('unique.deployment')
   const deploymentSpent = state.skillUses?.some(use => use.id === skill.id && use.deploymentSpent)
   const pools = paymentPools(owner)
@@ -43,6 +51,11 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
       else damage = n
     }
     if (id === 'restriction.charges' || id === 'reward.uses' || (id === 'unique.n-free' && payment === 'free')) {
+      if (temporary && tag === temporary.tag) {
+        if (remaining < 1) valid = false
+        counters.push({id:undefined,label:tagDisplayName(tag),count:remaining})
+        continue
+      }
       const tracker = state.trackers.find(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id)
       if (!tracker || tracker.count < 1) valid = false
       counters.push({ id: tracker?.id, label: tagDisplayName(tag), count: tracker?.count ?? 0 })
@@ -73,10 +86,10 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   // source of funding. An unspent Free use also qualifies at zero AP.
   const freeFunding = payment === 'critical' && free && pools.includes(pool) &&
     tags.filter(t => t.id === 'unique.n-free').every(({tag}) =>
-      state.trackers.some(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id && t.count > 0))
+      temporary && tag === temporary.tag ? remaining > 0 : state.trackers.some(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id && t.count > 0))
   const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  return { automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
+  return { ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 export function spendPlan(play: PlayState, owner: IndependentSkill | undefined, plan: ReturnType<typeof skillCostPlan>) {
@@ -85,6 +98,9 @@ export function spendPlan(play: PlayState, owner: IndependentSkill | undefined, 
   const ownShare = plan.points ? plan.ownShare ?? 0 : 0
   if (ownShare) paid = editEntity(paid, owner?.id, state => ({ ...state, ap: (state.ap ?? 0) - ownShare }))
   return editEntity(paid, owner?.id, state => ({ ...state, damage: state.damage + plan.damage,
+    ...(plan.stuntSpend && {stuntedFreeUses:[
+      ...(state.stuntedFreeUses ?? []).filter(row => row.skill !== plan.stuntSpend!.skill), plan.stuntSpend,
+    ]}),
     effects: state.effects.flatMap(effect => {
       const payment = plan.boons.find(b => b.sources.some(source => source.id === effect.id))
       if (!payment) return [effect]

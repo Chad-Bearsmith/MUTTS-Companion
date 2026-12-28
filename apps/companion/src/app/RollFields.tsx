@@ -72,6 +72,7 @@ export function SkillRollFields({roll, context, fixed, onContext, onMode}: {
 }
 
 export function Dice({
+  disabled = false,
   r,
   change,
   showReason = true,
@@ -81,6 +82,7 @@ export function Dice({
   description,
   mark,
 }: {
+  disabled?: boolean
   r: Roll
   change: (v: string) => void
   showReason?: boolean
@@ -102,13 +104,14 @@ export function Dice({
         className="secondary-button"
         aria-label={'Decrease D100 ' + who}
         type="button"
-        disabled={r.raw <= 1}
+        disabled={disabled || r.raw <= 1}
         onClick={() => step(-1)}
       >
         −
       </button>
       <input
         id={id}
+        disabled={disabled}
         value={r.raw || ''}
         placeholder="D100"
         aria-label={('D100 ' + who).trim()}
@@ -130,7 +133,7 @@ export function Dice({
         className="secondary-button"
         type="button"
         aria-label={'Increase D100 ' + who}
-        disabled={r.raw === 100}
+        disabled={disabled || r.raw === 100}
         onClick={() => step(1)}
       >
         +

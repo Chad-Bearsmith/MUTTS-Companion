@@ -1,3 +1,4 @@
+import {declareCompulsion} from '@mutts/core/library/compulsion'
 import {projected} from './environment.ts'
 import {conditionKey} from './condition-groups.ts'
 import {incomingFlaws} from './flaw-events.ts'
@@ -393,14 +394,14 @@ export function prepareCombatUse(
   if (delayed || hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
-      ...(delayed&&timing&&{delay:{when:mandatory||timing.when.trim(),deferred:timing.deferred,limit:Math.min(limit,Number.MAX_SAFE_INTEGER)}}),
+      ...(delayed&&timing&&{delay:{when:mandatory||'Indefinitely',deferred:timing.deferred,limit:Math.min(limit,Number.MAX_SAFE_INTEGER)}}),
       remaining: hasOutputs ? targets.filter(id => !zoneIds.includes(id)) : [],
       ...(movement && {movement:true as const}),
       ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,
       tags: info.names,
-      unreducable: skill.tags.some((t) => norm(t.label) === 'unreducable'),
+      unreducable: skill.tags.some((t) => t.reference?.definitionId === 'unique.unreducable' || /^unreduc[ai]ble$/.test(norm(t.label))),
       history: [],
     }
   }
@@ -416,12 +417,13 @@ export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,am
 }
 
 // Delay and Delayed N · release the paid roll without rerolling or paying again.
-export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[],round=use.round):PaidSkillUse{
+export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[],round=use.round,compulsion?:string):PaidSkillUse{
  const delay=use.combat?.delay
  if(!delay||!use.combat||use.result)throw new Error('This delay has ended.')
  const combat={...use.combat}
  delete combat.delay
  if(delay.deferred){
+  use = {...use,options:declareCompulsion(use.options,compulsion)}
   if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||
    targets.some(t=>!available.some(c=>c.key===t)||(use.range==='self'?t!==self:use.range==='others'&&t===self)))throw new Error('Review the targets and range.')
   if(hasParticipantEffects(use))combat.remaining=targets

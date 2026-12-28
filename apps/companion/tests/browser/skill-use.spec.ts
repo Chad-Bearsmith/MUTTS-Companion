@@ -431,8 +431,10 @@ for(const [title,kind] of [
   ['Remove on resolution','[Action] [Remove Bane] [Delayed 1] [0]'],
   ['delayed self Boon','[Action] [Bolster] [Delayed 1 Regenerate] [Self]'],
   ['mandatory delay','[Action] [Attack] [Piercing] [Delayed 1] [0]'],
+  ['deferred Compel','[Action] [Attack] [Compel] [Delay] [0]'],
   ['optional delay','[Action] [Attack] [Piercing] [Delay] [0]'],
 ] as const)test('Untracked delayed Skill · '+title, async ({page})=>{
+  if(title==='deferred Compel')await page.setViewportSize({width:390,height:844})
   await page.goto('/')
   await page.getByLabel('Import TXT Sheets', {exact:true}).setInputFiles({
     name:'Ward.txt', mimeType:'text/plain',
@@ -451,15 +453,24 @@ for(const [title,kind] of [
   await expect(page.getByRole('button',{name:/^(Declare|Clear) Trigger$/})).toHaveCount(0)
   await card.locator('.sheet-item > summary').click()
   await card.getByRole('button',{name:/^Use /}).click()
-  await page.locator('.roll-dice input').fill('38')
+  if(title==='deferred Compel'){
+    await expect(page.getByLabel('Compulsion')).toBeVisible()
+    await expect(page.locator('.roll-dice input')).toBeDisabled()
+  }
   if(title==='Remove on resolution')await page.getByLabel('Targets & Selections').selectOption({label:'On Resolution'})
   const dlg=page.getByRole('dialog')
-  if(title==='optional delay'){
+  if(title==='optional delay'||title==='deferred Compel'){
     await dlg.getByRole('combobox',{name:'Resolve',exact:true}).selectOption('later')
-    await dlg.getByLabel('When to Resolve').fill('Next turn')
+    await expect(dlg.getByLabel('When to Resolve')).toHaveCount(0)
     await dlg.getByLabel('Targets & Selections').selectOption({label:'On Resolution'})
   }
+  await expect(dlg.getByLabel('Compulsion')).toHaveCount(0)
+  await page.locator('.roll-dice input').fill('38')
   await dlg.getByRole('button', {name:'Pay Cost'}).click()
+  if(title==='deferred Compel'){
+    await expect(dlg.getByRole('button',{name:'Release Skill',exact:true})).toBeDisabled()
+    await dlg.getByLabel('Compulsion').fill('Guard the gate')
+  }
   if(title==='delayed self Boon'){
     await expect(dlg).toContainText('Apply manually after 1 turn.')
     await dlg.getByRole('button',{name:'Confirm',exact:true}).click()

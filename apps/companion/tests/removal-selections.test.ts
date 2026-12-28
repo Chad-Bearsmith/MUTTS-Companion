@@ -251,3 +251,22 @@ test('Delay · deferred Remove restores each secondary effect after the last sel
     assert.equal(actor.play.root.ap,4)
   }
 })
+
+test('SRD 43 · one Compel selection per paid use, including deferred Remove and hosted release',()=>{
+  for(const deferred of [true,false]){
+    const {room,actor,pay,use}=encounter(['unique.delay','bane.compel'])
+    const command={...pay,targets:deferred?[]:pay.targets,picks:deferred?[]:[pay.picks[0]],timing:{when:'End of next turn',deferred}}
+    if(!deferred)assert.throws(()=>applyCommand(room,'gm',command),/compulsion/)
+    applyCommand(room,'gm',{...command,compulsion:'Guard'})
+    assert.equal(use().removal?.delay?.when,'Indefinitely')
+    assert.equal(use().options[0].variable,deferred?undefined:'Guard')
+    assert.equal(use().options[0].catalog?.definitionId,'condition.bane.compel-x')
+    const release={type:'release-removal' as const,id:pay.id,skill:pay.skill,targets:pay.targets,picks:[pay.picks[0]]}
+    if(deferred)assert.throws(()=>applyCommand(room,'gm',release),/compulsion/)
+    applyCommand(room,'gm',{...release,compulsion:'  Flee  '})
+    assert.equal(use().options[0].variable,deferred?'Flee':'Guard')
+    assert.equal(actor.play.root.ap,4)
+    assert.throws(()=>applyCommand(room,'gm',release))
+    assert.ok(isPlayState(actor.play,actor.sheet))
+  }
+})

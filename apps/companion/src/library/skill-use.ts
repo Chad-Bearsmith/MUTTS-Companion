@@ -1,3 +1,4 @@
+import {declareCompulsion} from '@mutts/core/library/compulsion'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {finishFlaws} from './flaw-events.ts'
 import {eventTags,linkKind} from '@mutts/core/library/reactions'
@@ -95,7 +96,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string) {
   const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
   const prior = state.skillUses?.find(use => use.id === skill.id)
@@ -107,7 +108,8 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const delays:NonNullable<CombatDeclaration['delays']>=[]
   const cumulative:string[]=[]
   const modifiers:NonNullable<CombatDeclaration['modifiers']>=[]
-  const options = skillEffectOptions(skill,combat?delays:undefined,cumulative,modifiers)
+  const effects = skillEffectOptions(skill,combat?delays:undefined,cumulative,modifiers)
+  const options = combat?.delay?.deferred || removal?.delay?.deferred ? effects : declareCompulsion(effects,compulsion)
   if(combat){
     combat={...combat,...(modifiers.length&&{modifiers}),...(delays.length&&{delays}),...(cumulative.length&&{cumulative})}
   }
