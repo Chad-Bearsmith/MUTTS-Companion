@@ -67,7 +67,7 @@ header svg {width:16px;height:16px;flex:none}
 @media(max-width:32rem) {
   header {gap:.35rem}
 }
-@media(max-width:22rem) {
+@media(max-width:23rem) {
   .appearance .control-caption {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 @media(max-width:27rem) {
@@ -158,6 +158,8 @@ html{overflow-y:scroll}
 .reader-mode main{padding:0}
 @media(min-width:861px){
   .brand-band,.mode-band{padding-inline-end:0}
+  /* Match the text edge inside the reader’s Search Rules button. */
+  :root .brand-band header.desktop-inset,:root .mode-band nav.desktop-inset{padding-inline-end:calc(var(--desktop-inset) + .8rem)}
   #layout.reader-mode{width:100%;max-width:none}
   #layout:not(.reader-mode){background:var(--paper)}
   #layout:not(.reader-mode)>main{padding-inline:var(--desktop-column-inset)}
