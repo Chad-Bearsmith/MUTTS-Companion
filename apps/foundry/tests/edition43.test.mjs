@@ -88,9 +88,9 @@ test('[Delayed N X] retains schedules until due and expires an absent recipient 
 
 test('C481 · opening and saving a native Item refreshes only the linked Tag and preserves its effect',()=>{
   const entry=readItem(newItem('skill','Cut')).entry
-  const linked={...printedTag('Unreducible',['Unique']),id:crypto.randomUUID(),label:'Unreducable'}
+  const linked={...printedTag('Unreducible',['Unique']),id:globalThis.crypto.randomUUID(),label:'Unreducable'}
   linked.reference.contentVersion='1.1.42'
-  entry.tags=[linked,{...linked,id:crypto.randomUUID(),reference:undefined}]
+  entry.tags=[linked,{...linked,id:globalThis.crypto.randomUUID(),reference:undefined}]
   const opened=readItem(itemSource(entry,0)).entry
   assert.deepEqual(opened.tags.map(t=>t.label),['Unreducible','Unreducable'])
   const saved=readItem(itemSource(opened,0)).entry
