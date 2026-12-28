@@ -1,3 +1,4 @@
+import { departed } from './combat-recipients.js'
 import { responderEligible } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
 import { currentScope } from './play.js'
@@ -55,12 +56,13 @@ export async function reactionEvent(message, rows = reactionScene()) {
   for (const r of tokens) {
     const ids = [r.token]
     if (r === origin) ids.push(roll.roller)
-    for (const id of ids)
-      if (declared.has(await selectionId(message, id))) {
-        hashes.set(await selectionId(message,id),r.token)
-        recipients.push(r.token)
-        break
-      }
+    for (const id of ids) {
+      const key=await selectionId(message,id)
+      if (!declared.has(key) || departed(roll,key,r.doc,r.token)) continue
+      hashes.set(key,r.token)
+      recipients.push(r.token)
+      break
+    }
   }
   if (recipients.length !== declared.size) {
     // A hidden token is never proof of absence. Only the GM may evaluate a

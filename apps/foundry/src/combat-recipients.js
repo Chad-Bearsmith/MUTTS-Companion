@@ -1,7 +1,7 @@
 // SRD · Targeting. Track combat membership separately from range, visibility
 // and Zone placement. A noncombatant on the scene can still be targeted.
 import {selectionId,stableId} from './card-history.js'
-import {removed} from './zone-position.js'
+import {removed,tokenDoc} from './zone-position.js'
 import {outstanding,rollExpired} from './roll-status.js'
 import {pendingEffects} from './transfer-rules.js'
 
@@ -14,6 +14,14 @@ export function inEncounter(combat,doc,token){
     if(token && !doc.actor && member.token?.uuid)return member.token.uuid===token.uuid
     return member.actor?.uuid===actor.uuid
   })
+}
+
+// A token can stay on the canvas after deletion of its Combatant. Check
+// membership again before opening a Reaction or committing a recipient effect.
+export function departed(roll,key,doc,uuid,combat=globalThis.game?.combat){
+  if(!combat?.started || !roll.eventScope?.startsWith(combat.id+'/') || !roll.combatMembers?.includes(key))return false
+  const token=uuid && globalThis.fromUuidSync?.(uuid)
+  return !inEncounter(combat,tokenDoc(token)??doc,token)
 }
 
 export function trackedSelections(targets,ids,combat=globalThis.game.combat){

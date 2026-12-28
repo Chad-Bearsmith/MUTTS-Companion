@@ -1,4 +1,4 @@
-import {inEncounter} from './combat-recipients.js'
+import {inEncounter,departed} from './combat-recipients.js'
 import {tableRoll,tableOutcomes} from './transfer-rules.js'
 import {outstanding,rollExpired} from './roll-status.js'
 import {interruptedZones,finishInterruptedZone} from './zone-recovery.js'
@@ -543,7 +543,7 @@ export function resolutionView(message,roll,scope,open){
           const declared=roll.declaredZones?.[key]??(roll.tableZone && String(roll.tableZone))
           const blocked=()=>doc.isOwner && appliedReceipt(doc,message.id+'_blocked')
           const needsReachability=roll.reachable && roll.effects.some(e=>e.action==='moveTo')
-          const canResolve=()=>!linkedRolls(message).some(l=>l.pending) && !waitingResponse(message) && reactions.valid(key) && !blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
+          const canResolve=()=>!departed(roll,key,doc,token) && !linkedRolls(message).some(l=>l.pending) && !waitingResponse(message) && reactions.valid(key) && !blocked() && (!needsReachability || doc.isOwner && appliedReceipt(doc,message.id+'_reachable'))
           if(needsReachability && g.effect.action==='moveTo' && doc.isOwner && !blocked()){
             if(!canResolve())section.append(button('Confirm Destination Reachable',()=>commitReceipt(doc,message.id+'_reachable','Destination Reachable',()=>{
               if(!isAdded() || blocked())throw new Error('Review the current recipient.')

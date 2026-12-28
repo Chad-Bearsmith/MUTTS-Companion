@@ -8,7 +8,7 @@ import {conditionProposal} from '../src/effect-rules.js'
 import {delayLabel,delayStatus} from '../src/declarations.js'
 import {dueNow} from '../src/turn-boundary.js'
 import {delayedTasks} from '../src/turns.js'
-import {absentReceipts,settleDeparted,inEncounter} from '../src/combat-recipients.js'
+import {absentReceipts,settleDeparted,inEncounter,departed} from '../src/combat-recipients.js'
 import {pendingEffects} from '../src/transfer-rules.js'
 import {selectionId} from '../src/card-history.js'
 
@@ -38,7 +38,7 @@ test('Targeting · expire only absent, unfinished recipient effects, after payme
   const doc={uuid:'Actor.A'}
   const token={uuid:'Scene.scene.Token.A',actor:doc}
   scene.tokens.push(token)
-  const combat={id:'combat',scene,combatants:[]}
+  const combat={id:'combat',started:true,scene,combatants:[]}
   const message={id:'card',update:async changes=>Object.assign(saved,changes)}
   const id=await selectionId(message,token.uuid)
   const saved={},pick='1234567890123456',done='aaaaaaaaaaaaaaaa'
@@ -51,7 +51,10 @@ test('Targeting · expire only absent, unfinished recipient effects, after payme
   await settleDeparted(message,combat,()=>false)
   roll.delay.released=true
   await settleDeparted(message,combat,()=>true)
+  assert.equal(departed(roll,id,doc,undefined,combat),true)
+  assert.equal(departed(roll,'untracked',doc,undefined,combat),false)
   combat.combatants.push({actor:doc,token})
+  assert.equal(departed(roll,id,doc,undefined,combat),false)
   await settleDeparted(message,combat,()=>false)
   assert.deepEqual(saved,{})
   combat.combatants=[]
