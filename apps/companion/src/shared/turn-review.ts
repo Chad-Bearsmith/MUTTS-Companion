@@ -134,8 +134,8 @@ export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkill
     : use.turnsLeft > 0)
 }
 export function due(a: OrderActor, round: number, when: 'start' | 'end', last = false) {
-  return skillsFor(a).filter((s) =>
-    s.pending.some((u) => {
+  return skillsFor(a).map(s => ({
+    ...s, pending:s.pending.filter(u => {
       const delay = (u.dueWhen ?? u.removal?.delay?.when ?? u.combat?.delay?.when)
         ?.trim()
         .toLowerCase()
@@ -147,7 +147,7 @@ export function due(a: OrderActor, round: number, when: 'start' | 'end', last = 
       if (delay.includes('round')) return last && round >= Number(delay.match(/round (\d+)/)?.[1] ?? u.round ?? 1)
       return delay.includes('turn') && round >= (u.round ?? 1) + Number(delay.includes('next'))
     }),
-  )
+  })).filter(s => s.pending.length)
 }
 function groups(a: OrderActor) {
   return entities(a).flatMap((owner) => {
@@ -230,6 +230,9 @@ export function releaseControl(room: Pick<Order, 'actors'>, controller: OrderAct
 export function begin(room: Order) {
   const a = room.actors.find((b) => b.id === room.turn)
   if (!a?.sheet || !a.play || room.round < 2 || a.review?.round === room.round) return
+  // Former slots precede this granted turn. Defer the entire refresh and
+  // snapshot until the GM has applied the last effect, including after reload.
+  if (dueFormer(a).length) return
   const automatic = releaseControl(room, a)
   save(
     a,
@@ -446,7 +449,8 @@ export function complete(room: Order, cmd: TaskCommand, first=false) {
       if (target && availableTarget(target,child))
         save(target, p => editEntity(p,child,s => applyScheduled(s,item.scheduled.effect,item.cumulative)))
     }
-    return save(a,p=>p,{...a.review,former:a.review!.former!.filter(d => d.key !== item.key)})
+    save(a,p=>p,{...a.review,former:a.review!.former!.filter(d => d.key !== item.key)})
+    return begin(room)
   }
   const scheduled = delayed.find((s) => s.id === cmd.key)
   if (scheduled) {

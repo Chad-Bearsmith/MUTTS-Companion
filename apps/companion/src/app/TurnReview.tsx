@@ -209,6 +209,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
         total={s.total}
         inTracker
         liveRoster={actors}
+        reviewIds={closing ? undefined : s.pending.map(u=>u.useId ?? u.id)}
         review={closing && s.available ? 'deployment' : 'pending'}
         onChange={
           edit ? edit(a, s.owner?.id) : (change) => shared!.send({ type: 'play', id: a.id, play: change(a.play!) })
@@ -245,7 +246,14 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                 ) : <>
                   <span>{firstFormer.use.paymentReceipt}{firstFormer.use.roll &&
                     ' · D100 '+firstFormer.use.roll.die+' · '+firstFormer.use.roll.degrees+' DoS'}</span>
-                  <span>{firstFormer.recipients.join(', ') || 'Choose targets on resolution'}</span>
+                  <span>{firstFormer.recipients.join(', ') ||
+                    (firstFormer.use.removal?.delay?.deferred || firstFormer.use.combat?.delay?.deferred
+                      ? 'Choose targets on resolution' : 'No remaining targets')}</span>
+                  {!!(firstFormer.use.combat?.history.length || firstFormer.use.removal?.history.length) &&
+                    <details><summary>Already Resolved</summary>
+                      {[...firstFormer.use.combat?.history ?? [], ...firstFormer.use.removal?.history ?? []]
+                        .map((line,i)=><small key={i}>{line}</small>)}
+                    </details>}
                   <small>{[...(firstFormer.use.combat?.tags ?? []), firstFormer.use.removal?.label].filter(Boolean).join(' · ')}</small>
                   <small>Resolve the original roll with the GM.</small>
                 </>}

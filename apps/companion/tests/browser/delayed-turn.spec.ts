@@ -1,9 +1,11 @@
 import { initiative, deploy } from './deploy'
 import { classifyTextFiles } from './sheet-actions'
 import { test, expect } from '@playwright/test'
-for (const removed of [false,true]) test(removed
+for (const scenario of ['removed','single','multiple']) test(scenario==='removed'
   ? 'Delayed N · a former caster’s paid roll survives local removal and reload'
+  : scenario==='multiple' ? 'Delayed 2 · Resolve opens the one due use, the sheet lists both'
   : 'Delayed N · Release Skill waits for the slower caster in local combat', async ({ page }) => {
+  const removed=scenario==='removed', multiple=scenario==='multiple'
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const link = (name: string) => page.getByRole('link', { name, exact: true })
   await page.goto('/')
@@ -12,7 +14,7 @@ for (const removed of [false,true]) test(removed
     .setInputFiles({
       name: 'Mara.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Mara\n50 Health\n50 Stamina\n75 Echo [Action] [Recover] [Delayed 1] [Self]'),
+      buffer: Buffer.from('Mara\n50 Health\n50 Stamina\n75 Echo [Action] [Recover] [Delayed '+(multiple?2:1)+'] [Self]'),
     })
   await classifyTextFiles(page, ['enemy'])
   await button('Import 1 Sheet').click()
@@ -64,6 +66,32 @@ for (const removed of [false,true]) test(removed
   await expect(end).toContainText('8 → 5')
   await expect(end).not.toContainText('Unresolved Skill Use')
   await end.getByRole('button',{name:'End Turn',exact:true}).click()
+  if (multiple) {
+    await start()
+    await page.getByRole('article', { name: 'Mara 2' }).getByRole('link').click()
+    await page.getByRole('button', { name: /^1 pending use/ }).click()
+    await button('New Use').click()
+    await page.locator('.roll-dice input').fill('34')
+    await button('Pay Cost').click()
+    await expect(page.getByText(/Waiting for the declared turn/)).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await link('← Combat Tracker').click()
+    await button('End Turn').click()
+    await end.getByRole('button',{name:'End Turn',exact:true}).click()
+    await start()
+    await button('End Turn').click()
+    await end.getByRole('button',{name:'End Turn',exact:true}).click()
+    await button('Resolve').click()
+    await expect(button('Release Skill')).toBeEnabled()
+    await expect(page.getByRole('dialog').last()).toContainText('Round 3 · Use 1')
+    await page.getByRole('dialog').last().getByRole('button',{name:'Close',exact:true}).click()
+    await button('Later').click()
+    await page.getByRole('article', { name: 'Mara 2' }).getByRole('link').click()
+    await page.getByRole('button', { name: /^2 pending uses/ }).click()
+    await expect(page.locator('.pending-list button').first()).toContainText('1 Turn Left')
+    await expect(page.locator('.pending-list button').last()).toContainText('Ready')
+    return
+  }
   if (removed) {
     const record = button('Record Resolution')
     await expect(record).toBeVisible()

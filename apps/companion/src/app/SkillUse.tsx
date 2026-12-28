@@ -77,6 +77,7 @@ interface Props {
   total:number|null
   inTracker:boolean
   review?:'deployment'|'pending'
+  reviewIds?:string[]
   liveRoster?:Character[]
   character: Character
   play: PlayState
@@ -110,7 +111,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
   </>
 }
 
-export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,resumeId,eventId,eventTargets,eventRound,autoOpen,required,onExit }: Props) {
+export function SkillUse({ character, play, owner, skill:printed,total,inTracker,onChange,liveRoster,review,reviewIds,resumeId,eventId,eventTargets,eventRound,autoOpen,required,onExit }: Props) {
   const [context,setContext]=useState<'ordinary'|'other-target'>('ordinary')
   const [die,setDie]=useState(''),[critical,pickCritical]=useState('')
   const [rollMode,setRollMode]=useState('Ordinary')
@@ -147,7 +148,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const state = entityPlay(play, owner?.id)
-  const uses=state.skillUses?.filter(item=>item.id===skill.id&&!item.result)??[]
+  const uses=state.skillUses?.filter(item=>item.id===skill.id&&!item.result&&(!reviewIds || reviewIds.includes(item.useId??item.id)))??[]
   const pending=uses.find(item=>(item.useId??item.id)===selectedUse)
   const roster = shared?.view.actors ?? (liveRoster ?? enemies)
   const range = pending?.range??skillRange(skill)
@@ -262,14 +263,14 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   function choose(use?:PaidSkillUse){
     selectDeferred([])
     if(!use){setDie('');chooseCritical('')}
-    setFromList(!!use)
+    setFromList(!!use && (!reviewIds || uses.length>1))
     selectUse(use?(use.useId??use.id):'')
     list(false);setOpen(true);setError('')
   }
   function cancel(){
     if(onExit){onExit();return}
     setOpen(false)
-    if(uses.length)list(true)
+    if(uses.length && (!reviewIds || uses.length>1))list(true)
   }
   const started=useRef(false)
   useEffect(()=>{
@@ -445,7 +446,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {status.locked&&!status.depleted&&!status.expended&&status.ready}
       {!!uses.length&&<span aria-hidden="true" className="pending-count">{uses.length}</span>}
     </button>}
-    {listing&&<PendingUses caption={(owner?.name??character.name)+' · '+printed.name} uses={uses}
+    {listing&&<PendingUses reviewOnly={!!reviewIds} timing={round && (shared?.view.turn || inTracker && turnActor.current!==undefined)
+      ? {round,surprise:turnActor.surprise,casterTurn}:undefined} caption={(owner?.name??character.name)+' · '+printed.name} uses={uses}
       drafts={allDrafts} names={new Map([...candidates.map(t=>[t.key,t.name] as const),...(shared?.view.zones??zones).map(z=>[z.id,z.name] as const)])} notice={notice} spent={deploying||status.expended}
       busy={busy} choose={choose} close={()=>list(false)}/>}
     {!open && error && <p role="alert">{error}</p>}

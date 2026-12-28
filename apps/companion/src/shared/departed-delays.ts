@@ -2,7 +2,7 @@
 // former initiative slot, without adding a targetable combatant or a turn.
 import type { CombatDeclaration, PaidSkillUse } from '@mutts/core/domain/play'
 import type { Order, OrderActor } from './model.ts'
-import { receipts } from './targets.ts'
+import { interposed, receipts } from './targets.ts'
 
 type Slot = { initiative: number; stamina: number; tie: number }
 export type FormerDelay = Slot & {
@@ -33,14 +33,24 @@ export function formerDelays(room: Order, actor: OrderActor, stamina: number): F
       ?? room.zones?.find(z => z.id === id)?.name ?? 'Unavailable'
   }
   const rows: FormerDelay[] = []
-  for (const {use, source, label} of receipts([actor])) {
+  for (const {use:paid, source, label} of receipts([actor])) {
+    const use = interposed(room.actors, paid, source)
     const base = {...slot, source, label, useId:use.useId}
     const timing = use.dueWhen ?? use.removal?.delay?.when ?? use.combat?.delay?.when
     const turns = timing?.match(/^start of your turn after (\d+) turn/i)
     const last = Math.max(slot.counted, room.round - 1, actor.surprise ? 1 : 2)
     if (!use.result && turns) {
       const left = use.turnsLeft ?? Math.max(0, Math.max(use.round ?? room.round, actor.surprise ? 1 : 2) + Number(turns[1]) - last)
-      const recipients = (use.declared ?? use.removal?.targets ?? use.combat?.remaining ?? []).map(name)
+      // Declared targets include completed recipients. Only fall back to
+      // that list on receipts without a resolution queue.
+      const remove = use.removal?.pending?.map(p => p.target) ?? use.removal?.targets
+      const targets = use.combat || remove
+        ? [...new Set([...(use.combat?.remaining ?? []), ...remove ?? []])]
+        : use.declared ?? []
+      const recipients = targets.map(key => {
+        const picks = use.removal?.pending?.filter(p => p.target === key).map(p => p.name)
+        return picks?.length ? name(key)+' · '+picks.join(', ') : name(key)
+      })
       rows.push({...base, key:crypto.randomUUID(), kind:'skill', left, use, recipients})
     }
     for (const scheduled of use.combat?.scheduled ?? []) {

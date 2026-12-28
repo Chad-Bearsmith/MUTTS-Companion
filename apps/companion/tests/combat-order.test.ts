@@ -1035,7 +1035,7 @@ import { encounterParts, fromParts } from '../src/shared/parts.ts'
 
 // SRD · Delayed N and Delayed N X count the next granted caster turn,
 // even when a Reaction is used before the caster acts this round.
-function delayEncounter(effect:boolean, offTurn:boolean, surprise=false, n='1') {
+function delayEncounter(effect:boolean, offTurn:boolean, surprise=false, n='1', multiple=false) {
   const a:Participant=participant('Caster'), b:Participant=participant('First'), room=encounter(b,a)
   const skill = {
     id:crypto.randomUUID(),name:'Echo',function:offTurn?'Reaction' as const:'Action' as const,
@@ -1043,7 +1043,7 @@ function delayEncounter(effect:boolean, offTurn:boolean, surprise=false, n='1') 
     tags:[...(offTurn?[tag('trigger.on-all')]:[]),
       ...(effect?[tag('effect.bolster'),tag('boon.delayed-n-x',{N:n,X:'Regenerate'})]:
         [tag('effect.recover'),tag('restriction.delayed-n',{N:n})]),
-      tag(offTurn?'range.self-only':'range.any')],
+      ...(multiple?[tag('unique.n-targets',{N:'2'})]:[]),tag(offTurn?'range.self-only':'range.any')],
   }
   a.sheet!.skills=[skill]
   const start=order(room,'start')
@@ -1066,14 +1066,16 @@ function delayEncounter(effect:boolean, offTurn:boolean, surprise=false, n='1') 
   a.play!.root.ap=4
   a.review={...a.review,reactionMode:'Manual'}
   const target=offTurn?a.id:b.id
+  const other={...structuredClone(b), id:crypto.randomUUID(), name:'Other', initiative:50}
+  if (multiple) room.actors.push(other)
   const use={id:a.id,skill:skill.id,useId:crypto.randomUUID()}
-  applyCommand(room,'gm',{type:'combat-pay',...use,targets:[target],payment:'ap',pool:'parent',stunt:fresh(),
+  applyCommand(room,'gm',{type:'combat-pay',...use,targets:multiple?[target,other.id]:[target],payment:'ap',pool:'parent',stunt:fresh(),
     ...(effect?{}:{timing:{when:'after',deferred:false}}),assistedRemove:true,
     entry:{raw:35,mode:'Ordinary'},damageId:'',picks:[]})
   if(effect)applyCommand(room,'gm',{type:'combat-resolve',...use,input:{target,fdos:15,bindings:{},mode:'apply'}})
   assert.equal(a.play!.root.ap,3)
   assert(isPlayState(a.play,a.sheet!))
-  return {a,b,room,advance,use,runStart}
+  return {a,b,other,room,advance,use,runStart}
 }
 for (const effect of [false,true]) {
   const label=effect?'Delayed Boon':'Delayed Skill'
@@ -1146,4 +1148,41 @@ test('Delayed 2 · a second visit after an initiative edit cannot spend a second
   assert.equal(room.round,4)
   release()
   assert.equal(a.play!.root.skillUses![0].eventRound,4)
+})
+
+// SRD · Delayed N X, Regenerate and the former Initiative slot ruling.
+test('A former caster applies Regenerate before the next turn is initialized, once',()=>{
+  const {room,a,b,advance,runStart}=delayEncounter(true,false)
+  b.play!.root.damage=10
+  applyCommand(room,'gm',{type:'remove',id:a.id})
+  runStart(b)
+  advance()
+  assert.equal(room.round,5)
+  assert.equal(b.review?.round,4)
+  const complete=(key:string)=>applyCommand(room,'gm',{type:'turn-task',action:'complete',key,
+    round:room.round,id:b.id,revision:b.revision})
+  complete(dueFormer(b)[0].key)
+  assert.equal(b.review?.round,5)
+  assert.equal(startTasks(b).effects[0].magnitude,3)
+  const revision=b.revision
+  begin(room)
+  assert.equal(b.revision,revision)
+  runStart(b)
+  complete(startTasks(b).effects[0].task)
+  assert.equal(b.play!.root.damage,7)
+  assert.equal(startTasks(b).effects.length,0)
+})
+
+test('Delayed Recover preserves history but excludes completed targets on removal',()=>{
+  const {room,a,b,other,advance,runStart,use}=delayEncounter(false,false,false,'1',true)
+  b.play!.root.damage=40
+  advance();runStart(b);advance();runStart(other);advance()
+  applyCommand(room,'gm',{type:'release-delay',...use,targets:[b.id,other.id]})
+  applyCommand(room,'gm',{type:'combat-resolve',...use,input:{target:b.id,fdos:15,bindings:{},mode:'apply'}})
+  applyCommand(room,'gm',{type:'remove',id:a.id})
+  const item=dueFormer(b)[0]
+  assert.equal(item.kind,'skill')
+  assert.deepEqual(item.recipients,['Other'])
+  assert.match(item.use.combat!.history[0],/First/)
+  assert.equal(b.play!.root.damage,25)
 })
