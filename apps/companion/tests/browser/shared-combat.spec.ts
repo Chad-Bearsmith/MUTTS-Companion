@@ -531,3 +531,40 @@ test('hosted Activated Boons charge once and reset only on deployment',async ({r
     await request.post(endpoint,{headers:gm,data:{revision,command:{type:'end'}}})
   }
 })
+
+test('Same seat and Character rejoin with stable targeting and distinct return deliveries',async({request})=>{
+  const api=process.env.MUTTS_SHARED_TEST_API
+  test.skip(!api,'Requires the combat service address.')
+  const headers={Authorization:'Bearer '+crypto.randomUUID()}
+  const {id}=await (await request.post(api+'/rooms',{headers})).json()
+  const url=api+'/rooms/'+id
+  const {emptySheet}=await import('@mutts/core/domain/sheet')
+  const sheet={id:crypto.randomUUID(),name:'Scout',sheet:emptySheet()}
+  let revision=1
+  async function send(command:object){
+    const response=await request.post(url,{headers,data:{revision,command}})
+    expect(response.ok()).toBe(true)
+    const view=await response.json()
+    revision=view.revision
+    return view
+  }
+  try{
+    const add={type:'add',sheet,quantity:1}
+    await send({...add,sheet:{...sheet,id:crypto.randomUUID(),name:'Guide'}})
+    const actor=(await send(add)).actors[1].id
+    const remove={type:'remove',id:actor}
+    await send(remove)
+    expect((await send(add)).actors[1].id).toBe(actor)
+    await send(remove)
+    const pickup=async()=> (await request.get(url+'?returns=1',{headers})).json()
+    const deliveries=await pickup()
+    expect(deliveries).toHaveLength(2)
+    expect(deliveries[0].combatId).toBe(actor)
+    expect(deliveries[1].combatId).toBe(actor)
+    expect(deliveries[0].id).not.toBe(deliveries[1].id)
+    await request.post(url+'?returns=1&ack='+deliveries[0].id,{headers})
+    expect(await pickup()).toEqual([deliveries[1]])
+  }finally{
+    await send({type:'end'})
+  }
+})

@@ -208,3 +208,12 @@ The owner approved 77 entries in the focused Edition 42 checklist, including the
 - **Tag Variables and [Unreducible]** retain the existing official IDs and correct the printed spelling on read and import. Unlinked custom labels stay intact.
 
 Regression coverage includes both apps' `edition43` tests, Companion's removal selection and mobile Skill Use tests, and Foundry's former turn and recipient resolution tests.
+
+### Edition 43 follow-up · Companion 210 and Foundry 0.15.236
+
+The owner approved nine implementation corrections. The SRD text stays unchanged.
+
+- **Order of Operations & Resolutions, Targeting, Delay, Delayed N and Compel.** Preserve the paid receipt after departure and let a returning Character satisfy the original target declaration. A deferred compulsion is required before the Reaction window opens. See Companion's delay-regression, delayed-turn, combat-characters and shared-combat tests.
+- **Reaction Skills, Skill Stunting and Interacting with Environmental Zones.** Use the individual roll ID for response windows. Preserve effective target limits and Remove selections, including earlier saved Remove declarations.
+- **Selections, Blind and Unreducible.** Apply only possible targeting penalties and identify official mechanics by the linked Tag. Both apps' edition43 tests cover these cases.
+- **Private author editor.** Match the mobile Theme breakpoint and align desktop status and appearance with Search Rules. Check the private reader suite alongside Companion's search navigation tests.

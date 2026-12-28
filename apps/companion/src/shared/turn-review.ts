@@ -1,4 +1,4 @@
-import { dueFormer, formerRecipients, type FormerDelay } from './departed-delays.ts'
+import { dueFormer, formerRecipients, releaseFormer, currentFormer, type FormerChoices, type FormerDelay, type FormerSkill } from './departed-delays.ts'
 import {useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -27,6 +27,7 @@ import type { OrderActor, Order } from './model.ts'
 // Encounter-only state. Never attach turn receipts or placements to a library sheet.
 export type Review = {
   former?: FormerDelay[]
+  formerEvents?: FormerSkill[]
   reactionTask?:{
     id:string;round:number;key:string;keys:string[];label:string;owner?:string;origin?:string
     roll?:Pick<ReturnType<typeof evaluateRoll>,'deg'|'ok'|'crit'>
@@ -58,7 +59,8 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
   | { action: 'side'; side:'Character'|'Enemy' }
   | { action: 'deploy'; choice: ActivationChoice; placement: Placement }
   | { action: 'pass'; key: string }
-  | { action: 'complete'; key: string; recipients?: string[]; entry?: RollEntry; difficulty?: number }
+  | ({action:'release-former';key:string} & FormerChoices)
+  | { action: 'complete'; key: string; failed?:string[]; recipients?: string[]; entry?: RollEntry; difficulty?: number }
 )
 export type Advance = { type: 'advance'; fulfilled?: string[] }
 export function allies(a: OrderActor, b: OrderActor) {
@@ -364,6 +366,15 @@ export function complete(room: Order, cmd: TaskCommand) {
   const arrival=arrivalFor(room)
   const expected = cmd.action === 'deploy' ? arrival ?? current : current
   if (a !== expected) throw new Error('Review the active combatant.')
+  if(cmd.action==='release-former'){
+    const queue=a.review?.former??[]
+    const item=queue.find(d=>d.key===cmd.key)
+    const due=dueFormer(a)[0]
+    if(room.round<2 || item?.kind!=='skill' || item.left || (!item.indefinite && due!==item))
+      throw new Error('Review the delayed Skill.')
+    const released=releaseFormer(room,item,cmd)
+    return save(a,p=>p,{...a.review,former:[released,...queue.filter(d=>d!==item)]})
+  }
   const task=a.review?.reactionTask
   const pending=task&&task.success===undefined?task:undefined
   if(task?.success!==undefined && (cmd.action==='move'||cmd.action==='complete')){
@@ -436,18 +447,33 @@ export function complete(room: Order, cmd: TaskCommand) {
   const { rolls, effects, delayed } = startTasks(a)
   const former = dueFormer(a)
   if (former.length) {
-    const item = former[0]
+    const item = former[0].kind==='skill' ? currentFormer(room,former[0]) : former[0]
     if (cmd.key !== item.key || cmd.entry) throw new Error('Resolve the former combatant’s delay first.')
     if (item.kind === 'skill' && cmd.recipients &&
         JSON.stringify(formerRecipients(room,item).ids) !== JSON.stringify(cmd.recipients))
       throw new Error('The recipients changed. Review the remaining targets.')
+    let formerEvents=a.review?.formerEvents
+    if(item.kind==='skill'){
+      if(item.use.removal?.delay?.deferred || item.use.combat?.delay?.deferred)
+        throw new Error('Choose targets and selections before releasing this Skill.')
+      if(item.use.useId){
+        if(pendingReaction(room.actors,item.use.useId))throw new Error('Resolve the pending Reaction first.')
+        requireResponses(room.actors,room.round,item.use.useId,room.zones)
+        const ids=formerRecipients(room,item).ids
+        const failed=cmd.failed??(item.use.roll && item.use.roll.degrees<0?ids:[])
+        if(!Array.isArray(failed)||failed.some(id=>!ids.includes(id)))throw new Error('Review the outcomes.')
+        const outcomes={success:ids.filter(id=>!failed.includes(id)),failure:failed}
+        const use={...item.use,result:{title:'Resolved',detail:'Recorded by GM'}}
+        formerEvents=[...formerEvents??[],{...item,use,outcomes}]
+      }
+    }
     if (item.kind === 'effect') {
       const [id, child] = item.scheduled.target.split('/')
       const target = room.actors.find(b => b.id === id)
       if (target && availableTarget(target,child))
         save(target, p => editEntity(p,child,s => applyScheduled(s,item.scheduled.effect,item.cumulative)))
     }
-    save(a,p=>p,{...a.review,former:a.review!.former!.filter(d => d.key !== item.key)})
+    save(a,p=>p,{...a.review,formerEvents,former:a.review!.former!.filter(d => d.key !== item.key)})
     return begin(room)
   }
   const scheduled = delayed.find((s) => s.id === cmd.key)

@@ -77,7 +77,7 @@ test('unknown codes leave no tables and a hosted instance survives hibernation',
 test('host Character sources survive storage without entering public roster changes', () => {
   const records = new EncounterStorage(database())
   const room = {actors:[{id:'copy', targets:{}}], turn:null, round:1, revision:2,
-    gmKey:'seat', owners:{copy:'seat'}, numbers:{}, hostCharacters:{copy:'local-sheet'}}
+    gmKey:'seat', owners:{copy:'seat'}, numbers:{}, hostCharacters:{copy:'local-sheet'},departed:[{id:'guest',source:'local-sheet-2',owner:'seat',revision:7}]}
   const sections = encounterParts(room)
   assert.ok(!JSON.stringify([...sections]).includes('local-sheet'))
   sections.set('private', privatePart(room))

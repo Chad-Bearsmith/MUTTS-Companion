@@ -96,4 +96,15 @@ test('C481 · opening and saving a native Item refreshes only the linked Tag and
   const saved=readItem(itemSource(opened,0)).entry
   assert.equal(saved.tags[0].reference.definitionId,'unique.unreducable')
   assert.equal(rollProfile(saved,{improvement:[]}).unreducable,true)
+  assert.equal(rollProfile({...saved,tags:[saved.tags[1]]},{improvement:[]}).unreducable,false)
+})
+
+test('SRD 43 · deferred Blind uses the effective range of the Skill being rolled',async()=>{
+  const {adjusted}=await import('../src/play.js')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const blind={name:'Blind',source:'Test',kind:'Bane',active:true,current:20,catalog:{...conditionPin,definitionId:'condition.bane.blind'}}
+  const roll=(...ranges)=>adjusted(135,{id:'order',function:'Action',tags:ranges.map(r=>printedTag(r,['Range']))},[blind],'deferred').total
+  assert.equal(roll('Self'),135)
+  assert.equal(roll('Self Only','Any'),135)
+  assert.equal(roll('Self','Any'),115)
 })

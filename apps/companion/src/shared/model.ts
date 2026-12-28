@@ -22,20 +22,18 @@ import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
-import {prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos.ts'
+import {targetLimit,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos.ts'
 import type {ResolutionInput} from '../library/fdos.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { PlayState, SkillResolution } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
 import { emptySheet } from '@mutts/core/domain/sheet'
-import type { Skill } from '@mutts/core/domain/sheet'
 import { isCharacterSheet, isId } from '@mutts/core/domain/sheet-validation'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
-import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core.ts'
 import { conditionTargets } from '../library/condition-targets.ts'
 import { pendingUse, paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
@@ -62,7 +60,10 @@ export interface Encounter {
   actors: Participant[]
 }
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
-export interface Room extends Encounter { sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
+export interface Room extends Encounter {
+  // Private to the Worker. Reuse an encounter identity only for the same seat and library Character.
+  departed?: {source:string; owner:string; id:string; revision:number}[]
+  sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
 export type Command = {type:'gm-critical';id:string;useId:string;choice:string} | ZoneCommand | RemoveCommand
@@ -106,15 +107,7 @@ function slot(a: Character & {initiative:number; tie:number}) {
 export function ordered<T extends Character&{initiative:number;tie:number;pendingInitiative?:boolean}>(room: {actors:T[]}) {
   return [...room.actors].sort((a, b) => Number(!!a.pendingInitiative)-Number(!!b.pendingInitiative) || compareSlots(slot(a),slot(b)))
 }
-export function targetLimit(skill: Skill) {
-  let limit = 1
-  for (const tag of skill.tags) {
-    const id = findLinkedTag(coreReference, tag)?.id
-    if (id === 'unique.explosive-n' || id === 'unique.multitarget-n' || id === 'restriction.automatic') return Infinity
-    if (id === 'unique.n-targets') limit = Math.max(limit, Number(tagVariableValue(tag, 'N')) || 1)
-  }
-  return limit
-}
+export {targetLimit} from '../library/fdos.ts'
 export function targetDetails(actors: Character[]) {
   return actors.filter(a=>availableTarget(a)).flatMap(a => [{key: a.id, name: a.name}, ...(a.sheet?.skills ?? []).flatMap(s => s.function === 'Independent' && availableTarget(a,s.id)
     ? [{key: a.id + '/' + s.id, name: a.name + ' · ' + s.name}] : [])])
@@ -208,8 +201,24 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     for(const a of room.actors){
       const uses=receipts([a])
       const closedEvents=uses.flatMap(({use})=>use.result&&use.useId&&(use.eventRound??use.round)===room.round?[use.useId]:[])
-      if(closedEvents.length||a.review?.closedEvents?.length||a.review?.reactionTask||a.review?.lastMove){
-        a.review={...a.review,closedEvents,reactionTask:undefined,lastMove:undefined}
+      if(a.review?.formerEvents?.length||closedEvents.length||a.review?.closedEvents?.length||a.review?.reactionTask||a.review?.lastMove){
+        // Once the window closes we need only the latest receipt per Skill,
+        // scheduled applications and links that can still affect pending rolls.
+        if(a.play) {
+          for(const owner of [undefined,...a.play.independent.map(i=>i.id)]) {
+            const uses=entityPlay(a.play,owner).skillUses
+            if(!uses)continue
+            const seen=new Set<string>()
+            const kept=uses.filter(u=>{
+              if(!u.result)return true
+              const latest=!seen.has(u.id)
+              seen.add(u.id)
+              return latest || u.triggerId || u.combat?.scheduled?.length
+            })
+            if(kept.length!==uses.length)a.play=editEntity(a.play,owner,s=>({...s,skillUses:kept}))
+          }
+        }
+        a.review={...a.review,closedEvents,reactionTask:undefined,lastMove:undefined,formerEvents:undefined}
         a.revision++
       }
     }
@@ -393,12 +402,14 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     const play = room.turn && room.round===1 ? resetDeploymentAP(copy) : copy
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
-      const id = crypto.randomUUID()
+      const returning = !enemy && room.departed?.find(d => d.source === record.id && d.owner === key)
+      const id = returning ? returning.id : crypto.randomUUID()
+      if (returning) room.departed = room.departed!.filter(d => d !== returning)
       const number = (room.numbers[record.id] ?? 0) + 1
       if (enemy) room.numbers[record.id] = number
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
-        play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: 1,
+        play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
         ...(room.reactionMode && {review:{reactionMode:room.reactionMode}}),
         initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
       room.sources={...room.sources,[id]:record.id}
@@ -414,7 +425,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     }
     check(gm||room.owners[cmd.id]===key,'Only the owner or host can complete this task.')
     if(cmd.action==='reaction-pass'&&cmd.others)check(gm||cmd.others.every(id=>room.owners[id]===key),'Only the host can pass for another player.')
-    if(cmd.action==='complete' && room.actors.find(a=>a.id===cmd.id)?.review?.former?.some(f=>f.key===cmd.key))
+    if(cmd.action==='release-former' || cmd.action==='complete' && room.actors.find(a=>a.id===cmd.id)?.review?.former?.some(f=>f.key===cmd.key))
       check(gm,'Only the GM can resolve a former combatant’s delay.')
     check(cmd.action!=='adjudicate'||gm,'Only the GM can settle a changed event.')
     check(cmd.action!=='side'||gm,'Only the host can change sides.')
@@ -427,7 +438,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     confirmOrder(room,cmd)
   } else if (cmd.type === 'remove') {
     check(gm || room.owners[cmd.id] === key, 'You can only remove your own combatant.')
+    const removed = room.actors.find(a => a.id === cmd.id)
+    const source = room.sources?.[cmd.id]
     removeTurn(room,cmd.id)
+    if (removed && source && !isEnemy(removed.sheet?.sheetType))
+      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision}]
     delete room.owners[cmd.id]
     if(room.sources){room.sources={...room.sources};delete room.sources[cmd.id]}
     if(room.transfers)room.transfers=room.transfers.filter(t=>t.status!=='pending'||(t.id!==cmd.id&&t.to!==cmd.id))
@@ -483,7 +498,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id),'Review the declared timing.')
         if(paid.combat.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones,true,{removal:paid.removal}).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
@@ -496,7 +511,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'No pending delay.')
         if(paid.removal.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones).problem(cmd.targets,printed.function!=='Expertise')
+          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones,true,{removal:paid.removal}).problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
         }
         const next=releaseRemoval({...paid,eventRound:room.round,...(paid.removal.delay.deferred&&{declared:cmd.targets})},actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
@@ -528,7 +543,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const base = skillBase(printed, skillCost(coreReference, printed), actor.sheet, 'display').total
         const state = entityPlay(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet), cmd.owner)
         const total = modifiedTotal(base, printed, state.effects, conditionCatalogKey).total
-        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id),cmd.timing,targetLimit(printed))
+        prepared = prepareCombatUse(printed, cmd.stunt, cmd.damageId, total, cmd.targets, room.zones?.map(zone => zone.id),cmd.timing)
         if(cmd.assistedRemove){
           const self=actor.id+(cmd.owner?'/'+cmd.owner:'')
           const adjusted=declaredTotal(total,printed,prepared.skill,self,state.effects,cmd.targets,cmd.picks??[],!!cmd.timing?.deferred,cmd.difficulty,cmd.otherTarget)

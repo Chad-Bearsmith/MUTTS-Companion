@@ -18,6 +18,7 @@ export function eligibility(
   trigger?: Trigger,
   areas: EnvironmentalZone[] = [],
   tracked = true,
+  snapshot?: { source?: TargetFacts; removal?: PaidSkillUse['removal'] },
 ) {
   const rows = actors.flatMap((a) => {
     const fact = (id?: string): TargetFacts => ({
@@ -32,13 +33,14 @@ export function eligibility(
   // Even a Reaction aimed at the initiator may require a condition on
   // the original recipient. Only Remove may actually select the Zone.
   if (!deployment && areas.length) {
-    const selectable = !!removalRule(skill)
+    // Receipts predating v210 omitted Effect Tags from the saved range snapshot.
+    const selectable = !!snapshot?.removal || !!removalRule(skill)
     for (const area of areas) {
       if (area.active && area.interactible && (selectable || trigger?.recipients.includes(area.id)))
         rows.push({key: area.id, coverage: area.coverage, state: {effects: area.effects}, removed: !selectable})
     }
   }
-  return targeting(skill, rows.find((r) => r.key === self) ?? { key: self }, rows, deployment, trigger, tracked)
+  return targeting(skill, rows.find((r) => r.key === self) ?? snapshot?.source ?? { key: self }, rows, deployment, trigger, tracked)
 }
 
 // Reaction Skills · identify a specific event, never assume the most recent one.
@@ -123,6 +125,17 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
       }
     }
   }
+  // A departed caster is a trigger source, never an extra responder or selectable target.
+  for(const actor of actors)for(const item of formerEvents(actor)){
+    const {source,label,use}=item
+    if(!use.useId || !use.roll || pendingReaction(actors,use.useId,all))continue
+    const active=interposed(actors,use,source)
+    const recipients=[...new Set([...(active.combat?.remaining??[]),...(active.removal?.targets??[])])]
+    const trigger:Trigger={source,recipients:recipients.length?recipients:active.declared??[],initial:use.roll.degrees}
+    if(item.outcomes)trigger.outcomes=item.outcomes
+    if(acceptsEvent(skill,self,trigger,use.id,use.eventTags??[]))
+      events.push({id:use.useId,label,trigger:relevantEvent(skill,trigger)})
+  }
   const passes=actors.find(a=>a.id===actorId)?.review?.reactionPasses
   const automatic=skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')
   return events.filter(e => !used.has(e.id) && (automatic ||
@@ -130,8 +143,8 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
 }
 
 
-export function receipts(actors: Positioned[]) {
-  return actors.flatMap(a => {
+export function receipts(actors: Positioned[], includeFormer = true) {
+  const live=actors.flatMap(a => {
     if (!a.play || !a.sheet) return []
     return [undefined,...a.sheet.skills.filter(s=>s.function==='Independent')].flatMap(owner =>
       (entityPlay(a.play!,owner?.id).skillUses??[]).map(use=>({
@@ -139,6 +152,16 @@ export function receipts(actors: Positioned[]) {
         label:(owner?.name??a.name)+' · '+((owner?.entity?.skills??a.sheet!.skills).find(s=>s.id===use.id)?.name??'Reaction'),
       })))
   })
+  if(!includeFormer)return live
+  return live.concat(actors.flatMap(actor=>formerEvents(actor)))
+}
+
+function formerEvents(actor:Positioned) {
+  const item=actor.review?.former?.find(d=>!d.left && !(d.kind==='skill' && d.indefinite))
+  const events=[...actor.review?.formerEvents??[]]
+  if(item?.kind==='skill' && !item.use.combat?.delay?.deferred && !item.use.removal?.delay?.deferred)
+    events.push(item)
+  return events
 }
 
 export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"useId">, source:string):(ReactionLink & {useId?:string})[] {

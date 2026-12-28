@@ -33,7 +33,7 @@ export function endSeat(room: string) {
 }
 
 // Acknowledge only after IndexedDB commits. Duplicate deliveries from another
-// tab or a lost acknowledgement are safe thanks to the stored combat-copy IDs.
+// tab or a lost acknowledgement are safe thanks to unique delivery IDs for each departure.
 async function collect(room: string) {
   localStorage.setItem(pickup + room, 'pending')
   try {

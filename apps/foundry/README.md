@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Deferred targeting in 0.15.236
+
+A delayed Skill with only [Self] or with [Self Only] keeps its Skill Total under Blind. If the Skill can target someone else, deferred selections still apply the penalty at roll time.
+
 ## SRD Edition 43 in 0.15.235
 
 Choose **Delay Indefinitely** to hold a paid roll until you use **Release Skill**, even on another combatant's turn. Reactions open on release. Numbered delays still count the caster's turns. Select one compulsion for [Compel] when you declare selections. It stays the same for every recipient.

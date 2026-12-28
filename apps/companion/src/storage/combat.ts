@@ -25,6 +25,7 @@ export interface CombatParticipant extends Character {
   round?: number
   position?:number
   review?:Review
+  departed?: {source:string; id:string; revision:number}[]
   sourceId: string
   sourcePlay?:Character["play"]
   sourceRevision?:number
@@ -70,10 +71,15 @@ function addLocal(source:Character,count:number){
         const original = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         const started = existing.result.some(row=>row.current)
         const play = started && existing.result[0]?.round===1 ? resetDeploymentAP(original) : original
+        const returning = !enemy && (existing.result as CombatParticipant[]).flatMap(r=>r.departed ?? []).find(d=>d.source===template.id)
+        if (returning) {
+          const holder = (existing.result as CombatParticipant[]).find(r=>r.departed?.includes(returning))!
+          store.put({...holder, departed:holder.departed!.filter(d=>d!==returning), revision:holder.revision+1})
+        }
         for (let i = 0; i < count; i++) {
           number++
-          const copy: CombatParticipant = { ...template, pendingInitiative:true, id: crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
-            ...(enemy && { number, name: template.name + ' ' + number }), revision: 1, createdAt: now, updatedAt: now,
+          const copy: CombatParticipant = { ...template, pendingInitiative:true, id: returning ? returning.id : crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
+            ...(enemy && { number, name: template.name + ' ' + number }), revision: returning ? returning.revision+1 : 1, createdAt: now, updatedAt: now,
             sheet, play, ...(started && {current:false}), review:{reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
           store.add(copy)
         }
@@ -176,7 +182,15 @@ export function removeFromCombat(row: CombatParticipant) {
         abort(error instanceof Error ? error : new Error(String(error)))
         return
       }
-      writeTurns(store,rows.filter(a=>a.id!==row.id),order)
+      // Keep the identity ledger with a surviving local roster row, never with a library sheet.
+      const survivors=rows.filter(a=>a.id!==row.id)
+      const holder=survivors[0]
+      if(holder && (saved.departed || !isEnemy(saved.sheet?.sheetType))){
+        holder.departed=[...holder.departed??[],...saved.departed??[]].filter(d=>d.id!==saved.id)
+        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision})
+        order.actors.find(a=>a.id===holder.id)!.revision++
+      }
+      writeTurns(store,survivors,order)
       store.delete(row.id)
       reconcileRecipients(tx)
       saveReturns(tx,isEnemy(saved.sheet?.sheetType)?[]:[saved],done,abort)

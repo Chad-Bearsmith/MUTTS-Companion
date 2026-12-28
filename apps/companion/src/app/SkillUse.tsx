@@ -170,7 +170,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const tracked=!!(inTracker||shared)
   const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked)
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
-    participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked)
+    participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked,{removal:pending?.removal})
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
   const removal=removalRule(skill,declared)
   const delayed=!!mandatory || flexible && delay

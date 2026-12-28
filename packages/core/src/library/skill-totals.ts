@@ -163,11 +163,19 @@ function authoredAmount(effect: Effect) {
   if (Number.isSafeInteger(amount) && amount > 0) return amount
 }
 
+// SRD 43 · Delay and Delayed N. A deferred selection can incur an
+// other-target penalty only if the effective ranges permit another target.
+export function selfOnly(skill: ModifierSkill) {
+  const ranges = (skill.tags ?? []).map(tag => findLinkedTag(coreReference, tag)?.id)
+    .filter(id => id?.startsWith('range.'))
+  return ranges.includes('range.self-only') || (ranges.length > 0 && ranges.every(id => id === 'range.self'))
+}
+
 export function authoredModifier(effect: Effect, skill: ModifierSkill, context: RollContext) {
   const automation = effect.automation
   if (!automation || automation.incoming) return
   // Delay and Delayed N apply targeting penalties at use when targets will be chosen on resolution.
-  const deferredPenalty = context === 'deferred' && automation.context === 'other-target' && effect.kind === 'Bane'
+  const deferredPenalty = context === 'deferred' && automation.context === 'other-target' && effect.kind === 'Bane' && !selfOnly(skill)
   if (automation.context !== 'any' && automation.context !== context && !deferredPenalty) return
   if (automation.target !== 'all' && !targets(effect, skill)) return
   return authoredAmount(effect)
@@ -220,7 +228,7 @@ export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill,
     const global = id === 'condition.bane.hinder' || id === 'condition.boon.boost' || id === 'condition.bane.fatigue'
     const blind = id === 'condition.bane.blind'
     const manual = !effect.catalog && effect.manualModifier && (!effect.target || targets(effect, skill))
-    if (!global && !(targeted && targets(effect, skill)) && !(blind && (context === 'other-target' || context === 'deferred')) &&
+    if (!global && !(targeted && targets(effect, skill)) && !(blind && (context === 'other-target' || (context === 'deferred' && !selfOnly(skill)))) &&
         !(initiative && context === 'initiative' && skill.id === 'stamina') && !manual) continue
     const key = id ? `${id}/${targeted ? effect.target : ''}` : effect.id
     const group = groups.get(key) ?? { effects: [], additive: initiative || id === 'condition.bane.fatigue' }

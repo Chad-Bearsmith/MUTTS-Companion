@@ -1,3 +1,4 @@
+import {FormerSkillReview} from './FormerSkillReview'
 import {useContext} from 'react'
 import {SharedCombat} from '../shared/context'
 import {CombatZones} from './CombatZones'
@@ -95,6 +96,11 @@ export function TurnControls({
         )}
         </div>
       </section>
+      {current && send && current.review?.former?.map(item=>item.kind==='skill' && item.indefinite &&
+        <details key={item.key} className="panel sheet-fields skill-use">
+          <summary>{item.label} · Delayed Indefinitely</summary>
+          <FormerSkillReview room={{actors,round,turn,zones:areas}} actor={current} item={item} busy={busy} send={send}/>
+        </details>)}
       {moving && <div className="panel zo-line">
         <div><strong>{step.label}</strong>
           <small>{step.paid?'1 AP paid':'1 AP'}{plan?.prevented?' · Prevented by Immobile':''}</small>

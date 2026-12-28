@@ -22,6 +22,12 @@ test('SRD 43 · Selections, [Delay] and [Delayed N] apply Blind before choosing 
   for(const delay of [tag('unique.delay'),tag('restriction.delayed-n',{N:'1'})]){
     const s=action(tag('bane.compel'),delay,tag('range.any'))
     assert.equal(declaredTotal(60,s,s,'self',[fx],[],[],true),40)
+    for (const id of ['range.self','range.self-only']) {
+      const self=action(tag('bane.compel'),delay,tag(id))
+      assert.equal(declaredTotal(60,s,self,'self',[fx],[],[],true),60)
+    }
+    const mixed=action(tag('range.self'),tag('range.any'),delay)
+    assert.equal(declaredTotal(60,s,mixed,'self',[fx],[],[],true),40)
     const {combat}=prepareCombatUse(s,fresh(),'',40,[],[],{when:'End of next turn',deferred:true},2)
     const p=emptyPlay()
     p.root.ap=1
@@ -85,4 +91,14 @@ test('C481 · refresh official spellings and old TXT imports while preserving cu
   assert.equal(custom.label,'Unreducable')
   assert.equal(refreshSheetRules(sheet),false)
   assert.equal(textTagCandidates('Unreducable',()=>true,new Map(),()=>crypto.randomUUID())[0].label,'Unreducible')
+})
+
+test('C481 · only an official Tag grants immunity to reduction',()=>{
+  for(const label of ['Unreducible','Unreducable']){
+    const official={...tag('unique.unreducable'),label}
+    for(const linked of [true,false]){
+      const skill=action(tag('effect.recover'),linked?official:{...official,reference:undefined})
+      assert.equal(prepareCombatUse(skill,fresh(),'',60,[]).combat?.unreducable,linked)
+    }
+  }
 })

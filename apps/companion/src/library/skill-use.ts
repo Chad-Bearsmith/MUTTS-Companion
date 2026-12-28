@@ -12,7 +12,7 @@ import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } f
 import { sourceCondition,specifiedTarget,specifiesTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import {tagVariableValue} from '@mutts/core/library/reference'
-import {referencedTags} from '@mutts/core/library/skill-totals'
+import {referencedTags,selfOnly} from '@mutts/core/library/skill-totals'
 import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
@@ -21,9 +21,14 @@ export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
   const prior = state.skillUses ?? []
   const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
   const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]
-  // Live links must survive a second use against another event this round.
-  return { ...state, skillUses: updated.filter((row,i) => row.id !== use.id || !row.result || (row.triggerId && row.round === use.round) || row.combat?.scheduled?.length ||
-    i === updated.findIndex(candidate => candidate.id === use.id && candidate.result)) }
+  // A delayed use can finish out of declaration order. Keep all live events through the response window.
+  const latest = updated.find(row => row.id === use.id && row.result)
+  const eventRound = use.eventRound ?? use.round
+  return { ...state, skillUses: updated.filter(row =>
+    row.id !== use.id || !row.result || row === latest || row.combat?.scheduled?.length ||
+    (row.useId && eventRound && (row.eventRound ?? row.round) === eventRound) ||
+    (row.triggerId && row.round === use.round)
+  ) }
 }
 
 // A table declaration has no recipient sheet to change. Record the final ruling once.
@@ -91,7 +96,7 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
 export function skillRange(skill: Skill) {
   const tags = linked(skill)
   const ranges = tags.filter(({ tag }) => tag.category === 'Range')
-  const self = tags.some(t=>t.id==='range.self-only') || ranges.length > 0 && ranges.every(({ id }) => id === 'range.self' || id === 'range.self-only')
+  const self = selfOnly(skill)
   const others = tags.some(({ id }) => id === 'restriction.others') || (ranges.length > 0 && ranges.every(({ id }) => id?.startsWith('range.distance-')))
   return self ? 'self' : others ? 'others' : 'any'
 }
@@ -140,7 +145,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,
       ...(reactionTrigger.outcomes&&{outcomes:reactionTrigger.outcomes}),
     }}),
-    ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), ...(turns && {turnsLeft:Number(turns[1])}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
+    ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique','Effect'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), ...(turns && {turnsLeft:Number(turns[1])}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),
     ...(round && {round}), ...(cooldownRound && {cooldownRound}), range: skillRange(skill), options,...(removal&&{removal}),
     ...((payment === 'deployment' || prior?.deploymentSpent) && { deploymentSpent: true }),
     ...(combat && {combat}),

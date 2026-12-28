@@ -49,7 +49,7 @@ export class CombatRoom extends DurableObject {
       if(!sourceId || isEnemy(actor.sheet?.sheetType))return []
       const {id,name,revision,createdAt,updatedAt,sheet,play,sourceRevision,sourceUpdated}=actor
       return [{instance:room.instance??'',seat:room.owners[id],
-        record:{id,name,revision,createdAt,updatedAt,sheet,play,sourceId,sourceRevision,sourceUpdated}}]
+        record:{id:crypto.randomUUID(),combatId:id,name,revision,createdAt,updatedAt,sheet,play,sourceId,sourceRevision,sourceUpdated}}]
     })
   }
   pickup(instance,key,ack){

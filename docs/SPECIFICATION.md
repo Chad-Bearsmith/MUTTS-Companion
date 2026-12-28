@@ -289,3 +289,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - Choose one compulsion for [Compel] at the declared selection time. All recipients share it, including substitutes through [Interpose]. [Compel X] keeps its specified compulsion.
 - Keep the declared recipient and selections through a delay. At resolution or application, fail only the effects for recipients still absent. Count a removed caster's turns at their former Initiative position.
 - Companion tracks temporary [N Free] uses by combatant and Skill. Spending the allowance survives a new stunt or round until that combatant starts another turn.
+
+### Delayed Skill resolution · Companion 210 and Foundry 0.15.236
+
+- Both apps apply Blind on deferred rolls only when the effective range allows another target. A sole [Self] or a binding [Self Only] excludes that penalty.
+- Companion keeps a removed caster's paid [Delay] in the Combat Tracker under **Delayed Indefinitely**. The GM can release it without spending AP or advancing the turn. [Delayed N] keeps its former Initiative slot. The GM sees the original roll and compulsion or chooses deferred targets, conditions and compulsion before Reactions. Record each recipient's outcome with the GM after Reactions.
+- Rejoining with the same Character in the same encounter restores its targeting identity. Hosted play requires the original seat. Each departure syncs separately. Numbered Enemy copies stay distinct.
+- The effective Tags at payment determine target limits and Environmental Zone eligibility. Each paid roll keeps its own Reaction window, including earlier uses resolved out of order. Only the linked [Unreducible] Tag grants immunity to reduction.

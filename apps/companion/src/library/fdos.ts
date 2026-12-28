@@ -7,7 +7,7 @@ import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
 import {removalRule} from './removal.ts'
 import {hasParticipantEffects,removalSettings,type Timing} from './removal-declaration.ts'
 import {availableTarget} from './combat-targets.ts'
-import { findLinkedTag } from '@mutts/core/library/reference'
+import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import {
@@ -367,6 +367,16 @@ export function resolveUse(
   }
 }
 
+export function targetLimit(skill: Skill) {
+  let limit = 1
+  for (const tag of skill.tags) {
+    const id = findLinkedTag(coreReference, tag)?.id
+    if (id === 'unique.explosive-n' || id === 'unique.multitarget-n' || id === 'restriction.automatic') return Infinity
+    if (id === 'unique.n-targets') limit = Math.max(limit, Number(tagVariableValue(tag, 'N')) || 1)
+  }
+  return limit
+}
+
 export function prepareCombatUse(
   printed: Skill,
   draft: StuntDraft,
@@ -374,7 +384,7 @@ export function prepareCombatUse(
   base: number | null,
   targets: string[],
   zoneIds: readonly string[] = [],
-  timing?:Timing,limit=1,
+  timing?:Timing,limit?:number,
 ) {
   const checked = checkedDraft(printed, draft)
   const skill = effective(printed, checked)
@@ -394,14 +404,14 @@ export function prepareCombatUse(
   if (delayed || hasOutputs || info.names.length || info.omissions.length) {
     if (!Number.isSafeInteger(info.total)) throw new Error('Skill Total outside the supported range.')
     combat = {
-      ...(delayed&&timing&&{delay:{when:mandatory||'Indefinitely',deferred:timing.deferred,limit:Math.min(limit,Number.MAX_SAFE_INTEGER)}}),
+      ...(delayed&&timing&&{delay:{when:mandatory||'Indefinitely',deferred:timing.deferred,limit:Math.min(limit ?? targetLimit(skill),Number.MAX_SAFE_INTEGER)}}),
       remaining: hasOutputs ? targets.filter(id => !zoneIds.includes(id)) : [],
       ...(movement && {movement:true as const}),
       ...(recovery && { recovery: linked.includes('unique.resuscitate') ? 'resuscitate' : 'recover' }),
       ...(selected && { damage: tagDisplayName(selected) }),
       total: base === null ? null : info.total,
       tags: info.names,
-      unreducable: skill.tags.some((t) => t.reference?.definitionId === 'unique.unreducable' || /^unreduc[ai]ble$/.test(norm(t.label))),
+      unreducable: linked.includes('unique.unreducable'),
       history: [],
     }
   }

@@ -10,6 +10,8 @@ import { applyPlayChange } from './characters.ts'
 import { combatStore, characterStore, transferStore, transactStores } from './database.ts'
 
 export interface CombatReturn extends Character {
+  // A hosted Character may leave more than once. The delivery ID is unique per departure.
+  combatId?: string
   sourcePlay?: Character['play']
   sourceId: string
   sourceRevision?: number
@@ -133,7 +135,7 @@ export function saveReturns(
     if (!row) return done(saved)
     const marker = 'returned/' + row.id
     const prior = receipts.get(marker)
-    const baseline = receipts.get('transfer/' + row.id)
+    const baseline = receipts.get('transfer/' + (row.combatId ?? row.id))
     const startKey = key(row.sourceId, row.sourceRevision)
     const start = receipts.get(startKey)
     const read = library.get(row.sourceId)
@@ -144,7 +146,7 @@ export function saveReturns(
         receipts.delete(startKey)
         library.put(record)
         if (!tx.objectStoreNames.contains(combatStore)) receipts.put(true, marker)
-        receipts.delete('transfer/' + row.id)
+        receipts.delete('transfer/' + (row.combatId ?? row.id))
         saved.push(record)
         write(index + 1)
       } catch (error) {

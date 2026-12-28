@@ -87,3 +87,35 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await expect(damage).toHaveValue('18')
   await expect(ap).toHaveValue('0')
 })
+
+test('A local Character rejoins the same encounter identity through reloads and repeated returns',async({page})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.goto('/')
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles(['Ada','Hound'].map(name=>({
+    name:name+'.txt',mimeType:'text/plain',buffer:Buffer.from(name+'\n50 Health\n50 Stamina'),
+  })))
+  await classifyTextFiles(page,['character','enemy'])
+  await button('Import 2 Sheets').click()
+  await page.getByRole('link',{name:'Combat Tracker'}).click()
+  await button('Add Enemies').click()
+  await button('Add to Combat').click()
+  const ada=page.getByRole('article',{name:'Ada',exact:true})
+  async function join(){
+    await button('Add Characters').click()
+    await button('Add to Combat').click()
+    await expect(ada).toBeVisible()
+    return ada.getByRole('link').getAttribute('href')
+  }
+  const id=await join()
+  expect(id).toBeTruthy()
+  for(const damage of ['12','24']){
+    await ada.getByLabel('Damage Value',{exact:true}).fill(damage)
+    await ada.getByLabel('Damage Value',{exact:true}).blur()
+    await button('Remove Ada').click()
+    await button('Remove').click()
+    await expect(ada).toHaveCount(0)
+    await page.reload()
+    expect(await join()).toEqual(id)
+    await expect(ada.getByLabel('Damage Value',{exact:true})).toHaveValue(damage)
+  }
+})
