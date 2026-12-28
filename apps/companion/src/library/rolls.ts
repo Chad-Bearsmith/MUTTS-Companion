@@ -5,7 +5,7 @@ import { editEntity, entityPlay, type EntityPlay, type PlayState } from '@mutts/
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { CharacterSheet, IndependentSkill, Skill } from '@mutts/core/domain/sheet'
-import { conditionId, effectTagTarget, referencedTags } from '@mutts/core/library/skill-totals'
+import { conditionId, alternateTagTargets, effectTagTarget, referencedTags } from '@mutts/core/library/skill-totals'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { conditionGroups } from './condition-groups.ts'
@@ -33,7 +33,7 @@ export function evaluateRoll(
   const names = universal ? [target, 'Universal'] : [target.name, target.function, ...tags.map(tagDisplayName)]
   const ids = universal
     ? ['skill:' + target.toLowerCase(), 'function:Universal']
-    : ['skill:' + target.id, 'function:' + target.function, ...tags.map(effectTagTarget)]
+    : ['skill:' + target.id, 'function:' + target.function, ...tags.map(effectTagTarget), ...tags.flatMap(alternateTagTargets)]
   const has = (id: string, name: string) =>
     tags.some((t) => (t.reference ? t.reference.definitionId === id : tagDisplayName(t) === name))
   const lucky = has('unique.lucky', 'Lucky'),

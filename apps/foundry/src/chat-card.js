@@ -2,7 +2,7 @@ import { isUniversalId, universalStatus } from '@mutts/core/library/universal-im
 import {selfRange} from './scene-recipients.js'
 import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
-import { effectTagTarget, referencedTags } from '@mutts/core/library/skill-totals'
+import { alternateTagTargets, effectTagTarget, referencedTags } from '@mutts/core/library/skill-totals'
 import { el } from './controls.js'
 import { tagDisplayName } from '@mutts/core/domain/bound-name'
 import { conditionBinding } from './conditions.js'
@@ -55,7 +55,7 @@ export function rollProfile(entry, state, sheetType) {
       .map(t=>({kind:t.category,name:tagDisplayName(t)})),
     flawSkillTags:[...new Set([...bindings.filter(t=>['Damage','Bane','Boon','Unique','Restriction'].includes(t.category)).map(tagDisplayName),
       ...effects.filter(e=>e.action.startsWith('condition.')).flatMap(e=>[e.tagName,e.conditionName].filter(Boolean))])],
-    selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+(entry.function??'Universal'),...bindings.map(effectTagTarget)],effects,costs,
+    selfTarget:selfRange(tags.filter(t=>t.category==='Range').map(t=>findLinkedTag(reference,t)?.label??tagDisplayName(t))),displayTags:tagLabels(entry),targetIds:['skill:'+entry.id,'function:'+(entry.function??'Universal'),...bindings.map(effectTagTarget)],alternateTargets:bindings.flatMap(alternateTagTargets),effects,costs,
     weak:defs.some(d=>d?.id==='restriction.weak'),minimal:defs.some(d=>d?.id==='restriction.minimal'),
     lucky:defs.some(d=>d?.id==='unique.lucky'),unlucky:defs.some(d=>d?.id==='restriction.unlucky'),
     resuscitate:defs.some(d=>d?.id==='unique.resuscitate'),innate:defs.some(d=>d?.id==='unique.innate'),deployment:defs.some(d=>d?.id==='unique.deployment'),

@@ -1,4 +1,5 @@
 // Banes & Boons, Movement, and Skill Tags. These functions calculate proposals only.
+import { printedTag } from '@mutts/core/library/text-tags'
 import { bareName, tagDisplayName, effectDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import { specifiedTarget, specifiesTarget } from '@mutts/core/library/automatic-play'
@@ -27,7 +28,7 @@ export function conditionProposal(tag){
   if(delayed && (!Number.isSafeInteger(turns)||turns<1))return
   if(cumulative||delayed){
     const bound=tagVariableValue(tag,'X')
-    const nested=tag.nestedTag
+    const nested=tag.nestedTag??printedTag(bound,[def.category])
     if(nested){
       const inner=conditionProposal(nested)
       if(!inner || !inner.action.startsWith('condition.'+def.category.toLowerCase()+'.'))return
@@ -65,7 +66,7 @@ export function fortuneGroups(groups,profile){
     if(profile.unerring && g.first.kind==='Bane')return false
     if(g.first.needsTarget || !g.value || !['fortune','fortune-x','misfortune','misfortune-x'].includes(rule))return false
     if(!rule.endsWith('-x'))return true
-    if(g.first.target && profile.targetIds)return profile.targetIds.includes(g.first.target)
+    if(g.first.target && profile.targetIds)return profile.targetIds.includes(g.first.target) || !!profile.alternateTargets?.includes(g.first.target)
     return names.includes(name(g.first.variable)) && Boolean(g.first.variable)
   })
 }

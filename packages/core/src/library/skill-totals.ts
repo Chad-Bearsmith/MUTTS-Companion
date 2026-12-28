@@ -1,8 +1,9 @@
 import { calculationSection, overrideNumber } from '../domain/layout-calculation.ts'
 import { coreReference } from './official-rules.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
-import { flawStaticMagnitude, legacyNestedTag } from './build-cost.ts'
-import { effectDisplayName } from '../domain/bound-name.ts'
+import { printedTag } from './text-tags.ts'
+import { flawStaticMagnitude } from './build-cost.ts'
+import { bareName, effectDisplayName, tagDisplayName } from '../domain/bound-name.ts'
 import { baseThresholds } from '../domain/play.ts'
 import type { Effect, EntityPlay } from '../domain/play.ts'
 import { packLockKey } from '../domain/sheet.ts'
@@ -41,13 +42,19 @@ export interface ModifierSkill {
 
 // SRD · Delayed N X and Cumulative X. Keep the original for display, pricing and timing.
 // Only expand a verified Core wrapper. Older sheets may have only the printed X.
-export function referencedTags(tags: readonly ManualTag[]) {
+export function referencedTags(tags: readonly ManualTag[]): ManualTag[] {
   return tags.flatMap(tag => {
-    if (!tag.reference || !/^(bane|boon)\.(delayed-n-x|cumulative-x)$/.test(tag.reference.definitionId)) return [tag]
-    const def = findLinkedTag(coreReference, tag)
-    if (!def) return [tag]
-    const inner = tag.nestedTag ?? legacyNestedTag(coreReference, tagVariableValue(tag, 'X'), [def.category], true)
-    return inner && inner.category === def.category ? [tag, inner] : [tag]
+    const chain = [tag]
+    for (let depth = 0; depth < 8; depth++) {
+      const current = chain[depth]
+      if (!current.reference || !/^(bane|boon)\.(delayed-n-x|cumulative-x)$/.test(current.reference.definitionId)) break
+      const def = findLinkedTag(coreReference, current)
+      if (!def) break
+      const inner = current.nestedTag ?? printedTag(tagVariableValue(current, 'X'), [def.category])
+      if (!inner || inner.category !== def.category || !findLinkedTag(coreReference, inner)) break
+      chain.push(inner)
+    }
+    return chain
   })
 }
 
@@ -62,6 +69,21 @@ export function effectTagTarget(tag: ManualTag) {
   return `${baseTagTarget(tag)}${bindings.length ? `?${encodeURIComponent(JSON.stringify(bindings))}` : ''}`
 }
 
+// SRD Tag Variables. A specified Tag may leave its numeric N open, but
+// its other bindings and catalog identity must still match. A custom name
+// in the Damage/Bane/Boon variant can never stand for a Skill or Function.
+export function namedEffectTarget(name: string) {
+  return 'condition-tag:' + bareName(name).toLowerCase()
+}
+export function alternateTagTargets(tag: ManualTag) {
+  const ids: string[] = []
+  if (['Damage', 'Bane', 'Boon'].includes(tag.category ?? ''))
+    ids.push(namedEffectTarget(tagDisplayName(tag)))
+  if (tag.reference && tag.variables.some(v => v.name === 'N' && /^\d+$/.test(v.value.trim())))
+    ids.push(effectTagTarget({...tag, variables:tag.variables.map(v => v.name === 'N' ? {...v,value:'N'} : v)}))
+  return ids
+}
+
 interface ModifierLine {
   name: string
   amount: number
@@ -74,7 +96,8 @@ type RollContext = 'ordinary' | 'other-target' | 'deferred' | 'initiative'
 function targets(effect: Effect, skill: ModifierSkill) {
   return effect.target === `skill:${skill.id}` || (skill.universal && effect.target === 'function:Universal') ||
     (skill.function && effect.target === `function:${skill.function}`) ||
-    Boolean(skill.tags && referencedTags(skill.tags).some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag)))
+    Boolean(skill.tags && referencedTags(skill.tags).some((tag) => effect.target === effectTagTarget(tag) || effect.target === baseTagTarget(tag) ||
+      !!effect.target && alternateTagTargets(tag).includes(effect.target)))
 }
 
 export function isEffectActive(effect: Effect) {

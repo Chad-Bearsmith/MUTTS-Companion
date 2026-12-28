@@ -1,3 +1,4 @@
+import { printedTag } from './text-tags.ts'
 import { lostRewards } from './rewards.ts'
 import { availableSkills } from './shared-skills.ts'
 import { automaticCounters, independentPools } from './skill-trackers.ts'
@@ -11,7 +12,7 @@ import type { ConditionDefinition } from './condition-reference.ts'
 import type { ContentPack } from './content-pack.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
 import type { ReferencePack } from './reference.ts'
-import { referencedTags, effectTagTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
+import { referencedTags, effectTagTarget, namedEffectTarget, sheetFlawMagnitude, skillBase } from './skill-totals.ts'
 
 interface SkillTarget {
   id: string
@@ -103,6 +104,11 @@ export function specifiedTarget(reference:ReferencePack,tag:ManualTag,definition
   }
   const universal=resolveSkillTarget(variable,skillTargets([]),definitionId)
   if(universal)return universal
+  if (definitionId.endsWith('-x-damage-bane-boon')) {
+    const inner = printedTag(variable, ['Damage', 'Bane', 'Boon'])
+    if (inner && findLinkedTag(reference, inner)) return effectTagTarget(inner)
+    return namedEffectTarget(variable)
+  }
   const candidates=reference.tags.filter(candidate=>candidate.label.toLowerCase()===variable.toLowerCase() && !candidate.parameters.length)
   const targets=candidates.map(candidate=>({label:candidate.label,detail:'Tag' as const,affected:[],category:candidate.category==='Function'?undefined:candidate.category,
     id:effectTagTarget({...tag,reference:{...tag.reference!,definitionId:candidate.id},variables:[]})}))
@@ -222,9 +228,10 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const ids = new Set(owner.tags.flatMap((tag) => coreId(pack, tag) ?? []))
       const eligibility = resolveConditions ? undefined : staticEligibility(state, ids)
       const tagId = coreId(pack, tag)
-      const bindingDefinition = tagId?.endsWith('.cumulative-x') ? definition?.id : tagId
+      const boundTag = tagId?.endsWith('.cumulative-x') ? referencedTags([tag]).at(-1)! : tag
+      const bindingDefinition = coreId(pack, boundTag)
       const target = variable && conditionTargetKind(definition?.id)
-        ? tagId && specifiesTarget(tagId) ? specifiedTarget(pack,tag,tagId,variable)
+        ? bindingDefinition && specifiesTarget(bindingDefinition) ? specifiedTarget(pack,boundTag,bindingDefinition,variable)
           : resolveSkillTarget(variable, targets, bindingDefinition) : undefined
       const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
       effects.push({

@@ -112,3 +112,29 @@ test('Fortune and Misfortune X · Fire identifies Damage across a saved proposal
     assert.equal(matches('Cut','damage.fire'),1)
   }
 })
+
+test('Tag Variables · typed Fortune and Misfortune only match the selected Boon, including optional N',()=>{
+  const delayed=tag('boon.delayed-n-x')
+  for(const v of delayed.variables)v.value=v.name==='N'?'2':'Regenerate'
+  const boost=tag('boon.boost-x-universal-or-category')
+  boost.variables[0].value='Attack'
+  for(const id of ['boon.fortune','bane.misfortune']){
+    for(const [name,actual] of [['Boost Attack',boost],['Delayed 2 Regenerate',delayed],['Delayed N Regenerate',delayed]]){
+      const built=tag(id+'-x-damage-bane-boon')
+      built.variables[0].value=name
+      const p=JSON.parse(JSON.stringify(conditionProposal(built)))
+      assert.ok(p.boundTarget)
+      const group={value:2,first:{kind:built.category,target:p.boundTarget,variable:p.variable,
+        catalog:{packId:catalog.id,rulesRevision:catalog.rulesRevision,contentVersion:catalog.contentVersion,definitionId:p.action}}}
+      const matches=(label,t)=>fortuneGroups([group],rollProfile({id:'s',name:label,function:'Action',tags:[t]},emptyPlay().root,'character')).length
+      assert.equal(matches(name,tag('damage.slashing')),0)
+      assert.equal(matches('Correct',actual),1)
+    }
+  }
+  const outer=tag('boon.cumulative-x')
+  outer.variables[0].value='Delayed 1 Regenerate'
+  const proposal=conditionProposal(outer)
+  assert.equal(proposal.cumulative,true)
+  assert.equal(proposal.delay,1)
+  assert.equal(proposal.action,'condition.boon.regenerate')
+})

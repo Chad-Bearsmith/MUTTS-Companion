@@ -37,12 +37,12 @@ export function tagMatches(value:string,name:string,kind?:string){
   const label=bareName(value), actual=bareName(name)
   if(!label || !actual)return false
   if(label.toLowerCase()===actual.toLowerCase())return true
-  if(!/\bN\b/.test(label))return false
+  if(!/\bN\b/i.test(label))return false
   return templates.some(({kind:category,pattern,slots})=>{
     if((kind && kind!==category) || !slots.includes('N'))return false
     const expected=pattern.exec(label), resolved=pattern.exec(actual)
     return !!expected && !!resolved && slots.every((slot,i)=>
-      slot==='N' && ['N','(N×10)'].includes(expected[i+1]) ? /^\d+$/.test(resolved[i+1]) :
+      slot==='N' && ['N','(N×10)'].includes(expected[i+1].toUpperCase()) ? /^\d+$/.test(resolved[i+1]) :
         expected[i+1].toLowerCase()===resolved[i+1].toLowerCase())
   })
 }

@@ -1,5 +1,6 @@
 // SRD · Reaction Skills, Trigger Tags, Restriction Tags. One event per
 // rolled Skill, even when several of its Tags or targets match.
+import { tagMatches } from './when-variables.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import type { Skill } from '../domain/sheet.ts'
 import { referencedTags } from './skill-totals.ts'
@@ -9,6 +10,12 @@ import type { Trigger } from './targeting.ts'
 
 const norm = (name: string) => bareName(name).toLowerCase()
 const binding = (tag: Skill['tags'][number]) => norm(String(tagVariableValue(tag, 'X') ?? ''))
+
+// On X must use the same match for event eligibility and per-effect outcomes.
+function matchesKey(expected: string, actual: string) {
+  return expected === actual || expected.startsWith('x:') && actual.startsWith('x:') &&
+    tagMatches(expected.slice(2), actual.slice(2))
+}
 
 // Store only trigger facts from the effective declaration, never the whole sheet.
 export function eventTags(skill: Skill, damage?: string) {
@@ -55,7 +62,7 @@ export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceS
         id === 'restriction.if-targeted' && !targeted || id === 'restriction.if-not-targeted' && targeted) return false
     if (!id?.startsWith('trigger.on-')) continue
     const key = id.slice('trigger.on-'.length)
-    if (key === 'all' || key === 'attack' && attack || keys.includes(key.endsWith('x') ? key + ':' + binding(tag) : key)) matches = true
+    if (key === 'all' || key === 'attack' && attack || keys.some(actual => matchesKey(key.endsWith('x') ? key + ':' + binding(tag) : key, actual))) matches = true
   }
   return matches
 }
@@ -113,7 +120,7 @@ export function relevantEvent(skill:Skill,event:Trigger):Trigger {
     return [key.endsWith('x')?key+':'+binding(tag):key]
   })
   if(keys.some(k=>['all','action','reaction','other','stamina','health'].includes(k)))return event
-  const matches=event.effects.filter(e=>e.keys.some(k=>keys.includes(k)))
+  const matches=event.effects.filter(e=>e.keys.some(k=>keys.some(expected=>matchesKey(expected,k))))
   // A declared Remove with no selections has no outcome. Do not borrow
   // success or failure from a different effect on the same Skill.
   // Tags such as Innate can describe a whole Skill without their own receipt.
