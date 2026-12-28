@@ -64,8 +64,14 @@ function baseTagTarget(tag: ManualTag) {
 }
 
 export function effectTagTarget(tag: ManualTag) {
-  const bindings = tag.variables.filter(({ value }) => value.trim())
-    .map(({ name, value }) => [name, value.trim().toLowerCase()]).sort(([a], [b]) => a.localeCompare(b))
+  // Parent X may still contain the template selected before its child was edited.
+  // Keep the portable key format shared with text-only and existing bound Tags.
+  const names = new Set(tag.variables.map(v => v.name))
+  if (tag.nestedTag) names.add('X')
+  const bindings = [...names].sort((a,b) => a.localeCompare(b)).flatMap(name => {
+    const value = tagVariableValue(tag, name) || (name === 'N' && tag.reference ? 'N' : '')
+    return value ? [[name, value.toLowerCase()]] : []
+  })
   return `${baseTagTarget(tag)}${bindings.length ? `?${encodeURIComponent(JSON.stringify(bindings))}` : ''}`
 }
 

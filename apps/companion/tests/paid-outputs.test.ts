@@ -276,7 +276,7 @@ test('Fortune and Misfortune · a parameterized Tag survives TXT and payment wit
 
 import { coreReference, conditionPin } from '../src/library/core.ts'
 import { skillWarnings } from '@mutts/core/library/build-warnings'
-import { skillCost } from '@mutts/core/library/build-cost'
+import { skillCost, tagNeedsValue } from '@mutts/core/library/build-cost'
 
 test('Owner review · preserve a repeated modifier without double pricing or silently stacking it',()=>{
   for(const label of ['Delayed 1 Delayed 2 Regenerate','Cumulative Delayed 2 Cumulative Regenerate']){
@@ -305,8 +305,36 @@ test('If Success and If Failure use the wrapped condition result independently o
       effects:results.map(r=>({...r,target:'target'}))}
     for(const X of ['Blind','Delayed 1 Blind','Cumulative Delayed N Blind']){
       const reaction=skill('Reply',tag('trigger.on-x',{X}))
-      assert.deepEqual(relevantEvent(reaction,event).outcomes,
-        blindFails?{success:[],failure:['target']}:{success:['target'],failure:[]})
+      const expected=blindFails?{success:[],failure:['target']}:{success:['target'],failure:[]}
+      assert.deepEqual(relevantEvent(reaction,event).outcomes,expected)
+      // Before build 207 only the innermost name was on the outcome.
+      const legacy=event.effects.map(e=>({...e,keys:e.keys.filter(k=>!/^x:(delayed|cumulative) /.test(k))}))
+      assert.deepEqual(relevantEvent(reaction,{...event,effects:legacy}).outcomes,expected)
+      if(X!=='Blind'){
+        const duplicate={...legacy.find(e=>e.keys.includes('bane'))!,failed:!blindFails}
+        assert.deepEqual(relevantEvent(reaction,{...event,effects:[...legacy,duplicate]}).outcomes,{success:[],failure:[]})
+      }
     }
   }
+})
+
+test('Tag Variables · editor bindings match TXT through Cumulative, including optional reference N',()=>{
+  const child=tag('boon.delayed-n-x',{N:'2',X:'Regenerate'})
+  const structured={...tag('boon.cumulative-x',{X:'Delayed N X'}),nestedTag:child}
+  const fate={...tag('boon.fortune-x-damage-bane-boon',{X:'Cumulative X'}),nestedTag:structured}
+  const on={...tag('trigger.on-x',{X:'Cumulative X'}),nestedTag:structured}
+  assert.equal(effectTagTarget(structured),effectTagTarget(imported('Cumulative Delayed 2 Regenerate')))
+  for(const n of ['2','']){
+    child.variables.find(v=>v.name==='N')!.value=n
+    assert.equal(tagNeedsValue(coreReference,structured),!n)
+    for(const ref of [fate,on])assert.equal(tagNeedsValue(coreReference,ref),false)
+    const {recipient,input,use}=receipt(skill('Fate',tag('effect.bolster'),fate),3)
+    const state=resolveUse(use,recipient,'caster',input).apply!(emptyPlay()).root
+    const mode=(name:string)=>evaluateRoll({raw:42,mode:'Ordinary'},60,state,skill('Test',imported(name))).mode
+    assert.equal(mode('Cumulative Delayed 2 Regenerate'),'Advantage')
+    assert.equal(mode('Cumulative Delayed 3 Regenerate'),n?'Ordinary':'Advantage')
+    assert.equal(mode('Cumulative Delayed 2 Boost Attack'),'Ordinary')
+  }
+  child.variables.find(v=>v.name==='X')!.value=''
+  assert.equal(tagNeedsValue(coreReference,fate),true)
 })

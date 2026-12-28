@@ -158,12 +158,22 @@ function pinnedCostDefinition(pack: ReferencePack, tag: ManualTag, installed: re
   return pinned?.tags.find(({ id, category }) => id === reference.definitionId && category === tag.category)
 }
 
-export function tagNeedsValue(pack: ReferencePack, tag: ManualTag): boolean {
+// SRD Tag Variables. A reference may leave N open through any number of
+// nested wrappers. An effect being purchased still needs its actual N.
+export function referencesChild(id: string | undefined) {
+  return !!id && !usesNestedCost(id)
+}
+
+export function tagNeedsValue(pack: ReferencePack, tag: ManualTag, referenced = false): boolean {
   const definition = findLinkedTag(pack, tag)
   const missing = definition
-    ? definition.parameters.some(parameter => !hasTagBinding(tagVariableValue(tag, parameter.name), parameter))
+    ? definition.parameters.some(parameter => {
+      const value = tagVariableValue(tag, parameter.name)
+      if (referenced && parameter.name === 'N' && (!value || value === 'N')) return false
+      return !hasTagBinding(value, parameter)
+    })
     : tag.variables.some(variable => !variable.value.trim())
-  return missing || incompleteBinding(tag) || Boolean(tag.nestedTag && tagNeedsValue(pack, tag.nestedTag))
+  return missing || incompleteBinding(tag) || Boolean(tag.nestedTag && tagNeedsValue(pack, tag.nestedTag, referenced || referencesChild(definition?.id)))
 }
 
 export function canApproveTagCost(definition: ReferenceTag | undefined, tag: ManualTag, reviewSelfOnly = false) {

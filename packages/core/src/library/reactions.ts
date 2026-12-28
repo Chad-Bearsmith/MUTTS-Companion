@@ -121,10 +121,25 @@ export function relevantEvent(skill:Skill,event:Trigger):Trigger {
   })
   if(keys.some(k=>['all','action','reaction','other','stamina','health'].includes(k)))return event
   const matches=event.effects.filter(e=>e.keys.some(k=>keys.some(expected=>matchesKey(expected,k))))
+  // Pre-207 receipts stored the underlying condition without its modifier
+  // names. Only recover a unique outcome per recipient. Never use a
+  // sibling's outcome when a wrapped condition has no identifiable result.
+  const inner = keys.flatMap(key => {
+    const bare = key.replace(/^x:(?:(?:delayed (?:[0-9]+|n)|cumulative) )+/, 'x:')
+    return bare === key ? [] : [bare]
+  })
+  if (!matches.length && inner.length) {
+    const candidates = event.effects.filter(e =>
+      (e.keys.includes('bane') || e.keys.includes('boon')) &&
+      e.keys.filter(key => key.startsWith('x:')).length === 1 &&
+      e.keys.some(key => inner.some(expected => matchesKey(expected,key))))
+    for (const row of candidates)
+      if (!candidates.some(other => other !== row && other.target === row.target)) matches.push(row)
+  }
   // A declared Remove with no selections has no outcome. Do not borrow
   // success or failure from a different effect on the same Skill.
   // Tags such as Innate can describe a whole Skill without their own receipt.
-  if(!matches.length && keys.some(k=>k.startsWith('x:')||k==='attack'))return event
+  if(!matches.length && !inner.length && keys.some(k=>k.startsWith('x:')||k==='attack'))return event
   const outcomes={success:matches.filter(e=>!e.failed).map(e=>e.target),failure:matches.filter(e=>e.failed).map(e=>e.target)}
   return {...event,outcomes}
 }

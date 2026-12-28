@@ -1,5 +1,5 @@
 import {whenBinding,whenChoices,whenHelp,whenIssue,whenValue,selectWhen} from '@mutts/core/library/flaw-events'
-import { canApproveTagCost, editableTagCost, tagNeedsValue } from '@mutts/core/library/build-cost'
+import { canApproveTagCost, editableTagCost, tagNeedsValue, referencesChild } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
 import { categoryOrder, tagCategories, modifierFunctions } from '@mutts/core/domain/sheet'
 import { canUseTagDefinition, findLinkedTag, findTags, rankedMatches, referenceCost, tagSnapshot } from '@mutts/core/library/reference'
@@ -97,7 +97,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     rows.get(tag).removeButton=control
     return control
   }
-  function tagFields(article,tag,depth=0) {
+  function tagFields(article,tag,depth=0,referenced=false,parents=[]) {
     const definition=findLinkedTag(reference,tag)
     if (tag.reference) {
       article.append(el('p',tag.reference.snapshot.description),el('small',tag.reference.snapshot.printedCost))
@@ -144,7 +144,9 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         row.className='builder-variable'
         article.append(row)
       }
-      const input=field(row,label,variable.value,numeric?'number':'text')
+      const optional=referenced && numeric && variable.name==='N'
+      const input=field(row,optional?'N · Optional':label,optional && variable.value==='N'?'':variable.value,numeric?'number':'text')
+      if(optional)input.placeholder='Any N'
       if(numeric) {
         if(param.minimum==null)input.removeAttribute('min');else input.min=String(param.minimum)
         if(param.maximum!=null)input.max=String(param.maximum)
@@ -201,6 +203,10 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
             article.querySelector(':scope > .builder-nested')?.remove()
           }
         }
+        for(const parent of parents){
+          const x=parent.variables.find(v=>v.name==='X')
+          if(x && parent.nestedTag)x.value=tagDisplayName(parent.nestedTag)
+        }
         refresh()
       }
       // Updating nested controls on change keeps typing and native suggestion navigation intact.
@@ -234,7 +240,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       }))
       nested.append(header)
       article.append(nested)
-      tagFields(nested,tag.nestedTag,depth+1)
+      tagFields(nested,tag.nestedTag,depth+1,referenced||referencesChild(definition?.id),[tag,...parents])
     }
     if(!editable)for(const field of article.querySelectorAll('input,select,button'))field.disabled=true
   }

@@ -11,6 +11,7 @@ import { emptyEntityPlay, emptyPlay, playPackLocks } from '@mutts/core/domain/pl
 import type { Effect, PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { corePin, coreReference as reference, coreConditions as catalog, refreshSheetRules, refreshCondition } from '@mutts/core/library/official-rules'
+import { referencesChild } from '@mutts/core/library/build-cost'
 import { findLinkedTag, hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
 import { prepareSheetImport, refreshOfficialRules } from '@mutts/core/library/official-play'
 
@@ -269,12 +270,15 @@ function previewRecord(record: BackupCharacter) {
   const official = new Set(bundled.availablePacks.map(packLockKey))
   const warnings: string[] = []
   for (const { tag, owner } of sheetTagUses(record.sheet)) {
+    const referenced = referencesChild(findLinkedTag(reference,tag)?.id)
     for (let entry: typeof tag | undefined = tag; entry; entry = entry.nestedTag) {
       if (entry.reference?.packId !== corePin.packId) continue
       const def = findLinkedTag(reference,entry)
       if (!def) warnings.push(owner.name + ' · ' + entry.label + ': official definition unavailable.')
       else for (const parameter of def.parameters) {
-        if (!hasTagBinding(tagVariableValue(entry,parameter.name),parameter)) {
+        const value = tagVariableValue(entry,parameter.name)
+        if (entry !== tag && referenced && parameter.name === 'N' && (!value || value === 'N')) continue
+        if (!hasTagBinding(value,parameter)) {
           warnings.push(owner.name + ' · ' + entry.label + ': review ' + parameter.name + ' under the current rule.')
         }
       }

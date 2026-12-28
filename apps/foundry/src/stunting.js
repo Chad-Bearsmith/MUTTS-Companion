@@ -5,7 +5,8 @@ import {requiredFunctions,skillWarnings} from '@mutts/core/library/build-warning
 import {repeatBinding,validateBuildTags} from './build-review.js'
 import { categoryOrder } from '@mutts/core/domain/sheet'
 import { editableTagCost } from '@mutts/core/library/build-cost'
-import { canUseTagDefinition, findLinkedTag, hasTagBinding, referenceCost, tagVariableValue } from '@mutts/core/library/reference'
+import { tagNeedsValue } from '@mutts/core/library/build-cost'
+import { canUseTagDefinition, findLinkedTag, referenceCost, tagVariableValue } from '@mutts/core/library/reference'
 import { reference } from './exchange.ts'
 import { definitions, tagInstance } from './tag-editor.js'
 import { sortedTags } from './skill-tags.js'
@@ -33,7 +34,7 @@ export function stuntIssue(entry,combined){
 function complete(tag){
   const def=findLinkedTag(reference,tag)
   if(positiveCounts.has(def?.id) && Number(tagVariableValue(tag,'N'))<1)return false
-  return def && def.parameters.every(p=>hasTagBinding(tagVariableValue(tag,p.name),p)) && (!tag.nestedTag || complete(tag.nestedTag))
+  return def && !tagNeedsValue(reference,tag)
 }
 export function stuntCost(entry,tags){
   const base=tags.length?10:0
