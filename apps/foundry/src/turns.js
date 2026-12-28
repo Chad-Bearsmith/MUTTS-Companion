@@ -3,7 +3,8 @@ import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
-import {formerSlot,advanceFormer} from './former-turn.js'
+import {pendingRoll,pendingChildren} from './reaction-events.js'
+import {formerSlot,advanceFormer,compareFormer} from './former-turn.js'
 import {navigateSurprise, phaseAt} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
@@ -356,6 +357,17 @@ async function send(combat,c,round,type,automatic=[]){
 }
 
 export async function startPending(combat,c,round){
+  const waiting=combat.getFlag('mutts','formerStart')
+  if(waiting && waiting.round===round && waiting.member===c.id){
+    if(globalThis.game.user.isActiveGM)await resumeStart(combat)
+    const id=combat.getFlag('mutts','formerStart')?.message
+    if(id){
+      globalThis.ui.notifications.info('Resolve the earlier Initiative position in chat first.')
+      const message=globalThis.game.messages.get(id)
+      if(message?.visible && message.isContentVisible)openRollCard(id)
+      return true
+    }
+  }
   const key=awardKey(reference(combat,c,round,'start'))
   const message=globalThis.game.messages.get(await stableId(key+'/start'))
   const t=promptData(message,'turnPrompt')
@@ -413,6 +425,18 @@ export function registerTurns(){
     for(const combat of game.combats.filter(c=>c.started && c.combatants.some(x=>x.actor?.uuid===(actor.actor??actor).uuid)))
       await releaseControlled(combat,actor,'defeat')
   })
+  // Document batches publish the receipt and embedded effects together.
+  // Resume on the next frame, after all documents in the batch are current.
+  let resumeFrame
+  const resume=()=>{
+    if(!game.user?.isActiveGM || resumeFrame || !game.combats?.some(c=>c.started && c.getFlag('mutts','formerStart')))return
+    resumeFrame=globalThis.requestAnimationFrame(()=>{
+      resumeFrame=undefined
+      for(const combat of game.combats)if(combat.started && combat.getFlag('mutts','formerStart'))void resumeStart(combat)
+    })
+  }
+  for(const event of ['ready','userConnected','updateActor','updateItem','updateToken','updateActorDelta','deleteActor','deleteItem','deleteToken','updateChatMessage','deleteChatMessage'])
+    Hooks.on(event,resume)
   Hooks.on('deleteCombat', reviewCombatEnd)
   Hooks.on('updateChatMessage',(message,changes)=>{
     if(!changes.flags?.mutts?.rollCard?.delay?.dueNow)return
@@ -484,10 +508,7 @@ export function registerTurns(){
     if(!game.user.isActiveGM || !previous)return
     const incoming=combat.combatants.get(next.combatantId)
     const round=next.round
-    await queueClock(combat,()=>advanceRemoved(combat,incoming,round))
-    if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))
-      await combat.setFlag('mutts','latestTurn.'+incoming.id,round)
-    if(incoming)await begin(combat,incoming,round)
+    await queueClock(combat,()=>startAfterFormer(combat,incoming,round))
   })
   Hooks.on('createChatMessage',message=>{
     const t=promptData(message,'turnPrompt')
@@ -590,22 +611,67 @@ function hasDelayedWork(combat,caster){
   return delayedRolls(combat,caster).length || !schedules(combat,caster).next().done
 }
 
-async function advanceRemoved(combat,incoming,round){
+function resumeStart(combat){
+  return queueClock(combat,async()=>{
+    const wait=combat.getFlag('mutts','formerStart')
+    if(!wait || !combat.started || !globalThis.game.user.isActiveGM)return
+    const incoming=combat.combatant
+    if(wait.member!==incoming?.id || wait.round!==combat.round)return
+    await startAfterFormer(combat,incoming,combat.round)
+  })
+}
+
+function pendingFormerCard(id){
+  const message=globalThis.game.messages.get(id)
+  if(!message)return false
+  const roll=message.getFlag('mutts','rollCard')
+  if(roll)return !rollExpired(roll) && (pendingRoll(message)||pendingChildren(message).length>0)
+  const task=promptData(message,'effectTask')
+  if(!task)return false
+  const doc=globalThis.fromUuidSync(task.doc)
+  if(doc?.getFlag('mutts','delayedEffects')?.[task.schedule])return true
+  // An application can create a second prompt (e.g. immediate Regenerate).
+  const key=id+'_event'
+  return !!doc?.getFlag('mutts','cardReceipts')?.[key]?.task && !doc.getFlag('mutts','appliedCards')?.[key+'_event']
+}
+
+// Delayed N / Delayed N X. Keep just the chat pointer on Combat. Private
+// effect details stay on the receiving document. Recompute from the original
+// clocks until the last receipt is committed, including after a GM reconnect.
+export async function startAfterFormer(combat,incoming,round){
+  const waiting=combat.getFlag('mutts','formerStart')
+  if(waiting && waiting.member===incoming?.id && waiting.round===round && pendingFormerCard(waiting.message))return
+  const work=[], clocks=[]
   for(const [id,clock] of Object.entries(combat.getFlag('mutts','effectClock')??{})){
     if(!clock.removed || combat.combatants.has(id) || clock.round>=round)continue
-    const next=advanceFormer(combat,id,clock,incoming,round)
+    const grants=new Map()
+    const next=advanceFormer(combat,id,clock,incoming,round,(n,r)=>grants.set(n,r))
     if(next.round<=clock.round)continue
-    if(!hasDelayedWork(combat,id)){
-      await combat.unsetFlag('mutts','effectClock.'+id+'.removed')
-      continue
+    const rolls=delayedRolls(combat,id), effects=[...schedules(combat,id)]
+    clocks.push({id,next:rolls.length||effects.length?next:null})
+    const add=(due,row)=>{
+      if(due<=next.count)work.push({id,slot:clock.removed,round:grants.get(due)??clock.round,...row})
     }
-    await combat.setFlag('mutts','effectClock.'+id,next)
-    await delayedTasks(combat,id,next.count)
-    for(const message of delayedRolls(combat,id)){
-      if(message.getFlag('mutts','rollCard').delay.due<=next.count)
-        await message.setFlag('mutts','rollCard.delay.dueNow',true)
-    }
+    for(const row of effects)add(row.task.due,row)
+    for(const message of rolls)add(message.getFlag('mutts','rollCard').delay.due,{message})
   }
+  const first=work.sort(compareFormer)[0]
+  if(first && incoming){
+    const {message,doc,task,schedule}=first
+    const id=message?.id??await stableId(doc.uuid+'/'+schedule+'/due')
+    await combat.setFlag('mutts','formerStart',{member:incoming.id,round,message:id})
+    if(message)await message.setFlag('mutts','rollCard.delay.dueNow',true)
+    else await notifyTask(doc,{kind:'delayed',schedule,label:task.label+' · Due Now',application:task.application},schedule+'/due')
+    return
+  }
+  for(const {id,next} of clocks){
+    if(next)await combat.setFlag('mutts','effectClock.'+id,next)
+    else await combat.unsetFlag('mutts','effectClock.'+id+'.removed')
+  }
+  if(incoming && round>(combat.getFlag('mutts','latestTurn')?.[incoming.id]??0))
+    await combat.setFlag('mutts','latestTurn.'+incoming.id,round)
+  if(incoming)await begin(combat,incoming,round)
+  if(waiting)await combat.unsetFlag('mutts','formerStart')
 }
 
 function* schedules(combat,caster){

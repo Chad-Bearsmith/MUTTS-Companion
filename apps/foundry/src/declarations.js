@@ -94,6 +94,13 @@ export function waitingForTurn(combat,delay){
   return Boolean((delay.trackSlot || clock?.removed || combat.combatants.has(delay.caster)) && (clock?.count??0)<delay.due)
 }
 
+export function delayStatus(combat,delay){
+  if(!Number.isSafeInteger(delay.due))return 'Delayed'
+  if(!waitingForTurn(combat,delay))return 'Ready'
+  const remaining=delay.due-(combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)
+  return remaining+' Turn'+(remaining===1?'':'s')+' Left'
+}
+
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
   section.dataset.resolutionPending=''

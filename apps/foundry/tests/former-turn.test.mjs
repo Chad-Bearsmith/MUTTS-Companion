@@ -33,3 +33,74 @@ test('Removal never unlocks a numeric roll early or locks a freeform Delay',()=>
   c.getFlag=()=>({2:{count:2,removed:removed(2)}})
   assert.equal(waitingForTurn(c,delay),false)
 })
+
+import {delayStatus} from '../src/declarations.js'
+import {startAfterFormer} from '../src/turns.js'
+import {newActor} from '../src/exchange.ts'
+import {conditionPin} from '@mutts/core/library/official-rules'
+
+test('Pending Uses follows the release gate for numbered delays and preserves freeform timing',()=>{
+  const c={started:true,combatants:new Set(['a']),getFlag:()=>({a:{count:2}})}
+  assert.equal(delayStatus(c,{caster:'a',due:4}),'2 Turns Left')
+  assert.equal(delayStatus(c,{caster:'a',due:3}),'1 Turn Left')
+  assert.equal(delayStatus(c,{caster:'a',due:2}),'Ready')
+  assert.equal(delayStatus(c,{caster:'b',trackSlot:true,due:4,dueNow:true}),'Ready')
+  assert.equal(delayStatus(c,{caster:'b',when:'After the bell'}),'Delayed')
+})
+
+// SRD Delayed N X and Regenerate. A removed caster still acts at the original slot.
+test('Earlier applications and immediate follow-ups finish before a single incoming turn snapshot',async t=>{
+  const previous={game:globalThis.game,foundry:globalThis.foundry,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,previous))
+  const flags={effectClock:{
+    quick:{round:4,count:2,removed:{first:4,initiative:70,before:[]}},
+    slow:{round:3,count:1,removed:{first:4,initiative:30,before:[]}},
+    patient:{round:4,count:2}
+  }}
+  const state={delayedEffects:{
+    quick:{combat:'c',caster:'quick',label:'Quick',due:3},
+    slow:{combat:'c',caster:'slow',label:'Slow',due:2}
+  },cardPrompts:{},cardReceipts:{},appliedCards:{}}
+  const actor={...newActor('character','Patient'),documentName:'Actor',uuid:'Actor.patient',id:'patient',
+    items:[],effects:[],isOwner:true,getFlag:(_,key)=>state[key]}
+  const messages=new Map(),gm={id:'gm',isGM:true,isActiveGM:true}
+  messages.filter=fn=>Array.from(messages.values()).filter(fn)
+  const combat={id:'c',round:5,started:true,combatants:[],getFlag:(_,key)=>flags[key],
+    setFlag:(_,key,v)=>{const [name,id]=key.split('.');if(id)(flags[name]??={})[id]=v;else flags[name]=v},
+    unsetFlag:(_,key)=>{const [name,id]=key.split('.');if(id)delete flags[name][id].removed;else delete flags[name]}}
+  const incoming={id:'patient',actor,parent:combat,initiative:50,name:'Patient'}
+  combat.combatants.push(incoming)
+  combat.combatants.has=id=>id===incoming.id
+  globalThis.game={actors:[actor],scenes:[],messages,user:gm,users:Object.assign([],{activeGM:gm})}
+  globalThis.fromUuidSync=()=>actor
+  globalThis.foundry={documents:{modifyBatch:async ([op,post])=>{
+    const data=post.data[0],id=data._id
+    state.cardPrompts[id]=op.updates[0]['flags.mutts.cardPrompts.'+id]
+    messages.set(id,{id,getFlag:(_,key)=>data.flags.mutts[key]})
+  }}}
+  const resume=()=>startAfterFormer(combat,incoming,5)
+  await resume()
+  const first=flags.formerStart.message
+  assert.equal(state.cardPrompts[first].schedule,'slow')
+  assert.equal(flags.effectClock.patient.round,4)
+  await resume()
+  assert.equal(messages.size,1)
+  delete state.delayedEffects.slow
+  state.cardReceipts[first+'_event']={task:{kind:'regenerate'}}
+  await resume()
+  assert.equal(messages.size,1)
+  state.appliedCards[first+'_event_event']=true
+  await resume()
+  assert.equal(state.cardPrompts[flags.formerStart.message].schedule,'quick')
+  assert.equal(flags.effectClock.patient.round,4)
+  delete state.delayedEffects.quick
+  const source={id:globalThis.crypto.randomUUID(),kind:'Boon',name:'Regenerate',source:'Quick',current:3,
+    active:true,static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.regenerate'}}
+  actor.effects.push({name:'Regenerate',getFlag:()=>JSON.stringify(source),flags:{mutts:{condition:JSON.stringify(source)}}})
+  await resume()
+  await resume()
+  assert.equal(flags.formerStart,undefined)
+  assert.equal(flags.effectClock.patient.count,3)
+  assert.equal(messages.size,3)
+  assert.deepEqual(Object.values(state.cardPrompts).at(-1).tasks.map(r=>r.kind),['regenerate'])
+})
