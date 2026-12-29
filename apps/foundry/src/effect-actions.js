@@ -1,3 +1,4 @@
+import { fulfillment, reductions } from './compel.js'
 import {effectReview,recurringFlaws} from './flaw-events.js'
 import {postPrompt} from './prompt-message.js'
 import {inEncounter} from './combat-recipients.js'
@@ -87,7 +88,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   function reduce(predicate,n){
     for(const e of state.effects.filter(e=>!e.environment && predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
       if(protectedIds.has(e.id) && !(['fortune','fortune-cancel'].includes(task.kind) && e.kind==='Boon'))continue
-      e.current=Math.max(0,e.current-n)
+      e.current=Math.max(0,e.current-(typeof n==='function'?n(e):n))
       changedEffects=true
     }
     state.effects=state.effects.filter(e=>e.static||e.current>0||!predicate(e))
@@ -96,7 +97,10 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   if(task.group && !group && task.incoming==null)return null
   switch(task.kind){
     case 'turn-end': {
-      reduce(e=>ruleOf(e)==='disable-x'||(task.fulfilled&&ruleOf(e)==='compel-x'),1)
+      const amounts=task.counts?reductions(doc,state.effects,task.counts):null
+      reduce(e=>ruleOf(e)==='disable-x',1)
+      if(amounts)reduce(e=>ruleOf(e)==='compel-x'&&amounts.has(e.id),e=>amounts.get(e.id))
+      else if(task.fulfilled)reduce(e=>ruleOf(e)==='compel-x',1)
       if(task.cap!==undefined)target.ap=task.cap
       if(!changedEffects&&task.cap===undefined)return null
       details='End of Turn'
@@ -150,6 +154,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
         const highest=Math.max(...relevant.map(g=>g.value))
         details=(group.value===highest?'Highest priority · ':'Voluntary · ')+group.name+' '+group.value+
           (compel?' · Confirm at least 1 AP already spent fulfilling this compulsion.':' · Confirm an action ordered by this controller.')
+        if(compel)Object.assign(changes,fulfillment(doc,state.effects,group))
         reduce(e=>ruleOf(e)===(compel?'compel-x':'controlled-by-x'),1)
       }else{
         const n=task.kind==='release'?Number.MAX_SAFE_INTEGER:task.amount??1

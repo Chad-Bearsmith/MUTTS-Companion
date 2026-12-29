@@ -1,3 +1,4 @@
+import { CompelPanel } from './Compel'
 import { reduceSources } from '../library/removal'
 import { SheetIcon } from './SheetIcon'
 import { SheetDialog } from './SheetDialog'
@@ -497,11 +498,12 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
         closePrompt()
       }} /></SheetDialog>}
     {canAdd && kind === 'Bane' && priorityChoices(state.effects).map(({ id, choices }) =>
+      id.endsWith('compel-x')?<CompelPanel key={id} state={state} edit={edit} protectedIds={protectedIds}/>:
       <div className="training-cost" key={id}>
-        <b>{id.endsWith('compel-x') ? 'Compel · Before Other Actions' : 'Controlled by'} · {choices.length > 1 ? 'Choose Priority' : 'Priority'}</b>
+        <b>Controlled by · {choices.length > 1 ? 'Choose Priority' : 'Priority'}</b>
         <div className="inline-actions">{choices.map(choice =>
           <button type="button" className="secondary-button" key={choice.key} onClick={async () => {
-            const reason = id.endsWith('compel-x') ? 'Already spent at least 1 AP fulfilling this compulsion?' : 'Acted on this controller’s orders?'
+            const reason = 'Acted on this controller’s orders?'
             if (await confirmAction(choice.name, reason + ' Reduce all active sources of this Bane by 1.'))
               edit(current => ({ ...current, effects: fulfillPriority(current.effects, choice.key, protectedIds) }))
           }}>{choice.name} · {choice.magnitude}</button>)}</div>

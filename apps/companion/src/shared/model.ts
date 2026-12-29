@@ -1,3 +1,5 @@
+import { permanentSources } from '@mutts/core/library/automatic-play'
+import { confirmCompel, priorityChoices, compelSources, resumeCompel } from '../library/priority.ts'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
 import { compareSlots, formerDelays, handOffDelays, dueFormer } from './departed-delays.ts'
 import {decideFlaw,incomingFlaws,type FlawDecision} from '../library/flaw-events.ts'
@@ -117,7 +119,12 @@ export function membership(room: Room, key: string) {
     ...(key === room.gmKey && { hostCharacterIds: Object.values(room.hostCharacters ?? {}) }),
   }
 }
+function resumeTurn(room:Room){
+  const actor=room.actors.find(a=>a.id===room.turn)
+  if(actor?.play&&room.round>1&&actor.review?.round===room.round)actor.play=resumeCompel(actor.play)
+}
 export function publicView(room: Room, key: string): View {
+  resumeTurn(room)
   const { revision, round, turn, actors } = room
   return { revision, round, turn, actors,...(room.reactionMode && {reactionMode:room.reactionMode}),...(room.transfers && {transfers:room.transfers}),...(room.zones && {zones:room.zones}), gm: key === room.gmKey, ...membership(room, key) }
 }
@@ -173,6 +180,9 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     !room.actors.some((a) => a.pendingInitiative && !a.play?.root.recoveryLocked),
     'Set Initiative for the new combatants.',
   )
+  if(cmd.compulsions!==undefined)check(cmd.actor===current.id&&cmd.revision===current.revision&&
+    Array.isArray(cmd.compulsions)&&cmd.compulsions.every(d=>d&&Array.isArray(d.counts))&&
+    new Set(cmd.compulsions.map(d=>d.owner)).size===cmd.compulsions.length,'Review the current compulsions.')
   check(cmd.fulfilled===undefined||Array.isArray(cmd.fulfilled)&&cmd.fulfilled.every(s=>typeof s==='string'),'Review the Compel choices.')
   check(!arrivalFor(room),'Confirm Deployment for new combatants first.')
   const next=successor(room)
@@ -228,7 +238,7 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
       }
     }
   }
-  if (room.round > 1 && current.play && current.sheet) finish(current, retainedAP(current), cmd.fulfilled ?? [])
+  if (room.round > 1 && current.play && current.sheet) finish(current, retainedAP(current), cmd.fulfilled ?? [],cmd.compulsions)
   room.turn = next
   if (!room.turn) nextRound(room)
   const active = room.actors.find(a => a.id === room.turn)
@@ -359,6 +369,7 @@ function reserved(actor:Participant,zones:Room['zones']){
   return JSON.stringify([actor.sheet,play.root,play.independent])
 }
 function executeCommand(room: Room, key: string, cmd: Command) {
+  resumeTurn(room)
   const projected=room.zones?.some(z=>z.active)
   const conscious=room.actors.filter(a=>!a.play?.root.defeated)
   if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position,actor.review?.children)
@@ -495,6 +506,16 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
         const previous=entityPlay(actor.play??emptyPlay(),owner)
+        if(previous.compelTurn&&state.compelTurn===undefined&&!previous.compelTurn.length)state.compelTurn=[]
+        if(JSON.stringify(previous.compelTurn)!==JSON.stringify(state.compelTurn)){
+          const name=state.compelTurn?.at(-1)?.recorded.at(-1)
+          const choice=priorityChoices(previous.effects).find(g=>g.id.endsWith('compel-x'))?.active.find(g=>g.name===name)
+          check(choice&&actor.id===room.turn,'Review the active compulsion.')
+          const entity=actor.sheet.skills.find(s=>s.id===owner)
+          const expected=confirmCompel(previous,choice.key,permanentSources(actor.sheet,coreReference,entity?.function==="Independent"?entity:undefined))
+          const summary=(s:typeof previous)=>JSON.stringify([s.compelTurn,compelSources(s.effects).map(e=>[e.id,s.effects.find(x=>x.id===e.id)?.current])])
+          check(summary(expected)===summary(state),'Review the recorded fulfillments.')
+        }
         check(JSON.stringify(previous.stuntedFreeUses??[])===JSON.stringify(state.stuntedFreeUses??[]),'Free uses reset on your turn.')
         check(JSON.stringify(previous.skillUses??[])===JSON.stringify(state.skillUses??[]),'Pay and resolve through Use Skill.')
       }

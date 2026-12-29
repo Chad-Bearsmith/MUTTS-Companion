@@ -102,7 +102,7 @@ export function effectsPage(pane,{activations=new Map(),targets=[],sheet,state,l
       if(!kind||!g.value)continue
       const peers=groupsOf(effects).filter(other=>other.value && ruleOf(other.first)===ruleOf(g.first))
       if(kind==='controlled-act' && peers.some(other=>other.value>g.value))continue
-      if(kind!=='spend-disable' && peers.filter(other=>other.value===g.value).length>1 && peers.every(other=>other.value<=g.value)){
+      if(kind==='controlled-act' && peers.filter(other=>other.value===g.value).length>1 && peers.every(other=>other.value<=g.value)){
         const tie=document.createElement('small')
         tie.textContent='Tied for highest · Choose the priority by confirming here.'
         details.append(tie)

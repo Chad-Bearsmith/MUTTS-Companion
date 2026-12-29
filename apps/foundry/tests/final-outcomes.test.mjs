@@ -70,3 +70,38 @@ test('Recurring Fire records matching incoming Damage Flaws on zero or higher',a
     assert.equal(task.breakdown.after,20+Math.max(0,n))
   }
 })
+
+test('Compel · recorded and pending counts share boundaries and reset next turn',async()=>{
+  const {application,reviewCompel}=await import('../src/compel.js')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {effectSource}=await import('../src/exchange.ts')
+  const doc=actor(0)
+  doc.uuid='Actor.Bandit'
+  const bane=(variable,current)=>({
+    id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Compel X',variable,current,active:true,static:false,baseline:null,
+    source:'Order',catalog:{...conditionPin,definitionId:'condition.bane.compel-x'}
+  })
+  const first=bane('Guard the Gate',5),second=bane('Mark Prey',3)
+  const original=globalThis.game
+  const combat={started:true,id:'test',round:3,combatant:{id:'bandit',actor:doc},getFlag(){}}
+  globalThis.game={combat,combats:[combat]}
+  let flag
+  doc.getFlag=(_,key)=>key==='compelTurn'?flag:undefined
+  try{
+    doc.effects=[effectSource(first)]
+    const {effectIdentity}=await import('../src/effect-rules.js')
+    const result=prepareEffectTask(doc,{kind:'compel-x',group:effectIdentity(first)})
+    flag=result.changes['flags.mutts.compelTurn']
+    assert.equal(flag.intervals[0].recorded.length,1)
+    first.current=4
+    flag=application(doc,[first],[first,second])['flags.mutts.compelTurn']
+    doc.effects=[first,second].map((e,i)=>({...effectSource(e,i),id:e.id}))
+    const review=reviewCompel(doc)
+    assert.deepEqual(review.preview([2,1]).map(row=>row[2]),[2,2])
+    assert.throws(()=>review.preview([0,1]),/fulfillment/)
+    const end=prepareEffectTask(doc,{kind:'turn-end',counts:[2,1]})
+    assert.deepEqual(end.operations.flatMap(op=>op.updates??[]).map(e=>JSON.parse(e["flags.mutts.condition"]).current),[2,2])
+    combat.round++
+    assert.deepEqual(reviewCompel(doc).recorded,[])
+  }finally{globalThis.game=original}
+})

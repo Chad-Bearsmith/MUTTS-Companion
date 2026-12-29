@@ -1,3 +1,4 @@
+import { trackCompel, resumeCompel } from '../library/priority.ts'
 import {place,type Positioned} from '../shared/movement.ts'
 import {reconcileRecipients} from './reconcile-recipients.ts'
 import { refreshOfficialRules } from '../library/current-rules.ts'
@@ -188,7 +189,9 @@ export function withIdentity(sheet: CharacterSheet, owner: string | undefined, n
 export function applyPlayChange(previous: PlayState, sheet: CharacterSheet, change: (play: PlayState) => PlayState, temporary = false) {
   const changed = change(resolveCorePlay(previous, sheet))
   const computed = resolveCorePlay(changed, sheet)
-  return resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
+  const result=resolveCorePlay(reconcilePlay(computed, previous, sheet, isEnemy(sheet.sheetType), temporary), sheet)
+  if(!temporary)return result
+  return {...result,root:trackCompel(result.root),independent:result.independent.map(i=>({...i,state:trackCompel(i.state)}))}
 }
 
 export type CombatPlayChange = { id:string; relocateOnly:true;destination:number;owner?:string } | { id:string; revision:number; zoneReduction:{source:string; amount:number} } | {
@@ -229,8 +232,9 @@ export function savePlay(
           const record = refreshOfficialRules(saved)
           const temporary=store.name===combatStore
           const original=temporary?zonePlay(record.play,zones!.result,(saved as Positioned).position,(saved as Positioned).review?.children):record.play??emptyPlay()
-          const changed=applyPlayChange(original,record.sheet??emptySheet(),update,temporary)
           const combat=saved as import('./combat.ts').CombatParticipant
+          const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
+          const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
           if(temporary && combat.round===1 && combat.current!==undefined){
             for(const [owner,state] of [[undefined,changed.root] as const,...changed.independent.map(i=>[i.id,i.state] as const)]){
               if(state.ap)throw new Error('Action Points stay at 0 during Deployment.')

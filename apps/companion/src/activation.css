@@ -133,3 +133,18 @@ dialog.boon-prompt.found .turn-review input[type=checkbox]::after{display:none!i
 .turn-review.pr-deploy .pr-controls{justify-content:start}
 .turn-review .pr-pair>b{overflow-wrap:anywhere}
 .turn-review .pr-pair{flex-wrap:wrap}
+.eot .counters {display:grid;gap:10px;border-top:1px solid var(--prline);padding-top:10px}
+.eot .counter :is(.play-number,.step-field){display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 142px;gap:8px;width:100%;justify-items:stretch}
+.eot .counter :is(.play-stepper,.difficulty-stepper){display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px;width:100%}
+.eot .counter label{line-height:1.25;white-space:normal;margin:0;display:block}
+.eot .counter :is(button,input){text-align:center;min-width:0;width:100%;padding:2px;margin:0}
+.eot .counter .pr-good{display:block;margin-top:3px}
+.eot [data-value]{font-variant-numeric:tabular-nums}
+.eot .pr-pair b{white-space:nowrap}
+@media(max-width:420px){.eot .counter .play-number{grid-template-columns:minmax(0,1fr) 132px}}
+@media(max-width:345px){.eot .counter .play-number{grid-template-columns:1fr}}
+.eot .counter label{text-wrap:balance}
+@media(min-width:346px) and (max-width:430px){.eot .counters:has(.counter + .counter) label{font-size:12px}}
+ dialog.mutts-prompt .eot .counter .step-field{grid-template-columns:minmax(0,1fr) 118px}
+ dialog.mutts-prompt .eot .counter .difficulty-stepper{grid-template-columns:30px minmax(0,1fr) 30px}
+ dialog.mutts-prompt .eot .counter .difficulty-stepper input{text-align:center}

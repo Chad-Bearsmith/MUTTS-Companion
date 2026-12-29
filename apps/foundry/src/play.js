@@ -1,3 +1,4 @@
+import { application as compelApplication, fulfillmentControl } from './compel.js'
 import {deploying} from './combat-phases.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {linkedRolls} from './reaction-events.js'
@@ -682,11 +683,13 @@ export function conditionControls(parent, doc, independent) {
     if(expected!==JSON.stringify(currentScope(doc).state.effects))throw new Error('Effect sources changed. Reopen the adjustment.')
     const operations=[]
     // Foundry renders between operations. Avoid exposing the same ID in both stores.
+    const changes=compelApplication(doc,currentScope(doc).state.effects,effects)
     if(legacy.length){
       const stored=JSON.parse(doc.system.portable)
       storedState(doc,stored).effects=[]
-      operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(stored)}))
+      changes['system.portable']=JSON.stringify(stored)
     }
+    if(Object.keys(changes).length)operations.push(documentUpdate(doc,changes))
     operations.push(...effectOperations(doc,portableSources(effects)))
     if(operations.length)await globalThis.foundry.documents.modifyBatch(operations)
     await enforceThreshold(doc)
@@ -705,7 +708,7 @@ export function conditionControls(parent, doc, independent) {
     },data=>conditionProjection(doc,data).preview,async(data,validate)=>{
       await applyCondition(doc,data,undefined,validate);await enforceThreshold(doc);doc.sheet.render()
     }),
-    assist:(task)=>taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),
+    assist:(task)=>task.kind==='compel-x'?fulfillmentControl(doc,task):taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),
     save
   })
   const events=flawEvents(doc)
@@ -783,7 +786,8 @@ export async function applyCondition(doc,data,key,validate,review) {
     const kind=ruleOf(value)
     const task=['recurring-x','regenerate','erase-x'].includes(kind)&&value.current>0?
       {kind,doc:doc.uuid,label:effectDisplayName(value),group:effectIdentity(value),variable:value.variable,incoming:magnitude,sources:[previous?.id??value.id]}:undefined
-    return {changes:{'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review:typeof review==='function'?()=>review({conditionName:effectDisplayName(value)}):review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
+    const compel=kind==='compel-x'?compelApplication(doc,currentScope(doc).state.effects,state.effects):{}
+    return {changes:{...compel,'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review:typeof review==='function'?()=>review({conditionName:effectDisplayName(value)}):review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
   }
   const receiptKey=key??crypto.randomUUID()
   await commitReceipt(doc,receiptKey,d.kind+' · '+(data.variable && d.id.endsWith('.z')?data.variable:d.label),prepare)

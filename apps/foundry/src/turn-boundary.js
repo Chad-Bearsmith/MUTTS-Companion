@@ -1,3 +1,4 @@
+import { counters, reviewCompel } from './compel.js'
 import {finishReactionWindow} from './responses.js'
 // Combat Rules · Deployment, start/end of turn, Action Point Threshold.
 // Review the outgoing combatant before allowing the native tracker to move.
@@ -6,7 +7,7 @@ import { phaseAt } from './combat-phases.js'
 import { button, el, sheetDialog } from './controls.js'
 import { currentScope, storedState } from './play.js'
 import { documentUpdate } from './cleanup.js'
-import { disableReductions, entities, prepareEffectTask, priorityGroups } from './effect-actions.js'
+import { disableReductions, entities, prepareEffectTask } from './effect-actions.js'
 import { numberTag } from './effect-rules.js'
 import { readItem } from './exchange.ts'
 import { openCardPrompt } from './card-prompt.js'
@@ -62,16 +63,15 @@ function preview(c) {
   const { state, limits } = currentScope(c.actor)
   const cap = limits.ap != null && state.ap > limits.ap ? Math.max(0, limits.ap) : undefined
   const conditions = activeEntities(c).map((doc) => {
-    const effects = currentScope(doc).state.effects
     const disable = disableReductions(doc)
-    const compel = priorityGroups(effects, 'compel-x')
-    return { doc, disable, compel }
+    const model = reviewCompel(doc)
+    return { doc, disable, compel:model.all, model }
   })
   const uses = pending(c)
   const snapshot = JSON.stringify([
     state.ap,
     cap,
-    conditions.map(({ doc, disable, compel }) => [doc.uuid, disable, compel]),
+    conditions.map(({ doc, disable, model }) => [doc.uuid, disable, model.signature]),
     uses.map((u) => u.message.id),
   ])
   return { ap: state.ap, cap, conditions, uses, snapshot }
@@ -124,7 +124,7 @@ export async function reviewAdvance(combat, advance, startPending) {
   const dialog = sheetDialog('End of Turn', c.name + ' · Round ' + round)
   dialog.classList.add('mutts-end-turn-prompt')
   const body = el('section'),
-    fulfilled = new Set()
+    drafts = new Map()
   body.className = 'turn-review pr-found pr-stack'
   reviews.set(combat, dialog)
   dialog.append(body)
@@ -135,22 +135,8 @@ export async function reviewAdvance(combat, advance, startPending) {
       return
     }
     const { cap, ap, conditions, uses, snapshot } = preview(c)
-    for (const { doc, compel } of conditions) {
-      if (!compel.length) continue
-      const box = el('div')
-      box.className = 'pr-box'
-      box.append(
-        el('b', (doc === c.actor ? '' : doc.name + ' · ') + compel.map((g) => g.name).join(' / ')),
-        el('small', 'Spend at least 1 AP to fulfill this compulsion.'),
-      )
-      const mark = button(fulfilled.has(doc.uuid) ? '✓ Fulfilled' : 'Mark Fulfilled', () => {
-        if (fulfilled.has(doc.uuid)) fulfilled.delete(doc.uuid)
-        else fulfilled.add(doc.uuid)
-        render()
-      })
-      if (globalThis.game.user.isGM) box.append(mark)
-      body.append(box)
-    }
+    for (const { doc, compel, model } of conditions)
+      if (compel.length) counters(body, doc, model, drafts, doc === c.actor ? '' : doc.name)
     if (cap !== undefined) {
       const box = el('div')
       box.className = 'pr-box'
@@ -201,7 +187,7 @@ export async function reviewAdvance(combat, advance, startPending) {
         for (const { doc, disable, compel } of conditions) {
           const set = doc === c.actor ? cap : undefined
           if (!disable.length && !compel.length && set === undefined) continue
-          const result = prepareEffectTask(doc, { kind: 'turn-end', cap: set, fulfilled: fulfilled.has(doc.uuid) })
+          const result = prepareEffectTask(doc, { kind: 'turn-end', cap: set, counts: compel.length ? drafts.get(doc.uuid)?.counts : undefined })
           if (result) operations.push(...result.operations, documentUpdate(doc, result.changes))
         }
         await finishReactionWindow(combat)
@@ -227,6 +213,7 @@ export async function reviewAdvance(combat, advance, startPending) {
     'updateCombat',
     'updateActor',
     'updateItem',
+    'createActiveEffect',
     'updateActiveEffect',
     'deleteActiveEffect',
   ]

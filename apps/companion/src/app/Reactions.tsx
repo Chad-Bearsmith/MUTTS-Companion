@@ -1,3 +1,4 @@
+import { CompelReminder } from './Compel'
 import { reactionHints } from '@mutts/core/library/reactions'
 import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -89,6 +90,7 @@ export function Reactions({actors,round,edit,send,zones}:{
           </div>
         </SheetDialog>
       }
+      return <CompelReminder actors={actors.filter(controls)} round={round}/>
     }
     return pending||eligible.some(r=>r.automatic)?<small role="status">Awaiting Reaction</small>:null
   }

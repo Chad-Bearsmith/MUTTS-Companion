@@ -1,3 +1,7 @@
+import { CompelCounters } from './Compel'
+import { entityPlay } from '@mutts/core/domain/play'
+import { permanentSources } from '@mutts/core/library/automatic-play'
+import { coreReference } from '../library/core'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../activation-dialog'
@@ -91,7 +95,8 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const { round, actors } = room
   const [hidden, hide] = useState(false),
     [end, showEnd] = useState(false),
-    [fulfilled, mark] = useState<string[]>([])
+    [draft, mark] = useState<Pick<Advance,'actor'|'revision'|'compulsions'>>({})
+  const counts=draft.actor===actor.id&&draft.revision===actor.revision?draft.compulsions??[]:[]
   const [error, fail] = useState('')
   const [override, ask] = useState('')
   const [review, inspect] = useState(false)
@@ -176,14 +181,14 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   function close() {
     hide(true)
     showEnd(false)
-    mark([])
+    mark({})
     ask('')
     inspect(false)
     fail('')
   }
   function finish() {
     if (!advance || busy) return
-    void advance({ type: 'advance', fulfilled })
+    void advance({ type: 'advance', ...(counts.length?draft:{}) })
       .then(() => {
         showEnd(false)
         hide(false)
@@ -307,24 +312,23 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
               </>
             ) : (
               <>
-                {compel.map((g) => (
-                  <div className="pr-box" key={g.task}>
-                    <b>{g.label}</b>
-                    <small>Spend at least 1 AP to fulfill this compulsion.</small>
-                    {!start && advance && (
-                      <button
-                        className="secondary-button"
-                        onClick={() =>
-                          mark(
-                            fulfilled.includes(g.task) ? fulfilled.filter((t) => t !== g.task) : [...fulfilled, g.task],
-                          )
-                        }
-                      >
-                        {fulfilled.includes(g.task) ? '✓ Fulfilled' : 'Mark Fulfilled'}
-                      </button>
-                    )}
+                {start && compel.filter((g,i)=>compel.findIndex(x=>x.owner===g.owner)===i).map(({owner})=>{
+                  const choices=compel.filter(g=>g.owner===owner)
+                  const history=entityPlay(play,owner?.id).compelTurn
+                  if(history?.at(-1)?.notice||history?.some(s=>s.priorityMet))return null
+                  return <div className="pr-box pr-tint" key={owner?.id??'root'}>
+                    <small>{owner&&owner.name+' · '}{choices.length>1?'Choose Priority':'Priority'}</small>
+                    {choices.map(g=><div className="pr-pair" key={g.task}><b>{g.entries[0].variable||g.name}</b><strong>Magnitude {g.magnitude}</strong></div>)}
+                    <small>Spend at least 1 AP on {choices.length>1?'one of these compulsions':'this compulsion'} before other actions.</small>
                   </div>
-                ))}
+                })}
+                {!start && compel.filter((g,i)=>compel.findIndex(x=>x.owner===g.owner)===i).map(({owner})=>
+                  <CompelCounters key={JSON.stringify([owner?.id,actor.revision])} owner={owner?.name}
+                    state={entityPlay(play,owner?.id)} protectedIds={permanentSources(sheet,coreReference,owner)}
+                    draft={counts.find(d=>d.owner===owner?.id)?.counts}
+                    write={advance&&!busy?values=>mark({actor:actor.id,revision:actor.revision,
+                      compulsions:[...counts.filter(d=>d.owner!==owner?.id),{owner:owner?.id,counts:values}]}):undefined}/>
+                )}
                 {early.map((s) => (
                   <div className="pr-pair pr-box" key={s.key}>
                     Delayed Skill · {s.skill.name}

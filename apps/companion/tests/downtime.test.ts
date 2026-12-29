@@ -90,7 +90,7 @@ test('Compel and Controlled ties allow a choice and reduce every active unprotec
   assert.equal(other.choices.length,1)
   const next=fulfillPriority(effects,first.choices[1].key,new Set(['Stay']))
   assert.deepEqual(next.map(e=>e.current),[3,2,3])
-  assert.equal(fulfillPriority(next,first.choices[1].key,new Set()),next)
+  assert.deepEqual(fulfillPriority(next,first.choices[1].key,new Set()).map(e=>e.current),[2,1,3])
 })
 
 test('SRD 35 · a single Universal mark gives one choice and blocks a second payment', () => {

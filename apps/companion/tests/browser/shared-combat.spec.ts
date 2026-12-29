@@ -583,3 +583,50 @@ test('Same seat and Character rejoin with stable targeting and distinct return d
     await send({type:'end'})
   }
 })
+
+test('hosted Compel preserves the player’s confirmation across GM advancement',async({request})=>{
+  const api=process.env.MUTTS_SHARED_TEST_API
+  test.skip(!api,'Requires the combat service address.')
+  const {emptySheet}=await import('@mutts/core/domain/sheet')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const gm={Authorization:'Bearer '+crypto.randomUUID()}
+  const player={Authorization:'Bearer '+crypto.randomUUID()}
+  const created=await request.post(api+'/rooms',{headers:gm})
+  const endpoint=api+'/rooms/'+(await created.json()).id
+  const view=async()=> (await request.get(endpoint,{headers:gm})).json()
+  async function write(headers:typeof gm,command:object){
+    const response=await request.post(endpoint,{headers,data:{revision:(await view()).revision,command}})
+    expect(response.ok(),await response.text()).toBe(true)
+    return (await response.json()).actors[0]
+  }
+  try{
+    const sheet=emptySheet()
+    sheet.stamina.total=50
+    const actor=await write(player,{type:'add',sheet:{id:crypto.randomUUID(),name:'Scout',sheet},quantity:1})
+    const id=actor.id
+    const start=await write(gm,{type:'order',mode:'start',entries:[{id,revision:actor.revision,initiative:10,tie:0,surprise:false}]})
+    await write(player,{type:'turn-task',action:'deploy',round:1,id,revision:start.revision,
+      placement:{zone:2,children:{}},choice:{selected:[],pool:'parent'}})
+    const open=await write(gm,{type:'advance'})
+    const current=await write(player,{type:'turn-task',action:'complete',round:(await view()).round,id,revision:open.revision,
+      key:JSON.stringify([null,'Stamina']),entry:{raw:15,mode:'Ordinary'}})
+    const bane=(variable:string,current:number)=>({id:crypto.randomUUID(),kind:'Bane',name:'Compel X',
+      variable,current,active:true,static:false,baseline:null,source:'Order',catalog:{...conditionPin,definitionId:'condition.bane.compel-x'}})
+    const play=current.play
+    play.root.effects.push(bane('Guard the Gate',5))
+    const first=await write(gm,{type:'play',id,play})
+    expect(first.play.root.compelTurn[0].notice).toBeTruthy()
+    const recorded=first.play
+    recorded.root.effects[0].current=4
+    recorded.root.compelTurn[0].recorded=['Compel Guard the Gate']
+    recorded.root.compelTurn[0].priorityMet=true
+    const saved=await write(player,{type:'play',id,play:recorded})
+    saved.play.root.effects.push(bane('Mark Prey',3))
+    const second=await write(gm,{type:'play',id,play:saved.play})
+    const next=await write(gm,{type:'advance',actor:id,revision:second.revision,compulsions:[{counts:[2,1]}]})
+    expect(next.play.root.effects.map((e:{current:number})=>e.current)).toEqual([2,2])
+    expect(next.play.root.ap).toEqual(current.play.root.ap)
+  }finally{
+    await request.post(endpoint,{headers:gm,data:{revision:(await view()).revision,command:{type:'end'}}})
+  }
+})

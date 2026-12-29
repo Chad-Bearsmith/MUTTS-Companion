@@ -141,6 +141,7 @@ export interface FlawEvent {
 // Combat-only receipt for the separate Damage/Recovery event on application.
 export type ApplicationEvent = {id:string; magnitude:number; damage?:string; success?:boolean}
 export interface EntityPlay {
+  compelTurn?: import('../library/compel-turn.ts').CompelTurn
   applications?: ApplicationEvent[]
   flawEvents?: FlawEvent[]
   nextMode?: 'Advantage' | 'Disadvantage'
@@ -222,6 +223,7 @@ export function conditionResets(effect: Effect, session: boolean) {
 export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
   delete cleaned.stuntedFreeUses
+  delete cleaned.compelTurn
   delete cleaned.applications
   delete cleaned.skillUses
   delete cleaned.flawEvents

@@ -1,3 +1,5 @@
+import { startCompel, recordedCounts } from '@mutts/core/library/compel-turn'
+import { compelHistory, compelSources, reduceCompel } from '../library/priority.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { emptySheet } from '@mutts/core/domain/sheet'
 import { formerResults, handOffDelays, formerDelays, dueFormer, formerRecipients, releaseFormer, currentFormer, type FormerChoices, type FormerDelay, type FormerSkill } from './departed-delays.ts'
@@ -65,7 +67,8 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
   | ({action:'release-former';key:string} & FormerChoices)
   | { action: 'complete'; key: string; failed?:string[]; failedEffects?:string[]; recipients?: string[]; entry?: RollEntry; difficulty?: number }
 )
-export type Advance = { type: 'advance'; fulfilled?: string[] }
+export type CompulsionCounts = {owner?:string;counts:number[]}
+export type Advance = { type: 'advance'; fulfilled?: string[]; compulsions?:CompulsionCounts[]; actor?:string; revision?:number }
 export function allies(a: OrderActor, b: OrderActor) {
   return side(a)===side(b)
 }
@@ -206,23 +209,22 @@ export function endTasks(a: OrderActor) {
     })
   return { compel, disable }
 }
-export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[]) {
+export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[], drafts:CompulsionCounts[] = []) {
   const { compel, disable } = endTasks(a)
-  const owners = compel.filter((g) => fulfilled.includes(g.task)).map((g) => g.owner?.id)
-  if (ap === undefined && !owners.length && !disable.length) return
-  const reduce = groups(a).filter(
-    (g) => g.kind === 'disable-x' || (g.kind === 'compel-x' && owners.includes(g.owner?.id)),
-  )
-  save(a, (p) =>
-    reduce.reduce(
-      (play, g) =>
-        editEntity(play, g.owner?.id, (state) => ({
-          ...state,
-          effects: reduceSources(state.effects, g.key, 1, permanentSources(a.sheet!, coreReference, g.owner)),
-        })),
-      ap === undefined ? p : { ...p, root: { ...p.root, ap } },
-    ),
-  )
+  const participants=entities(a)
+  if(drafts.some(d=>!compel.some(g=>g.owner?.id===d.owner))) throw new Error('Review the active compulsions.')
+  if(ap===undefined&&!disable.length&&!compel.length&&!participants.some(o=>entityPlay(a.play!,o?.id).compelTurn))return
+  save(a, p=>participants.reduce((play,owner)=>editEntity(play,owner?.id,state=>{
+    const protectedIds=permanentSources(a.sheet!,coreReference,owner)
+    const counts=drafts.find(d=>d.owner===owner?.id)?.counts??recordedCounts(compelHistory(state))
+    // Older clients submitted one task for a fulfilled priority.
+    if(counts.length&&!drafts.length&&compel.some(g=>g.owner===owner&&fulfilled.includes(g.task))) counts[counts.length-1]++
+    let effects=reduceCompel(state,counts,protectedIds)
+    for(const g of disable)if(g.owner===owner)effects=reduceSources(effects,g.key,1,protectedIds)
+    const next={...state,effects}
+    delete next.compelTurn
+    return next
+  }),ap===undefined?p:{...p,root:{...p.root,ap}}))
 }
 export function releaseControl(room: Pick<Order, 'actors'>, controller: OrderActor) {
   const notes: string[] = []
@@ -283,7 +285,7 @@ export function begin(room: Order) {
                 scheduled:use.combat.scheduled.map(s => s.turnsLeft ? {...s,turnsLeft:s.turnsLeft - 1} : s)}
               return next
             })
-            const updated = { ...state, ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
+            const updated = { ...state, compelTurn:startCompel(compelSources(state.effects)), ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
             delete updated.stuntedFreeUses
             return updated
           }),
@@ -293,6 +295,13 @@ export function begin(room: Order) {
   )
   // Conditions applied during the turn wait for the next start boundary.
   const tasks = startTasks(a)
+  // Sheets without a start roll or other opening task still get the reminder.
+  if(!tasks.rolls.length&&!tasks.effects.length&&!tasks.delayed.length&&!due(a,room.round,'start').length){
+    for(const owner of entities(a)){
+      const first=entityPlay(a.play,owner?.id).compelTurn?.[0]
+      if(first)first.notice=crypto.randomUUID()
+    }
+  }
   a.review = { ...a.review, initial: [...tasks.effects.map((g) => g.task), ...tasks.rolls.map((r) => r.key)] }
 }
 export function startTasks(a: OrderActor) {

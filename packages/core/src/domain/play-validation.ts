@@ -170,6 +170,15 @@ function isEntityPlay(value: unknown): value is EntityPlay {
     if(value.recoveryLocked!==true||!value.defeated)return false
     fields.push('recoveryLocked')
   }
+  if(isObject(value)&&value.compelTurn!==undefined){
+    if(!Array.isArray(value.compelTurn)||!value.compelTurn.every(row=>isObject(row)&&
+      containsOnly(row,['name','ids','recorded','notice','priorityMet']) && typeof row.name==='string' &&
+      (row.priorityMet===undefined||row.priorityMet===true) &&
+      (row.notice===undefined||isId(row.notice)) && Array.isArray(row.ids) && row.ids.length>0 &&
+      row.ids.every(isNamed) && new Set(row.ids).size===row.ids.length &&
+      Array.isArray(row.recorded)&&row.recorded.every(isNamed)))return false
+    fields.push('compelTurn')
+  }
   if(isObject(value)&&value.applications!==undefined){
     if(!Array.isArray(value.applications)||!value.applications.every(e=>isObject(e)&&
       containsOnly(e,['id','magnitude','damage','success']) && isId(e.id) &&

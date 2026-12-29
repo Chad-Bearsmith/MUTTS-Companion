@@ -1,3 +1,4 @@
+import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
 import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
 import { activationPrompt,placementOf } from './activation.js'
@@ -254,7 +255,7 @@ function reminder(t,dialog,message){
   }
   if(start&&c)for(const doc of activeEntities(c)){
     const priority=priorityGroups(currentScope(doc).state.effects,'compel-x')
-    if(priority.length)card.append(el('p',priority.map(g=>g.name).join(' / ')+' · Spend at least 1 AP'))
+    if(priority.length&&!history(doc,currentScope(doc).state.effects).intervals.some(s=>s.priorityMet))card.append(el('p',(priority.length>1?'Choose Priority · ':'')+priority.map(g=>g.name).join(' / ')+' · Spend at least 1 AP before other actions.'))
   }
   let displayed
   for(const [index,task] of (t.tasks??[]).entries()){
@@ -405,6 +406,7 @@ function showTurn(t,message){
 }
 
 export function registerTurns(){
+  registerCompel()
   const {Hooks,game}=globalThis
   let frame=0
   const refresh=()=>{

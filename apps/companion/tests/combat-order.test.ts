@@ -1246,3 +1246,37 @@ for(const remove of [false,true])test('Delayed N X · apply before Cumulative ac
  assert.equal(room.turn,mid.id)
  assert.equal(startTasks(mid).effects[0].magnitude,8)
 })
+
+// SRD 44 · Compel X. Tracked local and hosted combat share this transition.
+test('mid-turn Compel counts only applicable actions and preserves sheet confirmations',async()=>{
+  const {confirmCompel,priorityChoices,reduceCompel}=await import('../src/library/priority.ts')
+  const bane=(variable:string,current:number)=>({
+    id:crypto.randomUUID(),kind:'Bane' as const,name:'Compel X',variable,current,active:true,static:false,baseline:null,
+    source:'Order',catalog:{...conditionPin,definitionId:'condition.bane.compel-x'}
+  })
+  for(const manual of [false,true]){
+    const a=participant('Bandit'),room=encounter(a)
+    a.play.root.effects=[bane('Guard the Gate',5)]
+    applyCommand(room,'gm',order(room,'start'))
+    deploy(room)
+    applyCommand(room,'gm',{type:'advance'})
+    applyCommand(room,'gm',{type:'turn-task',action:'complete',round:room.round,id:a.id,revision:a.revision,
+      key:startTasks(a).rolls[0].key,entry:{raw:15,mode:'Ordinary'}})
+    const ap=a.play.root.ap
+    const save=(root:typeof a.play.root)=>applyCommand(room,'gm',{type:'play',id:a.id,play:{...a.play,root}})
+    if(manual)save(confirmCompel(a.play.root,priorityChoices(a.play.root.effects)[0].choices[0].key,new Set()))
+    save({...a.play.root,effects:[...a.play.root.effects,bane('Mark Prey',3)]})
+    const {compelTurn}=a.play.root
+    assert.deepEqual(compelTurn?.map(t=>t.recorded.length),[Number(manual),0])
+    assert.ok(compelTurn?.[1].notice)
+    assert.equal(a.play.root.ap,ap)
+    assert.deepEqual(reduceCompel(a.play.root,[2,1],new Set()).map(e=>e.current),[2,2])
+    assert.deepEqual(a.play.root.effects.map(e=>e.current),[5-Number(manual),3])
+    const finish=(counts:number[])=>applyCommand(room,'gm',{type:'advance',actor:a.id,revision:a.revision,compulsions:[{counts}]})
+    if(manual)assert.throws(()=>finish([0,1]),/fulfillment/)
+    finish([2,1])
+    assert.deepEqual(a.play.root.effects.map(e=>e.current),[2,2])
+    assert.equal(a.play.root.ap,ap)
+    assert.deepEqual(a.play.root.compelTurn?.map(t=>t.recorded.length),[0])
+  }
+})

@@ -6,6 +6,7 @@ export function combatPlay(source: PlayState | undefined, enemy: boolean) {
   play.notes = ''
   delete play.enemyDamageLocked
   for (const state of [play.root, ...play.independent.map(entry => entry.state)]) {
+    delete state.compelTurn
     delete state.applications
     delete state.recoveryLocked
     if(enemy)delete state.nextMode
