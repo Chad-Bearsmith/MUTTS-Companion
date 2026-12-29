@@ -26,6 +26,6 @@ test('Skill detail ranges and Boon costs show alternatives and effective active 
   const skill=card('Action',[use,tag('range.distance-2'),tag('range.distance-1'),tag('damage.acid')],{
     ...state,effects:[{...effect,id:'one',current:17},{...effect,id:'two',current:8},{...effect,id:'three',current:25,active:false}]})
   assert.deepEqual(Object.fromEntries(skill.facts.map(f=>[f.label,f.value])),{
-    Cost:'1 AP','After Resolution':'Spend 10 Sustenance',Available:'18 Sustenance',Range:'1 or 2 Zones Away',Damage:'Acid'
+    Cost:'1 AP','On Use':'Spend 10 Sustenance',Available:'18 Sustenance',Range:'1 or 2 Zones Away',Damage:'Acid'
   })
 })

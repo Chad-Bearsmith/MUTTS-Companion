@@ -168,7 +168,8 @@ export function recoveryFlag(doc,before,after){
   if(doc.documentName!=='Actor'||!before.defeated||after.defeated)return {}
   const keys=globalThis.game.combats.filter(c=>c.started && c.combatant?.actor?.uuid===doc.uuid && participates(c,c.combatant,c.round))
     .map(c=>awardKey(reference(c,c.combatant,c.round,'start')))
-  return {'flags.mutts.recoveredTurns':keys}
+  // Older manual Stamina cards had no record of eligibility at roll time.
+  return {'flags.mutts.recoveredTurns':keys,'flags.mutts.lastRecovery':globalThis.game.time?.serverTime??Date.now()}
 }
 function canRollStamina(c,t){
   return !currentScope(c.actor).state.defeated && (!c.isDefeated||c.actor.getFlag?.('mutts','recoveredTurns')?.includes(awardKey(t)))

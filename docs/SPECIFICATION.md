@@ -373,3 +373,12 @@ Approved against SRD 44, Damage & Defeat, Reaction Skills, Skill Stunting, Restr
 ### Manual Resolution · Foundry 0.15.248
 
 The chat card and resolution prompt show the available outcomes in one row of equal-width buttons with 6px gaps and a minimum height of 32px. When Mixed is unavailable, Failure and Success each take half the available space. This keeps both views consistent in standard Foundry and Carolingian UI.
+
+### Defeated rolls and cost previews · Companion v.221 and Foundry 0.15.249
+
+Approved against SRD 44, Damage & Defeat, Independent Skills, Reaction Skills, Skill Stunting and Boon Rules.
+
+- Defeat prevents new voluntary rolls, including Actions, Expertise, Untrained rolls and Stamina. A Free Use changes the cost only. A non-Autonomous Independent cannot act while its parent is Defeated. Preserve Defeated Health, [Automatic] [Innate] Reactions, [Autonomous N] acting independently and resolution of previously paid Skills.
+- Foundry rechecks eligibility before rolling, including after a payment choice. Stamina cannot grant AP while Defeated. A recovery expires unclaimed manual Stamina awards from older builds that lack an eligibility check. Keep applied receipts, verified rolls and the separate turn checks.
+- [Use N X] previews and receipts show the effective Magnitude before and after payment, including [X Activation]. Exclude depleted sources from the calculation and preserve Static baselines.
+- Both Reaction dialogs distinguish **Requires Stunt Ignore** from **Requires Ignore**. Declare the omission and review its penalty before rolling.

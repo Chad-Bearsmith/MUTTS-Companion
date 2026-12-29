@@ -238,7 +238,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       ...(playable ? railView(item,record,state,entry) : {}),list,buildOverview,buildView
     })
     if(playable) bindPlaySheet(this,root)
-    if(list)bindSkills(root,item,cards,this.isEditable)
+    if(list)bindSkills(root,item,cards,this.isEditable,{record,state,independent:entry})
     bindBuild(this,root,buildView,{markOwner:id=>id===entry.id || shared.some(s=>s.id===id) ? item.actor : item,
       remove:id=>this.removeEntry(id),
       edit:(type,id)=>id ? this.openBuilder(id) : this.isEditable && this.addChild(type)})

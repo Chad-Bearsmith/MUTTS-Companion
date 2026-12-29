@@ -3,7 +3,7 @@ import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import type { PlayState } from '@mutts/core/domain/play'
 import { activationCost, type ActivationChoice, type ActivationGroup } from '@mutts/core/library/activation'
-import { paymentPools } from '@mutts/core/library/skill-payment'
+import { boonPaymentText, paymentPools } from '@mutts/core/library/skill-payment'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = '', cls = '') {
   const el = document.createElement(tag)
@@ -125,8 +125,8 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
     split.hidden = pool.hidden || pool.value !== 'split'
     balance.hidden = !cost.points
     total.textContent = points > ap ? ap + ' of ' + points + ' AP' : points ? ap + ' → ' + (ap-points) : ap + ' AP'
-    const costs = [points && points + ' AP', cost.damage && cost.damage + ' Damage',
-      ...cost.counters.map(c => c.label + ' −1'), ...cost.boons.map(b => b.name + ' −' + b.cost)].filter(Boolean).join(' · ')
+    const costs = [cost.damage && cost.damage + ' Damage',
+      ...cost.counters.map(c => c.label + ' −1'), ...cost.boons.map(boonPaymentText)].filter(Boolean).join(' · ')
     info.textContent = !adding ? removing ? 'Inactivating Boons is free.' : 'Enabling Boons applies ' + group.label + '.'
       : group.unmet ? group.unmet
       : group.invalid ? 'Complete the Restriction in the Skill Editor.'
@@ -134,11 +134,12 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
       : blocked ? 'Cannot activate. Check available resources and payment.'
       : !split.hidden ? 'Independent AP above · Parent pays ' + (points - Number(split.value)) + ' AP.'
       : points ? 'One payment covers all Boons enabled together.' : costs || 'Confirm that the Restriction is met.'
+    if (adding && points && costs) info.textContent += ' · ' + costs
     pay.classList.toggle('bad',blocked)
     apply.disabled = busy || blocked || (!adding && !removing)
     apply.textContent = points ? 'Spend ' + points + ' AP & Activate' : removing ? adding ? 'Apply Changes' : 'Inactivate' : 'Activate'
-    receipt = points && !blocked ? points + ' AP Paid · ' + ap + ' → ' + (ap-points) :
-      adding ? costs || group.label || 'Free Action' : 'Free Action'
+    const payment = [points && points + ' AP Paid · ' + ap + ' → ' + (ap-points), costs].filter(Boolean).join(' · ')
+    receipt = adding ? payment || group.label || 'Free Action' : 'Free Action'
   }
   apply.onclick = async () => {
     if (busy || apply.disabled) return

@@ -2,7 +2,7 @@ import { departed } from './combat-recipients.js'
 import { previewIgnore } from '@mutts/core/library/skill-availability'
 import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
-import { currentScope } from './play.js'
+import { currentScope, defeatIssue } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
 import { acceptsEvent, effectKeys } from '@mutts/core/library/reactions'
 import { tokenFor } from './zone-position.js'
@@ -173,7 +173,9 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys) || undefined
   const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
   if (!accepted) return
-  const {state, limits} = responderScope ?? currentScope(roller)
+  const live = responderScope ?? currentScope(roller)
+  if (defeatIssue(live, accepted)) return
+  const {state, limits} = live
   const offer = reactionOffer(accepted, state, reference, () => limits.defeat)
   if (!offer || (!preview && offer !== skill)) return
   if (Array.from(globalThis.game.messages).some(m => {

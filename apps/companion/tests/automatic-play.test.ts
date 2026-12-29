@@ -311,6 +311,7 @@ test('Use N X · payment previews recalculate the group after each source loses 
     assert.deepEqual(play.root.effects.map(e=>e.current),[first,second])
     const paid = paySkill(play,skill,undefined,'ap','parent')
     assert.equal(preview(paid).magnitude,after)
+    assert.equal(paid.root.skillUses?.[0].paymentReceipt,'1 AP paid · Regenerate '+magnitude+' → '+after)
     assert.equal(paid.root.effects.find(e=>e.static)?.current,second-1)
   }
 })

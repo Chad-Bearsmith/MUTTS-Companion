@@ -76,7 +76,7 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   }
 })
 
-async function declareBite(page:Page,mode:string,extra=''){
+async function declareBite(page:Page,mode:string,extra='',deplete=false){
   await page.setViewportSize({width:360,height:800})
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   await page.goto('/')
@@ -95,6 +95,15 @@ async function declareBite(page:Page,mode:string,extra=''){
   await initiative(page,['Hound 1','Hound 2'])
   for(const zone of [2,3]){await deploy(page,zone);await button('End Turn').click()}
   await button('Later').click()
+  if(deplete){
+    await page.getByRole('article',{name:'Hound 2'}).getByRole('link').click()
+    await page.locator('.skill-card').filter({hasText:'Block'}).locator('.sheet-item > summary').click()
+    const counter=page.getByRole('spinbutton',{name:'2 Charges'})
+    await counter.fill('0')
+    await counter.blur()
+    await page.getByRole('link',{name:'Combat Tracker',exact:true}).click()
+    await button('Later').click()
+  }
   if(mode==='Assisted'){
     await button('Combat Settings').click()
     await page.getByRole('radio',{name:mode}).check()
@@ -163,4 +172,12 @@ test('Guided Reaction on an offline phone previews trigger, target and cost omis
   await button('Pay Cost').click()
   await expect(top).toContainText('AP paid')
   await expect(top).toContainText('2 DoS')
+})
+
+test('An exhausted Reaction without a printed Ignore declares the required stunt on the offer',async({page})=>{
+  const {top}=await declareBite(page,'Guided',' [2 Charges]',true)
+  await expect(top.locator('.reaction-line')).toContainText('Requires Stunt Ignore')
+  await top.getByRole('button',{name:'Use Block'}).click()
+  await top.getByRole('button',{name:'Stunt Ignore'}).click()
+  await expect(top).toContainText('Total −80')
 })

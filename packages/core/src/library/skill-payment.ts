@@ -1,4 +1,4 @@
-import { skillRestriction } from './passive-conditions.ts'
+import { canActWhileDefeated, skillRestriction } from './passive-conditions.ts'
 import type { IndependentSkill, Skill } from '../domain/sheet.ts'
 import { editEntity, entityPlay, type Effect, type PlayState } from '../domain/play.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
@@ -94,8 +94,9 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
     if (id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
   }
   if (innate || payment === 'free' || payment === 'deployment') points = 0
-  const canAct = !state.defeated || (innate && automatic)
-  const parentAvailable = !owner || !play.root.defeated || pool === 'own' || (innate && automatic)
+  const exception = (state.defeated || play.root.defeated) && canActWhileDefeated(skill, coreReference)
+  const canAct = !state.defeated || exception
+  const parentAvailable = !owner || !play.root.defeated || pool === 'own' || exception
   const split = points > 1 && pools.length === 2 && !play.root.defeated
     ? splitAPRange(points, state.ap ?? 0, play.root.ap ?? 0) : null
   const ownShare = pool.startsWith('split/') ? Number(pool.slice(6)) : null
@@ -110,6 +111,11 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const available = !restriction && valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
   return { restriction, ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
+}
+
+// The tag price applies per source, which can also change the stacking bonus.
+export function boonPaymentText(boon: ReturnType<typeof skillCostPlan>['boons'][number]) {
+  return boon.name + ' ' + boon.magnitude + ' → ' + (boon.magnitude < boon.cost ? 'Insufficient' : boon.after)
 }
 
 export function spendPlan(play: PlayState, owner: IndependentSkill | undefined, plan: ReturnType<typeof skillCostPlan>) {

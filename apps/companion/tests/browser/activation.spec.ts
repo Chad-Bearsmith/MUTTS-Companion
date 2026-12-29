@@ -1,7 +1,8 @@
 import {initiative} from './deploy'
 import { test, expect } from '@playwright/test'
 import { createBackup } from '@mutts/core/domain/backup'
-import { example } from '../activation-fixture'
+import { example, tag } from '../activation-fixture'
+import { conditionPin } from '@mutts/core/library/official-rules'
 
 test('Activated · offline phone, Effects, grouped payment, deployment and movement',async ({page,context})=>{
   const button = (name:string)=>page.getByRole('button',{name,exact:true})
@@ -52,4 +53,27 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
   await page.getByRole('article',{name:'Mara',exact:true}).getByRole('link').click()
   await expect(page.getByRole('button',{name:/Boons · Battle Trance/})).toContainText('0/2')
   await expect(page.getByRole('button',{name:/Boons · Ember Ward/})).toContainText('1/2')
+})
+
+test('Use N X Activation shows the effective change in the preview and paid receipt offline',async({page,context})=>{
+  const record=example(tag('restriction.use-n-x',{N:'1',X:'Regenerate'}))
+  for(const current of [3,1]) record.play.root.effects.push({
+    id:crypto.randomUUID(),kind:'Boon',name:'Regenerate',source:'Gift '+current,current,
+    active:true,static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.regenerate'},
+  })
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await context.setOffline(true)
+  await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
+    name:'activation.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createBackup([record]))),
+  })
+  await page.getByRole('button',{name:'Import',exact:true}).click()
+  await page.getByRole('link',{name:'Mara'}).click()
+  await page.getByRole('link',{name:'Combat',exact:true}).click()
+  await page.getByRole('button',{name:/Boons · Battle Trance/}).click()
+  const dialog=page.locator('dialog.boon-prompt')
+  await dialog.getByRole('checkbox').first().check()
+  await expect(dialog).toContainText('Regenerate 4 → 2')
+  await dialog.getByRole('button',{name:'Activate',exact:true}).click()
+  await expect(page.locator('.activation-receipt')).toContainText('Regenerate 4 → 2')
 })

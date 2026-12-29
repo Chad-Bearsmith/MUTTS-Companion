@@ -14,7 +14,7 @@ import { sourceCondition,specifiedTarget,specifiesTarget } from '@mutts/core/lib
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
 import {tagVariableValue} from '@mutts/core/library/reference'
 import {referencedTags,selfOnly} from '@mutts/core/library/skill-totals'
-import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
+import { boonPaymentText, linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/library/skill-payment'
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
@@ -126,7 +126,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   const cooldownRound = status.cooldown && round ? round : prior?.cooldownRound
   if(!['Ordinary','Advantage','Disadvantage'].includes(rollMode)) throw new Error('Choose a valid Roll Mode.')
   const paymentReceipt=[plan.points+' AP paid',...plan.counters.map(c=>c.label+' '+c.count+' → '+(c.count-1)),
-    ...plan.boons.map(b=>b.name+' −'+b.cost),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
+    ...plan.boons.map(boonPaymentText),plan.damage?'Damage +'+plan.damage:''].filter(Boolean).join(' · ')
   const dueWhen=removal?.delay?.when??combat?.delay?.when
   const turns = round && dueWhen?.match(/^start of your turn after (\d+) turn/i)
   // Keep claims on the newest receipt even after another use resolves.

@@ -13,6 +13,15 @@ export function rollExpired(roll){
   return !!actor && (actor.getFlag('mutts','cleanupRevision')??'initial')!==roll.sceneRevision
 }
 
+// New manual awards are checked before the die is rolled. A legacy, unclaimed
+// manual award from before recovery cannot establish that it was rolled legally.
+// Turn-bound awards are independently validated against the live turn.
+export function staminaAwardIssue(actor, message, roll, defeated) {
+  if (roll.staminaEligible === false || (!roll.staminaEligible && !roll.apTurn &&
+      message.timestamp <= (actor.getFlag('mutts','lastRecovery') ?? 0))) return 'Stamina award expired.'
+  if (defeated) return 'Cannot gain AP while Defeated.'
+}
+
 export function outstanding(message,roll){
   if(roll?.funding)return !roll.costReceipt
   if(roll?.sceneRevision===undefined)return false

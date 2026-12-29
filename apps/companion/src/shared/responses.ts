@@ -48,6 +48,7 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
       const self = a.id + (owner ? '/' + owner.id : '')
       const events = reactionEvents(actors, round, skill, self, true)
       if (!events.length) return []
+      const printedIgnore = linked(skill).some(t => t.id === 'unique.ignore')
       const automatic = linked(skill).some((t) => t.id === 'restriction.automatic')
       if (mode === 'Manual' && !automatic) return []
       const play = a.play!
@@ -75,7 +76,8 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
             self,
             targets,
             automatic,
-            requiresIgnore: offer !== skill && linked(skill).some(t => t.id === 'unique.ignore'),
+            requiresIgnore: offer !== skill && printedIgnore,
+            requiresStuntIgnore: !blocked && status.blockers.length > 0 && !printedIgnore,
             event,
             stage,
             key,

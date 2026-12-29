@@ -45,7 +45,7 @@ function skillFacts(entry,profile,state){
       if(!tracker?.automatic)add(cost.freeUse?'Free Uses':cost.counterLabel,cost.manual?'Review Binding':(tracker?.count??0)+' Remaining')
       shown.add(cost.counter)
     }else if(cost.kind==='boon'){
-      add('After Resolution',cost.label)
+      add('On Use',cost.label)
       if(!cost.manual){
         const groups=conditionGroups(state.effects.filter(e=>!e.environment && matchesBinding(e,cost.binding)))
         add('Available',groups.length>1?'Review Binding':(groups[0]?.current??0)+' '+cost.binding.name)

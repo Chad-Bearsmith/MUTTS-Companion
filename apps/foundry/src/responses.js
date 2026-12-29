@@ -87,6 +87,7 @@ function options(message, event, scene) {
         label,
         entry,
         automatic,
+        requiresStuntIgnore: status.blockers.length > 0 && !hasRule(entry,'unique.ignore'),
         omissions: funding && hasRule(entry,'unique.ignore')
           ? entry.tags.filter(t=>!funding.skill.tags.includes(t)||status.blockers.includes(t)).map(t=>t.id)
           : [],
@@ -364,7 +365,7 @@ async function sync(version){
     next={id,event,rows,message,mandatory}
     break
   }
-  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.omissions,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
+  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.omissions,r.requiresStuntIgnore,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
   if(active?.dialog.open && active.signature===signature)return
   if(active?.dialog.dataset.committing)return schedule()
   active?.dialog.close()
@@ -417,7 +418,7 @@ async function sync(version){
     for(const r of rows.filter(r=>r.actor===actor)){
       const line=el('div'),info=el('div'),total=el('div')
       line.className='mutts-reaction-line'
-      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',!!r.omissions.length&&'Requires Ignore',reactionHints(r.entry)].filter(Boolean).join(' · ')))
+      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',r.requiresStuntIgnore?'Requires Stunt Ignore':!!r.omissions.length&&'Requires Ignore',reactionHints(r.entry)].filter(Boolean).join(' · ')))
       total.append(el('strong',String(r.card.value)),el('small','Skill Total'))
       const use=button('',()=>start(r))
       use.title='Roll · '+r.entry.name

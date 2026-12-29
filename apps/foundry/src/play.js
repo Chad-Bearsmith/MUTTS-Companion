@@ -19,7 +19,7 @@ import {cardRow,receiptInfo,receiptLine,recordedOnCard} from './card-row.js'
 import {promptData,postPrompt} from './prompt-message.js'
 import { effectDisclosures } from './effect-disclosures.js'
 import {visibleIdentity} from './roll-identity.js'
-import {rollExpired,outstanding} from './roll-status.js'
+import {rollExpired,outstanding,staminaAwardIssue} from './roll-status.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
@@ -38,6 +38,8 @@ import { applyDefeatThreshold, emptyEntityPlay, recoveryBlock } from '@mutts/cor
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
+import { canActWhileDefeated } from '@mutts/core/library/passive-conditions'
+import { hasAutonomousTag } from '@mutts/core/library/skill-trackers'
 import {boonMagnitude} from '@mutts/core/library/skill-payment'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
@@ -104,7 +106,18 @@ export function currentScope(doc, change) {
     Object.assign(scope(raw,independent),change)
   })).characters[0]
   const state = scope(record, independent)
-  return { record, state, limits: thresholds(doc, record, state, independent) }
+  return { record, state, independent, limits: thresholds(doc, record, state, independent) }
+}
+
+// A subordinate acts through its parent even when no AP are spent.
+// Keep the child's own condition checks separate from the parent's Defeat.
+export function defeatIssue({record, state, independent}, entry, stamina=false) {
+  if (state.defeated && stamina) return 'Cannot roll Stamina while Defeated.'
+  const parentBlocked = independent && record.play.root.defeated && !hasAutonomousTag(reference, independent)
+  if (!state.defeated && !parentBlocked) return
+  if (entry && canActWhileDefeated(entry, reference)) return
+  if (parentBlocked) return 'Cannot act while the parent is Defeated.'
+  return entry?.function === 'Reaction' ? 'Cannot react while Defeated.' : 'Cannot act while Defeated.'
 }
 
 export function withDamage(doc,damage){
@@ -344,27 +357,44 @@ export function checkCosts(doc,costs,skillId){
   const {state,record}=currentScope(doc)
   const skills=availableSkills(record.sheet.skills,doc.documentName==='Item'?readItem(doc).entry:undefined,reference)
   if(lostRewards(reference,skills,state).has(skillId))throw new Error('This Reward is expended.')
-  const totals=new Map()
   for(const cost of costs){
     if(cost.manual)throw new Error('Review the cost binding for '+cost.label+' before rolling.')
     if(cost.kind==='counter' && !state.trackers.some(t=>t.id===cost.counter && t.count>0))
       throw new Error('No '+cost.counterLabel+' remaining.')
-    if(cost.kind!=='boon')continue
-    const name=cost.binding.name.toLowerCase()
-    const amount=(totals.get(name)??0)+cost.amount
-    totals.set(name,amount)
-    const groups=conditionGroups(state.effects.filter(e=>!e.environment && matchesBinding(e,cost.binding)))
-    if(groups.length!==1 || groups[0].current<amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
   }
+  for(const row of previewBoonCosts(state.effects,costs))if(row.issue)throw new Error(row.issue)
+}
+
+// Use N X · the effective total loses the bonus of every source spent down to zero.
+function boonCharge(effects,cost){
+  const name=cost.binding.name
+  const sources=effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
+  const [group,...others]=conditionGroups(sources)
+  const before=group?.current??0
+  if(!group || others.length || before<cost.amount)
+    return {name,before,issue:'Insufficient active '+name+' Magnitude.'}
+  return {name,sources,before,after:boonMagnitude(sources,cost.amount)}
+}
+
+export function previewBoonCosts(effects,costs){
+  const totals=new Map()
+  for(const cost of costs){
+    if(cost.kind!=='boon'||cost.manual)continue
+    const name=cost.binding.name.toLowerCase()
+    totals.set(name,{...cost,amount:(totals.get(name)?.amount??0)+cost.amount})
+  }
+  return Array.from(totals.values(),cost=>{
+    const {name,before,after,issue}=boonCharge(effects,cost)
+    return {name,before,after,issue}
+  })
 }
 
 // Immediate payment and older unpaid cards must report the same change.
 export function debitBoon(effects,cost) {
-  const sources=effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
-  const [group,...others]=conditionGroups(sources)
-  if(!group || others.length || group.current<cost.amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
+  const {sources,before,after,issue}=boonCharge(effects,cost)
+  if(issue)throw new Error(issue)
   for(const source of sources)source.current=Math.max(0,source.current-cost.amount)
-  return {sources,before:group.current,after:boonMagnitude(sources)}
+  return {sources,before,after}
 }
 
 function costSection(message,r) {
@@ -447,7 +477,11 @@ export function staminaAward(message,r,surface='roll'){
     await requireResponses(message)
     const n=gain()
     await applyResource(actor,'ap',n,key,{degrees:result().n,gain:n},
-      ()=>{if(r.apTurn)requireTurn(r.apTurn)},'Final DoS '+result().n)
+      ()=>{
+        const issue=staminaAwardIssue(actor,message,r,currentScope(actor).state.defeated)
+        if(issue)throw new Error(issue)
+        if(r.apTurn)requireTurn(r.apTurn)
+      },'Final DoS '+result().n)
     if(message.isAuthor||globalThis.game.user.isGM)await message.update({'flags.mutts.rollCard.outcome':result().ok})
     refresh()
   })
@@ -464,7 +498,20 @@ export function staminaAward(message,r,surface='roll'){
       if(!receipt && actor.isOwner){receipt=receiptLine(actor,key);body.append(receipt)}
     }else if(degrees && awardDrafts.has(message))degrees.value=awardDrafts.get(message)
     const n=record?.gain??gain()
-    const before=actor?.isOwner && !record?currentScope(actor).state.ap:null
+    const state=actor?.isOwner && !record?currentScope(actor).state:null
+    const issue=state && staminaAwardIssue(actor,message,r,state.defeated)
+    if(state){
+      if(degrees)degrees.disabled=!!issue
+      apply.hidden=!!issue
+      if(issue){
+        delete node.dataset.turnPending
+        amount.textContent=issue
+        update(false,'Unavailable')
+        return
+      }
+      node.dataset.turnPending=''
+    }
+    const before=state?.ap
     amount.textContent=before!=null?before+' → '+(before+n):'+'+n+' AP'
     const held=waitingResponse(message)||linkedRolls(message).some(l=>l.pending)
     apply.disabled=held

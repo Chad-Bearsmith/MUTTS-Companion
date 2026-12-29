@@ -58,7 +58,7 @@ export function actorSheetClass(exportFile) {
       for(const list of view.lists)list.assist=view.showDowntime && list.roll && !actor.isToken
       const root = await sheetElement('actor',view)
       bindPlaySheet(this,root)
-      bindSkills(root,actor,view.cards,this.isEditable)
+      bindSkills(root,actor,view.cards,this.isEditable,{record:view.record,state:view.record.play.root})
       bindBuild(this,root,view.buildView,{remove:id=>actor.items.get(id,{strict:true}).sheet.removeEntry(),edit:(type,id)=>{
         if(id) {
           const item=actor.items.get(id)

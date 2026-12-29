@@ -7,7 +7,7 @@ import {rollExpired,outstanding} from './roll-status.js'
 import {reviewedCritical} from './critical.js'
 import {pendingEffects} from './transfer-rules.js'
 import {casterCombats,casterEncounter} from './turns.js'
-import {currentScope,storedState} from './play.js'
+import {currentScope,defeatIssue,storedState} from './play.js'
 import {declaredLabels} from './roll-targets.js'
 
 // A Shared Skill has one portable id, but each roller has separate costs and timing.
@@ -59,10 +59,12 @@ function statusText(status){
 async function offer(roller,card,start,returning=false){
   const history=skillMessages(roller,card.portableId)
   const uses=unresolved(history)
-  const status=availability(roller,card.entry,currentScope(roller).state,history)
+  const scope=currentScope(roller)
+  const blocked=defeatIssue(scope,card.entry)
+  const status=availability(roller,card.entry,scope.state,history)
   const spent=card.spent||status.expended
   if(!uses.length){
-    if(!returning&&!spent)start()
+    if(!returning&&!spent&&!blocked)start()
     return
   }
   const dialog=sheetDialog('Pending Uses',roller.name+' · '+card.name)
@@ -84,11 +86,11 @@ async function offer(roller,card,start,returning=false){
     list.append(row)
   }
   dialog.append(list)
-  const notice=statusText(status)
+  const notice=blocked||statusText(status)
   if(notice)dialog.append(el('small',notice))
   const footer=el('footer'),next=button('New Roll',()=>{dialog.close();start()})
   footer.className='actions'
-  next.className='primary';next.disabled=spent||deploying(roller)
+  next.className='primary';next.disabled=!!blocked||spent||deploying(roller)
   next.insertAdjacentHTML('afterbegin',icon('die'))
   footer.append(button('Close',()=>dialog.close()),next)
   dialog.append(footer)
@@ -109,7 +111,11 @@ export function registerSkillControls(){
   for(const hook of ['updateCombat','deleteCombat','createCombatant','deleteCombatant'])globalThis.Hooks.on(hook,()=>refresh())
 }
 
-export function bindSkills(root,roller,cards,editable){
+export function bindSkills(root,roller,cards,editable,scope){
+  if(scope)for(const node of root.querySelectorAll('[data-untrained],[data-roll="stamina"]')){
+    const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina')
+    if(reason){node.disabled=true;node.title=reason}
+  }
   for(const node of root.querySelectorAll('[data-skill-action]')){
     const card=cards.find(c=>c.portableId===node.dataset.skillAction)
     node.dataset.roller=roller.uuid
@@ -126,9 +132,10 @@ export function bindSkills(root,roller,cards,editable){
         const count=el('span',String(uses.length));count.className='pending-count'
         node.append(count)
       }
-      const title=[uses.length?uses.length+' pending '+(uses.length===1?'use':'uses'):'Roll',card.name,statusText(status)].filter(Boolean).join(' · ')
+      const blocked=scope && defeatIssue(scope,card.entry)
+      const title=[uses.length?uses.length+' pending '+(uses.length===1?'use':'uses'):'Roll',card.name,blocked||statusText(status)].filter(Boolean).join(' · ')
       node.title=title;node.setAttribute('aria-label',title)
-      node.disabled=removed(roller)||(spent||deploying(roller))&&!uses.length
+      node.disabled=removed(roller)||(!!blocked||spent||deploying(roller))&&!uses.length
       const timing=node.closest('.skill').querySelector('[data-last-use]')
       if(timing)timing.textContent=status.ready!==undefined?'Last used in Round '+status.last+' · Available in Round '+status.ready:''
     }

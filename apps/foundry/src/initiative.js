@@ -12,6 +12,7 @@ import { el, field, difficultyField, choose, button, promptActions, sheetDialog 
 function stamina(c) {
   if (!c.actor || c.actor.type==='environment' || c.token?.getFlag('mutts','independentItem')) return null
   const {sheet,play} = gameplayBackup(c.actor).characters[0]
+  if (play.root.defeated || c.isDefeated) return null
   const {base,total,modifiers,profile} = universalRoll(sheet,play.root,'stamina','initiative')
   return {base,total,modifiers,...profile}
 }

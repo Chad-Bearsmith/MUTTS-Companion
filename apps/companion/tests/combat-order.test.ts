@@ -1460,6 +1460,9 @@ test('Guided combat waits for a blocked Reaction only when its restrictions can 
     else b.play.root.skillUses=[{id:skill.id,cooldownRound:2,range:'self',options:[],result:{title:'Paid',detail:''}}]
     applyCommand(room,'gm',bite)
     assert.equal(!!waitingOn(room.actors,3,bite.useId),path==='printed'||path==='stunt',lock+' '+path)
+    const row=responses(room.actors,3).find(r=>r.row.skill.id===skill.id)
+    assert.equal(!!row?.requiresStuntIgnore,path==='stunt')
+    assert.equal(!!row?.requiresIgnore,path==='printed')
   }
 })
 

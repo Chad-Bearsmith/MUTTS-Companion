@@ -11,7 +11,7 @@ import {definitions,tagInstance} from './tag-editor.js'
 import {removalDeclaration} from './removal.js'
 import {reference} from './exchange.ts'
 import {skillRestriction} from '@mutts/core/library/passive-conditions'
-import {currentScope} from './play.js'
+import {currentScope,defeatIssue,previewBoonCosts} from './play.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {snapshotUses} from './flaw-events.js'
@@ -111,7 +111,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   let damage=damageDeclaration(initialEntry)
   let displayedChoices,displayedValues,rolling=false
   const choiceSignature=options=>JSON.stringify(options.map(t=>[t.id,tagDisplayName(t)]))
-  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.tags])
+  const valueSignature=value=>JSON.stringify([value.base,value.total,value.modifiers,value.penalty,value.profile?.effects,value.profile?.selfTarget,value.profile?.tags,value.boons])
   const combat=allowsStunt(initialEntry)
   const damageArea=el('div')
   const rollContext=()=>['other-target','deferred'].includes(context?.value)?context.value:'ordinary'
@@ -223,7 +223,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const value = inspect(rollContext(),temporary,damage.selected?.id??null)
     const penalty=temporary.length?stuntCost(value.entry,temporary)?.penalty:0
     const delta = Number(difficulty.value) - (penalty??NaN)
-    return {...value,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
+    const costs=value.profile?.costs??[]
+    const boons=costs.some(c=>c.kind==='boon')?previewBoonCosts(currentScope(roller).state.effects,costs):[]
+    return {...value,boons,penalty,contextTotal:value.total,total:value.total == null ? null : value.total+delta}
   }
   const issueText=el('small')
   issueText.setAttribute('role','status');rows.append(issueText)
@@ -273,11 +275,15 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   }
   function declarationIssue(value,status=restrictions(value)){
     const entry=combined(value)
+    const scope=currentScope(roller)
+    const defeated=!health && defeatIssue(scope,entry,stamina)
+    if(defeated)return defeated
     if(entry){
-      const {state,limits}=currentScope(roller)
-      const reason=skillRestriction(entry,state,reference,()=>limits.defeat)
+      const reason=skillRestriction(entry,scope.state,reference,()=>scope.limits.defeat)
       if(reason)return reason
     }
+    const insufficient=value.boons.find(row=>row.issue)
+    if(insufficient)return insufficient.issue
     if(status?.expended)return 'This Skill is expended.'
     if(status?.blockers.length)return 'Resolve the restrictions before rolling.'
     if(deployment && !value.profile?.deployment)return 'Include Deployment to use this Skill at the end of Deployment.'
@@ -316,6 +322,13 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       fixed.hidden=!required
       if(required)fixed.lastElementChild.textContent=required==='ordinary'?'Self':context.selectedOptions[0].text
       if(context.value!==previous){reviewFortune();value=values()}
+    }
+    rows.querySelectorAll('.boon-cost').forEach(node=>node.remove())
+    for(const {name,before,after,issue} of value.boons){
+      const row=el('div')
+      row.className='pool boon-cost'
+      row.append(el('span',name),el('b',before+' → '+(issue?'Insufficient':after)))
+      rows.insertBefore(row,issueText)
     }
     displayedValues=valueSignature(value)
     const {base,total,contextTotal,modifiers,penalty}=value
@@ -358,7 +371,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }
     if(valueSignature(value)!==displayedValues){
       reviewFortune();preview()
-      throw new Error('The Skill changed. Review its current modifiers and total before rolling.')
+      throw new Error('The Skill changed. Review its current modifiers, total and costs before rolling.')
     }
     if (!Number.isSafeInteger(total)) throw new Error('A Skill Total and whole-number difficulty are required.')
     const shown=entry && entryTags({...entry,tags:[...entry.tags.filter(t=>t.category!=='Damage'),...(live.selected?[live.selected]:[])]})
@@ -453,13 +466,17 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       checkCosts(roller,inputs.costs,inputs.skillId)
     }
     // Funding may have opened a second prompt while conditions changed.
+    if(value.boons.length && valueSignature(values())!==displayedValues)
+      throw new Error('The Skill or Boon cost changed. Review the current values before rolling.')
     const blocked=declarationIssue(value)
     if(blocked)throw new Error(blocked)
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
-    if(stamina && (turn || (!offeredTurn && !activeTurn(actor))))snapshot.apRecipient=actor.uuid
-    else if(stamina)snapshot.skipAP=true
+    if(stamina && (turn || (!offeredTurn && !activeTurn(actor)))){
+      snapshot.apRecipient=actor.uuid
+      snapshot.staminaEligible=true
+    }else if(stamina)snapshot.skipAP=true
     if(snapshot.critical && !recovery && !snapshot.apRecipient)snapshot.criticalChoiceRequired=true
     if(snapshot.costs?.length)snapshot.costRecipient=roller.uuid
     const speaker=globalThis.ChatMessage.getSpeaker({actor,...(roller.documentName==='Item' && {alias:roller.name})})
@@ -507,8 +524,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(declarations.triggerId()!==initialTrigger)throw new Error('Review the trigger event.')
       preview()
       if(submit.disabled||!form.checkValidity()){
-        const {state,limits}=currentScope(roller)
-        if(skillRestriction(inspectRaw(rollContext()).entry,state,reference,()=>limits.defeat))return
+        const scope=currentScope(roller)
+        const entry=inspectRaw(rollContext()).entry
+        if(defeatIssue(scope,entry)||skillRestriction(entry,scope.state,reference,()=>scope.limits.defeat))return
         dialog.querySelector('.heading button')?.remove()
         dialog.querySelector('footer.actions button:not(.primary)')?.remove()
         dialog.addEventListener('cancel',event=>event.preventDefault())

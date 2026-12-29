@@ -233,6 +233,59 @@ test('Reaction Skills · Defeated blocks manual Innate rolls and allows Automati
   }
 })
 
+test('Defeat blocks new free rolls, including subordinate Reactions unless Autonomous or Automatic Innate',async t=>{
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const {emptyEntityPlay}=await import('@mutts/core/domain/play')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {currentScope,defeatIssue}=await import('../src/play.js')
+  const {eventOffer}=await import('../src/reaction-events.js')
+  const {record}=setup()
+  record.play.root.defeated=true
+  record.play.root.ap=0
+  const owner={...readItem(newItem('skill','Familiar','Independent')).entry,
+    total:60,entity:emptyIndependentBuild(),tags:[]}
+  record.sheet.skills=[owner]
+  record.play.independent=[{id:owner.id,state:emptyEntityPlay(null)}]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  const {actor}=combatDoc(t,record)
+  const root=currentScope(actor)
+  assert.match(defeatIssue(root,undefined,true),/Stamina/)
+  assert.match(defeatIssue(root),/Defeated/)
+  for(const fn of ['Action','Expertise']){
+    const skill={function:fn,tags:[tag('unique.n-free',{N:1})]}
+    assert.match(defeatIssue(root,skill),/Defeated/)
+    assert.equal(defeatIssue({...root,state:{defeated:false}},skill),undefined)
+  }
+  const child=actor.items[0], scope=currentScope(child)
+  const message={id:'m',flags:{mutts:{movement:{}}}}
+  const event={source:child.uuid,recipients:[child.uuid]}
+  const canOffer=entry=>!!eventOffer(message,event,child,entry,scope)
+  for(const extra of [tag('unique.innate'),tag('unique.n-free',{N:1})]){
+    const skill={...readItem(newItem('skill','Step','Reaction')).entry,tags:[
+      tag('trigger.on-move'),tag('effect.move'),tag('range.self-only'),extra,
+    ]}
+    scope.independent.tags=[]
+    assert.match(defeatIssue(scope,skill),/parent/)
+    assert.equal(canOffer(skill),false)
+    assert.equal(canOffer({...skill,tags:[...skill.tags,tag('restriction.automatic')]}),
+      extra.reference.definitionId==='unique.innate')
+    scope.independent.tags=[tag('independent.autonomous-n',{N:2})]
+    assert.equal(canOffer(skill),true)
+    assert.equal(defeatIssue({...scope,state:{defeated:true}},skill),'Cannot react while Defeated.')
+  }
+})
+
+test('Stamina rejects ineligible awards even after recovery and preserves validated awards',async()=>{
+  const {staminaAwardIssue}=await import('../src/roll-status.js')
+  const actor={getFlag:()=>100}, old={timestamp:80}
+  assert.match(staminaAwardIssue(actor,old,{staminaEligible:true},true),/Defeated/)
+  assert.match(staminaAwardIssue(actor,old,{staminaEligible:false},false),/expired/)
+  assert.match(staminaAwardIssue(actor,old,{},false),/expired/)
+  assert.equal(staminaAwardIssue(actor,old,{staminaEligible:true},false),undefined)
+  assert.equal(staminaAwardIssue(actor,old,{apTurn:{}},false),undefined)
+  assert.equal(staminaAwardIssue(actor,{timestamp:120},{},false),undefined)
+})
+
 test('No Stunt · only a printed Ignore can bypass empty Charges and Cooldown together',async()=>{
   const {canBypass,skillAvailability}=await import('@mutts/core/library/skill-availability')
   const {allowsStunt}=await import('../src/stunting.js')
@@ -276,7 +329,14 @@ test('Use N X · payment receipt excludes the lost bonus from a depleted source'
   record.play.root.effects=[3,1].map((current,i)=>({id:globalThis.crypto.randomUUID(),kind:'Boon',name:'Regenerate',
     source:'Gift '+i,current,static:false,active:true,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.regenerate'}}))
   const {actor}=combatDoc(t,record)
-  const result=prepareDebit(actor,{funding:{},costs:[{kind:'boon',amount:1,binding:{kind:'Boon',name:'Regenerate'}}]})
+  const {previewBoonCosts}=await import('../src/play.js')
+  const cost={kind:'boon',amount:1,binding:{kind:'Boon',name:'Regenerate'}}
+  const preview=costs=>previewBoonCosts(record.play.root.effects,costs)[0]
+  assert.deepEqual(preview([cost]),{name:'Regenerate',before:4,after:2,issue:undefined})
+  assert.equal(preview([cost,cost]).after,1)
+  assert.match(preview([{...cost,amount:5}]).issue,/Insufficient/)
+  assert.deepEqual(record.play.root.effects.map(e=>e.current),[3,1])
+  const result=prepareDebit(actor,{funding:{},costs:[cost]})
   assert.equal(result.details,'Regenerate 4 → 2')
   const changes=result.operations.find(op=>op.action==='update').updates
   assert.equal(JSON.parse(changes[0]['flags.mutts.condition']).current,2)

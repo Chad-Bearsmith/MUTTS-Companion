@@ -1,6 +1,6 @@
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { entityPlay } from '@mutts/core/domain/play'
-import { gameplayBackup, adjusted, currentScope } from './play.js'
+import { gameplayBackup, adjusted, currentScope, defeatIssue } from './play.js'
 import { entryCard, universalRoll } from './sheet-model.js'
 import { readItem } from './exchange.ts'
 import { evaluateSkillRoll, markCritical, cardData } from './roll.js'
@@ -24,9 +24,11 @@ export function contributions(actor,context='ordinary') {
   function add(key,label,value,doc=actor,mark=actor) {
     if (Number.isSafeInteger(value.total)) options.push({key,label,value,doc,mark})
   }
-  for (const id of ['health','stamina']) add(id,id==='health'?'Health':'Stamina',universalRoll(sheet,play.root,id,context))
+  for (const id of play.root.defeated ? ['health'] : ['health','stamina']) add(id,id==='health'?'Health':'Stamina',universalRoll(sheet,play.root,id,context))
   function collect(owner,doc=actor) {
     const state = entityPlay(play,owner?.id)
+    // Contributing to a group check is voluntary, never an Automatic Reaction.
+    if (defeatIssue({record:{play},state,independent:owner})) return
     const prefix = owner ? owner.name+' · ' : ''
     for (const skill of availableSkills(sheet.skills,owner)) {
       if (['Passive','Independent'].includes(skill.function)) continue
@@ -49,7 +51,7 @@ export function contributions(actor,context='ordinary') {
     collect(entry,item)
   }
   const value = adjusted(25,{id:'untrained'},play.root.effects,context)
-  add('untrained','Untrained',{...value,base:25,profile:{tags:[],targetIds:[]}})
+  if (!play.root.defeated) add('untrained','Untrained',{...value,base:25,profile:{tags:[],targetIds:[]}})
   return options
 }
 
