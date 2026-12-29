@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {printedTag} from '@mutts/core/library/text-tags'
 import {conditionProposal} from '../src/effect-rules.js'
-import {delayLabel,delayStatus} from '../src/declarations.js'
+import {delayControl,delayLabel,delayStatus} from '../src/declarations.js'
 import {dueNow} from '../src/turn-boundary.js'
 import {delayedTasks} from '../src/turns.js'
 import {absentReceipts,settleDeparted,inEncounter,departed} from '../src/combat-recipients.js'
@@ -179,4 +179,80 @@ test('Arrival and removal notify open scene pickers and embedded delayed target 
   hooks.get('createToken')()
   hooks.get('deleteToken')()
   assert.deepEqual(seen,['mutts-recipients-changed','mutts-recipients-changed'])
+})
+
+// SRD 43 · Delay and Reaction Skills. A missing caster can initiate a
+// trigger but cannot be substituted with another copy of the same Actor.
+test('GM retains the released event without a visible or selectable caster',async t=>{
+  const {reactionEvent}=await import('../src/reaction-events.js')
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const roll={roller:'Scene.a.Token.deleted.Actor.a',name:'Edict',eventTags:['action','attack'],
+    delay:{released:true,noEligibleTargets:true},degrees:20,effects:[]}
+  const message={id:'released',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll}}}
+  const rows=[{token:'Token.b',doc:{uuid:'Actor.a'},label:'Different copy'}]
+  globalThis.game={user:{isGM:false}}
+  assert.equal(await reactionEvent(message,rows),undefined)
+  globalThis.game.user.isGM=true
+  const event=await reactionEvent(message,rows)
+  assert.match(event.source,/^unavailable\//)
+  assert.deepEqual(event.recipients,[])
+  assert.equal(event.targetlessFailure,true)
+  assert.doesNotMatch(event.label,/Different copy|Token.deleted/)
+})
+
+for(const mixed of [false,true])
+  test('A departed recipient keeps its own failed effects · mixed '+mixed,async()=>{
+    const {reactionEvent,pendingRoll}=await import('../src/reaction-events.js')
+    const message={id:'cast',visible:true,isContentVisible:true}
+    const rows=[{label:'Mage',doc:{uuid:'Actor.a'},token:'Token.a'},{label:'Scout',doc:{uuid:'Actor.b'},token:'Token.b'}]
+    const gone=await selectionId(message,'Token.c'),live=await selectionId(message,'Token.b')
+    const declaredTargets=mixed?[gone,live]:[gone]
+    const roll={roller:'Actor.a',name:'Edict',eventTags:['action','attack','bane'],delay:{released:true},degrees:34,
+      effects:[{action:'condition.bane.compel-x',tagName:'Compel'}],declaredTargets}
+    const history=mixed?{one:{key:'cast_0',selectionIds:[live],effectOutcome:'success'}}:{}
+    message.flags={mutts:{rollCard:roll,selectedRecipients:Object.fromEntries(declaredTargets.map(x=>[x,true])),history}}
+    assert.equal(await reactionEvent(message,rows),undefined)
+    Object.assign(history,await absentReceipts(message,new Set([live])))
+    assert.equal(pendingRoll(message),false)
+    const event=await reactionEvent(message,rows)
+    assert.deepEqual(event.outcomes.success,mixed?['Token.b']:[])
+    assert.equal(event.outcomes.failure.length,1)
+    const [missing]=event.outcomes.failure
+    assert.match(missing,/^unavailable\//)
+    assert.ok(event.recipients.includes(missing))
+    assert.ok(event.effects.some(e=>e.target===missing && e.failed && e.keys.includes('bane')))
+    assert.doesNotMatch(event.label,/Token.c/)
+    assert.deepEqual(event.pending,[])
+  })
+
+test('only a GM can finish a deferred declaration after the synthetic caster disappears',async t=>{
+  class Node extends globalThis.EventTarget {
+    dataset={}
+    children=[]
+    append(...items){this.children.push(...items)}
+  }
+  const user={isGM:false,targets:[]}
+  const mocks={
+    document:{createElement:()=>new Node()},
+    game:{user,combats:new Map(),combat:{started:true},scenes:new Map()},
+    canvas:{scene:{tokens:[]}},
+    fromUuidSync:()=>undefined
+  }
+  for(const [key,value] of Object.entries(mocks)){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(original)Object.defineProperty(globalThis,key,original);else delete globalThis[key]})
+    globalThis[key]=value
+  }
+  const roll={roller:'Scene.a.Token.b.Actor.c',fn:'Action',effects:[],delay:{targets:'later',caster:'b'},deferredTags:[]}
+  let changes
+  const message={isAuthor:true,flags:{mutts:{rollCard:roll}},update:data=>{changes=data}}
+  assert.match(delayControl(message,roll).children.at(-1).textContent,/Awaiting the caster or GM/)
+  user.isGM=true
+  const release=delayControl(message,roll).children.at(-1)
+  assert.equal(release.textContent,'Record Failure')
+  release.dispatchEvent(new globalThis.Event('click'))
+  await new Promise(resolve=>globalThis.setImmediate(resolve))
+  assert.equal(changes['flags.mutts.rollCard.delay.noEligibleTargets'],true)
+  assert.equal(changes['flags.mutts.rollCard.delay.released'],true)
 })

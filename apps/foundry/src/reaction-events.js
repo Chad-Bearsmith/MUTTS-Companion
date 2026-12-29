@@ -22,6 +22,10 @@ function eventParticipants(rows,movement,roll){
         globalThis.fromUuidSync?.(r.token)?.actor?.uuid === roll.roller ||
         globalThis.fromUuidSync?.(r.token)?.flags?.mutts?.independentItem === roll.roller),
   )
+  // A missing token on a player's client can just mean hidden. Only the
+  // GM reconstructs a departed source, and it never enters the target list.
+  if (!origin && !movement && roll?.delay?.released && globalThis.game?.user?.isGM)
+    return {tokens,origin:{token:'unavailable/source/'+roll.roller,label:'Former caster'}}
   return {tokens,origin}
 }
 
@@ -58,6 +62,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
   const declared = new Set(selections?Object.keys(selections).filter(id=>selections[id]):roll.declaredTargets)
   const recipients = []
   const hashes = new Map()
+  const labels = []
   for (const r of tokens) {
     const ids = [r.token]
     if (r === origin) ids.push(roll.roller)
@@ -66,18 +71,32 @@ export async function reactionEvent(message, rows = reactionScene()) {
       if (!declared.has(key) || departed(roll,key,r.doc,r.token)) continue
       hashes.set(key,r.token)
       recipients.push(r.token)
+      labels.push(r.label)
       break
     }
   }
   if (recipients.length !== declared.size) {
     // A hidden token is never proof of absence. Only the GM may evaluate a
     // partial roster before missing recipients get their failure receipts.
-    const failed=new Set(Object.values(message.flags.mutts.history??{})
-      .filter(r=>r.effectOutcome==='failure').flatMap(r=>r.selectionIds??[]))
-    if(!globalThis.game?.user?.isActiveGM && [...declared].some(id=>!hashes.has(id)&&!failed.has(id)))return
+    const recorded=new Set(Object.values(message.flags.mutts.history??{})
+      .filter(r=>effectIndex(message.id,r.key,roll)!==undefined && ['failure','success'].includes(r.effectOutcome))
+      .flatMap(r=>r.selectionIds??[]))
+    for(const id of declared){
+      if(hashes.has(id))continue
+      if(!recorded.has(id)){
+        if(!globalThis.game?.user?.isActiveGM)return
+        continue
+      }
+      // Keep the card-local identity for per-effect outcomes. No missing
+      // participant becomes a selectable token or exposes a private name.
+      const key='unavailable/recipient/'+id
+      hashes.set(id,key)
+      recipients.push(key)
+      labels.push('Unavailable')
+    }
     if(!recipients.length)return
   }
-  if(!declared.size)recipients.push(origin.token)
+  if(!declared.size){recipients.push(origin.token);labels.push(origin.label)}
   const facts={}
   if(Number.isSafeInteger(roll.degrees)){
     facts.initial=roll.degrees
@@ -115,10 +134,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
       ' · ' +
       roll.name +
       ' → ' +
-      tokens
-        .filter((r) => recipients.includes(r.token))
-        .map((r) => r.label)
-        .join(', '),
+      labels.join(', '),
   }
 }
 
@@ -142,6 +158,7 @@ export function eligibleEvent(message, event, roller, skill, responderScope) {
     (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return false
   const ownToken = tokenFor(roller)?.uuid ?? roller.uuid
   const isSelf = id => {
+    if(id.startsWith('unavailable/'))return false
     const t = globalThis.fromUuidSync?.(id)
     return id === ownToken || (t?.flags?.mutts?.independentItem ?? t?.actor?.uuid) === roller.uuid
   }

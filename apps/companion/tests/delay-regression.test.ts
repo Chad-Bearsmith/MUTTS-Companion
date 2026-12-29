@@ -543,6 +543,8 @@ test('Former caster · Fire succeeds, Compel fails and only the failed Bane trig
       tags: [tag('trigger.on-bane'), tag('restriction.if-' + outcome), tag('range.self-only')],
     }
     assert.equal(reactionEvents(room.actors, room.round, probe, b.id).length, outcome === 'failure' ? 1 : 0)
+    probe.tags[0] = { ...tag('trigger.on-x', { X: 'Compel' }), nestedTag: tag('bane.compel') }
+    assert.equal(reactionEvents(room.actors, room.round, probe, b.id).length, outcome === 'failure' ? 1 : 0)
   }
 })
 
@@ -629,4 +631,59 @@ for (const former of [false, true])
     assert.deepEqual(offer.targets, [b.id])
     failure.tags.push(tag('restriction.recipient-only'))
     assert.equal(responses(room.actors, room.round).length, 0)
+  })
+
+// SRD 43 · Opposition, Support, Delay. The GM records the original link once.
+for (const rule of ['opposition.defend', 'effect.support'])
+  test('Departed responder retains the numerical adjustment · ' + rule, () => {
+    const { room, a, b, pay, release, watcher, remove, add, use } = encounter()
+    const guard = add('guard')
+    guard.sheet = structuredClone(guard.sheet!)
+    guard.sheet.skills = [{ ...watcher, tags: [tag('trigger.on-attack'), tag(rule), tag('unique.delay'), tag('range.any')] }]
+    guard.play!.root.ap = 5
+    applyCommand(room, 'gm', pay)
+    applyCommand(room, 'gm', release)
+    applyCommand(room, 'gm', {
+      ...pay, id: guard.id, skill: watcher.id, useId: crypto.randomUUID(),
+      triggerId: pay.useId, entry: { raw: 7, mode: 'Ordinary' },
+    })
+    const degrees = guard.play!.root.skillUses![0].roll!.degrees
+    assert.ok(degrees > 0)
+    remove(guard.id)
+    const task = { type: 'turn-task' as const, id: a.id, key: a.review!.former![0].key, round: room.round }
+    applyCommand(room, 'gm', { ...task, revision: a.revision, action: 'release-former', targets: [] })
+    const released = structuredClone(room)
+    applyCommand(room, 'gm', { ...task, revision: a.revision, action: 'complete', recipients: [b.id] })
+    assert.deepEqual(reactionLinks(room.actors, use(), a.id)[0].results, [{ target: b.id, value: degrees }])
+    applyCommand(released, 'gm', {
+      ...task, revision: released.actors[0].revision, action: 'complete', recipients: [b.id], failed: [b.id],
+    })
+    assert.deepEqual(reactionLinks(released.actors, use(), a.id)[0].results, [])
+  })
+
+// SRD 43 · Targeting, If Failure and When X Failure.
+for (const mixed of [true, false])
+  test('Departed recipient fails each effect and qualifies only consistent Flaw outcomes · mixed ' + mixed, () => {
+    const { a, b, skill, pay, room, use, release, remove, watcher, add } = encounter()
+    const observer = add('observer')
+    skill.tags.push(tag('unique.n-targets', { N: '2' }))
+    a.sheet.flaws = ['success','failure'].map(name => ({
+      id: crypto.randomUUID(), description: '', name, magnitude: 5, flawPoints: 5, bane: tag('bane.blind'),
+      tags: [{ ...tag('flaw.n-when-x-' + name, { N: '5', X: skill.name }), whenTarget: { kind: 'Skill', id: skill.id } }],
+    }))
+    a.play = resolveCorePlay(a.play, a.sheet)
+    applyCommand(room, 'gm', { ...pay, targets: mixed ? [b.id, observer.id] : [b.id] })
+    assert.equal(a.play.root.flawEvents?.length, 2)
+    remove(b.id)
+    applyCommand(room, 'gm', release)
+    if (mixed) applyCommand(room, 'gm', {
+      id: a.id, skill: skill.id, useId: pay.useId, type: 'combat-resolve',
+      input: { mode: 'apply', target: observer.id, fdos: use().roll!.degrees, bindings: {} },
+    })
+    assert.deepEqual(a.play.root.flawEvents?.map(e => e.tag), mixed ? [] : [a.sheet.flaws[1].tags[0].id])
+    for (const event of ['on-action','on-bane','on-attack']) {
+      const rule = { ...watcher, tags: [tag('trigger.' + event), tag('restriction.if-failure'), tag('unique.dynamic'), tag('range.self-only')] }
+      const [offer] = reactionEvents(room.actors, room.round, rule, observer.id)
+      assert.deepEqual(offer.trigger.outcomes?.failure, [b.id])
+    }
   })

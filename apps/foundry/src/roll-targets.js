@@ -91,10 +91,14 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const pinTrigger=event && !entry?.tags.some(t=>t.reference?.definitionId==='unique.dynamic')
     const prefer=id=>pinTrigger
       ? event.source===id || event.recipients.includes(id) : native.has(id)
-    const token=tokenFor(roller)
-    const options=rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,
+    const live=profile.delay ? globalThis.fromUuidSync(roller.uuid) : roller
+    const token=tokenFor(live)
+    const absent=profile.delay && !token && (!live || profile.delay.caster)
+    const options=absent && targetsSelf(profile) ? [] : rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,
       targetsSelf(profile) && token ? id=>id===token.uuid : prefer)
-    const source={key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(roller).state}
+    const source=absent
+      ? {key:roller.uuid,zone:profile.delay.origin?.zone,side:profile.delay.origin?.side}
+      : {key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(live).state}
     const facts=options.map(r=>targetFacts(r,currentScope,deployment))
     // Self/Source Only responses can still require a condition on a Zone
     // that isn't selectable by this Skill.

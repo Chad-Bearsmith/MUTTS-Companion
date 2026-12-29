@@ -509,6 +509,15 @@ export function complete(room: Order, cmd: TaskCommand) {
           failure:[...new Set(effects.filter(e=>e.failed).map(e=>e.target))],
         }
         const use={...item.use,result:{title:'Resolved',detail:'Recorded by GM'}}
+        // Use the same numeric receipts as a live Reaction. A GM failure
+        // cannot contribute Support or Opposition to the original Skill.
+        if(use.combat && use.triggerId){
+          const links=rows.flatMap((row,index)=>row.link===undefined || effects[index].failed ? [] : [{
+            id:row.id,name:row.name,summary:row.label,mode:'apply',opposing:0,support:0,
+            fdos:row.final,link:row.link,
+          }])
+          if(links.length)use.combat={...use.combat,resolved:[...use.combat.resolved??[],...links]}
+        }
         formerEvents=[...formerEvents??[],{...item,use,outcomes,effects}]
       }
     }

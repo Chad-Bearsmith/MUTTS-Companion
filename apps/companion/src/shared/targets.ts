@@ -130,7 +130,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
   // A departed caster is a trigger source, never an extra responder or selectable target.
   for(const actor of actors)for(const item of formerEvents(actor)){
     const {source,label,use}=item
-    if(!use.useId || !use.roll || pendingReaction(actors,use.useId,all))continue
+    if(item.closed || !use.useId || !use.roll || pendingReaction(actors,use.useId,all))continue
     const active=interposed(actors,use,source)
     const recipients=[...new Set([...(active.combat?.remaining??[]),...(active.removal?.targets??[])])]
     const trigger:Trigger={source,recipients:recipients.length?recipients:active.declared??[],initial:use.roll.degrees}

@@ -74,7 +74,10 @@ export function skillEffectOptions(skill: Skill,delays?:NonNullable<CombatDeclar
     const wrappers = chain.slice(0, -1)
     // Freeze each modifier on its own effect. A different result on the
     // same target cannot establish If Success or If Failure for this Tag.
-    if (wrappers.length) modifiers?.push({id:outer.id,names:wrappers.map(tagDisplayName)})
+    const names = wrappers.map(tagDisplayName)
+    // Compel's chosen text belongs to the condition, not the triggering Tag.
+    if (id === 'bane.compel') names.push(tagDisplayName(tag))
+    if (names.length) modifiers?.push({id:outer.id,names})
     const delayed = wrappers.find(t => t.reference?.definitionId.endsWith('.delayed-n-x'))
     if (id?.endsWith('.delayed-n-x')) continue
     if (delayed) {

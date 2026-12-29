@@ -26,6 +26,7 @@ export type FormerDelay = Slot & {
         use: PaidSkillUse
         recipients: string[]
         indefinite?: boolean
+        closed?: boolean
         effects?: { target: string; keys: string[]; failed: boolean }[]
         outcomes?: { success: string[]; failure: string[] }
         fn?: 'Reaction' | 'Action' | 'Expertise'
@@ -91,6 +92,7 @@ export function formerResults(room: Order, item: FormerSkill) {
       final: number
       success: boolean
       missing?: boolean
+      link?: number
     }[] = []
     if (sheet?.sheet && use.combat?.remaining.includes(id)) {
       const target = { key: id, name, sheet, owner: owner?.function === 'Independent' ? owner : undefined }
@@ -99,7 +101,7 @@ export function formerResults(room: Order, item: FormerSkill) {
         effects.push({
           key: row.effect.id,
           label: outputName(row.effect),
-          keys: outputKeys(use.combat, row.effect),
+          keys: outputKeys(use.combat, row.effect, use.eventTags),
           final: row.fdos,
           success: !row.failed,
         })
@@ -115,6 +117,7 @@ export function formerResults(room: Order, item: FormerSkill) {
       if (link)
         effects.push({
           key: 'link',
+          link: final,
           label: link === 'support' ? 'Support' : 'Opposition',
           keys: use.eventTags!.filter((k) => ['defend', 'oppose', 'support'].includes(k)),
           final,

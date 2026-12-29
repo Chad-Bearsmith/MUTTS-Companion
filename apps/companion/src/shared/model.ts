@@ -194,6 +194,7 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
   if(room.round>1){
     requireResponses(room.actors,room.round,undefined,room.zones)
     check(!receipts(room.actors).some(({use})=>use.triggerId&&!use.result&&!use.combat?.delay&&!use.removal?.delay),'Resolve the pending Reaction first.')
+    const pendingParents=new Set(receipts(room.actors).flatMap(({use})=>!use.result && use.useId ? [use.useId] : []))
     for(const a of room.actors){
       const uses=receipts([a])
       const closedEvents=uses.flatMap(({use})=>use.result&&use.useId&&(use.eventRound??use.round)===room.round?[use.useId]:[])
@@ -214,7 +215,9 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
             if(kept.length!==uses.length)a.play=editEntity(a.play,owner,s=>({...s,skillUses:kept}))
           }
         }
-        a.review={...a.review,closedEvents,reactionTask:undefined,lastMove:undefined,formerEvents:undefined}
+        const retained=a.review?.formerEvents?.filter(({use})=>use.triggerId && pendingParents.has(use.triggerId))
+        a.review={...a.review,closedEvents,reactionTask:undefined,lastMove:undefined,
+          formerEvents:retained?.length ? retained.map(item=>({...item,closed:true})) : undefined}
         a.revision++
       }
     }

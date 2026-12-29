@@ -4,6 +4,7 @@ import {entryTags} from './skill-tags.js'
 import {currentScope} from './play.js'
 import {removalDeclaration} from './removal.js'
 import {eventScope,reactionEvent,reactionTargets,thawTrigger} from './reaction-events.js'
+import {tokenFor,tokenSide,zoneOf} from './zone-position.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
@@ -71,7 +72,11 @@ export function rollTiming(parent,entry,roller){
       const caster=c?.combatants.find(member=>member.actor?.uuid===(roller.actor??roller).uuid && !member.token?.getFlag('mutts','independentItem'))
       const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
-      data.delay={when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets.value,
+      // Retain range and side for GM release if an unlinked token is deleted.
+      // Never copy the actor sheet or a hidden token's position onto a chat card.
+      const token=targets.value==='later' && tokenFor(roller)
+      data.delay={...(token && !token.hidden && {origin:{zone:zoneOf(token),side:tokenSide(token)}}),
+        when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets.value,
         ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
     }
     return data
@@ -126,12 +131,15 @@ export function delayControl(message,roll){
     return section
   }
   if(message.isAuthor || globalThis.game.user.isGM){
-    const caster=globalThis.fromUuidSync(roll.roller)
+    const doc=globalThis.fromUuidSync(roll.roller)
     const deferred=roll.deferredTags&&roll.delay.targets!=='now'
-    if(deferred&&!caster?.isOwner){
+    if(deferred&&!doc?.isOwner&&!globalThis.game.user.isGM){
       section.append(el('small','Awaiting the caster or GM to choose targets.'))
       return section
     }
+    // The synthetic Actor of a deleted unlinked token no longer exists.
+    // Keep its identity distinct from the base Actor and all other copies.
+    const caster=doc??{uuid:roll.roller,name:'Former caster'}
     const entry={function:roll.fn,tags:roll.deferredTags}
     const declaration={...roll}
     const parent=roll.triggerMessage&&globalThis.game.messages.get(roll.triggerMessage)
@@ -157,6 +165,8 @@ export function delayControl(message,roll){
       if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
       if(targets){
+        if(!globalThis.game.user.isGM && !globalThis.fromUuidSync(roll.roller)?.isOwner)
+          throw new Error('Awaiting the GM to choose targets.')
         if(roll.triggerMessage&&(!parent||!declaration.trigger))throw new Error('Review the original trigger.')
         if(impossible!==targets.noneEligible()){
           review()

@@ -60,7 +60,7 @@ export function finishFlaws(state:EntityPlay, use:PaidSkillUse, ruling?:'Success
   if(!use.result || !use.useId || !state.flawEvents?.some(e=>e.waitFor===use.useId))return state
   const outcomes=new Set([
     ...(use.removalOutcomes??[]).map(r=>r.failed),
-    ...(use.combat?.resolved??[]).flatMap(r=>r.effects?.map(e=>e.failed)??[]),
+    ...(use.combat?.resolved??[]).flatMap(r=>r.effects?.length ? r.effects.map(e=>e.failed) : r.failure ? [true] : []),
   ])
   const known=outcomes.size===1 && !use.combat?.resolved?.some(r=>r.mode!=='apply')
   const flawEvents=state.flawEvents.flatMap(e=>{

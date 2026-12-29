@@ -310,3 +310,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - Record Failure on a targetless release allows eligible After Resolution responses and counts for failure-based Flaws. No recipient is added.
 - Foundry refreshes open delayed declarations on scene recipient changes. Buttons prevent repeat submissions while allowing validation to keep an action disabled.
 - The private SRD editor writes queued edits in revision order, warns before leaving with a save in progress, and refreshes the status when a chapter rename is undone.
+
+### Delayed Reactions and draft recovery · Companion 213 and Foundry 0.15.239
+
+- Foundry lets the GM finish a delayed Skill after its unlinked caster token is deleted. The card retains available targeting information and can trigger Reactions without making the former caster selectable.
+- Companion carries confirmed Defense and Support adjustments into the unresolved parent Skill. A failed Compel retains its own outcome even when another effect succeeds.
+- Both apps keep failed effects for absent recipients separate from resolved effects. Companion uses those failures when checking Flaws.
+- The private editor reconciles an interrupted save before retrying an undo. Structured Definition and ordinary Tag fields share the same draft.

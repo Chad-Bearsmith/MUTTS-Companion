@@ -260,7 +260,13 @@ async function openEditor(page, beforeReply) {
         const update=route.request().postDataJSON();
         assert.equal(update.revision,revision);
         draft = update.draft;
-        await beforeReply?.(revision);
+        const response=await beforeReply?.(revision);
+        if (response==='conflict') {
+          draft.chapters[0].body='Saved by a second tab';
+          revision+=2;
+          return route.abort('failed');
+        }
+        if (response==='drop') { revision++; return route.abort('failed'); }
         return route.fulfill({json:{revision:++revision}});
       }
       return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test',edition:13,rulesRevision:release.rulesRevision}}});
@@ -376,4 +382,69 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       await page.reload();
     }
   } finally { await browser.close(); }
+});
+
+test('A lost save reply protects undo through refocus and restores it at the accepted revision', async()=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH});
+  const held=Promise.withResolvers();
+  try {
+    const page=await browser.newPage();
+    const book=await openEditor(page, n=>n===1 ? held.promise : undefined);
+    const body=page.locator('#bodyText');
+    const original=await body.inputValue();
+    await Promise.all([page.waitForRequest(r=>r.method()==='PUT'),body.fill(original+' intermediate')]);
+    await body.fill(original);
+    const lost=page.waitForEvent('requestfailed',r=>r.method()==='PUT');
+    held.resolve('drop');
+    await lost;
+    await page.locator('#notice:not(:empty)').waitFor();
+    assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.locator('#state:text-is("Saved")').waitFor();
+    assert.equal(book.revision(),3);
+    assert.equal(book.saved().chapters[0].body,original);
+    assert.equal(await body.inputValue(),original);
+  } finally {held.resolve();await browser.close();}
+});
+
+test('Structured Definition and ordinary Tag fields share one draft while open',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH});
+  try {
+    const page=await browser.newPage();
+    const {tags,saved}=await openEditor(page);
+    const item=tags.find(t=>t.id==='unique.stunt');
+    await page.locator('#group').selectOption('tags');
+    await page.locator('#find').fill(item.label);
+    await page.locator('#entries').getByRole('button',{name:item.label,exact:true}).click();
+    const toggle=page.getByText('Definition Settings',{exact:true});
+    await toggle.click();
+    const raw=page.getByLabel('Structured Definition'), text=page.getByLabel('Rule Text');
+    const initial=JSON.parse(await raw.inputValue());
+    await raw.fill('{');
+    assert.equal(await page.locator('#state').innerText(),'Check definition');
+    await raw.fill(JSON.stringify({...initial,label:'Changed title'}));
+    await text.fill('New rule text');
+    assert.equal(JSON.parse(await raw.inputValue()).ruleText,'New rule text');
+    await toggle.click();
+    await page.locator('#state:text-is("Saved")').waitFor();
+    assert.equal(await text.inputValue(),'New rule text');
+    assert.equal(saved().tags[item.id].definition.label,'Changed title');
+    assert.equal(saved().tags[item.id].definition.ruleText,'New rule text');
+  } finally {await browser.close();}
+});
+
+test('An unknown revision after a lost reply keeps both the local edit and the other tab’s changes',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH});
+  try {
+    const page=await browser.newPage();
+    const book=await openEditor(page,()=> 'conflict');
+    const field=page.locator('#bodyText');
+    await field.fill('Local changes');
+    await page.locator('#notice:not(:empty)').waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await page.locator('#state:text-is("Review needed")').waitFor();
+    assert.equal(await field.inputValue(),'Local changes');
+    assert.equal(book.saved().chapters[0].body,'Saved by a second tab');
+    assert.equal(book.revision(),3);
+  } finally {await browser.close();}
 });

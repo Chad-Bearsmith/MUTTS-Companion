@@ -1,3 +1,4 @@
+import {absentEffects} from './fdos.ts'
 import {heldEvent} from '../shared/responses.ts'
 import {interposed} from '../shared/targets.ts'
 import {availableTarget} from './combat-targets.ts'
@@ -52,7 +53,7 @@ export function settleUnavailable(play: PlayState, actors: Character[], zones: E
               name: actors.find(a=>a.id===key)?.name ?? (key === 'table' ? 'At the Table' : 'Left Encounter'),
               summary: key === 'table' ? 'Resolved at the Table' : 'Left Encounter',
               mode: key === 'table' ? 'table' as const : 'apply' as const,
-              ...(key !== 'table' && {success:false,failure:true}),
+              ...(key !== 'table' && {success:false,failure:true,effects:absentEffects(use)}),
               opposing: 0,
               support: 0,
               fdos: 0,

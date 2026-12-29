@@ -230,8 +230,26 @@ function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fie
 
 // All effects read the same pre-application state (Skill Rules, Order of Operations).
 // Use identical Trigger Tag keys for live resolution and former Initiative slots.
-export function outputKeys(combat: CombatDeclaration, effect: Output) {
-  return effectKeys(effect.kind,outputName(effect),combat.modifiers?.find(m=>m.id===effect.id)?.names)
+export function outputKeys(combat: CombatDeclaration, effect: Output, tags?: string[]) {
+  const names = combat.modifiers?.find(m => m.id === effect.id)?.names ?? []
+  const name = outputName(effect)
+  // Older paid rolls did not pin the unbound Tag on the effect itself.
+  const compel = effect.kind === 'Bane' && effect.catalog?.definitionId === 'condition.bane.compel-x' &&
+    (names.includes('Compel') || (tags?.includes('x:compel') && !tags.includes('x:' + norm(name))))
+  return effectKeys(effect.kind, compel ? 'Compel' : name, names.filter(n => n !== 'Compel'))
+}
+
+// A missing recipient fails each declared output without applying anything.
+// Keep the keys that normal resolution would have used for If Failure.
+export function absentEffects(use: PaidSkillUse) {
+  const { combat, eventTags } = use
+  if (!combat) return []
+  const keys = use.options.map(effect => outputKeys(combat, effect, eventTags))
+  if (combat.damage) keys.push(effectKeys('damage', combat.damage))
+  if (combat.recovery) keys.push(['recover'])
+  if (combat.movement) keys.push(['move'])
+  if (linkKind(eventTags)) keys.push(eventTags!.filter(k => ['defend','oppose','support'].includes(k)))
+  return keys.map(keys => ({keys, failed: true}))
 }
 
 export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string, input: ResolutionInput) {
@@ -301,7 +319,7 @@ export function resolveUse(
     const rows = results.map((r) => r.row)
     const link = reactionFinal(input.fdos,use.roll)
     primaryFinal=rows[0]?.fdos??final?.fdos??link
-    const effects=rows.map(row=>({keys:outputKeys(combat,row.effect),failed:row.failed}))
+    const effects=rows.map(row=>({keys:outputKeys(combat,row.effect,use.eventTags),failed:row.failed}))
     if(final)effects.push({keys:['move'],failed:final.failed})
     if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
     outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}

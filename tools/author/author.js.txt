@@ -10,7 +10,7 @@ const by = id => document.getElementById(id);
 const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const action = (label, fn) => { const button = el('button', label); button.onclick = fn; return button; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-let draft, catalog, published, revision, sha, saved, timer, saving, conflict = false, busy = false;
+let draft, catalog, published, revision, sha, saved, timer, saving, uncertain, conflict = false, busy = false;
 let group = 'chapters', selected, mode = 'edit', advancedInvalid = false;
 const dirty = () => !!draft && !same(draft, saved);
 const note = message => { by('notice').textContent = message; };
@@ -23,6 +23,7 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 function accept(state) {
+  uncertain = undefined;
   ({ draft, published, revision, sha } = state);
   saved = structuredClone(draft);
   conflict = sha !== published.sha;
@@ -30,38 +31,54 @@ function accept(state) {
     state.kept?.length ? 'Updated to the published edition. Kept your private edits to ' + state.kept.join(', ') + '.' : '');
   status(conflict ? 'Review needed' : 'Saved');
 }
+// A dropped PUT response is ambiguous even when undo matches our last
+// acknowledged draft. Read back before retrying or accepting an external edit.
+const needsSave = () => !!uncertain || dirty();
+async function reconcile() {
+  const state = await api('/api/book');
+  const unchanged = state.revision === revision && same(state.draft, saved);
+  const accepted = state.revision === revision + 1 && same(state.draft, uncertain);
+  if (state.sha !== sha || state.published.sha !== sha || !(unchanged || accepted))
+    throw Object.assign(Error('The saved draft changed. Export your edits before reloading.'), { status:409 });
+  revision = state.revision;
+  saved = state.draft;
+  uncertain = undefined;
+  note('');
+}
 function pendingEdits() {
   // Undo can match the last saved draft while its replacement is in flight.
-  return !!saving || advancedInvalid || dirty();
+  return !!saving || advancedInvalid || needsSave();
 }
 function changed() {
   clearTimeout(timer);
   if (advancedInvalid) return;
   if (conflict) { status('Review needed'); return; }
-  if (!dirty() && !saving) { status('Saved'); return; }
+  if (!needsSave() && !saving) { status('Saved'); return; }
   status('Unsaved edits');
   if (!saving) timer = setTimeout(save, 550);
 }
 async function save() {
   if (saving) return saving;
-  if (!dirty() || conflict || busy || advancedInvalid) return;
+  if (!needsSave() || conflict || busy || advancedInvalid) return;
   clearTimeout(timer);
   saving = (async () => {
     // Drain subsequent edits in revision order. A reverted draft needs
     // its own write if the server just accepted the intermediate text.
-    while (dirty() && !conflict && !busy && !advancedInvalid) {
-      const snapshot = structuredClone(draft);
+    while (needsSave() && !conflict && !busy && !advancedInvalid) {
+      const snapshot = uncertain ? undefined : structuredClone(draft);
       try {
         status('Saving…');
+        if (uncertain) { await reconcile(); continue; }
         const response = await api('/api/book', 'PUT', { sha, revision, draft: snapshot });
         revision = response.revision; saved = snapshot; note('');
       } catch (error) {
+        if (snapshot && (!error.status || error.status >= 500)) uncertain = snapshot;
         conflict = error.status === 409;
         note(error.message); status(conflict ? 'Review needed' : 'Unsaved edits');
         return;
       }
     }
-    if (!advancedInvalid && !conflict) status(dirty() ? 'Unsaved edits' : 'Saved');
+    if (!advancedInvalid && !conflict) status(needsSave() ? 'Unsaved edits' : 'Saved');
   })();
   try { await saving; } finally { saving = null; }
 }
@@ -317,29 +334,60 @@ function store(record) {
   changed();
 }
 function libraryEditor(box) {
-  const record = structuredClone(sourceRecord()), item = record.definition || record;
-  field(box,'Name',item.label,value => { item.label=value; store(record); by('title').textContent=value; nav(); });
-  field(box,'Rule Text',item.ruleText,value => { item.ruleText=value; store(record); },{multiline:true,rows:5});
-  if (record.definition) {
-    const price = item.cost;
-    field(box,'Cost Type',price.kind,value => { item.cost=value==='inherent'?{kind:value}:value==='fixed'?{kind:value,unit:price.unit||'BP',amount:0}:{kind:value,unit:price.unit||'BP',expression:'N'};store(record);render(); },
-      {choices:[['fixed','Fixed'],['formula','Formula'],['inherent','Inherent']]});
-    if(price.kind!=='inherent') {
-      field(box,price.kind==='fixed'?'Cost':'Cost Formula',price.amount??price.expression,value => { if(price.kind==='fixed')price.amount=value.trim()?Number(value):null;else price.expression=value;store(record); });
-      field(box,'Points',price.unit,value=>{price.unit=value;store(record);},{choices:[['BP','BP'],['Flaw Points','Flaw Points']]});
-    }
-    for (const parameter of item.parameters.filter(p=>p.kind==='integer')) {
-      for (const key of ['minimum','maximum']) field(box,parameter.name+' '+(key==='minimum'?'Minimum':'Maximum'),parameter[key],value=>{parameter[key]=value.trim()?Number(value):null;store(record);});
-    }
-    const details=el('details'); details.append(el('summary','Definition Settings'));box.append(details);
-    const raw=field(details,'Structured Definition',JSON.stringify(item,null,2),(value,input)=>{
-      try {const next=JSON.parse(value); if(next.id!==selected)throw Error('Keep the stable ID.');record.definition=next;store(record);advancedInvalid=false;input.setCustomValidity('');changed();}
-      catch(e){advancedInvalid=true;input.setCustomValidity(e.message);status('Check definition');}
-    },{multiline:true,rows:14});
-    details.ontoggle=()=>{if(details.open && !advancedInvalid)raw.value=JSON.stringify(record.definition,null,2);else if(!details.open && !advancedInvalid && record.definition!==item)render();};
+  const record = structuredClone(sourceRecord());
+  const fields = el('div');
+  fields.style.display = 'contents';
+  box.append(fields);
+  let raw;
+  function commit() {
+    if (raw) raw.value = JSON.stringify(record.definition,null,2);
+    store(record);
   }
-  const kind = record.definition ? 'Tag' : item.kind;
+  function drawFields() {
+    fields.replaceChildren();
+    const item = record.definition || record;
+    field(fields,'Name',item.label,value => { item.label=value; commit(); by('title').textContent=value; nav(); });
+    field(fields,'Rule Text',item.ruleText,value => { item.ruleText=value; commit(); },{multiline:true,rows:5});
+    if (record.definition) {
+      const price = item.cost;
+      field(fields,'Cost Type',price.kind,value => { item.cost=value==='inherent'?{kind:value}:value==='fixed'?{kind:value,unit:price.unit||'BP',amount:0}:{kind:value,unit:price.unit||'BP',expression:'N'};commit();drawFields(); },
+        {choices:[['fixed','Fixed'],['formula','Formula'],['inherent','Inherent']]});
+      if(price.kind!=='inherent') {
+        field(fields,price.kind==='fixed'?'Cost':'Cost Formula',price.amount??price.expression,value => { if(price.kind==='fixed')price.amount=value.trim()?Number(value):null;else price.expression=value;commit(); });
+        field(fields,'Points',price.unit,value=>{price.unit=value;commit();},{choices:[['BP','BP'],['Flaw Points','Flaw Points']]});
+      }
+      for (const parameter of item.parameters.filter(p=>p.kind==='integer')) {
+        for (const key of ['minimum','maximum']) field(fields,parameter.name+' '+(key==='minimum'?'Minimum':'Maximum'),parameter[key],value=>{parameter[key]=value.trim()?Number(value):null;commit();});
+      }
+    }
+  }
+  drawFields();
+  if (record.definition) {
+    const details=el('details'); details.append(el('summary','Definition Settings'));box.append(details);
+    raw=field(details,'Structured Definition',JSON.stringify(record.definition,null,2),(value,input)=>{
+      try {
+        const next=JSON.parse(value);
+        if(next?.id!==selected)throw Error('Keep the stable ID.');
+        if(typeof next.label!=='string' || !next.cost || !Array.isArray(next.parameters) ||
+            next.parameters.some(p=>!p || typeof p!=='object'))throw Error('Check the label, cost and parameters.');
+        record.definition=next;
+        fields.inert=advancedInvalid=false;
+        input.setCustomValidity('');
+        // Replace only the ordinary controls so the JSON caret stays put.
+        drawFields();
+        by('title').textContent=next.label;
+        store(record);
+        nav();
+      } catch(e) {
+        fields.inert=advancedInvalid=true;
+        input.setCustomValidity(e.message);
+        status('Check definition');
+      }
+    },{multiline:true,rows:14});
+  }
+  const kind = record.definition ? 'Tag' : record.kind;
   const remove = action('Remove ' + kind, () => {
+    const item = record.definition || record;
     if (!confirm('Remove “' + item.label + '” from your private draft?')) return;
     if (Object.hasOwn(catalog[group], selected)) draft[group][selected] = null;
     else delete draft[group][selected];
@@ -447,7 +495,7 @@ function review(box) {
   box.append(el('p','Published catalog changes update Companion and Foundry. Changes to roll resolution, effect timing, or other programmed rules also need matching gameplay code. Keep the draft here while that work is pending.'));
   const publish=action('Publish Changes',async()=>{
     await save();
-    if(dirty()||conflict||busy)return note('Save the latest draft before publishing.');
+    if(needsSave()||conflict||busy)return note('Save the latest draft before publishing.');
     if(!confirm('Publish this revision to Companion and Foundry? Confirm that any required gameplay code is ready.'))return;
     await locked(async()=>{accept(await api('/api/publish','POST',{revision,automationReviewed:true}));render();status('Published');});
   });
@@ -563,10 +611,11 @@ by('file').onchange=()=>locked(async()=>{
 window.addEventListener('beforeunload',event=>{
   if(pendingEdits()){event.preventDefault();event.returnValue=true;}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden && dirty())void save();});
-window.addEventListener('online',()=>{if(dirty()&&!conflict)save();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden && needsSave())void save();});
+window.addEventListener('online',()=>{if(needsSave()&&!conflict)save();});
 window.addEventListener('focus',async()=>{
-  if(!draft||busy||saving||dirty()||advancedInvalid||by('settings').open)return;
+  if(uncertain)return save();
+  if(!draft||busy||saving||needsSave()||advancedInvalid||by('settings').open)return;
   const was=revision;
   try{const state=await api('/api/book');if(was===revision&&!pendingEdits()&&!busy&&!by('settings').open&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
 });
