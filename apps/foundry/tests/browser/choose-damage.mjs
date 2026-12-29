@@ -171,32 +171,56 @@ test('Remove targeting uses Combat Zone coverage in the Foundry picker and the p
   assert.equal(targets.filter(r=>r.environment).length,2)
 })
 
-test('Untracked table rolls can be reopened and resolved without choosing a token',async t=>{
+test('Untracked table rolls share one row of outcomes in chat and the reopened prompt',async t=>{
   const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
     entry:fileURLToPath(new URL('../../src/resolution.js',import.meta.url)),name:'reviewUI',formats:['iife']}}})
   const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
   t.after(()=>browser.close())
   const page=await browser.newPage()
-  await page.setContent('<main></main>')
+  await page.setContent(`<div class="chat-message"><article class="mutts-chat" style="width:245px"></article></div>
+    <dialog open class="mutts-prompt"><article class="mutts-chat" style="width:379px"></article></dialog>`)
+  for(const name of ['mutts','chat']){
+    await page.addStyleTag({path:fileURLToPath(new URL('../../public/'+name+'.css',import.meta.url))})
+  }
   await page.addScriptTag({content:assets[0].output[0].code})
-  await page.evaluate(()=>{
-    globalThis.game={user:{isGM:true},messages:[],combats:[]}
-    globalThis.canvas={scene:{tokens:[]}}
-    globalThis.ui={notifications:{error:text=>globalThis.document.body.append(text)}}
-    const rollCard={eventScope:'table',effects:[{action:'damage'}],declaredTargets:[],costReceipt:'1 AP'}
-    const message={id:'table1',flags:{mutts:{rollCard}},isAuthor:true,canUserModify:()=>true,
-      getFlag:(_ns,k)=>message.flags.mutts[k],
-      update:changes=>{
-        rollCard.tableOutcome=changes['flags.mutts.rollCard.tableOutcome']
-        render()
-      }}
-    const render=()=>globalThis.document.querySelector('main').replaceChildren(globalThis.reviewUI.resolutionView(message,rollCard))
-    render()
-    render()
-  })
-  assert.equal(await page.getByRole('button',{name:'Mixed'}).count(),0)
-  await page.getByRole('button',{name:'Failure'}).click()
-  await page.waitForTimeout(100)
-  assert.match(await page.locator('body').innerText(),/Resolved at the Table · Failure/)
-  assert.equal(await page.locator('[data-resolution-pending]').count(),0)
+  for(const mixed of [false,true]){
+    await page.evaluate(mixed=>{
+      globalThis.game={user:{isGM:true},messages:[],combats:[]}
+      globalThis.canvas={scene:{tokens:[]}}
+      globalThis.ui={notifications:{error:text=>globalThis.document.body.append(text)}}
+      const rollCard={eventScope:'table',effects:[{action:'damage'}],declaredTargets:[],costReceipt:'1 AP'}
+      if(mixed)rollCard.effects.push({action:'move'})
+      const message={id:'table1',flags:{mutts:{rollCard}},isAuthor:true,canUserModify:()=>true,
+        getFlag:(_ns,k)=>message.flags.mutts[k],
+        update:changes=>{
+          rollCard.tableOutcome=changes['flags.mutts.rollCard.tableOutcome']
+          render()
+        }}
+      const render=()=>globalThis.document.querySelectorAll('.mutts-chat').forEach(card=>{
+        card.replaceChildren(globalThis.reviewUI.resolutionView(message,rollCard))
+      })
+      render()
+      render()
+    },mixed)
+    const outcomes=mixed?['Failure','Mixed','Success']:['Failure','Success']
+    for(const surface of ['.chat-message','dialog']){
+      const section=page.locator(surface+' [data-resolution-pending]')
+      const buttons=section.getByRole('button')
+      assert.deepEqual(await buttons.allTextContents(),outcomes)
+      const box=await section.boundingBox()
+      const width=(box.width-6*(outcomes.length-1))/outcomes.length
+      const first=await buttons.first().boundingBox()
+      for(const i of outcomes.keys()){
+        const button=await buttons.nth(i).boundingBox()
+        assert.equal(button.y,first.y)
+        assert.equal(button.height,32)
+        assert.ok(Math.abs(button.width-width)<0.1)
+        assert.ok(Math.abs(button.x-box.x-i*(width+6))<0.1)
+      }
+    }
+    const outcome=mixed?'Mixed':'Failure'
+    await page.locator(mixed?'dialog':'.chat-message').getByRole('button',{name:outcome}).click()
+    await page.locator('[data-resolution-pending]').first().waitFor({state:'detached'})
+    assert.equal(await page.getByText('Resolved at the Table · '+outcome).count(),2)
+  }
 })

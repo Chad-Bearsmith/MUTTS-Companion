@@ -82,6 +82,25 @@
 .mutts-chat[data-turn-review] :is(h3,h4,p) {margin:0;border:0}
 .mutts-chat[data-turn-review] h3 {color:var(--mc-ink);font:600 21px/1.1 Georgia,serif}
 .mutts-chat .mc-action button {white-space:normal;height:auto;min-height:26px}
+.mutts-chat .mc-manual-resolution {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;
+  border-top:1px solid var(--mc-line);padding-top:8px;
+}
+/* Carolingian UI overrides the chat message palette. Keep the same colors in the prompt and sidebar. */
+.mutts-chat .mc-manual-resolution > p {margin:0;color:var(--mc-muted) !important;font-size:12px;line-height:1.4}
+.mutts-chat .mc-table-outcomes {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  gap:6px;margin-top:6px;
+}
+.mutts-chat .mc-manual-resolution .mc-table-outcomes > button {
+  display:flex;align-items:center;justify-content:center;min-width:0;width:100%;min-height:32px;
+  padding:4px 3px;margin:0;border-radius:5px;line-height:1.25;text-align:center;
+  color:var(--mc-ink) !important;background:var(--mc-chip) !important;
+  border:1px solid color-mix(in srgb,var(--mc-line),var(--mc-ink) 14%) !important;
+}
+.mutts-chat .mc-manual-resolution .mc-table-outcomes > button:is(:hover,:focus-visible) {
+  border-color:var(--mc-muted) !important;background:color-mix(in srgb,var(--mc-chip),var(--mc-ink) 9%) !important;
+}
 .mutts-chat .mc-base {display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;color:var(--mc-muted);font-size:11px}
 .mutts-chat .mc-preview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:var(--mc-chip);border-radius:4px;padding:6px 8px}
 .mutts-chat .mc-preview small,.mutts-chat .mc-preview strong {display:block}

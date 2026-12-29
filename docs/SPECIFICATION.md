@@ -369,3 +369,7 @@ Approved against SRD 44, Damage & Defeat, Reaction Skills, Skill Stunting, Restr
 - A Reaction on Cooldown or out of Charges can prompt only when a legal [Ignore] declaration and payment are available. [No Stunt] prevents adding [Ignore] but still allows a printed [Ignore]. [Automatic] allows neither.
 - For [Use N X], reduce every eligible source at payment. Recalculate the effective Magnitude for previews and receipts after excluding depleted sources. Keep Static baselines intact.
 - Foundry shows an available [N Free] use as Free Use · 0 AP. When the last use is spent, show the payable AP cost or stop offering the Reaction if it cannot be funded.
+
+### Manual Resolution · Foundry 0.15.248
+
+The chat card and resolution prompt show the available outcomes in one row of equal-width buttons with 6px gaps and a minimum height of 32px. When Mixed is unavailable, Failure and Success each take half the available space. This keeps both views consistent in standard Foundry and Carolingian UI.

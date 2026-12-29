@@ -313,8 +313,9 @@ function tableResolution(message,roll){
     section.append(el('small','Awaiting the roller or GM.'))
     return section
   }
+  section.classList.add('mc-manual-resolution')
   const actions=el('div')
-  actions.className='prompt-row'
+  actions.className='mc-table-outcomes'
   for(const outcome of tableOutcomes(roll)){
     actions.append(button(outcome,async()=>{
       if(recording.has(message.id))return
