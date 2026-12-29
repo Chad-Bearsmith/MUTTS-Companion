@@ -6,6 +6,16 @@ import type { ManualTag, Skill } from '../domain/sheet.ts'
 import { reactionOffer } from './passive-conditions.ts'
 import { linked } from './skill-payment.ts'
 
+// An empty counter or Cooldown can only be waived with a legal declaration.
+// No Stunt still permits a printed Ignore. Automatic forbids both routes.
+export function canBypass(skill: Skill, blockers: ManualTag[], canStunt: boolean) {
+  if (!blockers.length) return true
+  const tags = linked(skill)
+  return !tags.some(t => t.id === 'restriction.automatic') &&
+    (canStunt || tags.some(t => t.id === 'unique.ignore')) &&
+    blockers.every(tag => editableTagCost(coreReference, tag) !== null)
+}
+
 // Restriction Tags — Cooldown 1/2, N Charges. Reward Uses are permanent.
 export function skillAvailability(skill: Skill, state: EntityPlay, round?: number, last?: number) {
   const tags = linked(skill)

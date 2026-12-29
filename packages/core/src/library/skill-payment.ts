@@ -27,6 +27,15 @@ export function disablePools(play: PlayState, owner?: IndependentSkill) {
   })
 }
 
+// SRD · Use N X and multiple Magnitudes. A source reduced to zero also
+// stops contributing its bonus to the effective Magnitude, even if Static.
+export function boonMagnitude(sources: readonly Effect[], cost = 0) {
+  const active = (cost ? sources.map(e => ({ ...e, current: Math.max(0, e.current - cost) })) : sources)
+    .filter(isEffectActive)
+  return active[0]?.automation?.stacking === 'sum'
+    ? active.reduce((sum, e) => sum + e.current, 0) : groupMagnitude(active)
+}
+
 // Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
 export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false, threshold?: () => number | null) {
   const tags = linked(skill)
@@ -50,7 +59,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const payer = entityPlay(play, poolId)
   const counters = []
   const manual = []
-  const boons = new Map<string, { name: string; sources: Effect[]; magnitude: number; cost: number }>()
+  const boons = new Map<string, { name: string; sources: Effect[]; magnitude: number; cost: number; after: number }>()
   let damage = 0
   let points = activation ? 0 : 1
   let valid = true
@@ -76,12 +85,11 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
       const key = name.toLowerCase()
       const sources = state.effects.filter(e => e.kind === 'Boon' && !e.id.startsWith('environment/') &&
         isEffectActive(e) && bareName(effectDisplayName(e)).toLowerCase() === key)
-      const magnitude = sources[0]?.automation?.stacking === 'sum'
-        ? sources.reduce((sum, e) => sum + e.current, 0) : groupMagnitude(sources)
+      const magnitude = boonMagnitude(sources)
       const amount = Number(tagVariableValue(tag, 'N'))
       const cost = (boons.get(key)?.cost ?? 0) + amount
       if (!key || !Number.isSafeInteger(amount) || amount < 1 || magnitude < cost) valid = false
-      boons.set(key, { name, sources, magnitude, cost })
+      boons.set(key, { name, sources, magnitude, cost, after: boonMagnitude(sources, cost) })
     }
     if (id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
   }

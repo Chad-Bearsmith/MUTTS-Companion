@@ -360,3 +360,12 @@ Approved against SRD 44, Reaction Skills, Ignore, Restriction Tags, Flaw Tags an
 - After previewing a waiver of depleted Charges, still require available AP or an eligible free use. In Companion, an unfunded option must not pause Guided combat.
 - In Foundry, Inactivate prevents application and its follow-up tasks. Preserve successful resolution events for [N On Boon] and matching [N On X] Flaws at 0 or more Final Degrees of Success. A scheduled application does not repeat that event.
 - In Foundry, offer the AP reduction for Disable only when an active personal source can be reduced. A stronger permanent or environmental source can mask the reduction without preventing it.
+
+### Reaction eligibility and costs · Companion v.220 and Foundry 0.15.247
+
+Approved against SRD 44, Damage & Defeat, Reaction Skills, Skill Stunting, Restriction Tags and Boon Rules.
+
+- Recheck Defeated before a Reaction roll, including manual sheet use. Only a Reaction with both [Automatic] and [Innate] can be used while Defeated. Existing paid rolls remain resolvable.
+- A Reaction on Cooldown or out of Charges can prompt only when a legal [Ignore] declaration and payment are available. [No Stunt] prevents adding [Ignore] but still allows a printed [Ignore]. [Automatic] allows neither.
+- For [Use N X], reduce every eligible source at payment. Recalculate the effective Magnitude for previews and receipts after excluding depleted sources. Keep Static baselines intact.
+- Foundry shows an available [N Free] use as Free Use · 0 AP. When the last use is spent, show the payable AP cost or stop offering the Reaction if it cannot be funded.

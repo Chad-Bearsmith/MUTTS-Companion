@@ -1445,6 +1445,24 @@ test('Ignore cannot change the trigger type, range or AP needed after waiving Ch
   }
 })
 
+// SRD · No Stunt, Ignore, Charges and Cooldown. Guided play must have a path to payment.
+test('Guided combat waits for a blocked Reaction only when its restrictions can be waived',()=>{
+  for(const lock of ['charges','cooldown-2'])for(const path of ['none','printed','stunt','automatic']){
+    const {b,room,bite}=reactionEncounter('trigger.on-attack','opposition.defend','range.self-only')
+    const skill=b.sheet.skills[0]
+    const blocker=tag('restriction.'+lock,{N:'1'})
+    skill.tags.push(blocker)
+    if(path==='automatic')skill.tags.push(tag('restriction.automatic'))
+    if(path==='none'||path==='printed')skill.tags.push(tag('reward-restriction.no-stunt'))
+    if(path==='printed')skill.tags.push(tag('unique.ignore'))
+    b.play=resolveCorePlay(b.play,b.sheet)
+    if(lock==='charges')b.play.root.trackers.find(t=>t.id.endsWith('/'+blocker.id))!.count=0
+    else b.play.root.skillUses=[{id:skill.id,cooldownRound:2,range:'self',options:[],result:{title:'Paid',detail:''}}]
+    applyCommand(room,'gm',bite)
+    assert.equal(!!waitingOn(room.actors,3,bite.useId),path==='printed'||path==='stunt',lock+' '+path)
+  }
+})
+
 test('Movement and changed coverage use current personal and target restrictions without saving Zone sources',()=>{
   for(const enter of [false,true])for(const type of ['if-x','if-target-x']){
     const {a,b,room,bite,command}=reactionEncounter('trigger.on-attack','opposition.defend','range.same-zone')

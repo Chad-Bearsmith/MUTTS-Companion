@@ -296,6 +296,25 @@ test('Skill costs · Use N X is paid once, including on failed rolls, preserving
   assert.equal(boon.current, 5)
 })
 
+test('Use N X · payment previews recalculate the group after each source loses Magnitude', () => {
+  const skill = action('Spend', [tag('restriction.use-n-x', { N:'1', X:'Regenerate' })])
+  for (const [first,second,expected] of [[3,1,2],[3,2,3],[1,1,0]]) {
+    const play = emptyPlay()
+    play.root.ap = 1
+    play.root.effects = [
+      {id:'a',kind:'Boon',name:'Regenerate',source:'A',active:true,current:first,static:false,baseline:null},
+      {id:'b',kind:'Boon',name:'Regenerate',source:'B',active:true,current:second,static:true,baseline:second},
+    ]
+    const preview = (state:typeof play) => paymentOptions(skill,state,undefined,'ap','parent',true).plan.boons[0]
+    const {magnitude,after} = preview(play)
+    assert.deepEqual([magnitude,after],[first+1,expected])
+    assert.deepEqual(play.root.effects.map(e=>e.current),[first,second])
+    const paid = paySkill(play,skill,undefined,'ap','parent')
+    assert.equal(preview(paid).magnitude,after)
+    assert.equal(paid.root.effects.find(e=>e.static)?.current,second-1)
+  }
+})
+
 test('Rewards · lose attached Skills with a depleted source, never infer an ambiguous name', async () => {
   const { attachments, lostRewards, rewardPoints } = await import('@mutts/core/library/rewards')
   const uses = tag('reward.uses',{N:'1'})

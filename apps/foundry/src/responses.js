@@ -6,6 +6,8 @@ import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
 import { reactionHints } from '@mutts/core/library/reactions'
+import { canBypass } from '@mutts/core/library/skill-availability'
+import { allowsStunt } from './stunting.js'
 import { targetOffer, reactionFunding } from './reaction-preview.js'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { eventRows, reactionScene, targetFacts } from './scene-recipients.js'
@@ -51,18 +53,19 @@ function options(message, event, scene) {
       if (entry.function !== 'Reaction') continue
       const automatic = hasRule(entry, 'restriction.automatic')
       if (mode() === 'Manual' && !automatic) continue
-      if (state.defeated && !(automatic && hasRule(entry, 'unique.innate'))) continue
       const offer = eventOffer(message, event, doc, entry, scope)
       if (!offer) continue
+      // A blocked Skill with no legal waiver must not create a pending Move either.
+      const status = availability(doc, entry, state)
+      if (!canBypass(entry, status.blockers, allowsStunt(entry))) continue
       const remove = entry.tags.some(t => t.reference?.definitionId?.startsWith('effect.remove'))
       const tokens = scene.filter(r => !r.environment || remove).map(r => r.token)
       const targeted = targetOffer(offer, facts.find(r => r.key === token), facts, event, tokens)
       if (!targeted) continue
       const targets = scene.filter(r => targeted.value.includes(r.token))
       const card = entryCard(entry, entry.id, { sheet: record.sheet, state, editable: true })
-      const status = availability(doc, entry, state)
       const funding = reactionFunding(doc, targeted.skill, scope)
-      const unavailable = card.spent || status.expended || (automatic && status.blockers.length > 0) || !funding
+      const unavailable = card.spent || status.expended || !funding
       const cost = funding?.value ?? 'Cost unavailable'
       const inspect = (...args) => {
         const latest =

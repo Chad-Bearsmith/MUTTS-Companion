@@ -599,7 +599,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {plan.ownShare!==null&&plan.split&&plan.split.min!==plan.split.max&&payment==='ap'&&
         <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e=>setPool('split/'+e.target.value)}/></label>}
       <dl className="skill-use-terms"><div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
-        {plan.boons.map(b => <div key={b.name}><dt>{b.name || 'Choose a Boon'}</dt><dd>{b.magnitude} → {b.cost > b.magnitude ? 'Insufficient' : b.magnitude - b.cost}</dd></div>)}
+        {plan.boons.map(b => <div key={b.name}><dt>{b.name || 'Choose a Boon'}</dt><dd>{b.magnitude} → {b.cost > b.magnitude ? 'Insufficient' : b.after}</dd></div>)}
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}

@@ -38,6 +38,7 @@ import { applyDefeatThreshold, emptyEntityPlay, recoveryBlock } from '@mutts/cor
 import { packLockKey } from '@mutts/core/domain/sheet'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, isEffectActive, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
+import {boonMagnitude} from '@mutts/core/library/skill-payment'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { permanentSources, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
@@ -357,6 +358,15 @@ export function checkCosts(doc,costs,skillId){
   }
 }
 
+// Immediate payment and older unpaid cards must report the same change.
+export function debitBoon(effects,cost) {
+  const sources=effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
+  const [group,...others]=conditionGroups(sources)
+  if(!group || others.length || group.current<cost.amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
+  for(const source of sources)source.current=Math.max(0,source.current-cost.amount)
+  return {sources,before:group.current,after:boonMagnitude(sources)}
+}
+
 function costSection(message,r) {
   const pane=el('div')
   const user=globalThis.fromUuidSync(r.costRecipient)
@@ -378,11 +388,8 @@ function costSection(message,r) {
           const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored)
           let operations=[],details
           if(cost.kind==='boon'){
-            const sources=state.effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
-            const [group,...others]=conditionGroups(sources)
-            if(!group || others.length || group.current<cost.amount)throw new Error('Insufficient active '+cost.binding.name+' Magnitude.')
-            details=cost.binding.name+' Magnitude '+group.current+' → '+(group.current-cost.amount)
-            for(const source of sources)source.current=Math.max(0,source.current-cost.amount)
+            const {sources,before,after}=debitBoon(state.effects,cost)
+            details=cost.binding.name+' Magnitude '+before+' → '+after
             operations=effectOperations(doc,portableSources(state.effects.filter(e=>!sources.includes(e)||e.static||e.current)))
             target.effects=[]
           }else if(cost.kind==='damage'){

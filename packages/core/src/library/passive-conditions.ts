@@ -81,6 +81,11 @@ export function frozenBoon(effect: Effect, effects: readonly Effect[]) {
 // from conditions on the source, recipients and outcome of the trigger.
 export function skillRestriction(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null = () => null) {
   if (state.effects.some(e => disables(e, skill) && isEffectActive(e))) return 'Disabled · ' + skill.name
+  // Defeat applies even to manual Reactions and rolls with no AP cost.
+  if (state.defeated && skill.function === 'Reaction') {
+    const ids = new Set(skill.tags.map(t => findLinkedTag(pack, t)?.id))
+    if (!ids.has('restriction.automatic') || !ids.has('unique.innate')) return 'Cannot react while Defeated.'
+  }
   const checks = skill.tags.flatMap(tag => requirement(tag, state, pack) ?? [])
   if (!checks.length) return
   const facts = { names: activeNames(state.effects), threshold: threshold() }

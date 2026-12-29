@@ -3,7 +3,8 @@ import { linked } from '@mutts/core/library/skill-payment'
 import type { IndependentSkill } from '@mutts/core/domain/sheet'
 import type { PlayState } from '@mutts/core/domain/play'
 import { paymentOptions, currentCooldown } from '../library/skill-use.ts'
-import { skillAvailability, previewIgnore } from '@mutts/core/library/skill-availability'
+import { canBypass, skillAvailability, previewIgnore } from '@mutts/core/library/skill-availability'
+import { mayStunt } from '../library/stunting.ts'
 import { skillsFor } from './turn-review.ts'
 import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
 import type { EnvironmentalZone } from '../library/environment.ts'
@@ -59,7 +60,7 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
         const {targets, offer, plan: funded} = preview
         const blocked = status.expended
           ? 'Expended'
-          : automatic && status.blockers.length
+          : !canBypass(skill, status.blockers, mayStunt(skill))
             ? 'Unavailable'
             : !funded
               ? 'Cost unavailable'

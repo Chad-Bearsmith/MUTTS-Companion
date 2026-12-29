@@ -212,6 +212,77 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
   assert.equal(conditionProjection(actor,data,true).preview.after,5)
 })
 
+test('Reaction Skills · Defeated blocks manual Innate rolls and allows Automatic Innate',async t=>{
+  const {skillRestriction}=await import('@mutts/core/library/passive-conditions')
+  const {eventOffer}=await import('../src/reaction-events.js')
+  const {currentScope}=await import('../src/play.js')
+  const {record}=setup()
+  record.play.root.defeated=true
+  record.play.root.ap=0
+  const {actor}=combatDoc(t,record)
+  const scope=currentScope(actor)
+  const event={source:actor.uuid,recipients:[actor.uuid]}
+  const message={id:'m',flags:{mutts:{movement:{}}}}
+  for(const automatic of [false,true])for(const innate of [false,true]){
+    const entry={...readItem(newItem('skill','Step','Reaction')).entry,tags:[
+      tag('trigger.on-move'),tag('effect.move'),tag('range.self-only'),
+      ...(automatic?[tag('restriction.automatic')]:[]),...(innate?[tag('unique.innate')]:[]),
+    ]}
+    assert.equal(!skillRestriction(entry,scope.state,reference),automatic&&innate)
+    assert.equal(!!eventOffer(message,event,actor,entry,scope,false),automatic&&innate)
+  }
+})
+
+test('No Stunt · only a printed Ignore can bypass empty Charges and Cooldown together',async()=>{
+  const {canBypass,skillAvailability}=await import('@mutts/core/library/skill-availability')
+  const {allowsStunt}=await import('../src/stunting.js')
+  const charges=tag('restriction.charges',{N:1})
+  const entry={...readItem(newItem('skill','Guard','Reaction')).entry,tags:[
+    tag('trigger.on-attack'),tag('opposition.defend'),charges,tag('restriction.cooldown-2'),tag('reward-restriction.no-stunt'),
+  ]}
+  const state={trackers:[{id:'auto:'+entry.id+'/'+charges.id,automatic:true,count:0}]}
+  const {blockers}=skillAvailability(entry,state,3,2)
+  assert.equal(blockers.length,2)
+  const allowed=()=>canBypass(entry,blockers,allowsStunt(entry))
+  assert.equal(allowed(),false)
+  entry.tags.push(tag('unique.ignore'))
+  assert.equal(allowed(),true)
+  entry.tags.push(tag('restriction.automatic'))
+  assert.equal(allowed(),false)
+})
+
+test('N Free · Reaction cost follows the current preferred payment and remaining uses',async t=>{
+  const {reactionFunding}=await import('../src/reaction-preview.js')
+  const {currentScope}=await import('../src/play.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {record}=setup()
+  const entry={...readItem(newItem('skill','Step','Reaction')).entry,tags:[
+    tag('trigger.on-move'),tag('effect.move'),tag('unique.n-free',{N:1}),tag('range.self-only'),
+  ]}
+  record.sheet.skills=[entry]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  for(const [count,ap,label] of [[1,0,'Free Use · 0 AP'],[1,2,'Free Use · 0 AP'],[0,2,'1 AP'],[0,0,undefined]]){
+    record.play.root.ap=ap
+    record.play.root.trackers[0].count=count
+    const {actor}=combatDoc(t,record)
+    assert.equal(reactionFunding(actor,entry,currentScope(actor))?.value,label)
+  }
+})
+
+test('Use N X · payment receipt excludes the lost bonus from a depleted source',async t=>{
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {prepareDebit}=await import('../src/skill-debit.js')
+  const {record}=setup()
+  record.play.root.effects=[3,1].map((current,i)=>({id:globalThis.crypto.randomUUID(),kind:'Boon',name:'Regenerate',
+    source:'Gift '+i,current,static:false,active:true,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.regenerate'}}))
+  const {actor}=combatDoc(t,record)
+  const result=prepareDebit(actor,{funding:{},costs:[{kind:'boon',amount:1,binding:{kind:'Boon',name:'Regenerate'}}]})
+  assert.equal(result.details,'Regenerate 4 → 2')
+  const changes=result.operations.find(op=>op.action==='update').updates
+  assert.equal(JSON.parse(changes[0]['flags.mutts.condition']).current,2)
+  assert.equal(result.operations.find(op=>op.action==='delete').ids.length,1)
+})
+
 test('Ignore previews only the needed restrictions and leaves the roll binding',async t=>{
   const {eventOffer,eligibleEvent}=await import('../src/reaction-events.js')
   const {targetOffer,reactionFunding}=await import('../src/reaction-preview.js')

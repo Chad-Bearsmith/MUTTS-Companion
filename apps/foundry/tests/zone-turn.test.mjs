@@ -233,8 +233,9 @@ test('Reaction offers check the responding entity before launch and on revalidat
   globalThis.game={messages:[],combat:{id:'c',started:true,round:2}}
   const message={id:'a',flags:{mutts:{movement:{eventScope:'c/2'}}}}
   const scope={state:emptyPlay().root,limits:{defeat:100}}
-  const offer=(id)=>eligibleEvent(message,{source:'t',recipients:['t']},{uuid:'Actor.a'},
-    {function:'Reaction',id:'s',tags:[tag('trigger.on-move'),tag('restriction.automatic'),tag('restriction.'+id,{N:'5'})]},scope)
+  const offer=(id,innate=false)=>eligibleEvent(message,{source:'t',recipients:['t']},{uuid:'Actor.a'},
+    {function:'Reaction',id:'s',tags:[tag('trigger.on-move'),tag('restriction.automatic'),
+      ...(innate?[tag('unique.innate')]:[]),tag('restriction.'+id,{N:'5'})]},scope)
   assert.equal(offer('if-wounded'),false)
   assert.equal(offer('if-defeated'),false)
   scope.state.damage=49
@@ -243,8 +244,10 @@ test('Reaction offers check the responding entity before launch and on revalidat
   scope.state.damage=50
   assert.equal(offer('over-n-10-wounded'),true)
   scope.state.defeated=true
-  assert.equal(offer('if-defeated'),true)
-  assert.equal(offer('if-not-defeated'),false)
+  // If Defeated is a restriction. Only Automatic together with Innate grants permission.
+  assert.equal(offer('if-defeated'),false)
+  assert.equal(offer('if-defeated',true),true)
+  assert.equal(offer('if-not-defeated',true),false)
 })
 
 test('A declared Remove can trigger on an interactible Zone, alone or alongside an actor',async t=>{

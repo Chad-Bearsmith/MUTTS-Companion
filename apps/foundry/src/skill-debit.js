@@ -1,13 +1,12 @@
 // SRD 42 · Paying Skill Costs. Build one batch for the roll and all pools.
 // Reserve payment with the die. Keep the funding component separate so a
 // Critical can waive it without rolling back Damage, Charges or Boon costs.
-import {isEffectActive} from '@mutts/core/library/skill-totals'
 import {button,choose,field,promptActions,sheetDialog,showDialog} from './controls.js'
 import {paymentChoices,defaultPayment} from './payment.js'
 import {commitReceipt} from './card-receipt.js'
 import {documentUpdate,effectOperations} from './cleanup.js'
-import {checkCosts,currentScope,storedState,conditionGroups,withDamage} from './play.js'
-import {matchesBinding,portableSources} from './conditions.js'
+import {checkCosts,currentScope,storedState,debitBoon,withDamage} from './play.js'
+import {portableSources} from './conditions.js'
 
 export async function fundingChoice(user,roll,automatic){
   if(!roll.payment || roll.payment.innate)return {}
@@ -111,11 +110,8 @@ export function prepareDebit(user,roll){
       Object.assign(target,{damage:next.damage,defeated:next.defeated})
     }else if(cost.kind==='boon'){
       effects??=globalThis.structuredClone(currentScope(user).state.effects)
-      const sources=effects.filter(e=>!e.environment&&matchesBinding(e,cost.binding)&&isEffectActive(e))
-      const [group]=conditionGroups(sources)
-      if(!group || group.current<cost.amount)throw new Error('Insufficient Boon Magnitude.')
-      receipt.push(cost.binding.name+' '+group.current+' → '+(group.current-cost.amount))
-      for(const source of sources)source.current=Math.max(0,source.current-cost.amount)
+      const {before,after}=debitBoon(effects,cost)
+      receipt.push(cost.binding.name+' '+before+' → '+after)
     }else throw new Error('Unknown Skill cost.')
   }
   if(effects){
