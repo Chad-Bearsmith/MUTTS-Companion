@@ -23,7 +23,7 @@ import { movement, ruleOf, effectIdentity } from './effect-rules.js'
 import { button, choose, el, field, sheetDialog, showDialog, promptActions } from './controls.js'
 import { finalDegrees } from './final-degrees.ts'
 import { recipientAdjustments } from './incoming-degrees.js'
-import { targetsSelf, sceneRecipients, rollRecipients } from './scene-recipients.js'
+import { targetsSelf, resolutionRoll, sceneRecipients, rollRecipients } from './scene-recipients.js'
 import { groupsOf } from './effect-panel.js'
 
 
@@ -337,6 +337,8 @@ function tableResolution(message,roll){
 }
 
 export function resolutionView(message,roll,scope,open){
+  const originallySelf=targetsSelf(roll)
+  roll=resolutionRoll(roll,message)
   if(tableRoll(message.id,message.flags?.mutts))return tableResolution(message,roll)
   const manual=message.id+'_manual'
   const isManual=r=>!r.key.includes('_flaw_') && (r.key===manual || r.key.startsWith(manual+'_'))
@@ -447,7 +449,8 @@ export function resolutionView(message,roll,scope,open){
     const links=linkedRolls(message)
     linked.replaceChildren(...links.map(l=>el('div',l.pending?'Awaiting Reaction · '+l.label:
       '✓ '+l.label+(l.results.length?' · '+l.results.map(r=>r.value+' FDoS').join(', '):''))))
-    const name=id=>recipients.find(r=>targetKey(r)===id)?.label??'Unavailable'
+    const name=id=>recipients.find(r=>targetKey(r)===id ||
+      (originallySelf&&id===roll.declaredTargets?.[0]&&r.doc.uuid===roll.roller))?.label??'Unavailable'
     for(const {from,to} of Object.values(message.getFlag('mutts','redirects')??{}))
       linked.append(el('small',name(to)+' · Interposed for '+from.map(name).join(', ')))
     reactions.draw(roster)
@@ -622,8 +625,13 @@ export function resolutionView(message,roll,scope,open){
     pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
   async function pickRecipients(){
-    const parent=roll.roleOptions?.length===2&&globalThis.game.messages.get(roll.triggerMessage)
-    const source=parent&&(await reactionEvent(parent))?.source
+    const parent=roll.triggerMessage && globalThis.game.messages.get(roll.triggerMessage)
+    const event=parent && await reactionEvent(parent)
+    const source=!roll.automatic && roll.roleOptions?.length===2 && event?.source
+    // Keep existing links first, then prefer the trigger's exact token
+    // when a GM adds a linked Actor back to the pending selection.
+    const participants=new Set(event?[event.source,...event.recipients]:[])
+    const priority=token=>preferSelected(token)?2:Number(participants.has(token))
     let role=roll.reactionRole??roll.roleOptions?.[0]
     const dialog=sheetDialog('Edit Targets',roll.name)
     dialog.dataset.sceneRecipients=''
@@ -651,7 +659,7 @@ export function resolutionView(message,roll,scope,open){
         selected.length===pending.filter(r=>enrolled(r.doc.uuid)).length+unavailableSelections().length)
     }
     list.className='mutts-recipient-list'
-    const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,preferSelected)
+    const visibleRows=()=>rollRecipients(roll,undefined,undefined,undefined,priority)
     let rendered
     function populate(){
       refresh()

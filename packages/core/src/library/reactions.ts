@@ -80,7 +80,7 @@ export function linkKind(keys:string[] = []) {
 export interface ReactionLink {
   source: string
   recipientOnly?: boolean
-  results: {target:string; value:number}[]
+  results: {target:string; original?:string; value:number}[]
   keys:string[]
   pending:boolean
   label:string
@@ -91,7 +91,7 @@ export function reactionTotals(links:ReactionLink[], key:string) {
     const kind=linkKind(link.keys)
     if (!kind||link.pending) continue
     // A single Skill targeting both the initiator and recipient counts once.
-    const row=(!link.recipientOnly ? link.results.find(r=>r.target===link.source) : undefined)??link.results.find(r=>r.target===key)
+    const row=(!link.recipientOnly ? link.results.find(r=>(r.original??r.target)===link.source) : undefined)??link.results.find(r=>r.target===key)
     if(row) totals[kind]+=Math.max(0,row.value)
   }
   return totals

@@ -5,6 +5,7 @@ import {currentScope} from './play.js'
 import {removalDeclaration} from './removal.js'
 import {eventScope,reactionEvent,reactionTargets,thawTrigger} from './reaction-events.js'
 import {tokenFor,tokenSide,zoneOf} from './zone-position.js'
+import {reactionToken} from './scene-recipients.js'
 import {interposePlan,rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
@@ -151,7 +152,7 @@ export function delayControl(message,roll){
         const live=await reactionEvent(parent)
         event.pending=live?.pending??[]
         // A guard that already received an effect cannot receive it again.
-        const guard=tokenFor(globalThis.fromUuidSync(roll.roller))?.uuid
+        const guard=reactionToken(globalThis.fromUuidSync(roll.roller),event)?.uuid
         if(live?.recipients.includes(guard)&&!live.pending?.includes(guard))event.pending=[]
       }
       return event
@@ -199,9 +200,9 @@ export function delayControl(message,roll){
           changes['flags.mutts.rollCard.removals']=await removals.snapshot(message.id,chosen,ids)
         }
         if(interpose){
-          const guard=tokenFor(globalThis.fromUuidSync(roll.roller))?.uuid
           const fresh=await getTrigger()
-          const plan=interposePlan(fresh,guard,chosen,roll.eventTags,role)
+          const guard=reactionToken(globalThis.fromUuidSync(roll.roller),fresh)?.uuid
+          const plan=interposePlan(fresh,guard,chosen,roll.eventTags,role,roll.roller)
           if(!plan || JSON.stringify(fresh.pending)!==JSON.stringify(declaration.trigger.pending)){
             if(fresh){declaration.trigger=fresh;review()}
             throw new Error('Review Interpose. The opposed targets changed.')

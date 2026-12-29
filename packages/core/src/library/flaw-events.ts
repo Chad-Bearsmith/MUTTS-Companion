@@ -3,6 +3,7 @@ import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import type { ManualTag, Skill } from '../domain/sheet.ts'
 import {definitions,whenBinding,whenCategories,incompleteWhen,tagMatches} from './when-variables.ts'
 export {whenBinding,whenCategories} from './when-variables.ts'
+import { receiptRestriction } from './official-rules.ts'
 import { referencedTags } from './skill-totals.ts'
 
 export const whenHelp = 'Choose a Skill or a Damage, Bane, Boon, Unique or Restriction Tag.'
@@ -70,7 +71,7 @@ export function canMatchWhen(tag:ManualTag,skills:readonly Skill[]) {
 }
 
 export type FlawRoll = {summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[];
-  flawTags?:{kind:string;name:string}[]}
+  targetIds?:string[]; flawTags?:{kind:string;name:string}[]}
 export type Incoming = {action:string; conditionName?:string; tagName?:string}
 const normalized=(value?:string)=>String(value??'').trim().replace(/^\[(.*)\]$/,'$1').trim().toLowerCase()
 const same=(a?:string,b?:string)=>Boolean(normalized(a)) && normalized(a)===normalized(b)
@@ -92,8 +93,8 @@ export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:str
   const skill=roll.skillName??(['health','stamina'].includes(roll.skillId??'')?roll.skillId:roll.name)
   const bound=target?.kind==='Skill' ? (target.id ? target.id===roll.skillId : same(binding,skill)) :
     (!target && same(binding,skill)) || (!incompleteWhen(binding) && (roll.flawTags
-      ? roll.flawTags.some(t=>(!target || t.kind===target.kind) && tagMatches(binding,t.name,t.kind))
-      : (roll.flawSkillTags??[]).some(name=>tagMatches(binding,name,target?.kind))))
+      ? roll.flawTags.some(t=>(!target || t.kind===target.kind) && tagMatches(binding,t.kind==='Restriction'?receiptRestriction(t.name,roll.targetIds):t.name,t.kind))
+      : (roll.flawSkillTags??[]).some(name=>tagMatches(binding,receiptRestriction(name,roll.targetIds),target?.kind))))
   switch(rule){
     case 'flaw.n-when-x':return bound
     case 'flaw.n-when-success':return outcome==='success'

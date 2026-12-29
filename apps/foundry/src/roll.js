@@ -3,7 +3,8 @@ import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {deploying} from './combat-phases.js'
 import {eventScope,reactionTargets,freezeTrigger} from './reaction-events.js'
 import {eventTags,relevantEvent} from '@mutts/core/library/reactions'
-import {tokenFor,removed} from './zone-position.js'
+import {reactionToken} from './scene-recipients.js'
+import {removed} from './zone-position.js'
 import {reactionFunding} from './reaction-preview.js'
 import {ignoreRestrictions,ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
@@ -434,7 +435,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       // Translate between per-message selection hashes without publishing token UUIDs.
       const parent=globalThis.game.messages.get(triggerId)
       if(declaration.interpose){
-        const replacement=tokenFor(roller)
+        const replacement=reactionToken(roller,triggerEvent)
         if(!replacement||!inputs.eventTags.some(k=>['defend','oppose'].includes(k)))throw new Error('Review Interpose.')
         inputs.interpose=await selectionId(parent,replacement.uuid)
       }

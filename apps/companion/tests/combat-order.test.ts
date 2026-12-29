@@ -1524,13 +1524,33 @@ test('Edition 45 · hosted Interpose keeps the paid role when the initiator is a
   }
 })
 
-test('Edition 45 · only the host can override an Automatic Reaction’s initiator default',()=>{
-  const {a,b,c,room,bite,pay,offers}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.automatic','range.any')
+test('Edition 45 · Automatic uses the broadest legal role and Interpose without a GM or player choice',()=>{
+  for(const seat of ['player','gm'])for(const forced of [false,true]){
+    const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose',
+      'restriction.automatic','restriction.recipient-only',...forced?[]:['restriction.source-only'],'range.any')
+    a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+    applyCommand(room,'gm',{...bite,targets:[a.id,c.id]})
+    const request={...pay(b,60,a,bite.useId),targets:forced?[a.id,c.id]:[a.id],interpose:false,
+      reactionRole:forced?'Initiator' as const:'Recipient' as const}
+    applyCommand(room,seat,request)
+    const paid=b.play.root.skillUses![0]
+    assert.equal(paid.reactionRole,forced?'Recipient':'Initiator')
+    assert.ok(paid.eventTags?.includes('interposing'))
+  }
+})
+
+test('Edition 45 · an initiator interposing for one recipient never opposes a bystander',async()=>{
+  const {interposed}=await import('../src/shared/targets.ts')
+  const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose','range.any','restriction.self-active','restriction.recipient-only')
   a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
-  applyCommand(room,'gm',{...bite,targets:[a.id,c.id]})
-  const request={...pay(b,60,a,bite.useId),targets:[a.id,c.id],reactionRole:'Recipient' as const}
-  assert.equal(offers().find(r=>r.self===b.id)?.gmRole,true)
-  assert.throws(()=>applyCommand(room,'player',request),/Only the GM/)
-  applyCommand(room,'gm',request)
-  assert.equal(b.play.root.skillUses![0].reactionRole,'Recipient')
+  a.sheet.skills.push(b.sheet.skills.shift()!)
+  applyCommand(room,'gm',{...bite,targets:[b.id,c.id]})
+  const defend={...pay(a,60,b,bite.useId),damageId:'',skill:a.sheet.skills[1].id,interpose:true}
+  applyCommand(room,'gm',defend)
+  applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:defend.skill,useId:defend.useId,input:{target:b.id,mode:'apply',fdos:20,bindings:{}}})
+  const parent=a.play.root.skillUses!.find(u=>u.id===bite.skill)!
+  assert.deepEqual(interposed(room.actors,parent,a.id).combat!.remaining,[a.id,c.id])
+  const links=reactionLinks(room.actors,parent,a.id)
+  assert.equal(reactionTotals(links,a.id).opposing,20)
+  assert.equal(reactionTotals(links,c.id).opposing,0)
 })

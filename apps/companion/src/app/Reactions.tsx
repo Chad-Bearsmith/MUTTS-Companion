@@ -49,8 +49,7 @@ export function Reactions({actors,round,edit,send,zones}:{
     !actors.some(a=>a.review?.gmRoll?.command.triggerId===r.event.id)&&
     (!pending||r.event.id===pending.id||depth(r.event.id)>depth(pending.id)))
     .sort((a,b)=>depth(b.event.id)-depth(a.event.id)||Number(b.automatic)-Number(a.automatic))
-  // The GM chooses the scope of an ambiguous Automatic adjustment before rolling.
-  const canRoll=(r:Response)=>shared&&r.gmRole?shared.view.gm:controls(r.actor)
+  const canRoll=(r:Response)=>controls(r.actor)
   const first=eligible.find(canRoll)
   const group=eligible.filter(r=>r.key===first?.key)
   const mandatory=group.some(r=>r.automatic)

@@ -22,9 +22,7 @@ export function responsePreview(event: ReturnType<typeof reactionEvents>[number]
   const targeted = previewIgnore(event.offer, skill => {
     const rules = eligibility(skill, actors, self, false, event.trigger, zones)
     const targets = Array.from(rules.reasons).flatMap(([key, reason]) => reason ? [] : [key])
-    const gmRole=rules.automatic && rules.adjustment && event.trigger.recipients.length>1 &&
-      targets.includes(event.trigger.source) && rules.roles(event.trigger.source).length===2
-    return targets.length ? {targets,gmRole} : undefined
+    return targets.length ? {targets} : undefined
   })
   if (!targeted) return
   // Charges and Cooldown have their own explicit Ignore / Stunt Ignore
@@ -78,7 +76,6 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
             self,
             targets,
             automatic,
-            gmRole:preview.gmRole,
             requiresIgnore: offer !== skill && printedIgnore,
             requiresStuntIgnore: !blocked && status.blockers.length > 0 && !printedIgnore,
             event,

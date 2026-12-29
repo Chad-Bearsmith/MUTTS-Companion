@@ -184,7 +184,12 @@ export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"us
       source,label,recipientOnly:use.reactionRole==='Recipient',useId:use.useId,keys:use.eventTags??[],pending:!use.result,
       results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply' && (r.link??r.fdos)>=0 &&
         !r.effects?.some(e=>e.failed && e.keys.some(k=>k==='defend'||k==='oppose'||k==='support')))
-        .map(r=>({target:use.eventTags?.includes("interposing") && (r.id!==source || use.reactionRole==='Recipient') ? responder : r.id,value:r.link??r.fdos})),
+        .map(r=>{
+          // A guard can be the initiator of the original Skill. Redirecting
+          // a recipient to that guard does not broaden the Opposition.
+          const redirect=use.eventTags?.includes('interposing') && (r.id!==source || use.reactionRole==='Recipient')
+          return {...(redirect?{target:responder,original:r.id}:{target:r.id}),value:r.link??r.fdos}
+        }),
     }))
 }
 

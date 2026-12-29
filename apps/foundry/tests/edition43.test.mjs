@@ -288,3 +288,38 @@ test('Edition 45 · native Items and imported linked Tags retain stable IDs and 
   assert.equal(opened.tags[0].reference.definitionId,'restriction.source-only')
   assert.equal(opened.tags[1].reference.definitionId,'restriction.if-source-x')
 })
+
+test('Edition 45 · a single embedded Flaw sees custom Restrictions on sibling Skills',async()=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const guard=readItem(newItem('skill','Guard','Reaction')).entry
+  const flaw=readItem(newItem('flaw','Toll')).entry
+  const binding=tag('flaw.n-when-x',{N:'5',X:'Source Only'})
+  binding.whenTarget={kind:'Restriction'}
+  binding.reference.contentVersion='1.1.44'
+  flaw.tags=[binding]
+  const item=itemSource(flaw,0),name=()=>readItem(item).entry.tags[0].variables.find(v=>v.name==='X').value
+  const official=tag('restriction.source-only')
+  guard.tags=[official,{...official,label:'Source Only',id:globalThis.crypto.randomUUID(),reference:undefined}]
+  item.actor={items:[item,itemSource(guard,1)]}
+  assert.equal(name(),'Source Only')
+  guard.tags=[official]
+  item.actor.items=[item,itemSource(guard,1)]
+  assert.equal(name(),'Initiator Only')
+})
+
+test('Edition 45 · a historical roll needs the matching official Tag key to use a renamed Restriction',async()=>{
+  const {matchesUse}=await import('../src/flaw-triggers.js')
+  const {effectTagTarget}=await import('@mutts/core/library/skill-totals')
+  for(const old of ['Source Only','If Source Blind']){
+    const tag=printedTag(old,['Restriction'])
+    tag.reference.contentVersion='1.1.44'
+    const roll={targetIds:[effectTagTarget(tag)],flawTags:[{kind:'Restriction',name:old}]}
+    const applies=x=>matchesUse('flaw.n-when-x',x,roll,'success',{kind:'Restriction'})
+    const current=old.replace('Source','Initiator')
+    assert.ok(applies(current))
+    assert.equal(applies(old),false)
+    roll.targetIds=['tag-instance:custom']
+    assert.equal(applies(current),false)
+    assert.ok(applies(old))
+  }
+})

@@ -10,7 +10,7 @@ import {skillCostPlan} from '@mutts/core/library/skill-payment'
 import {resetDeploymentAP} from '../deployment.ts'
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
-import {declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
+import {delayedInterpose,declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
@@ -538,6 +538,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const source=actor.id+(cmd.owner?'/'+cmd.owner:'')
         let failed=false
         let selected=paid
+        let redirect=cmd.interpose
         if(delay.deferred){
           const rules=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,source,false,paid.reactionTrigger,room.zones,true,{removal:paid.removal})
           const required=printed.function!=='Expertise'
@@ -545,12 +546,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           const issue=!failed&&rules.problem(cmd.targets,required)
           check(!issue,issue||'Choose eligible targets.')
           const role=rules.roleFor(cmd.targets,cmd.reactionRole)
-          if(role){
-            check(!rules.automatic||gm||role===rules.roleFor(cmd.targets),'Only the GM can change the Automatic role.')
-            selected={...paid,reactionRole:role}
-          }
+          if(role)selected={...paid,reactionRole:role}
+          if(rules.automatic)redirect=!!delayedInterpose(room.actors,selected,source,cmd.targets)
         }
-        const declaration=cmd.interpose?declareDelayedInterpose(room.actors,selected,source,cmd.targets):selected
+        const declaration=redirect?declareDelayedInterpose(room.actors,selected,source,cmd.targets):selected
         const next=failed?failDeferred(paid,room.round):cmd.type==='release-delay'
           ? releaseDelayed(declaration,source,cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
           : releaseRemoval({...declaration,eventRound:room.round,...(delay.deferred&&{declared:cmd.targets})},source,cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
@@ -609,6 +608,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           (reactionMode(room.actors)!=='Manual'||skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')))
           check(triggerId,'Choose a recorded trigger.')
         let role=cmd.type==='combat-pay'?cmd.reactionRole:undefined
+        let redirect=cmd.type==='combat-pay'&&cmd.interpose
         const liveTrigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
         // Existing rooms may already have lost the triggering combatant.
         // Only the GM replay of an accepted roll can use its frozen declaration.
@@ -625,8 +625,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           check(!issue,issue||'Choose eligible targets.')
           role=rules.roleFor(cmd.targets,role)
           if(cmd.type==='combat-pay'){
-            check(!rules.automatic||gm||role===rules.roleFor(cmd.targets),'Only the GM can change the Automatic role.')
-            if(cmd.interpose)check(!cmd.timing?.deferred && interposePreview(room.actors,triggerId,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,role),'Review Interpose.')
+            const legal=rules.canInterpose && !cmd.timing?.deferred &&
+              !!interposePreview(room.actors,triggerId,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,role)
+            if(rules.automatic)redirect=legal
+            else if(redirect)check(legal,'Review Interpose.')
           }
         }
         if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
@@ -637,13 +639,13 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
             if(!cmd.timing?.deferred)declareCompulsion(skillEffectOptions(skill,[]),cmd.compulsion)
             check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool).available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
-            actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone({...cmd,...(role&&{reactionRole:role})}),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
+            actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone({...cmd,reactionRole:role,interpose:redirect}),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++
             return
           }
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
-          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,cmd.type==='combat-pay'&&cmd.interpose,cmd.type==='combat-pay'?cmd.compulsion:undefined,role))
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,redirect,cmd.type==='combat-pay'?cmd.compulsion:undefined,role))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')

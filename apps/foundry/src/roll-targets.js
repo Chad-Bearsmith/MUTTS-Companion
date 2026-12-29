@@ -4,19 +4,19 @@ import {targetOffer} from './reaction-preview.js'
 import {recentEvents,reactionEvent,eventOffer,eligibleEvent} from './reaction-events.js'
 import {eventTags,relevantEvent,triggerRole} from '@mutts/core/library/reactions'
 import {targeting,redirectTargets} from '@mutts/core/library/targeting'
-import {zoneOf,tokenSide,tokenFor} from './zone-position.js'
+import {zoneOf,tokenSide} from './zone-position.js'
 import {currentScope} from './play.js'
 import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.js'
-import {eventRows,reactionScene,rollRecipients,targetFacts,targetsSelf} from './scene-recipients.js'
+import {eventRows,reactionToken,reactionScene,rollRecipients,targetFacts,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
 
 // Interpose is a selection. Deferred cards keep the original trigger for
 // targeting, but can redirect only recipients still pending at release.
-export function interposePlan(event,guard,targets,keys,role){
+export function interposePlan(event,guard,targets,keys,role,roller){
   if(!event || !guard || !keys?.includes('x:interpose') ||
       !keys.some(k=>k==='defend'||k==='oppose'))return
   if(event.recipients.includes(guard)&&!event.pending?.includes(guard))return
-  const plan=redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard,role)
+  const plan=redirectTargets(event.source,event.pending??[],targets.map(t=>t.target===roller?guard:t.target),guard,role)
   if(plan.from.length)return plan
 }
 
@@ -49,7 +49,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   let chosenRole,role,roleOptions
   area.append(roleArea,offer,preview)
   function scoped(event){
-    return event?.recipients.length>1 && (rules.adjustment || profile.eventTags?.some(k=>['defend','oppose','support'].includes(k)))
+    return !rules.automatic && event?.recipients.length>1 && (rules.adjustment || profile.eventTags?.some(k=>['defend','oppose','support'].includes(k)))
   }
   interpose.onchange=onChange
   function refreshTriggers(){
@@ -113,7 +113,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const prefer=id=>pinTrigger
       ? event.source===id || event.recipients.includes(id) : native.has(id)
     const live=profile.delay ? globalThis.fromUuidSync(roller.uuid) : roller
-    const token=tokenFor(live)
+    const token=reactionToken(live,event)
     const absent=profile.delay && !token && (!live || profile.delay.caster)
     const options=absent && targetsSelf(profile) ? [] : rollRecipients({...profile,roller:roller.uuid},undefined,undefined,undefined,
       targetsSelf(profile) && token ? id=>id===token.uuid : prefer)
@@ -155,7 +155,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const targets=chosen(available)
     count=targets.length
     const event=events?.get(trigger?.value)??profile.trigger
-    const guard=tokenFor(profile.delay?globalThis.fromUuidSync(roller.uuid):roller)?.uuid
+    const guard=reactionToken(profile.delay?globalThis.fromUuidSync(roller.uuid):roller,event)?.uuid
     const ids=targets.map(t=>t.target===roller.uuid?guard:t.target)
     const options=event?rules.roles(event.source):[]
     roleOptions=scoped(event)&&event.recipients.includes(event.source)&&options.length?options:undefined
@@ -164,11 +164,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(!roleArea.hidden){
       roleArea.replaceChildren()
       const label=available.find(r=>r.token===event.source)?.label??roller.name
-      roleArea.append(roleControl(label,role,value=>{chosenRole=value;onChange()},interpose.checked,rules.automatic&&!globalThis.game.user.isGM,ids.length>1,ids.length>1))
+      roleArea.append(roleControl(label,role,value=>{chosenRole=value;onChange()},interpose.checked,false,ids.length>1,ids.length>1))
     }
-    const swap=interposePlan(event,guard,ids.map(target=>({target})),profile.delay?profile.eventTags:entry&&eventTags(entry),role)
+    const swap=interposePlan(event,guard,targets,profile.delay?profile.eventTags:entry&&eventTags(entry),role,roller.uuid)
     offer.hidden=!swap
-    if(offer.hidden)interpose.checked=false
+    interpose.disabled=interpose.hidden=rules.automatic
+    interpose.checked=!!swap && (rules.automatic || interpose.checked)
     preview.hidden=!interpose.checked
     if(interpose.checked)preview.textContent=(swap.all?'All Pending Targets · ':'')+swap.from.map(id=>globalThis.fromUuidSync(id)?.name??'Target').join(', ')+' → '+roller.name
     const self=targetsSelf(profile)

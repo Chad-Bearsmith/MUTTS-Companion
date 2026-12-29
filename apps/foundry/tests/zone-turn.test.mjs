@@ -462,3 +462,81 @@ test('Edition 45 · choosing a dual role scopes deferred adjustments, GM correct
     assert.equal(correction['flags.mutts.rollCard.linkTargets.'+await selectionId(child,'mara')],expected)
   }
 })
+
+test('Edition 45 · Recipient Only uses the actual Self, Health or Stamina adjustment key',async t=>{
+  const {reactionTargets,linkedRolls}=await import('../src/reaction-events.js')
+  const {reactionTotals}=await import('@mutts/core/library/reactions')
+  const old=globalThis.game
+  t.after(()=>{globalThis.game=old})
+  for(const kind of ['health','stamina','self','normal']){
+    const universal=kind==='health'||kind==='stamina'
+    const rollCard={roller:'Actor.mara',fn:universal?'Universal':'Action',eventTags:[kind],selfTarget:kind==='self'}
+    const parent={id:'parent',flags:{mutts:{rollCard}}}
+    const key=universal?'all':await selectionId(parent,kind==='self'?rollCard.roller:'Token.mara')
+    const event={source:'Token.mara',recipients:['Token.mara']}
+    for(const [name,result] of [['Support','support'],['Oppose','opposing']]){
+      const linkTargets=await reactionTargets(parent,event,{uuid:'guard'},[{target:event.source}],['q'],'Recipient')
+      const child={id:'reply',visible:true,isContentVisible:true,flags:{mutts:{selectedRecipients:{q:true},
+        rollCard:{triggerMessage:parent.id,linkTargets,eventTags:[name.toLowerCase()],effects:[{action:'degrees',tagName:name}]},
+        history:{q:{key:'reply_0',effectOutcome:'success',selectionIds:['q'],reactionValue:10}}}}}
+      globalThis.game={messages:[child]}
+      assert.equal(reactionTotals(linkedRolls(parent),key)[result],10,kind)
+    }
+  }
+})
+
+test('Edition 45 · Interpose redirects a declared Self roll while retaining the original declaration',async t=>{
+  const {resolutionRecipients}=await import('../src/recipient-request.js')
+  const {resolutionRoll,targetsSelf}=await import('../src/scene-recipients.js')
+  const {interposePlan}=await import('../src/roll-targets.js')
+  const old={canvas:globalThis.canvas,game:globalThis.game}
+  t.after(()=>Object.assign(globalThis,old))
+  const tokens=['caster','guard'].map(name=>({uuid:'Token.'+name,name,actor:{uuid:'Actor.'+name},getFlag:()=>null}))
+  globalThis.canvas={scene:{tokens}}
+  globalThis.game={user:{isGM:true}}
+  const roll={fn:'Action',selfTarget:true,roller:'Actor.caster'}
+  const parent={id:'parent',flags:{mutts:{}},getFlag:()=>undefined}
+  const from=await selectionId(parent,roll.roller),to=await selectionId(parent,'Token.guard')
+  assert.equal(resolutionRecipients(roll,parent).length,1)
+  parent.flags.mutts.redirects={reaction:{from:[from],to}}
+  assert.equal(targetsSelf(resolutionRoll(roll,parent)),false)
+  assert.ok(resolutionRecipients(roll,parent).some(r=>r.token==='Token.guard'))
+  assert.equal(targetsSelf(roll),true)
+  // A delayed Self Reaction stores an Actor ID but the trigger uses token IDs.
+  const event={source:'Token.caster',recipients:tokens.map(t=>t.uuid),pending:tokens.map(t=>t.uuid)}
+  const plan=role=>interposePlan(event,event.source,[{target:roll.roller}],['defend','x:interpose'],role,roll.roller)
+  assert.deepEqual(plan('Initiator').from,['Token.guard'])
+  assert.equal(plan('Recipient'),undefined)
+})
+
+test('Edition 45 · the selected linked token represents both roles, including GM correction',async t=>{
+  const {eventRows,reactionToken}=await import('../src/scene-recipients.js')
+  const {correctionLinks}=await import('../src/reaction-events.js')
+  const {targeting}=await import('@mutts/core/library/targeting')
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const previous={game:globalThis.game,canvas:globalThis.canvas,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,previous))
+  const actor={uuid:'Actor.mara'}, tokens=['north','south'].map(uuid=>({uuid,actor}))
+  const rows=[{token:'north',doc:actor,aliasTokens:['south']},{token:'ally',doc:{uuid:'ally'}}]
+  const rollCard={roller:actor.uuid,eventTags:['action'],degrees:15,effects:[{action:'damage'}]}
+  const parent={id:'attack',visible:true,isContentVisible:true,flags:{mutts:{rollCard}}}
+  const south=await selectionId(parent,'south')
+  parent.flags.mutts.selectedRecipients={[south]:true,[await selectionId(parent,'ally')]:true}
+  globalThis.canvas={scene:{tokens}}
+  globalThis.game={user:{isGM:true},messages:new Map([['attack',parent]])}
+  globalThis.fromUuidSync=id=>tokens.find(t=>t.uuid===id)
+  const event=await reactionEvent(parent,rows)
+  assert.equal(event.source,'south')
+  assert.deepEqual(event.recipients,['south','ally'])
+  assert.equal(reactionToken(actor,event).uuid,'south')
+  const facts=eventRows(rows,event).map(row=>({key:row.token}))
+  const skill={function:'Reaction',tags:['restriction.source-only','restriction.recipient-only','range.any','restriction.automatic'].map(id=>tag(id))}
+  const rules=targeting(skill,{key:'watcher'},facts,false,event,true)
+  assert.deepEqual(rules.expand([]),['south'])
+  assert.deepEqual(rules.roles('south'),['Initiator','Recipient'])
+  const child={id:'child'},roll={triggerMessage:'attack',roller:'guard'}
+  for(const role of ['Initiator','Recipient']){
+    const correction=await correctionLinks(child,roll,[],[{target:'south'}],rows,role)
+    assert.equal(correction['flags.mutts.rollCard.linkTargets.'+await selectionId(child,'south')],role==='Initiator'?'all':south)
+  }
+})

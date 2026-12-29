@@ -33,22 +33,15 @@ function isRetiredStunt(tag: ManualTag | undefined) {
 export function refreshWhenNames(skills: readonly Skill[], flaws: readonly Flaw[]) {
   let changed=false
   for(const flaw of flaws)for(const tag of flaw.tags){
-    // Older TXT sheets have no typed When binding. Migrate only an unambiguous
-    // reference to an official Restriction used by this sheet.
-    if(!tag.whenTarget && tag.reference?.packId===corePin.packId && tag.reference.definitionId.startsWith('flaw.n-when-x')){
+    // Restriction is a category, not proof of an official link. Custom
+    // Restrictions can have the same printed name as an older official Tag.
+    const ref=tag.reference
+    if((!tag.whenTarget || tag.whenTarget.kind==='Restriction') && ref?.packId===corePin.packId &&
+        ref.definitionId.startsWith('flaw.n-when-x')){
       const binding=tag.variables.find(v=>v.name==='X')
-      if(binding && currentRestriction(binding.value)!==binding.value){
-        const old=bareName(binding.value).toLowerCase()
-        const name=currentRestriction(old).toLowerCase()
-        const entries=skills.flatMap(s=>s.tags)
-        if(!skills.some(s=>bareName(s.name).toLowerCase()===old) &&
-            !entries.some(t=>t.reference?.packId!==corePin.packId && tagDisplayName(t).toLowerCase()===old) &&
-            entries.some(t=>t.reference?.packId===corePin.packId &&
-              ['restriction.source-only','restriction.if-source-x'].includes(t.reference.definitionId) &&
-              currentRestriction(tagDisplayName(t)).toLowerCase()===name)){
-          binding.value=currentRestriction(binding.value)
-          changed=true
-        }
+      if(binding && confirmedRestriction(binding.value,skills,!!tag.whenTarget && beforeRename(ref),!tag.whenTarget)){
+        binding.value=currentRestriction(binding.value)
+        changed=true
       }
     }
     if(tag.whenTarget?.kind!=='Skill' || !tag.whenTarget.id)continue
@@ -69,20 +62,50 @@ export function currentRestriction(name:string){
     .replace(/^(\[?)If Source (?=\S)/i,'$1If Initiator ')
 }
 
-export function currentBinding(id:string,value:string,kind?:string){
-  if(['trigger.on-x','restriction.x-activation','independent.x-summon'].includes(id) ||
-      (id.startsWith('flaw.n-when-x') && kind==='Restriction'))return currentRestriction(value)
-  return value
+function beforeRename(ref:PackLock){
+  return ref.contentVersion.localeCompare('1.1.45','en',{numeric:true}) < 0
 }
 
-function refreshRestriction(item:ManualTag){
+// Pre-45 roll cards store a printed name and the exact portable Tag key.
+// Never treat spelling alone as authority to reinterpret a custom Tag.
+export function receiptRestriction(name:string,ids?:readonly string[]){
+  const current=currentRestriction(name)
+  if(current===name || !ids?.length)return name
+  const x=name.replace(/^If Source /i,'').toLowerCase()
+  const key=/^Source Only$/i.test(name)?'/restriction.source-only':
+    '/restriction.if-source-x?'+encodeURIComponent(JSON.stringify([['X',x]]))
+  return ids.some(id=>id.startsWith('tag:'+corePin.packId+'@') && id.endsWith(key))?current:name
+}
+
+function confirmedRestriction(value:string,skills:readonly Skill[],legacy:boolean,untyped=false){
+  const current=currentRestriction(value)
+  if(value===current)return false
+  const old=bareName(value).toLowerCase()
+  if(untyped && skills.some(s=>bareName(s.name).toLowerCase()===old))return false
+  const tags=skills.flatMap(s=>s.tags)
+  if(tags.some(t=>t.reference?.packId!==corePin.packId && bareName(tagDisplayName(t)).toLowerCase()===old))return false
+  return legacy || tags.some(t=>t.reference?.packId===corePin.packId &&
+    ['restriction.source-only','restriction.if-source-x'].includes(t.reference.definitionId) &&
+    currentRestriction(bareName(tagDisplayName(t))).toLowerCase()===bareName(current).toLowerCase())
+}
+
+// TXT import has already selected an official template. On saved sheets
+// object links and local custom definitions take precedence over spelling.
+export function currentBinding(id:string,value:string){
+  return ['trigger.on-x','restriction.x-activation','independent.x-summon'].includes(id)?currentRestriction(value):value
+}
+
+function refreshRestriction(item:ManualTag,skills:readonly Skill[]){
   const ref=item.reference
   if(!ref || ref.packId!==corePin.packId)return false
   let changed=false
   const binding=item.variables.find(v=>v.name==='X')
-  if(binding && (!item.nestedTag || item.nestedTag.reference?.packId===corePin.packId)){
-    const value=currentBinding(ref.definitionId,binding.value,item.whenTarget?.kind)
-    if(binding.value!==value){binding.value=value;changed=true}
+  if(binding && currentBinding(ref.definitionId,binding.value)!==binding.value &&
+      (item.nestedTag ? item.nestedTag.reference?.packId===corePin.packId &&
+        ['restriction.source-only','restriction.if-source-x'].includes(item.nestedTag.reference.definitionId) :
+        confirmedRestriction(binding.value,skills,beforeRename(ref)))){
+    binding.value=currentRestriction(binding.value)
+    changed=true
   }
   if(['restriction.source-only','restriction.if-source-x'].includes(ref.definitionId) &&
       (ref.contentVersion===corePin.contentVersion || needsRefresh(ref,corePin))){
@@ -97,13 +120,14 @@ function refreshRestriction(item:ManualTag){
 }
 
 // Mutate detached records only. Keep the instance identity, bindings, overrides and custom Tags.
-export function refreshSheetRules(sheet: CharacterSheet) {
-  let changed = refreshWhenNames(sheet.skills,sheet.flaws)
+export function refreshSheetRules(sheet: CharacterSheet, siblings:readonly Skill[] = []) {
+  const skills=[...sheet.skills,...siblings]
+  let changed = refreshWhenNames(skills,sheet.flaws)
   for(const skill of sheet.skills){
     if(skill.function==='Independent' && skill.entity &&
-      refreshWhenNames([...skill.entity.skills,...sheet.skills],skill.entity.flaws))changed=true
+      refreshWhenNames([...skill.entity.skills,...skills],skill.entity.flaws))changed=true
   }
-  for (const { tag, owner, baneSlot } of sheetTagUses(sheet)) {
+  for (const { tag, owner, baneSlot, independent } of sheetTagUses(sheet)) {
     if (!baneSlot && isRetiredStunt(tag)) {
       owner.tags = owner.tags.filter(original => original !== tag)
       changed = true
@@ -117,7 +141,7 @@ export function refreshSheetRules(sheet: CharacterSheet) {
         if (binding) binding.value = ''
         changed = true
       }
-      if(refreshRestriction(item))changed=true
+      if(refreshRestriction(item,independent?.entity ? [...independent.entity.skills,...skills] : skills))changed=true
       const ref = item.reference
       if (!ref) continue
       const spelling = ref.packId === corePin.packId && ref.definitionId === 'unique.unreducable' &&
@@ -151,9 +175,20 @@ export function refreshRuleLinks(record: Pick<Character, 'sheet' | 'play' | 'rul
   let changed = Boolean(record.sheet && refreshSheetRules(record.sheet))
   if (changed && record.sheet) record.packLocks = sheetPackLocks(record.sheet)
   if (record.play) {
+    const skills=record.sheet?.skills.flatMap(s=>s.function==='Independent' && s.entity?[s,...s.entity.skills]:[s])??[]
     for (const state of [record.play.root, ...record.play.independent.map(entry => entry.state)]) {
       for (const use of state.skillUses ?? []) {
-        for(const tag of use.deferredTags??[])if(refreshRestriction(tag))changed=true
+        for(const tag of use.deferredTags??[])if(refreshRestriction(tag,skills))changed=true
+        // Old declarations have no portable Tag keys. Verify against the
+        // declaring Skill, never another Skill with a similar Restriction.
+        if(!use.result && use.eventTags?.some(k=>/^x:(source only$|if source )/i.test(k))){
+          const declared=skills.filter(s=>s.id===use.id)
+          use.eventTags=use.eventTags.map(key=>{
+            if(!key.startsWith('x:') || !confirmedRestriction(key.slice(2),declared,false))return key
+            changed=true
+            return 'x:'+currentRestriction(key.slice(2)).toLowerCase()
+          })
+        }
         const delay = use.removal?.delay ?? use.combat?.delay
         if (delay && !/^Start of your turn after \d+ turn/i.test(delay.when) && delay.when !== 'Indefinitely') {
           delay.when = use.dueWhen = 'Indefinitely'

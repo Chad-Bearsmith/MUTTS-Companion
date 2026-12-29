@@ -1,7 +1,7 @@
 // SRD · Tag Variables. A referenced Tag must bind X/Y/Z, while N may be left open.
 import {bareName} from '../domain/bound-name.ts'
 import type {ManualTag} from '../domain/sheet.ts'
-import {coreReference,currentRestriction} from './official-rules.ts'
+import {coreReference} from './official-rules.ts'
 
 export const whenCategories=['Damage','Bane','Boon','Unique','Restriction']
 export const whenBinding=(id?:string)=>['flaw.n-when-x','flaw.n-when-x-success','flaw.n-when-x-failure'].includes(id??'')
@@ -35,9 +35,9 @@ export function incompleteBinding(tag:ManualTag){
 }
 
 export function tagMatches(value:string,name:string,kind?:string,depth=0):boolean{
-  // Before Edition 45, pending events stored the printed Restriction name.
-  const normalize=(s:string)=>kind && kind!=='Restriction'?bareName(s):currentRestriction(bareName(s))
-  const label=normalize(value), actual=normalize(name)
+  // Legacy official links are refreshed at the data boundary. At match
+  // time a printed name may instead identify a player's custom Tag.
+  const label=bareName(value), actual=bareName(name)
   if(!label || !actual)return false
   if(label.toLowerCase()===actual.toLowerCase())return true
   if(depth>=8 || !/\bN\b/i.test(label))return false

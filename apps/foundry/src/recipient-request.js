@@ -1,12 +1,13 @@
 import {selectionId} from './card-history.js'
 import {openCardPrompt} from './card-prompt.js'
-import {rollRecipients,targetsSelf} from './scene-recipients.js'
+import {rollRecipients,targetsSelf,resolutionRoll} from './scene-recipients.js'
 
 import {rollExpired,outstanding} from './roll-status.js'
 
 const query='mutts.requestResolution'
 
 export function resolutionRecipients(roll,message,prefer){
+  roll=resolutionRoll(roll,message)
   const rows=rollRecipients(roll,undefined,undefined,undefined,prefer)
   if(!globalThis.game.user.isGM || !message)return rows
   const included=new Set()
@@ -38,7 +39,7 @@ export function declarationLocked(roll,gm,correction){
 export async function requestResolution(message,row){
   const gm=globalThis.game.users.activeGM
   if(!gm)throw new Error('A GM must be online to receive this request.')
-  if(!row.token || !rollRecipients(message.getFlag('mutts','rollCard'),undefined,undefined,undefined,id=>id===row.token).some(r=>r.token===row.token))
+  if(!row.token || !rollRecipients(resolutionRoll(message.getFlag('mutts','rollCard'),message),undefined,undefined,undefined,id=>id===row.token).some(r=>r.token===row.token))
     throw new Error('Select a visible token in the current scene.')
   await gm.query(query,{message:message.id,token:row.token})
 }
@@ -47,7 +48,7 @@ export function registerRecipientRequests(){
   globalThis.CONFIG.queries[query]=async(data,{user})=>{
     const {game}=globalThis
     const message=game.messages.get(data?.message)
-    const roll=message?.getFlag('mutts','rollCard')
+    const roll=resolutionRoll(message?.getFlag('mutts','rollCard'),message)
     const token=typeof data?.token==='string' && globalThis.fromUuidSync(data.token)
     if(!game.user.isActiveGM || !user?.active || !roll || rollExpired(roll) || outstanding(message,roll) || message.author?.id!==user.id ||
        message.blind || !message.visible || !message.isContentVisible || token?.documentName!=='Token' ||

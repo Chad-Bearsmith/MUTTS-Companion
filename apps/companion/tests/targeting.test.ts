@@ -307,7 +307,7 @@ test('Edition 45 · dual roles, forced roles and independent event requirements'
   assert.deepEqual(automatic.expand([]),['me','near'])
   assert.deepEqual(automatic.roles('me'),['Initiator'])
   assert.equal(role('restriction.automatic').roleFor(['me','friend','near']),'Initiator')
-  assert.equal(role('restriction.automatic').roleFor(['me','friend','near'],'Recipient'),'Recipient')
+  assert.equal(role('restriction.automatic').roleFor(['me','friend','near'],'Recipient'),'Initiator')
   const mixed=counter('range.any','effect.recover','restriction.if-success')
   mixed.tags.push(tag('restriction.if-recipient-x',{X:'Blind'}))
   const roster=structuredClone(rows)

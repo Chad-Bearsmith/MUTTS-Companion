@@ -98,6 +98,7 @@ export function targeting(
   function roleFor(ids:string[], choice?:ReactionRole):ReactionRole|undefined {
     if(!trigger || !ids.includes(trigger.source) || !trigger.recipients.includes(trigger.source))return
     const options=roles(trigger.source)
+    if(automatic)return options[0]
     if(choice!==undefined && !options.includes(choice))throw new Error('Review the Reaction role.')
     return choice ?? options[0]
   }
@@ -230,8 +231,10 @@ export function targeting(
     if (automatic && eligible.some(t => !ids.includes(t.key))) return 'Include every eligible target.'
     return ''
   }
-  const adjustment=has('opposition.defend') || has('opposition.oppose') || has('effect.support')
-  return { adjustment, roles, roleFor, hasEligible: eligible.length > 0, automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
+  const opposition=has('opposition.defend') || has('opposition.oppose')
+  const adjustment=opposition || has('effect.support')
+  const canInterpose=opposition && has('unique.interpose')
+  return { adjustment, canInterpose, roles, roleFor, hasEligible: eligible.length > 0, automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
 }
 
 // SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending

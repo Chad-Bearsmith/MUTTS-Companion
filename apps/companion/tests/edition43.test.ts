@@ -140,6 +140,41 @@ test('Edition 45 · migrate untyped When references only when the linked Restric
   refreshSheetRules(sheet)
   assert.equal(value(bound),'Initiator Only')
   assert.equal(value(named),'Source Only')
-  assert.ok(tagMatches('If Initiator Blind','If Source Blind','Restriction'))
+  assert.equal(tagMatches('If Initiator Blind','If Source Blind','Restriction'),false)
   assert.equal(tagMatches('Source Only','Initiator Only','Bane'),false)
+})
+
+test('Edition 45 · custom Restriction bindings and triggers do not alias official Initiator Tags',async()=>{
+  const {matchesUse,selectWhen,whenChoices}=await import('@mutts/core/library/flaw-events')
+  const {acceptsEvent,eventTags}=await import('@mutts/core/library/reactions')
+  for(const [old,current] of [['Source Only','Initiator Only'],['If Source Blind','If Initiator Blind']]){
+    const custom={id:crypto.randomUUID(),category:'Restriction' as const,label:old,variables:[]}
+    const printed=old==='Source Only'?tag('restriction.source-only'):tag('restriction.if-source-x',{X:'Blind'})
+    const sheet=emptySheet()
+    const watch=action(tag('trigger.on-x',{X:old}),tag('effect.support'))
+    sheet.skills=[action(custom),action(printed),watch]
+    const bound=selectWhen(tag('flaw.n-when-x',{N:'5',X:''}),old,whenChoices(sheet.skills,true))
+    sheet.flaws=[{id:crypto.randomUUID(),name:'Toll',flawPoints:null,magnitude:null,description:'',tags:[bound],bane:null}]
+    refreshSheetRules(sheet)
+    assert.equal(bound.variables.find(v=>v.name==='X')?.value,old)
+    assert.equal(watch.tags[0].variables[0].value,old)
+    const match=(name:string)=>matchesUse('flaw.n-when-x',old,{flawTags:[{kind:'Restriction',name}]},'success',bound.whenTarget)
+    assert.ok(match(old))
+    assert.equal(match(current),false)
+    const responds=(s:Skill)=>acceptsEvent(watch,'guard',{source:'mara',recipients:['ally']},s.id,eventTags(s))
+    assert.ok(responds(sheet.skills[0]))
+    assert.equal(responds(sheet.skills[1]),false)
+    assert.equal(refreshSheetRules(sheet),false)
+  }
+})
+
+test('Edition 45 · a pending declaration follows the linked Restriction on its own Skill only',async()=>{
+  const {refreshRuleLinks}=await import('@mutts/core/library/official-rules')
+  const record=example(),official=tag('restriction.source-only')
+  official.label='Source Only'
+  record.sheet.skills=[action(official),action({...official,id:crypto.randomUUID(),reference:undefined})]
+  record.play.root.skillUses=record.sheet.skills.map(s=>({id:s.id,options:[],range:'any',eventTags:['action','x:source only']}))
+  assert.ok(refreshRuleLinks(record))
+  assert.deepEqual(record.play.root.skillUses.map(use=>use.eventTags?.[1]),['x:initiator only','x:source only'])
+  assert.equal(refreshRuleLinks(record),false)
 })

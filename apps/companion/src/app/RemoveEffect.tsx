@@ -92,7 +92,7 @@ export function RemoveEffect({
         const selected = impossible ? [] : delay.deferred ? targets : rule.targets
         const issue=!impossible&&delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
-        const swap=!!preview && interpose
+        const swap=!!preview && (rules.automatic||interpose)
         const declaration=swap&&!shared?declareDelayedInterpose(await listCombat(),releasing,self,selected):releasing
         const next = impossible ? failDeferred(use,round) : releaseRemoval({...declaration,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
         if (shared)
@@ -121,8 +121,8 @@ export function RemoveEffect({
           <>
             {use.range!=='self'&&<TargetPicker role={role} trigger={use.reactionTrigger} table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
               change={ids=>{replaceTarget(false);setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
-            <RoleChoice role={role} ids={targets} nameOf={id=>rows.find(r=>r.key===id)?.name??'Target'} interpose={interpose} disabled={busy||!!shared&&!shared.view.gm&&rules.automatic}/>
-            {preview&&<InterposeOption preview={preview} interpose={interpose} replaceTarget={replaceTarget}
+            <RoleChoice role={role} ids={targets} nameOf={id=>rows.find(r=>r.key===id)?.name??'Target'} interpose={interpose} disabled={busy}/>
+            {preview&&<InterposeOption automatic={rules.automatic} preview={preview} interpose={interpose} replaceTarget={replaceTarget}
               guard={guard} nameOf={id=>rows.find(r=>r.key===id)?.name??'Unavailable'}/>}
             <RemovalChoices
               rule={{ ...rule, targets }}

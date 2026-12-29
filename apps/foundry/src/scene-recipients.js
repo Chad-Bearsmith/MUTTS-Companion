@@ -1,4 +1,4 @@
-import {removed,tokenSide,zoneOf} from './zone-position.js'
+import {removed,tokenFor,tokenSide,zoneOf} from './zone-position.js'
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
 export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false) {
@@ -56,6 +56,19 @@ export function eventRows(scene,event) {
   })
 }
 
+// A linked Actor may have rolled against its second token. Use the same
+// visible event token for range, the role picker and the guard identity.
+export function reactionToken(doc,event) {
+  if(!doc)return
+  if(event){
+    const involved=new Set([event.source,...event.recipients??[]])
+    const tokens=Array.from(globalThis.canvas?.scene?.tokens??[]).filter(t=>involved.has(t.uuid))
+    const token=tokenFor(doc,{tokens})
+    if(token && involved.has(token.uuid))return token
+  }
+  return tokenFor(doc)
+}
+
 // Offer, picker and final validation must agree without reading a private sheet.
 export function targetFacts(row,scope,deployment=false) {
   const t=row.token && globalThis.fromUuidSync(row.token)
@@ -75,6 +88,14 @@ export function selfRange(ranges){
 export function targetsSelf(roll){
   if(!['Action','Reaction'].includes(roll?.fn))return false
   return roll.selfTarget ?? selfRange((roll.tags ?? []).filter(t=>t.startsWith('Range ')).map(t=>t.slice(6)))
+}
+
+// Self is a declaration constraint. An accepted Interpose replaces that
+// recipient, including on cards saved before the redirect was understood.
+export function resolutionRoll(roll,message){
+  if(targetsSelf(roll) && Object.keys(message?.flags?.mutts?.redirects??{}).length)
+    return {...roll,selfTarget:false}
+  return roll
 }
 
 export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer){

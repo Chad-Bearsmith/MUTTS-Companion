@@ -68,6 +68,7 @@ export function readEffects(legacy: Effect[], documents: Iterable<NativeEffect> 
 }
 
 export interface ItemSource {
+  actor?: { items: Iterable<ItemSource> }
   type: ItemKind
   name: string
   sort: number
@@ -98,7 +99,24 @@ function storedItem(item: ItemSource, refresh: boolean) {
   else if (item.type === 'flaw' && !('function' in entry)) sheet.flaws.push(entry)
   else throw new Error('The entry does not match the Foundry Item type.')
   if (!isCharacterSheet(sheet)) throw new Error('Check the name, points, Tags and Independent build data.')
-  if (refresh) refreshSheetRules(sheet)
+  if (refresh) {
+    // Single embedded Item reads need the same custom binding context as
+    // the Actor. Avoid inspecting siblings for ordinary, current entries.
+    const siblings: Skill[] = []
+    if (item.actor?.items && /Source Only|If Source /i.test(item.system.portable)) {
+      for (const sibling of item.actor.items) {
+        if (sibling === item || sibling.type !== 'skill' || !sibling.system.portable) continue
+        try {
+          const skill = storedItem(sibling, false).entry
+          if ('function' in skill) siblings.push(skill)
+        } catch {
+          // Invalid sibling data is reported by its own Item or Actor read.
+          continue
+        }
+      }
+    }
+    refreshSheetRules(sheet,siblings)
+  }
   const effects = (refresh ? readEffects : storedEffects)(stored.session?.state.effects ?? [], item.effects)
   const session = stored.session ?? (effects.length && 'function' in entry && entry.function === 'Independent'
     ? { order: item.sort, state: emptyEntityPlay(null) } : undefined)

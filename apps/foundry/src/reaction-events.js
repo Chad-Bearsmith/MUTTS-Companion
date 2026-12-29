@@ -1,4 +1,5 @@
 import { departed } from './combat-recipients.js'
+import { receiptRestriction } from '@mutts/core/library/official-rules'
 import { previewIgnore } from '@mutts/core/library/skill-availability'
 import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
@@ -6,16 +7,16 @@ import { currentScope, defeatIssue } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
 import { acceptsEvent, effectKeys } from '@mutts/core/library/reactions'
 import { tokenFor } from './zone-position.js'
-import { reactionScene } from './scene-recipients.js'
+import { reactionScene, reactionToken, resolutionRoll, targetsSelf } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
 import { pendingEffects } from './transfer-rules.js'
 import { outstanding, rollExpired } from './roll-status.js'
 
-function eventParticipants(rows,movement,roll){
+async function eventParticipants(rows,movement,roll,message){
   const tokens = rows.filter((r) => r.token).flatMap(r => [
     r, ...(r.aliasTokens ?? []).map(token => ({ ...r, token, label: globalThis.fromUuidSync?.(token)?.name ?? r.label })),
   ])
-  const origin = tokens.find((r) => !r.environment && (
+  let origin = tokens.find((r) => !r.environment && (
     movement
       ? r.token === movement.token
       : r.token === roll.roller ||
@@ -23,6 +24,19 @@ function eventParticipants(rows,movement,roll){
         globalThis.fromUuidSync?.(r.token)?.actor?.uuid === roll.roller ||
         globalThis.fromUuidSync?.(r.token)?.flags?.mutts?.independentItem === roll.roller),
   )
+  // Linked copies share a participant. Retain the declared token for
+  // recipient-specific outcomes, while giving it the initiator role too.
+  if(!movement && origin?.aliasTokens?.length){
+    const selected=message.flags.mutts.selectedRecipients
+    for(const row of tokens){
+      if(row.doc!==origin.doc)continue
+      const id=await selectionId(message,row.token)
+      if(selected ? selected[id] : roll.declaredTargets?.includes(id)){
+        origin=row
+        break
+      }
+    }
+  }
   // A missing token on a player's client can just mean hidden. Only the
   // GM reconstructs a departed source, and it never enters the target list.
   if (!origin && !movement && roll?.delay?.released && globalThis.game?.user?.isGM)
@@ -40,7 +54,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
   if (roll?.delay && !roll.delay.released) return
-  const {tokens,origin}=eventParticipants(rows,movement,roll)
+  const {tokens,origin}=await eventParticipants(rows,movement,roll,message)
   if (!origin) return
   if(movement?.cancelled)return
   if(movement?.effect)return {
@@ -169,7 +183,8 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
     return id === ownToken || (t?.flags?.mutts?.independentItem ?? t?.actor?.uuid) === roller.uuid
   }
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
-  const keys = movement ? movement.keys??['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
+  const keys = movement ? movement.keys??['move','other'] :
+    roll.eventTags?.map(k=>k.startsWith('x:')?'x:'+receiptRestriction(k.slice(2),roll.targetIds).toLowerCase():k) ?? [roll.fn?.toLowerCase()]
   const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys) || undefined
   const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
   if (!accepted) return
@@ -246,11 +261,17 @@ export function linkedRolls(message) {
 // An initiating target opposes every recipient. Token identities are always
 // translated between the two cards, including when targets are declared late.
 export async function reactionTargets(parent,event,roller,targets,ids,role){
+  const {rollCard,movement}=parent.flags.mutts
+  const self=targetsSelf(resolutionRoll(rollCard,parent))
+  const universal=rollCard?.eventTags?.some(k=>k==='health'||k==='stamina')
   const pairs=await Promise.all(targets.map(async({target},i)=>{
-    const token=target===roller.uuid?tokenFor(roller)?.uuid:target
+    const token=target===roller.uuid?reactionToken(roller,event)?.uuid:target
     if(!token)throw new Error('Review the reacting token.')
-    const all=(token===event.source && role!=='Recipient')||parent.flags.mutts.movement?.effect
-    return [ids[i],all?'all':await selectionId(parent,token)]
+    // Health and Stamina consume one adjustment. Self rolls use the
+    // document key at declaration, ordinary rolls use the exact token.
+    const all=movement?.effect || (token===event.source && (role!=='Recipient'||universal))
+    const recipient=self && token===event.source ? rollCard.roller : token
+    return [ids[i],all?'all':await selectionId(parent,recipient)]
   }))
   return Object.fromEntries(pairs)
 }
@@ -261,7 +282,7 @@ export async function correctionLinks(message,roll,removed,added,scene=reactionS
   const parent=globalThis.game.messages.get(roll.triggerMessage)
   const {movement,rollCard}=parent?.flags?.mutts??{}
   if(!movement&&!rollCard)throw new Error('Original trigger unavailable.')
-  const {origin}=eventParticipants(scene,movement,rollCard)
+  const {origin}=await eventParticipants(scene,movement,rollCard,parent)
   if(!origin)throw new Error('Original initiator unavailable.')
   const ids=await Promise.all(added.map(t=>selectionId(message,t.target)))
   if(role && roll.roleOptions && !roll.roleOptions.includes(role))throw new Error('Review the Reaction role.')

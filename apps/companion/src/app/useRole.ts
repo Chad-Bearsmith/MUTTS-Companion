@@ -9,7 +9,7 @@ export function useRole(event:string|undefined, rules:ReturnType<typeof eligibil
   const selected=choice?.event===event && choice && options.includes(choice.role)?choice.role:undefined
   return {
     source,options,
-    show:!!trigger && options.length===2 && trigger.recipients.length>1 &&
+    show:!rules.automatic && !!trigger && options.length===2 && trigger.recipients.length>1 &&
       (rules.adjustment || keys?.some(key=>['defend','oppose','support'].includes(key))),
     read:(ids:string[])=>rules.roleFor(ids,selected),
     select:(role:ReactionRole)=>set({event,role}),

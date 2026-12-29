@@ -10,7 +10,7 @@ import { canBypass } from '@mutts/core/library/skill-availability'
 import { allowsStunt } from './stunting.js'
 import { targetOffer, reactionFunding } from './reaction-preview.js'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
-import { eventRows, reactionScene, targetFacts } from './scene-recipients.js'
+import { eventRows, reactionScene, reactionToken, targetFacts } from './scene-recipients.js'
 import { linkedRolls, pendingRoll, childRolls, pendingChildren, eventOffer, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
@@ -22,7 +22,6 @@ import { currentScope } from './play.js'
 import { entryCard } from './sheet-model.js'
 import { rollDialog } from './roll.js'
 import { availability } from './skill-controls.js'
-import { tokenFor } from './zone-position.js'
 import { button, el, sheetDialog, showPanel } from './controls.js'
 
 const waiting = new WeakMap()
@@ -580,7 +579,7 @@ async function applyInterpose(child, roll) {
   )
     return
   const roller = globalThis.fromUuidSync(roll.roller)
-  const token = tokenFor(roller)
+  const token = reactionToken(roller,await reactionEvent(parent))
   if (
     !token ||
     !child.author ||
