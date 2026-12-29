@@ -1,3 +1,5 @@
+import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
+import {defeatLimit} from '@mutts/core/library/official-play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { confirmCompel, priorityChoices, compelSources, resumeCompel } from '../library/priority.ts'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
@@ -513,7 +515,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           check(choice&&actor.id===room.turn,'Review the active compulsion.')
           const entity=actor.sheet.skills.find(s=>s.id===owner)
           const expected=confirmCompel(previous,choice.key,permanentSources(actor.sheet,coreReference,entity?.function==="Independent"?entity:undefined))
-          const summary=(s:typeof previous)=>JSON.stringify([s.compelTurn,compelSources(s.effects).map(e=>[e.id,s.effects.find(x=>x.id===e.id)?.current])])
+          const summary=(s:typeof previous)=>JSON.stringify([s.compelTurn,compelSources(s.effects).filter(e=>!e.id.startsWith('environment/')).map(e=>[e.id,s.effects.find(x=>x.id===e.id)?.current])])
           check(summary(expected)===summary(state),'Review the recorded fulfillments.')
         }
         check(JSON.stringify(previous.stuntedFreeUses??[])===JSON.stringify(state.stuntedFreeUses??[]),'Free uses reset on your turn.')
@@ -591,6 +593,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       }
       const skill=prepared?.skill??printed
       if (cmd.type === 'pay'||cmd.type==='combat-pay') {
+        const user = entityPlay(actor.play!, independent?.id)
+        const reason = skillRestriction(skill, user, coreReference, () => defeatLimit(actor.sheet!, user, independent))
+        if (reason) throw new Error(reason)
         check(deciding || !actor.review?.gmRoll,'Awaiting GM Choice')
         const triggerId=cmd.type==='combat-pay'?cmd.triggerId:undefined
         if(triggerId&&!deciding)check(!room.actors.some(a=>a.review?.gmRoll?.command.triggerId===triggerId),'Awaiting GM Choice')
@@ -684,6 +689,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
             ...(option.automation?.basis === 'starting' && {startingMagnitude: cmd.amount}),
             ...(required && selected && {target: selected.id, variable: selected.label}), ...(variable && {variable: cmd.binding.trim()})},
             entityPlay(dest.play!, child).effects)
+          if (frozenBoon(effect, entityPlay(dest.play!, child).effects)) effect.current=0
           update(dest, p => editEntity(p, child, s => ({...incomingFlaws(dest.sheet!,s,child,effect), effects: effect.current ? [...s.effects, effect] : s.effects})))
           const name = targetDetails([dest]).find(t => t.key === cmd.target)!.name
           result = {title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: name, magnitude: effect.current}

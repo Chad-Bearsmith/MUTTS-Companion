@@ -10,7 +10,8 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
   await page.getByLabel('Import TXT Sheets', { exact: true }).setInputFiles([
     txt('Player.txt', ['Rowan [F Rank]', '• 50 Health', '• 50 Stamina',
       '• 55 Second Wind [Action] – [Bolster] [Boost Universal] [1 Free] [Self]',
-      '• 45 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [0]']),
+      '• 45 Short Reach [Action] – [Attack] [Fatigue] [0]',
+      '• 45 Wear Down [Action] – [Attack] [Fatigue] [Exhausting 2] [3 Charges] [Any]']),
     txt('Enemy.txt', ['Hound [F Rank]', '• 50 Health']),
   ])
   await classifyTextFiles(page, ['character', 'enemy'])
@@ -62,6 +63,15 @@ test('a paid Skill resumes offline, applies Universal, and targets only the chos
   await button('Add Characters').click()
   await button('Add to Combat').click()
   await link('Rowan [F Rank]').click()
+  // Tracked, but not deployed. Two missing Zones never prove Range [0].
+  await button('Use Short Reach').click()
+  await button('Choose Targets').click()
+  await page.getByRole('checkbox',{name:'Show Ineligible'}).check()
+  const row=page.locator('.combat-target-row').filter({hasText:'Hound [F Rank] 2'})
+  await expect(row).toContainText('Out of Range')
+  await expect(row.getByRole('checkbox')).toBeDisabled()
+  await button('Cancel').last().click()
+  await button('Cancel').click()
   await attack.locator('.sheet-item > summary').click()
   await attack.getByRole('button',{name:/^Use /}).click()
   await button('Choose Targets').click()

@@ -58,7 +58,7 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
       const input = node('input',line)
       input.type = 'checkbox'
       input.setAttribute('aria-label',effectDisplayName(boon))
-      input.disabled = boon.eligibility === 'inactive' && !boon.active
+      input.disabled = (!!boon.inactivated || boon.eligibility === 'inactive') && !boon.active
       const active = boon.active
       if (!input.disabled && active !== (toggle === boon.id)) selected.add(boon.id)
       node('span',line,effectDisplayName(boon))
@@ -67,7 +67,7 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
       rows.push(() => {
         input.checked = selected.has(boon.id)
         line.classList.toggle('selected',input.checked)
-        status.textContent = boon.eligibility === 'inactive' ? 'Unavailable' : input.checked ? 'Active' : 'Inactive'
+        status.textContent = boon.inactivated ? 'Inactivated' : boon.eligibility === 'inactive' ? 'Unavailable' : input.checked ? 'Active' : 'Inactive'
       })
       input.onchange = () => {
         if (input.checked) selected.add(boon.id)

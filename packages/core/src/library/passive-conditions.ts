@@ -7,7 +7,7 @@ import type { ReferencePack } from '@mutts/core/library/reference'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 
 type Check = { met: boolean | null; reason: string }
-type Facts = { names: Set<string>; threshold: number | null }
+type Facts = { effects?: Effect[]; names: Set<string>; threshold: number | null }
 type Requirement = (facts: Facts) => Check
 
 // Skill and Flaw Restriction Tags. Only a pinned definition can supply a rule.
@@ -59,13 +59,35 @@ function activeNames(effects: Effect[]) {
   return names
 }
 
+// Banes & Boons · Disable X and Inactivate X. A bound Skill keeps its
+// identity through renames. Legacy, unbound conditions carry only a name.
+function named(effect: Effect, name: string) {
+  return !!effect.variable && bareName(effect.variable).toLowerCase() === bareName(name).toLowerCase()
+}
+
+export function disables(effect: Effect, skill: Pick<Skill, 'id' | 'name'>) {
+  return effect.catalog?.packId === 'mutts.conditions' && effect.catalog.definitionId === 'condition.bane.disable-x' &&
+    (effect.target ? effect.target === 'skill:' + skill.id : named(effect, skill.name))
+}
+
+export function frozenBoon(effect: Effect, effects: readonly Effect[]) {
+  return effect.kind === 'Boon' && !effect.id.startsWith('environment/') &&
+    effects.some(b => b.catalog?.packId === 'mutts.conditions' && b.catalog.definitionId === 'condition.bane.inactivate-x' &&
+      isEffectActive(b) && named(b, effectDisplayName(effect)))
+}
+
 // Reaction Skills · evaluate the responder's own restrictions, separately
 // from conditions on the source, recipients and outcome of the trigger.
-export function responderEligible(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null) {
+export function skillRestriction(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null = () => null) {
+  if (state.effects.some(e => disables(e, skill) && isEffectActive(e))) return 'Disabled · ' + skill.name
   const checks = skill.tags.flatMap(tag => requirement(tag, state, pack) ?? [])
-  if (!checks.length) return true
+  if (!checks.length) return
   const facts = { names: activeNames(state.effects), threshold: threshold() }
-  return checks.every(check => check(facts).met !== false)
+  return checks.map(check => check(facts)).find(check => check.met === false)?.reason
+}
+
+export function responderEligible(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null) {
+  return !skillRestriction(skill, state, pack, threshold)
 }
 
 function withEligibility(effect: Effect, eligibility: Effect['eligibility'], confirmed: boolean): Effect {
@@ -82,18 +104,37 @@ export function resolvePassiveConditions(state: EntityPlay, owners: readonly (Sk
   const effectsById = new Map(state.effects.filter(effect => effect.automatic).map(effect => [effect.id, effect]))
   const groups = owners.flatMap(owner => {
     const checks = owner.tags.flatMap(tag => requirement(tag, state, pack) ?? [])
+    if ('function' in owner && state.effects.some(e => disables(e, owner))) {
+      checks.push(({ effects }) => ({ met: !effects?.some(e => disables(e, owner) && isEffectActive(e)), reason: 'Disabled' }))
+    }
     if (!checks.length) return []
     const tags = 'bane' in owner ? (owner.bane ? [owner.bane] : []) : owner.tags.filter(tag => tag.category === 'Boon')
     const sources = tags.flatMap(tag => effectsById.get('auto:' + owner.id + '/' + tag.id) ?? [])
     const confirmed = sources.some(effect => previous.get(effect.id)?.conditionConfirmed)
     return [{ id: owner.id, checks, sources, confirmed }]
   })
-  if (!groups.length) return { ...state, effects: adjustedZoneEffects(state.effects) }
+  // Recompute suppression from live sources. Never overwrite a player's
+  // enabled flag or the source's stored Magnitude.
+  function project(effects: Effect[]) {
+    if (!effects.some(e=>e.inactivated || e.catalog?.definitionId === 'condition.bane.inactivate-x'))
+      return adjustedZoneEffects(effects)
+    const adjusted = adjustedZoneEffects(effects)
+    const resolved = adjusted.map(effect => {
+      if (effect.kind !== 'Boon') return effect
+      if (frozenBoon(effect, adjusted)) return { ...effect, inactivated: true as const }
+      if (!effect.inactivated) return effect
+      const next = { ...effect }
+      delete next.inactivated
+      return next
+    })
+    return adjustedZoneEffects(resolved)
+  }
+  if (!groups.length) return { ...state, effects: project(state.effects) }
   const sourceGroup = new Map(groups.flatMap((group, i) => group.sources.map(source => [source.id, i] as const)))
   let statuses: Effect['eligibility'][] = groups.map(() => 'inactive')
   const circular = new Set<number>()
   function apply(values = statuses) {
-    return adjustedZoneEffects(state.effects.map(effect => {
+    return project(state.effects.map(effect => {
       const index = sourceGroup.get(effect.id)
       return index === undefined ? effect : withEligibility(effect, values[index], groups[index].confirmed)
     }))
@@ -101,7 +142,7 @@ export function resolvePassiveConditions(state: EntityPlay, owners: readonly (Sk
 
   function factsFor(effects: Effect[]): Facts {
     const names = activeNames(effects)
-    return { names, threshold: thresholdFor(effects) }
+    return { effects, names, threshold: thresholdFor(effects) }
   }
 
   function evaluate(index: number, facts: Facts) {

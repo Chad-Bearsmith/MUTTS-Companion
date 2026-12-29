@@ -1,3 +1,4 @@
+import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import type { Effect, PaidSkillUse } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
@@ -47,6 +48,18 @@ export function reduceSources(effects: Effect[], key: string, amount: number, pr
     const current = Math.max(0, e.current - amount)
     return current || e.static ? [{ ...e, current }] : []
   })
+}
+
+// Banes · Disable X. Debit and reduce together, including a shared parent pool.
+export function spendDisable(play: PlayState, owner: string | undefined, key: string, protectedIds: Set<string>) {
+  const state = entityPlay(play,owner)
+  const pool = state.ap === null ? undefined : owner
+  const ap = entityPlay(play,pool).ap ?? 0
+  if (ap < 1 || !state.effects.some(e => conditionKey(e) === key && isEffectActive(e) &&
+    conditionId(e,conditionCatalogKey) === 'condition.bane.disable-x' && !projected(e) && !protectedIds.has(e.id)))
+    throw new Error('Review the current AP and Disable Magnitude.')
+  const paid = editEntity(play,pool,s => ({...s,ap:ap-1}))
+  return editEntity(paid,owner,s => ({...s,effects:reduceSources(s.effects,key,1,protectedIds)}))
 }
 
 export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string, group?:string, fdos?:number, unavailable=false) {

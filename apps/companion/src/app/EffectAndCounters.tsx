@@ -1,3 +1,4 @@
+import { frozenBoon } from '@mutts/core/library/passive-conditions'
 import { CompelPanel } from './Compel'
 import { reduceSources } from '../library/removal'
 import { SheetIcon } from './SheetIcon'
@@ -192,7 +193,7 @@ function ConditionCard({ protectedSource, activate, effect, editing, setEditing,
     baseline: (label) => effect.static && <PlayNumber label={label ?? 'Static Magnitude'} value={effect.baseline} disabled={effect.automatic}
       onChange={(baseline) => update((item) => ({ ...item, baseline }))}
       onStep={(delta) => update((item) => ({ ...item, baseline: stepValue(item.baseline ?? 0, delta) }))} />,
-    current: (label) => <PlayNumber label={label ?? 'Current Magnitude'} value={effect.current} disabled={!!activate && !effect.active}
+    current: (label) => <PlayNumber label={label ?? 'Current Magnitude'} value={effect.current} disabled={!!effect.inactivated || !!activate && !effect.active}
       onChange={(current) => update((item) => ({ ...item, current }))}
       onStep={(delta) => update((item) => ({ ...item, current: stepValue(item.current, delta) }))} />,
     keep: (label) => <Check label={label ?? 'Keep Current Magnitude'} caption={label ?? 'Keep Current Magnitude'}
@@ -210,7 +211,7 @@ function ConditionCard({ protectedSource, activate, effect, editing, setEditing,
             <summary className="source-summary">
               <span className="source-title"><strong>{summary ? summaryText([['name', sourceName], ['magnitude', String(effect.current)]], summary) : sourceName}</strong>
                 <small>{effect.static ? 'Static · Baseline '+(effect.baseline??'—') : 'Temporary'} · {isEffectActive(effect) ? 'Active' :
-                  activate && !effect.active ? 'Inactive · Locked' : effect.eligibility==='table' ? 'Confirm at Table' : 'Inactive'}</small></span>
+                  effect.inactivated ? 'Inactivated · Locked' : activate && !effect.active ? 'Inactive · Locked' : effect.eligibility==='table' ? 'Confirm at Table' : 'Inactive'}</small></span>
             </summary>
             <div className="sheet-fields">
               <NativeFields entryId={effect.id} section={kind === 'Bane' ? 'banes' : 'boons'} mode={mode} settings={settings} views={views}
@@ -244,7 +245,7 @@ function ConditionCard({ protectedSource, activate, effect, editing, setEditing,
                 onChange={e=>setDraft({...draft,name:e.target.value})}/></label>}
               <label>Source<input disabled={!!effect.automatic} value={draft.source}
                 onChange={e=>setDraft({...draft,source:e.target.value})}/></label>
-              <PlayNumber label="Magnitude" value={draft.current} disabled={!!activate && !effect.active}
+              <PlayNumber label="Magnitude" value={draft.current} disabled={!!effect.inactivated || !!activate && !effect.active}
                 onStep={n=>setDraft({...draft,current:stepValue(draft.current,n)})}
                 onChange={current=>setDraft({...draft,current})}/>
               <label>Duration<select disabled={!!effect.automatic} value={draft.static?'static':'temporary'}
@@ -341,7 +342,7 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
 
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (picking || !choice) return
+    if (picking || !choice || frozen) return
     setAttempted(true)
     if (missingDetail) {
       form.current?.querySelector<HTMLInputElement>('.condition-detail input')?.focus()
@@ -387,7 +388,8 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
   const before=conditionGroups(effects).find(g=>g.key===group?.key)
   const rule = definition?.ruleText ?? ''
   const title = definition?.label ?? 'Custom ' + kind + ' (Z)'
-  const valid = !missingDetail && Number.isSafeInteger(magnitude) && magnitude > 0
+  const frozen = frozenBoon(example,effects)
+  const valid = !frozen && !missingDetail && Number.isSafeInteger(magnitude) && magnitude > 0
   const applying = !picking && !!choice
   return <form data-update-pending ref={form} id={id} aria-label={`Add ${kind}`} onSubmit={add} className="condition-form sheet-fields">
     {picking ? <div className="condition-picker">
@@ -420,6 +422,7 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
           <option value="temporary">Temporary</option><option value="static">Static</option>
         </select></label>
       </div></details>
+      {frozen && <p role="status">This Boon is inactivated. Its Magnitude is frozen.</p>}
       <details className="condition-outlook">
         <summary><span>Effective Magnitude<small>{valid ? (before?.entries.length??0)+' existing · 1 new' : 'Complete the Application'}</small></span>
           <strong aria-live="polite">{valid ? (before?.magnitude??0)+' → '+(group?.magnitude??0) : '—'}</strong></summary>
@@ -431,12 +434,14 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
     </>}
     <div className="condition-actions">
       <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-      {applying && <button type="submit" className="primary-button">Apply {missingDetail ? title : effectDisplayName(example)}</button>}
+      {applying && <button type="submit" disabled={frozen} className="primary-button">Apply {missingDetail ? title : effectDisplayName(example)}</button>}
     </div>
   </form>
 }
 
-export function Conditions({ recipient, activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+export function Conditions({ disableAP, onSpendDisable, recipient, activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
+  disableAP: number
+  onSpendDisable: (key:string)=>void
   recipient: string
   activations?: Map<string, () => void>
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
@@ -462,6 +467,7 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
       if (!source) return current
       const next = change(source)
       // Unknown prerequisites are confirmed once for every effect of the same owner.
+      if (source.inactivated && source.current !== next.current) throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
       const ownerPrefix = source.automatic && source.conditionConfirmed !== next.conditionConfirmed
         ? id.slice(0, id.indexOf('/') + 1) : undefined
       return { ...current, effects: current.effects.flatMap(effect => {
@@ -492,6 +498,7 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
     {canAdd && adding && <SheetDialog caption={recipient} emblem={kind} title={'Apply '+kind} onClose={closePrompt}><AddConditionPrompt effects={state.effects} onCancel={closePrompt} id={promptId} catalog={catalog} targets={targets}
       bindings={bindings} sources={sources} kind={kind} onAdd={effect => {
         edit(current => {
+          if (frozenBoon(effect,current.effects)) throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
           const adjusted = applyIncomingModifiers(effect, current.effects)
           return !adjusted.static && adjusted.current === 0 ? current : { ...current, effects: [...current.effects, adjusted] }
         })
@@ -537,6 +544,9 @@ export function Conditions({ recipient, activations, protectedIds, canAdd, state
             <span><strong>{group.name}</strong><small>{group.entries.length} {group.entries.length===1?'source':'sources'} · {active.length} active</small></span>
           </summary>
           {rows}
+          {canReduce && entries[0].catalog?.definitionId==='condition.bane.disable-x' &&
+            <button type="button" className="secondary-button" disabled={disableAP<1}
+              onClick={()=>onSpendDisable(group.key)}>Spend 1 AP to Reduce</button>}
         </details>
         <div className="group-strength">
           <button type="button" className="secondary-button" disabled={!canReduce}

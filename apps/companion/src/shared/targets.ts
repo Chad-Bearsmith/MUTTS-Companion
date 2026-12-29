@@ -183,7 +183,9 @@ export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"us
   return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
     .map(({use,label,source:responder})=>({
       source,label,useId:use.useId,keys:use.eventTags??[],pending:!use.result,
-      results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply').map(r=>({target:use.eventTags?.includes("interposing") && r.id!==source ? responder : r.id,value:r.link??r.fdos})),
+      results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply' && (r.link??r.fdos)>=0 &&
+        !r.effects?.some(e=>e.failed && e.keys.some(k=>k==='defend'||k==='oppose'||k==='support')))
+        .map(r=>({target:use.eventTags?.includes("interposing") && r.id!==source ? responder : r.id,value:r.link??r.fdos})),
     }))
 }
 

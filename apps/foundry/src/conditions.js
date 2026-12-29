@@ -1,3 +1,4 @@
+import { disables } from '@mutts/core/library/passive-conditions'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import {environmentalMagnitude} from '@mutts/core/library/environmental-magnitude'
 // Banes & Boons, Passive Skills and Flaw Rules. Only the live game view is derived.
@@ -48,7 +49,11 @@ export function livePlay(record, limits, affectsHealth, environmentalSources) {
     const bySource=new Map()
     for(const owner of owners) for(const tag of [...owner.tags,...(owner.bane?[owner.bane]:[])])
       bySource.set('auto:'+owner.id+'/'+tag.id,owner)
-    const effects=state.effects=state.effects.map(e=>({...e}))
+    const effects=state.effects=state.effects.map(e=>{
+      const next={...e}
+      delete next.inactivated // Companion derives this from its current sources.
+      return next
+    })
     if(environmentalSources)effects.push(...environmentalSources(independent))
     const memo=new Map(), visiting=new Set()
     const definition=t=>findLinkedTag(reference,t)?.id
@@ -136,6 +141,13 @@ export function livePlay(record, limits, affectsHealth, environmentalSources) {
       const reasons=predicates.map(tagDisplayName)
       if(incompatible.has(owner))reasons.push('Incompatible Wound Threshold')
       if(!owner && e.eligibility)values.push(e.eligibility==='table'?null:e.eligibility!=='inactive')
+      if(owner?.function==='Passive'){
+        const disabled=present({name:'Disable',kind:'Bane'},effects.filter(b=>disables(b,owner)))
+        if(disabled!==false){
+          values.push(disabled===null?null:false)
+          reasons.push('Disabled')
+        }
+      }
       if(e.kind==='Boon'){
         const blockers=effects.filter(b=>b.catalog?.definitionId==='condition.bane.inactivate-x' && matchesBinding(e,{name:bareName(b.variable??''),kind:'Boon'}))
         if(blockers.length){

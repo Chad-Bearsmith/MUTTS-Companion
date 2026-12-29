@@ -61,7 +61,7 @@ export function activate(sheet: CharacterSheet, play: PlayState, owner: Independ
   const selected = new Set(choice.selected)
   if (!groups.length || !Array.isArray(choice.selected) || typeof choice.pool !== 'string' ||
     selected.size !== choice.selected.length || choice.selected.some(id => !groups.some(g =>
-      !(deploying && g.label) && g.boons.some(e => e.id === id && (e.active || e.eligibility !== 'inactive'))))) {
+      !(deploying && g.label) && g.boons.some(e => e.id === id && (e.active || (!e.inactivated && e.eligibility !== 'inactive')))))) {
     throw new Error('Review the available Boons again.')
   }
   const adding = boons.some(e => selected.has(e.id) && !e.active)

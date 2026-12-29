@@ -280,3 +280,17 @@ test('SRD 42 · an unselected Remove has no outcome to borrow from Move',()=>{
   assert.equal(acceptsEvent(counter('trigger.on-action','restriction.if-success'),'me',event,'s',keys),true)
   assert.equal(acceptsEvent(counter('trigger.on-remove-bane'),'me',{source:'caster',recipients:['ally']},'s',keys),true)
 })
+
+// SRD · Range Tags and Interacting with Environmental Zones.
+test('tracked numeric range needs a known distance for non-self targets',()=>{
+  const caster={key:'caster',zone:2},other={key:'other'}
+  const rule=(range:string,from= caster as {key:string;zone?:number},to:{key:string;zone?:number;coverage?:number[]}=other,tracked=true)=>
+    targeting({tags:[tag(range)]} as Skill,from,[to],false,undefined,tracked).problem([to.key],true)
+  assert.match(rule('range.distance-4')??'',/Range/)
+  assert.match(rule('range.same-zone',other,{key:'five',zone:5})??'',/Range/)
+  assert.match(rule('range.distance-4',caster,{key:'zone',coverage:[]})??'',/Zone/)
+  assert.ok(!rule('range.same-zone',other,other))
+  assert.ok(!rule('range.any'))
+  assert.ok(!rule('range.distance-4',caster,other,false))
+  assert.ok(!rule('range.distance-1',caster,{key:'zone',coverage:[3,5]}))
+})

@@ -1,3 +1,5 @@
+import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
+import {defeatLimit} from '@mutts/core/library/official-play'
 import {needsCompulsion} from '@mutts/core/library/compulsion'
 import {incomingFlaws} from '../library/flaw-events'
 import {displayTags} from '@mutts/core/domain/tag-display'
@@ -190,6 +192,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
+  const restriction=skillRestriction(skill,state,coreReference,()=>defeatLimit(character.sheet!,state,owner))
   const blocked=active.blockers.length>0
   const notice=status.expended?'All Uses expended':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
   const label=uses.length?uses.length+' pending '+(uses.length===1?'use':'uses')+' · '+printed.name+(notice?' · '+notice:''):notice?notice+' · '+printed.name:'Use '+printed.name
@@ -317,6 +320,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   function pay() {
     void commit(async () => {
       if(deploying && review!=='deployment')throw new Error('Wait until Deployment ends.')
+      if(restriction)throw new Error(restriction)
       if(blocked||status.expended)throw new Error(notice)
       let liveRules=rules
       let liveZones=shared?.view.zones??zones
@@ -361,6 +365,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   function finishExpertise(){
     void commit(async()=>{
       await onChange(current=>{
+        const live=entityPlay(current,owner?.id)
+        const reason=skillRestriction(skill,live,coreReference,()=>defeatLimit(sheet,live,owner))
+        if(reason)throw new Error(reason)
         const paid=choice==='Overextended Effort'?editEntity(current,plan.poolId,s=>({...s,ap:s.ap===null?null:Math.max(0,s.ap-1)})):current
         return recordRoll(paid,sheet,resultRoll,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined).play
       },character.revision)
@@ -407,6 +414,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           ...(option.automation?.basis === 'starting' && { startingMagnitude: Number(amount) }),
           ...(needsVariable && { variable: binding.trim() }),
           ...(targetKind && selected && { target: selected.id, variable: selected.label }) }, entityPlay(targetPlay, target.owner?.id).effects)
+        if(frozenBoon(effect,entityPlay(target.sheet.play!,target.owner?.id).effects))effect.current=0
         apply = current => editEntity(current, target.owner?.id, s => ({ ...incomingFlaws(target.sheet.sheet!,s,target.owner?.id,effect), effects: effect.current ? [...s.effects, effect] : s.effects }))
         result = { title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: target.name, magnitude: effect.current }
       }
@@ -572,7 +580,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       <>{state.effects.some(e=>e.needsTarget) && <small>Choose the target for Fortune or Misfortune in Effects before using it.</small>}
       <Dice disabled={missingCompulsion} r={resultRoll} showReason={!resultRoll.reason} who={skill.name} change={v=>{setDie(v);chooseCritical('')}} description={Math.abs(degrees)+' '+(degrees<0?'DoF':'DoS')} mark={marks(sheet,state,skill)}/>
       {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
-      {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid):<div className="removal-cost">
+      {restriction&&<p className="sheet-note" role="status">{restriction}</p>}
+      {expertise&&!inTracker?button('Done',finishExpertise,true,!dieValid||!!restriction):<div className="removal-cost">
       <h4>Cost</h4>
       {methods.length>1&&payment!=='critical'&&review!=='deployment'?
         <label>Payment<select value={payment} onChange={e=>setPayment(e.target.value)}>
@@ -589,8 +598,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
-      {!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
-      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||requireTrigger&&!trigger||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||status.expended||!plan.available||missingCompulsion||damages.length>1&&!damage)}{!required&&button('Cancel', cancel)}</div>
+      {!restriction&&!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
+      <div className="condition-actions">{button(askGM?'Request GM Choice':'Pay Cost', pay, true, invalidTarget||requireTrigger&&!trigger||!dieValid||payment==='critical'&&choice!=='No Effort'||blocked||!!restriction||status.expended||!plan.available||missingCompulsion||damages.length>1&&!damage)}{!required&&button('Cancel', cancel)}</div>
       </div>}
     </>}
     {!required && fromList && !!uses.length && <div className="condition-actions pending-footer">{button('‹ Pending Uses',start)}</div>}

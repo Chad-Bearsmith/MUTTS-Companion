@@ -81,7 +81,7 @@ export function conditionBinding(panel,def,targets,effects,provided={}){
   else if(key.endsWith('-remove-x'))title=categories[0]+' to Remove'
   else if(['bane.erase-x','bane.inactivate-x'].includes(key))title='Affected Boon'
   const choices=controller?sceneRecipients().map(r=>({id:r.doc.uuid,label:r.label,value:r.doc.name})):
-    targetKind?targets.filter(t=>targetKind!=='skill' || t.detail==='Skill' && !['skill:health','skill:stamina'].includes(t.id)):[]
+    targetKind?targets.filter(t=>targetKind!=='skill' ? !t.passive : t.detail==='Skill' && !['skill:health','skill:stamina'].includes(t.id)):[]
   const input=field(panel,title,provided.variable??'')
   const options=new Map()
   for(const t of choices){

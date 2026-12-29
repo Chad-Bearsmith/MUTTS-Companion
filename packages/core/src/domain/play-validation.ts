@@ -12,7 +12,7 @@ function isPlayEntryId(id: unknown, automatic: unknown) {
 
 export function isEffect(value: unknown): value is Effect {
   if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
-    'catalog', 'target', 'needsTarget', 'variable', 'manualModifier', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
+    'catalog', 'target', 'needsTarget', 'variable', 'manualModifier', 'inactivated', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
     if (!hasShape(catalog, ['packId', 'contentVersion', 'rulesRevision', 'definitionId'])) return false
@@ -31,6 +31,7 @@ export function isEffect(value: unknown): value is Effect {
     (value.needsTarget === undefined || value.needsTarget === true) &&
     (value.variable === undefined || typeof value.variable === 'string') &&
     (value.manualModifier === undefined || typeof value.manualModifier === 'boolean') &&
+    (value.inactivated === undefined || (value.kind === 'Boon' && value.inactivated === true)) &&
     (value.keepAfterScene === undefined || typeof value.keepAfterScene === 'boolean') &&
     (value.automatic === undefined || (value.automatic === true && value.static === true)) &&
     (value.noReset === undefined || (value.noReset === true && value.automatic === true)) &&

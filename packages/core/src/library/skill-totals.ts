@@ -122,7 +122,7 @@ function targets(effect: Effect, skill: ModifierSkill) {
 }
 
 export function isEffectActive(effect: Effect) {
-  return effect.active && effect.current > 0 && effect.eligibility !== 'inactive' &&
+  return effect.active && !effect.inactivated && effect.current > 0 && effect.eligibility !== 'inactive' &&
     (effect.eligibility !== 'table' || effect.conditionConfirmed === true)
 }
 

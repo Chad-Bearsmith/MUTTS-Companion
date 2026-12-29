@@ -138,3 +138,18 @@ test('N Free above ten preserves a spent counter in a portable character and on 
   const restored=exportActor(actorSource(record)).characters[0]
   assert.equal(livePlay(restored,()=>({defeat:100}),()=>false).root.trackers[0].count,5)
 })
+
+test('Banes · Disable X suppresses a Passive by identity until it ends',async()=>{
+  const {record,add,current}=setup()
+  add('Luck')
+  const skill=record.sheet.skills[0]
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const disable={id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Disable X',variable:'Luck',target:'skill:'+skill.id,active:true,
+    current:3,source:'Hex',static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}}
+  const active=()=>current().some(e=>e.automatic&&isEffectActive(e))
+  assert.ok(active())
+  record.play.root.effects=[disable]
+  assert.ok(!active())
+  disable.current=0
+  assert.ok(active())
+})

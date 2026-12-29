@@ -23,7 +23,7 @@ export function fulfillPriority(effects: Effect[], key: string, protectedIds: Se
 }
 
 export function compelSources(effects:Effect[]){
-  return effects.filter(e=>!projected(e)&&isEffectActive(e)&&e.current>0&&
+  return effects.filter(e=>isEffectActive(e)&&e.current>0&&
     conditionId(e,conditionCatalogKey)==='condition.bane.compel-x')
     .map(e=>({id:e.id,name:e.variable||e.name}))
 }
@@ -38,7 +38,12 @@ export function resumeCompel(play:PlayState):PlayState {
 
 export function trackCompel(state:EntityPlay):EntityPlay{
   if(!state.compelTurn)return state
-  const turn=syncCompel(state.compelTurn,compelSources(state.effects),()=>crypto.randomUUID())
+  // Environmental effects count toward priority. Entering a Zone does not
+  // create an application trigger or a new random notice on each preview.
+  const sources=compelSources(state.effects)
+  const previous=state.compelTurn.at(-1)
+  const personal=sources.some(s=>!s.id.startsWith('environment/')&&!previous?.ids.includes(s.id))
+  const turn=syncCompel(state.compelTurn,sources,()=>personal?crypto.randomUUID():undefined)
   return turn===state.compelTurn?state:{...state,compelTurn:turn}
 }
 
@@ -51,7 +56,7 @@ export function reduceCompel(state:EntityPlay,counts:number[],protectedIds:Set<s
   const active=new Set(compelSources(state.effects).map(e=>e.id))
   return state.effects.flatMap(e=>{
     const amount=amounts.get(e.id)
-    if(!amount||!active.has(e.id)||protectedIds.has(e.id))return [e]
+    if(!amount||projected(e)||!active.has(e.id)||protectedIds.has(e.id))return [e]
     const current=Math.max(0,e.current-amount)
     return current||e.static?[{...e,current}]:[]
   })

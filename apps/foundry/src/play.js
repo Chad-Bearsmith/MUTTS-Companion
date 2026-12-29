@@ -739,7 +739,7 @@ async function reduceCondition(doc,group,n,key,validate,label,review){
   await enforceThreshold(doc)
 }
 
-function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative}) {
+export function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative}) {
   requireOwner(doc)
   const d = catalog.conditions.find(c => c.id === definitionId)
   if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
@@ -753,7 +753,8 @@ function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,t
   if(frozen(value,state.effects))throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
   const effective=()=>groupsOf(state.effects).find(g=>sameCondition(g.first,value))?.value??0
   const before=effective(),activeCount=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)).length
-  const previous=!fixed && value.current>0 && state.effects.find(e=>!e.environment && !e.static && e.active && e.source===value.source && sameCondition(e,value))
+  // Ordinary Compel applications need independent IDs for turn intervals.
+  const previous=(cumulative || ruleOf(value)!=='compel-x') && !fixed && value.current>0 && state.effects.find(e=>!e.environment && !e.static && e.active && e.source===value.source && sameCondition(e,value))
   const oldMagnitude=previous?.current
   if(cumulative && !previous){
     // Consolidate only the temporary increase; Static sources retain their own baselines.

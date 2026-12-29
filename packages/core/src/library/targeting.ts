@@ -65,7 +65,7 @@ export function targeting(
       id === 'range.any' ||
       (id === 'range.self' || id === 'range.self-only'
         ? self
-        : distance === undefined || id === (distance ? 'range.distance-' + distance : 'range.same-zone')))
+        : distance === undefined ? !tracked : id === (distance ? 'range.distance-' + distance : 'range.same-zone')))
   }
   // Interacting with Environmental Zones · a source occupies every covered
   // Combat Zone. Only its in-range positions can satisfy an area declaration.
@@ -83,6 +83,7 @@ export function targeting(
     if (triggerProblem) return triggerProblem
     if (t.removed) return 'Unavailable'
     if (tracked && area && !t.zone && !t.coverage?.length) return 'Combat Zone Required'
+    if (tracked && t.coverage && !t.coverage.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
     if (t.coverage?.length ? !positions.get(t.key)?.length : !inRange(self, t.zone))

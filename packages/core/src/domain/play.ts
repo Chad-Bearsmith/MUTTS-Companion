@@ -21,6 +21,7 @@ export interface Effect {
   manualModifier?: boolean
   keepAfterScene?: boolean
   automatic?: true
+  inactivated?: true
   eligibility?: 'inactive' | 'table'
   conditionConfirmed?: true
   noReset?: true

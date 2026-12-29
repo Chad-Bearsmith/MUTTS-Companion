@@ -213,18 +213,30 @@ export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[
   const { compel, disable } = endTasks(a)
   const participants=entities(a)
   if(drafts.some(d=>!compel.some(g=>g.owner?.id===d.owner))) throw new Error('Review the active compulsions.')
-  if(ap===undefined&&!disable.length&&!compel.length&&!participants.some(o=>entityPlay(a.play!,o?.id).compelTurn))return
-  save(a, p=>participants.reduce((play,owner)=>editEntity(play,owner?.id,state=>{
-    const protectedIds=permanentSources(a.sheet!,coreReference,owner)
-    const counts=drafts.find(d=>d.owner===owner?.id)?.counts??recordedCounts(compelHistory(state))
-    // Older clients submitted one task for a fulfilled priority.
-    if(counts.length&&!drafts.length&&compel.some(g=>g.owner===owner&&fulfilled.includes(g.task))) counts[counts.length-1]++
-    let effects=reduceCompel(state,counts,protectedIds)
-    for(const g of disable)if(g.owner===owner)effects=reduceSources(effects,g.key,1,protectedIds)
-    const next={...state,effects}
-    delete next.compelTurn
-    return next
-  }),ap===undefined?p:{...p,root:{...p.root,ap}}))
+  if(ap===undefined&&!disable.length&&!compel.length&&!a.play?.root.compelTurn&&!a.play?.independent.some(i=>i.state.compelTurn))return
+  // Keep the history when dismissed and recalled within one turn, but
+  // retire it at the boundary even if the Independent is still absent.
+  save(a, p=>[undefined,...a.sheet!.skills.filter(s=>s.function==='Independent')].reduce((play,owner)=>{
+    if(owner && !participants.includes(owner)){
+      if (!entityPlay(play,owner.id).compelTurn) return play
+      return editEntity(play,owner.id,state=>{
+        const next={...state}
+        delete next.compelTurn
+        return next
+      })
+    }
+    return editEntity(play,owner?.id,state=>{
+      const protectedIds=permanentSources(a.sheet!,coreReference,owner)
+      const counts=drafts.find(d=>d.owner===owner?.id)?.counts??recordedCounts(compelHistory(state))
+      // Older clients submitted one task for a fulfilled priority.
+      if(counts.length&&!drafts.length&&compel.some(g=>g.owner===owner&&fulfilled.includes(g.task))) counts[counts.length-1]++
+      let effects=reduceCompel(state,counts,protectedIds)
+      for(const g of disable)if(g.owner===owner)effects=reduceSources(effects,g.key,1,protectedIds)
+      const next={...state,effects}
+      delete next.compelTurn
+      return next
+    })
+  },ap===undefined?p:{...p,root:{...p.root,ap}}))
 }
 export function releaseControl(room: Pick<Order, 'actors'>, controller: OrderActor) {
   const notes: string[] = []
@@ -485,7 +497,10 @@ export function complete(room: Order, cmd: TaskCommand) {
         keys:['move','other'],owner:cmd.owner,from,to:cmd.to,paid:true},paid))return
     }
     const added=cmd.action==='summon'&&cmd.to===null?formerDelays(room,a,stamina(a),cmd.owner):[]
-    const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
+    let next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
+    if(cmd.action==='summon' && cmd.to!==null && a.id===room.turn && a.review?.round===room.round){
+      next=editEntity(next,cmd.owner,s=>s.compelTurn?s:{...s,compelTurn:[]})
+    }
     if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}
     save(a,()=>next)
     return transferDelays(room,a,added)

@@ -1,3 +1,4 @@
+import { skillRestriction } from './passive-conditions.ts'
 import type { IndependentSkill, Skill } from '../domain/sheet.ts'
 import { editEntity, entityPlay, type Effect, type PlayState } from '../domain/play.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
@@ -17,7 +18,7 @@ export function paymentPools(owner?: IndependentSkill) {
 }
 
 // Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
-export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false) {
+export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false, threshold?: () => number | null) {
   const tags = linked(skill)
   const state = entityPlay(play, owner?.id)
   const has = (key: string) => tags.some(({ id }) => id === key)
@@ -87,9 +88,10 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const freeFunding = payment === 'critical' && free && pools.includes(pool) &&
     tags.filter(t => t.id === 'unique.n-free').every(({tag}) =>
       temporary && tag === temporary.tag ? remaining > 0 : state.trackers.some(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id && t.count > 0))
-  const available = valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
+  const restriction = skillRestriction(skill, state, coreReference, threshold)
+  const available = !restriction && valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  return { ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
+  return { restriction, ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 export function spendPlan(play: PlayState, owner: IndependentSkill | undefined, plan: ReturnType<typeof skillCostPlan>) {

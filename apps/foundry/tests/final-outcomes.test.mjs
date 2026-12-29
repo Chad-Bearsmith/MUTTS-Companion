@@ -105,3 +105,54 @@ test('Compel · recorded and pending counts share boundaries and reset next turn
     assert.deepEqual(reviewCompel(doc).recorded,[])
   }finally{globalThis.game=original}
 })
+
+test('Compel X · reapplying the same source adds an interval and preserves earlier actions',async()=>{
+  const {conditionProjection}=await import('../src/play.js')
+  const {application,reviewCompel}=await import('../src/compel.js')
+  const {effectSource}=await import('../src/exchange.ts')
+  const doc=actor(0)
+  doc.uuid='Actor.Bandit'
+  const original=globalThis.game
+  const combat={started:true,id:'test',round:3,combatant:{id:'bandit',actor:doc},getFlag(){}}
+  globalThis.game={combat,combats:[combat]}
+  let flag
+  doc.getFlag=(_,key)=>key==='compelTurn'?flag:undefined
+  try{
+    const apply=(magnitude,cumulative=false)=>conditionProjection(doc,{definitionId:'condition.bane.compel-x',source:'Order',variable:'Guard',magnitude,fixed:false,cumulative})
+    const first=apply(2).value
+    doc.effects=[effectSource(first)]
+    assert.equal(apply(8,true).preview.after,10)
+    const next=apply(8)
+    assert.equal(next.preview.after,9)
+    assert.equal(next.state.effects.length,2)
+    flag=application(doc,[first],next.state.effects)['flags.mutts.compelTurn']
+    doc.effects=next.state.effects.map((e,i)=>({...effectSource(e,i),id:e.id}))
+    const review=reviewCompel(doc)
+    assert.equal(review.intervals.length,2)
+    assert.equal(review.preview([1,0])[0][2],9)
+    assert.equal(review.preview([0,1])[0][2],8)
+  }finally{globalThis.game=original}
+})
+
+test('Environmental Compel · record the action without editing a projected source',async()=>{
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {effectIdentity}=await import('../src/effect-rules.js')
+  const {reviewCompel}=await import('../src/compel.js')
+  const doc=actor(0)
+  doc.uuid='Actor.Scout'
+  const original=globalThis.game,canvas=globalThis.canvas
+  const combat={started:true,id:'test',round:3,combatant:{id:'scout',actor:doc},getFlag(){}}
+  const bane={name:'Compel X',kind:'Bane',current:6,variable:'Kneel',catalog:{...conditionPin,definitionId:'condition.bane.compel-x'}}
+  const zone={type:'environment',id:'temple',uuid:'Actor.Temple',name:'Temple',system:{coverage:{2:true},conditions:{order:bane}}}
+  globalThis.game={combat,combats:[combat],actors:[zone]}
+  globalThis.canvas={scene:{tokens:[{actor:doc,flags:{mutts:{zone:2}}},{actor:zone}]}}
+  try{
+    const review=reviewCompel(doc)
+    assert.equal(review.intervals.length,1)
+    assert.equal(review.preview([1])[0][2],6)
+    const result=prepareEffectTask(doc,{kind:'compel-x',group:effectIdentity(bane)})
+    assert.equal(result.changes['flags.mutts.compelTurn'].intervals[0].priorityMet,true)
+    assert.equal(result.operations.length,0)
+    assert.equal(bane.current,6)
+  }finally{globalThis.game=original;globalThis.canvas=canvas}
+})

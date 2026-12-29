@@ -12,7 +12,7 @@ import { button, el, field, sheetDialog, showDialog } from './controls.js'
 import { recipientStepper } from './recipient-values.js'
 
 const flag='flags.mutts.compelTurn'
-const sources=effects=>effects.filter(e=>!e.environment&&isEffectActive(e)&&e.current>0&&ruleOf(e)==='compel-x')
+const sources=effects=>effects.filter(e=>isEffectActive(e)&&e.current>0&&ruleOf(e)==='compel-x')
   .map(e=>({id:e.id,name:e.variable||e.name}))
 const groups=effects=>groupsOf(effects).filter(g=>g.value&&ruleOf(g.first)==='compel-x')
 const name=g=>g.first.variable||g.name

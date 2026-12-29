@@ -18,6 +18,7 @@ interface SkillTarget {
   id: string
   label: string
   baseLabel?: string
+  passive?: true
   detail: 'Skill' | 'Function' | 'Tag'
   category?: TagCategory
   affected: string[]
@@ -39,7 +40,11 @@ export function skillTargets(skills: readonly Skill[], independent?: Independent
   }
   const tags = new Map<string, SkillTarget>()
   for (const skill of skills) {
-    if (skill.function === 'Passive' || skill.function === 'Independent') continue
+    if (skill.function === 'Independent') continue
+    if (skill.function === 'Passive') {
+      targets.push({ id: 'skill:' + skill.id, label: skill.name, detail: 'Skill', passive:true, affected: [skill.name] })
+      continue
+    }
     targets.push({ id: `skill:${skill.id}`, label: skill.name, detail: 'Skill', affected: [skill.name] })
     for (const tag of referencedTags(skill.tags)) {
       const id = effectTagTarget(tag)
@@ -57,7 +62,7 @@ export function fortuneTargets(effect:Effect,targets:readonly SkillTarget[]) {
   const id=effect.catalog?.definitionId
   if((id!=='condition.boon.fortune-x' && id!=='condition.bane.misfortune-x') || !effect.variable)return []
   const name=bareName(effect.variable).toLowerCase()
-  return targets.filter(t=>t.label.toLowerCase()===name)
+  return targets.filter(t=>!t.passive && t.label.toLowerCase()===name)
 }
 
 export function bindFortune(effect:Effect,targets:readonly SkillTarget[],id:string):Effect {
@@ -76,7 +81,8 @@ export function resolveSkillTarget(binding: string, targets: readonly SkillTarge
   if (name === 'universal' && /^(?:condition\.)?(?:boon\.boost|bane\.hinder)-x(?:-|$)/.test(definitionId ?? '')) {
     return targets.find(t => t.id === 'function:Universal')?.id
   }
-  const matches = targets.filter(({ id, label, detail, category }) => {
+  const matches = targets.filter(({ id, label, detail, category, passive }) => {
+    if (passive && !definitionId?.endsWith('.disable-x')) return false
     if (label.toLowerCase() !== name) return false
     if (definitionId?.endsWith('-x-function')) return detail === 'Function'
     if (definitionId?.endsWith('-x-universal-or-category')) {
@@ -236,7 +242,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
       effects.push({
         id, automatic: true, name, source: owner.name, kind, baseline: noReset ? Math.min(baseline, old.baseline ?? baseline, old.current) : baseline, static: true,
-        current: noReset || (old && !old.active && ids.has('unique.activated')) ? old.current : !old || old.current === old.baseline ? baseline : old.current,
+        current: noReset || old?.inactivated || (old && !old.active && ids.has('unique.activated')) ? old.current : !old || old.current === old.baseline ? baseline : old.current,
         active: old?.active ?? !(ids.has('unique.activated') || ids.has('restriction.x-activation')),
         ...(definition && { catalog: { ...pin, definitionId: definition.id } }),
         ...(variable && { variable }), ...(target && { target }), ...(eligibility && { eligibility }),

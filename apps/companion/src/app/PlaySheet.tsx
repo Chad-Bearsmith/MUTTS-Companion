@@ -1,3 +1,4 @@
+import { spendDisable } from '../library/removal'
 import {FlawEvents} from './FlawEvents'
 import { conditionGroups } from '../library/condition-groups'
 import { ActionButton } from './ActionButton'
@@ -298,7 +299,10 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const sheetKind = independent ? 'Independent' : sheetTypeName(sheet.sheetType)
   const sectionTitle = ['Combat', 'Expertise', 'Independent'].includes(tab) ? tab + ' Skills'
     : tab === 'Build' ? sheetKind + ' ' + tab : tab
-  const conditions = { recipient: independent?.name ?? character.name, protectedIds: permanentSources(sheet, coreReference, independent), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
+  const protectedIds = permanentSources(sheet, coreReference, independent)
+  const conditions = { recipient: independent?.name ?? character.name, protectedIds,
+    disableAP:state.ap ?? play.root.ap ?? 0,
+    onSpendDisable:(key:string)=>save(current=>spendDisable(current,independent?.id,key,protectedIds),character.revision), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(matches).filter(skill => !path ||

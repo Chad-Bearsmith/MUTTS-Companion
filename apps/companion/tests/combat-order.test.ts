@@ -566,7 +566,7 @@ test('SRD 42 · nested paid Reactions wait, apply once in LIFO order and survive
   const source=participant('Bog Hound'),target=participant('Rowan'),ally=participant('Bramble')
   const room=encounter(source,target,ally)
   room.round=3
-  for(const actor of room.actors)actor.play!.root.ap=3
+  for(const actor of room.actors){ actor.play!.root.ap=3; actor.position=2; actor.review={children:{}} }
   const skill=(name:string,total:number,...tags:string[])=>({
     id:crypto.randomUUID(),name,description:'',function:name==='Vicious Bite'?'Action' as const:'Reaction' as const,
     total,buildPoints:null,tags:tags.map(id=>tag(id)),
@@ -1279,4 +1279,107 @@ test('mid-turn Compel counts only applicable actions and preserves sheet confirm
     assert.equal(a.play.root.ap,ap)
     assert.deepEqual(a.play.root.compelTurn?.map(t=>t.recorded.length),[0])
   }
+})
+
+// SRD 44 · Negative Final Degrees of Success, Opposition and Interpose.
+test('failed opposition against a Hidden initiator cannot displace a successful recipient result',async()=>{
+  const {interposed}=await import('../src/shared/targets.ts')
+  for(const interpose of [true,false])for(const reverse of [false,true]){
+    const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose','range.same-zone')
+    b.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+    a.play.root.effects.push({id:crypto.randomUUID(),name:'Hidden',active:true,source:'Cover',static:false,kind:'Boon',current:20,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.hidden'}})
+    bite.targets=[c.id]
+    applyCommand(room,'gm',bite)
+    const targets=reverse?[c.id,a.id]:[a.id,c.id]
+    const use={...pay(b,70,c,bite.useId),interpose,targets}
+    applyCommand(room,'gm',use)
+    for(const target of targets)applyCommand(room,'gm',{type:'combat-resolve',id:b.id,skill:use.skill,useId:use.useId,
+      input:{target,fdos:10,bindings:{},mode:'apply',support:0,opposing:0}})
+    const parent=a.play.root.skillUses![0]
+    const recipient=interpose?b:c
+    assert.deepEqual(interposed(room.actors,parent,a.id).combat!.remaining,[recipient.id])
+    const linked=reactionTotals(reactionLinks(room.actors,parent,a.id),recipient.id)
+    assert.deepEqual(linked,{opposing:10,support:0})
+    applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,
+      input:{target:recipient.id,fdos:35,bindings:{},mode:'apply',linked,...linked}})
+    assert.equal(recipient.play.root.damage,35)
+  }
+})
+
+// Restriction Tags · If Wounded. Banes · Disable X.
+test('tracked payment revalidates the acting Skill and its restrictions before charging',()=>{
+  const {a,b,room,bite}=reactionEncounter('trigger.on-attack','opposition.defend','range.same-zone')
+  b.sheet.skills=[]
+  const skill=a.sheet.skills[0]
+  skill.tags.push(tag('restriction.if-wounded'))
+  assert.throws(()=>applyCommand(room,'gm',bite),/Damage above 0/)
+  a.play.root.damage=1
+  a.play.root.effects.push({id:crypto.randomUUID(),name:'Disable X',variable:skill.name,target:'skill:'+skill.id,
+    active:true,source:'Test',static:false,kind:'Bane',current:3,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}})
+  assert.throws(()=>applyCommand(room,'gm',bite),/Disabled/)
+  assert.equal(a.play.root.ap,3)
+  assert.equal(a.play.root.skillUses?.length??0,0)
+  a.play.root.effects=[]
+  applyCommand(room,'gm',bite)
+  assert.equal(a.play.root.ap,2)
+})
+
+// Summon and Compel X · turn history is per deployed entity.
+test('a Summon joins the current turn, retains actions on recall and resets across turns',async()=>{
+  const {confirmCompel,priorityChoices}=await import('../src/library/priority.ts')
+  const {finish}=await import('../src/shared/turn-review.ts')
+  const {editEntity,entityPlay}=await import('@mutts/core/domain/play')
+  const a=participant('Mage'),room=encounter(a)
+  const id=crypto.randomUUID()
+  a.sheet.skills=[{id,name:'Ashwing',description:'',function:'Independent',total:50,buildPoints:100,
+    entity:emptyIndependentBuild(),tags:[tag('independent.summon')]}]
+  Object.assign(a,{position:1,review:{round:2,children:{[id]:null}}})
+  room.turn=a.id
+  room.round=3
+  a.play.root.ap=8
+  begin(room)
+  const summon=(to:number|null)=>applyCommand(room,'gm',{type:'turn-task',id:a.id,revision:a.revision,round:room.round,action:'summon',owner:id,to})
+  const state=()=>entityPlay(a.play,id)
+  const save=(s:ReturnType<typeof state>)=>applyCommand(room,'gm',{type:'play',id:a.id,play:editEntity(a.play,id,()=>s)})
+  summon(1)
+  save({...state(),effects:[environmentalEffect('condition.bane.compel-x',3,'Guard')]})
+  assert.ok(state().compelTurn?.[0].notice)
+  save(confirmCompel(state(),priorityChoices(state().effects)[0].choices[0].key,new Set()))
+  summon(null)
+  summon(1)
+  assert.equal(state().effects[0].current,2)
+  assert.equal(state().compelTurn?.[0].recorded.length,1)
+  summon(null)
+  finish(a,undefined,[])
+  room.round++
+  begin(room)
+  summon(1)
+  assert.equal(state().compelTurn?.[0].recorded.length,0)
+  assert.equal(state().compelTurn?.[0].priorityMet,undefined)
+})
+
+test('Environmental Compel counts an action without reducing a Zone or charging a second time',async()=>{
+  const {confirmCompel,priorityChoices,reduceCompel}=await import('../src/library/priority.ts')
+  const a=participant('Scout'),room=encounter(a)
+  const zone=newZone('Palace')
+  zone.active=true
+  zone.coverage=[2]
+  zone.effects=[environmentalEffect('condition.bane.compel-x',6,'Kneel')]
+  room.zones=[zone]
+  room.round=3
+  room.turn=a.id
+  Object.assign(a,{position:2,review:{round:3,children:{}}})
+  a.play.root.compelTurn=[]
+  const current=zonePlay(a.play,[zone],2).root
+  const key=priorityChoices(current.effects)[0].choices[0].key
+  const next=confirmCompel(current,key,new Set())
+  assert.equal(next.effects[0].current,6)
+  applyCommand(room,'gm',{type:'play',id:a.id,play:zonePlay({...a.play,root:next},[])})
+  assert.ok(a.play.root.compelTurn?.[0].priorityMet)
+  const personal=environmentalEffect('condition.bane.compel-x',4,'Guard')
+  applyCommand(room,'gm',{type:'play',id:a.id,play:{...a.play,root:{...a.play.root,effects:[personal]}}})
+  const state=zonePlay(a.play,[zone],2).root
+  assert.deepEqual(state.compelTurn?.map(t=>t.recorded.length),[1,0])
+  assert.deepEqual(reduceCompel(state,[2,1],new Set()).map(e=>e.current),[3,6])
+  assert.equal(zone.effects[0].current,6)
 })

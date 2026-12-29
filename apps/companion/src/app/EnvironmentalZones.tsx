@@ -196,7 +196,7 @@ export function ZoneSheet({
   const targetKind = conditionTargetKind(defId)
   const skills = rows.flatMap(row => row.sheet?.skills ?? [])
   const targets = [
-    ...skillTargets(skills),
+    ...skillTargets(skills).filter(t=>targetKind==='skill'||!t.passive),
     ...coreReference.tags.filter(t => t.category !== 'Function').map(t => ({
       id: 'tag:' + packLockKey(corePin) + '/' + t.id, label: t.label, detail: 'Tag',
     })),

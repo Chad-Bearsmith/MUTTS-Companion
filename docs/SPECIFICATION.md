@@ -333,3 +333,12 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - In Companion, each Remove selection uses its own adjustments. Hidden affects Opposition and Support. Compel retains its original Tag for modifiers. Failed Move shows the signed result and offers no destinations.
 - Resolve Recurring Damage and Regenerate Recovery separately on application and at the start of a turn. Companion keeps pending applications through a reload and waits for Reactions before confirmation. Failed effects leave Damage unchanged. A successful zero Damage event can still trigger a Flaw.
 - Wait for the final Stamina or Health outcome before offering success or failure Flaws.
+
+### Condition and targeting review · Companion v.217 and Foundry 0.15.244
+
+Approved against SRD 44, Banes & Boons, Restriction Tags, Negative Final Degrees of Success, Reaction Skills, Range Tags and Environmental Effects.
+
+- Recheck the acting entity's applicable restrictions and Disable before a new use, including manual use and automatic Reactions. Keep paid resolutions accessible. Suppress Passive benefits while disabled. Preserve inactivated Boon Magnitudes and omit them from use and cost calculations. Environmental Boons are exempt from Inactivate.
+- Only successful opposition contributes to the trigger. An unsuccessful result against the initiator must leave a recipient's successful result available. A successful zero still qualifies for Interpose.
+- For a numeric Range Tag in tracked combat, an unknown distance to another participant cannot prove eligibility. Maintain free movement outside mapped Zones.
+- Track Compel by application and turn. Keep same-turn actions across dismissal and recall, then clear them at turn end. Track fulfillment of Environmental Compel separately from reducing personal sources. An earlier action never reduces a later application.

@@ -1,3 +1,4 @@
+import {defeatLimit} from '@mutts/core/library/official-play'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {finishFlaws} from './flaw-events.ts'
@@ -105,8 +106,9 @@ export function skillRange(skill: Skill) {
 }
 
 export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string) {
-  const plan = skillCostPlan(skill, play, owner, payment, pool)
   const state = entityPlay(play, owner?.id)
+  const plan = skillCostPlan(skill, play, owner, payment, pool, false, roll && (() => defeatLimit(roll.sheet, state, owner)))
+  if (plan.restriction) throw new Error(plan.restriction)
   const prior = state.skillUses?.find(use => use.id === skill.id)
   const status = skillAvailability(skill,state,round,currentCooldown(state, skill.id))
   if (useId !== undefined && (!isId(useId) || state.skillUses?.some(u => (u.useId ?? u.id) === useId)))

@@ -161,7 +161,9 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
         details=group.name+' '+group.value+(task.kind==='release'?' · Clear':' · Reduce by '+n)
         reduce(e=>inGroup(e)&&(!['release','fortune'].includes(task.kind)||task.sources.includes(e.id)),n)
       }
-      if(!changedEffects)return null
+      // A qualifying action fulfills Environmental or Permanent Compel
+      // even when the Magnitude itself cannot be reduced.
+      if(!changedEffects&&!compel)return null
       if(task.kind==='spend-disable'){
         const payer=state.ap===null?doc.actor:doc
         const balance=payer===doc?state:currentScope(payer).state

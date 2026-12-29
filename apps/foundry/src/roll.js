@@ -8,6 +8,8 @@ import {ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
 import {definitions,tagInstance} from './tag-editor.js'
 import {removalDeclaration} from './removal.js'
+import {reference} from './exchange.ts'
+import {skillRestriction} from '@mutts/core/library/passive-conditions'
 import {currentScope} from './play.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
@@ -259,6 +261,12 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }))
   }
   function declarationIssue(value,status=restrictions(value)){
+    const entry=combined(value)
+    if(entry){
+      const {state,limits}=currentScope(roller)
+      const reason=skillRestriction(entry,state,reference,()=>limits.defeat)
+      if(reason)return reason
+    }
     if(status?.expended)return 'This Skill is expended.'
     if(status?.blockers.length)return 'Resolve the restrictions before rolling.'
     if(deployment && !value.profile?.deployment)return 'Include Deployment to use this Skill at the end of Deployment.'
@@ -433,6 +441,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(triggerId)await declarations.validateTrigger(declaration)
       checkCosts(roller,inputs.costs,inputs.skillId)
     }
+    // Funding may have opened a second prompt while conditions changed.
+    const blocked=declarationIssue(value)
+    if(blocked)throw new Error(blocked)
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)

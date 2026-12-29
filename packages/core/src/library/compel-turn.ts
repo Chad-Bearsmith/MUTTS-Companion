@@ -8,12 +8,13 @@ export function startCompel(sources:CompelSource[]):CompelTurn {
   return sources.length ? [{ids:sources.map(s=>s.id), name:'', recorded:[]}] : []
 }
 
-export function syncCompel(turn:CompelTurn, sources:CompelSource[], notice:()=>string):CompelTurn {
+export function syncCompel(turn:CompelTurn, sources:CompelSource[], notice:()=>string | undefined):CompelTurn {
   const previous=turn.at(-1)
   const added=sources.filter(s=>!previous?.ids.includes(s.id))
   if(!added.length)return turn
   const name=[...new Set(added.map(s=>s.name))].join(' / ')
-  return [...turn,{ids:sources.map(s=>s.id),name,recorded:[],notice:notice()}]
+  const token=notice()
+  return [...turn,{ids:sources.map(s=>s.id),name,recorded:[],...(token && {notice:token})}]
 }
 
 export function recordCompel(turn:CompelTurn,name:string,priority:boolean):CompelTurn {

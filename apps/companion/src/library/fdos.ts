@@ -14,14 +14,11 @@ import {
   applyIncomingModifiers,
   cumulativeSource,
   conditionId,
-  effectiveThresholds,
   groupMagnitude,
   isEffectActive,
-  modifiedTotal,
-  sheetUniversalTotal,
-  skillBase,
 } from '@mutts/core/library/skill-totals'
-import { skillCost } from '@mutts/core/library/build-cost'
+import { defeatLimit } from '@mutts/core/library/official-play'
+import { frozenBoon } from '@mutts/core/library/passive-conditions'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from './core.ts'
 import { replaceUse, skillEffectOptions } from './skill-use.ts'
 import { emptyPlay, editEntity, entityPlay } from '@mutts/core/domain/play'
@@ -115,16 +112,7 @@ function lines(active: Effect[], direction: (source: Effect) => number) {
 export function damageLimit(target: Recipient, state: EntityPlay) {
   const { sheet: actor, owner } = target,
     sheet = actor.sheet!
-  const base = owner
-    ? skillBase(owner, skillCost(coreReference, owner), sheet).total
-    : sheetUniversalTotal(sheet, 'health')
-  const health = modifiedTotal(
-    base,
-    { id: 'health', universal: true, tags: owner?.tags },
-    state.effects,
-    conditionCatalogKey,
-  )
-  return effectiveThresholds(state, health, undefined, owner ? undefined : sheet).defeat
+  return defeatLimit(sheet, state, owner)
 }
 function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean, roll?:PaidSkillUse['roll'], declared?:string[]) {
   const modifiers = lines(state.effects, (s) => {
@@ -168,9 +156,12 @@ function applyOutcomes(state: EntityPlay, rows: Pick<ReturnType<typeof calculate
       damage = Math.min(limit ?? Number.MAX_SAFE_INTEGER, damage + value)
       continue
     }
+    if (frozenBoon(effect, state.effects)) continue
     const key=conditionKey(effect)
     const adding=cumulative.includes(effect.id)
-    const duplicate=effects.findIndex(e=>!e.static && !projected(e) && e.source===effect.source &&
+    // Compel tracks actions before and after each ordinary application,
+    // even when both applications came from the same named Skill.
+    const duplicate=!adding && effect.catalog?.definitionId==='condition.bane.compel-x' ? -1 : effects.findIndex(e=>!e.static && !projected(e) && e.source===effect.source &&
       conditionKey(e)===key && (!adding || isEffectActive(e)))
     const amount=adding ? cumulativeSource(effects.filter(e=>isEffectActive(e)&&conditionKey(e)===key),value,duplicate>=0) : value
     if (duplicate < 0)
@@ -262,13 +253,21 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
       locked: !!state.recoveryLocked||!recipient.owner && !!play.enemyDamageLocked, resuscitate: combat.recovery === 'resuscitate' }] : []),
     ...use.options,
   ]
-  const results = outputs.map((effect) =>
-    bindEffect(
+  const results = outputs.map((effect) => {
+    const result = bindEffect(
       calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key,use.roll,combat.modifiers?.find(m=>m.id===effect.id)?.names),
       recipient,
       input.bindings,
-    ),
-  )
+    )
+    const row = result.row
+    // Delayed Boons check Inactivate at application, not when scheduled.
+    if (row.effect.kind === 'Boon' && row.value > 0 && !combat.delays?.some(d=>d.id===effect.id) &&
+        frozenBoon(row.effect,state.effects)) {
+      row.magnitudeLines.push({label:'Inactivated',value:-row.value})
+      row.value=0
+    }
+    return result
+  })
   // Move has its own FDoS modifiers, independent of the other outputs.
   const from=position(recipient.sheet,recipient.owner?.id)
   const final=combat.movement?calculate(combat.unreducable,{kind:'Damage',id:'move',name:'Move'},input.fdos,state,self===recipient.key,use.roll):undefined
@@ -455,6 +454,7 @@ function application(state:EntityPlay,effect:Output,magnitude:number,target?:Rec
   return target?periodicResult(state,event,target).state:state
 }
 export function applyScheduled(state:EntityPlay,effect:Effect,cumulative=false){
+  if(frozenBoon(effect,state.effects))return state
   return application(applyOutcomes(state,[{effect,value:effect.current,failed:false}],null,cumulative?[effect.id]:[]),effect,effect.current)
 }
 export function periodicResult(state:EntityPlay,event:Pick<ApplicationEvent,'magnitude'|'damage'>,target:Recipient,adjustment=0){

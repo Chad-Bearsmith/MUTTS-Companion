@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Conditions and targeting in 0.15.244
+
+Disable blocks new uses of the affected Skill and suppresses its Passive effects. If Wounded requires Damage above zero. A numeric Range Tag requires a known legal distance to another target in tracked combat. Tokens can still move freely on unassigned ground.
+
+Use **Mark Fulfilled** after spending at least 1 AP toward a compulsion. At End of Turn, enter any additional actions in the interval where they occurred. Each ordinary application has a separate Magnitude even if the same Skill applied it again. Fulfilling Environmental Compel counts for the turn and leaves the Zone unchanged.
+
 ## Deferred targeting in 0.15.236
 
 A delayed Skill with only [Self] or with [Self Only] keeps its Skill Total under Blind. If the Skill can target someone else, deferred selections still apply the penalty at roll time.
@@ -114,7 +120,7 @@ If a caster leaves the tracker, **Delayed N** and scheduled **Delayed N X** cont
 Version 0.15.160 follows SRD edition 34. Downtime offers **Rest** and **Go Without Rest**. Training remains under **End Session**. Boost, Hinder, Fortune and Misfortune use Action, Reaction, Expertise or Universal for Function bindings. Review warnings identify old unsupported bindings without changing saved Tags.
 Version 0.15.148 checks Skill costs before rolling. Resolve the Critical option first, then confirm payment on the card to reveal effects. **Double Degrees/Outcome** doubles the outcome when Degrees do not matter. **Without Hindrance** applies to narrative consequences. Defeat or removal from the tracker leaves a roll available until the rolling Actor completes **End Scene/Combat**. Older cards without a scene revision retain their previous behavior.
 
-Use **Interpose** in the original card’s recipient picker to replace unresolved targets. Confirm the Reaction trigger and target at the table. When transferring a Reward during combat, confirm both entities share a Combat Zone and select which pays 1 AP. Outside combat the transfer is free.
+On an eligible opposing Reaction, select **Interpose** and review the proposed replacement before rolling. Target a recipient to replace that recipient, or the initiator to replace all pending recipients. Only successful opposition changes the targets. The original selections stay fixed. A GM can use **GM Correction** to correct an error in a pending selection. When transferring a Reward during combat, confirm both entities share a Combat Zone and select which pays 1 AP. Outside combat the transfer is free.
 
 Stunted **Ignore** and **Versatile** enable **Declare Tags for This Roll**. Uncheck a printed Tag to omit it. Ignore lists the credited Restriction penalty separately from Skill Stunting. Stunted **Delay** opens **Skill Timing**. Only Action Skills built with **Deployment** qualify for their once-per-Skill use at the end of the Deployment Round. A Stunted **N Free** applies to the current roll. Each confirmed free use counts against that Skill user’s allowance until their next turn.
 
@@ -228,7 +234,7 @@ Companion portraits supply the Actor image and prototype token texture on both c
 
 Open a Skill on **Combat** or **Expertise** to inspect its modifiers and roll. Open **Effects** to see which Static and temporary sources contribute to each Bane or Boon. Players and GMs determine eligibility, legal targets, reactions and outcomes.
 
-- To apply a Bane or Boon, choose its condition, enter a source and select Temporary or Static. Enter the Magnitude directly or choose **Final Degrees of Success** to divide by five and round up. Choose a binding for targeted Boost or Hinder. A repeat temporary application from the same source updates that source. A different source keeps its own entry.
+- To apply a Bane or Boon, choose its condition, enter a source and select Temporary or Static. Enter the Magnitude directly or choose **Final Degrees of Success** to divide by five and round up. Choose a binding for targeted Boost or Hinder. A repeat temporary application from the same source normally updates that source. Each ordinary Compel application keeps its own entry so earlier actions only reduce the compulsions active at the time. [Cumulative] retains its own stacking rule.
 - The minus beside **Effective Magnitude** reduces each eligible matching source by one. The plus increases one source and lets you choose when several qualify. Expand the condition to adjust one source or toggle its checkbox. Checking a source that requires table confirmation confirms its eligibility. Permanent Tag sources are protected from ordinary reduction. Temporary sources expire at zero. Static sources retain their baseline. An Independent tracks its own effects on its Item sheet.
 - Type a balance in **Damage Value**, **Action Points** or **Wealth** and press Enter or leave the field to save. The minus and plus buttons make one-point adjustments. A Stamina roll includes an **Apply Action Points** button and an editable Final Degrees of Success on success. A receipt records application on the Actor. Existing resource cards can still be applied from chat.
 - Choose **End Scene/Combat** beneath the character name to reset AP and counters, clear eligible temporary sources and restore Static baselines, including missing build-granted sources. Review the affected character and its Independents before confirming.
@@ -340,7 +346,7 @@ In 0.15.71, each affected Actor gets a separate **Flaw Events** card for the ori
 
 Recipients opens when targets are added. It holds the shared and individual reaction values and collapses once all selected effects are resolved. Confirming an effect keeps its row or receipt in view in chat and in the resolution prompt.
 
-Action and Reaction rolls show **Targets** above **Roll D100**. The dialog starts with your targeted canvas tokens. Use **Choose Targets** to review visible tokens, or leave the selection empty for a declaration at the table. A selected recipient locks **Roll Context**. A self-only selection uses **Standard Skill Roll** and any other recipient uses **Targeting Others**. Clearing the selection restores the previous manual context. **Modifier Breakdown** records the original declaration, and **Edit Targets** corrects pending recipients while retaining applied entries.
+Action and Reaction rolls show **Targets** above **Roll D100**. The dialog starts with your targeted canvas tokens. Use **Choose Targets** to review eligible tokens and interactable Environmental Zones. In tracked combat, confirm eligible targets when the declaration is due. Only outside tracked combat can you choose **At the Table** for an unrecorded target. A selected recipient locks **Roll Context**. A self-only selection uses **Standard Skill Roll** and any other recipient uses **Targeting Others**. Clearing the selection restores the previous manual context. **Modifier Breakdown** records the original declaration, and **Edit Targets** corrects pending recipients while retaining applied entries.
 
 In SRD edition 19, **Delay** and **Delayed N** with targets declared on resolution include targeting-dependent penalties and ignore targeting-dependent bonuses at use. The original roll holds that total through release. **Delayed Actions** in the caster’s Start of Turn prompt links to the original cards and shows their declared timing or remaining turns. Choosing **No Effort** preselects the zero-AP payment for confirmation. New Skills and rolls no longer offer **Move To** or **Reachable**. Previously posted movement cards retain their original controls.
 

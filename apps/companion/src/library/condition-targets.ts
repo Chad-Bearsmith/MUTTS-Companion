@@ -4,6 +4,7 @@ import type { conditionTargetKind, skillTargets } from '@mutts/core/library/auto
 type Targets = ReturnType<typeof skillTargets>
 
 export function conditionTargets(targets: Targets, automation: Effect['automation'], coreKind: ReturnType<typeof conditionTargetKind>) {
+  if (coreKind !== 'skill') targets = targets.filter(t => !t.passive)
   if (automation?.target === 'skill') return targets.filter(({ detail }) => detail === 'Skill')
   if (automation?.target === 'function') return targets.filter(({ detail }) => detail === 'Function')
   if (automation?.target === 'tag' || automation?.target === 'chosen') {
