@@ -17,7 +17,7 @@ import { linked, paymentPools, skillCostPlan, spendPlan } from '@mutts/core/libr
 export { paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 
 export function replaceUse(state: EntityPlay, use: PaidSkillUse) {
-  state = finishFlaws(state,use)
+  state = finishFlaws(state,use,use.result?.title==='Failed'?'Failure':undefined)
   const prior = state.skillUses ?? []
   const same = (other: PaidSkillUse) => other.id === use.id && other.useId === use.useId
   const updated = prior.some(same) ? prior.map(row => same(row) ? use : row) : [use, ...prior]

@@ -1,4 +1,6 @@
-import { dueFormer, formerRecipients, releaseFormer, currentFormer, type FormerChoices, type FormerDelay, type FormerSkill } from './departed-delays.ts'
+import type { Character } from '@mutts/core/domain/character'
+import { emptySheet } from '@mutts/core/domain/sheet'
+import { formerResults, handOffDelays, formerDelays, dueFormer, formerRecipients, releaseFormer, currentFormer, type FormerChoices, type FormerDelay, type FormerSkill } from './departed-delays.ts'
 import {useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
@@ -93,6 +95,33 @@ function save(a: OrderActor, change: (p: PlayState) => PlayState, review = a.rev
   a.updatedAt = new Date().toISOString()
   a.revision++
 }
+export function stamina(actor: Character,initiative=true) {
+  const total = sheetUniversalTotal(actor.sheet ?? emptySheet(), 'stamina','display')
+  return modifiedTotal(total, { id: 'stamina', universal: true }, actor.play?.root.effects ?? [], conditionCatalogKey,initiative?'initiative':'ordinary').total ?? 0
+}
+
+// Keep the paid receipt for cooldowns, but give the initiative queue sole
+// ownership of its pending work, even if a Summon is redeployed.
+function transferDelays(room: Order, a: OrderActor, added: FormerDelay[]) {
+  if (!added.length) return
+  save(a, play => {
+    for (const source of new Set(added.map(d=>d.source))) {
+      const owner = source.split('/')[1]
+      const rows = added.filter(d=>d.source===source)
+      play = editEntity(play, owner, state=>({...state, skillUses:state.skillUses?.map(use=>{
+        const transferred = rows.some(d=>d.kind==='skill' && d.use.id===use.id && d.useId===use.useId)
+        const scheduled = use.combat?.scheduled?.filter(s=>!rows.some(d=>d.kind==='effect' && d.key===s.id))
+        return {...use,
+          ...(transferred && {result:{title:'Delayed', detail:'Tracked in Initiative Order'}}),
+          ...(scheduled && use.combat && {combat:{...use.combat,scheduled}})}
+      })}))
+    }
+    return play
+  })
+  const current=room.actors.find(actor=>actor.id===room.turn)
+  handOffDelays(room,current,room.round,undefined,added)
+}
+
 export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions=false) {
   if (!a.sheet || !a.play || a.play.root.recoveryLocked) return []
   return entities(a).flatMap((owner) => {
@@ -373,6 +402,10 @@ export function complete(room: Order, cmd: TaskCommand) {
     if(room.round<2 || item?.kind!=='skill' || item.left || (!item.indefinite && due!==item))
       throw new Error('Review the delayed Skill.')
     const released=releaseFormer(room,item,cmd)
+    if(released.use.result?.title==='Failed'){
+      save(a,p=>p,{...a.review,former:queue.filter(d=>d!==item)})
+      return begin(room)
+    }
     return save(a,p=>p,{...a.review,former:[released,...queue.filter(d=>d!==item)]})
   }
   const task=a.review?.reactionTask
@@ -416,9 +449,11 @@ export function complete(room: Order, cmd: TaskCommand) {
       if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,
         keys:['move','other'],owner:cmd.owner,from,to:cmd.to,paid:true},paid))return
     }
+    const added=cmd.action==='summon'&&cmd.to===null?formerDelays(room,a,stamina(a),cmd.owner):[]
     const next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
     if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}
-    return save(a,()=>next)
+    save(a,()=>next)
+    return transferDelays(room,a,added)
   }
   if (cmd.action === 'deploy') {
     if ((room.round !== 1 && arrival!==a) || a.review?.children) throw new Error('Deployment is already complete.')
@@ -459,10 +494,10 @@ export function complete(room: Order, cmd: TaskCommand) {
       if(item.use.useId){
         if(pendingReaction(room.actors,item.use.useId))throw new Error('Resolve the pending Reaction first.')
         requireResponses(room.actors,room.round,item.use.useId,room.zones)
-        const ids=formerRecipients(room,item).ids
-        const failed=cmd.failed??(item.use.roll && item.use.roll.degrees<0?ids:[])
+        const {ids,unavailableIds}=formerRecipients(room,item)
+        const failed=cmd.failed??formerResults(room,item).filter(r=>!r.success).map(r=>r.id)
         if(!Array.isArray(failed)||failed.some(id=>!ids.includes(id)))throw new Error('Review the outcomes.')
-        const outcomes={success:ids.filter(id=>!failed.includes(id)),failure:failed}
+        const outcomes={success:ids.filter(id=>!failed.includes(id)),failure:[...failed,...unavailableIds]}
         const use={...item.use,result:{title:'Resolved',detail:'Recorded by GM'}}
         formerEvents=[...formerEvents??[],{...item,use,outcomes}]
       }
@@ -551,5 +586,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     },
     { ...a.review, done, ...((pending||occurrence)&&{reactionTask:pending?{...pending,success}:{...occurrence!,success:rolled?.ok??true}}) },
   )
+  if (r?.recovery && entityPlay(a.play,r.owner?.id).recoveryLocked)
+    transferDelays(room,a,formerDelays(room,a,stamina(a),r.owner?.id))
   if (a.play.root.defeated) releaseControl(room, a)
 }

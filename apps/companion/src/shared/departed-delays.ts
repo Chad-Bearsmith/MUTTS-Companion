@@ -5,10 +5,11 @@ import type { Order, OrderActor } from './model.ts'
 import { availableTarget } from '../library/combat-targets.ts'
 import { position, side } from './movement.ts'
 import { availableSkills } from '@mutts/core/library/shared-skills'
-import { releaseDelayed } from '../library/fdos.ts'
+import { reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
+import { previewUse, failDeferred, releaseDelayed } from '../library/fdos.ts'
 import { releaseRemoval, type Picks } from '../library/removal-declaration.ts'
 import type { Skill } from '@mutts/core/domain/sheet'
-import { eligibility, interposed, receipts } from './targets.ts'
+import { eligibility, interposed, reactionLinks, receipts } from './targets.ts'
 
 type Slot = { initiative: number; stamina: number; tie: number }
 export type FormerDelay = Slot & {
@@ -53,6 +54,7 @@ function outstanding(use: PaidSkillUse) {
 export function formerRecipients(room: Order, item: Extract<FormerDelay, { kind: 'skill' }>) {
   const active: string[] = [],
     unavailable: string[] = [],
+    unavailableIds: string[] = [],
     ids: string[] = []
   outstanding(item.use).forEach((key, index) => {
     const [id, child] = key.split('/')
@@ -60,12 +62,48 @@ export function formerRecipients(room: Order, item: Extract<FormerDelay, { kind:
       room.actors.some((a) => a.id === id && availableTarget(a, child)) ||
       room.zones?.some((z) => z.id === id && z.active && z.interactible)
     if (present) ids.push(key)
+    else unavailableIds.push(key)
     ;(present ? active : unavailable).push(item.recipients[index] ?? 'Unavailable')
   })
-  return { active, unavailable, ids }
+  return { active, unavailable, ids, unavailableIds }
 }
 
-export function formerDelays(room: Order, actor: OrderActor, stamina: number): FormerDelay[] {
+export function formerResults(room: Order, item: FormerSkill) {
+  const { use, source } = item
+  const { roll } = use
+  const recipients = formerRecipients(room, item)
+  const links = reactionLinks(room.actors, use, source)
+  return recipients.ids.map((id, i) => {
+    const { opposing, support } = reactionTotals(links, id)
+    const degrees = roll?.degrees ?? 0
+    const fdos = (roll?.weak && degrees > 0 ? Math.ceil(degrees / 2) : degrees) + support - opposing
+    const name = recipients.active[i]
+    const [root, child] = id.split('/')
+    const sheet = room.actors.find((a) => a.id === root)
+    const owner = sheet?.sheet?.skills.find((s) => s.id === child)
+    if (sheet?.sheet && use.combat?.remaining.includes(id)) {
+      const target = { key: id, name, sheet, owner: owner?.function === 'Independent' ? owner : undefined }
+      const preview = previewUse(use, target, source, { target: id, mode: 'apply', fdos, bindings: {} })
+      const effects = preview.results.map((r) => r.row)
+      if (preview.final) effects.push(preview.final)
+      if (effects.length)
+        return {
+          id,
+          name,
+          final: effects[0].fdos,
+          success: effects.some((e) => !e.failed),
+          breakdown:
+            new Set(effects.map((e) => e.fdos)).size > 1
+              ? effects.map((e) => e.effect.name + ' ' + e.fdos + ' FDoS').join(' · ')
+              : undefined,
+        }
+    }
+    const final = reactionFinal(fdos, roll)
+    return { id, name, final, success: final >= 0 && !(roll?.choice && roll.degrees < 0) }
+  })
+}
+
+export function formerDelays(room: Order, actor: OrderActor, stamina: number, owner?: string): FormerDelay[] {
   if (!room.turn || !actor.play) return []
   const slot = {
     initiative: actor.initiative,
@@ -76,6 +114,7 @@ export function formerDelays(room: Order, actor: OrderActor, stamina: number): F
   }
   const rows: FormerDelay[] = []
   for (const { use: paid, source, label } of receipts([actor], false)) {
+    if (owner && source !== actor.id + '/' + owner) continue
     const use = interposed(room.actors, paid, source)
     const base = { ...slot, source, label, useId: use.useId }
     const timing = use.dueWhen ?? use.removal?.delay?.when ?? use.combat?.delay?.when
@@ -89,7 +128,8 @@ export function formerDelays(room: Order, actor: OrderActor, stamina: number): F
         actor.sheet?.skills ?? [],
         owner?.function === 'Independent' ? owner : undefined,
       ).find((s) => s.id === use.id)
-      const fn = origin?.function === 'Reaction' || origin?.function === 'Expertise' ? origin.function : 'Action'
+      const fn =
+        origin?.function === 'Reaction' || origin?.function === 'Expertise' ? origin.function : 'Action'
       const left = !turns
         ? 0
         : (use.turnsLeft ??
@@ -207,8 +247,9 @@ export function releaseFormer(room: Order, item: FormerSkill, choices: FormerCho
     throw new Error('Review the delayed Skill.')
   const rules = formerRules(room, item)
   if (delay.deferred) {
-    const possible = Array.from(rules.reasons.values()).includes('')
-    const problem = rules.problem(targets, possible && item.fn !== 'Expertise')
+    if (!rules.hasEligible && !targets.length && item.fn !== 'Expertise')
+      return { ...item, indefinite: false, use: failDeferred(use, room.round), recipients: [] }
+    const problem = rules.problem(targets, item.fn !== 'Expertise')
     if (problem) throw new Error(problem)
   }
   const next = use.removal

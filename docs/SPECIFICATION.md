@@ -296,3 +296,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - Companion keeps a removed caster's paid [Delay] in the Combat Tracker under **Delayed Indefinitely**. The GM can release it without spending AP or advancing the turn. [Delayed N] keeps its former Initiative slot. The GM sees the original roll and compulsion or chooses deferred targets, conditions and compulsion before Reactions. Record each recipient's outcome with the GM after Reactions.
 - Rejoining with the same Character in the same encounter restores its targeting identity. Hosted play requires the original seat. Each departure syncs separately. Numbered Enemy copies stay distinct.
 - The effective Tags at payment determine target limits and Environmental Zone eligibility. Each paid roll keeps its own Reaction window, including earlier uses resolved out of order. Only the linked [Unreducible] Tag grants immunity to reduction.
+
+### Combat and editor corrections · Companion 211 and Foundry 0.15.237
+
+- During tracked combat, a deferred Skill with no eligible targets offers **Record Failure**. Recheck eligibility before accepting. A valid target still requires the normal declaration. Foundry distinguishes an empty scene from a list filtered by eligibility.
+- Companion retains paid delays and scheduled effects at the former Initiative position when a combatant fails Recovery critically or a Summon leaves. The GM sees adjusted Final Degrees of Success for each remaining recipient. Missing recipients count as failures for Reactions.
+- Shared Combat keeps the next Deployment confirmation disabled until the previous command finishes. Live browser verification waits for the deployed Worker version to serve two consecutive requests.
+- The private editor restores **Saved** when a change is undone before autosave and the draft matches the saved revision.

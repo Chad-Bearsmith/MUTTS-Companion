@@ -108,3 +108,10 @@ test('SRD 43 · deferred Blind uses the effective range of the Skill being rolle
   assert.equal(roll('Self Only','Any'),135)
   assert.equal(roll('Self','Any'),115)
 })
+
+test('Deferred release with no eligible targets closes the card only after critical choices',()=>{
+  const roll={delay:{released:true,noEligibleTargets:true},effects:[{action:'remove'}]}
+  assert.equal(pendingEffects('card',roll,{},[]),false)
+  assert.equal(pendingEffects('card',{...roll,criticalChoiceRequired:true},{},[]),true)
+  assert.equal(pendingEffects('card',{...roll,delay:{released:true}},{},[]),true)
+})

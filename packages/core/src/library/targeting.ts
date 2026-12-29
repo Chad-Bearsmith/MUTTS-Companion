@@ -201,7 +201,7 @@ export function targeting(
     if (automatic && eligible.some(t => !ids.includes(t.key))) return 'Include every eligible target.'
     return ''
   }
-  return { automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
+  return { hasEligible: eligible.length > 0, automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
 }
 
 // SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending

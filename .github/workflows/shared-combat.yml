@@ -37,7 +37,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm ci --prefix tools/author
-      - run: node --test tools/combat/storage.test.mjs
+      - run: node --test tools/combat/*.test.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - name: Test the release against a local Combat Worker
         env:
@@ -63,7 +63,9 @@ jobs:
             echo "::error::Set the CLOUDFLARE_API_TOKEN Actions secret to enable Combat Worker deployment."
             exit 1
           fi
-          tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/combat-deploy.jsonl" tools/author/node_modules/.bin/wrangler deploy --minify --config tools/combat/wrangler.jsonc
+      - name: Wait for the exact deployed Combat Worker version
+        run: node tools/combat/verify-deploy.mjs "$RUNNER_TEMP/combat-deploy.jsonl" https://mutts-combat.neckbearmc.workers.dev
       - name: Test GM and player seats against the deployed Worker
         run: npm run test:browser -- shared-combat.spec.ts
         env:

@@ -102,6 +102,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const owned = (a: OrderActor) => !shared || shared.view.owned.includes(a.id)
   const allowed = !!advance || owned(actor)
   const send = advance ?? shared!.send
+  const deploymentDialog = useRef<ReturnType<typeof activationDialog>>(undefined)
   const latest = useRef(send)
   useEffect(() => {
     latest.current = send
@@ -119,12 +120,14 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
       submit: async (choice, _receipt, placement) =>
         latest.current({ ...command(actor), action: 'deploy', placement: placement!, choice }),
     })
+    deploymentDialog.current = dialog
     const close = () => {
       hide(true)
       showEnd(false)
     }
     dialog?.addEventListener('close', close)
     return () => {
+      deploymentDialog.current = undefined
       dialog?.removeEventListener('close', close)
       dialog?.close()
       dialog?.remove()
@@ -132,6 +135,9 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     // Keep in-progress declarations across unrelated tracker updates. The server checks zone availability again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision, deploy, hidden, allowed, end])
+  // The WebSocket can advance the turn before the HTTP command unlocks.
+  // Keep choices in the open dialog while blocking concurrent submissions.
+  useEffect(() => { deploymentDialog.current?.setAwaitingUpdate(busy) }, [busy, revision, deploy, hidden, allowed, end])
   const next = successor(room)
   const unlocked = !deploy && round > 1 && !play.root.recoveryLocked
   const { rolls, effects, delayed } = unlocked ? startTasks(actor) : { rolls: [], effects: [], delayed: [] }

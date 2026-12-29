@@ -136,13 +136,18 @@ export function delayControl(message,roll){
     const declaration={...roll}
     const parent=roll.triggerMessage&&globalThis.game.messages.get(roll.triggerMessage)
     const getTrigger=()=>roll.deferredTrigger?thawTrigger(message,roll.deferredTrigger):reactionEvent(parent)
-    let release
+    let release,impossible=false
     const compulsion=deferred && roll.effects?.some(needsCompulsion) && field(section,'Compulsion','')
     if(compulsion)compulsion.oninput=review
     const targets=deferred&&rollTargets(caster,review,roll.deploymentCombat)
     const removals=targets&&roll.effects?.some(e=>e.action==='remove')&&removalDeclaration(caster,currentScope,review)
     function review(){
       targets.render(declaration,false,true,entry)
+      impossible=targets.noneEligible()
+      release.textContent=impossible?'Record Failure':'Release Skill'
+      if(compulsion)compulsion.parentElement.hidden=impossible
+      if(removals)removals.area.hidden=impossible
+      if(impossible){release.disabled=false;return}
       if(removals)removals.render(declaration,targets.targets(),false)
       release.disabled=compulsion&&!compulsion.value.trim()||targets.missing()||!!removals.unavailable
     }
@@ -153,6 +158,11 @@ export function delayControl(message,roll){
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
       if(targets){
         if(roll.triggerMessage&&(!parent||!declaration.trigger))throw new Error('Review the original trigger.')
+        if(impossible!==targets.noneEligible()){
+          review()
+          throw new Error('Eligible targets changed. Review the delay.')
+        }
+        if(impossible)return message.update({...changes,'flags.mutts.rollCard.delay.noEligibleTargets':true})
         if(compulsion)changes['flags.mutts.rollCard.effects']=declareCompulsion(roll.effects,compulsion.value)
         const chosen=targets.read(declaration,false,true,entry).targets
         const ids=await Promise.all(chosen.map(row=>selectionId(message,row.target)))
@@ -173,6 +183,10 @@ export function delayControl(message,roll){
     })
     if(targets){
       section.append(targets.area)
+      targets.area.dataset.sceneRecipients=''
+      const refresh=()=>{if(!roll.triggerMessage||declaration.trigger)review()}
+      targets.area.addEventListener('mutts-recipients-changed',refresh)
+      section.addEventListener('mutts-turn-refresh',refresh)
       if(removals)section.append(removals.area)
       if(roll.triggerMessage){
         const label=el('small','Checking trigger…')

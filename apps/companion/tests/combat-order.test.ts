@@ -1194,7 +1194,7 @@ test('Delayed N · a second departure cannot leave a stale recipient for the GM'
   runStart(b);advance()
   const item=dueFormer(b)[0]
   assert.equal(item.kind,'skill')
-  assert.deepEqual(formerRecipients(room,item),{active:['First'],unavailable:['Other'],ids:[b.id]})
+  assert.deepEqual(formerRecipients(room,item),{active:['First'],unavailable:['Other'],ids:[b.id],unavailableIds:[other.id]})
   const command={type:'turn-task',action:'complete',key:item.key,id:b.id,round:room.round,revision:b.revision} as const
   assert.throws(()=>applyCommand(room,'gm',{...command,recipients:[b.id,other.id]}),/recipients changed/)
   applyCommand(room,'gm',{...command,recipients:[b.id]})

@@ -4,9 +4,9 @@ import { useContext, useState } from 'react'
 import { SharedCombat } from '../shared/context'
 import { editEntity, type PaidSkillUse, type PlayState } from '@mutts/core/domain/play'
 import { RemovalChoices } from './RemovalChoices'
+import { failDeferred, type Recipient } from '../library/fdos'
 import { removalTarget, releaseRemoval, type Picks } from '../library/removal-declaration'
 import { conditionGroups } from '../library/condition-groups'
-import type { Recipient } from '../library/fdos'
 import { reduceSources, removalReceipt } from '../library/removal'
 import type { EnvironmentalZone } from '../library/environment'
 import { replaceUse } from '../library/skill-use'
@@ -74,12 +74,13 @@ export function RemoveEffect({
   ]
   const options = rows.filter(r=>!rule.targets.length || rule.targets.includes(r.key))
   if (delay) {
+    const impossible=!!round&&delay.deferred&&!rules.hasEligible
     const release = () =>
       void commit(async () => {
-        const selected = delay.deferred ? targets : rule.targets
-        const issue=delay.deferred&&rules.problem(selected,!!round)
+        const selected = impossible ? [] : delay.deferred ? targets : rule.targets
+        const issue=!impossible&&delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
-        const next = releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
+        const next = impossible ? failDeferred(use,round) : releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
         if (shared)
           await shared.send({
             type: 'release-removal', compulsion,
@@ -92,6 +93,11 @@ export function RemoveEffect({
         else await onChange((p) => editEntity(p, owner, (s) => replaceUse(s, next)), revision)
         onDone(!!next.result)
       })
+    if(impossible)return <>
+      <h4>{rule.label} · Delayed</h4>
+      <small>No eligible targets.</small>
+      <button className="primary-button" disabled={busy} onClick={release}>Record Failure</button>
+    </>
     return (
       <>
         <h4>{rule.label} · Delayed</h4>

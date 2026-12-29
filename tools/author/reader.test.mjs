@@ -66,6 +66,13 @@ test('private preview renders the Companion chapter and resolves unpublished tex
       const editor = await ctx.newPage(), companion = await ctx.newPage();
       await editor.goto('https://editor.test/');
       await editor.locator('#bodyText').waitFor();
+      // Reverting before autosave must restore the saved status without a write.
+      const body = editor.locator('#bodyText');
+      const original = await body.inputValue();
+      await body.fill(original + 'edit');
+      assert.equal(await editor.locator('#state').innerText(), 'Unsaved edits');
+      await body.fill(original);
+      assert.equal(await editor.locator('#state').innerText(), 'Saved');
       const modes = editor.getByRole('navigation', { name: 'Editor Modes' });
       const buttons = modes.getByRole('button');
       const positions = () => buttons.evaluateAll(nodes => nodes.map(node => {
@@ -307,6 +314,7 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       assert.equal(await summary.inputValue(), 'Removed from the library.');
       await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'), summary.fill('Retired '+item.label+'.')]);
       await page.reload();
+      await page.locator('#bodyText').waitFor();
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
       await page.getByText('Edit Summaries',{exact:true}).click();
       assert.equal(await row.locator('p').innerText(),'Retired '+item.label+'.');

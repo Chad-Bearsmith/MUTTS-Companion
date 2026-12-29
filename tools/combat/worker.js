@@ -139,6 +139,8 @@ export class CombatRoom extends DurableObject {
 
 async function route(request, env) {
   const url = new URL(request.url)
+  if (request.method === 'GET' && url.pathname === '/version')
+    return Response.json({id: env.VERSION.id})
   const upgrade = request.method === 'GET' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
   const protocols = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map(v => v.trim())
   const token = upgrade && protocols[0] === 'mutts-combat-v1' ? protocols[1] : request.headers.get('Authorization')?.replace(/^Bearer /, '')

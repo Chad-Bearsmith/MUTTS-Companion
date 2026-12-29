@@ -33,6 +33,7 @@ function accept(state) {
 function changed() {
   clearTimeout(timer);
   if (advancedInvalid) return;
+  if (!dirty() && !saving && !conflict) { status('Saved'); return; }
   status(conflict ? 'Review needed' : 'Unsaved edits');
   timer = setTimeout(save, 550);
 }

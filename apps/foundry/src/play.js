@@ -558,6 +558,11 @@ export function registerCards() {
       for(const [i,task] of (r.fortune??[]).entries()){
         if(globalThis.fromUuidSync(task.doc)?.isOwner)card.append(taskControl(task,message.id+'_fortune_'+i))
       }
+      if(r.delay?.noEligibleTargets){
+        card.append(el('strong','Failed · No eligible targets.'))
+        content.replaceChildren(card)
+        return
+      }
       if(r.delay && !r.delay.released){card.append(delayControl(message,r));content.replaceChildren(card);return}
       if(r.eventTags)card.append(reactionControls(message))
       if(r.rest){

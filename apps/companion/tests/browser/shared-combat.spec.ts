@@ -137,7 +137,22 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await expect(gm.locator('.shared-turn')).toContainText('Rowan')
   await player.context().setOffline(false)
   await expect(player.locator('.shared-turn')).toContainText('Rowan')
-  for (let i=0;i<3;i++){await button(i?gm:player,'Confirm Deployment').click();await button(gm,'End Turn').click()}
+  // Hold the GM's first HTTP acknowledgement while the socket already
+  // presents the next deployment. The new dialog must wait for the lock.
+  let acknowledge!: () => void
+  const held = new Promise<void>(resolve => { acknowledge = resolve })
+  await gm.route('**/rooms/*?changes=1', async route => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({response})
+  }, {times:1})
+  await button(player,'Confirm Deployment').click()
+  await button(gm,'End Turn').click()
+  try {
+    await expect(button(gm,'Confirm Deployment')).toBeVisible()
+    await expect(button(gm,'Confirm Deployment')).toBeDisabled()
+  } finally { acknowledge() }
+  for (let i=0;i<2;i++){await button(gm,'Confirm Deployment').click();await button(gm,'End Turn').click()}
   await expect(player.locator('.shared-turn')).toContainText('Surprise')
   await player.getByLabel('D100',{exact:true}).fill('80')
   await button(player,'Add Action Points').click()

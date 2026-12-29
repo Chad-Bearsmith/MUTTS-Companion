@@ -35,7 +35,7 @@ import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
 import {ResolveAttack} from './ResolveAttack'
 import {effective,fresh,mayStunt} from '../library/stunting'
-import {declaredSkill,damageTags,prepareCombatUse,resolveUse,releaseDelayed,manualDelayNote} from '../library/fdos'
+import {declaredSkill,damageTags,prepareCombatUse,resolveUse,failDeferred,releaseDelayed,manualDelayNote} from '../library/fdos'
 import type {ResolutionInput,Recipient} from '../library/fdos'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import { SharedCombat } from '../shared/context'
@@ -428,14 +428,15 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     })
   }
   const delayInfo=pending?.combat?.delay
+  const impossible=tracked&&delayInfo?.deferred&&skill.function!=='Expertise'&&!rules.hasEligible
   const [deferredTargets,selectDeferred]=useState<string[]>([])
   function release(){
     if(!pending||!delayInfo||waitingForTurn)return
-    const targets=range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
+    const targets=impossible?[]:range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
     void commit(async()=>{
-      const issue=delayInfo.deferred&&rules.problem(targets,tracked)
+      const issue=!impossible&&delayInfo.deferred&&rules.problem(targets,tracked)
       if(issue)throw new Error(issue)
-      const next=releaseDelayed(pending,selfKey,targets,candidates,round,compulsion)
+      const next=impossible?failDeferred(pending,round):releaseDelayed(pending,selfKey,targets,candidates,round,compulsion)
       if(shared)await shared.send({type:'release-delay',compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
       else await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
       selectDeferred([])
@@ -472,10 +473,11 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </div>
     })}
     {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+      {impossible?<><small>No eligible targets.</small>{button('Record Failure',release,true)}</>:<>
       {compulsionField}
       {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
-      {button('Release Skill',release,true,missingCompulsion||tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
+      {button('Release Skill',release,true,missingCompulsion||tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</>}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
         <strong>Manual Resolution</strong>
         {tracked?<small>Return to the original sheet to resolve this table roll.</small>:<>
           <small>Resolve the effects at the table.</small>

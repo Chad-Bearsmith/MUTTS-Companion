@@ -7,7 +7,7 @@ import {resetDeploymentAP} from '../deployment.ts'
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
-import {allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
+import {stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -22,13 +22,12 @@ import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {skillCost} from '@mutts/core/library/build-cost'
 import type {StuntDraft} from '../library/stunting.ts'
-import {targetLimit,prepareCombatUse,resolveUse,releaseDelayed} from '../library/fdos.ts'
+import {targetLimit,prepareCombatUse,resolveUse,releaseDelayed,failDeferred} from '../library/fdos.ts'
 import type {ResolutionInput} from '../library/fdos.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { editEntity, emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import type { PlayState, SkillResolution } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
-import { emptySheet } from '@mutts/core/domain/sheet'
 import { isCharacterSheet, isId } from '@mutts/core/domain/sheet-validation'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
@@ -85,10 +84,7 @@ export type Command = {type:'gm-critical';id:string;useId:string;choice:string} 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message)
 }
-export function stamina(actor: Character,initiative=true) {
-  const total = sheetUniversalTotal(actor.sheet ?? emptySheet(), 'stamina','display')
-  return modifiedTotal(total, { id: 'stamina', universal: true }, actor.play?.root.effects ?? [], conditionCatalogKey,initiative?'initiative':'ordinary').total ?? 0
-}
+export {stamina} from './turn-review.ts'
 export function initiativeChange(actor:Character,entry:InitiativeEntry){
  const {roll,initiative,tie,surprise}=entry
  check(Number.isSafeInteger(initiative)&&Number.isSafeInteger(tie)&&tie>=0&&typeof surprise==='boolean','Check each Initiative entry.')
@@ -494,30 +490,26 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       const key = skillUseKey(printed.id, cmd.owner, cmd.useId)
       let roll:Parameters<typeof paySkill>[10]
       let prepared
-      if(cmd.type==='release-delay'){
+      if(cmd.type==='release-delay'||cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
-        check(paid?.combat?.delay&&!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id),'Review the declared timing.')
-        if(paid.combat.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones,true,{removal:paid.removal}).problem(cmd.targets,printed.function!=='Expertise')
+        const delay=cmd.type==='release-delay'?paid?.combat?.delay:paid?.removal?.delay
+        check(paid&&delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'Review the declared timing.')
+        const source=actor.id+(cmd.owner?'/'+cmd.owner:'')
+        let failed=false
+        if(delay.deferred){
+          const rules=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,source,false,paid.reactionTrigger,room.zones,true,{removal:paid.removal})
+          const required=printed.function!=='Expertise'
+          failed=required&&!rules.hasEligible&&cmd.targets.length===0
+          const issue=!failed&&rules.problem(cmd.targets,required)
           check(!issue,issue||'Choose eligible targets.')
         }
-        const next=releaseDelayed(paid,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
+        const next=failed?failDeferred(paid,room.round):cmd.type==='release-delay'
+          ? releaseDelayed(paid,source,cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
+          : releaseRemoval({...paid,eventRound:room.round,...(delay.deferred&&{declared:cmd.targets})},source,cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
-        else actor.targets[key]=next.combat!.remaining
-        return
-      }
-      if(cmd.type==='release-removal'){
-        const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
-        check(paid?.removal?.delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'No pending delay.')
-        if(paid.removal.delay.deferred){
-          const issue=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),false,paid.reactionTrigger,room.zones,true,{removal:paid.removal}).problem(cmd.targets,printed.function!=='Expertise')
-          check(!issue,issue||'Choose eligible targets.')
-        }
-        const next=releaseRemoval({...paid,eventRound:room.round,...(paid.removal.delay.deferred&&{declared:cmd.targets})},actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
-        update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
-        if(next.result)delete actor.targets[key]
-        else if(paid.removal.delay.deferred)actor.targets[key]=[...cmd.targets]
+        else if(cmd.type==='release-delay')actor.targets[key]=next.combat!.remaining
+        else if(delay.deferred)actor.targets[key]=[...cmd.targets]
         return
       }
       if(cmd.type==='resolve-removal'){

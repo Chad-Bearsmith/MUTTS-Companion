@@ -34,7 +34,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
-  if (roll?.delay && !roll.delay.released) return
+  if (roll?.delay && (!roll.delay.released || roll.delay.noEligibleTargets)) return
   const {tokens,origin}=eventParticipants(rows,movement,roll)
   if (!origin) return
   if(movement?.cancelled)return
@@ -183,7 +183,7 @@ export function childRolls(message) {
   return Array.from(globalThis.game?.messages??[]).filter(child=>{
     const roll=child.flags?.mutts?.rollCard
     return child.visible && child.isContentVisible && roll?.triggerMessage && roll.triggerMessage===message.id &&
-      !rollExpired(roll) && (!roll.delay || roll.delay.released)
+      !rollExpired(roll) && !roll.delay?.noEligibleTargets && (!roll.delay || roll.delay.released)
   })
 }
 

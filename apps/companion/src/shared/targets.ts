@@ -81,6 +81,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
       const skills = owner?.entity?.skills ?? actor.sheet.skills
       for (const use of entityPlay(actor.play, owner?.id).skillUses ?? []) {
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
+        if(use.result?.title==='Failed' && !use.declared?.length)continue
         if(actor.review?.closedEvents?.includes(use.useId))continue
         const current=interposed(actors,use,source)
         // A mixed Skill has one trigger. The combat order excludes Environmental
@@ -147,7 +148,10 @@ export function receipts(actors: Positioned[], includeFormer = true) {
   const live=actors.flatMap(a => {
     if (!a.play || !a.sheet) return []
     return [undefined,...a.sheet.skills.filter(s=>s.function==='Independent')].flatMap(owner =>
-      (entityPlay(a.play!,owner?.id).skillUses??[]).map(use=>({
+      (entityPlay(a.play!,owner?.id).skillUses??[])
+      // Transferred receipts only retain local costs and cooldowns.
+      .filter(use=>!(use.result && (use.combat?.delay || use.removal?.delay)))
+      .map(use=>({
         use,source:a.id+(owner?'/'+owner.id:''),
         label:(owner?.name??a.name)+' · '+((owner?.entity?.skills??a.sheet!.skills).find(s=>s.id===use.id)?.name??'Reaction'),
       })))

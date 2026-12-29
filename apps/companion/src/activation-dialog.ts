@@ -104,13 +104,13 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
   const apply = node('button',footer,'','primary')
   const payer = () => pool.value === 'split' ? 'split/' + split.value : pool.value
   let receipt = ''
-  let busy = false
+  let busy = false, awaitingUpdate = false
   function sync() {
     rows.forEach(render => render())
     if (!group) {
       pay.hidden = true
       apply.textContent = 'Confirm Deployment'
-      apply.disabled=busy
+      apply.disabled=busy || awaitingUpdate
       receipt = ''
       return
     }
@@ -162,5 +162,10 @@ export function activationDialog({ name, groups, play, owner, skill, toggle, sub
   dialog.addEventListener('close',() => dialog.remove(),{ once: true })
   document.body.append(dialog)
   dialog.showModal()
-  return dialog
+  return Object.assign(dialog, {
+    setAwaitingUpdate(value: boolean) {
+      awaitingUpdate = value
+      sync()
+    },
+  })
 }

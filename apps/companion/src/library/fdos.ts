@@ -427,6 +427,19 @@ export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,am
 }
 
 // Delay and Delayed N · release the paid roll without rerolling or paying again.
+// Only after rechecking a tracked, deferred declaration against the live roster.
+export function failDeferred(use:PaidSkillUse,round?:number):PaidSkillUse {
+  if(use.result || !(use.removal?.delay ?? use.combat?.delay)?.deferred) throw new Error('Review the delayed Skill.')
+  const next={...use,eventRound:round,declared:[],result:{title:'Failed',detail:'No eligible targets.'}}
+  delete next.removal
+  delete next.table
+  if(next.combat){
+    next.combat={...next.combat,remaining:[]}
+    delete next.combat.delay
+  }
+  return next
+}
+
 export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],available:{key:string}[],round=use.round,compulsion?:string):PaidSkillUse{
  const delay=use.combat?.delay
  if(!delay||!use.combat||use.result)throw new Error('This delay has ended.')

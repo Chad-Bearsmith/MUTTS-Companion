@@ -4,12 +4,14 @@ import { emptyPlay } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { isPlayState } from '@mutts/core/domain/play-validation'
 import { tag, example } from './activation-fixture.ts'
-import { conditionPin } from '../src/library/core.ts'
+import { begin, due, startTasks } from '../src/shared/turn-review.ts'
+import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
+import { resolveCorePlay, conditionPin } from '../src/library/core.ts'
 import { conditionKey } from '../src/library/condition-groups.ts'
 import { newZone } from '../src/library/environment.ts'
 import { fresh } from '../src/library/stunting.ts'
-import { applyCommand, publicView, type Room } from '../src/shared/model.ts'
-import { dueFormer, handOffDelays } from '../src/shared/departed-delays.ts'
+import { applyCommand, publicView, type Room, type Participant } from '../src/shared/model.ts'
+import { dueFormer, handOffDelays, formerResults } from '../src/shared/departed-delays.ts'
 import { reactionEvents, reactionLinks } from '../src/shared/targets.ts'
 import { responses } from '../src/shared/responses.ts'
 
@@ -32,7 +34,14 @@ function encounter(numbered = false) {
   }
   sheet.sheet.skills = [skill]
   target.sheet.skills = []
-  const a = { ...sheet, play: emptyPlay(), initiative: 10, surprise: false, tie: 0, targets: {} }
+  const a: Participant & { play: ReturnType<typeof emptyPlay>; sheet: typeof sheet.sheet } = {
+    ...sheet,
+    play: emptyPlay(),
+    initiative: 10,
+    surprise: false,
+    tie: 0,
+    targets: {},
+  }
   a.play.root.ap = 5
   const room: Room = { revision: 1, round: 3, turn: a.id, actors: [a], gmKey: 'gm', owners: {}, numbers: {} }
   function add(seat = 'gm') {
@@ -59,7 +68,13 @@ function encounter(numbered = false) {
     targets: [b.id],
     timing: { when: 'Indefinitely', deferred: false },
   }
-  const release = { type: 'release-delay' as const, id: a.id, skill: skill.id, useId, targets: [] as string[] }
+  const release = {
+    type: 'release-delay' as const,
+    id: a.id,
+    skill: skill.id,
+    useId,
+    targets: [] as string[],
+  }
   const remove = (id: string) => applyCommand(room, 'gm', { type: 'remove', id })
   const use = () => a.play.root.skillUses!.find((u) => u.useId === useId)!
   const watcher: Skill = {
@@ -99,7 +114,13 @@ test('A paid indefinite delay survives removal and round handoff without blockin
   assert.equal(item.kind, 'skill')
   assert.deepEqual(item.use, original)
   assert.equal(reactionEvents(room.actors, room.round, watcher, b.id).length, 0)
-  const task = { type: 'turn-task' as const, id: b.id, key: item.key, round: room.round, revision: b.revision }
+  const task = {
+    type: 'turn-task' as const,
+    id: b.id,
+    key: item.key,
+    round: room.round,
+    revision: b.revision,
+  }
   applyCommand(room, 'gm', { ...task, action: 'release-former', targets: [], compulsion: 'Change' })
   const due = dueFormer(b)[0]
   assert.equal(due.kind, 'skill')
@@ -120,7 +141,13 @@ test('Delayed N · a departed caster must choose Compel before responses and wai
   room.round++
   handOffDelays(room, b, room.round, undefined)
   const item = dueFormer(b)[0]
-  const task = { type: 'turn-task' as const, id: b.id, key: item.key, round: room.round, revision: b.revision }
+  const task = {
+    type: 'turn-task' as const,
+    id: b.id,
+    key: item.key,
+    round: room.round,
+    revision: b.revision,
+  }
   assert.equal(responses(room.actors, room.round).length, 0)
   assert.throws(() => applyCommand(room, 'gm', { ...task, action: 'complete' }), /selections/)
   const release = { ...task, action: 'release-former' as const, targets: [b.id] }
@@ -254,4 +281,219 @@ test('Guided Defend can oppose a released Skill after the caster has left', () =
     failed: [b.id],
   })
   assert.equal(dueFormer(b).length, 0)
+})
+
+for (const removal of [false, true])
+  test('Deferred selection can fail only when no target remains · Remove ' + removal, () => {
+    const { room, a, b, pay, skill, release, use, remove } = encounter(true)
+    if (removal) skill.tags[1] = tag('effect.remove-bane')
+    skill.tags.push(tag('restriction.others'))
+    a.position = 1
+    b.position = 2
+    a.review = { round: 3, children: {} }
+    applyCommand(room, 'gm', { ...pay, targets: [], timing: { ...pay.timing, deferred: true } })
+    const paid = use(),
+      points = a.play.root.ap
+    const command = removal ? { ...release, type: 'release-removal' as const, picks: [] } : release
+    room.round++
+    begin(room)
+    assert.equal(due(a, 4, 'start').length, 1)
+    assert.throws(() => applyCommand(room, 'gm', command), /eligible target/)
+    remove(b.id)
+    applyCommand(room, 'gm', command)
+    assert.equal(use().result?.title, 'Failed')
+    assert.deepEqual(use().roll, paid.roll)
+    assert.equal(a.play.root.ap, points)
+    assert.ok(isPlayState(structuredClone(a.play), a.sheet))
+    assert.equal(due(a, 4, 'start').length, 0)
+    assert.throws(() => applyCommand(room, 'gm', command))
+  })
+test('Critical Recovery Failure keeps the remaining delay at the former slot', () => {
+  const { room, a, b, pay, skill } = encounter(true)
+  a.position = 1
+  b.position = 2
+  a.review = { round: 3, children: {} }
+  b.review = { round: 3, children: {} }
+  a.sheet.health = { total: 20, buildPoints: 20 }
+  a.sheet.stamina = { total: 50, buildPoints: 50 }
+  skill.tags[0] = tag('restriction.delayed-n', { N: '2' })
+  applyCommand(room, 'gm', pay)
+  a.play.root.defeated = true
+  a.play.root.damage = 450
+  room.round++
+  begin(room)
+  const roll = startTasks(a).rolls[0]
+  applyCommand(room, 'gm', {
+    type: 'turn-task',
+    id: a.id,
+    key: roll.key,
+    revision: a.revision,
+    round: room.round,
+    action: 'complete',
+    entry: { mode: 'Ordinary', raw: 99 },
+  })
+  assert.equal(a.play.root.recoveryLocked, true)
+  assert.equal(a.review?.former?.[0].left, 1)
+  applyCommand(room, 'gm', { type: 'advance' })
+  assert.equal(dueFormer(b).length, 0)
+  applyCommand(room, 'gm', { type: 'advance' })
+  assert.equal(dueFormer(b)[0]?.useId, pay.useId)
+})
+
+for (const scheduled of [false, true])
+  test('Removed Summon keeps its clock through redeployment · scheduled ' + scheduled, () => {
+    const { room, a, b, pay, skill } = encounter(true)
+    if (scheduled)
+      skill.tags = [
+        tag('effect.bolster'),
+        tag('boon.delayed-n-x', { N: '1', X: 'Regenerate' }),
+        tag('range.any'),
+      ]
+    const child = {
+      id: crypto.randomUUID(),
+      name: 'Ashwing',
+      description: '',
+      function: 'Independent' as const,
+      total: 50,
+      buildPoints: 100,
+      entity: { ...emptyIndependentBuild(), skills: [skill] },
+      tags: [tag('independent.summon')],
+    }
+    a.sheet.skills = [child]
+    a.play = resolveCorePlay(a.play, a.sheet)
+    a.position = 1
+    b.position = 2
+    a.review = { round: 3, children: { [child.id]: 1 } }
+    b.review = { round: 3, children: {} }
+    applyCommand(room, 'gm', { ...pay, owner: child.id, timing: scheduled ? undefined : pay.timing })
+    if (scheduled)
+      applyCommand(room, 'gm', {
+        type: 'combat-resolve',
+        owner: child.id,
+        id: a.id,
+        skill: skill.id,
+        useId: pay.useId,
+        input: {
+          target: b.id,
+          mode: 'apply',
+          bindings: {},
+          fdos: a.play.independent[0].state.skillUses![0].roll!.degrees,
+        },
+      })
+    const summon = (to: number | null) =>
+      applyCommand(room, 'gm', {
+        type: 'turn-task',
+        id: a.id,
+        revision: a.revision,
+        round: room.round,
+        action: 'summon',
+        owner: child.id,
+        to,
+      })
+    summon(null)
+    assert.equal(a.review?.former?.length, 1)
+    summon(1)
+    summon(null)
+    assert.equal(a.review?.former?.length, 1)
+    applyCommand(room, 'gm', { type: 'advance' })
+    applyCommand(room, 'gm', { type: 'advance' })
+    assert.equal(dueFormer(a)[0]?.useId, pay.useId)
+    if (scheduled) {
+      const item = dueFormer(a)[0]
+      assert.equal(item.kind, 'effect')
+      assert.equal(a.play.independent[0].state.skillUses![0].combat?.scheduled?.length, 0)
+      applyCommand(room, 'gm', {
+        type: 'turn-task',
+        id: a.id,
+        revision: a.revision,
+        round: room.round,
+        action: 'complete',
+        key: item.key,
+      })
+      assert.equal(b.play!.root.effects.filter((e) => e.name === 'Regenerate').length, 1)
+    }
+    assert.equal(due(a, room.round, 'start').length, 0)
+  })
+
+for (const critical of [false, true])
+  test('Former caster uses printed FDoS bounds · critical ' + critical, () => {
+    const { room, a, b, pay, remove, skill } = encounter()
+    if (!critical) skill.tags.push(tag('restriction.minimal'))
+    applyCommand(room, 'gm', {
+      ...pay,
+      entry: critical ? { ...pay.entry, raw: 11, choice: 'Flair' } : pay.entry,
+    })
+    remove(a.id)
+    const task = { type: 'turn-task' as const, id: b.id, round: room.round, key: b.review!.former![0].key }
+    applyCommand(room, 'gm', { ...task, revision: b.revision, action: 'release-former', targets: [] })
+    const item = dueFormer(b)[0]
+    assert.equal(item.kind, 'skill')
+    if (critical)
+      b.play!.root.skillUses = [
+        {
+          ...item.use,
+          id: crypto.randomUUID(),
+          useId: crypto.randomUUID(),
+          triggerId: item.use.useId,
+          eventTags: ['defend'],
+          result: { title: 'Resolved', detail: '' },
+          combat: {
+            ...item.use.combat!,
+            resolved: [
+              {
+                mode: 'apply',
+                id: b.id,
+                fdos: 120,
+                name: b.name,
+                summary: 'Defend',
+                opposing: 0,
+                support: 0,
+              },
+            ],
+          },
+        },
+      ]
+    const [result] = formerResults(room, item)
+    assert.equal(result.final, critical ? 0 : 1)
+    assert.equal(result.success, true)
+    if (critical) {
+      item.use.roll!.degrees = -1
+      b.play!.root.skillUses![0].eventTags = ['support']
+      assert.equal(formerResults(room, item)[0].success, false)
+    }
+  })
+
+test('Unavailable former recipients still count for If Failure', () => {
+  const { room, a, b, add, pay, remove, watcher } = encounter()
+  const c = add('third')
+  applyCommand(room, 'gm', pay)
+  remove(b.id)
+  remove(a.id)
+  const task = { type: 'turn-task' as const, id: c.id, round: room.round, key: c.review!.former![0].key }
+  applyCommand(room, 'gm', { ...task, revision: c.revision, action: 'release-former', targets: [] })
+  applyCommand(room, 'gm', { ...task, revision: c.revision, action: 'complete', recipients: [], failed: [] })
+  assert.deepEqual(c.review!.formerEvents![0].outcomes?.failure, [b.id])
+  const probe = {
+    ...watcher,
+    tags: [tag('trigger.on-attack'), tag('restriction.if-failure'), tag('range.self-only')],
+  }
+  assert.equal(reactionEvents(room.actors, room.round, probe, c.id).length, 1)
+})
+
+test('A departed caster with no eligible deferred target can finish without choosing Compel', () => {
+  const { room, a, b, pay, remove, skill } = encounter()
+  skill.tags.push(tag('restriction.if-target-defeated'))
+  applyCommand(room, 'gm', { ...pay, targets: [], timing: { ...pay.timing, deferred: true } })
+  remove(a.id)
+  const key = b.review!.former![0].key
+  applyCommand(room, 'gm', {
+    type: 'turn-task',
+    id: b.id,
+    round: room.round,
+    key,
+    revision: b.revision,
+    action: 'release-former',
+    targets: [],
+  })
+  assert.equal(b.review!.former!.length, 0)
 })

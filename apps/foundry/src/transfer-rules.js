@@ -20,6 +20,7 @@ export function tableOutcomes(roll) {
 // A selected recipient needs a receipt for each effect, including every declared Remove pick.
 export function pendingEffects(messageId, roll, selected, history, removals) {
   if ((roll.delay && !roll.delay.released) || (roll.criticalChoiceRequired && !roll.criticalChoice)) return true
+  if (roll.delay?.noEligibleTargets) return false
   if (roll.tableOutcome && tableRoll(messageId,{rollCard:roll,selectedRecipients:selected,history}) &&
       tableOutcomes(roll).includes(roll.tableOutcome)) return false
   const targets = Object.keys(selected ?? {}).filter((id) => selected[id])

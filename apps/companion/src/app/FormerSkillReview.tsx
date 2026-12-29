@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { needsCompulsion } from '@mutts/core/library/compulsion'
-import { reactionTotals } from '@mutts/core/library/reactions'
-import { currentFormer, formerRecipients, formerRules, type FormerSkill } from '../shared/departed-delays'
+import {
+  currentFormer,
+  formerResults,
+  formerRecipients,
+  formerRules,
+  type FormerSkill,
+} from '../shared/departed-delays'
 import { targetDetails, type Order, type OrderActor } from '../shared/model'
-import { reactionLinks } from '../shared/targets'
 import { heldEvent } from '../shared/responses'
 import type { TaskCommand } from '../shared/turn-review'
 import type { Picks } from '../library/removal-declaration'
@@ -29,7 +33,7 @@ export function FormerSkillReview({
   const [outcomes, record] = useState<Record<string, boolean>>({})
   const [error, report] = useState('')
   const current = currentFormer(room, item)
-  const { use, source, key } = current
+  const { use, key } = current
   const { roll, combat, removal } = use
   const delay = removal?.delay ?? combat?.delay
   const rules = formerRules(room, item)
@@ -38,21 +42,22 @@ export function FormerSkillReview({
     ...(room.zones ?? []).filter((z) => rules.reasons.has(z.id)).map((z) => ({ key: z.id, name: z.name })),
   ]
   const possible = rows.some((row) => rules.reasons.get(row.key) === '')
-  const targets = rules.automatic ? rules.expand([]) : selected
+  const impossible = delay?.deferred && !rules.hasEligible && item.fn !== 'Expertise'
+  const targets = impossible ? [] : rules.automatic ? rules.expand([]) : selected
   const recipients = formerRecipients(room, current)
-  const missing = use.options.some(needsCompulsion)
+  const missing = !impossible && use.options.some(needsCompulsion)
   const held = use.useId && heldEvent(room.actors, room.round, use.useId, room.zones)
-  const links = reactionLinks(room.actors, use, source)
-  const results = recipients.ids.map((id, i) => {
-    const { opposing, support } = reactionTotals(links, id)
-    const degrees = roll?.degrees ?? 0
-    const final = (roll?.weak && degrees > 0 ? Math.ceil(degrees / 2) : degrees) + support - opposing
-    return { id, name: recipients.active[i], final, success: outcomes[id] ?? final >= 0 }
-  })
+  const results = formerResults(room, current).map((r) => ({ ...r, success: outcomes[r.id] ?? r.success }))
   function submit() {
     if (!send) return
     report('')
-    const base = { type: 'turn-task' as const, id: actor.id, round: room.round, revision: actor.revision, key }
+    const base = {
+      type: 'turn-task' as const,
+      id: actor.id,
+      round: room.round,
+      revision: actor.revision,
+      key,
+    }
     void send(
       delay
         ? { ...base, action: 'release-former', targets, picks, compulsion }
@@ -67,16 +72,24 @@ export function FormerSkillReview({
   return (
     <div className="pr-box pr-stack">
       <b>{item.label}</b>
-      <small>Former Combatant · {item.indefinite ? 'Delayed Indefinitely' : 'Initiative ' + item.initiative}</small>
+      <small>
+        Former Combatant · {item.indefinite ? 'Delayed Indefinitely' : 'Initiative ' + item.initiative}
+      </small>
       <span>
-        {[use.paymentReceipt, use.rollMode, combat?.damage, combat?.total != null && 'Skill Total ' + combat.total]
+        {[
+          use.paymentReceipt,
+          use.rollMode,
+          combat?.damage,
+          combat?.total != null && 'Skill Total ' + combat.total,
+        ]
           .filter(Boolean)
           .join(' · ')}
       </span>
       {roll && (
         <span>
           D100 {roll.raw}
-          {roll.raw !== roll.die && ' → ' + roll.die} · {Math.abs(roll.degrees)} {roll.degrees < 0 ? 'DoF' : 'DoS'}
+          {roll.raw !== roll.die && ' → ' + roll.die} · {Math.abs(roll.degrees)}{' '}
+          {roll.degrees < 0 ? 'DoF' : 'DoS'}
           {roll.choice && ' · ' + roll.choice}
           {roll.receipt && ' · ' + roll.receipt}
         </span>
@@ -119,7 +132,7 @@ export function FormerSkillReview({
           ) : (
             <small>No eligible targets.</small>
           )}
-          {removal?.delay && (
+          {!impossible && removal?.delay && (
             <RemovalChoices
               rule={{ ...removal, targets }}
               mode={removal.delay.mode}
@@ -140,7 +153,7 @@ export function FormerSkillReview({
           {results.map((r) => (
             <div className="pr-pair" key={r.id}>
               <span>
-                {r.name} · {r.final} FDoS
+                {r.name} · {r.breakdown ?? r.final + ' FDoS'}
               </span>
               <select
                 aria-label={r.name + ' Outcome'}
@@ -172,7 +185,7 @@ export function FormerSkillReview({
           }
           onClick={submit}
         >
-          {delay ? 'Release Skill' : 'Record Resolution'}
+          {impossible ? 'Record Failure' : delay ? 'Release Skill' : 'Record Resolution'}
         </button>
       )}
     </div>

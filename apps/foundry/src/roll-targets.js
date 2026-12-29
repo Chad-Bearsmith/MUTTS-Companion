@@ -135,7 +135,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(interpose.checked)preview.textContent=(swap.all?'All Pending Targets · ':'')+swap.from.map(id=>globalThis.fromUuidSync(id)?.name??'Target').join(', ')+' → '+roller.name
     const self=targetsSelf(profile)
     chooseTargets.hidden=self||rules.automatic
-    summary.textContent=self?roller.name+' · Self':rules.automatic?
+    summary.textContent=tracked()&&!available.length?'No eligible targets.':self?roller.name+' · Self':rules.automatic?
       'Automatic · '+(targets.map(r=>r.label).join(', ')||'No eligible targets'):invalid?'Review ineligible targets':targets.length===1?targets[0].label:targets.length?targets.length+' Selected':tracked()?'Choose a target':'At the Table'
     if(targets.length)return targets.some(row=>!row.isMover)?'other-target':'ordinary'
   }
@@ -187,7 +187,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
           list.append(line)
         }
       }
-      if(!list.childElementCount)list.append(el('small','No visible tokens in this scene.'))
+      if(!list.childElementCount)list.append(el('small',all.length?'No eligible targets.':'No visible tokens in this scene.'))
     }
     const save=button('Confirm',()=>{
       const visible=new Set(rows().map(r=>r.token))
@@ -229,7 +229,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       return {...t,doc:r?.observed??r?.doc}
     })
   }
-  return {missing,ready,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
+  return {missing,ready,noneEligible:()=>tracked()&&!rows().length,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the
