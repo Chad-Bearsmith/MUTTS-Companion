@@ -739,7 +739,7 @@ async function reduceCondition(doc,group,n,key,validate,label,review){
   await enforceThreshold(doc)
 }
 
-export function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative}) {
+export function conditionProjection(doc,{definitionId,source,magnitude,fixed,variable,target,cumulative},resolving=false) {
   requireOwner(doc)
   const d = catalog.conditions.find(c => c.id === definitionId)
   if (!d || !Number.isSafeInteger(magnitude) || magnitude < 1 || !source) throw new Error('Choose a condition, source and positive whole Magnitude.')
@@ -750,7 +750,10 @@ export function conditionProjection(doc,{definitionId,source,magnitude,fixed,var
   source, current: magnitude, baseline: fixed ? magnitude : null, static: fixed,
   catalog: { ...pin, definitionId: d.id }, ...(variable && {variable}), ...(target && {target}) },
   state.effects, catalogKey)
-  if(frozen(value,state.effects))throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
+  if(frozen(value,state.effects)){
+    if(resolving)return {state,value,prevented:true}
+    throw new Error('This Boon is inactivated. Its Magnitude is frozen.')
+  }
   const effective=()=>groupsOf(state.effects).find(g=>sameCondition(g.first,value))?.value??0
   const before=effective(),activeCount=state.effects.filter(e=>sameCondition(e,value)&&isEffectActive(e)).length
   // Ordinary Compel applications need independent IDs for turn intervals.
@@ -781,14 +784,22 @@ export async function applyCondition(doc,data,key,validate,review) {
   if(!d)throw new Error('Choose a condition.')
   function prepare(){
     validate?.()
-    const {state,value,previous,preview}=conditionProjection(doc,data)
+    const {state,value,previous,preview,prevented}=conditionProjection(doc,data,!!key)
+    const closeSchedule=schedule?{['flags.mutts.delayedEffects.-='+schedule]:null}:{}
+    if(prevented){
+      // Resolve as zero without applying a source, triggering an incoming
+      // condition or scheduling a follow-up. Commit the same receipt as usual.
+      const name=effectDisplayName(value)
+      return {changes:closeSchedule,value:'Prevented',details:name+' · Prevented by Inactivate '+name+' · '+source,
+        review:typeof review==='function'?()=>({...review({conditionName:name}),incomingFlaws:[]}):review}
+    }
     const stored=JSON.parse(doc.system.portable)
     storedState(doc,stored).effects=[]
     const kind=ruleOf(value)
     const task=['recurring-x','regenerate','erase-x'].includes(kind)&&value.current>0?
       {kind,doc:doc.uuid,label:effectDisplayName(value),group:effectIdentity(value),variable:value.variable,incoming:magnitude,sources:[previous?.id??value.id]}:undefined
     const compel=kind==='compel-x'?compelApplication(doc,currentScope(doc).state.effects,state.effects):{}
-    return {changes:{...compel,'system.portable':JSON.stringify(stored),...(schedule&&{['flags.mutts.delayedEffects.-='+schedule]:null})},operations:effectOperations(doc,portableSources(state.effects)),task,review:typeof review==='function'?()=>review({conditionName:effectDisplayName(value)}):review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
+    return {changes:{...compel,'system.portable':JSON.stringify(stored),...closeSchedule},operations:effectOperations(doc,portableSources(state.effects)),task,review:typeof review==='function'?()=>review({conditionName:effectDisplayName(value)}):review,details:effectDisplayName(value)+' · Magnitude '+preview.before+' → '+preview.after+' · '+source}
   }
   const receiptKey=key??crypto.randomUUID()
   await commitReceipt(doc,receiptKey,d.kind+' · '+(data.variable && d.id.endsWith('.z')?data.variable:d.label),prepare)

@@ -1,4 +1,4 @@
-import { responderEligible } from '@mutts/core/library/passive-conditions'
+import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { coreReference } from '../library/core.ts'
 import { removalRule } from '../library/removal.ts'
 import { hasParticipantEffects } from '../library/removal-declaration.ts'
@@ -43,6 +43,14 @@ export function eligibility(
   return targeting(skill, rows.find((r) => r.key === self) ?? snapshot?.source ?? { key: self }, rows, deployment, trigger, tracked)
 }
 
+export function offeredReaction(actor: Positioned, self: string, skill: Skill) {
+  if (!actor.sheet || !actor.play) return
+  const ownerId = self.split('/')[1]
+  const state = entityPlay(actor.play, ownerId)
+  return reactionOffer(skill, state, coreReference, () =>
+    damageLimit({key:self, name:actor.name, sheet:actor, owner:child(actor, ownerId)}, state))
+}
+
 // Reaction Skills · identify a specific event, never assume the most recent one.
 export function reactionEvents(actors: Positioned[], round: number | undefined, skill: Skill, self: string) {
   const events: { id: string; label: string; trigger: Trigger }[] = []
@@ -51,11 +59,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
   const [actorId, ownerId] = self.split('/')
   const actor = actors.find(a => a.id === actorId)
   const play = actor?.play
-  if (actor?.sheet && play) {
-    const state = entityPlay(play, ownerId)
-    if (!responderEligible(skill, state, coreReference, () =>
-      damageLimit({key:self, name:actor.name, sheet:actor, owner:child(actor, ownerId)}, state))) return events
-  }
+  if (actor?.sheet && play && !offeredReaction(actor, self, skill)) return events
   const used = new Set(play && entityPlay(play, ownerId).skillUses?.flatMap(u =>
     u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
   for (const actor of actors) {

@@ -40,3 +40,49 @@ test('Changing a named Boon clears its binding and keeps source, duration and am
   await page.getByRole('button',{name:'Apply Regenerate'}).click()
   assert.deepEqual(await page.evaluate(()=>globalThis.applied),{definitionId:'condition.boon.regenerate',source:'Field Training',magnitude:3,fixed:true})
 })
+
+test('Inactivate locks the source editor on open and on Save, but leaves the name editable',async t=>{
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {emptySheet}=await import('@mutts/core/domain/sheet')
+  const bundle=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/effect-panel.js',import.meta.url)),name:'panel',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent('<main></main><dialog></dialog>')
+  await page.addScriptTag({content:bundle[0].output[0].code})
+  await page.evaluate(({pin,sheet})=>{
+    const dialog=globalThis.document.querySelector('dialog')
+    const source={id:'fortune',source:'Charm',name:'Fortune',kind:'Boon',active:true,current:3,static:false,baseline:null,
+      catalog:{...pin,definitionId:'condition.boon.fortune'}}
+    const blocker=id=>({...source,id,name:'Inactivate X',variable:'Fortune',kind:'Bane',catalog:{...pin,definitionId:'condition.bane.inactivate-x'}})
+    globalThis.live=[source,blocker('first'),blocker('second')]
+    globalThis.panel.effectsPage(globalThis.document.querySelector('main'),{
+      sheet,state:{effects:[source]},liveEffects:()=>globalThis.structuredClone(globalThis.live),
+      disclosures:{isOpen:()=>true,setOpen(){}},getDialog:()=>dialog,
+      modal:(_,html)=>{dialog.innerHTML=html;dialog.showModal()},refresh(){},
+      save:async effects=>{globalThis.saved=effects[0]},
+    })
+  },{pin:conditionPin,sheet:emptySheet()})
+  const edit=page.getByRole('button',{name:'Edit Source: Charm'})
+  const magnitude=page.getByLabel('Current Magnitude')
+  const save=page.getByRole('button',{name:'Save Changes'})
+  await edit.click()
+  assert.ok(await magnitude.isDisabled())
+  await page.getByLabel('Source Name').fill('Lucky Charm')
+  await save.click()
+  assert.equal(await page.evaluate(()=>globalThis.saved.source),'Lucky Charm')
+  await page.evaluate(()=>{globalThis.second=globalThis.live.pop()})
+  await edit.click()
+  assert.ok(await magnitude.isDisabled())
+  await page.getByRole('button',{name:'Cancel'}).click()
+  await page.evaluate(()=>{globalThis.live.pop()})
+  await edit.click()
+  await magnitude.fill('12')
+  await page.evaluate(()=>{globalThis.live.push(globalThis.second)})
+  await save.click()
+  assert.ok(await magnitude.isDisabled())
+  assert.equal(await magnitude.inputValue(),'3')
+  assert.match(await page.getByRole('status').innerText(),/frozen/)
+  assert.equal(await page.evaluate(()=>globalThis.saved.current),3)
+})

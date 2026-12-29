@@ -97,7 +97,8 @@ test('Reaction Skills · a recorded move is unavailable after this Skill used it
   const messages=[]
   globalThis.game={combat,messages}
   try {
-    const allowed=()=>eligibleEvent(trigger,event,roller,skill)
+    const scope={state:{effects:[]},limits:{}}
+    const allowed=()=>eligibleEvent(trigger,event,roller,skill,scope)
     assert.equal(allowed(),true)
     messages.push({flags:{mutts:{rollCard:{roller:roller.uuid,skillId:skill.id,triggerMessage:'m'}}}})
     assert.equal(allowed(),false)
@@ -394,4 +395,34 @@ for(const n of [1,2])test('GM can fail a missing Zone before any of its '+n+' pi
   assert.equal(pendingRoll(message),false)
   assert.deepEqual(Object.values(flags.history).map(r=>r.effectOutcome),picks.map(()=>'failure'))
   assert.deepEqual(interruptedZones(message,absent()),[])
+})
+
+test('Disable always blocks On Move, even with Automatic or Ignore',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {activeEntry,ignorePenalty}=await import('../src/declarations.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={messages:[],combat:{id:'c',started:true,round:2}}
+  const message={id:'m',flags:{mutts:{movement:{eventScope:'c/2'}}}}
+  const scope={state:emptyPlay().root,limits:{defeat:100}}
+  const skill={function:'Reaction',id:'s',name:'Sentinel',tags:[tag('trigger.on-move'),tag('effect.move'),tag('range.self-only')]}
+  const offer=()=>eligibleEvent(message,{source:'t',recipients:['t']},{uuid:'Actor.a'},skill,scope)
+  const printed=skill.tags
+  const check=tag('restriction.if-wounded')
+  const disable={id:'d',name:'Disable X',variable:'Sentinel',target:'skill:s',kind:'Bane',active:true,current:3,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}}
+  for(const extra of [[],[tag('restriction.automatic'),tag('unique.innate')],[check,tag('unique.ignore')]]){
+    skill.tags=[...printed,...extra]
+    assert.ok(offer())
+    scope.state.effects=[disable]
+    assert.ok(!offer())
+    scope.state.effects=[]
+    assert.ok(offer())
+  }
+  const omitted=new Set([check.id])
+  assert.equal(ignorePenalty(skill,omitted),-5)
+  assert.ok(!activeEntry(skill,omitted).tags.includes(check))
+  skill.tags.push(tag('restriction.automatic'))
+  assert.ok(!offer())
 })

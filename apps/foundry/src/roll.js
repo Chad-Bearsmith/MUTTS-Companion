@@ -4,7 +4,7 @@ import {deploying} from './combat-phases.js'
 import {eventScope,reactionTargets,freezeTrigger} from './reaction-events.js'
 import {eventTags,relevantEvent} from '@mutts/core/library/reactions'
 import {tokenFor,removed} from './zone-position.js'
-import {ignoreSummary} from '@mutts/core/library/skill-availability'
+import {ignoreRestrictions,ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
 import {definitions,tagInstance} from './tag-editor.js'
 import {removalDeclaration} from './removal.js'
@@ -231,16 +231,19 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const deferred=value=>timing.deferTargets?.(combined(value))
   function restrictions(value){
     const entry=combined(value)
-    if(!entry?.tags.some(t=>['restriction.cooldown-1','restriction.cooldown-2','restriction.charges','reward.uses'].includes(tagId(t))))return
-    return availability(roller,entry,currentScope(roller).state)
+    if(!entry?.tags.some(t=>['restriction.cooldown-1','restriction.cooldown-2','restriction.charges','reward.uses','unique.ignore'].includes(tagId(t))))return
+    const {state,limits}=currentScope(roller)
+    const status=availability(roller,entry,state)
+    const unmet=ignoreRestrictions(entry,state,()=>limits.defeat)
+    return {...status,unmet:unmet.length,blockers:[...status.blockers,...unmet]}
   }
   function renderRestrictions(value,status){
     warning.replaceChildren()
     warning.hidden=!status?.blockers.length&&!undo
     if(warning.hidden)return
     const ignore=combined(value).tags.some(t=>tagId(t)==='unique.ignore')
-    const label=undo?'Undo':!ignore?'Stunt Ignore':status.depleted&&status.locked?'Ignore Both':status.locked?'Ignore Cooldown':'Ignore Charges'
-    const info=undo?'Ignored for this roll':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
+    const label=undo?'Undo':!ignore?'Stunt Ignore':status.unmet?'Ignore Restrictions':status.depleted&&status.locked?'Ignore Both':status.locked?'Ignore Cooldown':'Ignore Charges'
+    const info=undo?'Ignored for this roll':status.unmet?'Requires Ignore':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
     const summary=undo?.summary??(ignore||allowsStunt(initialEntry)?ignoreSummary(initialEntry,status.blockers,ignore,!!temporary.length):'')
     const description=el('span')
     description.append(el('strong',info))
@@ -496,6 +499,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(declarations.triggerId()!==initialTrigger)throw new Error('Review the trigger event.')
       preview()
       if(submit.disabled||!form.checkValidity()){
+        const {state,limits}=currentScope(roller)
+        if(skillRestriction(inspectRaw(rollContext()).entry,state,reference,()=>limits.defeat))return
         dialog.querySelector('.heading button')?.remove()
         dialog.querySelector('footer.actions button:not(.primary)')?.remove()
         dialog.addEventListener('cancel',event=>event.preventDefault())

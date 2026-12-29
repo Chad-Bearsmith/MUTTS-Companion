@@ -4,11 +4,13 @@ import { isPlayState } from '@mutts/core/domain/play-validation'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { skillRestriction } from '@mutts/core/library/passive-conditions'
 import { skillTargets } from '@mutts/core/library/automatic-play'
-import { skillCostPlan } from '@mutts/core/library/skill-payment'
+import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
+import { entityPlay } from '@mutts/core/domain/play'
+import { skillCostPlan, disablePools } from '@mutts/core/library/skill-payment'
 import { conditionKey, conditionGroups } from '../src/library/condition-groups.ts'
 import { conditionTargets } from '../src/library/condition-targets.ts'
 import { coreReference, resolveCorePlay } from '../src/library/core.ts'
-import { environmentalEffect, newZone, zonePlay } from '../src/library/environment.ts'
+import { combatProjection, environmentalEffect, newZone, zonePlay } from '../src/library/environment.ts'
 import { applyScheduled } from '../src/library/fdos.ts'
 import { reduceSources, spendDisable } from '../src/library/removal.ts'
 import { evaluateRoll, recordRoll } from '../src/library/rolls.ts'
@@ -107,4 +109,57 @@ test('Compel X · two ordinary applications from one Skill retain their individu
   assert.equal(conditionGroups(after.effects)[0].magnitude,9)
   assert.equal(after.effects.length,2)
   assert.equal(conditionGroups(applyScheduled(play.root,{...first,current:8},true).effects)[0].magnitude,10)
+})
+
+test('Disable reduction uses one eligible pool and rechecks the payer and protected sources',()=>{
+  const {sheet,play}=example()
+  const jab=action()
+  const wing={...jab,id:crypto.randomUUID(),name:'Ashwing',function:'Independent' as const,
+    entity:{...emptyIndependentBuild(),skills:[jab]},tags:[tag('independent.autonomous-n',{N:'2'})]}
+  sheet.skills=[wing]
+  const live=resolveCorePlay(play,sheet)
+  const state=entityPlay(live,wing.id)
+  const bane=environmentalEffect('condition.bane.disable-x',3,jab.name,'skill:'+jab.id)
+  state.effects=[bane]
+  live.root.ap=5
+  state.ap=0
+  const spend=(pool?:string,protectedIds=new Set<string>())=>spendDisable(live,wing,conditionKey(bane),protectedIds,pool)
+  assert.deepEqual(disablePools(live,wing).map(p=>p.id),['parent'])
+  const paid=spend()
+  assert.equal(paid.root.ap,4)
+  assert.equal(entityPlay(paid,wing.id).effects[0].current,2)
+  assert.throws(()=>spend('own'))
+  assert.throws(()=>spend('parent',new Set([bane.id])))
+  state.ap=2
+  assert.throws(()=>spend())
+  assert.equal(entityPlay(spend('own'),wing.id).ap,1)
+  assert.equal(spend('parent').root.ap,4)
+  live.root.defeated=true
+  assert.throws(()=>spend('parent'))
+  assert.equal(entityPlay(spend(),wing.id).ap,1)
+  live.root.defeated=false
+  wing.tags.push(tag('independent.self-directed'))
+  assert.throws(()=>spend('parent'))
+  state.defeated=true
+  assert.throws(()=>spend('own'))
+  assert.equal(live.root.ap,5)
+  assert.equal(bane.current,3)
+})
+
+test('A new Independent projects its own Zone and reevaluates dependent Passives on coverage changes',()=>{
+  const a=example()
+  const wing={...action(),function:'Independent' as const,entity:emptyIndependentBuild(),tags:[]}
+  const ward={...action(),function:'Passive' as const,buildPoints:null,magnitude:3,remainder:null,
+    tags:[tag('boon.regenerate'),tag('restriction.if-x',{X:'Fortune'})]}
+  wing.entity.skills=[ward]
+  a.sheet.skills=[wing]
+  const actor={...a,position:2,review:{children:{[wing.id]:3}}}
+  const zone={...newZone('Blessing'),coverage:[3],effects:[environmentalEffect('condition.boon.fortune',5)]}
+  const view=combatProjection(actor,[zone])
+  assert.equal(view.root.effects.length,0)
+  const active=(play:typeof a.play)=>entityPlay(play,wing.id).effects.some(e=>e.automatic&&isEffectActive(e))
+  assert.ok(active(view))
+  assert.equal(a.play.independent.length,0)
+  assert.ok(!active(combatProjection({...actor,play:view},[{...zone,coverage:[2]}])))
+  assert.ok(!active(combatProjection({...actor,play:view})))
 })

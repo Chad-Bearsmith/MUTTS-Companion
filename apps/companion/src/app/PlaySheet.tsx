@@ -1,3 +1,4 @@
+import { disablePools } from '@mutts/core/library/skill-payment'
 import { spendDisable } from '../library/removal'
 import {FlawEvents} from './FlawEvents'
 import { conditionGroups } from '../library/condition-groups'
@@ -301,8 +302,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
     : tab === 'Build' ? sheetKind + ' ' + tab : tab
   const protectedIds = permanentSources(sheet, coreReference, independent)
   const conditions = { recipient: independent?.name ?? character.name, protectedIds,
-    disableAP:state.ap ?? play.root.ap ?? 0,
-    onSpendDisable:(key:string)=>save(current=>spendDisable(current,independent?.id,key,protectedIds),character.revision), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
+    disableAP:disablePools(play,independent),
+    onSpendDisable:(key:string,pool:string)=>save(current=>spendDisable(current,independent,key,protectedIds,pool),character.revision), canAdd: !enemy || temporary, state, edit, targets, bindings, sources, catalog: conditionChoices }
   const lists: SheetListRenderers = {
     skills: ({ title, headingId, fields, entryFields, contains, nativeFields, summaryFields }) => {
       const roster = skills.filter(contains).filter(matches).filter(skill => !path ||

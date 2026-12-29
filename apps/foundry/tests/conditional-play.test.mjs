@@ -153,3 +153,102 @@ test('Banes · Disable X suppresses a Passive by identity until it ends',async()
   disable.current=0
   assert.ok(active())
 })
+
+function combatDoc(t,record){
+  const {game,foundry}=globalThis
+  t.after(()=>Object.assign(globalThis,{game,foundry}))
+  globalThis.game={combats:[],actors:[],messages:new Map()}
+  const flags={cardReceipts:{},appliedCards:{}}
+  const actor={...actorSource(record),documentName:'Actor',uuid:'Actor.P',id:'P',isOwner:true,getFlag:(_,k)=>flags[k]}
+  actor.effects=actor.effects.map((e,i)=>({...e,id:'fx'+i}))
+  actor.items=actor.items.map(s=>({...s,id:'a',actor,parent:actor,uuid:'Actor.P.Item.a',documentName:'Item',isOwner:true,getFlag(){}}))
+  return {actor,flags}
+}
+
+test('A frozen Boon completes its own paid or scheduled receipt once and never starts Regenerate',async t=>{
+  const {conditionProjection,applyCondition}=await import('../src/play.js')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {record}=setup()
+  const blocker=()=>({id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Inactivate X',variable:'Regenerate',active:true,
+    current:4,source:'Hex',static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.inactivate-x'}})
+  record.play.root.effects=[blocker(),blocker()]
+  const {actor,flags}=combatDoc(t,record)
+  const data={definitionId:'condition.boon.regenerate',magnitude:5,source:'Gift',fixed:false}
+  const updates=[]
+  globalThis.foundry={utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch(ops){
+    assert.equal(ops.length,2)
+    assert.ok(ops[0].data.every(e=>e.flags.mutts.receiptGuard))
+    const [update]=ops[1].updates
+    updates.push(update)
+    for(const [key,value] of Object.entries(update)){
+      const [,,group,id]=key.split('.')
+      if(flags[group])flags[group][id]=value
+    }
+  }}}
+  assert.throws(()=>conditionProjection(actor,data),/frozen/)
+  await applyCondition(actor,data,'immediate',undefined,()=>({effectOutcome:'success',incomingFlaws:['incoming']}))
+  assert.equal(flags.cardReceipts.immediate.effectOutcome,'success')
+  assert.deepEqual(flags.cardReceipts.immediate.incomingFlaws,[])
+  assert.ok(!flags.cardReceipts.immediate.task)
+  assert.ok(!('system.portable' in updates[0]))
+  await assert.rejects(applyCondition(actor,data,'immediate'),/Already applied/)
+  actor.effects.pop()
+  await applyCondition(actor,{...data,schedule:'due'},'later')
+  assert.match(flags.cardReceipts.later.details,/Prevented by Inactivate Regenerate/)
+  assert.equal(updates[1]['flags.mutts.delayedEffects.-=due'],null)
+  assert.equal(flags.appliedCards.later,'Prevented')
+  assert.ok(!flags.cardReceipts.later.task)
+  actor.effects.pop()
+  assert.equal(conditionProjection(actor,data,true).preview.after,5)
+})
+
+test('A permanent Disable cannot hide a temporary reduction at End of Turn',async t=>{
+  const {prepareEffectTask,disableReductions}=await import('../src/effect-actions.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {record}=setup()
+  const jab=readItem(newItem('skill','Jab','Action')).entry
+  record.sheet.skills=[jab]
+  record.sheet.flaws=[{id:globalThis.crypto.randomUUID(),name:'Vow',description:'',flawPoints:null,magnitude:5,bane:tag('flaw-bane.disable-x',{X:'Jab'}),tags:[tag('flaw.permanent')]}]
+  record.play.root.effects=[{id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Disable X',variable:'Jab',target:'skill:'+jab.id,active:true,
+    current:3,source:'Hex',static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}}]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  const {actor}=combatDoc(t,record)
+  const [change]=disableReductions(actor)
+  assert.deepEqual([change.value,change.next],[6,6])
+  assert.deepEqual(change.reduced.map(e=>e.source),['Hex'])
+  const {operations}=prepareEffectTask(actor,{kind:'turn-end'})
+  assert.equal(JSON.parse(operations[0].updates[0]['flags.mutts.condition']).current,2)
+})
+
+test('Independent Disable reductions select a legal pool again at commit',async t=>{
+  const {prepareEffectTask}=await import('../src/effect-actions.js')
+  const {effectIdentity}=await import('../src/effect-rules.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {entityPlay}=await import('@mutts/core/domain/play')
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const {record}=setup()
+  const jab=readItem(newItem('skill','Jab','Action')).entry
+  const wing={id:globalThis.crypto.randomUUID(),name:'Ashwing',description:'',function:'Independent',total:50,buildPoints:null,
+    entity:{...emptyIndependentBuild(),skills:[jab]},tags:[tag('independent.autonomous-n',{N:2})]}
+  record.sheet.skills=[wing]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  record.play.root.ap=5
+  const state=entityPlay(record.play,wing.id)
+  const bane={id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Disable X',variable:'Jab',target:'skill:'+jab.id,active:true,
+    current:3,source:'Hex',static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}}
+  state.effects=[bane]
+  state.ap=0
+  const spend=pool=>prepareEffectTask(combatDoc(t,record).actor.items[0],{kind:'spend-disable',group:effectIdentity(bane),pool})
+  const parent=spend().operations.find(op=>op.documentName==='Actor')
+  assert.equal(JSON.parse(parent.updates[0]['system.portable']).play.root.ap,4)
+  assert.equal(spend('own'),null)
+  state.ap=2
+  assert.equal(spend(),null)
+  assert.ok(spend('own'))
+  assert.ok(spend('parent'))
+  wing.tags.push(tag('independent.self-directed'))
+  assert.equal(spend('parent'),null)
+  assert.ok(spend())
+})

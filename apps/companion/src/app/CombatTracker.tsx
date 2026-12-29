@@ -92,7 +92,7 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
       throw cause
     } finally { await reload() }
   }
-  const order=localOrder(rows??[])
+  const order=localOrder(rows??[],zones)
   const {actors,round,turn}=order
   const sorted=!!turn||rows?.some(r=>r.initiative!==undefined)
   async function advance(command:OrderCommand|Advance|TaskCommand){

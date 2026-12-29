@@ -18,7 +18,7 @@ import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { combatPlay } from '../library/combat-copy.ts'
 import type {EnvironmentalZone} from '../library/environment.ts'
-import {zonePlay} from '../library/environment.ts'
+import {combatProjection, zonePlay} from '../library/environment.ts'
 import {declareRemoval,ignoredBanes,releaseRemoval,declaredTotal,type Picks,type Timing} from '../library/removal-declaration.ts'
 import {resolveRemoval,storeZone,type ZoneCommand,type RemoveCommand} from './zone-commands.ts'
 import {processTransfer,type Ticket,type TransferCommand} from './transfers.ts'
@@ -367,16 +367,16 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
   executeCommand(room,key,cmd)
 }
 function reserved(actor:Participant,zones:Room['zones']){
-  const play=zonePlay(actor.play,zones??[],actor.position,actor.review?.children)
+  const play=combatProjection(actor,zones)
   return JSON.stringify([actor.sheet,play.root,play.independent])
 }
 function executeCommand(room: Room, key: string, cmd: Command) {
   resumeTurn(room)
-  const projected=room.zones?.some(z=>z.active)
+  const projected=room.zones?.length
   const conscious=room.actors.filter(a=>!a.play?.root.defeated)
-  if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,room.zones??[],actor.position,actor.review?.children)
+  if(projected)for(const actor of room.actors)actor.play=combatProjection(actor,room.zones)
   try{applyRoomCommand(room,key,cmd)}
-  finally{if(projected)for(const actor of room.actors)actor.play=zonePlay(actor.play,[])}
+  finally{if(projected)for(const actor of room.actors)actor.play=combatProjection(actor)}
   for(const a of conscious)if(a.play?.root.defeated&&room.actors.includes(a))releaseControl(room,a)
   for(const actor of room.actors){
     if(!actor.play)continue

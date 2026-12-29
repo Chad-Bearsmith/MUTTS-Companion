@@ -1,5 +1,5 @@
 import { departed } from './combat-recipients.js'
-import { responderEligible } from '@mutts/core/library/passive-conditions'
+import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
 import { currentScope } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
@@ -165,11 +165,8 @@ export function eligibleEvent(message, event, roller, skill, responderScope) {
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
   const keys = movement ? movement.keys??['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
   if (!acceptsEvent(skill, self, event, roll?.skillId, keys)) return false
-  if (skill.tags.some(t => t.reference?.definitionId?.startsWith('restriction.if-') ||
-      t.reference?.definitionId?.endsWith('-wounded'))) {
-    const {state, limits} = responderScope ?? currentScope(roller)
-    if (!responderEligible(skill, state, reference, () => limits.defeat)) return false
-  }
+  const {state, limits} = responderScope ?? currentScope(roller)
+  if (!reactionOffer(skill, state, reference, () => limits.defeat)) return false
   return !Array.from(globalThis.game.messages).some(m => {
     const used = m.flags?.mutts?.rollCard
     return used?.roller === roller.uuid && used.skillId === skill.id && used.triggerMessage === message.id

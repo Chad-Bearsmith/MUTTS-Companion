@@ -10,7 +10,8 @@ import { targeting } from '@mutts/core/library/targeting'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { eventRows, reactionScene, targetFacts } from './scene-recipients.js'
 import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
-import { readItem } from './exchange.ts'
+import { skillRestriction } from '@mutts/core/library/passive-conditions'
+import { reference, readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
 import { actionPointTerms, canFund } from './payment.js'
 import { tokenDoc } from './zone-position.js'
@@ -105,6 +106,7 @@ function options(message, event, scene) {
         label,
         entry,
         automatic,
+        requiresIgnore: !!skillRestriction(entry, state, reference, () => scope.limits.defeat),
         unavailable,
         cost,
         card,
@@ -379,7 +381,7 @@ async function sync(version){
     next={id,event,rows,message,mandatory}
     break
   }
-  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
+  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.requiresIgnore,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
   if(active?.dialog.open && active.signature===signature)return
   if(active?.dialog.dataset.committing)return schedule()
   active?.dialog.close()
@@ -432,7 +434,7 @@ async function sync(version){
     for(const r of rows.filter(r=>r.actor===actor)){
       const line=el('div'),info=el('div'),total=el('div')
       line.className='mutts-reaction-line'
-      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',reactionHints(r.entry)].filter(Boolean).join(' · ')))
+      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',r.requiresIgnore&&'Requires Ignore',reactionHints(r.entry)].filter(Boolean).join(' · ')))
       total.append(el('strong',String(r.card.value)),el('small','Skill Total'))
       const use=button('',()=>start(r))
       use.title='Roll · '+r.entry.name
@@ -525,7 +527,7 @@ export function registerResponses() {
       if (roll.interpose && (!roll.delay||roll.delay.released) && hook !== 'deleteChatMessage' && (!roll.funding||roll.costReceipt) && (!roll.criticalChoiceRequired||roll.criticalChoice)) void applyInterpose(m, roll)
       refreshParent(roll.triggerMessage)
     })
-  for (const hook of ['createCombatant','deleteCombatant','updateUser', 'updateCombat', 'sightRefresh', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','userConnected','deleteCombat']) Hooks.on(hook, refresh)
+  for (const hook of ['createCombatant','deleteCombatant','updateUser', 'updateCombat', 'sightRefresh', 'updateToken','createToken','deleteToken','updateActor','updateItem','createItem','deleteItem','createActiveEffect','updateActiveEffect','deleteActiveEffect','userConnected','deleteCombat']) Hooks.on(hook, refresh)
 }
 
 // Non-Skill occurrences have no D100. Only a real step or a turn effect can

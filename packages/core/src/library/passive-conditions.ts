@@ -1,3 +1,4 @@
+import { editableTagCost } from './build-cost.ts'
 import { adjustedZoneEffects } from './environmental-magnitude.ts'
 import { bareName, effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { Effect, EntityPlay } from '@mutts/core/domain/play'
@@ -86,8 +87,18 @@ export function skillRestriction(skill: Skill, state: EntityPlay, pack: Referenc
   return checks.map(check => check(facts)).find(check => check.met === false)?.reason
 }
 
-export function responderEligible(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null) {
-  return !skillRestriction(skill, state, pack, threshold)
+// Preview only. The roll still starts with the printed Skill and must explicitly
+// omit each unmet Restriction and pay its Ignore penalty before committing.
+export function reactionOffer(skill: Skill, state: EntityPlay, pack: ReferencePack, threshold: () => number | null) {
+  if (!skillRestriction(skill, state, pack, threshold)) return skill
+  if (state.effects.some(e => disables(e, skill) && isEffectActive(e))) return
+  const ids = skill.tags.map(t => findLinkedTag(pack, t)?.id)
+  if (!ids.includes('unique.ignore') || ids.includes('restriction.automatic')) return
+  const facts = { names: activeNames(state.effects), threshold: threshold() }
+  const tags = skill.tags.filter(t => t.category !== 'Restriction' ||
+    requirement(t, state, pack)?.(facts).met !== false || editableTagCost(pack, t) === null)
+  const offered = { ...skill, tags }
+  if (!skillRestriction(offered, state, pack, threshold)) return offered
 }
 
 function withEligibility(effect: Effect, eligibility: Effect['eligibility'], confirmed: boolean): Effect {

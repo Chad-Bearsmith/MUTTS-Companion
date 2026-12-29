@@ -18,7 +18,7 @@ import {useRollDraft} from './roll-draft'
 import {settleUnavailable} from '../library/pending-resolution'
 import {Dice,SkillRollFields} from './RollFields'
 import {evaluateRoll,recordRoll,marks} from '../library/rolls'
-import { ignoreSummary, skillAvailability } from '@mutts/core/library/skill-availability'
+import { ignoreRestrictions, ignoreSummary, skillAvailability } from '@mutts/core/library/skill-availability'
 import {currentCooldown} from '../library/skill-use'
 import {coreReference} from '../library/core'
 import {checkedDraft,makeTag} from '../library/stunting'
@@ -193,7 +193,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
   const restriction=skillRestriction(skill,state,coreReference,()=>defeatLimit(character.sheet!,state,owner))
-  const blocked=active.blockers.length>0
+  const unmet=restriction?ignoreRestrictions(skill,state,()=>defeatLimit(character.sheet!,state,owner)):[]
+  const blockers=[...active.blockers,...unmet]
+  const blocked=blockers.length>0
   const notice=status.expended?'All Uses expended':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
   const label=uses.length?uses.length+' pending '+(uses.length===1?'use':'uses')+' · '+printed.name+(notice?' · '+notice:''):notice?notice+' · '+printed.name:'Use '+printed.name
   const ignore=coreReference.tags.find(tag=>tag.id==='unique.ignore')
@@ -201,7 +203,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [stuntBackup,restoreStunt]=useState<{draft:typeof draft;declared:string[];picks:Picks;ignore:typeof beforeIgnore}>()
   const [beforeIgnore,remember]=useState<{draft:typeof draft; summary:string}>()
   const summary=beforeIgnore?.summary ?? (blocked && (hasIgnore||mayStunt(printed)) ?
-    ignoreSummary(printed,active.blockers,hasIgnore,!!draft.tags.length) : '')
+    ignoreSummary(printed,blockers,hasIgnore,!!draft.tags.length) : '')
   function cancelStunt(){
     if(stuntBackup){
       setDraft(stuntBackup.draft);setDeclared(stuntBackup.declared);setPicks(stuntBackup.picks);remember(stuntBackup.ignore)
@@ -214,7 +216,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     if(!ignore)return
     try{
       const tags=hasIgnore?draft.tags:[...draft.tags,makeTag(ignore,{},crypto.randomUUID())]
-      setDraft(checkedDraft(printed,{tags,omit:[...draft.omit,...active.blockers.map(t=>t.id)]}))
+      setDraft(checkedDraft(printed,{tags,omit:[...draft.omit,...blockers.map(t=>t.id)]}))
       remember({draft,summary});setError('')
     }catch(e){setError(e instanceof Error?e.message:'Cannot ignore these Tags.')}
   }
@@ -542,9 +544,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           <div className="condition-actions pending-footer">{button('Cancel',cancelStunt)}{button('Done',()=>setExpanded(false),true)}</div>
         </SheetDialog>}</>}
       {(blocked||beforeIgnore)&&<div className="roll-pair availability-warning">
-        <span><b>{beforeIgnore?'Ignored for this use':notice}</b>{summary&&<small>{summary}</small>}</span>
+        <span><b>{beforeIgnore?'Ignored for this use':unmet.length?'Requires Ignore':notice}</b>{summary&&<small>{summary}</small>}</span>
         {(beforeIgnore||hasIgnore||mayStunt(printed))&&<button type="button" className="secondary-button" onClick={bypass}>
-          {beforeIgnore?'Undo':!hasIgnore?'Stunt Ignore':active.locked&&active.depleted?'Ignore Both':active.locked?'Ignore Cooldown':'Ignore Charges'}
+          {beforeIgnore?'Undo':!hasIgnore?'Stunt Ignore':unmet.length?'Ignore Restrictions':active.locked&&active.depleted?'Ignore Both':active.locked?'Ignore Cooldown':'Ignore Charges'}
         </button>}
       </div>}
       <details><summary>Roll Modifiers</summary>

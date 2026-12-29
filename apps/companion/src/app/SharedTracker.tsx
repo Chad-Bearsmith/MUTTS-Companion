@@ -7,7 +7,7 @@ import {TransferInbox} from './TransferInbox'
 import {authorizeTransfer} from '../storage/transfer'
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
 import {listZones} from '../storage/environment'
-import {zonePlay} from '../library/environment'
+import {combatProjection} from '../library/environment'
 import {projectedActor} from '../shared/zone-commands'
 import { ActionButton } from './ActionButton'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -173,7 +173,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
           onActivation={choice=>send({type:'activation',id:actor.id,owner:independent?.id,revision:actor.revision,choice})}
           onChange={async (change, revision) => {
             if (revision !== undefined && revision !== actor.revision) throw new Error('Review the current sheet and try again.')
-            await send({type:'play', id:actor.id, play:zonePlay(change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!)),[])})
+            await send({type:'play', id:actor.id, play:combatProjection({...actor,play:change(resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet!))})})
           }} /></TrackedTurn.Provider></SharedCombat.Provider> : <p>This combat sheet is unavailable to this seat.</p> :
     <>
       <header className="page-heading tracker-header"><div className="encounter-actions">
@@ -194,7 +194,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
         const owned = view.gm || view.owned.includes(a.id)
         return <CombatRow tracked={view.turn?{actor:a,turn:view.turn,round:view.round,busy,send:owned?send:undefined,areas:view.zones??[]}:undefined} key={a.id} row={a} zone={{zones:view.zones??[], position:view.turn?a.position:undefined}} href={owned ? base + '/' + a.id : undefined} busy={busy}
           initiative={{value:a.pendingInitiative?null:a.initiative, stamina:stamina(a)}} current={a.id === view.turn}
-          change={owned ? change => send({type:'play', id:a.id, play:zonePlay(change(a.play ?? emptyPlay()),[])}) : undefined}
+          change={owned ? change => send({type:'play', id:a.id, play:combatProjection({...a,play:change(a.play ?? emptyPlay())})}) : undefined}
           onRemove={owned ? async () => {
             if (await confirmAction('Remove', 'Remove ' + a.name + ' from this encounter?')) void send({type:'remove',id:a.id}).catch(() => {})
           } : undefined} />

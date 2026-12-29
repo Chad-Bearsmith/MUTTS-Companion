@@ -2,7 +2,7 @@ import { entityPlay } from '@mutts/core/domain/play'
 import { linked, paymentPools, skillCostPlan } from '@mutts/core/library/skill-payment'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import { skillsFor } from './turn-review.ts'
-import { eligibility, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
+import { eligibility, offeredReaction, reactionEvents, pendingReaction, relatedEvents } from './targets.ts'
 import type { EnvironmentalZone } from '../library/environment.ts'
 import type { Positioned } from './movement.ts'
 
@@ -20,7 +20,9 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
       const { skill, owner } = row
       if (skill.function !== 'Reaction') return []
       const self = a.id + (owner ? '/' + owner.id : '')
-      const events = reactionEvents(actors, round, skill, self)
+      const offer = offeredReaction(a, self, skill)
+      if (!offer) return []
+      const events = reactionEvents(actors, round, offer, self)
       return events.flatMap((event) => {
         if (related && !related.has(event.id)) return []
         const rules = eligibility(skill, actors, self, false, event.trigger, zones)
@@ -38,10 +40,10 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
           state.skillUses?.find((u) => u.id === skill.id)?.cooldownRound,
         )
         const plans = paymentPools(owner).flatMap((pool) =>
-          ['free', 'ap'].map((method) => skillCostPlan(skill, a.play!, owner, method, pool)),
+          ['free', 'ap'].map((method) => skillCostPlan(offer, a.play!, owner, method, pool)),
         )
         const split = plans.find((p) => p.split)?.split
-        if (split) plans.push(skillCostPlan(skill, a.play!, owner, 'ap', 'split/' + split.min))
+        if (split) plans.push(skillCostPlan(offer, a.play!, owner, 'ap', 'split/' + split.min))
         const funded = plans.find((p) => p.available)
         const blocked = status.expended
           ? 'Expended'
@@ -60,6 +62,7 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
             self,
             targets,
             automatic,
+            requiresIgnore: offer !== skill,
             event,
             stage,
             key,

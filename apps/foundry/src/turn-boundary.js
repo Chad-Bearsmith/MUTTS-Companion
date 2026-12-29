@@ -149,7 +149,8 @@ export async function reviewAdvance(combat, advance, startPending) {
         pair(
           body,
           (doc === c.actor ? '' : doc.name + ' · ') + g.name,
-          el('strong', g.value + ' → ' + g.next),
+          el('strong', g.value !== g.next ? g.value + ' → ' + g.next :
+            g.reduced.map(e=>e.source+' '+e.current+' → '+(e.current-1)).join(' · ')),
           'pr-soft',
         )
       }

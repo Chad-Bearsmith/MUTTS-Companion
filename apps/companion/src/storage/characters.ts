@@ -16,7 +16,7 @@ import { conditionCatalogKey, coreReference, resolveCorePlay } from '../library/
 import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import type {EnvironmentalZone} from '../library/environment.ts'
-import {zonePlay} from '../library/environment.ts'
+import {combatProjection} from '../library/environment.ts'
 import { characterStore, combatStore, zoneStore, transact, transactStores } from './database.ts'
 
 export class SheetValidationError extends Error {}
@@ -231,7 +231,7 @@ export function savePlay(
         try {
           const record = refreshOfficialRules(saved)
           const temporary=store.name===combatStore
-          const original=temporary?zonePlay(record.play,zones!.result,(saved as Positioned).position,(saved as Positioned).review?.children):record.play??emptyPlay()
+          const original=temporary?combatProjection(saved as Positioned,zones!.result):record.play??emptyPlay()
           const combat=saved as import('./combat.ts').CombatParticipant
           const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
           const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
@@ -243,7 +243,7 @@ export function savePlay(
                 throw new Error('Wait until Deployment ends.')
             }
           }
-          const play=temporary?zonePlay(changed,[]):changed
+          const play=temporary?combatProjection({...record,play:changed}):changed
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
           if(temporary&&recipient?.id===saved.id&&'destination' in recipient&&recipient.destination)place(updated,recipient.owner,recipient.destination)
           store.put(updated)

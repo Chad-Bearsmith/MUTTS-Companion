@@ -124,7 +124,7 @@ export function Reactions({actors,round,edit,send,zones}:{
             onClick={()=>void pass([a])}>{owned(a)?'Pass':'Pass for '+a.name}</button>}</div>
         {options.filter(r=>r.actor===a).map(r=><div key={keyOf(r)} className="panel reaction-line">
           <div><strong>{r.row.owner&&r.row.owner.name+' · '}{r.row.skill.name}</strong>
-            <small>{[r.ap+' AP',reactionHints(r.row.skill)].filter(Boolean).join(' · ')}</small></div>
+            <small>{[r.ap+' AP',r.requiresIgnore&&'Requires Ignore',reactionHints(r.row.skill)].filter(Boolean).join(' · ')}</small></div>
           <div className="reaction-total"><b>{r.row.total??'—'}</b><small>Skill Total</small></div>
           <button className="primary-button skill-use-trigger" disabled={busy} aria-label={'Use '+r.row.skill.name}
             onClick={()=>pick(keyOf(r))}><SheetIcon name="Die"/></button>

@@ -401,7 +401,8 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                       <div className="pr-pair pr-soft" key={g.task}>
                         {g.label}
                         <strong>
-                          {g.magnitude} → {g.after}
+                          {g.magnitude !== g.after ? g.magnitude+' → '+g.after :
+                            g.reduced.map(e=>e.source+' '+e.current+' → '+(e.current-1)).join(' · ')}
                         </strong>
                       </div>
                     ))}

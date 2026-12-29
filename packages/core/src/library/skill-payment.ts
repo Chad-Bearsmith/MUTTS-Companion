@@ -17,6 +17,16 @@ export function paymentPools(owner?: IndependentSkill) {
   return [...(parent?['parent']:[]),...(own?['own']:[])]
 }
 
+// Banes · Disable X. This is a one-point action, so no split is needed.
+export function disablePools(play: PlayState, owner?: IndependentSkill) {
+  if (entityPlay(play, owner?.id).defeated) return []
+  return paymentPools(owner).flatMap(id => {
+    const payer = entityPlay(play, id === 'own' ? owner?.id : undefined)
+    if (payer.defeated || !payer.ap || payer.ap < 1) return []
+    return [{ id, ap: payer.ap, label: (id === 'own' ? 'Independent' : 'Parent') + ' · ' + payer.ap + ' AP' }]
+  })
+}
+
 // Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
 export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false, threshold?: () => number | null) {
   const tags = linked(skill)

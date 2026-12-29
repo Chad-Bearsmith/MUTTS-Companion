@@ -13,7 +13,9 @@ import {
   type OrderCommand,
 } from '../src/shared/model.ts'
 
-import { startTasks } from '../src/shared/turn-review.ts'
+import { combatProjection } from '../src/library/environment.ts'
+import { isEffectActive } from '@mutts/core/library/skill-totals'
+import { startTasks, finish } from '../src/shared/turn-review.ts'
 
 function deploy(room: Room, zone = 1) {
   const a = room.actors.find((a) => a.id === room.turn)!
@@ -1382,4 +1384,57 @@ test('Environmental Compel counts an action without reducing a Zone or charging 
   assert.deepEqual(state.compelTurn?.map(t=>t.recorded.length),[1,0])
   assert.deepEqual(reduceCompel(state,[2,1],new Set()).map(e=>e.current),[3,6])
   assert.equal(zone.effects[0].current,6)
+})
+
+test('Ignore offers a legal optional Reaction but still requires the omission and its penalty',()=>{
+  const {b,room,bite,pay,offers}=reactionEncounter('trigger.on-attack','opposition.defend','unique.ignore','restriction.if-wounded','range.same-zone')
+  applyCommand(room,'gm',bite)
+  const [offer]=offers()
+  assert.ok(offer.requiresIgnore)
+  assert.equal(offer.blocked,'')
+  const attempt=pay(b,53,b,bite.useId)
+  assert.throws(()=>applyCommand(room,'gm',attempt),/Requires Damage/)
+  const restriction=b.sheet.skills[0].tags.find(t=>t.reference?.definitionId==='restriction.if-wounded')!
+  applyCommand(room,'gm',{...attempt,stunt:{...fresh(),omit:[restriction.id]}})
+  assert.equal(b.play.root.ap,2)
+  assert.equal(b.play.root.skillUses?.[0].roll?.degrees,22)
+})
+
+test('Movement and changed coverage use current personal and target restrictions without saving Zone sources',()=>{
+  for(const enter of [false,true])for(const type of ['if-x','if-target-x']){
+    const {a,b,room,bite,command}=reactionEncounter('trigger.on-attack','opposition.defend','range.same-zone')
+    b.sheet.skills=[]
+    const zone={...newZone('Void'),coverage:[enter?3:2],effects:[environmentalEffect('condition.bane.inactivate-x',4,'Fortune')]}
+    a.play.root.effects.push({...environmentalEffect('condition.boon.fortune',3),source:'Charm'})
+    a.sheet.skills[0].tags.push(tag('restriction.'+type,{X:'Fortune'}))
+    applyCommand(room,'gm',{type:'zone',zone})
+    const active=()=>isEffectActive(combatProjection(a,room.zones).root.effects.find(e=>e.source==='Charm')!)
+    assert.equal(active(),enter)
+    for(const t of startTasks(a).rolls)applyCommand(room,'gm',{...command(),action:'complete',key:t.key,entry:{raw:42,mode:'Ordinary'}})
+    applyCommand(room,'gm',{...command(),action:'move',to:3})
+    assert.equal(active(),!enter)
+    assert.equal(a.play.root.effects.length,1)
+    assert.equal(a.play.root.effects[0].inactivated,undefined)
+    const pay=()=>applyCommand(room,'gm',{...bite,targets:[a.id]})
+    if(enter){
+      assert.throws(pay)
+      applyCommand(room,'gm',{type:'zone',zone:{...room.zones![0],coverage:[2]}})
+      assert.ok(active())
+    }
+    pay()
+  }
+})
+
+test('End of Turn reduces a temporary Disable when a permanent source keeps the total at six',()=>{
+  const {a}=reactionEncounter()
+  const skill=a.sheet.skills[0]
+  a.sheet.flaws=[{id:crypto.randomUUID(),name:'Vow',description:'',flawPoints:null,magnitude:5,bane:tag('flaw-bane.disable-x',{X:skill.name}),tags:[tag('flaw.permanent')]}]
+  a.play.root.effects=[{...environmentalEffect('condition.bane.disable-x',3,skill.name,'skill:'+skill.id),source:'Hex'}]
+  a.play=combatProjection(a)
+  const [row]=endTasks(a).disable
+  assert.deepEqual([row.magnitude,row.after],[6,6])
+  assert.deepEqual(row.reduced.map(e=>e.source),['Hex'])
+  finish(a,undefined,[])
+  assert.equal(a.play.root.effects.find(e=>e.source==='Hex')?.current,2)
+  assert.equal(a.play.root.effects.find(e=>e.automatic)?.current,5)
 })

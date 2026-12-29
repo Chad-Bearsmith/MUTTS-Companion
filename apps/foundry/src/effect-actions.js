@@ -1,3 +1,4 @@
+import { disablePools } from '@mutts/core/library/skill-payment'
 import { fulfillment, reductions } from './compel.js'
 import {effectReview,recurringFlaws} from './flaw-events.js'
 import {postPrompt} from './prompt-message.js'
@@ -68,14 +69,21 @@ export function turnTasks(doc,type){
   return tasks.map(t=>({...t,doc:doc.uuid}))
 }
 
+function availablePools(doc,{record}){
+  const owner=doc.documentName==='Item'?readItem(doc).entry:undefined
+  return disablePools(record.play,owner).filter(p=>(p.id==='parent' && owner?doc.actor:doc)?.isOwner)
+}
+
 export function disableReductions(doc){
   const {record,state}=currentScope(doc)
   const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
-  const after=groupsOf(state.effects.map(e=>!e.environment&&ruleOf(e)==='disable-x'&&isEffectActive(e)&&!frozen(e,state.effects)&&!protectedIds.has(e.id)?{...e,current:Math.max(0,e.current-1)}:e))
+  const eligible=e=>!e.environment&&ruleOf(e)==='disable-x'&&isEffectActive(e)&&!protectedIds.has(e.id)
+  const after=groupsOf(state.effects.map(e=>eligible(e)?{...e,current:Math.max(0,e.current-1)}:e))
   return groupsOf(state.effects).flatMap(g=>{
     if(!g.value||ruleOf(g.first)!=='disable-x')return []
     const next=after.find(a=>effectIdentity(a.first)===effectIdentity(g.first))?.value??0
-    return next<g.value?[{name:g.name,value:g.value,next}]:[]
+    const reduced=g.sources.filter(eligible).map(({id,source,current})=>({id,source,current}))
+    return reduced.length?[{name:g.name,value:g.value,next,reduced}]:[]
   })
 }
 export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
@@ -165,16 +173,18 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
       // even when the Magnitude itself cannot be reduced.
       if(!changedEffects&&!compel)return null
       if(task.kind==='spend-disable'){
-        const payer=state.ap===null?doc.actor:doc
-        const balance=payer===doc?state:currentScope(payer).state
-        if(balance.ap<1 || !payer.isOwner)return null
+        if(ruleOf(group.first)!=='disable-x')return null
+        const pools=availablePools(doc,data)
+        const balance=task.pool?pools.find(p=>p.id===task.pool):pools.length===1?pools[0]:undefined
+        if(!balance)return null
+        const payer=balance.id==='parent' && doc.documentName==='Item'?doc.actor:doc
         if(payer===doc)target.ap=balance.ap-1
         else{
           const parent=JSON.parse(payer.system.portable)
           storedState(payer,parent).ap=balance.ap-1
           operations.push(documentUpdate(payer,{'system.portable':JSON.stringify(parent)}))
         }
-        details+=' · Spend 1 AP'
+        details+=' · Spend 1 AP'+(doc.documentName==='Item'?' · '+balance.label:'')
       }
       break
     }
@@ -273,9 +283,10 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     host.append(reactionControls(message))
     preview()
   }
-  let priority
+  let priority,disablePool
   let finalSuccess=task.success
   function calculate(){
+    if(task.kind==='spend-disable')return prepareEffectTask(doc,{...task,pool:disablePool})
     if(task.priority){
       const choices=priorityGroups(currentScope(doc).state.effects,'compel-x')
       const group=choices.find(g=>effectIdentity(g.first)===priority?.value)
@@ -362,7 +373,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     if(!doc?.isOwner)return
     const saved=doc.getFlag('mutts','appliedCards')?.[key]
     if(saved){
-      update(true);body.append(receiptLine(doc,key))
+      update(true,saved==='Prevented'?'Prevented':'');body.append(receiptLine(doc,key))
       const follow=receiptInfo(doc,key)?.task
       if(follow)followups.append(taskControl(follow,key+'_event',validate,after,expired))
       if(!expired && task.kind==='recovery' && task.critical && !task.success && globalThis.game.user.isGM && locked(doc)){
@@ -402,6 +413,14 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
         render();after()
       }))
       return
+    }
+    if(task.kind==='spend-disable'){
+      const pools=availablePools(doc,currentScope(doc))
+      disablePool=pools[0]?.id
+      if(pools.length>1){
+        const payer=choose(body,'Pay With',pools.map(p=>[p.id,p.label]))
+        payer.onchange=()=>{disablePool=payer.value;preview()}
+      }
     }
     if(task.priority){
       const options=priorityGroups(currentScope(doc).state.effects,'compel-x')

@@ -205,7 +205,8 @@ export function endTasks(a: OrderActor) {
       const effects = entityPlay(a.play!, g.owner?.id).effects
       const next = reduceSources(effects, g.key, 1, permanentSources(a.sheet!, coreReference, g.owner))
       const after = conditionGroups(next).find((x) => x.key === g.key)?.magnitude ?? 0
-      return after === g.magnitude ? [] : [{ ...g, after }]
+      const reduced = g.entries.filter(e => !next.includes(e))
+      return reduced.length ? [{ ...g, after, reduced }] : []
     })
   return { compel, disable }
 }

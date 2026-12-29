@@ -14,7 +14,7 @@ import { combatPlay } from '../library/combat-copy'
 import { refreshOfficialRules } from '../library/current-rules'
 import { resolveCorePlay } from '../library/core'
 import { characterStore, combatStore, zoneStore, transferStore, transactStores } from './database'
-import {zonePlay} from '../library/environment'
+import {combatProjection} from '../library/environment'
 import type {EnvironmentalZone} from '../library/environment'
 import { CharacterChangedError } from './characters'
 
@@ -37,7 +37,7 @@ export function listCombat(): Promise<CombatParticipant[]> {
   return transactStores([combatStore,zoneStore],'readonly',(tx,done)=>{
     const rows=tx.objectStore(combatStore).getAll()
     const zones=tx.objectStore(zoneStore).getAll()
-    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:zonePlay(row.play,zones.result,row.position,row.review?.children)})))
+    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:combatProjection(row,zones.result)})))
   })
 }
 
@@ -102,7 +102,7 @@ export function localOrder(rows: CombatParticipant[], zones: EnvironmentalZone[]
     actors: sorted.map((a, i) => ({
       ...a,
       pendingInitiative: a.pendingInitiative ?? (!turn && a.initiative === undefined),
-      play: zones.length ? zonePlay(a.play, zones, a.position, a.review?.children) : a.play,
+      play: combatProjection(a,zones),
       initiative: a.initiative ?? 0,
       tie: a.tie ?? i,
       surprise: a.surprise ?? false,
@@ -123,7 +123,7 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
         updatedAt: new Date().toISOString(),
       }
       if (actor.revision !== row.revision) {
-        next.play = zonePlay(actor.play, [])
+        next.play = combatProjection(actor)
         next.review=actor.review
         next.position=actor.position
         if (!actor.pendingInitiative) {

@@ -5,7 +5,7 @@ import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { isCharacterArt, isId } from '@mutts/core/domain/sheet-validation'
 import { coreReference, resolveCorePlay } from '../library/core.ts'
-import { environmentalEffect, zonePlay, type EnvironmentalZone } from '../library/environment.ts'
+import { environmentalEffect, combatProjection, type EnvironmentalZone } from '../library/environment.ts'
 import { conditionGroups } from '../library/condition-groups.ts'
 import { reduceSources, removalFinal, removableGroups, removalReceipt } from '../library/removal.ts'
 import { replaceUse } from '../library/skill-use.ts'
@@ -129,5 +129,5 @@ export function resolveRemoval(
   update(actor, (p) => editEntity(p, cmd.owner, (s) => replaceUse(s, next)))
 }
 export function projectedActor(actor: Participant, zones: EnvironmentalZone[]): Participant {
-  return { ...actor, play: zonePlay(actor.play, zones, actor.position, actor.review?.children) }
+  return { ...actor, play: combatProjection(actor,zones) }
 }

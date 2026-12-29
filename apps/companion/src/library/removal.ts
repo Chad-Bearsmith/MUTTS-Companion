@@ -1,6 +1,7 @@
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import type { Effect, PaidSkillUse } from '@mutts/core/domain/play'
-import type { Skill } from '@mutts/core/domain/sheet'
+import { disablePools } from '@mutts/core/library/skill-payment'
+import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
 import {reactionFinal} from '@mutts/core/library/reactions'
@@ -51,15 +52,15 @@ export function reduceSources(effects: Effect[], key: string, amount: number, pr
 }
 
 // Banes · Disable X. Debit and reduce together, including a shared parent pool.
-export function spendDisable(play: PlayState, owner: string | undefined, key: string, protectedIds: Set<string>) {
-  const state = entityPlay(play,owner)
-  const pool = state.ap === null ? undefined : owner
-  const ap = entityPlay(play,pool).ap ?? 0
-  if (ap < 1 || !state.effects.some(e => conditionKey(e) === key && isEffectActive(e) &&
+export function spendDisable(play: PlayState, owner: IndependentSkill | undefined, key: string, protectedIds: Set<string>, choice?: string) {
+  const state = entityPlay(play,owner?.id)
+  const pools = disablePools(play,owner)
+  const selected = choice ? pools.find(p=>p.id===choice) : pools.length===1 ? pools[0] : undefined
+  if (!selected || !state.effects.some(e => conditionKey(e) === key && isEffectActive(e) &&
     conditionId(e,conditionCatalogKey) === 'condition.bane.disable-x' && !projected(e) && !protectedIds.has(e.id)))
     throw new Error('Review the current AP and Disable Magnitude.')
-  const paid = editEntity(play,pool,s => ({...s,ap:ap-1}))
-  return editEntity(paid,owner,s => ({...s,effects:reduceSources(s.effects,key,1,protectedIds)}))
+  const paid = editEntity(play,selected.id==='own'?owner?.id:undefined,s => ({...s,ap:selected.ap-1}))
+  return editEntity(paid,owner?.id,s => ({...s,effects:reduceSources(s.effects,key,1,protectedIds)}))
 }
 
 export function removalReceipt(use: PaidSkillUse, target: string, handled: boolean, detail: string, group?:string, fdos?:number, unavailable=false) {

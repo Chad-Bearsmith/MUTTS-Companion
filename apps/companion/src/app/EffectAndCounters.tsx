@@ -440,8 +440,8 @@ function AddConditionPrompt({ effects, id, targets, bindings, sources, kind, onA
 }
 
 export function Conditions({ disableAP, onSpendDisable, recipient, activations, protectedIds, canAdd, state, edit, targets, bindings, sources, kind, list, catalog }: {
-  disableAP: number
-  onSpendDisable: (key:string)=>void
+  disableAP: {id:string; label:string}[]
+  onSpendDisable: (key:string,pool:string)=>void
   recipient: string
   activations?: Map<string, () => void>
   state: EntityPlay; edit: EditEntity; targets: Targets; bindings: BindingOptions; sources: string[]
@@ -449,6 +449,7 @@ export function Conditions({ disableAP, onSpendDisable, recipient, activations, 
   kind: Effect['kind']; list: ListRender; catalog: ConditionChoice[]; canAdd: boolean
 }) {
   const [adding, setAdding] = useState(false)
+  const [pools,setPools]=useState<Record<string,string>>({})
   const [chooseSource, setChooseSource] = useState<string>()
   const [editedSources, setEditedSources] = useState<string[]>([])
   function editSource(id: string, value: boolean) {
@@ -545,8 +546,16 @@ export function Conditions({ disableAP, onSpendDisable, recipient, activations, 
           </summary>
           {rows}
           {canReduce && entries[0].catalog?.definitionId==='condition.bane.disable-x' &&
-            <button type="button" className="secondary-button" disabled={disableAP<1}
-              onClick={()=>onSpendDisable(group.key)}>Spend 1 AP to Reduce</button>}
+            <div>
+              {disableAP.length>1 && <label>Pay With
+                <select value={pools[group.key]??disableAP[0].id}
+                  onChange={e=>setPools({...pools,[group.key]:e.target.value})}>
+                  {disableAP.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+              </label>}
+              <button type="button" className="secondary-button" disabled={!disableAP.length}
+                onClick={()=>onSpendDisable(group.key,(disableAP.length>1 && pools[group.key]) || disableAP[0].id)}>Spend 1 AP to Reduce</button>
+            </div>}
         </details>
         <div className="group-strength">
           <button type="button" className="secondary-button" disabled={!canReduce}

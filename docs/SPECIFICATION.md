@@ -342,3 +342,12 @@ Approved against SRD 44, Banes & Boons, Restriction Tags, Negative Final Degrees
 - Only successful opposition contributes to the trigger. An unsuccessful result against the initiator must leave a recipient's successful result available. A successful zero still qualifies for Interpose.
 - For a numeric Range Tag in tracked combat, an unknown distance to another participant cannot prove eligibility. Maintain free movement outside mapped Zones.
 - Track Compel by application and turn. Keep same-turn actions across dismissal and recall, then clear them at turn end. Track fulfillment of Environmental Compel separately from reducing personal sources. An earlier action never reduces a later application.
+
+### Combat conditions · Companion v.218 and Foundry 0.15.245
+
+Approved against SRD 44, Reaction Skills, Restriction Tags, Ignore, Environmental Zones, Independent Skills and Banes & Boons.
+
+- Check Disable before every Reaction offer and launch, including Automatic Skills without conditional Tags. Offer an optional Reaction with printed Ignore when omitting a responder restriction is legal. Require the explicit declaration and show its credited penalty before rolling.
+- In Foundry, an inactivated Boon leaves its Magnitude unchanged. Complete the paid effect or due application once, with no incoming application or follow-up task. Protect Current Magnitude in Edit Source and recheck it on Save so a new blocker cannot be bypassed.
+- In Companion, recompute suppression and conditional Passives from the occupied Zones for each participant and Independent before checking targets, costs or Reactions. Save personal effects separately so moving or changing coverage cannot leave the previous Zone in force.
+- Spend 1 AP to reduce Disable from an eligible parent or Independent pool. Offer a choice when both can pay. At End of Turn, reduce eligible sources even when a stronger permanent or environmental source masks the change to the combined Magnitude.

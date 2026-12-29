@@ -3,7 +3,7 @@ import { alphabetical } from './skill-tags.js'
 import { explanations } from './conditions.js'
 import { groupMagnitude, isEffectActive } from '@mutts/core/library/skill-totals'
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
-import { ruleOf, effectIdentity } from './effect-rules.js'
+import { ruleOf, effectIdentity, frozen } from './effect-rules.js'
 import { bindFortune, fortuneTargets, permanentSources } from '@mutts/core/library/automatic-play'
 import { catalog, reference } from './exchange.ts'
 import { sameCondition } from './magnitude.ts'
@@ -135,7 +135,7 @@ export function effectsPage(pane,{activations=new Map(),targets=[],sheet,state,l
       ? `<p>Remove <b>${esc(effect.source || 'Unnamed Source')}</b> from <b>${condition}</b>? This removes only this ${effect.static ? 'Static' : 'temporary'} source.</p><p>Current Magnitude ${effect.current}${effect.static ? ' · Static Baseline '+(effect.baseline ?? '—') : ''}</p>`
       : `<p>${effect.kind} · <b>${condition}</b></p>
         <label>Source Name<input name="source" value="${esc(effect.source)}" required></label>
-        <label>Current Magnitude<input type="number" name="current" value="${effect.current}" min="0" step="1" required></label>
+        <label>Current Magnitude<input type="number" name="current" value="${effect.current}" ${frozen(effect,liveEffects())?'disabled':''} min="0" step="1" required></label>
         ${effect.static ? `<label>Static Baseline<input type="number" name="baseline" value="${effect.baseline ?? ''}" min="0" step="1"></label>` : ''}`
     modal(title, `<form>${details}<div class="actions"><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">${remove ? title : 'Save Changes'}</button></div></form>`)
     const dialog = getDialog(), form = dialog.querySelector('form')
@@ -165,6 +165,12 @@ export function effectsPage(pane,{activations=new Map(),targets=[],sheet,state,l
       if (remove) latest.splice(index,1)
       else {
         const { source, current, baseline } = form.elements
+        current.disabled=frozen(target,latest)
+        if(current.disabled && current.valueAsNumber!==target.current){
+          current.value=String(target.current)
+          status.textContent='This Boon is inactivated. Its Magnitude is frozen. Review before saving.'
+          return
+        }
         if (!source.value.trim()) source.setCustomValidity('Enter a source name.')
         for (const input of [current, baseline]) {
           if (input?.value && !Number.isSafeInteger(input.valueAsNumber)) input.setCustomValidity('Enter a whole number within the supported range.')
