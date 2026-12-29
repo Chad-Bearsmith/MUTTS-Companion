@@ -880,11 +880,17 @@ test('SRD 42 · multiple Interposes combine pending hits and preserve the origin
   const parent=a.play.root.skillUses![0]
   const d=participant('Second Guard')
   const skill=parent.id
-  const guard=(target:string)=>({id:skill,useId:crypto.randomUUID(),triggerId:parent.useId,declared:[target],
-    range:'any' as const,options:[],eventTags:['interposing','defend']})
+  const guard=(...declared:string[])=>({id:skill,useId:crypto.randomUUID(),triggerId:parent.useId,declared,
+    range:'any' as const,options:[],eventTags:['interposing','defend'],result:{title:'Resolved',detail:''},
+    combat:{...parent.combat!,remaining:[],resolved:declared.map(id=>({
+      id,name:id,summary:'Defend',opposing:0,support:0,fdos:0,mode:'apply'}))}})
   parent.combat!.remaining.push('second','third')
   parent.combat!.recipientOrder=[b.id,'second','third']
-  c.play.root.skillUses=[{...guard(b.id),declared:[b.id,'second']}]
+  const defense=guard(b.id,'second')
+  c.play.root.skillUses=[defense]
+  defense.combat.resolved[0].fdos=-1
+  assert.deepEqual(interposed(room.actors,parent,a.id).combat!.remaining,[b.id,c.id,'third'])
+  defense.combat.resolved[0].fdos=0
   const first=interposed(room.actors,parent,a.id)
   assert.deepEqual(first.combat!.remaining,[c.id,'third'])
   d.play.root.skillUses=[guard(a.id)]
@@ -1217,6 +1223,10 @@ for(const remove of [false,true])test('Delayed N X · apply before Cumulative ac
    assert.equal(a.id,room.turn)
    for(const r of startTasks(a).rolls)complete(a,r.key,{raw:15,mode:'Ordinary'})
    for(const s of startTasks(a).delayed)complete(a,s.id)
+   for(const recipient of room.actors)for(const event of recipient.play!.root.applications??[])if(event.success===undefined){
+     assert.throws(next,/pending Damage and Recovery/)
+     command({type:'turn-task',action:'application',event:event.id,id:recipient.id,round:room.round,revision:recipient.revision})
+   }
  }
  const cast=(a:typeof fast,raw:number)=>{
   const use={id:a.id,skill:a.sheet.skills[0].id,useId:crypto.randomUUID()}

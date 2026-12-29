@@ -63,6 +63,13 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
     for (const owner of [undefined, ...actor.sheet.skills.filter((s) => s.function === 'Independent')]) {
       const source = actor.id + (owner ? '/' + owner.id : '')
       const name = owner ? actor.name + ' · ' + owner.name : actor.name
+      for(const event of entityPlay(actor.play,owner?.id).applications??[]){
+        const trigger:Trigger={source:'effect/'+event.id,recipients:[source]}
+        if(event.success!==undefined)trigger.outcomes={success:event.success?[source]:[],failure:event.success?[]:[source]}
+        const keys=event.damage?['damage','attack','other','x:'+event.damage.toLowerCase()]:['recover','other']
+        if(!pendingReaction(actors,event.id,all)&&acceptsEvent(skill,self,trigger,undefined,keys))
+          events.push({id:event.id,label:name+' · '+(event.damage?'Recurring '+event.damage:'Regenerate'),trigger})
+      }
       const task=actor.review?.reactionTask
       if(task&&task.round===round&&task.owner===owner?.id){
         const trigger:Trigger={source:task.origin??source,recipients:[source],initial:task.roll?.deg}
@@ -252,6 +259,16 @@ export function declareDelayedInterpose(actors:Positioned[],use:PaidSkillUse,gua
   return {...use,eventTags:[...use.eventTags!,'interposing']}
 }
 
+// SRD 44 · Interpose replaces only the recipients of successful Opposition.
+// A secondary hit cannot make a failed Defend succeed (including a critical at 0).
+export function successfulOpposition(use:PaidSkillUse) {
+  if(!use.result || (use.roll?.choice && use.roll.degrees<0))return []
+  return (use.combat?.resolved??[]).flatMap(row=>{
+    const opposition=row.effects?.find(e=>e.keys.some(k=>k==='defend'||k==='oppose'))
+    return row.mode==='apply' && !opposition?.failed && (row.link??row.fdos)>=0 ? [row.id] : []
+  })
+}
+
 export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {
   if(!parent.useId||parent.result||(!parent.combat&&!parent.removal))return parent
   for(const {use,source:guard,label} of receipts(actors)){
@@ -260,7 +277,7 @@ export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string
        use.combat?.delay||use.removal?.delay||parent.redirects?.some(r=>r.reaction===reaction))continue
     if(!actors.some(a=>a.id===guard.split('/')[0]&&availableTarget(a,guard.split('/')[1])))continue
     if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))continue
-    const {from,replace}=redirectTargets(source,redirectable(parent),use.declared??[],guard)
+    const {from,replace}=redirectTargets(source,redirectable(parent),successfulOpposition(use),guard)
     if(!from.length)continue
     const unique=(keys:string[])=>[...new Set(keys.map(replace))]
     const {combat,removal}=parent

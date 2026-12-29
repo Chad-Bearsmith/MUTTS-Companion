@@ -1,4 +1,4 @@
-import {linkKind,reactionFinal,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
+import {linkKind,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import {Destinations,ZoneChange} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
@@ -125,22 +125,22 @@ export function ResolveAttack({
           </div>}
           {kind && entered && (!!results.length || use.movement) && <div className="zo-line">
             <strong>{kind === 'support' ? 'Support' : 'Opposition'}</strong>
-            <b>{reactionFinal(input.fdos,paid.roll)} FDoS</b>
+            <b>{preview?.link} FDoS</b>
           </div>}
           {kind&&!results.length&&!use.movement&&<div className="zo-line">
-            <b>{adjusted(key)} FDoS</b>
+            <b>{preview?.link} FDoS</b>
             <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind==='support'?'Support':'Opposition'}</button>
           </div>}
           {use.movement&&preview&&<div className="fdos-outcome zo-content">
-            <div className="zo-line"><strong>{preview.allowance} Final DoS</strong><small>Up to {Math.ceil(preview.allowance/25)} {Math.ceil(preview.allowance/25)===1?'Zone':'Zones'}</small></div>
-            {preview.from ? <>
+            <div className="zo-line"><strong>{preview.final?.failed && 'Failed · '}{preview.final?.fdos} Final DoS</strong><small>Up to {Math.ceil(preview.allowance/25)} {Math.ceil(preview.allowance/25)===1?'Zone':'Zones'}</small></div>
+            {preview.allowance>0 && (preview.from ? <>
               <Destinations from={preview.from} to={moving?.to??preview.from}
                 legal={n=>n===preview.from||preview.destinations.some(d=>d.to===n)}
                 choose={to=>setMoves({...moves,[key]:to})}/>
               <ZoneChange from={preview.from} areas={areas} plan={moving??{end:preview.from,prevented:0}}/>
-            </>:<small>Position unknown · Resolve movement at the table.</small>}
+            </>:<small>Position unknown · Resolve movement at the table.</small>)}
             {!results.length&&<div className="zo-confirm">
-              <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Confirm Movement</button>
+              <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>{preview.final?.failed?'Confirm Failure':preview.allowance?'Confirm Movement':'Confirm Success'}</button>
               {onCancel&&<button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Close</button>}
             </div>}
           </div>}

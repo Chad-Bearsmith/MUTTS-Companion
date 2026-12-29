@@ -3,7 +3,7 @@ import {outstanding,rollExpired} from './roll-status.js'
 import {assignee} from './turns.js'
 import {postPrompt,promptData} from './prompt-message.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
-import {matchingFlawEvents,describeFlawEvent,liveFlaw,confirmFlaw} from './flaw-events.js'
+import {recurringFlaws,matchingFlawEvents,describeFlawEvent,liveFlaw,confirmFlaw} from './flaw-events.js'
 import {effectIndex,flawCardEntries} from './flaw-triggers.js'
 import {applicationHistory} from './resolution.js'
 import {resolutionRecipients} from './recipient-request.js'
@@ -142,12 +142,19 @@ function renderCard(message,element){
           if(confirming.has(identity))return
           confirming.add(identity)
           try{
-            const origin=globalThis.game.messages.get(payload.origin)
-            const roll=origin?.getFlag('mutts','rollCard')??origin?.getFlag('mutts','summon')
-            if(!origin?.isContentVisible || !roll)throw new Error('The originating roll is unavailable.')
-            const {rows}=await occurrences(origin,roll,doc)
-            if(!rows.some(r=>r.doc.uuid===doc.uuid && r.key===entry.key && describeFlawEvent(r).signature===entry.signature))
-              throw new Error('This Flaw event is no longer available.')
+            if(payload.recurring){
+              const receipt=receiptInfo(doc,payload.recurring)
+              const entries=await recurringFlaws(doc,payload.recurring,receipt)
+              if(receipt?.transaction!==payload.transaction||!entries.some(e=>e.key===entry.key&&e.signature===entry.signature))
+                throw new Error('The Damage receipt changed. Review this event.')
+            }else{
+              const origin=globalThis.game.messages.get(payload.origin)
+              const roll=origin?.getFlag('mutts','rollCard')??origin?.getFlag('mutts','summon')
+              if(!origin?.isContentVisible || !roll)throw new Error('The originating roll is unavailable.')
+              const {rows}=await occurrences(origin,roll,doc)
+              if(!rows.some(r=>r.doc.uuid===doc.uuid && r.key===entry.key && describeFlawEvent(r).signature===entry.signature))
+                throw new Error('This Flaw event is no longer available.')
+            }
             await confirmFlaw(doc,option,entry,()=>doc.isOwner && promptData(message,kind)?.entries.some(r=>r.key===entry.key && r.signature===entry.signature) && liveFlaw(doc,entry)?.source.baseline===before)
           }finally{confirming.delete(identity);refresh()}
         }))

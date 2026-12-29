@@ -11,7 +11,7 @@ import { RemovalChoices } from './RemovalChoices'
 import { failDeferred, type Recipient } from '../library/fdos'
 import { removalTarget, releaseRemoval, type Picks } from '../library/removal-declaration'
 import { conditionGroups } from '../library/condition-groups'
-import { reduceSources, removalReceipt } from '../library/removal'
+import { reduceSources, removalFinal, removalReceipt } from '../library/removal'
 import type { EnvironmentalZone } from '../library/environment'
 import { replaceUse } from '../library/skill-use'
 import type { ChangePlay, CombatPlayChange } from '../storage/characters'
@@ -157,7 +157,7 @@ export function RemoveEffect({
       person = people.find((r) => r.key === target?.key)
     const { groups = [], effects = [], protectedIds = new Set<string>() } = current ?? {}
     const group = groups.find((g) => g.key === source) ?? (locked ? undefined : groups[0])
-    const fdos = Number(dos),
+    const fdos = locked && group ? removalFinal(use,effects,group.key,self===key,Number(dos)) : Number(dos),
       valid = !!group && dos.trim() !== '' && Number.isSafeInteger(fdos)
     const amount = Math.ceil(Math.max(0, fdos) / 5)
     const after =
@@ -188,7 +188,7 @@ export function RemoveEffect({
             skill: use.id, useId:use.useId,
             target: target?.key ?? '',
             group: group?.key ?? '',
-            fdos: valid ? fdos : 0,
+            fdos: Number(dos),
             table:false,
           })
           setDos('')
@@ -262,14 +262,14 @@ export function RemoveEffect({
           return (
             <section key={t} className={multi?'recipient-section'+(open?' active':''):undefined}>
               {multi&&<button type="button" className="recipient-head" aria-expanded={open} disabled={busy} onClick={()=>expand(open?'':t)}>
-                <strong>{label}</strong><span>{adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))} FDoS</span>
+                <strong>{label}</strong><span>{rows.length} {rows.length===1?'Selection':'Selections'}</span>
               </button>}
               {open&&<div className={multi?'recipient-form':undefined}>
               <ReactionBreakdown {...linked}/>
               {manual&&<RecipientAdjustments ids={ids} candidates={options} drafts={drafts} setDrafts={setDrafts} only={multi?t:undefined}/>}
               {rows.map((r) => {
                 const id = JSON.stringify([t, r.group])
-                const value = adjustedDos(drafts.base??'',drafts,t,true,reactionTotals(links,t))
+                const value = adjustedDos(drafts.base??'',drafts,t,false,reactionTotals(links,t))
                 const result = proposal(t, r.group, value, true)
                 const fail = result.valid && (result.fdos < 0 || drafts.critical==='failure')
                 return (
@@ -285,7 +285,7 @@ export function RemoveEffect({
                       </strong>
                     </div>
                     <div>
-                      <span>Final DoS {value || '—'}</span>
+                      <span>Final DoS {result.valid ? result.fdos : '—'}</span>
                       <button
                         className="primary-button"
                         disabled={!result.valid || busy}

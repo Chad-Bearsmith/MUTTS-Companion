@@ -1,13 +1,13 @@
 import type { Character } from '@mutts/core/domain/character'
 import { emptySheet } from '@mutts/core/domain/sheet'
 import { formerResults, handOffDelays, formerDelays, dueFormer, formerRecipients, releaseFormer, currentFormer, type FormerChoices, type FormerDelay, type FormerSkill } from './departed-delays.ts'
-import {useFlaws} from '../library/flaw-events.ts'
+import {settleRollFlaws,useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {reactionLinks,pendingReaction} from './targets.ts'
 import {responses,requireResponses} from './responses.ts'
-import {side,move,summon,preview,position} from './movement.ts'
+import {child,side,move,summon,preview,position} from './movement.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { linked } from '@mutts/core/library/skill-payment'
@@ -20,7 +20,7 @@ import { deployment, checkPlacement, resetDeploymentAP, type Placement } from '.
 import { conditionCatalogKey, coreReference } from '../library/core.ts'
 import { conditionGroups } from '../library/condition-groups.ts'
 import { availableTarget } from '../library/combat-targets.ts'
-import { applyScheduled, damageLimit, turnDamage } from '../library/fdos.ts'
+import { applyScheduled, damageLimit, periodicResult } from '../library/fdos.ts'
 import { reduceSources } from '../library/removal.ts'
 import { apGain, evaluateRoll, recordRoll, type RollEntry } from '../library/rolls.ts'
 import { applyPlayChange } from '../storage/characters.ts'
@@ -52,6 +52,7 @@ export type Review = {
   automatic?: string[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
+  | { action:'application';event:string }
   | { action:'finish-step' }
   | { action:'adjudicate'; event:string; success:boolean }
   | { action: 'reaction-pass';key:string;others?:string[] }
@@ -358,6 +359,20 @@ export function changedEvent(a: OrderActor) {
   }
 }
 
+export function applications(a:OrderActor){
+  if(!a.play||!a.sheet)return []
+  const states=[{id:undefined,state:a.play.root},...a.play.independent]
+  return states.flatMap(({id,state})=>(state.applications??[]).map(event=>({
+    event,state,owner:id?child(a,id):undefined,key:a.id+(id?'/'+id:'')
+  })))
+}
+export function applicationPreview(actors:OrderActor[],a:OrderActor,row:ReturnType<typeof applications>[number]){
+  const {event,state,owner,key}=row
+  const links=reactionLinks(actors,{useId:event.id},'effect/'+event.id)
+  const totals=reactionTotals(links,key)
+  return periodicResult(state,event,{sheet:a,owner,key,name:a.name},totals.support-totals.opposing)
+}
+
 export function complete(room: Order, cmd: TaskCommand) {
   const a = room.actors.find((b) => b.id === cmd.id)
   const current = room.actors.find((b) => b.id === room.turn)
@@ -387,6 +402,16 @@ export function complete(room: Order, cmd: TaskCommand) {
   }
   if (!current || !a?.sheet || !a.play || a.revision !== cmd.revision || cmd.round !== room.round)
     throw new Error('Review the current turn.')
+  if(cmd.action==='application'){
+    const row=applications(a).find(r=>r.event.id===cmd.event && r.event.success===undefined)
+    if(!row || pendingReaction(room.actors,cmd.event))throw new Error('Review the pending application.')
+    requireResponses(room.actors,room.round,cmd.event,room.zones)
+    const result=applicationPreview(room.actors,a,row)
+    save(a,p=>editEntity(p,row.owner?.id,()=>({...result.state,
+      applications:row.state.applications!.map(e=>e.id===cmd.event?{...e,success:!result.failed}:e)})))
+    if(a.play.root.defeated)releaseControl(room,a)
+    return
+  }
   if (cmd.action === 'pass') {
     if (room.round !== 1 || !current.review?.closing || !skillsFor(a).some((s) => s.key === cmd.key && s.available))
       throw new Error('This Skill is no longer pending.')
@@ -429,7 +454,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     const changed=changedEvent(a)
     if(cmd.action==='adjudicate'){
       if(!changed||cmd.event!==pending.id||typeof cmd.success!=='boolean')throw new Error('Review the current event.')
-      return save(a,p=>p,{...a.review,done:[...(a.review?.done??[]),pending.key],
+      return save(a,p=>editEntity(p,pending.owner,s=>settleRollFlaws(s,pending.id,cmd.success?'success':'failure')),{...a.review,done:[...(a.review?.done??[]),pending.key],
         reactionTask:{...pending,success:cmd.success,adjudicated:true}})
     }
     if(changed)throw new Error(changed+' Awaiting GM Choice.')
@@ -558,13 +583,13 @@ export function complete(room: Order, cmd: TaskCommand) {
     const keys=r?[r.stat.toLowerCase(),'other']:g?.kind==='regenerate'?['recover','other']:
       ['damage','attack','other','x:'+(g?.entries[0].variable??'').toLowerCase()]
     // The turn's Damage, never the projection of the Environmental Bane, is the event.
-    const id=a.id+'/turn/'+a.revision
+    const id=crypto.randomUUID()
     if(openWindow({id,key:cmd.key,round:room.round,owner,keys,label:r?.stat??g!.label,
       origin:g?'effect/'+id:undefined,magnitude:g?.magnitude,
       entry:cmd.entry,roll:rolled&&{deg:rolled.deg,crit:rolled.crit,ok:rolled.ok}})){
       if(rolled&&r){
         const bad=rolled.crit&&!rolled.ok
-        save(a,p=>recordRoll(p,a.sheet!,rolled,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined).play)
+        save(a,p=>recordRoll(p,a.sheet!,rolled,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined,id).play)
       }
       return
     }
@@ -572,26 +597,21 @@ export function complete(room: Order, cmd: TaskCommand) {
   const totals=reactionTotals(reactionLinks(room.actors,{useId:pending?.id},pending?.origin??self),self)
   const adjusted=(pending?.roll?.deg??pending?.magnitude??0)+totals.support-totals.opposing
   const amount=pending?.roll?.crit?(pending.roll.ok?Math.max(0,adjusted):Math.min(0,adjusted)):adjusted
-  const success=amount>=0&&!(pending?.roll?.crit&&!pending.roll.ok)
+  const periodic=g&&periodicResult(entityPlay(a.play,owner),{
+    magnitude:pending?.magnitude??g.magnitude,damage:g.kind==='regenerate'?undefined:g.entries[0].variable||'Recurring'
+  },{sheet:a,name:a.name,key:self,owner:g.owner},totals.support-totals.opposing)
+  const success=periodic?!periodic.failed:amount>=0&&!(pending?.roll?.crit&&!pending.roll.ok)
   const done = [...(a.review?.done ?? []), cmd.key]
   save(
     a,
     (p) => {
-      if (g)
-        return editEntity(p, g.owner?.id, (s) =>
-          turnDamage(
-            s,
-            g.kind === 'regenerate',
-            g.entries[0].variable,
-            pending?amount:g.magnitude,
-            damageLimit({ sheet: a, name: a.name, key: a.id, owner: g.owner }, s),
-          ),
-        )
+      if(periodic)return editEntity(p,owner,()=>periodic.state)
       const roll=pending?.roll?{...pending.roll,ok:success,deg:amount}:rolled
       if(!r||!roll||(!pending&&!rolled?.valid))throw new Error('Review the current roll.')
       const bad=roll.crit&&!roll.ok
       const paid=pending?p:recordRoll(p,a.sheet!,rolled!,r.stat,r.owner,!r.recovery&&bad?'Disadvantage':undefined).play
-      return editEntity(paid, r.owner?.id, (s) => {
+      return editEntity(paid, r.owner?.id, (initial) => {
+        const s=pending?settleRollFlaws(initial,pending.id,success?'success':'failure'):initial
         if (!r.recovery) return { ...s, ap: (s.ap ?? 0) + apGain(roll) }
         const damage = roll.crit && roll.ok ? Math.max(0, s.damage - roll.deg) : s.damage
         const limit = damageLimit({ sheet: a, name: a.name, key: a.id, owner: r.owner }, s)
@@ -603,7 +623,7 @@ export function complete(room: Order, cmd: TaskCommand) {
         }
       })
     },
-    { ...a.review, done, ...((pending||occurrence)&&{reactionTask:pending?{...pending,success}:{...occurrence!,success:rolled?.ok??true}}) },
+    { ...a.review, done, ...((pending||occurrence)&&{reactionTask:pending?{...pending,success}:{...occurrence!,success:rolled?.ok??success}}) },
   )
   if (r?.recovery && entityPlay(a.play,r.owner?.id).recoveryLocked)
     transferDelays(room,a,formerDelays(room,a,stamina(a),r.owner?.id))

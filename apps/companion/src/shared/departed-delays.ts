@@ -7,6 +7,7 @@ import { position, side } from './movement.ts'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { linkKind, reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
 import { outputKeys, outputName, previewUse, failDeferred, releaseDelayed } from '../library/fdos.ts'
+import {removalFinal} from '../library/removal.ts'
 import { removalTarget, releaseRemoval, type Picks } from '../library/removal-declaration.ts'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { eligibility, interposed, reactionLinks, receipts } from './targets.ts'
@@ -117,25 +118,27 @@ export function formerResults(room: Order, item: FormerSkill) {
       if (link)
         effects.push({
           key: 'link',
-          link: final,
+          link: preview.link,
           label: link === 'support' ? 'Support' : 'Opposition',
           keys: use.eventTags!.filter((k) => ['defend', 'oppose', 'support'].includes(k)),
-          final,
-          success,
+          final:preview.link,
+          success:preview.link>=0 && !(roll?.choice && roll.degrees<0),
         })
     }
     // Interpose can change the recipient but never the declared group.
     if (use.removal?.targets.includes(id)) {
-      const groups = removalTarget(id, use.removal, room.actors, room.zones ?? [])?.groups ?? []
+      const target = removalTarget(id,use.removal,room.actors,room.zones??[])
+      const groups = target?.groups??[]
       const picks = use.removal.pending?.filter((p) => p.target === id)
       for (const pick of picks ?? [undefined]) {
+        const removal=pick&&target?removalFinal(use,target.effects,pick.group,id===source,fdos):final
         const missing = pick ? !groups.some((g) => g.key === pick.group) : !groups.length
         effects.push({
           key: 'remove/' + (pick?.group ?? ''),
           label: pick ? 'Remove ' + pick.name : use.removal.label,
           keys: (use.eventTags ?? []).filter((k) => k.startsWith('remove')),
-          final,
-          success: success && !missing,
+          final:removal,
+          success: removal>=0 && !(roll?.choice && roll.degrees<0) && !missing,
           missing,
         })
       }

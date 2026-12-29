@@ -7,7 +7,7 @@ import { isCharacterArt, isId } from '@mutts/core/domain/sheet-validation'
 import { coreReference, resolveCorePlay } from '../library/core.ts'
 import { environmentalEffect, zonePlay, type EnvironmentalZone } from '../library/environment.ts'
 import { conditionGroups } from '../library/condition-groups.ts'
-import { reduceSources, removableGroups, removalReceipt } from '../library/removal.ts'
+import { reduceSources, removalFinal, removableGroups, removalReceipt } from '../library/removal.ts'
 import { replaceUse } from '../library/skill-use.ts'
 import type { Room, Participant } from './model.ts'
 
@@ -80,6 +80,7 @@ export function resolveRemoval(
     throw new Error('Review the pending Remove use.')
   if(cmd.table && rule.targets.length || rule.delay || (!cmd.table && rule.pending && !rule.pending.some(s=>s.target===cmd.target && s.group===cmd.group)))
     throw new Error('Choose an unresolved declaration.')
+  let fdos=cmd.fdos
   let line = 'Handled at Table'
   if (!cmd.table) {
     if (rule.targets.length && !rule.targets.includes(cmd.target))
@@ -99,15 +100,16 @@ export function resolveRemoval(
     const protectedIds = dest ? permanentSources(dest.sheet!, coreReference, independent) : new Set<string>()
     const group = removableGroups(effects, rule, protectedIds).find((g) => g.key === cmd.group)
     if (!group) throw new Error('Select a matching reducible source.')
-    const amount = Math.ceil(Math.max(0, cmd.fdos) / 5)
+    if(rule.pending)fdos=removalFinal(use,effects,group.key,self===cmd.target,cmd.fdos)
+    const amount = Math.ceil(Math.max(0, fdos) / 5)
     const next = reduceSources(effects, group.key, amount, protectedIds)
     const after = conditionGroups(next).find((g) => g.key === group.key)?.magnitude ?? 0
     line =
       (zone?.name ?? dest!.name + (independent ? ' · ' + independent.name : '')) +
       ' · ' +
-      group.name + ' · Final DoS ' + cmd.fdos +
+      group.name + ' · Final DoS ' + fdos +
       ' · ' +
-      (cmd.fdos < 0 || (use.roll?.choice && use.roll.degrees<0) ? 'Failed · ' : '') +
+      (fdos < 0 || (use.roll?.choice && use.roll.degrees<0) ? 'Failed · ' : '') +
       group.magnitude +
       ' → ' +
       after
@@ -123,7 +125,7 @@ export function resolveRemoval(
         })),
       )
   }
-  const next = removalReceipt(use, cmd.target, cmd.table, line, cmd.group, cmd.fdos)
+  const next = removalReceipt(use, cmd.target, cmd.table, line, cmd.group, fdos)
   update(actor, (p) => editEntity(p, cmd.owner, (s) => replaceUse(s, next)))
 }
 export function projectedActor(actor: Participant, zones: EnvironmentalZone[]): Participant {

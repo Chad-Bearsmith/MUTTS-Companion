@@ -320,7 +320,14 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 
 ### Deferred Interpose and missing targets · Companion 214 and Foundry 0.15.240
 
-- A delayed Reaction that chooses targets on release offers Interpose when it has an Opposition Tag and can still replace a pending recipient. Opposing the initiator redirects all pending targets. Preserve earlier selections and completed effects.
+- A delayed Reaction that chooses targets on release offers Interpose when it has an Opposition Tag and can still replace a pending recipient. Successfully opposing the initiator redirects all pending targets. Preserve earlier selections and completed effects.
 - In local and hosted Companion combat, removing the combatant holding another responder's completed record transfers it to a surviving combatant. The adjustment stays with the pending Skill without reopening the Reaction.
 - In Foundry, use **Edit Targets → GM Correction → Fail Remaining Selections** when an Environmental Zone disappears, even before the first Remove selection resolves.
 - The private editor saves a correction queued while the server was rejecting an earlier invalid draft. A conflict with another revision still requires review.
+
+### Effect resolution · Companion 215 and Foundry 0.15.242
+
+- Interpose preserves the original recipients until Opposition resolves. Successful Opposition redirects the affected pending targets, including all pending targets when opposing the initiator. Keep the original selections. A successful Resuscitate at zero can clear Defeated below the threshold without healing Damage.
+- In Companion, each Remove selection uses its own adjustments. Hidden affects Opposition and Support. Compel retains its original Tag for modifiers. Failed Move shows the signed result and offers no destinations.
+- Resolve Recurring Damage and Regenerate Recovery separately on application and at the start of a turn. Companion keeps pending applications through a reload and waits for Reactions before confirmation. Failed effects leave Damage unchanged. A successful zero Damage event can still trigger a Flaw.
+- Wait for the final Stamina or Health outcome before offering success or failure Flaws.

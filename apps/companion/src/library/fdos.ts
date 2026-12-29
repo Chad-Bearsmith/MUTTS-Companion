@@ -25,7 +25,7 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { conditionCatalogKey, coreReference, resolveCorePlay } from './core.ts'
 import { replaceUse, skillEffectOptions } from './skill-use.ts'
 import { emptyPlay, editEntity, entityPlay } from '@mutts/core/domain/play'
-import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
+import type { ApplicationEvent, CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
 import type { IndependentSkill, Skill } from '@mutts/core/domain/sheet'
 import { conditionTargetKind, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
@@ -68,7 +68,7 @@ export function damageTags(skill: Skill) {
     return []
   return orderedTags(skill.tags.filter((t) => t.category === 'Damage'), ['Damage'])
 }
-function adjustment(source: Effect, effect: Output, self: boolean) {
+function adjustment(source: Effect, effect: Output, self: boolean, declared?:string[]) {
   const id = conditionId(source, conditionCatalogKey)
   const kind = effect.kind
   if (id === 'condition.boon.hidden' && !self) return -1
@@ -89,7 +89,7 @@ function adjustment(source: Effect, effect: Output, self: boolean) {
     return -1
   if (
     !source.variable ||
-    ![outputName(effect), effect.name].some((n) =>
+    ![outputName(effect), effect.name, ...declared??[]].some((n) =>
       [norm(n), norm(n) + ' ' + kind.toLowerCase()].includes(norm(source.variable)),
     )
   )
@@ -126,9 +126,9 @@ export function damageLimit(target: Recipient, state: EntityPlay) {
   )
   return effectiveThresholds(state, health, undefined, owner ? undefined : sheet).defeat
 }
-function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean, roll?:PaidSkillUse['roll']) {
+function calculate(locked: boolean, effect: Output, input: number, state: EntityPlay, self: boolean, roll?:PaidSkillUse['roll'], declared?:string[]) {
   const modifiers = lines(state.effects, (s) => {
-    const sign = adjustment(s, effect, self)
+    const sign = adjustment(s, effect, self,declared)
     return sign < 0 && locked ? 0 : sign
   })
   const adjusted = modifiers.reduce((v, m) => v + m.value, input)
@@ -264,7 +264,7 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
   ]
   const results = outputs.map((effect) =>
     bindEffect(
-      calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key,use.roll),
+      calculate(combat.unreducable, effect, input.fdos, state, self === recipient.key,use.roll,combat.modifiers?.find(m=>m.id===effect.id)?.names),
       recipient,
       input.bindings,
     ),
@@ -277,7 +277,10 @@ export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string
     if(to===from)return []
     try{return [{to,...preview(recipient.sheet,recipient.owner?.id,to,allowance)}]}catch{return []}
   }):[]
-  return { from,allowance,final,destinations,state, cap: damageLimit(recipient, state), results }
+  const hidden=self===recipient.key || combat.unreducable ? 0 :
+    lines(state.effects,e=>conditionId(e,conditionCatalogKey)==='condition.boon.hidden'?-1:0).reduce((v,l)=>v+l.value,0)
+  const link=reactionFinal(input.fdos+hidden,use.roll)
+  return { from,allowance,final,destinations,state,link, cap: damageLimit(recipient, state), results }
 }
 
 // Old receipts may have a paid roll and a recipient but no saved output.
@@ -313,11 +316,10 @@ export function resolveUse(
   if (mode === 'apply') {
     if (!recipient || !Number.isSafeInteger(input.fdos)) throw new Error('Choose a target and enter whole FDoS.')
     if(!availableTarget(recipient.sheet,recipient.owner?.id))throw new Error('This target left the encounter.')
-    const { results, state, cap,from,allowance,final,destinations } = previewUse(use, recipient, self, input)
+    const { results, state, cap,from,allowance,final,destinations,link } = previewUse(use, recipient, self, input)
     if (results.some((r) => r.needed || !Number.isSafeInteger(r.row.fdos) || !Number.isSafeInteger(r.row.value)))
       throw new Error('Check the FDoS and effect selections.')
     const rows = results.map((r) => r.row)
-    const link = reactionFinal(input.fdos,use.roll)
     primaryFinal=rows[0]?.fdos??final?.fdos??link
     const effects=rows.map(row=>({keys:outputKeys(combat,row.effect,use.eventTags),failed:row.failed}))
     if(final)effects.push({keys:['move'],failed:final.failed})
@@ -359,7 +361,7 @@ export function resolveUse(
     const to=input.destination
     const moving=destinations.find(d=>d.to===to)
     if(to!==undefined&&(!moving||from!==input.from))throw new Error('Review the movement destination.')
-    if(combat.movement)summary=[summary,moving?'Zone '+from+' → '+moving.end+' · Immobile −'+moving.prevented:'No movement'].filter(Boolean).join(', ')
+    if(final)summary=[summary,final.failed?'Move failed ('+final.fdos+' FDoS)':moving?'Zone '+from+' → '+moving.end+' · Immobile −'+moving.prevented:'No movement'].filter(Boolean).join(', ')
     destination=moving?.end
     // Check the incoming Flaw at resolution, even when Magnitude is due later.
     const incoming=rows.filter(r=>!r.failed && r.effect.kind!=='Recover')
@@ -369,7 +371,8 @@ export function resolveUse(
         for (const {effect} of incoming) {
           if (effect.kind!=='Recover') state=incomingFlaws(recipient.sheet.sheet!,state,recipient.owner?.id,effect)
         }
-        return applyOutcomes(state, immediate, cap,combat.cumulative)
+        const next=applyOutcomes(state, immediate, cap,combat.cumulative)
+        return immediate.reduce((s,row)=>application(s,row.effect,row.value,recipient,(round??0)>1),next)
       })
     }
   } else if (mode !== 'miss' && mode !== 'table') throw new Error('Choose a resolution.')
@@ -440,12 +443,26 @@ export function prepareCombatUse(
   return { skill: declaredSkill(skill, selected?.id), combat }
 }
 
-export function applyScheduled(state:EntityPlay,effect:Effect,cumulative=false){
- return applyOutcomes(state,[{effect,value:effect.current,failed:false}],null,cumulative?[effect.id]:[])
+// Recurring X and Regenerate use the incoming Magnitude once, then the
+// active group total on later turns. A Zone projection is never an application.
+function application(state:EntityPlay,effect:Output,magnitude:number,target?:Recipient,tracked=true):EntityPlay {
+  if(!magnitude||effect.kind==='Damage'||effect.kind==='Recover'||projected(effect))return state
+  const rule=conditionId(effect,conditionCatalogKey)
+  if(rule!=='condition.bane.recurring-x' && rule!=='condition.boon.regenerate')return state
+  const event:ApplicationEvent={id:crypto.randomUUID(),magnitude}
+  if(rule==='condition.bane.recurring-x')event.damage=effect.variable||'Recurring'
+  if(tracked)return {...state,applications:[...state.applications??[],event]}
+  return target?periodicResult(state,event,target).state:state
 }
-export function turnDamage(state:EntityPlay,heal:boolean,tag:string|undefined,amount:number,limit:number|null){
- const effect:Output=heal?{kind:'Recover',name:'Regenerate',id:'heal',resuscitate:false,locked:!!state.recoveryLocked}:{kind:'Damage',id:'damage',name:tag??'Recurring'}
- return applyOutcomes(state,[calculate(false,effect,amount,state,true)],limit)
+export function applyScheduled(state:EntityPlay,effect:Effect,cumulative=false){
+  return application(applyOutcomes(state,[{effect,value:effect.current,failed:false}],null,cumulative?[effect.id]:[]),effect,effect.current)
+}
+export function periodicResult(state:EntityPlay,event:Pick<ApplicationEvent,'magnitude'|'damage'>,target:Recipient,adjustment=0){
+  const effect:Output=event.damage?{kind:'Damage',id:'damage',name:event.damage}:
+    {kind:'Recover',name:'Regenerate',id:'heal',resuscitate:false,locked:!!state.recoveryLocked||!target.owner&&!!target.sheet.play?.enemyDamageLocked}
+  const row=calculate(false,effect,event.magnitude+adjustment,state,true)
+  const next=!row.failed && effect.kind==='Damage'?incomingFlaws(target.sheet.sheet!,state,target.owner?.id,effect):state
+  return {...row,state:applyOutcomes(next,[row],damageLimit(target,state))}
 }
 
 // Delay and Delayed N · release the paid roll without rerolling or paying again.

@@ -1,3 +1,4 @@
+import {effectIndex} from './flaw-triggers.js'
 import {inEncounter,settleDeparted} from './combat-recipients.js'
 import {openCardPrompt} from './card-prompt.js'
 import {groupKey,removalId,removalOptions} from './removal.js'
@@ -565,7 +566,25 @@ export async function offerOccurrence(token, details, label, publish) {
   return id ? globalThis.ChatMessage.create({...data,_id:id},{keepId:true}) : globalThis.ChatMessage.create(data)
 }
 
+// SRD 44 · Oppose/Defend must finish successfully, even on deferred rolls.
+// Zero is a success except when the receipt records a Critical Failure.
+export function interposeTargets(child,roll) {
+  if(pendingRoll(child))return []
+  const targets=new Set()
+  for(const row of Object.values(child.flags.mutts.history??{})){
+    const effect=roll.effects?.[effectIndex(child.id,row.key,roll)]
+    if(row.effectOutcome!=='success'||effect?.action!=='degrees'||!['Defend','Oppose'].includes(effect.tagName??effect.label))continue
+    for(const id of row.selectionIds??[]){
+      const target=roll.linkTargets?.[id]
+      if(target)targets.add(target)
+    }
+  }
+  return [...targets]
+}
+
 async function applyInterpose(child, roll) {
+  const targets=interposeTargets(child,roll)
+  if(!targets.length)return
   const { game } = globalThis
   const parent = game.messages.get(roll.triggerMessage)
   if (
@@ -592,7 +611,6 @@ async function applyInterpose(child, roll) {
   const resolved=id=>Object.values(flags.history??{}).some(h=>h.selectionIds?.includes(id))
   if(resolved(roll.interpose))return
   const changed = {}
-  const targets = Object.values(roll.linkTargets ?? {})
   for (const [id, selected] of Object.entries(flags.selectedRecipients)) {
     if (!selected || (!targets.includes('all') && !targets.includes(id))) continue
     if(id===roll.interpose||resolved(id))continue

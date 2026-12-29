@@ -63,9 +63,14 @@ export function finishFlaws(state:EntityPlay, use:PaidSkillUse, ruling?:'Success
     ...(use.combat?.resolved??[]).flatMap(r=>r.effects?.length ? r.effects.map(e=>e.failed) : r.failure ? [true] : []),
   ])
   const known=outcomes.size===1 && !use.combat?.resolved?.some(r=>r.mode!=='apply')
+  return settleRollFlaws(state,use.useId,ruling ? ruling.toLowerCase() : known ? (outcomes.has(true)?'failure':'success') : 'mixed')
+}
+
+export function settleRollFlaws(state:EntityPlay,id:string,outcome:string):EntityPlay {
+  if(!state.flawEvents?.some(e=>e.waitFor===id))return state
   const flawEvents=state.flawEvents.flatMap(e=>{
-    if(e.waitFor!==use.useId)return [e]
-    if(ruling ? ruling.toLowerCase()!==e.outcome : !known || outcomes.has(true)!==(e.outcome==='failure'))return []
+    if(e.waitFor!==id)return [e]
+    if(outcome!==e.outcome)return []
     const event={...e}
     delete event.waitFor
     delete event.outcome

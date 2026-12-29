@@ -121,6 +121,20 @@ export function storedState(doc, stored) {
 
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
+// SRD · Recover and Resuscitate. A zero success can remove Defeated
+// without a Damage change. Preserve the same recovery locks as positive healing.
+export function rollResuscitates(roll,outcome){
+  return roll?.resuscitate && outcome==='Success · 0'
+}
+export function resuscitateAtZero(doc){
+  requireOwner(doc)
+  const scope=currentScope(doc),{state,limits}=scope
+  if(!state.defeated||limits.defeat==null||state.damage>=limits.defeat||locked(doc,scope))return {}
+  const stored=JSON.parse(doc.system.portable)
+  storedState(doc,stored).defeated=false
+  return {'system.portable':JSON.stringify(stored),...recoveryFlag(doc,state,{...state,defeated:false})}
+}
+
 export async function applyResource(doc, resource, delta, cardId, receiptValue=true, validate, review, damageLabel, resuscitate=false) {
   requireOwner(doc)
   if (!Object.hasOwn(resourceNames, resource) || !Number.isSafeInteger(delta) || !delta) throw new Error('Choose a non-zero whole number.')
@@ -426,7 +440,7 @@ export function staminaAward(message,r,surface='roll'){
     const n=gain()
     await applyResource(actor,'ap',n,key,{degrees:result().n,gain:n},
       ()=>{if(r.apTurn)requireTurn(r.apTurn)},'Final DoS '+result().n)
-    if(r.eventTags&&(message.isAuthor||globalThis.game.user.isGM))await message.update({'flags.mutts.rollCard.outcome':result().ok})
+    if(message.isAuthor||globalThis.game.user.isGM)await message.update({'flags.mutts.rollCard.outcome':result().ok})
     refresh()
   })
   apply.className='primary'
@@ -583,7 +597,12 @@ export function registerCards() {
           else if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
           if(review.outcome && !(effect.action==='move' && review.outcome==='Success · 0')){
             const doc=globalThis.fromUuidSync(uuid)
-            await commitReceipt(doc,key,outcome,()=>{review.validate();return {changes:{},value:outcome,details:review.removed?review.removed.name+' · '+outcome:outcome,review:review.notes}})
+            await commitReceipt(doc,key,outcome,()=>{
+              review.validate()
+              const changes=effect.action==='heal' && rollResuscitates(review.roll,outcome) ? resuscitateAtZero(doc) : {}
+              const details=review.removed?review.removed.name+' · '+outcome:outcome
+              return {changes,value:outcome,details:details+(changes['system.portable']?' · Recovered from Defeat':''),review:review.notes}
+            })
             return
           }
           if(effect?.action==='degrees'){

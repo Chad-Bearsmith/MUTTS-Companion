@@ -227,7 +227,9 @@ test('Interpose retains the original Remove groups and fails only the missing pi
   applyCommand(room,'gm',{...pay,useId})
   const reaction=crypto.randomUUID()
   guard.play.root.skillUses=[{id:crypto.randomUUID(),useId:reaction,triggerId:useId,eventTags:['interposing','oppose'],
-    declared:[actor.id],options:[],range:'any'}]
+    declared:[actor.id],options:[],range:'any',result:{title:'Resolved',detail:''},
+    combat:{remaining:[],total:30,tags:[],unreducable:false,history:[],
+      resolved:[{id:actor.id,name:actor.name,summary:'Oppose',opposing:0,support:0,fdos:1,mode:'apply'}]}}]
   const actors=[actor,guard]
   const next=settleUnavailable(actor.play,actors,[],actor.id)
   const redirected=next.root.skillUses![0]

@@ -727,6 +727,9 @@ for (const initiator of [false, true])
     stale.actors[0].play!.root.skillUses![0].result = { title: 'Resolved', detail: '' }
     assert.throws(() => applyCommand(stale,'gm',request), /Interpose/)
     applyCommand(room,'gm',request)
+    assert.deepEqual(interposed(room.actors,use(),a.id).combat!.remaining,[b.id,other.id])
+    applyCommand(room,'gm',{type:'combat-resolve',id:guard.id,skill:watcher.id,useId,
+      input:{target:request.targets[0],mode:'apply',fdos:paid.roll!.degrees,bindings:{}}})
     const parent = interposed(room.actors,use(),a.id)
     assert.deepEqual(parent.combat!.remaining,initiator ? [guard.id] : [guard.id,other.id])
     assert.equal(parent.options[0].variable,'Stay')

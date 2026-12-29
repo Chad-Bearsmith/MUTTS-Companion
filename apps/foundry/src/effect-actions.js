@@ -1,3 +1,5 @@
+import {effectReview,recurringFlaws} from './flaw-events.js'
+import {postPrompt} from './prompt-message.js'
 import {inEncounter} from './combat-recipients.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {offerOccurrence,requireResponses,reactionControls} from './responses.js'
@@ -7,7 +9,7 @@ import {stableId} from './card-history.js'
 import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { permanentSources } from '@mutts/core/library/automatic-play'
-import { recoveryFlag } from './turns.js'
+import { assignee, recoveryFlag } from './turns.js'
 import { currentScope, storedState, enforceThreshold, withDamage, applyCondition } from './play.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
 import { groupsOf } from './effect-panel.js'
@@ -81,7 +83,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored),operations=[]
   const protectedIds=permanentSources(record.sheet,reference,doc.documentName==='Item'?readItem(doc).entry:undefined)
   const changes={}
-  let details,breakdown,changedEffects=false
+  let details,breakdown,receiptReview,changedEffects=false
   function reduce(predicate,n){
     for(const e of state.effects.filter(e=>!e.environment && predicate(e)&&isEffectActive(e)&&!frozen(e,state.effects))){
       if(protectedIds.has(e.id) && !(['fortune','fortune-cancel'].includes(task.kind) && e.kind==='Boon'))continue
@@ -109,13 +111,15 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
       const lines=recipientAdjustments(groups,incoming,{own:true})
       const result=finalDegrees(base,opposing,adjustment+lines.reduce((total,line)=>total+line.amount,0),null,false)
       if(!result||opposing<0)return null
-      if(result.degrees<=0)return {changes:{},details:(result.degrees<0?'Failed':'Success · 0')+' · Final DoS '+result.degrees,breakdown:{base,lines,degrees:result.degrees,before:state.damage,after:state.damage}}
+      const review=!heal && result.degrees>=0 ? ()=>effectReview(doc,incoming,undefined,'Final DoS '+result.degrees) : undefined
+      if(result.degrees<=0)return {changes:{},review,details:(result.degrees<0?'Failed':'Success · 0')+' · Final DoS '+result.degrees,breakdown:{base,lines,degrees:result.degrees,before:state.damage,after:state.damage}}
       const amount=result.amount
       const next=withDamage(doc,Math.max(0,state.damage+(heal?-amount:amount)))
       if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(next.damage))throw new Error('Damage out of range.')
       Object.assign(changes,enemyLock(doc,state,next))
       Object.assign(target,{damage:next.damage,ap:next.ap,defeated:next.defeated})
       breakdown={base,lines,degrees:result.degrees,before:state.damage,after:next.damage}
+      receiptReview=review
       details=[base+' DoS','Opposing '+opposing,'Adjustment '+adjustment,...lines.map(l=>l.name+' '+l.amount),'Final DoS '+result.degrees,'Damage Value '+state.damage+' → '+next.damage].join(' · ')
       break
     }
@@ -205,7 +209,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
   }
   Object.assign(changes,recoveryFlag(doc,state,target))
   changes['system.portable']=JSON.stringify(stored)
-  return {changes,operations,details,breakdown}
+  return {changes,operations,details,breakdown,review:receiptReview}
 }
 
 export async function settleCancelledFortune(message){
@@ -328,6 +332,14 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       }
       return now
     },doc.uuid,true)
+    if(task.kind==='recurring-x'){
+      const receipt=receiptInfo(doc,key)
+      const entries=await recurringFlaws(doc,key,receipt)
+      if(entries.length){
+        const id=await stableId(doc.uuid+'/recurring-flaws/'+key)
+        await postPrompt(doc,id,'flawEvents',{recurring:key,transaction:receipt.transaction,entries},assignee(doc.actor??doc)?.id??globalThis.game.user.id)
+      }
+    }
     await enforceThreshold(doc)
     drafts.delete(identity)
     render();after()

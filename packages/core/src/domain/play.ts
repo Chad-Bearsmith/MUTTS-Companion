@@ -138,7 +138,10 @@ export interface FlawEvent {
   outcome?: 'success' | 'failure'
 }
 
+// Combat-only receipt for the separate Damage/Recovery event on application.
+export type ApplicationEvent = {id:string; magnitude:number; damage?:string; success?:boolean}
 export interface EntityPlay {
+  applications?: ApplicationEvent[]
   flawEvents?: FlawEvent[]
   nextMode?: 'Advantage' | 'Disadvantage'
   recoveryLocked?: true
@@ -219,6 +222,7 @@ export function conditionResets(effect: Effect, session: boolean) {
 export function endScene(state: EntityPlay, hasReset: boolean, session = false, frozen?: ReadonlySet<string>): EntityPlay {
   const cleaned = { ...state }
   delete cleaned.stuntedFreeUses
+  delete cleaned.applications
   delete cleaned.skillUses
   delete cleaned.flawEvents
   delete cleaned.recoveryLocked

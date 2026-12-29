@@ -5,7 +5,7 @@ import { SheetIcon } from './SheetIcon'
 import { SharedCombat } from '../shared/context'
 import { reactionMode, responses } from '../shared/responses'
 import { receipts, pendingReaction } from '../shared/targets'
-import { skillsFor, type TaskCommand, type SkillRow } from '../shared/turn-review'
+import { applications, applicationPreview, skillsFor, type TaskCommand, type SkillRow } from '../shared/turn-review'
 import type { EnvironmentalZone } from '../library/environment'
 import type { OrderActor } from '../shared/model'
 import type { Edit } from './TurnReview'
@@ -64,6 +64,32 @@ export function Reactions({actors,round,edit,send,zones}:{
   if(selected)return renderRoll(actors.find(a=>a.id===selected.actor.id)!,selected.row,keyOf(selected),undefined,selected)
   if(!first||!options.length){
     if(!eligible.length&&pending&&controls(pending.actor))return renderRoll(pending.actor,pending.row,pending.id,pending.id)
+    if(!pending&&!eligible.length){
+      const next=actors.flatMap(actor=>applications(actor).filter(row=>row.event.success===undefined)
+        .map(row=>({actor,row}))).find(({actor})=>controls(actor))
+      if(next){
+        const {actor,row}=next
+        const {event}=row
+        const result=applicationPreview(actors,actor,row)
+        async function confirm(){
+          setBusy(true);report('')
+          try{await send({type:'turn-task',action:'application',event:event.id,round,id:actor.id,revision:actor.revision})}
+          catch(e){report(e instanceof Error?e.message:'Review the application.')}
+          finally{setBusy(false)}
+        }
+        return <SheetDialog key={event.id} title={event.damage?'Recurring '+event.damage:'Regenerate'}
+          caption={(row.owner?.name??actor.name)+' · On Application'} required busy={busy} onClose={()=>{}}>
+          <div className="sheet-fields">
+            <div className="zo-line">Magnitude {event.magnitude}<strong>{result.fdos} FDoS</strong></div>
+            <div className="zo-line">Damage Value<strong>{row.state.damage} → {result.state.damage}</strong></div>
+            <button className="primary-button" disabled={busy} onClick={()=>void confirm()}>
+              {result.failed?'Confirm Failure':result.fdos===0?'Confirm Success':event.damage?'Apply Damage':'Recover'}
+            </button>
+            {error&&<small role="alert">{error}</small>}
+          </div>
+        </SheetDialog>
+      }
+    }
     return pending||eligible.some(r=>r.automatic)?<small role="status">Awaiting Reaction</small>:null
   }
   const {event,stage,key}=first

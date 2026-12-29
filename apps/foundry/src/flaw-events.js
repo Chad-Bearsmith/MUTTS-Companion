@@ -119,6 +119,18 @@ export async function matchingFlawEvents(message,roll,history,complete){
   return rows
 }
 
+// SRD 44 · recurring Damage is its own occurrence, including success at 0.
+// Reuse the owner's existing private Flaw card and duplicate guards.
+export async function recurringFlaws(doc,key,receipt){
+  const entries=[]
+  if(!receipt?.incomingFlaws?.length)return entries
+  for(const option of options(doc,false)){
+    if(!receipt.incomingFlaws.includes(signature(option)))continue
+    entries.push(describeFlawEvent({option,label:receipt.label,key:key+'_flaw_'+await stableId(option.tag.id)}))
+  }
+  return entries
+}
+
 export function describeFlawEvent(row){
   return {key:row.key,signature:signature(row.option),name:row.option.flaw.name,trigger:tagDisplayName(row.option.tag),label:row.label}
 }

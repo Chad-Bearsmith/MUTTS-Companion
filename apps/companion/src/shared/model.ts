@@ -7,7 +7,7 @@ import {resetDeploymentAP} from '../deployment.ts'
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
-import {stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
+import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -192,17 +192,23 @@ export function advanceTurn(room: Order,cmd:Advance={type:'advance'}) {
     check(!due(current,room.round,'start').length,'Resolve delayed Skills first.')
   }
   if(room.round>1){
+    check(!room.actors.some(a=>applications(a).some(r=>r.event.success===undefined)),'Resolve pending Damage and Recovery first.')
     requireResponses(room.actors,room.round,undefined,room.zones)
     check(!receipts(room.actors).some(({use})=>use.triggerId&&!use.result&&!use.combat?.delay&&!use.removal?.delay),'Resolve the pending Reaction first.')
     const pendingParents=new Set(receipts(room.actors).flatMap(({use})=>!use.result && use.useId ? [use.useId] : []))
     for(const a of room.actors){
       const uses=receipts([a])
       const closedEvents=uses.flatMap(({use})=>use.result&&use.useId&&(use.eventRound??use.round)===room.round?[use.useId]:[])
-      if(a.review?.formerEvents?.length||closedEvents.length||a.review?.closedEvents?.length||a.review?.reactionTask||a.review?.lastMove){
+      if(applications(a).length||a.review?.formerEvents?.length||closedEvents.length||a.review?.closedEvents?.length||a.review?.reactionTask||a.review?.lastMove){
         // Once the window closes we need only the latest receipt per Skill,
         // scheduled applications and links that can still affect pending rolls.
         if(a.play) {
           for(const owner of [undefined,...a.play.independent.map(i=>i.id)]) {
+            if(entityPlay(a.play,owner).applications)a.play=editEntity(a.play,owner,state=>{
+              const copy={...state}
+              delete copy.applications
+              return copy
+            })
             const uses=entityPlay(a.play,owner).skillUses
             if(!uses)continue
             const seen=new Set<string>()
@@ -283,6 +289,7 @@ export function removeTurn(room: Order, id: string) {
   const round=room.round
   const saved=removed ? formerDelays(room, removed, stamina(removed)) : []
   if(removed){
+    check(!applications(removed).some(r=>r.event.success===undefined||committedResponse(room.actors,r.event.id)),'Resolve the pending application first.')
     const task=removed.review?.reactionTask
     const involves=(target:string)=>target.split('/')[0]===id
     // Follow paid and resolved ancestors. A nested GM decision can still

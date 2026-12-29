@@ -2,7 +2,9 @@ import type { Effect, PaidSkillUse } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import { findLinkedTag, tagVariableValue } from '@mutts/core/library/reference'
-import { isEffectActive } from '@mutts/core/library/skill-totals'
+import {reactionFinal} from '@mutts/core/library/reactions'
+import {conditionCatalogKey} from './core.ts'
+import { conditionId,isEffectActive } from '@mutts/core/library/skill-totals'
 import { coreConditions, coreReference } from './core.ts'
 import { conditionGroups, conditionKey } from './condition-groups.ts'
 import { projected } from './environment.ts'
@@ -70,4 +72,30 @@ export function removalReceipt(use: PaidSkillUse, target: string, handled: boole
   else if (next.combat || !next.options.length)
     next.result = { title: 'Resolved', detail: history.join(' / ') }
   return next
+}
+
+// SRD 44 · Remove and Multiremoval. Evaluate each pick independently,
+// ignoring its own penalties and applying critical limits and Minimal last.
+export function removalFinal(use:PaidSkillUse,effects:Effect[],key:string,self:boolean,base:number){
+  const groups=conditionGroups(effects)
+  const pick=groups.find(g=>g.key===key)
+  const kind=pick?.entries[0].kind.toLowerCase()
+  const locked=use.combat?.unreducable || use.eventTags?.includes('x:unreducible') || use.eventTags?.includes('x:unreducable')
+  let value=base
+  for(const group of groups){
+    if(!group.magnitude || !pick)continue
+    const source=group.entries[0]
+    const rule=conditionId(source,conditionCatalogKey)?.split('.').pop()
+    if(!rule)continue
+    const negative=rule==='hidden'||rule.startsWith('reduce-')
+    if(negative && (locked||group===pick))continue
+    const bound=bareName(source.variable??'').toLowerCase()
+    const name=bareName(pick.name).toLowerCase()
+    if((rule==='hidden' && !self) || rule===(negative?'reduce':'amplify')+'-remove-'+kind ||
+      ((rule==='reduce-remove-x'||rule==='amplify-remove-x') &&
+       (negative?(source.kind.toLowerCase()===kind):(source.kind.toLowerCase()!==kind)) &&
+       (bound===name||bound===name+' '+kind)))
+      value+=negative?-group.magnitude:group.magnitude
+  }
+  return reactionFinal(value,use.roll)
 }

@@ -170,6 +170,14 @@ function isEntityPlay(value: unknown): value is EntityPlay {
     if(value.recoveryLocked!==true||!value.defeated)return false
     fields.push('recoveryLocked')
   }
+  if(isObject(value)&&value.applications!==undefined){
+    if(!Array.isArray(value.applications)||!value.applications.every(e=>isObject(e)&&
+      containsOnly(e,['id','magnitude','damage','success']) && isId(e.id) &&
+      typeof e.magnitude==='number' && Number.isSafeInteger(e.magnitude) && e.magnitude>0 &&
+      (e.damage===undefined||isNamed(e.damage)) && (e.success===undefined||typeof e.success==='boolean')) ||
+      new Set(value.applications.map(e=>e.id)).size!==value.applications.length)return false
+    fields.push('applications')
+  }
   if (isObject(value) && value.flawEvents !== undefined) {
     if (!Array.isArray(value.flawEvents) || !value.flawEvents.every(e => isObject(e) &&
       containsOnly(e,['id','tag','trigger','source','waitFor','outcome','signature']) && (e.signature===undefined||isNamed(e.signature)) && isId(e.id) && isId(e.tag) &&
