@@ -561,7 +561,7 @@ test('Deployment · arriving in a normal round preserves the active turn and its
 
 import {reactionEvents,reactionLinks} from '../src/shared/targets.ts'
 import {reactionTotals} from '@mutts/core/library/reactions'
-import {responses} from '../src/shared/responses.ts'
+import {responses, waitingOn} from '../src/shared/responses.ts'
 import {environmentalEffect,newZone,zonePlay} from '../src/library/environment.ts'
 
 test('SRD 42 · nested paid Reactions wait, apply once in LIFO order and survive reconnect',()=>{
@@ -1398,6 +1398,51 @@ test('Ignore offers a legal optional Reaction but still requires the omission an
   applyCommand(room,'gm',{...attempt,stunt:{...fresh(),omit:[restriction.id]}})
   assert.equal(b.play.root.ap,2)
   assert.equal(b.play.root.skillUses?.[0].roll?.degrees,22)
+})
+
+// SRD 44 · Reaction Skills, Ignore and Restriction Tags. An offer is not a declaration.
+test('Ignore previews event, target and cost restrictions without waiving them at payment',()=>{
+  for(const [id,penalty] of [
+    ['if-not-targeted',10], ['if-initial-failure',5], ['if-target-wounded',5],
+    ['if-target-x',10], ['if-recipient-x',10], ['if-source-x',10], ['use-n-x',15], ['exhausting-n',25],
+  ] as const){
+    const {b,room,bite,pay,offers}=reactionEncounter('trigger.on-attack','opposition.defend','unique.ignore','range.self-only')
+    const condition=tag('restriction.'+id,{X:'Fortune',N:id==='exhausting-n'?'2':'1'})
+    b.sheet.skills[0].tags.push(condition)
+    b.play.root.ap=1
+    applyCommand(room,'gm',bite)
+    const [row]=offers()
+    assert.ok(row?.requiresIgnore,id)
+    assert.deepEqual([row.targets,row.blocked,row.ap],[[b.id],'',1],id)
+    const attempt=pay(b,53,b,bite.useId)
+    assert.throws(()=>applyCommand(room,'gm',attempt),/trigger event|Trigger Condition|Not Wounded|Condition Required|cannot be paid/i,id)
+    assert.equal(b.play.root.ap,1)
+    applyCommand(room,'gm',{...attempt,stunt:{...fresh(),omit:[condition.id]}})
+    assert.equal(b.play.root.skillUses?.[0].roll?.degrees,27-penalty,id)
+    assert.equal(b.play.root.ap,0)
+  }
+})
+
+test('Ignore cannot change the trigger type, range or AP needed after waiving Charges',()=>{
+  for(const tags of [['trigger.on-move','range.self-only'],['trigger.on-attack','range.distance-2']]){
+    const {room,bite,offers}=reactionEncounter(...tags,'opposition.defend','unique.ignore','restriction.if-wounded')
+    applyCommand(room,'gm',bite)
+    assert.equal(offers().length,0)
+  }
+  for(const free of [false,true]){
+    const {b,room,bite,offers}=reactionEncounter('trigger.on-attack','opposition.defend','unique.ignore','range.self-only')
+    const charges=tag('restriction.charges',{N:'2'})
+    b.sheet.skills[0].tags.push(charges)
+    if(free)b.sheet.skills[0].tags.push(tag('unique.n-free',{N:'1'}))
+    b.play=resolveCorePlay(b.play,b.sheet)
+    b.play.root.ap=0
+    b.play.root.trackers.find(t=>t.id.endsWith('/'+charges.id))!.count=0
+    applyCommand(room,'gm',bite)
+    assert.equal(offers()[0].blocked,free?'':'Cost unavailable')
+    assert.equal(!!waitingOn(room.actors,3,bite.useId),free)
+    b.play.root.ap=1
+    assert.ok(waitingOn(room.actors,3,bite.useId))
+  }
 })
 
 test('Movement and changed coverage use current personal and target restrictions without saving Zone sources',()=>{

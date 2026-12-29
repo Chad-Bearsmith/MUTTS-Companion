@@ -99,7 +99,7 @@ export function effectsPage(pane,{activations=new Map(),targets=[],sheet,state,l
         disclosures.setOpen(g.sources, lastOpen)
       }
       const kind=({'disable-x':'spend-disable','controlled-by-x':'controlled-act','compel-x':'compel-x'})[ruleOf(g.first)]
-      if(!kind||!g.value)continue
+      if(!kind||!g.value || (kind==='spend-disable' && !g.sources.some(reducible)))continue
       const peers=groupsOf(effects).filter(other=>other.value && ruleOf(other.first)===ruleOf(g.first))
       if(kind==='controlled-act' && peers.some(other=>other.value>g.value))continue
       if(kind==='controlled-act' && peers.filter(other=>other.value===g.value).length>1 && peers.every(other=>other.value<=g.value)){

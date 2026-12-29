@@ -86,3 +86,32 @@ test('Inactivate locks the source editor on open and on Save, but leaves the nam
   assert.match(await page.getByRole('status').innerText(),/frozen/)
   assert.equal(await page.evaluate(()=>globalThis.saved.current),3)
 })
+
+// Banes · Disable X. The action requires at least one reducible personal source.
+test('Only a reducible Disable source offers AP spending',async t=>{
+  const {tag}=await import('../../../companion/tests/activation-fixture.ts')
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {emptySheet}=await import('@mutts/core/domain/sheet')
+  const bundle=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/effect-panel.js',import.meta.url)),name:'panel',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent('<main></main><dialog></dialog>')
+  await page.addScriptTag({content:bundle[0].output[0].code})
+  const sheet=emptySheet()
+  sheet.flaws=[{id:'vow',name:'Vow',bane:tag('flaw-bane.disable-x',{X:'Jab'}),tags:[tag('flaw.permanent')]}]
+  const source={id:'auto:vow/'+sheet.flaws[0].bane.id,source:'Vow',name:'Disable X',kind:'Bane',variable:'Jab',
+    active:true,current:5,static:true,baseline:5,automatic:true,catalog:{...conditionPin,definitionId:'condition.bane.disable-x'}}
+  const environment={...source,id:'zone',environment:true}
+  const hex={...source,id:'hex',source:'Hex',static:false,automatic:false,current:3,baseline:null}
+  for(const effects of [[source],[environment],[source,environment],[source,hex]]){
+    await page.evaluate(({sheet,effects})=>{
+      globalThis.panel.effectsPage(globalThis.document.querySelector('main'),{
+        sheet,state:{effects},disclosures:{isOpen:()=>true,setOpen(){}},
+        assist:({label})=>globalThis.document.createTextNode(label),
+      })
+    },{sheet,effects})
+    assert.equal((await page.locator('main').innerText()).includes('Spend 1 AP to Reduce'),effects.includes(hex))
+  }
+})

@@ -1,7 +1,7 @@
 import type { EntityPlay } from '../domain/play.ts'
 import { tagDisplayName } from '../domain/bound-name.ts'
 import { coreReference } from './official-rules.ts'
-import { skillCost } from './build-cost.ts'
+import { editableTagCost, skillCost } from './build-cost.ts'
 import type { ManualTag, Skill } from '../domain/sheet.ts'
 import { reactionOffer } from './passive-conditions.ts'
 import { linked } from './skill-payment.ts'
@@ -23,6 +23,31 @@ export function ignoreRestrictions(skill: Skill, state: EntityPlay, threshold: (
   if (skill.function !== 'Reaction' || !skill.tags.some(t => t.reference?.definitionId === 'unique.ignore')) return []
   const offer = reactionOffer(skill, state, coreReference, threshold)
   return offer && offer !== skill ? skill.tags.filter(t => !offer.tags.includes(t)) : []
+}
+
+// SRD · Ignore. Probe a failed check without binding any choices. Keep every
+// restriction that can be restored, in printed order, including unrelated costs.
+// Only the declaration made in the roll dialog can change the actual Skill.
+export function previewIgnore<T>(skill: Skill, check: (candidate: Skill) => T | undefined) {
+  const normal = check(skill)
+  if (normal !== undefined) return { skill, value: normal }
+  if (skill.function !== 'Reaction') return
+  const tags = linked(skill)
+  if (!tags.some(t => t.id === 'unique.ignore') || tags.some(t => t.id === 'restriction.automatic')) return
+  const omit = new Set(tags.filter(({id, tag}) => id?.startsWith('restriction.') &&
+    editableTagCost(coreReference, tag) !== null).map(t => t.tag))
+  if (!omit.size) return
+  const candidate = () => ({ ...skill, tags: skill.tags.filter(t => !omit.has(t)) })
+  const initial = check(candidate())
+  if (initial === undefined) return
+  let value: T = initial
+  for (const tag of [...omit]) {
+    omit.delete(tag)
+    const restored = check(candidate())
+    if (restored === undefined) omit.add(tag)
+    else value = restored
+  }
+  return { skill: candidate(), value }
 }
 
 // R10 uses credited costs. Adding Ignore to an existing stunt only adds its Tag cost.

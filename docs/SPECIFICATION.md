@@ -351,3 +351,12 @@ Approved against SRD 44, Reaction Skills, Restriction Tags, Ignore, Environmenta
 - In Foundry, an inactivated Boon leaves its Magnitude unchanged. Complete the paid effect or due application once, with no incoming application or follow-up task. Protect Current Magnitude in Edit Source and recheck it on Save so a new blocker cannot be bypassed.
 - In Companion, recompute suppression and conditional Passives from the occupied Zones for each participant and Independent before checking targets, costs or Reactions. Save personal effects separately so moving or changing coverage cannot leave the previous Zone in force.
 - Spend 1 AP to reduce Disable from an eligible parent or Independent pool. Offer a choice when both can pay. At End of Turn, reduce eligible sources even when a stronger permanent or environmental source masks the change to the combined Magnitude.
+
+### Reaction declarations · Companion v.219 and Foundry 0.15.246
+
+Approved against SRD 44, Reaction Skills, Ignore, Restriction Tags, Flaw Tags and Banes & Boons.
+
+- Offer a Reaction with [Ignore] when an explicit omission makes the trigger, targets and payment legal. Keep applicable restrictions whenever possible. Show the credited penalties, require the player to declare the omissions and validate the declared Skill again at payment. Preserve Trigger Tags, range, Disable and the prohibition on combining [Automatic] with [Ignore].
+- After previewing a waiver of depleted Charges, still require available AP or an eligible free use. In Companion, an unfunded option must not pause Guided combat.
+- In Foundry, Inactivate prevents application and its follow-up tasks. Preserve successful resolution events for [N On Boon] and matching [N On X] Flaws at 0 or more Final Degrees of Success. A scheduled application does not repeat that event.
+- In Foundry, offer the AP reduction for Disable only when an active personal source can be reduced. A stronger permanent or environmental source can mask the reduction without preventing it.

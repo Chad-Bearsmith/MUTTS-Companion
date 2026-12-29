@@ -1,3 +1,4 @@
+import { previewIgnore } from '@mutts/core/library/skill-availability'
 import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { coreReference } from '../library/core.ts'
 import { removalRule } from '../library/removal.ts'
@@ -52,14 +53,20 @@ export function offeredReaction(actor: Positioned, self: string, skill: Skill) {
 }
 
 // Reaction Skills · identify a specific event, never assume the most recent one.
-export function reactionEvents(actors: Positioned[], round: number | undefined, skill: Skill, self: string) {
-  const events: { id: string; label: string; trigger: Trigger }[] = []
+export function reactionEvents(actors: Positioned[], round: number | undefined, skill: Skill, self: string, preview = false) {
+  const events: { id: string; label: string; trigger: Trigger; offer: Skill }[] = []
   if (!round || round===1) return events
   const all=receipts(actors)
   const [actorId, ownerId] = self.split('/')
   const actor = actors.find(a => a.id === actorId)
   const play = actor?.play
-  if (actor?.sheet && play && !offeredReaction(actor, self, skill)) return events
+  const candidate = actor?.sheet && play ? offeredReaction(actor, self, skill) : skill
+  if (!candidate) return events
+  const add = (id: string, label: string, trigger: Trigger, sourceSkill: string | undefined, keys: string[]) => {
+    const match = (candidate: Skill) => acceptsEvent(candidate, self, trigger, sourceSkill, keys) || undefined
+    const offer = preview ? previewIgnore(candidate, match)?.skill : match(skill) && skill
+    if (offer) events.push({id, label, trigger: relevantEvent(skill, trigger), offer})
+  }
   const used = new Set(play && entityPlay(play, ownerId).skillUses?.flatMap(u =>
     u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
   for (const actor of actors) {
@@ -71,24 +78,18 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         const trigger:Trigger={source:'effect/'+event.id,recipients:[source]}
         if(event.success!==undefined)trigger.outcomes={success:event.success?[source]:[],failure:event.success?[]:[source]}
         const keys=event.damage?['damage','attack','other','x:'+event.damage.toLowerCase()]:['recover','other']
-        if(!pendingReaction(actors,event.id,all)&&acceptsEvent(skill,self,trigger,undefined,keys))
-          events.push({id:event.id,label:name+' · '+(event.damage?'Recurring '+event.damage:'Regenerate'),trigger})
+        if(!pendingReaction(actors,event.id,all))
+          add(event.id,name+' · '+(event.damage?'Recurring '+event.damage:'Regenerate'),trigger,undefined,keys)
       }
       const task=actor.review?.reactionTask
       if(task&&task.round===round&&task.owner===owner?.id){
         const trigger:Trigger={source:task.origin??source,recipients:[source],initial:task.roll?.deg}
         if(task.success!==undefined)trigger.outcomes={success:task.success?[source]:[],failure:task.success?[]:[source]}
-        if(!pendingReaction(actors,task.id)&&acceptsEvent(skill,self,trigger,task.roll?task.keys[0]:undefined,task.keys))
-          events.push({id:task.id,label:name+' · '+task.label,trigger})
+        if(!pendingReaction(actors,task.id))add(task.id,name+' · '+task.label,trigger,task.roll?task.keys[0]:undefined,task.keys)
       }
       const move = actor.review?.lastMove
-      if (move?.round === round && !pendingReaction(actors,source+'/move/'+move.revision,all) && move.owner === owner?.id && task?.id!==source+'/move/'+move.revision &&
-          acceptsEvent(skill, self, {source, recipients:[source]}, undefined, ['move','other']))
-        events.push({
-          id: source + '/move/' + move.revision,
-          label: name + ' · Move',
-          trigger: { source, recipients: [source] },
-        })
+      if (move?.round === round && !pendingReaction(actors,source+'/move/'+move.revision,all) && move.owner === owner?.id && task?.id!==source+'/move/'+move.revision)
+        add(source+'/move/'+move.revision, name+' · Move', {source, recipients:[source]}, undefined, ['move','other'])
       const skills = owner?.entity?.skills ?? actor.sheet.skills
       for (const use of entityPlay(actor.play, owner?.id).skillUses ?? []) {
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
@@ -129,12 +130,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         if(chain.length)trigger.innateChain=chain
         const origin = skills.find((s) => s.id === use.id)
         const keys = use.eventTags ?? (origin ? eventTags(origin, use.combat?.damage) : [])
-        if (!acceptsEvent(skill, self, trigger, use.id, keys)) continue
-        events.push({
-          id: use.useId,
-          label: name + ' · ' + (origin?.name ?? 'Skill') + ' · Use ' + (use.sequence ?? 1),
-          trigger:relevantEvent(skill,trigger),
-        })
+        add(use.useId, name+' · '+(origin?.name ?? 'Skill')+' · Use '+(use.sequence ?? 1), trigger, use.id, keys)
       }
     }
   }
@@ -148,8 +144,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
     if(item.outcomes)trigger.outcomes=item.outcomes
     if(item.effects)trigger.effects=item.effects
     if(use.result?.title==='Failed'&&!trigger.recipients.length)trigger.targetlessFailure=true
-    if(acceptsEvent(skill,self,trigger,use.id,use.eventTags??[]))
-      events.push({id:use.useId,label,trigger:relevantEvent(skill,trigger)})
+    add(use.useId,label,trigger,use.id,use.eventTags??[])
   }
   const passes=actors.find(a=>a.id===actorId)?.review?.reactionPasses
   const automatic=skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')

@@ -1,4 +1,5 @@
 import { departed } from './combat-recipients.js'
+import { previewIgnore } from '@mutts/core/library/skill-availability'
 import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
 import { currentScope } from './play.js'
@@ -145,17 +146,22 @@ export function eventScope() {
   return c?.started ? c.id + '/' + c.round : 'table'
 }
 
-export function eligibleEvent(message, event, roller, skill, responderScope) {
+export function eligibleEvent(message, event, roller, skill, responderScope, preview = true) {
+  return !!eventOffer(message, event, roller, skill, responderScope, preview)
+}
+
+// Preview only. A paid declaration must already contain the chosen omissions.
+export function eventOffer(message, event, roller, skill, responderScope, preview = true) {
   const combat=globalThis.game?.combat
-  if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return false
-  if (!event || !skill || linkedRolls(message).some(l=>l.pending)) return false
+  if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return
+  if (!event || !skill || linkedRolls(message).some(l=>l.pending)) return
   const { movement, rollCard: roll } = message.flags.mutts
-  if(roll&&!Number.isSafeInteger(roll.degrees))return false
+  if(roll&&!Number.isSafeInteger(roll.degrees))return
   const scope = movement?.eventScope ?? roll?.eventScope
-  if (scope && scope !== eventScope()) return false
+  if (scope && scope !== eventScope()) return
   const stage=event.outcomes?'After Resolution':'Before Resolution'
   if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')&&
-    (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return false
+    (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return
   const ownToken = tokenFor(roller)?.uuid ?? roller.uuid
   const isSelf = id => {
     if(id.startsWith('unavailable/'))return false
@@ -164,13 +170,17 @@ export function eligibleEvent(message, event, roller, skill, responderScope) {
   }
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
   const keys = movement ? movement.keys??['move','other'] : roll.eventTags ?? [roll.fn?.toLowerCase()]
-  if (!acceptsEvent(skill, self, event, roll?.skillId, keys)) return false
+  const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys) || undefined
+  const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
+  if (!accepted) return
   const {state, limits} = responderScope ?? currentScope(roller)
-  if (!reactionOffer(skill, state, reference, () => limits.defeat)) return false
-  return !Array.from(globalThis.game.messages).some(m => {
+  const offer = reactionOffer(accepted, state, reference, () => limits.defeat)
+  if (!offer || (!preview && offer !== skill)) return
+  if (Array.from(globalThis.game.messages).some(m => {
     const used = m.flags?.mutts?.rollCard
     return used?.roller === roller.uuid && used.skillId === skill.id && used.triggerMessage === message.id
-  })
+  })) return
+  return offer
 }
 
 export async function recentEvents() {

@@ -787,11 +787,11 @@ export async function applyCondition(doc,data,key,validate,review) {
     const {state,value,previous,preview,prevented}=conditionProjection(doc,data,!!key)
     const closeSchedule=schedule?{['flags.mutts.delayedEffects.-='+schedule]:null}:{}
     if(prevented){
-      // Resolve as zero without applying a source, triggering an incoming
-      // condition or scheduling a follow-up. Commit the same receipt as usual.
+      // [N On Boon] and [N On X] depend on resolution, even at zero.
+      // Inactivate prevents the application and its follow-up task only.
       const name=effectDisplayName(value)
       return {changes:closeSchedule,value:'Prevented',details:name+' · Prevented by Inactivate '+name+' · '+source,
-        review:typeof review==='function'?()=>({...review({conditionName:name}),incomingFlaws:[]}):review}
+        review:typeof review==='function'?()=>review({conditionName:name}):review}
     }
     const stored=JSON.parse(doc.system.portable)
     storedState(doc,stored).effects=[]

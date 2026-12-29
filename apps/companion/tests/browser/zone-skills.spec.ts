@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { initiative, deploy } from './deploy'
 import { classifyTextFiles } from './sheet-actions'
 
@@ -46,7 +46,7 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   await button('Pay Cost').click()
   // Manual suppresses optional offers. Check the paid Move's participants
   // before completing it, while the success-only response is still ineligible.
-  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
+  await page.getByRole('dialog',{name:'Gale',exact:true}).getByTitle('Close',{exact:true}).click()
   await button('Use Return').click()
   await expect(page.getByRole('combobox', { name: 'Trigger' })).toHaveCount(0)
   await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
@@ -76,15 +76,15 @@ test('Move and Reaction use the declared recipient on an offline phone', async (
   }
 })
 
-for(const mode of ['Guided','Assisted']){
-test('SRD 42 · '+mode+' Defend on a phone responds to a paid roll without duplicating opposition',async({page})=>{
+async function declareBite(page:Page,mode:string,extra=''){
   await page.setViewportSize({width:360,height:800})
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   await page.goto('/')
   await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  if(extra)await page.context().setOffline(true)
   await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles([{
     name:'hound.txt',mimeType:'text/plain',buffer:Buffer.from(
-      'Hound\n• 50 Health\n• 50 Stamina\n• 82 Bite [Action] – [Attack] [Piercing] [Any]\n• 80 Block [Reaction] – [On Attack] [Defend] [Innate] [Reactive] [Self Only]'),
+      'Hound\n• 50 Health\n• 50 Stamina\n• 82 Bite [Action] – [Attack] [Piercing] [Any]\n• 80 Block [Reaction] – [On Attack] [Defend] [Innate] [Reactive] [Self Only]'+extra),
   }])
   await classifyTextFiles(page,['enemy'])
   await button('Import 1 Sheet').click()
@@ -111,7 +111,12 @@ test('SRD 42 · '+mode+' Defend on a phone responds to a paid roll without dupli
   await expect(button('React · 1')).toHaveCount(0)
   await page.getByLabel('D100 Bite',{exact:true}).fill('37')
   await button('Pay Cost').click()
-  const top=page.locator('dialog[open]').last()
+  return {button,ap,top:page.locator('dialog[open]').last()}
+}
+
+for(const mode of ['Guided','Assisted']){
+test('SRD 42 · '+mode+' Defend on a phone responds to a paid roll without duplicating opposition',async({page})=>{
+  const {button,ap,top}=await declareBite(page,mode)
   if(mode==='Assisted'){
     const offer=page.getByRole('dialog',{name:'Reactions',exact:true})
     await expect(offer).toBeVisible()
@@ -139,3 +144,23 @@ test('SRD 42 · '+mode+' Defend on a phone responds to a paid roll without dupli
   await expect(ap).toHaveValue('2')
 })
 }
+
+// SRD 44 · Ignore. Each unmet restriction must be declared before payment.
+test('Guided Reaction on an offline phone previews trigger, target and cost omissions together',async({page})=>{
+  const {button,top}=await declareBite(page,'Guided',' [Ignore] [If Initial Failure] [If Target Wounded] [Use 1 Fortune]')
+  const row=top.locator('.reaction-list section').filter({hasText:'Hound 2'})
+  await expect(row).toContainText('Requires Ignore')
+  await row.getByRole('button',{name:'Use Block'}).click()
+  await page.getByLabel('D100 Block',{exact:true}).fill('53')
+  await expect(button('Pay Cost')).toBeDisabled()
+  const warning=top.locator('.availability-warning')
+  for(const name of ['If Initial Failure','If Target Wounded','Use 1 Fortune'])await expect(warning).toContainText(name)
+  await button('Ignore Restrictions').click()
+  await expect(button('Pay Cost')).toBeEnabled()
+  await button('Undo').click()
+  await expect(button('Pay Cost')).toBeDisabled()
+  await button('Ignore Restrictions').click()
+  await button('Pay Cost').click()
+  await expect(top).toContainText('AP paid')
+  await expect(top).toContainText('2 DoS')
+})

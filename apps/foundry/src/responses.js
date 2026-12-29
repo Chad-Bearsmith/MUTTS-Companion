@@ -5,20 +5,18 @@ import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
-import { relevantEvent, reactionHints } from '@mutts/core/library/reactions'
-import { targeting } from '@mutts/core/library/targeting'
+import { reactionHints } from '@mutts/core/library/reactions'
+import { targetOffer, reactionFunding } from './reaction-preview.js'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { eventRows, reactionScene, targetFacts } from './scene-recipients.js'
-import { linkedRolls, pendingRoll, childRolls, pendingChildren, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
-import { skillRestriction } from '@mutts/core/library/passive-conditions'
-import { reference, readItem } from './exchange.ts'
+import { linkedRolls, pendingRoll, childRolls, pendingChildren, eventOffer, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
+import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
-import { actionPointTerms, canFund } from './payment.js'
 import { tokenDoc } from './zone-position.js'
 import { stableId, selectionId } from './card-history.js'
 import { rollExpired } from './roll-status.js'
 import { icon } from './icons.js'
-import { currentScope, checkCosts } from './play.js'
+import { currentScope } from './play.js'
 import { entryCard } from './sheet-model.js'
 import { rollDialog } from './roll.js'
 import { availability } from './skill-controls.js'
@@ -50,42 +48,22 @@ function options(message, event, scene) {
       ? [...children, ...entries.filter((s) => isSharedSkill(s))]
       : entries.filter((s) => !hasRule(s, 'unique.shared-only'))
     for (const entry of skills) {
-      if (entry.function !== 'Reaction' || !eligibleEvent(message, event, doc, entry, scope)) continue
-      if (state.defeated && !(hasRule(entry, 'restriction.automatic') && hasRule(entry, 'unique.innate'))) continue
-      const rules = targeting(
-        entry,
-        facts.find((r) => r.key === token),
-        facts,
-        false,
-        relevantEvent(entry, event),
-        true,
-      )
-      const remove = entry.tags.some(t=>t.reference?.definitionId?.startsWith('effect.remove'))
-      const targets = scene.filter((r) => (!r.environment || remove) && !rules.reasons.get(r.token))
-      if (!targets.length) continue
-      const card = entryCard(entry, entry.id, { sheet: record.sheet, state, editable: true })
-      const status = availability(doc, entry, state)
+      if (entry.function !== 'Reaction') continue
       const automatic = hasRule(entry, 'restriction.automatic')
       if (mode() === 'Manual' && !automatic) continue
-      let unavailable = card.spent || status.expended || (automatic && status.blockers.length > 0)
-      let cost = ''
-      try {
-        const { profile } = card.inspect('ordinary')
-        const payment = actionPointTerms(profile)
-        if (payment) {
-          payment.counter = profile.costs?.find((c) => c.freeUse)?.counter
-          cost = payment.innate ? 'Innate' : (payment.amount ?? '?') + ' AP'
-          if (globalThis.game.combat?.started && !canFund(doc, { ...profile, payment })) unavailable = true
-        }
-        checkCosts(
-          doc,
-          profile.costs?.filter((c) => !c.freeUse && c.kind !== 'ap' && (automatic || c.counterLabel !== 'Charges')),
-          entry.id,
-        )
-      } catch (e) {
-        unavailable = true
-        cost = e.message
-      }
+      if (state.defeated && !(automatic && hasRule(entry, 'unique.innate'))) continue
+      const offer = eventOffer(message, event, doc, entry, scope)
+      if (!offer) continue
+      const remove = entry.tags.some(t => t.reference?.definitionId?.startsWith('effect.remove'))
+      const tokens = scene.filter(r => !r.environment || remove).map(r => r.token)
+      const targeted = targetOffer(offer, facts.find(r => r.key === token), facts, event, tokens)
+      if (!targeted) continue
+      const targets = scene.filter(r => targeted.value.includes(r.token))
+      const card = entryCard(entry, entry.id, { sheet: record.sheet, state, editable: true })
+      const status = availability(doc, entry, state)
+      const funding = reactionFunding(doc, targeted.skill, scope)
+      const unavailable = card.spent || status.expended || (automatic && status.blockers.length > 0) || !funding
+      const cost = funding?.value ?? 'Cost unavailable'
       const inspect = (...args) => {
         const latest =
           doc.actor && children.includes(entry)
@@ -106,7 +84,9 @@ function options(message, event, scene) {
         label,
         entry,
         automatic,
-        requiresIgnore: !!skillRestriction(entry, state, reference, () => scope.limits.defeat),
+        omissions: funding && hasRule(entry,'unique.ignore')
+          ? entry.tags.filter(t=>!funding.skill.tags.includes(t)||status.blockers.includes(t)).map(t=>t.id)
+          : [],
         unavailable,
         cost,
         card,
@@ -381,7 +361,7 @@ async function sync(version){
     next={id,event,rows,message,mandatory}
     break
   }
-  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.requiresIgnore,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
+  const signature=next&&JSON.stringify([next.id,next.event,next.rows.map(r=>[r.doc.uuid,r.entry.id,r.label,r.card.value,r.cost,r.omissions,playerOwners(r.actor).some(u=>u.active),r.targets.map(t=>t.token)])])
   if(active?.dialog.open && active.signature===signature)return
   if(active?.dialog.dataset.committing)return schedule()
   active?.dialog.close()
@@ -434,7 +414,7 @@ async function sync(version){
     for(const r of rows.filter(r=>r.actor===actor)){
       const line=el('div'),info=el('div'),total=el('div')
       line.className='mutts-reaction-line'
-      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',r.requiresIgnore&&'Requires Ignore',reactionHints(r.entry)].filter(Boolean).join(' · ')))
+      info.append(el('strong',(r.doc.actor?r.label+' · ':'')+r.entry.name),el('small',[r.cost||'0 AP',!!r.omissions.length&&'Requires Ignore',reactionHints(r.entry)].filter(Boolean).join(' · ')))
       total.append(el('strong',String(r.card.value)),el('small','Skill Total'))
       const use=button('',()=>start(r))
       use.title='Roll · '+r.entry.name

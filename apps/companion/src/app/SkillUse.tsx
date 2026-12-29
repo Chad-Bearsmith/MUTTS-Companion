@@ -4,7 +4,7 @@ import {needsCompulsion} from '@mutts/core/library/compulsion'
 import {incomingFlaws} from '../library/flaw-events'
 import {displayTags} from '@mutts/core/domain/tag-display'
 import {ActionButton} from './ActionButton'
-import {reactionMode} from '../shared/responses'
+import {reactionMode,responsePreview} from '../shared/responses'
 import {InterposeOption} from './InterposeOption'
 import {declareDelayedInterpose,delayedInterpose,interposePreview} from '../shared/targets'
 import {waitingOn,requireResponses,committedResponse} from '../shared/responses'
@@ -168,8 +168,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const candidates = !open&&!listing?[]:[...recipients(character), ...candidateRoster.filter(row => row.id !== character.id).flatMap(recipients)]
   const response=pending&&round?waitingOn(participants,round,pending.useId,shared?.view.zones??zones):undefined
   const waiting=response || (pending?.useId && committedResponse(participants,pending.useId))
-  const events=open&&skill.function==='Reaction'&&!pending?reactionEvents(participants,round,skill,selfKey):[]
-  const trigger=pending?.reactionTrigger??events.find(e=>e.id===triggerId)?.trigger
+  const events=open&&skill.function==='Reaction'&&!pending?reactionEvents(participants,round,skill,selfKey,true):[]
+  const event=events.find(e=>e.id===triggerId)
+  const trigger=pending?.reactionTrigger??event?.trigger
   const tracked=!!(inTracker||shared)
   const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked)
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
@@ -193,7 +194,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
   const restriction=skillRestriction(skill,state,coreReference,()=>defeatLimit(character.sheet!,state,owner))
-  const unmet=restriction?ignoreRestrictions(skill,state,()=>defeatLimit(character.sheet!,state,owner)):[]
+  const proposed=event && responsePreview(event,participants,selfKey,shared?.view.zones??zones,play,owner,active)
+  const unmet=proposed ? skill.tags.filter(t=>!proposed.offer.tags.includes(t)&&!active.blockers.includes(t))
+    : restriction?ignoreRestrictions(skill,state,()=>defeatLimit(character.sheet!,state,owner)):[]
   const blockers=[...active.blockers,...unmet]
   const blocked=blockers.length>0
   const notice=status.expended?'All Uses expended':[status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')

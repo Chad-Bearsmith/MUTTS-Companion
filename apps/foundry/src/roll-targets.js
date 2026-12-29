@@ -1,5 +1,6 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
-import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
+import {targetOffer} from './reaction-preview.js'
+import {recentEvents,reactionEvent,eventOffer,eligibleEvent} from './reaction-events.js'
 import {eventTags,relevantEvent,triggerRole} from '@mutts/core/library/reactions'
 import {targeting,redirectTargets} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor} from './zone-position.js'
@@ -36,7 +37,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   const triggerSummary=el('small')
   const triggerArea=el('div')
   triggerArea.hidden=true
-  let trigger,events,allEvents,ready
+  let trigger,events,allEvents,ready,suggested
   const interpose=el('input'),offer=el('label')
   interpose.type='checkbox'
   offer.append(interpose,el('span','Interpose'))
@@ -48,9 +49,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   function refreshTriggers(){
     if(!trigger || !allEvents || !entry)return
     const previous=trigger.value||initialTrigger||''
+    suggested=undefined
     events=new Map([...allEvents].filter(([id,event])=>{
       const message=globalThis.game.messages.get(id)
-      return message && eligibleEvent(message,event,roller,entry)
+      const candidate=message && eventOffer(message,event,roller,entry)
+      if(id===previous)suggested=candidate
+      return candidate
     }))
     trigger.length=1
     for(const [id,event] of events)trigger.add(new Option(event.label,id))
@@ -72,7 +76,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(!id)return
     const message=globalThis.game.messages.get(id)
     const event=await reactionEvent(message)
-    if(!eligibleEvent(message,event,roller,entry) || JSON.stringify(event)!==JSON.stringify(events?.get(id)))
+    if(!eligibleEvent(message,event,roller,entry,undefined,false) || JSON.stringify(event)!==JSON.stringify(events?.get(id)))
       throw new Error('Trigger unavailable or already used. Review the trigger event.')
     // A funding dialog can outlive a condition that made the Reaction legal.
     const available=rows()
@@ -117,6 +121,10 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
         if(row.environment && event.recipients.includes(row.token) && !facts.some(f=>f.key===row.token))
           facts.push({...targetFacts(row,currentScope),removed:true})
       }
+    }
+    if (suggested && event && tracked() && suggested.tags.some(t=>t.reference?.definitionId==='unique.ignore')) {
+      const preview=targetOffer(suggested,source,facts,event,facts.map(r=>r.key))
+      if (preview) suggested=preview.skill
     }
     rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event,tracked())
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
@@ -242,7 +250,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       return {...t,doc:r?.observed??r?.doc}
     })
   }
-  return {missing,ready,noneEligible:()=>tracked()&&!rows().length,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
+  return {missing,ready,suggested:()=>suggested,noneEligible:()=>tracked()&&!rows().length,area,render,read,targets,triggerArea,validateTrigger,triggerId:()=>trigger?.value}
 }
 
 // The public message contains only message-specific IDs. Resolve names for the

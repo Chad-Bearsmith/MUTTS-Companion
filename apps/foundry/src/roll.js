@@ -4,6 +4,7 @@ import {deploying} from './combat-phases.js'
 import {eventScope,reactionTargets,freezeTrigger} from './reaction-events.js'
 import {eventTags,relevantEvent} from '@mutts/core/library/reactions'
 import {tokenFor,removed} from './zone-position.js'
+import {reactionFunding} from './reaction-preview.js'
 import {ignoreRestrictions,ignoreSummary} from '@mutts/core/library/skill-availability'
 import {availability} from './skill-controls.js'
 import {definitions,tagInstance} from './tag-editor.js'
@@ -232,9 +233,16 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   function restrictions(value){
     const entry=combined(value)
     if(!entry?.tags.some(t=>['restriction.cooldown-1','restriction.cooldown-2','restriction.charges','reward.uses','unique.ignore'].includes(tagId(t))))return
-    const {state,limits}=currentScope(roller)
+    const scope=currentScope(roller)
+    const {state,limits}=scope
     const status=availability(roller,entry,state)
-    const unmet=ignoreRestrictions(entry,state,()=>limits.defeat)
+    const suggested=declarations.suggested()
+    let unmet=ignoreRestrictions(entry,state,()=>limits.defeat)
+    if(suggested && entry.tags.some(t=>tagId(t)==='unique.ignore')){
+      const offer=reactionFunding(roller,suggested,scope)?.skill ?? suggested
+      const kept=new Set(offer.tags.map(t=>t.id))
+      unmet=entry.tags.filter(t=>t.category==='Restriction' && !kept.has(t.id) && !status.blockers.includes(t))
+    }
     return {...status,unmet:unmet.length,blockers:[...status.blockers,...unmet]}
   }
   function renderRestrictions(value,status){

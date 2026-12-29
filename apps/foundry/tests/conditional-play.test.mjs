@@ -171,7 +171,12 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
   const {record}=setup()
   const blocker=()=>({id:globalThis.crypto.randomUUID(),kind:'Bane',name:'Inactivate X',variable:'Regenerate',active:true,
     current:4,source:'Hex',static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.bane.inactivate-x'}})
-  record.play.root.effects=[blocker(),blocker()]
+  const {effectReview}=await import('../src/flaw-events.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  record.sheet.flaws=[{id:globalThis.crypto.randomUUID(),name:'Price',description:'',flawPoints:null,magnitude:5,
+    bane:tag('flaw-bane.hinder-x',{X:'Health'}),tags:[tag('flaw.n-on-boon',{N:5}),tag('flaw.n-on-x',{N:5,X:'Regenerate'})]}]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  record.play.root.effects.push(blocker(),blocker())
   const {actor,flags}=combatDoc(t,record)
   const data={definitionId:'condition.boon.regenerate',magnitude:5,source:'Gift',fixed:false}
   const updates=[]
@@ -186,9 +191,13 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
     }
   }}}
   assert.throws(()=>conditionProjection(actor,data),/frozen/)
-  await applyCondition(actor,data,'immediate',undefined,()=>({effectOutcome:'success',incomingFlaws:['incoming']}))
+  // [N On Boon] and [N On X] follow successful resolution even when
+  // Inactivate prevents application. A failed effect triggers neither.
+  const review=(effect,outcome)=>effectReview(actor,{action:data.definitionId,...effect},outcome,'Gift')
+  assert.deepEqual(review({conditionName:'Regenerate'},'Failed').incomingFlaws,[])
+  await applyCondition(actor,data,'immediate',undefined,review)
   assert.equal(flags.cardReceipts.immediate.effectOutcome,'success')
-  assert.deepEqual(flags.cardReceipts.immediate.incomingFlaws,[])
+  assert.equal(flags.cardReceipts.immediate.incomingFlaws.length,2)
   assert.ok(!flags.cardReceipts.immediate.task)
   assert.ok(!('system.portable' in updates[0]))
   await assert.rejects(applyCondition(actor,data,'immediate'),/Already applied/)
@@ -198,8 +207,40 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
   assert.equal(updates[1]['flags.mutts.delayedEffects.-=due'],null)
   assert.equal(flags.appliedCards.later,'Prevented')
   assert.ok(!flags.cardReceipts.later.task)
+  assert.ok(!flags.cardReceipts.later.incomingFlaws)
   actor.effects.pop()
   assert.equal(conditionProjection(actor,data,true).preview.after,5)
+})
+
+test('Ignore previews only the needed restrictions and leaves the roll binding',async t=>{
+  const {eventOffer,eligibleEvent}=await import('../src/reaction-events.js')
+  const {targetOffer,reactionFunding}=await import('../src/reaction-preview.js')
+  const {currentScope}=await import('../src/play.js')
+  const {record}=setup()
+  record.play.root.ap=1
+  const {actor}=combatDoc(t,record)
+  const scope=currentScope(actor)
+  const source={key:actor.uuid,state:scope.state,zone:1}
+  const event={source:source.key,recipients:[source.key]}
+  const message={id:'m',flags:{mutts:{movement:{}}}}
+  const entry={...readItem(newItem('skill','Counterstep','Reaction')).entry,tags:[
+    tag('trigger.on-move'),tag('effect.move'),tag('unique.ignore'),tag('range.self-only'),
+    tag('restriction.reactive'),tag('restriction.if-target-wounded'),tag('restriction.exhausting-n',{N:2}),
+    tag('restriction.use-n-x',{N:1,X:'Fortune'}),tag('restriction.if-not-wounded'),
+  ]}
+  const omitted=offer=>entry.tags.filter(t=>!offer.tags.includes(t)).map(t=>t.label)
+  const accepted=eventOffer(message,event,actor,entry,scope)
+  assert.deepEqual(omitted(accepted),['Reactive'])
+  assert.equal(eligibleEvent(message,event,actor,entry,scope,false),false)
+  const targeted=targetOffer(accepted,source,[source],event,[source.key])
+  assert.deepEqual(omitted(targeted.skill),['Reactive','If Target Wounded'])
+  const funded=reactionFunding(actor,targeted.skill,scope)
+  assert.equal(funded.value,'1 AP')
+  assert.deepEqual(omitted(funded.skill),['Reactive','If Target Wounded','Exhausting N','Use N X'])
+  assert.ok(eligibleEvent(message,event,actor,funded.skill,scope,false))
+  const printed={...entry,tags:entry.tags.filter(t=>t.label!=='Ignore')}
+  assert.ok(!eventOffer(message,event,actor,printed,scope))
+  assert.equal(entry.tags.length,9)
 })
 
 test('A permanent Disable cannot hide a temporary reduction at End of Turn',async t=>{
