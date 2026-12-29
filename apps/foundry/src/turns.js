@@ -415,7 +415,11 @@ export function registerTurns(){
     })
   }
   for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
-  for(const event of ['updateChatMessage','deleteChatMessage'])Hooks.on(event,message=>{if(message.getFlag('mutts','rollCard')?.delay)refresh()})
+  for(const event of ['updateChatMessage','deleteChatMessage'])Hooks.on(event,message=>{
+    if(message.getFlag('mutts','rollCard')?.delay)return refresh()
+    for(const card of document.querySelectorAll('[data-delay-parent]'))
+      if(card.dataset.delayParent===message.id)card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+  })
   for(const event of ['updateActor','updateItem','updateCombatant'])Hooks.on(event,async doc=>{
     if(!game.user.isActiveGM)return
     const link=doc.documentName==='Combatant'&&doc.token?.getFlag('mutts','independentItem')

@@ -1,12 +1,22 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
 import {recentEvents,reactionEvent,eligibleEvent} from './reaction-events.js'
-import {relevantEvent,triggerRole} from '@mutts/core/library/reactions'
+import {eventTags,relevantEvent,triggerRole} from '@mutts/core/library/reactions'
 import {targeting,redirectTargets} from '@mutts/core/library/targeting'
 import {zoneOf,tokenSide,tokenFor} from './zone-position.js'
 import {currentScope} from './play.js'
 import {el,button,choose,sheetDialog,showDialog,promptActions} from './controls.js'
 import {eventRows,reactionScene,rollRecipients,targetFacts,targetsSelf} from './scene-recipients.js'
 import {selectionId} from './card-history.js'
+
+// Interpose is a selection. Deferred cards keep the original trigger for
+// targeting, but can redirect only recipients still pending at release.
+export function interposePlan(event,guard,targets,keys){
+  if(!event || !guard || !keys?.includes('x:interpose') ||
+      !keys.some(k=>k==='defend'||k==='oppose'))return
+  if(event.recipients.includes(guard)&&!event.pending?.includes(guard))return
+  const plan=redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard)
+  if(plan.from.length)return plan
+}
 
 export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   const area=el('section'),header=el('div'),summary=el('span')
@@ -129,11 +139,10 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     }
     const targets=chosen(available)
     count=targets.length
-    const event=events?.get(trigger?.value)
-    const tags=new Set(entry?.tags.map(t=>t.reference?.definitionId))
-    const guard=tokenFor(roller)?.uuid
-    const swap=event&&guard&&(!event.recipients.includes(guard)||event.pending?.includes(guard))&&redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard)
-    offer.hidden=!(swap?.from.length&&tags.has('unique.interpose')&&(tags.has('opposition.defend')||tags.has('opposition.oppose')))
+    const event=events?.get(trigger?.value)??profile.trigger
+    const guard=tokenFor(profile.delay?globalThis.fromUuidSync(roller.uuid):roller)?.uuid
+    const swap=interposePlan(event,guard,targets,profile.delay?profile.eventTags:entry&&eventTags(entry))
+    offer.hidden=!swap
     if(offer.hidden)interpose.checked=false
     preview.hidden=!interpose.checked
     if(interpose.checked)preview.textContent=(swap.all?'All Pending Targets · ':'')+swap.from.map(id=>globalThis.fromUuidSync(id)?.name??'Target').join(', ')+' → '+roller.name

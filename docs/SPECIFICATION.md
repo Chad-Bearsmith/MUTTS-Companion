@@ -317,3 +317,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - Companion carries confirmed Defense and Support adjustments into the unresolved parent Skill. A failed Compel retains its own outcome even when another effect succeeds.
 - Both apps keep failed effects for absent recipients separate from resolved effects. Companion uses those failures when checking Flaws.
 - The private editor reconciles an interrupted save before retrying an undo. Structured Definition and ordinary Tag fields share the same draft.
+
+### Deferred Interpose and missing targets · Companion 214 and Foundry 0.15.240
+
+- A delayed Reaction that chooses targets on release offers Interpose when it has an Opposition Tag and can still replace a pending recipient. Opposing the initiator redirects all pending targets. Preserve earlier selections and completed effects.
+- In local and hosted Companion combat, removing the combatant holding another responder's completed record transfers it to a surviving combatant. The adjustment stays with the pending Skill without reopening the Reaction.
+- In Foundry, use **Edit Targets → GM Correction → Fail Remaining Selections** when an Environmental Zone disappears, even before the first Remove selection resolves.
+- The private editor saves a correction queued while the server was rejecting an earlier invalid draft. A conflict with another revision still requires review.

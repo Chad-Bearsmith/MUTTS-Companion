@@ -3,7 +3,8 @@ import {incomingFlaws} from '../library/flaw-events'
 import {displayTags} from '@mutts/core/domain/tag-display'
 import {ActionButton} from './ActionButton'
 import {reactionMode} from '../shared/responses'
-import {interposePreview} from '../shared/targets'
+import {InterposeOption} from './InterposeOption'
+import {declareDelayedInterpose,delayedInterpose,interposePreview} from '../shared/targets'
 import {waitingOn,requireResponses,committedResponse} from '../shared/responses'
 import {reactionLinks,checkReactions,interposed} from '../shared/targets'
 import {TargetPicker} from './TargetPicker'
@@ -267,6 +268,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   }
   function choose(use?:PaidSkillUse){
     selectDeferred([])
+    replaceTarget(false)
     if(!use){setDie('');chooseCritical('')}
     setFromList(!!use && (!reviewIds || uses.length>1))
     selectUse(use?(use.useId??use.id):'')
@@ -430,14 +432,18 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const delayInfo=pending?.combat?.delay
   const impossible=tracked&&delayInfo?.deferred&&skill.function!=='Expertise'&&!rules.hasEligible
   const [deferredTargets,selectDeferred]=useState<string[]>([])
+  const releaseTargets=impossible?[]:range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
+  const releasePreview=pending&&delayedInterpose(participants,pending,selfKey,releaseTargets)
   function release(){
     if(!pending||!delayInfo||waitingForTurn)return
-    const targets=impossible?[]:range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
+    const targets=releaseTargets
     void commit(async()=>{
       const issue=!impossible&&delayInfo.deferred&&rules.problem(targets,tracked)
       if(issue)throw new Error(issue)
-      const next=impossible?failDeferred(pending,round):releaseDelayed(pending,selfKey,targets,candidates,round,compulsion)
-      if(shared)await shared.send({type:'release-delay',compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
+      const swap=!!releasePreview && interpose
+      const declaration=swap&&!shared?declareDelayedInterpose(await listCombat(),pending,selfKey,targets):pending
+      const next=impossible?failDeferred(pending,round):releaseDelayed(declaration,selfKey,targets,candidates,round,compulsion)
+      if(shared)await shared.send({type:'release-delay',interpose:swap,compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
       else await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
       selectDeferred([])
       if(next.result)setOpen(false)
@@ -476,7 +482,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {impossible?<><small>No eligible targets.</small>{button('Record Failure',release,true)}</>:<>
       {compulsionField}
       {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
-        value={rules.automatic?rules.expand([]):deferredTargets} change={selectDeferred}/>}
+        value={releaseTargets} change={ids=>{replaceTarget(false);selectDeferred(ids)}}/>}
+      {releasePreview&&<InterposeOption preview={releasePreview} interpose={interpose} replaceTarget={replaceTarget} nameOf={nameOf} guard={owner?.name??character.name}/>}
       {button('Release Skill',release,true,missingCompulsion||tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</>}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
         <strong>Manual Resolution</strong>
         {tracked?<small>Return to the original sheet to resolve this table roll.</small>:<>
@@ -488,7 +495,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
             {button('Success',()=>recordTable('Success'),true)}
           </div>
         </>}
-      </section>:pending?.removal ? <RemoveEffect manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+      </section>:pending?.removal ? <RemoveEffect participants={participants} guard={owner?.name??character.name} manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -543,7 +550,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">Delay Indefinitely</option></select></label>}
       {delayed && <>
         {mandatory&&<small>{mandatory}</small>}
-        <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>setLater(e.target.value==='later')}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
+        <label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>{replaceTarget(false);setLater(e.target.value==='later')}}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>
         {deferred && <small>Count targeting and selection penalties now. Ignore their bonuses. Later choices can’t cancel roll penalties or Disadvantage.</small>}
       </>}
       {compulsionField}
@@ -559,12 +566,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           <TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}
             change={ids=>{setPicks(picks.filter(p=>ids.includes(p.target)));replaceTarget(false);setDeclared(ids)}}/>}
       </div>}
-      {preview&&<div className="interpose-option">
-        <div><input aria-label="Interpose" type="checkbox" checked={interpose} onChange={e=>replaceTarget(e.target.checked)}/>
-        <b>{preview.all?'Interpose for All Targets':'Interpose'}</b></div>
-        {interpose&&<div className="reaction-hold">{preview.from.map(nameOf).join(', ')} → {owner?.name??character.name}
-          {preview.from.length>1&&<small>Apply once to {owner?.name??character.name}.</small>}</div>}
-      </div>}
+      {preview&&<InterposeOption preview={preview} interpose={interpose} replaceTarget={replaceTarget} nameOf={nameOf} guard={owner?.name??character.name}/>}
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>
       <>{state.effects.some(e=>e.needsTarget) && <small>Choose the target for Fortune or Misfortune in Effects before using it.</small>}

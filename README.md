@@ -1,6 +1,6 @@
 # MUTTS Companion
 
-**Current Build: `MUTTS Companion [v.213]`**
+**Current Build: `MUTTS Companion [v.214]`**
 
 The Companion app contains the official MUTTS SRD and a personal library of Characters, Enemies, Skills, Flaws and Environmental Zones.
 
@@ -10,7 +10,7 @@ The Companion app contains the official MUTTS SRD and a personal library of Char
 
 # MUTTS - Modular Universal Tag-based Tabletop System
 
-**Current Build: `0.15.239`**
+**Current Build: `0.15.240`**
 
 **Verified Foundry Version: v14 (Build 371)**
 

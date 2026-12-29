@@ -15,7 +15,7 @@ export function interruptedZones(message, visible) {
       return picks.map(pick => message.id+'_'+i+'_'+pick)
     })
     const pending = keys.filter(key => !records.some(r => r.key === key && r.selectionIds?.includes(id)))
-    return pending.length && pending.length < keys.length ? [{id, number:index+1, pending}] : []
+    return pending.length ? [{id, number:index+1, pending}] : []
   })
 }
 

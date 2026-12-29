@@ -256,3 +256,19 @@ test('only a GM can finish a deferred declaration after the synthetic caster dis
   assert.equal(changes['flags.mutts.rollCard.delay.noEligibleTargets'],true)
   assert.equal(changes['flags.mutts.rollCard.delay.released'],true)
 })
+
+// SRD 43 · Delay and Interpose. Frozen eligibility does not reopen completed recipients.
+test('Deferred Interpose uses the paid Tags and current pending recipients',async()=>{
+  const {interposePlan}=await import('../src/roll-targets.js')
+  const event={source:'caster',recipients:['a','b','c'],pending:['a','b']}
+  for(const kind of ['oppose','defend']){
+    const keys=[kind,'x:interpose']
+    const preview=(target,guard='guard')=>interposePlan(event,guard,[{target}],keys)
+    assert.deepEqual(preview('caster').from,['a','b'])
+    assert.deepEqual(preview('a').from,['a'])
+    assert.equal(preview('c'),undefined)
+    assert.equal(preview('a','c'),undefined)
+    assert.equal(interposePlan(event,'guard',[{target:'a'}],[kind]),undefined)
+    assert.equal(interposePlan(event,'guard',[{target:'a'}],['x:interpose','support']),undefined)
+  }
+})

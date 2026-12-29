@@ -357,7 +357,7 @@ test('GM Correction · only the unresolved picks on a missing, partially reduced
     flags.history.missing=Object.values(changes)[0]
   }}
   const absent=()=>new Set(),visible=()=>new Set(['zone'])
-  assert.deepEqual(interruptedZones(message,absent()),[])
+  assert.deepEqual(interruptedZones(message,absent())[0].pending,picks.map(p=>'m_0_'+p))
   flags.history.first={key:'m_0_'+picks[0],selectionIds:['zone'],effectOutcome:'success'}
   assert.equal(pendingRoll(message),true)
   assert.deepEqual(interruptedZones(message,visible()),[])
@@ -374,4 +374,24 @@ test('GM Correction · only the unresolved picks on a missing, partially reduced
   assert.equal(pendingRoll(message),false)
   assert.deepEqual(interruptedZones(message,absent()),[])
   await assert.rejects(finish(absent),/changed/)
+})
+
+// SRD 43 · Targeting and Selections. The first pick can also go missing.
+for(const n of [1,2])test('GM can fail a missing Zone before any of its '+n+' picks resolve',async t=>{
+  const {interruptedZones,finishInterruptedZone}=await import('../src/zone-recovery.js')
+  const {pendingRoll}=await import('../src/reaction-events.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={user:{isGM:true}}
+  const picks=['0123456789abcdef','fedcba9876543210'].slice(0,n)
+  const flags={rollCard:{effects:[{action:'remove'}],removals:{zone:{0:picks}},
+    environmentTargets:['zone']},selectedRecipients:{zone:true},history:{}}
+  const message={id:'m',flags:{mutts:flags},getFlag:(_,key)=>flags[key],update:changes=>Object.assign(flags.history,changes)}
+  const absent=()=>new Set()
+  const [zone]=interruptedZones(message,absent())
+  assert.equal(pendingRoll(message),true)
+  await finishInterruptedZone(message,zone,absent,async()=>{})
+  assert.equal(pendingRoll(message),false)
+  assert.deepEqual(Object.values(flags.history).map(r=>r.effectOutcome),picks.map(()=>'failure'))
+  assert.deepEqual(interruptedZones(message,absent()),[])
 })

@@ -259,6 +259,10 @@ async function openEditor(page, beforeReply) {
       if (route.request().method() === 'PUT') {
         const update=route.request().postDataJSON();
         assert.equal(update.revision,revision);
+        if(!update.draft.chapters[0].body.trim()){
+          await beforeReply?.(revision);
+          return route.fulfill({status:400,json:{error:'Check each chapter title, text, and parent.'}});
+        }
         draft = update.draft;
         const response=await beforeReply?.(revision);
         if (response==='conflict') {
@@ -447,4 +451,22 @@ test('An unknown revision after a lost reply keeps both the local edit and the o
     assert.equal(book.saved().chapters[0].body,'Saved by a second tab');
     assert.equal(book.revision(),3);
   } finally {await browser.close();}
+});
+
+test('A corrected chapter saves even when an earlier blank draft is rejected late',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH});
+  const held=Promise.withResolvers();
+  try {
+    const page=await browser.newPage();
+    const book=await openEditor(page,()=>held.promise);
+    const body=page.locator('#bodyText');
+    const correction=(await body.inputValue())+' corrected';
+    await Promise.all([page.waitForRequest(r=>r.method()==='PUT'),body.fill('')]);
+    await body.fill(correction);
+    held.resolve();
+    await page.locator('#state:text-is("Saved")').waitFor();
+    assert.equal(book.revision(),2);
+    assert.equal(book.saved().chapters[0].body,correction);
+    assert.equal(await page.locator('#notice').textContent(),'');
+  } finally {held.resolve();await browser.close();}
 });

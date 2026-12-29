@@ -5,7 +5,7 @@ import {currentScope} from './play.js'
 import {removalDeclaration} from './removal.js'
 import {eventScope,reactionEvent,reactionTargets,thawTrigger} from './reaction-events.js'
 import {tokenFor,tokenSide,zoneOf} from './zone-position.js'
-import {rollTargets} from './roll-targets.js'
+import {interposePlan,rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {rollExpired} from './roll-status.js'
 import {findLinkedTag,tagVariableValue} from '@mutts/core/library/reference'
@@ -143,13 +143,26 @@ export function delayControl(message,roll){
     const entry={function:roll.fn,tags:roll.deferredTags}
     const declaration={...roll}
     const parent=roll.triggerMessage&&globalThis.game.messages.get(roll.triggerMessage)
-    const getTrigger=()=>roll.deferredTrigger?thawTrigger(message,roll.deferredTrigger):reactionEvent(parent)
+    const getTrigger=async()=>{
+      if(!parent || !globalThis.game.messages.has(roll.triggerMessage))return
+      if(!roll.deferredTrigger)return reactionEvent(parent)
+      const event=await thawTrigger(message,roll.deferredTrigger)
+      if(roll.eventTags?.includes('x:interpose')){
+        const live=await reactionEvent(parent)
+        event.pending=live?.pending??[]
+        // A guard that already received an effect cannot receive it again.
+        const guard=tokenFor(globalThis.fromUuidSync(roll.roller))?.uuid
+        if(live?.recipients.includes(guard)&&!live.pending?.includes(guard))event.pending=[]
+      }
+      return event
+    }
     let release,impossible=false
     const compulsion=deferred && roll.effects?.some(needsCompulsion) && field(section,'Compulsion','')
     if(compulsion)compulsion.oninput=review
     const targets=deferred&&rollTargets(caster,review,roll.deploymentCombat)
     const removals=targets&&roll.effects?.some(e=>e.action==='remove')&&removalDeclaration(caster,currentScope,review)
     function review(){
+      if(roll.triggerMessage&&!declaration.trigger)return
       targets.render(declaration,false,true,entry)
       impossible=targets.noneEligible()
       release.textContent=impossible?'Record Failure':'Release Skill'
@@ -174,7 +187,7 @@ export function delayControl(message,roll){
         }
         if(impossible)return message.update({...changes,'flags.mutts.rollCard.delay.noEligibleTargets':true})
         if(compulsion)changes['flags.mutts.rollCard.effects']=declareCompulsion(roll.effects,compulsion.value)
-        const chosen=targets.read(declaration,false,true,entry).targets
+        const {targets:chosen,interpose}=targets.read(declaration,false,true,entry)
         const ids=await Promise.all(chosen.map(row=>selectionId(message,row.target)))
         if(parent)changes['flags.mutts.rollCard.linkTargets']=await reactionTargets(parent,declaration.trigger,caster,chosen,ids)
         if(removals){
@@ -182,6 +195,16 @@ export function delayControl(message,roll){
           review()
           if(seen!==removals.signature()||removals.unavailable)throw new Error('Review the selected conditions.')
           changes['flags.mutts.rollCard.removals']=await removals.snapshot(message.id,chosen,ids)
+        }
+        if(interpose){
+          const guard=tokenFor(globalThis.fromUuidSync(roll.roller))?.uuid
+          const fresh=await getTrigger()
+          const plan=interposePlan(fresh,guard,chosen,roll.eventTags)
+          if(!plan || JSON.stringify(fresh.pending)!==JSON.stringify(declaration.trigger.pending)){
+            if(fresh){declaration.trigger=fresh;review()}
+            throw new Error('Review Interpose. The opposed targets changed.')
+          }
+          changes['flags.mutts.rollCard.interpose']=await selectionId(parent,guard)
         }
         const zones=ids.filter((_,i)=>chosen[i].environment)
         if(zones.length)changes['flags.mutts.rollCard.environmentTargets']=zones
@@ -194,21 +217,35 @@ export function delayControl(message,roll){
     if(targets){
       section.append(targets.area)
       targets.area.dataset.sceneRecipients=''
-      const refresh=()=>{if(!roll.triggerMessage||declaration.trigger)review()}
-      targets.area.addEventListener('mutts-recipients-changed',refresh)
-      section.addEventListener('mutts-turn-refresh',refresh)
       if(removals)section.append(removals.area)
-      if(roll.triggerMessage){
-        const label=el('small','Checking trigger…')
-        section.append(label)
-        release.disabled=targets.area.hidden=true
-        getTrigger().then(event=>{
-          if(!event||!parent){label.textContent='Original trigger unavailable.';return}
+      const label=el('small','Checking trigger…')
+      let version=0
+      const refresh=async()=>{
+        if(!roll.triggerMessage)return review()
+        const request=++version
+        release.disabled=true
+        try{
+          const event=await getTrigger()
+          if(request!==version)return
+          if(!event)throw new Error('Original trigger unavailable.')
           declaration.trigger=event
           label.textContent=event.label?'Trigger · '+event.label:'Responding to '+(parent.flags.mutts.rollCard?.name??'the original event')
           review()
-        }).catch(error=>{label.textContent=error.message;release.disabled=true})
-      }else review()
+        }catch(error){
+          if(request!==version)return
+          delete declaration.trigger
+          label.textContent=error.message
+          release.disabled=targets.area.hidden=true
+        }
+      }
+      if(roll.triggerMessage){
+        section.dataset.delayParent=roll.triggerMessage
+        section.append(label)
+        targets.area.hidden=true
+      }
+      targets.area.addEventListener('mutts-recipients-changed',refresh)
+      section.addEventListener('mutts-turn-refresh',refresh)
+      void refresh()
     }
     section.append(release)
   }

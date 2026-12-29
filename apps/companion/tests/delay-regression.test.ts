@@ -10,9 +10,9 @@ import { resolveCorePlay, conditionPin } from '../src/library/core.ts'
 import { conditionKey } from '../src/library/condition-groups.ts'
 import { newZone } from '../src/library/environment.ts'
 import { fresh } from '../src/library/stunting.ts'
-import { applyCommand, publicView, type Room, type Participant } from '../src/shared/model.ts'
+import { advanceTurn, applyCommand, publicView, type Room, type Participant } from '../src/shared/model.ts'
 import { dueFormer, handOffDelays, formerResults } from '../src/shared/departed-delays.ts'
-import { reactionEvents, reactionLinks } from '../src/shared/targets.ts'
+import { reactionEvents, reactionLinks, interposed, delayedInterpose } from '../src/shared/targets.ts'
 import { responses } from '../src/shared/responses.ts'
 
 // SRD 43 · Targeting, Selections, Order of Operations & Resolutions, Reaction Skills.
@@ -649,16 +649,30 @@ for (const rule of ['opposition.defend', 'effect.support'])
     })
     const degrees = guard.play!.root.skillUses![0].roll!.degrees
     assert.ok(degrees > 0)
+    const holder = add('holder')
+    room.turn = holder.id
     remove(guard.id)
-    const task = { type: 'turn-task' as const, id: a.id, key: a.review!.former![0].key, round: room.round }
-    applyCommand(room, 'gm', { ...task, revision: a.revision, action: 'release-former', targets: [] })
+    const task = { type: 'turn-task' as const, id: holder.id, key: holder.review!.former![0].key, round: room.round }
+    applyCommand(room, 'gm', { ...task, revision: holder.revision, action: 'release-former', targets: [] })
     const released = structuredClone(room)
-    applyCommand(room, 'gm', { ...task, revision: a.revision, action: 'complete', recipients: [b.id] })
+    const revision = holder.revision
+    applyCommand(room, 'gm', { ...task, revision, action: 'complete', recipients: [b.id] })
     assert.deepEqual(reactionLinks(room.actors, use(), a.id)[0].results, [{ target: b.id, value: degrees }])
     applyCommand(released, 'gm', {
-      ...task, revision: released.actors[0].revision, action: 'complete', recipients: [b.id], failed: [b.id],
+      ...task, revision, action: 'complete', recipients: [b.id], failed: [b.id],
     })
     assert.deepEqual(reactionLinks(released.actors, use(), a.id)[0].results, [])
+    holder.review = { ...holder.review, done: [JSON.stringify([undefined, 'Stamina'])] }
+    for (const actor of room.actors) {
+      actor.position = 2
+      actor.review = { ...actor.review, arriving: false }
+    }
+    advanceTurn(room)
+    remove(holder.id)
+    const after = reactionLinks(structuredClone(room.actors), use(), a.id)
+    assert.equal(after.length, 1)
+    assert.deepEqual(after[0].results, [{ target: b.id, value: degrees }])
+    assert.ok(room.actors.some(actor => actor.review?.formerEvents?.[0].closed))
   })
 
 // SRD 43 · Targeting, If Failure and When X Failure.
@@ -686,4 +700,37 @@ for (const mixed of [true, false])
       const [offer] = reactionEvents(room.actors, room.round, rule, observer.id)
       assert.deepEqual(offer.trigger.outcomes?.failure, [b.id])
     }
+  })
+
+// SRD 43 · Delay, Targeting and Selections, Interpose.
+for (const initiator of [false, true])
+  test('Interpose at release preserves the paid roll and redirects only pending targets · initiator ' + initiator, () => {
+    const { room, a, b, pay, release, watcher, add, use, skill } = encounter()
+    const other = add('other')
+    const guard = add('guard')
+    guard.sheet = structuredClone(guard.sheet!)
+    guard.sheet.skills = [{ ...watcher, tags: [
+      tag('trigger.on-attack'), tag('opposition.defend'), tag('unique.delay'), tag('unique.interpose'), tag('range.any'),
+    ] }]
+    guard.play!.root.ap = 5
+    skill.tags.push(tag('unique.n-targets', { N: '2' }))
+    applyCommand(room, 'gm', { ...pay, targets: [b.id, other.id] })
+    applyCommand(room, 'gm', release)
+    const useId = crypto.randomUUID()
+    applyCommand(room, 'gm', { ...pay, id: guard.id, skill: watcher.id, useId, triggerId: pay.useId,
+      entry: { raw: 7, mode: 'Ordinary' }, targets: [], timing: { ...pay.timing, deferred: true } })
+    const points = guard.play!.root.ap
+    const paid = guard.play!.root.skillUses![0]
+    const request = { ...release, id: guard.id, skill: watcher.id, useId, targets: [initiator ? a.id : b.id], interpose: true }
+    assert.equal(delayedInterpose(room.actors,paid,guard.id,request.targets)?.all,initiator)
+    const stale = structuredClone(room)
+    stale.actors[0].play!.root.skillUses![0].result = { title: 'Resolved', detail: '' }
+    assert.throws(() => applyCommand(stale,'gm',request), /Interpose/)
+    applyCommand(room,'gm',request)
+    const parent = interposed(room.actors,use(),a.id)
+    assert.deepEqual(parent.combat!.remaining,initiator ? [guard.id] : [guard.id,other.id])
+    assert.equal(parent.options[0].variable,'Stay')
+    assert.equal(guard.play!.root.ap, points)
+    assert.deepEqual(guard.play!.root.skillUses![0].roll,paid.roll)
+    assert.throws(() => applyCommand(room,'gm',request))
   })

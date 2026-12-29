@@ -1,3 +1,7 @@
+import {InterposeOption} from './InterposeOption'
+import {delayedInterpose,declareDelayedInterpose} from '../shared/targets'
+import type {Positioned} from '../shared/movement'
+import {listCombat} from '../storage/combat'
 import {needsCompulsion} from '@mutts/core/library/compulsion'
 import {TargetPicker} from './TargetPicker'
 import { useContext, useState } from 'react'
@@ -15,7 +19,7 @@ import {reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import { ReactionBreakdown, RecipientAdjustments, adjustedDos } from './RecipientAdjustments'
 
 export function RemoveEffect({
-  manual, drafts,
+  manual, drafts, participants, guard,
   setDrafts,round,links,
   use,
   rules,
@@ -31,6 +35,8 @@ export function RemoveEffect({
   busy,
 }: {
   drafts:Record<string,string>
+  participants:Positioned[]
+  guard:string
   manual:boolean
   setDrafts:(next:Record<string,string>)=>void
   round?:number;links:ReactionLink[]
@@ -57,6 +63,7 @@ export function RemoveEffect({
   const active=expanded===''?'':expanded&&ids.includes(expanded)?expanded:ids[0]
   const multi=ids.length>1||!!rule.history.length
   const [selection, setTargets] = useState<string[]>(use.range === 'self' ? [self] : [])
+  const [interpose,replaceTarget]=useState(false)
   const [picks, setPicks] = useState<Picks>([])
 
   const actors = people.map((p) => p.sheet)
@@ -75,15 +82,18 @@ export function RemoveEffect({
   const options = rows.filter(r=>!rule.targets.length || rule.targets.includes(r.key))
   if (delay) {
     const impossible=!!round&&delay.deferred&&!rules.hasEligible
+    const preview=!impossible && delayedInterpose(participants,use,self,targets)
     const release = () =>
       void commit(async () => {
         const selected = impossible ? [] : delay.deferred ? targets : rule.targets
         const issue=!impossible&&delay.deferred&&rules.problem(selected,!!round)
         if(issue)throw new Error(issue)
-        const next = impossible ? failDeferred(use,round) : releaseRemoval({...use,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
+        const swap=!!preview && interpose
+        const declaration=swap&&!shared?declareDelayedInterpose(await listCombat(),use,self,selected):use
+        const next = impossible ? failDeferred(use,round) : releaseRemoval({...declaration,eventRound:round,...(delay.deferred && selected.length>0 && {declared:selected})}, self, selected, picks, actors, zones, compulsion)
         if (shared)
           await shared.send({
-            type: 'release-removal', compulsion,
+            type: 'release-removal', interpose:swap, compulsion,
             id: actor,
             skill: use.id, useId:use.useId,
             owner,
@@ -106,7 +116,9 @@ export function RemoveEffect({
         {delay.deferred ? (
           <>
             {use.range!=='self'&&<TargetPicker trigger={use.reactionTrigger} table={!round} caption={rule.label} rules={rules} busy={busy} rows={rows} value={targets}
-              change={ids=>{setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
+              change={ids=>{replaceTarget(false);setTargets(ids);setPicks(picks.filter(p=>ids.includes(p.target)))}}/>}
+            {preview&&<InterposeOption preview={preview} interpose={interpose} replaceTarget={replaceTarget}
+              guard={guard} nameOf={id=>rows.find(r=>r.key===id)?.name??'Unavailable'}/>}
             <RemovalChoices
               rule={{ ...rule, targets }}
               mode={delay.mode}

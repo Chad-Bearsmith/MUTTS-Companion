@@ -230,10 +230,26 @@ export function redirectable(parent:PaidSkillUse) {
 export function interposePreview(actors:Positioned[],id:string|undefined,guard:string,opposed:string[]){
   const origin=id&&receipts(actors).find(r=>r.use.useId===id)
   if(!origin)return
-  const parent=origin.use
+  const parent=interposed(actors,origin.use,origin.source)
   if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))return
   const plan=redirectTargets(origin.source,redirectable(parent),opposed,guard)
   if(plan.from.length)return plan
+}
+
+// SRD 43 · Delay and Interpose. Use the paid Tags, even if the Skill
+// was edited later. The trigger may have resolved during the delay.
+export function delayedInterpose(actors:Positioned[],use:PaidSkillUse,guard:string,targets:string[]){
+  const keys=use.eventTags
+  if(!(use.combat?.delay?.deferred || use.removal?.delay?.deferred) || !use.reactionTrigger ||
+      !keys?.includes('x:interpose') || !keys.some(key=>key==='defend'||key==='oppose'))return
+  const [root,child]=guard.split('/')
+  if(!actors.some(a=>a.id===root && availableTarget(a,child)))return
+  return interposePreview(actors,use.triggerId,guard,targets)
+}
+
+export function declareDelayedInterpose(actors:Positioned[],use:PaidSkillUse,guard:string,targets:string[]){
+  if(!delayedInterpose(actors,use,guard,targets))throw new Error('Review Interpose. The opposed targets changed.')
+  return {...use,eventTags:[...use.eventTags!,'interposing']}
 }
 
 export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {

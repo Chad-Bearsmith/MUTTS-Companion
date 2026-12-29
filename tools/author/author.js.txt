@@ -72,6 +72,12 @@ async function save() {
         const response = await api('/api/book', 'PUT', { sha, revision, draft: snapshot });
         revision = response.revision; saved = snapshot; note('');
       } catch (error) {
+        // A validation reply describes the submitted draft. Drain a correction
+        // queued during that request, but never retry the rejected draft itself.
+        if (snapshot && error.status === 400 && !same(snapshot, draft)) {
+          note('');
+          continue;
+        }
         if (snapshot && (!error.status || error.status >= 500)) uncertain = snapshot;
         conflict = error.status === 409;
         note(error.message); status(conflict ? 'Review needed' : 'Unsaved edits');

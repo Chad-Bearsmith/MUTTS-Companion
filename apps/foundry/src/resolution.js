@@ -662,7 +662,7 @@ export function resolutionView(message,roll,scope,open){
       const recoveryOnly=!!interrupted.length && !absent.length && !rows.some(r=>enrolled(r.doc.uuid)&&!locked(r.doc.uuid))
       list.hidden=apply.hidden=hint.hidden=recoveryOnly
       if(interrupted.length){
-        recovery.append(el('small',frozen()?'Restore the missing Zone or enable GM Correction.':'Completed reductions stay locked. Only pending selections will fail.'))
+        recovery.append(el('small',frozen()?'Restore the missing Zone or enable GM Correction.':'Only pending selections on the missing Zone will fail.'))
         if(!frozen())for(const zone of interrupted){
           const prefix=interrupted.length>1?'Missing Zone '+zone.number+' · ':''
           recovery.append(button(prefix+'Fail Remaining Selections ('+zone.pending.length+')',async()=>{

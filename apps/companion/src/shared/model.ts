@@ -6,7 +6,7 @@ import {skillCostPlan} from '@mutts/core/library/skill-payment'
 import {resetDeploymentAP} from '../deployment.ts'
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
-import {interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
+import {declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
@@ -66,8 +66,8 @@ export interface Room extends Encounter {
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
 export type Command = {type:'gm-critical';id:string;useId:string;choice:string} | ZoneCommand | RemoveCommand
-  | { type:'release-delay';compulsion?:string;id:string;owner?:string;skill:string;useId?:string;targets:string[] }
-  | { type:'release-removal'; compulsion?:string; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
+  | { type:'release-delay';interpose?:boolean;compulsion?:string;id:string;owner?:string;skill:string;useId?:string;targets:string[] }
+  | { type:'release-removal';interpose?:boolean; compulsion?:string; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; quantity: number; initiative?: number }
   | OrderCommand
   | Advance | TaskCommand | { type: 'end' }
@@ -308,6 +308,14 @@ export function removeTurn(room: Order, id: string) {
     } else nextRound(room)
   }
   const active=room.actors.find(a=>a.id===room.turn)
+  // The turn holder stores receipts for departed casters. They still belong
+  // to the encounter, including closed links on unresolved parent rolls.
+  const events=removed?.review?.formerEvents
+  const holder=active??room.actors[0]
+  if(holder && events?.length){
+    holder.review={...holder.review,formerEvents:[...holder.review?.formerEvents??[],...events]}
+    holder.revision++
+  }
   if(current || saved.length) handOffDelays(room,previous,round,active && slot(active),saved)
   if(current)begin(room)
 }
@@ -506,9 +514,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           const issue=!failed&&rules.problem(cmd.targets,required)
           check(!issue,issue||'Choose eligible targets.')
         }
+        const declaration=cmd.interpose?declareDelayedInterpose(room.actors,paid,source,cmd.targets):paid
         const next=failed?failDeferred(paid,room.round):cmd.type==='release-delay'
-          ? releaseDelayed(paid,source,cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
-          : releaseRemoval({...paid,eventRound:room.round,...(delay.deferred&&{declared:cmd.targets})},source,cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
+          ? releaseDelayed(declaration,source,cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
+          : releaseRemoval({...declaration,eventRound:room.round,...(delay.deferred&&{declared:cmd.targets})},source,cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
         update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,next)))
         if(next.result)delete actor.targets[key]
         else if(cmd.type==='release-delay')actor.targets[key]=next.combat!.remaining
