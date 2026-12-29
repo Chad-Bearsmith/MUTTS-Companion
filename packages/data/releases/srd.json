@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 45,
-  "rulesRevision": "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed",
+  "edition": 46,
+  "rulesRevision": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9",
   "chapters": [
     {
       "id": "introduction",
@@ -868,7 +868,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag and an Opposition Tag allows you to replace the target(s) of the trigger event you're opposing with yourself. If you target an entity as a recipient of the trigger event, you replace only that recipient. If you target an entity as the initiator of the trigger event, you replace all targets. This only changes the target(s) of the trigger event, not any of its selections.",
+        "ruleText": "A [Reaction] Skill with this Tag and an Opposition Tag allows you to replace the target(s) of the trigger event you're opposing with yourself. If you target an entity as a recipient of the trigger event, you replace only that recipient. If you target an entity as the initiator of the trigger event, you replace all targets. This only changes the target(s) of the trigger event, not any of its selections. If you replace multiple recipients, apply this Skill's Opposition only once (using the highest Final Degrees of Success you achieved with that Opposition).",
         "section": "Unique Tags"
       }
     },
@@ -2200,187 +2200,15 @@
     }
   },
   "changelog": {
-    "from": "sha256:992298f5faaca13f14de913390e72725179bc5f01108413644f492b49ae7174d",
-    "to": "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed",
+    "from": "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed",
+    "to": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9",
     "changes": [
       {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Reaction Skills",
-        "summary": "Added “(a recipient)” after “or one of its targets”",
-        "before": "[Reaction] Skills can only target whoever initiated the trigger event, or one of its targets.",
-        "after": "[Reaction] Skills can only target whoever initiated the trigger event, or one of its targets (a recipient)."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Reaction Skills",
-        "summary": "Text edited.",
-        "before": "When a [Defend], [Oppose], or [Support] Skill targets a target of a trigger event, it only opposes/supports the effects against that target.",
-        "after": "When a [Defend], [Oppose], or [Support] Skill targets an entity as a recipient of a trigger event, it only opposes/supports the effects against that entity."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Reaction Skills",
-        "summary": "Added “an entity as” after “[Oppose], or [Support] Skill targets”",
-        "before": "When a [Defend], [Oppose], or [Support] Skill targets the initiator of the trigger event, it opposes/supports the effects against all of its targets.",
-        "after": "When a [Defend], [Oppose], or [Support] Skill targets an entity as the initiator of the trigger event, it opposes/supports the effects against all of its targets."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Reaction Skills",
-        "summary": "Text edited.",
-        "before": "Skills and actions that don't target treat the initiator as the target for the purposes of [Reaction] Skills.",
-        "after": "Skills and actions that don't target treat the initiator as the recipient for the purposes of [Reaction] Skills."
-      },
-      {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Skill Stunting Examples:",
-        "summary": "Text edited.",
-        "before": "70 Counterstrike [Reaction] – [On Attack] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]",
-        "after": "70 Counterstrike [Reaction] – [On Attack] [Attack] [Bludgeoning] [Initiator Only] [Reactive] [0]"
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Reaction Skills:",
-        "summary": "Text edited.",
-        "before": "70 Counterstrike [Reaction] – [On Attack] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]",
-        "after": "70 Counterstrike [Reaction] – [On Attack] [Attack] [Bludgeoning] [Initiator Only] [Reactive] [0]"
-      },
-      {
-        "kind": "chapter",
-        "id": "example-skills",
-        "title": "Example Skills",
-        "section": "Reaction Skills:",
-        "summary": "Text edited.",
-        "before": "50 Reflect [Reaction] – [On Attack] [Defend] [Attack] [Bludgeoning] [Reactive] [Source Only] [0]",
-        "after": "50 Reflect [Reaction] – [On Attack] [Defend] [Attack] [Bludgeoning] [Initiator Only] [Reactive] [0]"
-      },
-      {
-        "kind": "tag",
-        "id": "trigger.on-stamina",
-        "title": "[On Stamina]",
-        "summary": "Text edited.",
-        "before": "This Skill can be triggered by the Stamina Skill. (Note: [Universal] Skills don't target, but treat the initiator as the target for the purposes of [Reaction] Skills.",
-        "after": "This Skill can be triggered by the Stamina Skill. (Note: [Universal] Skills don't target, but treat the initiator as the recipient for the purposes of [Reaction] Skills."
-      },
-      {
-        "kind": "tag",
-        "id": "trigger.on-stamina",
-        "title": "[On Stamina]",
-        "summary": "Text edited.",
-        "before": "As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Recipient Only] [Source Only].)",
-        "after": "As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Initiator Only] [Recipient Only].)"
-      },
-      {
-        "kind": "tag",
-        "id": "trigger.on-health",
-        "title": "[On Health]",
-        "summary": "Text edited.",
-        "before": "This Skill can be triggered by the Health Skill. (Note: [Universal] Skills don't target, but treat the initiator as the target for the purposes of [Reaction] Skills.",
-        "after": "This Skill can be triggered by the Health Skill. (Note: [Universal] Skills don't target, but treat the initiator as the recipient for the purposes of [Reaction] Skills."
-      },
-      {
-        "kind": "tag",
-        "id": "trigger.on-health",
-        "title": "[On Health]",
-        "summary": "Text edited.",
-        "before": "As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Recipient Only] [Source Only].)",
-        "after": "As an exception, these Tag combinations are worth full Build Points with this Tag, despite redundancy; [Self-Active] [Self Only] or [Reactive] [Initiator Only] [Recipient Only].)"
-      },
-      {
-        "kind": "tag",
-        "id": "unique.dynamic",
-        "title": "[Dynamic]",
-        "summary": "Text edited.",
-        "before": "Incompatible with [Automatic], [Recipient Only], and [Source Only].",
-        "after": "Incompatible with [Automatic], [Initiator Only], and [Recipient Only]."
-      },
-      {
         "kind": "tag",
         "id": "unique.interpose",
         "title": "[Interpose]",
-        "summary": "Text edited.",
-        "before": "If you target one of the trigger event's targets, you replace that target.",
-        "after": "If you target an entity as a recipient of the trigger event, you replace only that recipient."
-      },
-      {
-        "kind": "tag",
-        "id": "unique.interpose",
-        "title": "[Interpose]",
-        "summary": "Text edited.",
-        "before": "If you target the initiator, you replace all targets.",
-        "after": "If you target an entity as the initiator of the trigger event, you replace all targets."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.self-active",
-        "title": "[Self-Active]",
-        "summary": "Text edited.",
-        "before": "Incompatible with [Reactive] and [Source Only].",
-        "after": "Incompatible with [Initiator Only] and [Reactive]."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.recipient-only",
-        "title": "[Recipient Only]",
-        "summary": "Text edited.",
-        "before": "A [Reaction] Skill with this Tag can only be used to target a target of the trigger event.",
-        "after": "A [Reaction] Skill with this Tag can only be used to target a recipient of the trigger event."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.source-only",
-        "title": "[Initiator Only]",
-        "summary": "Label changed from Source Only to Initiator Only."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-recipient-x",
-        "title": "[If Recipient X]",
-        "summary": "Text edited.",
-        "before": "A [Reaction] Skill with this Tag can only be used if the (X specified Bane or Boon) is applied to at least one target of the trigger event.",
-        "after": "A [Reaction] Skill with this Tag can only be used if the (X specified Bane or Boon) is applied to at least one recipient of the trigger event."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-recipient-x",
-        "title": "[If Recipient X]",
-        "summary": "Text edited.",
-        "before": "If targeting a target of the trigger event, they must have (X specified Bane or Boon) applied to them.",
-        "after": "If targeting an entity as a recipient of the trigger event, that entity must have (X specified Bane or Boon) applied to them."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-source-x",
-        "title": "[If Initiator X]",
-        "summary": "Label changed from If Source X to If Initiator X."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-success",
-        "title": "[If Success]",
-        "summary": "Text edited.",
-        "before": "If targeting a target of the trigger event, at least one relevant effect must have resolved successfully against them.",
-        "after": "If targeting an entity as a recipient of the trigger event, at least one relevant effect must have resolved successfully against that entity."
-      },
-      {
-        "kind": "tag",
-        "id": "restriction.if-failure",
-        "title": "[If Failure]",
-        "summary": "Text edited.",
-        "before": "If targeting a target of the trigger event, at least one relevant effect must have failed to resolve against them.",
-        "after": "If targeting an entity as a recipient of the trigger event, at least one relevant effect must have failed to resolve against that entity."
+        "summary": "Added “If you replace multiple recipients, apply this Skill's Opposition only once (using the highest Final Degrees of Success you achieved with that Opposition).”",
+        "after": "If you replace multiple recipients, apply this Skill's Opposition only once (using the highest Final Degrees of Success you achieved with that Opposition)."
       }
     ]
   },
@@ -2428,7 +2256,8 @@
     "sha256:d46e82fc64aa0e8047cfec820f6b13180d28126cc13ee2e2b206c32832e7f775",
     "sha256:889ef4e9d939c6742d656d51d8e766b42693b7e935ba57832e54206ba35d09b8",
     "sha256:f8880b29d44fe9716986b54351d12c78b99d75647d9990d11d924e71dcd3a68c",
-    "sha256:992298f5faaca13f14de913390e72725179bc5f01108413644f492b49ae7174d"
+    "sha256:992298f5faaca13f14de913390e72725179bc5f01108413644f492b49ae7174d",
+    "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed"
   ],
-  "automationReviewed": "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed"
+  "automationReviewed": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9"
 }
